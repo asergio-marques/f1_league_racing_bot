@@ -1030,10 +1030,10 @@ accounts hold any signup record (`signed_up_read`), which signup answers, whethe
 through core's reader of the divisions a driver raced in (`divisions_raced_read`) and the
 former-driver flag, and whether it holds a committed seat, never the signup or results tables, so
 core reads no table another module owns. The listing, the removal and the clear judge seats and
-placements in the live season only: a kept fake driver holds no seat once its test season has
-ended, and a finished season's seat is that season's record alone, as a real driver's is.
-The order of the refusals, and the clear's sentence for the drivers who have signed up, are the
-core specification's ("Fake drivers and rosters").
+placements in the live season only (core specification, "Test mode" and "Fake drivers and
+rosters"). The order of the
+refusals, and the clear's sentence for the drivers who have signed up, are the core
+specification's ("Fake drivers and rosters").
 
 **The id rule is carried by the allocator and the import check.** A deleted fake driver's signups
 stay under its id (a signup is kept by account). The roster's remove and clear refuse a fake driver
