@@ -254,7 +254,7 @@ def amend_cancel_change(
             f"↩️ Round {result['round_number']} ({result['division_name']})'s amendment is "
             f"cancelled by <@{ctx.actor_id}>. "
             + (amendment_writes.ROUND_PUT_BACK if result.get("reverted") else
-               "Nothing was written.")
+               "Nothing was written. " + amendment_writes.AMENDMENT_RE_RUN)
         ))
 
     return ChangeType(

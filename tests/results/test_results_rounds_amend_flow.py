@@ -413,10 +413,6 @@ def _cancel_line(league: Any) -> str:
     return line
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "#705: the interaction channel's line for a cancel before anything was written does not yet "
-    "give the command to re-run"
-))
 async def test_cancelling_writes_nothing_and_tidies_up(tmp_path, monkeypatch, caplog):
     """Alex opens the amendment and, before pasting anything, presses ❌ Cancel Amendment. Once
     the queue runs, nothing is written, Lewis still ahead; the amendment channel is deleted; and
