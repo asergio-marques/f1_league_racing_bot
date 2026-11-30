@@ -39,6 +39,8 @@ name alone.
 command in backticks, a form by its title in curly quotes, a button as the step gives it. A step
 writes **Reply:** and **Log:** for it. A refusal changes nothing and posts nothing.
 
+**Edits:** is a message the bot posted earlier, which it changes by taking its buttons off.
+
 **Under test mode, `/signup` and `/driver` take a driver as text**, a mention or an ID, and offer
 the server's drivers by name as you type (`signup_test_cog`, `driver_test_cog`). Type the ID the
 step gives; picking the name from the list sends the same ID.
@@ -79,7 +81,13 @@ names you as the one who acted, and the driver by its test name beneath.
   write a line, `<you> | Signup | <answer>` with `  driver: <driver>` beneath; No Notes writes
   none.
 - **Every question but the button ones carries a Cancel Signup button**, and the button ones carry
-  it beside their own. This spec never presses it.
+  it beside their own. This spec never presses it. **A question answered keeps only Cancel
+  Signup:** pressing a button takes the other buttons off the question it sat on, and typing a
+  teammate or notes takes the **No Preference** or **No Notes** off its question, each as the
+  next question is posted and with no line (`wizard_answers.take_answer_buttons`). Where Discord
+  refuses, the answer stands and the log holds one line, `<you> | Signup | ⚠️ The answer buttons on
+  <driver>'s <step> question in <#channel> could not be removed; a press of one is refused.`;
+  this spec does not provoke it.
 
 ---
 
@@ -345,6 +353,8 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       **Step 3 — Platform ID**
       Enter your platform username / gamertag.
       ```
+    - **Edits** step 16's question: it keeps only **Cancel Signup**, the four platform buttons
+      gone.
     - **Log:**
       ```
       <you> | Signup | Platform: Steam
@@ -384,6 +394,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       **Step 6 — 1st Preferred Team**
       Select your 1st preferred team, or press **No Preference** to skip.
       ```
+    - **Edits** step 19's question: it keeps only **Cancel Signup**.
     - **Log:**
       ```
       <you> | Signup | Driver type: Full-Time Driver
@@ -399,6 +410,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       **Step 6 — 2nd Preferred Team** *(so far: Bravo Motorsport)*
       Select your 2nd preferred team, or press **No Preference** to finish.
       ```
+    - **Edits** step 20's question: it keeps only **Cancel Signup**.
     - **Log:**
       ```
       <you> | Signup | Preferred team: Bravo Motorsport
@@ -414,6 +426,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       **Step 7 — Preferred Teammate**
       Enter your preferred teammate's username, or press **No Preference**.
       ```
+    - **Edits** step 21's question: it keeps only **Cancel Signup**.
     - **Log:** the line names the pick kept:
       ```
       <you> | Signup | Preferred teams: Bravo Motorsport
@@ -429,6 +442,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       **Step 8 — Time Trial (1/1: Silverstone Circuit)**
       Enter your time in `M:ss.mmm` format (e.g. `1:23.456`). **(attach screenshot)**
       ```
+    - **Edits** step 22's question: it keeps only **Cancel Signup**.
     - **Log:**
       ```
       <you> | Signup | Preferred teammate: no preference
@@ -454,6 +468,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 26. **The last answer.** **Do:** type `Prefers evening races`
 
     **Expect:** the signup is submitted, and the review panel is posted where the driver answered.
+    Step 25's question keeps only **Cancel Signup**, its **No Notes** taken off, and writes no line.
     - **Posts** (`#wade-walsh-signup`), with three buttons **Approve**, **Request Changes** and
       **Reject**, mentioning nobody:
       ```
@@ -498,7 +513,9 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     | Step 8 — Time Trial (1/1: Silverstone Circuit) | type `1:28.000`, attaching an image |
     | Step 9 — Additional Notes | press **No Notes** |
 
-    **Expect:** the questions as in Part E, in that order. **A reserve is asked no team:** step 6
+    **Expect:** the questions as in Part E, in that order, each answered one keeping only **Cancel
+    Signup** (the typed teammate's **No Preference** and the **No Notes** of the last included).
+    **A reserve is asked no team:** step 6
     is passed over, and **Step 7 — Preferred Teammate** follows **Reserve Driver** at once
     (`wizard_answers._next`). The log lines, each with `  driver: Xavi Ximenez` beneath:
     `<you> | Signup | Platform: EA`, `<you> | Signup | Driver type: Reserve Driver`, and once the
@@ -535,7 +552,8 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     | Step 8 — Time Trial (1/1: Silverstone Circuit) | type `1:29.000`, attaching an image |
     | Step 9 — Additional Notes | press **No Notes** |
 
-    **Expect:** the questions as in Part E. The log lines, each with `  driver: Yuri Yashin`
+    **Expect:** the questions as in Part E, each answered one keeping only **Cancel Signup**. The
+    log lines, each with `  driver: Yuri Yashin`
     beneath: `<you> | Signup | Platform: PlayStation`, `<you> | Signup | Driver type: Full-Time Driver`,
     `<you> | Signup | Preferred team: no preference`, `<you> | Signup | Preferred teammate: no preference`,
     then `<you> | Signup | Submitted`. The panel, in `#yuri-yashin-signup`:
@@ -572,18 +590,23 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     - **Posts** (`#wade-walsh-signup`):
       `✅ Your signup has been approved by **<your name>**! You are now an Unassigned driver. This channel will be automatically deleted in 24 hours.`
     - **Roles:** none granted.
+    - **Edits** (`#wade-walsh-signup`): every button the bot left in the channel is taken off, the
+      panel's **Approve**, **Request Changes** and **Reject** and the **Cancel Signup** on the
+      questions among them (`closing_steps._buttons_down`).
     - **Log:**
       ```
       <you> | Signup | Approved
         driver: Wade Walsh
       ```
-      and no line reading `The driver role could not be granted: …`.
+      and no line reading `The driver role could not be granted: …`, none reading `The buttons
+      in … could not all be removed` and none reading `… were already gone`.
 
-30. **A second press.** **Do:** press **Approve** on the same panel again.
+30. **A second press.** **Do:** look at the panel in `#wade-walsh-signup`, and at step 16's question
+    above it.
 
-    **Expect:**
-    - **Reply:** `⛔ This signup has already been actioned.`
-    - **Log:** `⛔ the “Approve” button of Wade Walsh's signup review refused for <you> — This signup has already been actioned.`
+    **Expect:** neither carries a button, so there is none to press a second time; a press on a
+    button a client still shows is refused as `⛔ This signup has already been actioned.`
+    (`signup_views`), which this spec cannot provoke.
 
 ### Rejecting
 
@@ -607,6 +630,8 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       **Reason:** No free seat for a reserve this season
       This channel will be automatically deleted in 24 hours.
       ```
+    - **Edits** (`#xavi-ximenez-signup`): the panel and every question lose their buttons, as
+      in step 29.
     - **Log:**
       ```
       <you> | Signup | Rejected
@@ -654,6 +679,8 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       **Step 3 — Platform ID**
       Enter your platform username / gamertag.
       ```
+    - **Edits** step 34's message: its nine buttons are taken off, as the **Then** is written
+      (`review_changes.take_choices_down`); no line.
     - **Log:** `<you> | the “Platform ID” button of Yuri Yashin's signup review | Correction requested: Platform ID`
 
 36. **Do:** type `YuriY77`
@@ -662,6 +689,8 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     posted.
     - **Posts** (`#yuri-yashin-signup`): the panel of step 28 again, with
       `**Platform ID:** YuriY77` and every other answer as before, and its three buttons.
+    - **Edits** step 28's panel: it loses its three buttons, as the fresh one is posted
+      (`wizard_answers.post_panel`). No line, nothing being refused.
     - **Log:**
       ```
       <you> | Signup | Correction submitted: Platform ID
@@ -672,19 +701,18 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
     **Expect:**
     - **Ack:** `Approving a signup`; **Then:** `✅ Signup approved.`
-    - **Posts:** the approved notice of step 29, in `#yuri-yashin-signup`.
+    - **Posts:** the approved notice of step 29, in `#yuri-yashin-signup`, every button in the
+      channel taken off as in step 29.
     - **Log:**
       ```
       <you> | Signup | Approved
         driver: Yuri Yashin
       ```
 
-38. **The first panel.** **Do:** press **Approve** on step 28's panel, the one posted before the
-    correction.
+38. **The first panel.** **Do:** look at step 28's panel, the one posted before the correction.
 
-    **Expect:**
-    - **Reply:** `⛔ This signup has already been actioned.`
-    - **Log:** `⛔ the “Approve” button of Yuri Yashin's signup review refused for <you> — This signup has already been actioned.`
+    **Expect:** it carries no button since step 36, so there is none to press; a press on one a
+    client still shows is refused as in step 30.
 
     Wade Walsh and Yuri Yashin are approved and Unassigned; Xavi Ximenez is Not Signed Up.
 
