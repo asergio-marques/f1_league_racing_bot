@@ -562,7 +562,8 @@ async def test_without_a_guild_nothing_is_posted_but_points_are_distributed(tmp_
 
     assert league.attendance._calls("record_on") == [("record_on", ROUND_ID, DIVISION_ID)]
     assert await stopped_at(league) is not None
-    assert league.attendance._calls("post_sheet") == []
+    # The sheet is asked of the hook ahead of the notice that stops the queue (#712).
+    assert league.attendance._calls("post_sheet") == [("post_sheet", DIVISION_ID, False)]
 
 
 async def test_incomplete_sanctions_are_told_to_the_approving_manager(tmp_path):
