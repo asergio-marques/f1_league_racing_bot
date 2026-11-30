@@ -261,17 +261,73 @@ class TestTheCloseRefusal:
         assert named <= _registered_signup_commands()
         assert await _close_changes(league) == []
 
-    async def test_close_is_still_refused_while_a_timer_is_armed(self, tmp_path):
-        """Closing early stays two deliberate steps (decided 2026-09-15). The window is open
-        with its close time armed; manager 77 runs `/signup close` on the league's queue: he
-        is refused, told of the auto-close and pointed at `/signup close-time cancel`, and
-        no close is asked of the queue."""
-        league = await _close_league(tmp_path, close_at=ARMED)
+    @pytest.mark.parametrize("passed, stopped", [
+        pytest.param(False, False, id="close-time-ahead"),
+        pytest.param(True, False, id="close-time-passed", marks=pytest.mark.xfail(
+            strict=True, reason="#687: a close time already passed still refuses /signup close")),
+        pytest.param(True, True, id="close-time-passed-its-close-stopped", marks=pytest.mark.xfail(
+            strict=True, reason="#687: a close time already passed still refuses /signup close")),
+    ])
+    async def test_close_is_refused_only_while_its_close_time_is_still_to_come(
+        self, tmp_path, passed, stopped
+    ):
+        """Closing early stays two deliberate steps (decided 2026-09-15), but only while the close
+        time is still to come. The window is open, nobody signing up, with its close time a week
+        on, or a minute gone by the queue's clock; in the last case, also with the timer's close
+        stopped on the queue at "Signups are now closed", which the signup channel refused.
+        Manager 77 runs `/signup close` on the league's queue.
+
+        A time ahead: he is refused, told of the auto-close and pointed at `/signup close-time
+        cancel`, and no close is asked. A time passed: he is not refused for it, his close is
+        asked and, once the queue runs, signups are closed and the close time cleared, audited as
+        his close. With the timer's close stopped, his close waits behind it: once the channel
+        takes the notice and Retry is pressed, the timer's close closes signups and his is
+        refused as signups are no longer open, so only the automatic close is audited."""
+        from leaguebot.signup.services.window_close import close_signups_unattended
+        from tests.support.change_queue import retry_job, stopped_job
+        from tests.support.season_league import SIGNUP_CHANNEL
+
+        league = await _close_league(tmp_path, close_at=None if passed else ARMED)
+        if passed:
+            gone = (league.clock.now - timedelta(minutes=1)).isoformat()
+            await league.write("UPDATE signup_module_config SET close_at = ?", gone)
+        if stopped:
+            signup = league.channel(SIGNUP_CHANNEL)
+            signup.fail_when = lambda content, _kwargs: "Signups are now closed" in str(content)
+            await close_signups_unattended(
+                change_queue=league.bot.change_queue,
+                module_service=league.bot.module_service,
+                signup_module_service=league.bot.signup_module_service,
+                cause="timer",
+            )
+            await run_queue(league.bot)
+            job = await stopped_job(league.db_path)
+            assert job is not None and job["name"] == "post_closed"
+
         interaction = await _close_on(league)
 
-        assert "auto-close" in _reply(interaction)
-        assert "`/signup close-time cancel`" in _reply(interaction)
-        assert await _close_changes(league) == []
+        if not passed:
+            assert "auto-close" in _reply(interaction)
+            assert "`/signup close-time cancel`" in _reply(interaction)
+            assert await _close_changes(league) == []
+            return
+        assert "auto-close" not in _reply(interaction)
+        if stopped:
+            signup.fail_when = None
+            await retry_job(league.bot)
+        await run_queue(league.bot)
+
+        [window] = await league.rows(
+            "SELECT signups_open, close_at FROM signup_module_config WHERE id = 1"
+        )
+        assert not window["signups_open"] and window["close_at"] is None
+        assert len(await _close_changes(league)) == (2 if stopped else 1)
+        closes = [kind for kind in await _audit_types(league.db_path) if kind.endswith("_CLOSE")]
+        assert closes == (["SIGNUP_AUTO_CLOSE"] if stopped else ["SIGNUP_CLOSE"])
+        if stopped:
+            from tests.support.change_queue import updated_reply
+
+            assert "no longer open" in updated_reply(interaction)
 
     async def test_cancel_unblocks_a_manual_close(self, tmp_path):
         """The whole point of the fix: after a cancel, closing by hand actually closes. The
