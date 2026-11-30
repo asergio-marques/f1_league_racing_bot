@@ -214,7 +214,7 @@ class TeamCog(commands.Cog):
         whole, naming the field, and nothing at all is written. *what* names what a refusal is
         recorded against: the form, which passes it; a call without one names the command.
 
-        Where the role changes, the ask carries the role the team held as the form opened on it
+        Where the role changes, the ask carries the role the team held as the form was submitted
         (`was_role_id`, and `was_role_name` where the server still has it), so that the change
         can name by name a role the save then finds still held: the name is the one thing only
         the server can give, and the save reads no server.
