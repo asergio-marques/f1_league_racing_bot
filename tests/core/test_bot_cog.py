@@ -2642,6 +2642,9 @@ async def test_a_refusal_of_the_bot_cog_is_recorded_in_the_log_channel(tmp_path,
 
     reply = _replied(interaction)
     assert phrase in reply
+    if case == "driver-role cannot be granted":
+        # A managed role is refused in the one plain sentence, with no remedy after it (#742).
+        assert reply.endswith(phrase)
     sent = (
         interaction.response.send_message.await_args_list
         + interaction.followup.send.await_args_list
