@@ -668,9 +668,15 @@ neither held to the interaction channel nor recorded in the log channel.
 
     **Expect:**
     - Your `!sync` message is deleted.
-    - **Posts** (`#bot-commands`, public): `✅ Cleared guild overrides and synced <n: the number of top-level slash commands> global command(s).`,
-      deleted by itself after 15 seconds. `<n>` is the number the host's log gave at start-up
-      (`Synced <n> slash command(s)`).
+    - **Posts** (`#bot-commands`, public), deleted by itself after 15 seconds:
+      ```
+      ✅ Cleared guild overrides and synced <n: the number of top-level slash commands> global command(s).
+
+      🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed. Reloading clears every reply only you can see, this one included.
+      ```
+      `<n>` is the number the host's log gave at start-up (`Synced <n> slash command(s)`).
+      **Reload Discord now**, once you have read it: step 66 is the first to use `/signup`, and a
+      client loaded before the sync may answer it `Unknown Integration`.
     - **Log:** nothing.
     - Every slash command is still offered in the menu, none of them twice.
 
