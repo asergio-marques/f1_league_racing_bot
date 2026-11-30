@@ -33,6 +33,7 @@ from leaguebot.results.models.session_result import (
 )
 from leaguebot.results.models.standings_snapshot import DriverStandingsSnapshot, TeamStandingsSnapshot
 from leaguebot.core.utils.input_validator import parse_time, render_lap_time
+from leaguebot.results.utils.fastest_lap import track_fastest_lap_holder_id
 
 _SESSION_LABELS: dict[SessionType, str] = {
     SessionType.SPRINT_QUALIFYING: "Sprint Qualifying",
@@ -259,6 +260,11 @@ def build_race_rows(
     # fall through to the first entry of the classification that holds one.
     leader_total_ms = sorted_rows[0].total_time_ms if sorted_rows else None
 
+    # Whoever set the fastest lap is marked, whether or not it scored: the entry the bonus was
+    # conferred on if there is one, else the picture's rule (see ``track_fastest_lap_holder_id``).
+    scorer = next((r.driver_user_id for r in sorted_rows if r.fastest_lap_bonus > 0), None)
+    holder_id = scorer if scorer is not None else track_fastest_lap_holder_id(sorted_rows, None)
+
     built: list[RaceRow] = []
     for row in sorted_rows:
         if row.outcome in (row.outcome.DNF, row.outcome.DNS, row.outcome.DSQ):
@@ -294,14 +300,14 @@ def build_race_rows(
                     else render_time_penalty(row.appeal_time_penalties_ms)
                 ),
                 points=points_by_driver.get(row.driver_user_id, 0),
-                holds_fastest_lap=row.fastest_lap_bonus > 0,
+                holds_fastest_lap=row.driver_user_id == holder_id,
             )
         )
     return built
 
 
 def fastest_lap_holder(rows: list[RaceRow]) -> RaceRow | None:
-    """The entry the session conferred the fastest-lap bonus on, or None where none did."""
+    """The entry that set the fastest lap, scored or not, or None where no lap was set."""
     for row in rows:
         if row.holds_fastest_lap:
             return row

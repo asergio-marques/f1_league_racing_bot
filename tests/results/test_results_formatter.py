@@ -155,9 +155,6 @@ def test_format_race_table_headers():
         pytest.param(
             0,
             id="set-the-lap-scored-nothing",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#733: the footnote names only a driver who scored"
-            ),
         ),
     ],
 )
@@ -426,7 +423,6 @@ _HOLDER_NOT_BUILT = "#733: only the driver who scored the bonus is marked"
             None,
             116,
             id="p17-lowest-lap-no-bonus",
-            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
         ),
         pytest.param(
             [
@@ -436,7 +432,6 @@ _HOLDER_NOT_BUILT = "#733: only the driver who scored the bonus is marked"
             None,
             101,
             id="retirement-lowest-lap",
-            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
         ),
         pytest.param(
             [
@@ -447,7 +442,6 @@ _HOLDER_NOT_BUILT = "#733: only the driver who scored the bonus is marked"
             None,
             101,
             id="disqualified-lowest-lap-next-fastest",
-            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
         ),
         pytest.param(
             [
@@ -457,7 +451,6 @@ _HOLDER_NOT_BUILT = "#733: only the driver who scored the bonus is marked"
             None,
             100,
             id="non-starter-stray-time",
-            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
         ),
         pytest.param(
             [
@@ -477,7 +470,6 @@ _HOLDER_NOT_BUILT = "#733: only the driver who scored the bonus is marked"
             None,
             100,
             id="tie-without-override-higher-placed",
-            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
         ),
         pytest.param(
             [

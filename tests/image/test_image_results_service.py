@@ -209,7 +209,6 @@ _BLOCK_NOT_BUILT = "#733: the block names only a driver who scored the bonus"
             26,
             "1:21.000",
             id="unscored-outside-the-points",
-            marks=pytest.mark.xfail(strict=True, reason=_BLOCK_NOT_BUILT),
         ),
         pytest.param(
             [_race(1, 10), _race(2, 11, fastest_lap="1:21.000")],
@@ -218,7 +217,6 @@ _BLOCK_NOT_BUILT = "#733: the block names only a driver who scored the bonus"
             11,
             "1:21.000",
             id="sprint-with-no-bonus",
-            marks=pytest.mark.xfail(strict=True, reason=_BLOCK_NOT_BUILT),
         ),
         pytest.param(
             [
@@ -230,7 +228,6 @@ _BLOCK_NOT_BUILT = "#733: the block names only a driver who scored the bonus"
             11,
             "1:21.000",
             id="retirement-holds-it",
-            marks=pytest.mark.xfail(strict=True, reason=_BLOCK_NOT_BUILT),
         ),
         pytest.param(
             [
@@ -243,7 +240,6 @@ _BLOCK_NOT_BUILT = "#733: the block names only a driver who scored the bonus"
             11,
             "1:22.000",
             id="disqualified-next-fastest-named",
-            marks=pytest.mark.xfail(strict=True, reason=_BLOCK_NOT_BUILT),
         ),
         pytest.param(
             [_race(1, 10, fastest_lap="1:21.000"), _race(2, 11, fastest_lap="1:21.000")],

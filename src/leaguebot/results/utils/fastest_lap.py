@@ -13,6 +13,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Protocol
 
+from leaguebot.results.models.session_result import OutcomeModifier
+
 
 class LapRow(Protocol):
     """What the comparison reads of a row."""
@@ -64,3 +66,29 @@ def fastest_lap_holder_id(rows: Sequence[LapRow], override: int | None) -> int |
     if override is not None:
         return override
     return fastest_lap_setter(rows)
+
+
+class TrackLapRow(LapRow, Protocol):
+    """What the picture's rule reads of a row: the lap and whether the entry took part."""
+
+    outcome: OutcomeModifier
+
+
+def track_fastest_lap_holder_id(rows: Sequence[TrackLapRow], override: int | None) -> int | None:
+    """The picture's holder: who set the fastest lap, whether or not it scored the bonus.
+
+    A retirement counts, as the results spec's posted-results rule has it. A disqualified
+    driver and a non-starter are passed over for the next fastest, so the posted results never
+    name a lap that was struck out. The ``FL:`` override is followed where it names a row that
+    remains, and falls through to the lowest lap where it names a passed-over one. A tie goes
+    to the earlier row, so the caller orders ``rows`` by classification.
+
+    This is not scoring's rule: :func:`fastest_lap_holder_id` compares every row, so the
+    bonus stays forfeit after a disqualification. That the two compare different rows is
+    deliberate, and pinned by the disqualified-driver case in
+    ``tests/results/test_results_formatter.py``.
+    """
+    running = [row for row in rows if row.outcome not in (OutcomeModifier.DSQ, OutcomeModifier.DNS)]
+    if override is not None and any(row.driver_user_id == override for row in running):
+        return override
+    return fastest_lap_setter(running)
