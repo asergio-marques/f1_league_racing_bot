@@ -1446,21 +1446,26 @@ def _setting(cleared: bool = False) -> str:
     return f"{'Clearing' if cleared else 'Setting'} the Reserve team's role"
 
 
-def _reserve_set(role_id: int | None = RESERVES_ROLE, moved: int = 0) -> str:
-    """`/team reserve-role`'s reply once done, today's: the role set or cleared, and the count of
-    seated drivers moved where any were."""
-    said = (
-        "✅ Reserve team role cleared." if role_id is None
-        else f"✅ Reserve team role set to <@&{role_id}>."
-    )
+#: The Reserve team's role as it stood, 815, "Reserve", as the reply and line name it.
+_RESERVE_NAMED = _named("Reserve", RESERVE_ROLE)
+#: 815 replaced by 816, "Reserves", the role `/team reserve-role` gives the Reserve team.
+_RESERVE_TO_RESERVES = _was_to(_RESERVE_NAMED, _named("Reserves", RESERVES_ROLE))
+#: 815 replaced by no role, the Reserve team's role cleared.
+_RESERVE_CLEARED = _was_to(_RESERVE_NAMED, "cleared")
+
+
+def _reserve_set(role: str = _RESERVE_TO_RESERVES, moved: int = 0) -> str:
+    """`/team reserve-role`'s reply once done: the role as `_was_to` states it, what the change
+    replaced and what it set, or "cleared"; and the count of seated drivers moved where any
+    were."""
+    said = f"✅ Reserve team role: {role}."
     return f"{said} {moved} seated driver(s) moved to the new role." if moved else said
 
 
-def _reserve_line(role_name: str | None = "Reserves", role_id: int = RESERVES_ROLE) -> str:
-    """`/team reserve-role`'s line, word for word: today's, the member named as the queue names
-    them."""
-    role = "cleared" if role_name is None else f"{role_name} (`<@&{role_id}>`)"
-    return f"{_ADMIN} | /team reserve-role | Success\n  role: {role}"
+def _reserve_line(role: str = _RESERVE_TO_RESERVES) -> str:
+    """`/team reserve-role`'s line, word for word, the member named as the queue names them: the
+    role as `_was_to` states it, its mentions in code."""
+    return f"{_ADMIN} | /team reserve-role | Success\n  role: {_as_logged(role)}"
 
 
 async def _reserve_holds(league, role_id: int = RESERVE_ROLE):
@@ -1494,24 +1499,35 @@ async def _reserves_role_now_managed(league):
 
 @pytest.mark.parametrize("season", _LIST_OPEN)
 @pytest.mark.parametrize(
-    "role_id, role_name",
-    [pytest.param(RESERVES_ROLE, "Reserves", id="set"), pytest.param(None, None, id="cleared")],
+    "role_id, role",
+    [
+        pytest.param(RESERVES_ROLE, _RESERVE_TO_RESERVES, id="set",
+                     marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED)),
+        pytest.param(None, _RESERVE_CLEARED, id="cleared",
+                     marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED)),
+        pytest.param(RESERVE_ROLE, _RESERVE_NAMED, id="the-role-it-holds",
+                     marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED)),
+    ],
 )
 async def test_a_team_reserve_role_its_mapping_audit_entry_and_line_are_one_save(
-    tmp_path, role_id, role_name, season,
+    tmp_path, role_id, role, season,
 ):
     """The core specification's team list, and its record of what changed. Season 3 is in
     Configuration, or completed, the server holding no live season, and the Reserve team is mapped
-    to the role 815. Admin runs `/team reserve-role` with the role 816, "Reserves", or with no role,
-    clearing it. They are answered at once with the queue's acknowledgement, "Setting the Reserve
+    to the role 815, "Reserve". Admin runs `/team reserve-role` with the role 816, "Reserves"; with
+    no role, clearing it; or with 815, the role it already holds. They are answered at once with the queue's acknowledgement, "Setting the Reserve
     team's role" or "Clearing the Reserve team's role", naming its first job, and nothing is written
     until the queue runs the change, of kind `core.team_reserve_role`. Once it has, the Reserve team
-    is mapped to 816, or to no role; one audit entry, by Admin, on no division, stamped with the
-    queue's clock, records it (`TEAM_ROLE_CONFIG`: Reserve, 815 to 816 or to none), the team's row
-    being unchanged; the log channel holds today's success line once, naming the role or "cleared";
-    no role is given or taken on Discord, no driver being seated in the Reserve team; no division's
-    teams change; and the acknowledgement is updated to today's reply, "✅ Reserve team role set to
-    <@&816>." or "✅ Reserve team role cleared.". Takes the place of `test_team_cog.py`'s mocked "set
+    is mapped to 816, to no role, or to 815 still; one audit entry, by Admin, on no division,
+    stamped with the queue's clock, records it (`TEAM_ROLE_CONFIG`: Reserve, 815 to 816, to none, or
+    to 815), the team's row being unchanged; the log channel holds the success line once, stating
+    the role as it was and as it became, "role: Reserve (<@&815>) → Reserves (<@&816>)" or "role:
+    Reserve (<@&815>) → cleared", or, where the role is the one it held, that role alone, "role:
+    Reserve (<@&815>)"; no role is given or taken on Discord, no driver being seated in the Reserve
+    team; no division's teams change; and the acknowledgement is updated to the reply, stating the
+    role in the same words: "✅ Reserve team role: Reserve (<@&815>) → Reserves (<@&816>).", "✅
+    Reserve team role: Reserve (<@&815>) → cleared." or "✅ Reserve team role: Reserve
+    (<@&815>).". Takes the place of `test_team_cog.py`'s mocked "set
     role calls set config" and "clear role calls delete config", and `test_team_lineup_command.py`'s
     "setting the reserve role is logged with the role" and "clearing the reserve role is logged as
     cleared"."""
@@ -1542,12 +1558,10 @@ async def test_a_team_reserve_role_its_mapping_audit_entry_and_line_are_one_save
     assert mapped["old_value"] == {"team": "Reserve", "role_id": RESERVE_ROLE}
     assert mapped["new_value"] == {"team": "Reserve", "role_id": role_id}
     assert mapped["timestamp"] == league.clock.now.isoformat()
-    assert _team_lines(await log_lines(league), "/team reserve-role") == [
-        _reserve_line(role_name),
-    ]
+    assert _team_lines(await log_lines(league), "/team reserve-role") == [_reserve_line(role)]
     assert league.granted == {} and league.revoked == {}
     assert await _division_teams(league) == divisions
-    assert last_said(asked) == _reserve_set(role_id)
+    assert last_said(asked) == _reserve_set(role)
 
 
 @pytest.mark.parametrize(
@@ -1711,11 +1725,14 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_reserve_role_and_th
     assert last_said(haas) == _added("Haas", "Haas F1 Team", HAAS_ROLE)
 
 
+@pytest.mark.xfail(strict=True, reason=_WAS_NAMED)
 async def test_a_team_reserve_role_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The season is in Configuration, and the Reserve team is mapped to 815. Admin runs
     `/team reserve-role` with 816 and is acknowledged; before the queue runs it, they run it again,
     the same. The second is refused at once, in the queue's words; only the one change is queued.
-    The queue runs it: the Reserve team is mapped to 816, with one `TEAM_ROLE_CONFIG` entry."""
+    The queue runs it: the Reserve team is mapped to 816, with one `TEAM_ROLE_CONFIG` entry, and
+    the first is answered "✅ Reserve team role: Reserve (<@&815>) → Reserves (<@&816>).", the role
+    it replaced and the role it set."""
     from tests.support.change_queue import change_rows, run_queue
     from tests.support.settings_league import said
     from tests.support.setup_rounds import repeated
@@ -1759,11 +1776,16 @@ async def _reserve_seated_league(tmp_path, *seated: int):
 
 
 @pytest.mark.parametrize(
-    "role_id, role_name",
-    [pytest.param(RESERVES_ROLE, "Reserves", id="set"), pytest.param(None, None, id="cleared")],
+    "role_id, role",
+    [
+        pytest.param(RESERVES_ROLE, _RESERVE_TO_RESERVES, id="set",
+                     marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED)),
+        pytest.param(None, _RESERVE_CLEARED, id="cleared",
+                     marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED)),
+    ],
 )
 async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save(
-    tmp_path, role_id, role_name,
+    tmp_path, role_id, role,
 ):
     """architecture.md, "A job that fails stops its lane": the roles of a team's members follow
     its change, one job for each member. The season is ongoing, and the Reserve team is mapped to
@@ -1773,8 +1795,9 @@ async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save
     `TEAM_ROLE_CONFIG` entry recording it, and then the queue moves Lewis's roles and Charles's,
     each in a job of its own: 815 taken from each and 816 given, or, cleared, nothing given,
     Discord's audit log told "Reserve team's role changed" for each. Max is left alone and gets no
-    job. The reply is today's, naming the role or saying it is cleared, then "2 seated driver(s)
-    moved to the new role.", and the success line is today's. Takes the place of
+    job. The reply states the role as it was and as it became, "Reserve team role: Reserve
+    (<@&815>) → Reserves (<@&816>)." or "… → cleared.", then "2 seated driver(s) moved to the new
+    role.", and the success line states the role in the same words. Takes the place of
     `test_team_cog.py`'s mocked "the drivers seated in reserve follow its new role" and
     `test_driver_move.py`'s "a role cleared is taken and nothing granted"."""
     import json
@@ -1806,10 +1829,8 @@ async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save
         assert league.granted == {LEWIS: [RESERVES_ROLE], CHARLES: [RESERVES_ROLE]}
         assert league.grant_reasons[LEWIS] == league.grant_reasons[CHARLES] == [_RESERVE_REASON]
     assert league.revoke_reasons[LEWIS] == league.revoke_reasons[CHARLES] == [_RESERVE_REASON]
-    assert last_said(asked) == _reserve_set(role_id, moved=2)
-    assert _team_lines(await log_lines(league), "/team reserve-role") == [
-        _reserve_line(role_name),
-    ]
+    assert last_said(asked) == _reserve_set(role, moved=2)
+    assert _team_lines(await log_lines(league), "/team reserve-role") == [_reserve_line(role)]
 
 
 @pytest.mark.xfail(strict=True, reason=_WAS_NAMED)
@@ -1822,8 +1843,9 @@ async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queu
     816, then submits the "Modify a team" form of McLaren with Haas's role, 814, before the queue
     runs; Discord refuses to give Lewis any role (403 Missing Permissions). The queue runs both.
     The Reserve team's change stands, saved before the roles were asked of Discord: it is mapped
-    to 816; Lewis has 815 taken and nothing given; Max has 815 taken and 816 given. Its reply is
-    today's, counting the one driver moved in full, then "⚠️ Done, but on Discord:" and a bullet,
+    to 816; Lewis has 815 taken and nothing given; Max has 815 taken and 816 given. Its reply
+    states the role as it was and as it became, "Reserve (<@&815>) → Reserves (<@&816>)", as its
+    success line does, counting the one driver moved in full, then "⚠️ Done, but on Discord:" and a bullet,
     "the role <@&816> could not be given to <@101>: Discord refused or failed a request from the
     bot"; its success line carries a "not done:" line in the same words, its mentions in code.
     The lane is not stopped, and McLaren's change, asked after, is made in full: McLaren is
