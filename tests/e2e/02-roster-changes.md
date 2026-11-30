@@ -321,7 +321,7 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
     - **Then:**
       ```
       ✅ Team "Alpha Racing" updated.
-        Role: <@&<Lima Racing role id>>
+        Role: Alpha Racing (<@&<Alpha Racing role id>>) → Lima Racing (<@&<Lima Racing role id>>)
       ```
       No line of drivers moved: a fake driver holds no roles and is left out of the move
       (`TeamRoleService.seated_user_ids_on`).
@@ -330,9 +330,10 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
       <you> | /team modify | Success
         team: Alpha Racing
         shorthand: ALP
-        role: Lima Racing (<@&<Lima Racing role id>>)
+        role: Alpha Racing (<@&<Alpha Racing role id>>) → Lima Racing (<@&<Lima Racing role id>>)
         seated drivers moved: 0
       ```
+      `team:` and `shorthand:` stand as they are: neither changed, so neither carries an arrow.
     - **Posts:** nothing. `#d1-lineup` and `#d2-lineup` keep their pictures: a lineup draws a
       team by its full name, never its role, and a change of role reposts no lineup.
 
@@ -351,9 +352,9 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
     - **Then:**
       ```
       ✅ Team "Alpha Racing" updated.
-        Role: <@&<Alpha Racing role id>>
+        Role: Lima Racing (<@&<Lima Racing role id>>) → Alpha Racing (<@&<Alpha Racing role id>>)
       ```
-    - **Log:** as step 18, with `role: Alpha Racing (<@&<Alpha Racing role id>>)`.
+    - **Log:** as step 18, with `role: Lima Racing (<@&<Lima Racing role id>>) → Alpha Racing (<@&<Alpha Racing role id>>)`.
     - `@Lima Racing` is free again, for Part D.
 
 21. **A form submitted as it stands.** **Do:** `/team modify team:ALP`, and submit the form
@@ -634,8 +635,8 @@ the toggle is refused; the team list is open.
     - **Log:**
       ```
       <you> | /team modify | Success
-        team: Lima Motorsport
-        shorthand: LIM
+        team: Lima Racing → Lima Motorsport
+        shorthand: LMA → LIM
         seated drivers moved: 0
       ```
       No `role:` line: the role was not changed.

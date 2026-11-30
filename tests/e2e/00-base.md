@@ -315,11 +315,11 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 
     **Expect:**
     - **Ack:** `Setting the Reserve team's role`
-    - **Then:** `✅ Reserve team role set to <@&<Reserve role id>>.`
+    - **Then:** `✅ Reserve team role: no role → Reserve (<@&<Reserve role id>>).`
     - **Log:**
       ```
       <you> | /team reserve-role | Success
-        role: Reserve (<@&<Reserve role id>>)
+        role: no role → Reserve (<@&<Reserve role id>>)
       ```
 
 17. **Do:** `/team list`
