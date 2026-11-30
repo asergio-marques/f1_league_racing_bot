@@ -161,15 +161,16 @@ async def has_raced_or_holds_a_confirmed_seat(
     return any(await divisions_raced_read.call(db, [driver.discord_user_id]))
 
 
-def test_roster_add_change() -> ChangeType:
-    """The `core.test_roster_add` change type, for the builder to register."""
+def test_roster_add_change(*, signed_up_read: AwaitedHook) -> ChangeType:
+    """The `core.test_roster_add` change type, for the builder to register: *signed_up_read* is the
+    hook signup signs up to so that the ID given out holds no signup."""
 
     async def judge(db: aiosqlite.Connection, payload: dict[str, Any]) -> AddPlan | str:
         """The plan to create the driver, or the reply refusing it."""
         refusal = await standing_refusal_on(db)
         if refusal is not None:
             return refusal
-        judged = await judge_add_on(db, str(payload["driver_name"]))
+        judged = await judge_add_on(db, str(payload["driver_name"]), signed_up_read)
         return f"⛔ {judged}" if isinstance(judged, str) else judged
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -245,8 +246,9 @@ def _drivers_of(payload: dict[str, Any]) -> list[ParsedDriver]:
     return [ParsedDriver(**driver) for driver in payload["drivers"]]
 
 
-def test_roster_add_bulk_change() -> ChangeType:
-    """The `core.test_roster_add_bulk` change type, for the builder to register.
+def test_roster_add_bulk_change(*, signed_up_read: AwaitedHook) -> ChangeType:
+    """The `core.test_roster_add_bulk` change type, for the builder to register: *signed_up_read* is
+    the hook signup signs up to so that an ID holding a signup is refused.
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
     not on, and every fault the database shows in the roster
@@ -262,7 +264,7 @@ def test_roster_add_bulk_change() -> ChangeType:
         refusal = await standing_refusal_on(db)
         if refusal is not None:
             return refusal
-        judged = await judge_bulk_on(db, _drivers_of(payload))
+        judged = await judge_bulk_on(db, _drivers_of(payload), signed_up_read)
         return format_roster_errors(judged) if isinstance(judged, list) else judged
 
     async def check(ctx: CheckContext) -> Verdict:

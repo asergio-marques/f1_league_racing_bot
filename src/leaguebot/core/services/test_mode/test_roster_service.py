@@ -71,8 +71,28 @@ class ListedDriver:
 
 # ─── Internal helpers ────────────────────────────────────────────────────────
 
-async def _next_synthetic_id_on(db: aiosqlite.Connection) -> int:
-    """Return the next available synthetic driver ID."""
+async def signed_up_among(
+    db: aiosqlite.Connection, signed_up_read: AwaitedHook, accounts: list[str]
+) -> set[str]:
+    """The accounts among *accounts* that hold a signup record, as each module asked through
+    *signed_up_read* answers on *db*: signup's, in any season, approved or not. With no subscriber
+    no account has signed up."""
+    held: set[str] = set()
+    for answer in await signed_up_read.call(db, accounts):
+        held |= {str(account) for account in answer}
+    return held
+
+
+async def _next_synthetic_id_on(db: aiosqlite.Connection, signed_up_read: AwaitedHook) -> int:
+    """Return the next synthetic driver ID to give out: the one above the highest a fake driver
+    holds, stepping past each ID that holds a signup.
+
+    The ID is **not plain MAX + 1**. A fake driver deleted after signing up (by test mode ending,
+    say) leaves their signup under their ID, and a new driver given that ID would show the deleted
+    one's nationality and answers. *signed_up_read* asks signup which IDs those are, so that the
+    hook is required here and a caller cannot hand out a used ID by leaving it out
+    (`test_each_driver_takes_the_next_synthetic_id_and_no_seat`).
+    """
     cursor = await db.execute(
         "SELECT MAX(CAST(discord_user_id AS INTEGER)) AS mx "
         "FROM driver_profiles "
@@ -82,7 +102,10 @@ async def _next_synthetic_id_on(db: aiosqlite.Connection) -> int:
     )
     row = await cursor.fetchone()
     current_max = row["mx"] if (row and row["mx"] is not None) else None
-    return _SYNTHETIC_ID_BASE + 1 if current_max is None else current_max + 1
+    candidate = _SYNTHETIC_ID_BASE + 1 if current_max is None else current_max + 1
+    while str(candidate) in await signed_up_among(db, signed_up_read, [str(candidate)]):
+        candidate += 1
+    return candidate
 
 
 async def _reattach_history(db, discord_user_id: str, profile_id: int) -> None:
@@ -147,9 +170,12 @@ class AddPlan:
     synthetic_uid: int
 
 
-async def judge_add_on(db: aiosqlite.Connection, driver_name: str) -> AddPlan | str:
+async def judge_add_on(
+    db: aiosqlite.Connection, driver_name: str, signed_up_read: AwaitedHook
+) -> AddPlan | str:
     """Judge a fake driver's creation on *db*, writing nothing: the plan to write it, or the
-    refusal the member can act on, in its words.
+    refusal the member can act on, in its words. *signed_up_read* is the hook signup answers which
+    accounts have signed up through, so that the ID given out holds no signup.
 
     *driver_name* is drawn on graphics as a real driver's name is, so it is held to the rules
     every name a league types is held to. A driver is created only while the server holds a live
@@ -160,7 +186,10 @@ async def judge_add_on(db: aiosqlite.Connection, driver_name: str) -> AddPlan | 
         return refusal
     if await _get_active_season_id_on(db) is None:
         return "No active or setup season found."
-    return AddPlan(driver_name=driver_name, synthetic_uid=await _next_synthetic_id_on(db))
+    return AddPlan(
+        driver_name=driver_name,
+        synthetic_uid=await _next_synthetic_id_on(db, signed_up_read),
+    )
 
 
 async def _insert_driver_on(db: aiosqlite.Connection, discord_user_id: int, name: str) -> int:
@@ -189,10 +218,12 @@ async def seat_on(db: aiosqlite.Connection, plan: AddPlan) -> TestDriverInfo:
     )
 
 
-async def add_test_driver_on(db: aiosqlite.Connection, driver_name: str) -> TestDriverInfo | str:
+async def add_test_driver_on(
+    db: aiosqlite.Connection, driver_name: str, signed_up_read: AwaitedHook
+) -> TestDriverInfo | str:
     """Judge a fake driver (`judge_add_on`) and create them (`seat_on`) on *db*: the driver, or the
     refusal, in which case nothing was written. Commits nothing."""
-    plan = await judge_add_on(db, driver_name)
+    plan = await judge_add_on(db, driver_name, signed_up_read)
     if isinstance(plan, str):
         return plan
     return await seat_on(db, plan)
@@ -206,7 +237,9 @@ class BulkPlan:
     drivers: list[Any]
 
 
-async def judge_bulk_on(db: aiosqlite.Connection, drivers: list) -> BulkPlan | list[str]:
+async def judge_bulk_on(
+    db: aiosqlite.Connection, drivers: list, signed_up_read: AwaitedHook
+) -> BulkPlan | list[str]:
     """Judge a whole roster on *db*, writing nothing: the plan to create it, or every fault met.
 
     *drivers* are `leaguebot.core.utils.roster_import.ParsedDriver` rows, already checked for the things
@@ -219,9 +252,9 @@ async def judge_bulk_on(db: aiosqlite.Connection, drivers: list) -> BulkPlan | l
     fixing one line would duplicate everything that landed the first time.
 
     **The IDs the file names are the IDs written.** The single add (`judge_add_on`, then
-    `seat_on`) allocates `MAX(existing) + 1`, which lines up with the generator's own numbering
-    only on a clean season; the sibling scripts key on those IDs absolutely, so here the file
-    is authoritative. See `core/utils/roster_import.py`.
+    `seat_on`) allocates the ID above the highest held, stepping past any that holds a signup, which
+    lines up with the generator's own numbering only on a clean season; the sibling scripts key on
+    those IDs absolutely, so here the file is authoritative. See `core/utils/roster_import.py`.
     """
     if not drivers:
         return ["There were no drivers to add."]
@@ -254,12 +287,12 @@ async def seat_bulk_on(db: aiosqlite.Connection, plan: BulkPlan) -> int:
 
 
 async def add_test_drivers_in_bulk_on(
-    db: aiosqlite.Connection, drivers: list
+    db: aiosqlite.Connection, drivers: list, signed_up_read: AwaitedHook
 ) -> tuple[int, list[str]]:
     """Judge a whole roster (`judge_bulk_on`) and create it (`seat_bulk_on`) on *db*: the number
     created and the faults met, **the two exclusive**, a fault in which case creating nobody.
     Commits nothing."""
-    plan = await judge_bulk_on(db, drivers)
+    plan = await judge_bulk_on(db, drivers, signed_up_read)
     if isinstance(plan, list):
         return 0, plan
     return await seat_bulk_on(db, plan), []

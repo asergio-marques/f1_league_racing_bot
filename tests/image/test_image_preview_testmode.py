@@ -34,10 +34,6 @@ from leaguebot.core.services.seasons.season_service import SeasonService
 from tests.support.driver_records_hooks import signed_up_read
 from tests.support.saves import create_image_defaults
 
-#: Why a preview's test, whose season's fake drivers are created through the roster's writer, does
-#: not yet run.
-_NO_HOOK = "#737: the roster's writer does not yet take the hook signup answers who has signed up"
-
 
 async def resolve_context(bot, *args, **kwargs):
     """`image_preview_service.resolve_context`, handed the hook signup answers how a driver is
@@ -196,7 +192,6 @@ class TestMockDriversAreDrawnByTheirMockName:
     """FR-026."""
 
     @pytest.mark.parametrize("status", ["SETUP", "ACTIVE"])
-    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_every_mock_name_is_drawn(self, bot, db_path, status):
         await _seed_test_season(db_path, status=status)
 
@@ -204,7 +199,6 @@ class TestMockDriversAreDrawnByTheirMockName:
 
         assert sorted(d.display_name for d in context.drivers) == sorted(MOCK_NAMES)
 
-    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_the_seats_carry_the_mock_names_too(self, bot, db_path):
         """The lineup draws the seats, not the flat list, so both must be right."""
         await _seed_test_season(db_path)
@@ -221,7 +215,6 @@ class TestMockDriversAreDrawnByTheirMockName:
     @pytest.mark.parametrize(
         "kind", ["results", "standings", "attendance", "verdict"]
     )
-    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_the_outcome_kinds_draw_the_mock_names(self, bot, db_path, kind):
         await _seed_test_season(db_path)
 
@@ -231,7 +224,6 @@ class TestMockDriversAreDrawnByTheirMockName:
 
         assert sorted(d.display_name for d in context.drivers) == sorted(MOCK_NAMES)
 
-    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_a_mock_driver_is_never_invented_over(self, bot, db_path):
         """FR-027 — a mock driver is a seated driver, not an empty seat."""
         await _seed_test_season(db_path)
@@ -248,7 +240,6 @@ class TestMockDriversAreDrawnByTheirMockName:
 class TestTheNationalityTally:
     """FR-028. A mock driver is drawn under the nationality its signup gave, or none."""
 
-    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_mock_drivers_are_counted(self, bot, db_path):
         await _seed_test_season(db_path)
 
@@ -257,7 +248,6 @@ class TestTheNationalityTally:
         assert context.nationality_collected is True
         assert context.drivers_without_nationality == len(MOCK_NAMES)
 
-    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_they_are_drawn_without_a_flag_rather_than_given_one(
         self, bot, db_path
     ):
@@ -267,7 +257,6 @@ class TestTheNationalityTally:
 
         assert all(d.nationality in (None, "") for d in context.drivers)
 
-    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_nothing_is_counted_where_the_league_collects_no_nationality(
         self, bot, db_path
     ):
@@ -285,7 +274,6 @@ class TestTheNationalityTally:
         assert context.nationality_collected is False
         assert context.drivers_without_nationality == 0
 
-    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_a_driver_who_records_one_is_not_counted(self, bot, db_path):
         """The tally is of drivers drawn without a flag, not of test drivers: one mock driver's
         signup gave British, and only the other three are counted."""
@@ -304,7 +292,6 @@ class TestTheNationalityTally:
 
         assert context.drivers_without_nationality == len(MOCK_NAMES) - 1
 
-    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_a_roster_created_with_nationalities_is_drawn_with_flags(
         self, bot, db_path
     ):
@@ -322,7 +309,6 @@ class TestTheNationalityTally:
             "Dutch",
         ]
 
-    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_the_test_mode_switch_stands_in_while_test_mode_is_on(
         self, bot, db_path
     ):
