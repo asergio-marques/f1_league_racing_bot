@@ -26,7 +26,7 @@ from leaguebot.core.utils.team_autocomplete import team_autocomplete
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only, changes_nothing
 from leaguebot.framework.utils.interaction_errors import describe, describe_form
 from leaguebot.framework.utils.league_bot import LeagueBot
-from leaguebot.framework.utils.league_server import LeagueModal
+from leaguebot.framework.utils.league_server import LeagueModal, guild_of
 from leaguebot.framework.utils.log_lines import drawn_notices_section, refuse
 from leaguebot.framework.utils.member_names import interaction_member
 from leaguebot.utils.messages import chunk_message
@@ -213,6 +213,11 @@ class TeamCog(commands.Cog):
         again as the change starts: a change that no longer stands refuses the submission as a
         whole, naming the field, and nothing at all is written. *what* names what a refusal is
         recorded against: the form, which passes it; a call without one names the command.
+
+        Where the role changes, the ask carries the role the team held as the form opened on it
+        (`was_role_id`, and `was_role_name` where the server still has it), so that the change
+        can name by name a role the save then finds still held: the name is the one thing only
+        the server can give, and the save reads no server.
         """
         what = what or describe(interaction)
         await interaction.response.defer(ephemeral=True)
@@ -226,6 +231,10 @@ class TeamCog(commands.Cog):
         new_full_name = (full_name or "").strip() or current["full_name"]
         names_changed = (new_shorthand, new_full_name) != (current["name"], current["full_name"])
         new_role = role if role is not None and role.id != current["role_id"] else None
+        was_role = (
+            None if new_role is None or current["role_id"] is None
+            else guild_of(interaction).get_role(int(current["role_id"]))
+        )
 
         if not names_changed and new_role is None:
             await interaction.followup.send(
@@ -248,6 +257,8 @@ class TeamCog(commands.Cog):
                 "full_name": new_full_name,
                 "role_id": None if new_role is None else new_role.id,
                 "role_name": None if new_role is None else new_role.name,
+                "was_role_id": None if new_role is None else current["role_id"],
+                "was_role_name": None if was_role is None else was_role.name,
             },
             interaction=interaction, what=what,
         )

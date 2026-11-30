@@ -444,6 +444,8 @@ def team_modify_change(
     The payload names the team as it stood at the ask (`was_shorthand`, `was_full_name`), its
     names as they are to be (`shorthand`, `full_name`, the form's trimmed) and its new role
     (`role_id`, with `role_name` as the line names it; None where the role is not changed).
+    Where the role is changed it also carries the role the team held at the ask (`was_role_id`),
+    and `was_role_name` as the server named it then, None where the server no longer had it.
     """
 
     def names_changed(payload: dict[str, Any]) -> bool:
