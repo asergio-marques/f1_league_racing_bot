@@ -222,7 +222,7 @@ def check_in_deadline_steps(
         division = ctx.payload.get("division_name", "?")
         if ctx.step_payload.get("placed"):
             composed = await rsvp_service.distribution_announcement(
-                ctx.db_path, round_id, division_id
+                ctx.db_path, round_id, division_id, ctx.step_payload.get("short", [])
             )
             if composed is None:
                 return StepResult(result={"none": True})

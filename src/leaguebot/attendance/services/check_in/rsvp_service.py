@@ -867,12 +867,13 @@ def no_reserve_notice(short: Sequence[str]) -> str:
 
 
 async def distribution_announcement(
-    db_path: str, round_id: int, division_id: int
+    db_path: str, round_id: int, division_id: int, short: Sequence[str] = ()
 ) -> tuple[str, list[int]] | None:
     """The reserve distribution announcement of *round_id* (FR-025 / FR-026) and the Discord ids
     of the drivers it names, or None where no reserve accepted (no announcement then).
 
-    Composed from the placements as they stand when it is posted."""
+    Composed from the placements as they stand when it is posted. A last line names the teams in
+    *short* (the full names `teams_still_short_on` gave at placement) as still short."""
     async with get_connection(db_path) as db:
         division_teams = await TeamService.division_teams_on(db, division_id)
         cur = await db.execute(
@@ -926,6 +927,8 @@ async def distribution_announcement(
             lines.append(f"  {driver_str} → **{row['team_name']}**")
         else:
             lines.append(f"  {driver_str} — no assignment")
+    if short:
+        lines.append(f"⚠️ Still short: {_still_short_names(short)}.")
 
     return "\n".join(lines), [int(row["discord_user_id"]) for row in eligible_rows]
 

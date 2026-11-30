@@ -821,9 +821,6 @@ async def test_a_full_time_driver_s_acceptance_is_not_a_distribution(tmp_path):
     assert "Full Timer" not in notice
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#709: the results post does not yet name the teams still short",
-)
 async def test_a_placed_reserve_is_announced_with_their_team(tmp_path):
     """Alpha has two seats and its one driver declined: the one reserve placed there fills one of
     its two gaps, so the post names Alpha as still short beneath the placement (#709)."""
