@@ -408,9 +408,6 @@ def _race_entry(
     )
 
 
-_HOLDER_NOT_BUILT = "#733: only the driver who scored the bonus is marked"
-
-
 @pytest.mark.parametrize(
     "entries, override, holder",
     [
@@ -460,7 +457,6 @@ _HOLDER_NOT_BUILT = "#733: only the driver who scored the bonus is marked"
             101,
             101,
             id="override-breaks-a-tie",
-            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
         ),
         pytest.param(
             [
@@ -480,7 +476,6 @@ _HOLDER_NOT_BUILT = "#733: only the driver who scored the bonus is marked"
             102,
             101,
             id="override-naming-a-disqualified-driver-falls-through",
-            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
         ),
     ],
 )
