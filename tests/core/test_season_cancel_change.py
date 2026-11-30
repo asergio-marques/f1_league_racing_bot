@@ -148,10 +148,12 @@ ROLES_KEPT = (
 NOTICE_DISCARDED = f"<@{SIGNING_UP}> — their signup channel was closed without its notice"
 WINDOW_OPEN = (
     "The signup window could not be closed. Close it with `/signup close`. "
-    "Where a close time is set, run `/signup close-time cancel` first, and where a season's end "
-    "or wind-down is still on the queue, let it finish first, as `/signup close` is refused "
-    "until then."
+    "Where a close time is still to come, run `/signup close-time cancel` first, and where a "
+    "season's end or wind-down is still on the queue, let it finish first, as `/signup close` "
+    "is refused until then."
 )
+#: Why the window-not-closed wording above is not yet what the signup module says.
+STILL_TO_COME = "#687: a window not closed still says 'where a close time is set'"
 FORECASTS_KEPT = (
     "The forecasts posted under test mode could not be cleared. Delete them by hand from each "
     "forecast channel."
@@ -1559,7 +1561,9 @@ _DISCARDS = {
 
 
 @pytest.mark.parametrize("job", [
-    job for job in sorted(_DISCARDS)
+    pytest.param(job, marks=pytest.mark.xfail(strict=True, reason=STILL_TO_COME))
+    if job == "post_closed" else job
+    for job in sorted(_DISCARDS)
 ])
 async def test_a_discarded_job_is_named_with_what_to_do_by_hand_beneath_the_success_line(
     tmp_path, monkeypatch, job,
@@ -1613,6 +1617,7 @@ RETURNED_NOT_TOLD = (
 )
 
 
+@pytest.mark.xfail(strict=True, reason=STILL_TO_COME)
 async def test_a_discarded_closed_notice_still_tells_and_closes_the_drivers_the_close_returned(
     tmp_path,
 ):
