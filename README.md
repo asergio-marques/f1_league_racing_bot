@@ -2094,7 +2094,7 @@ If the appeals prompt cannot be posted after the penalty stage is approved, the 
 
 ##### Fastest-lap tie-breaking — FL override header
 
-The fastest-lap bonus is awarded to the driver with the lowest Fastest Lap time in the submitted block. When two or more drivers share the exact same time, add an optional **FL override header** as the very first line of the race submission:
+The fastest-lap bonus is awarded to the driver with the lowest Fastest Lap time in the submitted block. When two or more drivers share the exact same time, add an optional **FL override header** as the first or the last line of the race submission:
 
 ```
 FL: @Driver
@@ -2104,7 +2104,8 @@ FL: @Driver
 ```
 
 Rules:
-- The header format is `FL: <@user_id>` (standard Discord member mention).
+- The header format is `FL: <@user_id>` (standard Discord member mention). It may be the first line or the last, so results pasted straight from the game can have it added at the end.
+- A submission with an `FL:` line at both ends is refused: "Only one `FL:` line may be given — the first line or the last, not both." In an amendment, that ends the amendment, as any refused paste does.
 - The named driver must appear in the submitted results — if not, the submission is rejected.
 - The override replaces automatic time-comparison entirely for that submission.
 - Omitting the header restores normal behaviour: the lowest lap time wins; ties fall to the driver listed highest (lowest finishing position).
