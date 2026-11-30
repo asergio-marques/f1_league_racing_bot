@@ -650,8 +650,7 @@ async def test_a_fastest_lap_override_naming_a_non_finisher_is_refused(tmp_path,
 
 @pytest.mark.parametrize("race", [
     pytest.param("FL: <@102>\n" + RACE_PASTE, id="first line"),
-    pytest.param(RACE_PASTE + "\nFL: <@102>", id="last line", marks=pytest.mark.xfail(
-        strict=True, reason="#707: an FL: line at the end of the paste is not yet read")),
+    pytest.param(RACE_PASTE + "\nFL: <@102>", id="last line"),
 ])
 async def test_a_valid_fastest_lap_override_is_saved(tmp_path, monkeypatch, race):
     """The admin pastes the race with a fastest-lap override naming Max, as its first line or as
@@ -667,7 +666,6 @@ async def test_a_valid_fastest_lap_override_is_saved(tmp_path, monkeypatch, race
     assert [r["fl_driver_override"] for r in rows] == [102]
 
 
-@pytest.mark.xfail(strict=True, reason="#707: an FL: line at both ends is not yet refused")
 async def test_a_paste_with_an_fl_line_at_both_ends_is_refused(tmp_path, monkeypatch):
     """The admin pastes the qualifying, then a race with "FL: <@101>" as its first line and
     "FL: <@102>" as its last, then the race again with neither. The second paste is refused as

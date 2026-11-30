@@ -558,13 +558,9 @@ async def test_channel_not_in_penalty_review_when_flag_zero(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-#: The return type grows a third element, the refusal (#707).
-_RETURNS_A_REFUSAL = "#707: extract_fl_override does not yet return a refusal as its third element"
-
 _ROW = "1, <@100>, T400, 1:23:45.678, 1:25.000, N/A"
 
 
-@pytest.mark.xfail(strict=True, reason=_RETURNS_A_REFUSAL)
 @pytest.mark.parametrize(
     "lines, expected, rows",
     [
@@ -589,7 +585,6 @@ def test_extract_fl_override_present(lines, expected, rows):
     assert refusal is None
 
 
-@pytest.mark.xfail(strict=True, reason="#707: an FL: line at both ends is not yet refused")
 def test_extract_fl_override_refuses_a_line_at_both_ends():
     """A paste with an FL: line first and another last names no holder: both lines are stripped
     and the paste is refused, the reason saying only one may be given."""
@@ -601,7 +596,6 @@ def test_extract_fl_override_refuses_a_line_at_both_ends():
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_RETURNS_A_REFUSAL)
 @pytest.mark.parametrize(
     "lines",
     [
@@ -619,7 +613,6 @@ def test_extract_fl_override_absent(lines):
     assert refusal is None
 
 
-@pytest.mark.xfail(strict=True, reason=_RETURNS_A_REFUSAL)
 def test_extract_fl_override_empty_list():
     """Empty input returns (None, [], None)."""
     assert extract_fl_override([]) == (None, [], None)

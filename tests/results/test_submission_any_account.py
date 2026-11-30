@@ -11,8 +11,6 @@ from __future__ import annotations
 
 import os
 
-import pytest
-
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.submission.paste_reading import (
@@ -126,13 +124,6 @@ async def test_current_accounts_maps_the_leagues_past_accounts(tmp_path):
     assert await current_accounts(db_path) == {PAST: NOW}
 
 
-#: The return type grows a third element, the refusal (#707).
-_RETURNS_A_REFUSAL = (
-    "#707: extract_current_fl_override does not yet return a refusal as its third element"
-)
-
-
-@pytest.mark.xfail(strict=True, reason=_RETURNS_A_REFUSAL)
 def test_an_fl_override_naming_a_past_account_names_the_current_one():
     """E37: `FL: <@PAST>` over rows the validator moves onto NOW, with no refusal."""
     lines = [f"FL: <@{PAST}>", "row"]
@@ -144,7 +135,6 @@ def test_an_fl_override_naming_a_past_account_names_the_current_one():
     assert (override, rest, refusal) == (NOW, ["row"], None)
 
 
-@pytest.mark.xfail(strict=True, reason=_RETURNS_A_REFUSAL)
 def test_a_qualifying_paste_carries_no_override_to_map():
     lines = [f"FL: <@{PAST}>"]
     assert extract_current_fl_override(

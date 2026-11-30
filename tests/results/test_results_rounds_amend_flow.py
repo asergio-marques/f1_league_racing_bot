@@ -282,8 +282,7 @@ async def test_the_sessions_existing_configuration_is_kept_where_still_attached(
 
 @pytest.mark.parametrize("paste", [
     pytest.param(f"FL: <@{MAX}>\n{RACE_PASTE}", id="first line"),
-    pytest.param(f"{RACE_PASTE}\nFL: <@{MAX}>", id="last line", marks=pytest.mark.xfail(
-        strict=True, reason="#707: an FL: line at the end of the paste is not yet read")),
+    pytest.param(f"{RACE_PASTE}\nFL: <@{MAX}>", id="last line"),
 ])
 async def test_a_fastest_lap_override_in_the_paste_is_passed_on(tmp_path, monkeypatch, paste):
     """Alex's amended Feature Race carries "FL: <@102>", naming Max, who finished, as its first
@@ -345,7 +344,6 @@ async def test_a_fastest_lap_override_for_a_driver_not_in_the_paste_is_refused(
     assert "AMEND_REJECTED" not in league.log()
 
 
-@pytest.mark.xfail(strict=True, reason="#707: an FL: line at both ends is not yet refused")
 async def test_an_amendment_paste_with_an_fl_line_at_both_ends_is_rejected(
     tmp_path, monkeypatch,
 ):
