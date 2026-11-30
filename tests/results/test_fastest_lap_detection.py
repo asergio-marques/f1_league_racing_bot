@@ -10,12 +10,12 @@ configuration. A driver can hold the fastest lap and earn nothing for it — bec
 outside the eligible positions, or because they did not finish at all — and the standings still
 have to know who set it.
 
-**An unparseable lap time is infinity, not an error.** A malformed cell must not decide the
+**An unreadable lap time is no lap at all, not an error.** A malformed cell must not decide the
 fastest lap and must not stop the standings being computed: every driver's time is compared, and
-one bad row would otherwise take the whole round's scoring down. Infinity is the value that
-loses every comparison, which is exactly the behaviour wanted.
+one bad row would otherwise take the whole round's scoring down. A lap is read by the paste's own
+time reader, so a cell the paste would refuse never counts as a lap here either (#769).
 
-**The parser takes three shapes.** `SS.mmm`, `M:SS.mmm` and `H:MM:SS.mmm` — a league writes
+**The reader takes three shapes.** `SS.mmm`, `M:SS.mmm` and `H:MM:SS.mmm` — a league writes
 whichever the game gave them, and the same session can hold more than one. Getting the
 three-part case wrong would make an hour-long time sort as a minute, handing the bonus to
 somebody who did not earn it.
@@ -37,6 +37,9 @@ from leaguebot.results.models.points_config import (
 )
 from leaguebot.results.models.session_result import DriverSessionResult, OutcomeModifier
 from leaguebot.results.services.standings.standings_service import compute_points_for_session
+
+#: The reason every #769 expected failure in this file gives.
+_NOT_YET = "#769: a lap is still read by results' own parser, and an override's lap is not checked"
 
 DRIVER_A = 4001
 DRIVER_B = 4002
@@ -124,10 +127,26 @@ def test_an_hour_long_time_does_not_sort_as_a_minute():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("bad", ["N/A", "", "quick", "-", "1:2:3:4.5", "abc.def"])
+#: A time the paste's own reader refuses, which results' old parser read as a lap: a tenth
+#: rather than three digits of milliseconds, bare seconds, a one-digit or out-of-range seconds
+#: field, a sign, and a digit separator. Each is quicker than the rival's 9:59.999 as that
+#: parser read it.
+_READ_ONLY_BY_THE_OLD_PARSER = ["1:23.4", "83", "1:5.000", "1:75.000", "-5.000", "1_0.000"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["N/A", "", "quick", "-", "1:2:3:4.5", "abc.def"]
+    + [
+        pytest.param(bad, marks=pytest.mark.xfail(strict=True, reason=_NOT_YET))
+        for bad in _READ_ONLY_BY_THE_OLD_PARSER
+    ],
+)
 def test_an_unreadable_time_never_wins(bad):
-    """Infinity loses every comparison, which is the behaviour wanted — a malformed cell
-    must not decide the fastest lap."""
+    """A cell the paste's time reader cannot read is no lap, so it loses to any real one — a
+    malformed cell must not decide the fastest lap. That reader writes every time with three
+    digits of milliseconds (results spec :352), so a tenth, bare seconds or a sign is no lap
+    either (#769)."""
     result = _detect([_row(DRIVER_A, bad), _row(DRIVER_B, "9:59.999")])
 
     assert result == DRIVER_B
@@ -336,6 +355,34 @@ def test_an_override_designates_the_holder_directly(first, second, quick, slow, 
 
     assert rows[0].fastest_lap_bonus == 0
     assert rows[1].fastest_lap_bonus == 1
+
+
+@pytest.mark.parametrize(
+    ("lap", "outcome"),
+    [
+        pytest.param(None, OutcomeModifier.CLASSIFIED, id="no-lap",
+                     marks=pytest.mark.xfail(strict=True, reason=_NOT_YET)),
+        pytest.param("N/A", OutcomeModifier.CLASSIFIED, id="n/a",
+                     marks=pytest.mark.xfail(strict=True, reason=_NOT_YET)),
+        pytest.param("DNF", OutcomeModifier.DNF, id="retired",
+                     marks=pytest.mark.xfail(strict=True, reason=_NOT_YET)),
+    ],
+)
+def test_an_override_naming_a_driver_with_no_lap_scores_nobody(lap, outcome):
+    """The override names B, who set no lap. A is P1 on 1:22.000 and B P2 with no lap, N/A or,
+    as a retirement, DNF in the Fastest Lap column; the bonus has no position limit. Neither
+    scores the bonus: it goes to the holder of the fastest lap or to nobody, and never passes to
+    the next fastest (results spec :372, #769)."""
+    rows = _compute(
+        [
+            _result(DRIVER_A, 1, fastest_lap="1:22.000"),
+            _result(DRIVER_B, 2, outcome=outcome, fastest_lap=lap),
+        ],
+        _fl_config(points=1, limit=None),
+        fl_override=DRIVER_B,
+    )
+
+    assert [row.fastest_lap_bonus for row in rows] == [0, 0]
 
 
 def test_qualifying_awards_no_fastest_lap_bonus():
