@@ -12,7 +12,7 @@ the bot's and not a copy.
 
 A fake driver is never created under an ID that holds a signup, and one who has signed up is kept
 until test mode ends: core asks signup which accounts have signed up (`signed_up_read`), and a test
-hands the hook made here, signup's own `signed_up_on` signed up to it.
+hands the hook made here, signup signed up by its wiring's own `sign_up_to_signed_up_read`.
 """
 from __future__ import annotations
 
@@ -43,11 +43,11 @@ def season_standing_read() -> Any:
 
 
 def signed_up_read() -> Any:
-    """The `signed_up_read` hook, signup's `signed_up_on` signed up to it as the builder signs it,
-    to hand the roster's writer."""
+    """The `signed_up_read` hook, as the builder makes it and signs signup up, to hand the roster's
+    writer."""
     from leaguebot.framework.utils.hooks import AwaitedHook
-    from leaguebot.signup.services.signup_module_service import signed_up_on
+    from leaguebot.signup.wiring import sign_up_to_signed_up_read
 
-    hook = AwaitedHook()
-    hook.subscribe(signed_up_on)
-    return hook
+    bot = SimpleNamespace(signed_up_read=AwaitedHook())
+    sign_up_to_signed_up_read(bot)
+    return bot.signed_up_read
