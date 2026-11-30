@@ -631,14 +631,15 @@ appeals stage and Cancel Amendment. Each gives its change type a `reply_taken_do
 reads the steps and, once `review_posting.channel_taken_down` finds the `delete_channel` job done,
 answers with that channel's id and a line taken from what the steps' results hold; what the line
 says is the results specification's ("Penalties and appeals are settled in the submission channel",
-"Amending a submitted session"), and the mechanism is the framework's (`ChangeType.reply_taken_down`,
-`architecture.md`, "How a change is carried out"). A discarded deletion leaves the channel
-standing, so the hook answers nothing and the reply is updated as for any change. The hooks read what the steps' results hold and post
-nothing, so no post of results' is made off the queue for it. A stop after the deletion posts
-nothing new, and the change tells its line once it ends, whichever way it does (Retry, Discard or a
-restart). What follows the deletion differs by change: the appeals approval's `close` follows it
-and cannot be discarded, so that change always ends through Retry; the amendment's appeals stage's
-`close` follows it and can be discarded; Cancel Amendment has no job after it.
+"Amending a submitted session"), and the mechanism is the framework's
+(`ChangeType.reply_taken_down`, `architecture.md`, "How a change is carried out"). A discarded
+deletion leaves the channel standing, so the hook answers nothing and the reply is updated as for
+any change. The hooks read what the steps' results hold and post nothing, so no post of results' is
+made off the queue for it. A stop after the deletion posts nothing new, and the change tells its
+line once it ends, whichever way it does (Retry, Discard or a restart). What follows the deletion
+differs by change: the appeals approval's `close` follows it and cannot be discarded, so that change
+always ends through Retry; the amendment's appeals stage's `close` follows it and can be discarded;
+Cancel Amendment has no job after it.
 
 **Results' posts off the queue** are `architecture.md`'s exceptions alone ("Every post is made in a
 job"): its replies, the configuration picker's edit of the message pressed (`_ConfigSelectView`),
