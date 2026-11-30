@@ -142,8 +142,10 @@ class TestTeamList:
             for call in interaction.followup.send.await_args_list
         )
         assert content.startswith("**Server team list:**")
-        assert "Ferrari Racing" in content
-        assert "Alpine Racing" in content
+        lines = [line.strip() for line in content.splitlines()]
+        # Each team is shown by all three of its names: full name, shorthand and role.
+        assert "Ferrari Racing — `Ferrari` → <@&111>" in lines
+        assert "Alpine Racing — `Alpine` → no role" in lines
         assert "⚠️" not in content
         assert "will use this list" not in content
 
