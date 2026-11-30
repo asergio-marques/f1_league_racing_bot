@@ -39,7 +39,10 @@ specification's "a step after the save leaves the setting saved and says what wa
 permissions** (`POST_INFORMATION`, an `After` step planned by the save), posted in the new
 channel and kept as the window's button message, so drivers can sign up in the channel at once.
 It is no line's carrier: a fault in it leaves the channel saved and the reply says what was not
-posted.
+posted. **No button is posted while a close's notice waits** (`HELD_BACK`): signups are being
+closed and the closed notice, which the queue holds as a job not yet done (`job_waiting`), posts in
+the channel as it stands when it is retried, so a live button there would sit beside it. The step
+reads that as it runs, posts nothing and says so in its result, and the reply adds a line.
 
 **Where signups are closed, the closed notice follows the permissions** (`CARRY_CLOSED`, then
 `DELETE_CARRIED_CLOSED`, both `After` steps planned by the save where a notice stands in another
@@ -72,6 +75,7 @@ from leaguebot.framework.models.change import (
 from leaguebot.core.services.seasons.approval_checks import channel_on_server
 from leaguebot.framework.models.refusal import Refused
 from leaguebot.framework.services.queue.change_types import CheckContext, Step, StepContext
+from leaguebot.framework.services.queue.queue_records import job_waiting
 from leaguebot.framework.services.queue.setting_change import (
     LEFT,
     RENAMED_OUTCOME,
@@ -91,7 +95,7 @@ from leaguebot.framework.services.posting.standing_posts import posted_in
 from leaguebot.framework.utils.interaction_errors import describe_fault
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.signup.services.channel_uses import channel_needs
-from leaguebot.signup.services.closing_steps import CLOSED_NOTICE
+from leaguebot.signup.services.closing_steps import CLOSED_NOTICE, POST_CLOSED
 from leaguebot.signup.services.information_post import post_information
 from leaguebot.signup.services.signup_module_service import signup_channel_overwrites
 from leaguebot.signup.services.signup_posting import post_standing_message
@@ -114,6 +118,9 @@ SET_PERMISSIONS = "set_permissions"
 #: The name of the step, after the permissions, that posts the information message and its Sign Up
 #: button in the new channel where a window is open.
 POST_INFORMATION = "post_information"
+#: What the information step puts in its result where it posted no button because a close's
+#: notice waits on the queue.
+HELD_BACK = "held_back"
 #: The name of the step, after the permissions, that posts the closed notice again in the new
 #: channel where signups are closed and the notice the last close posted stands in another.
 CARRY_CLOSED = "carry_closed"
@@ -204,6 +211,11 @@ def _post_information(
     is not taken down: a move while the window is open is allowed only once the old channel is gone
     from the server, and the message went with it.
 
+    Where a close's notice is still to be posted (`POST_CLOSED` held by a change on the queue, a
+    stopped one included), nothing is posted and the old message stays as recorded: signups are
+    closing, and the notice will go to this channel when the close is retried. The result says
+    so (`HELD_BACK`) for the reply.
+
     The record saves the id and its channel in the save that marks the step done. Like every step
     after a setting's save it ends on a fault and never stops the lane, so no later try finds an
     earlier copy to remove; its reply says what was not done. The step is no longer due where the
@@ -219,6 +231,8 @@ def _post_information(
 
     async def run(ctx: StepContext) -> StepResult:
         channel_id = int(ctx.payload["channel_id"])
+        if await job_waiting(ctx.db_path, POST_CLOSED):
+            return StepResult(result={HELD_BACK: True})
         message_id = await post_information(
             ctx.bot, signup=signup, config=config, queue=queue(), channel_id=channel_id,
             track_ids=[str(each) for each in ctx.step_payload["track_ids"]],
@@ -229,6 +243,8 @@ def _post_information(
     async def record(
         db: "aiosqlite.Connection", _ctx: StepContext, result: StepResult
     ) -> None:
+        if (result.result or {}).get(HELD_BACK):
+            return
         await db.execute(
             "UPDATE signup_module_config SET signup_button_message_id = ?, "
             "signup_button_message_channel_id = ?",
@@ -516,6 +532,11 @@ def channel_setting(
         for name in (CARRY_CLOSED, DELETE_CARRIED_CLOSED):
             if notice := (results.get(name) or {}).get(LEFT):
                 text += f"\n⚠️ {notice}"
+        if (results.get(POST_INFORMATION) or {}).get(HELD_BACK):
+            text += (
+                "\nℹ️ No Sign Up button was posted: signups are closing. Retry on the close's "
+                f"notice in the log channel posts the closed notice in <#{channel_id}>."
+            )
         return text
 
     return Setting(
@@ -537,6 +558,6 @@ def channel_setting(
 
 
 __all__ = [
-    "CARRY_CLOSED", "COMMAND", "DELETE_CARRIED_CLOSED", "KIND", "NOT_CONFIGURED",
+    "CARRY_CLOSED", "COMMAND", "DELETE_CARRIED_CLOSED", "HELD_BACK", "KIND", "NOT_CONFIGURED",
     "POST_INFORMATION", "SET_PERMISSIONS", "channel_setting", "may_not_edit",
 ]

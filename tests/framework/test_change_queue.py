@@ -2579,6 +2579,37 @@ async def test_in_hand_on_is_true_only_for_a_queued_or_running_change_of_the_kin
         await db.rollback()
 
 
+@pytest.mark.parametrize(
+    ("state", "done", "stopped", "name", "expected"),
+    [
+        pytest.param("QUEUED", 0, False, "step1", True, id="queued"),
+        pytest.param("RUNNING", 0, False, "step1", True, id="running"),
+        pytest.param("RUNNING", 1, True, "step1", True, id="stopped on a failure"),
+        pytest.param("RUNNING", 1, False, "step0", False, id="that job already done"),
+        pytest.param("DONE", 2, False, "step1", False, id="done"),
+        pytest.param("DISCARDED", 1, False, "step1", False, id="discarded"),
+        pytest.param("QUEUED", 0, False, "post_closed", False, id="no job of that name"),
+    ],
+)
+async def test_job_waiting_is_true_only_for_a_job_not_done_of_a_change_in_hand(
+    tmp_path, state, done, stopped, name, expected
+):
+    """`job_waiting` says whether a job of the name asked is still to be done by a change the queue
+    holds. One change with two jobs, "step0" and "step1", is saved in the given state with the
+    first *done* of them done, and, where stopped, its first job not done failing since noon.
+    Asked about a job of its own, it is true while the change is queued or running, a stopped one
+    included, and the job is not done; false once that job is done, for a change done or
+    discarded, and for a name no job carries."""
+    from leaguebot.framework.services.queue.queue_records import job_waiting
+
+    db_path = str(tmp_path / "queue.db")
+    await run_migrations(db_path)
+    async with get_connection(db_path) as db:
+        await _seed_change(db, "dummy", state, done=done, steps=2, stopped=stopped)
+        await db.commit()
+    assert await job_waiting(db_path, name) is expected
+
+
 async def test_step_done_at_on_gives_the_step_s_time_or_none(tmp_path):
     """`step_done_at_on` gives, on the caller's connection, when a change's step of that name was
     done. A change has two jobs, "step0" done at 12:05 on 1 October 2026 and "step1" not yet done;

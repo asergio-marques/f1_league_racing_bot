@@ -2,6 +2,7 @@
 `/signup channel` where it replaces the channel of an open window.
 
 The message names the slots, the tracks, the settings and the close time, and pings the base role.
+A close time already passed, as the queue's clock has it, is not shown: it counts as none.
 Both callers post it the same way, so a window moved to a new channel shows what an opened one
 does.
 """
@@ -21,6 +22,7 @@ from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.signup.services.signup_posting import post_standing_message
 from leaguebot.signup.services.signup_views import SignupButtonView
+from leaguebot.signup.services.window_close import close_time_ahead
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -68,8 +70,9 @@ async def post_information(
     settings = await signup.get_settings()
     slots = await signup.get_slots()
     close_line = ""
-    if close_at:
-        parsed = datetime.fromisoformat(close_at)
+    ahead = close_time_ahead(close_at, queue.now())
+    if ahead is not None:
+        parsed = datetime.fromisoformat(ahead)
         close_line = f"\n**Auto-closes:** {stamp(parsed)} ({stamp(parsed, 'R')})"
     role_line = f"\n\n{base_role.mention} — click below to sign up!" if base_role else ""
     time_type = "Time Trial" if settings.time_type == "TIME_TRIAL" else "Short Qualification"

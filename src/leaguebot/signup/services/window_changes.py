@@ -38,8 +38,8 @@ the restart past the close time. Its jobs, in order, are:
 
 A job that fails stops the queue (core specification, "How a change is carried out"). A close a
 member asked for is judged again as it comes up to run: a window closed since, reopened on
-another button, or given a close time is refused, and nothing is closed. A close the bot asked
-for finds a window no longer the one it was asked about no longer due.
+another button, or given a close time still to come is refused, and nothing is closed. A close
+the bot asked for finds a window no longer the one it was asked about no longer due.
 """
 
 from __future__ import annotations
@@ -106,7 +106,9 @@ from leaguebot.signup.services.closing_steps import (
 )
 from leaguebot.signup.services.information_post import post_information
 from leaguebot.signup.services.information_post import stamp as _stamp
-from leaguebot.signup.services.window_close import CLOSE_TIMER, CLOSE_TIMER_KEY, close_time_of
+from leaguebot.signup.services.window_close import (
+    CLOSE_TIMER, CLOSE_TIMER_KEY, close_time_ahead, close_time_of,
+)
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -148,14 +150,19 @@ __all__ = [
 ]
 
 
-def armed_close_refusal(close_at: str) -> str:
-    """Why signups may not be closed by hand while a close time is armed, without its mark.
+def armed_close_refusal(close_at: str | None, now: datetime) -> str | None:
+    """Why signups may not be closed by hand while a close time is still to come, without its
+    mark, or None where there is none: a close time already passed as of *now* (the queue's
+    clock) counts as none (`close_time_ahead`).
 
     It states the armed time and names the command that clears it, as the signup
     specification requires of ``/signup close``. ``/signup close`` and the Confirm Close it
     asks with both refuse with it, so the two cannot word it differently.
     """
-    armed = datetime.fromisoformat(close_at)
+    ahead = close_time_ahead(close_at, now)
+    if ahead is None:
+        return None
+    armed = datetime.fromisoformat(ahead)
     if armed.tzinfo is None:
         armed = armed.replace(tzinfo=timezone.utc)
     return (
@@ -460,10 +467,10 @@ def planned_by_a_member_s_close(
 ) -> tuple[PlannedStep, ...]:
     """The jobs after the return of a close the queue was asked for: the Sign Up button's
     deletion, from the channel it was posted in (*button_channel_id*, the signup channel where
-    none is recorded), and the "Signups are now closed" post in the present signup channel (whose
-    record closes the window and moves the season on), then for each driver whose wizard held a
-    channel their notice, lock and deletion's arming. The payload's ``audit_action`` is what the
-    close is audited under."""
+    none is recorded), and the "Signups are now closed" post, which names no channel and posts in
+    the signup channel as it stands when it runs (whose record closes the window and moves the
+    season on), then for each driver whose wizard held a channel their notice, lock and deletion's
+    arming. The payload's ``audit_action`` is what the close is audited under."""
     planned: list[PlannedStep] = []
     if button_id is not None and channel_id is not None:
         planned.append(PlannedStep(DELETE_BUTTON, {
@@ -471,7 +478,6 @@ def planned_by_a_member_s_close(
             "message_id": int(button_id), "what": "Sign Up button", "division_name": "signups",
         }))
     planned.append(PlannedStep(POST_CLOSED, {
-        "channel_id": None if channel_id is None else int(channel_id),
         "audit_action": str(ctx.step_payload["audit_action"]), "advance_season": True,
     }))
     told: list[PlannedStep] = []
@@ -738,8 +744,8 @@ def window_close_change(
                     "Run `/signup close` again."
                 )
             return Verdict.not_due("the signup window is not the one this close was asked about")
-        if command and cfg.close_at is not None:
-            return Verdict.refuse(f"⛔ {armed_close_refusal(cfg.close_at)}")
+        if command and (armed := armed_close_refusal(cfg.close_at, now())) is not None:
+            return Verdict.refuse(f"⛔ {armed}")
         if not command and await season_ending(ctx.db_path):
             return Verdict.not_due(
                 "a season's end or wind-down is in hand on the queue, and closes the window itself"

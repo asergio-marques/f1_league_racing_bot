@@ -699,6 +699,40 @@ async def test_a_close_takes_the_sign_up_button_down_from_the_channel_it_was_pos
     assert window["signup_closed_message_channel_id"] == LEAGUE_SIGNUP_CHANNEL
 
 
+@pytest.mark.parametrize("close", ["/signup close", "the close time"])
+async def test_a_stopped_closed_notice_retried_after_the_channel_is_set_posts_in_the_new_channel(
+    tmp_path, close,
+):
+    """Signups are open in signup channel 620, and 620 is deleted from the server. The window is
+    closed, by manager 77 running `/signup close` (nobody is signing up) or by the close time
+    passing, and the queue stops at `post_closed`: there is no signup channel to post in.
+    `/signup channel` then sets the signup channel to 621, a channel on the server, and a league
+    manager presses Retry: "Signups are now closed" is posted in 621, the window is recorded
+    closed with that notice, kept against 621, and the queue runs on."""
+    league = await _close_league(tmp_path)
+    league.remove_channel(LEAGUE_SIGNUP_CHANNEL)
+    if close == "/signup close":
+        await _signup_close(league)
+    else:
+        await _auto_close(league, "timer")
+    await run_queue(league.bot)
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "post_closed"
+
+    new = league._recording(channel(OLD_SIGNUP_CHANNEL, league.events))
+    new.guild = league.guild
+    league.channels[OLD_SIGNUP_CHANNEL] = new
+    await league.write("UPDATE signup_module_config SET signup_channel_id = ?", OLD_SIGNUP_CHANNEL)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    [notice] = [message for message in new.messages.values() if message.content == CLOSED_TEXT]
+    window = await _window(league)
+    assert not window["signups_open"]
+    assert window["signup_closed_message_id"] == notice.id
+    assert window["signup_closed_message_channel_id"] == OLD_SIGNUP_CHANNEL
+
+
 async def test_a_close_s_window_and_season_move_are_saved_together(tmp_path):
     """Nobody is signing up. Manager 77 runs `/signup close`; until the queue runs the window
     stays open, the season at Signups and no close audited. When it runs, `post_closed`'s record
@@ -805,26 +839,20 @@ async def test_a_discarded_lock_says_the_channel_stays_open_to_typing_until_it_d
     assert "will not delete itself" not in said
 
 
-async def test_a_close_that_could_not_record_the_window_closed_names_the_close_time_command_first(
-    tmp_path,
-):
-    """The window has a close time armed, and the timer's close runs: Discord refuses "Signups are
-    now closed", so the queue stops at `post_closed`, and a league admin discards it. The window
-    is not recorded closed and its close time stays armed, so `/signup close` would refuse: the
-    line says to run `/signup close-time cancel` first. Since `/signup close` refuses too while a
-    season's end or wind-down is in hand, the line says to let that finish first."""
-    from leaguebot.signup.services.window_close import close_signups_unattended
-
+async def test_a_discarded_auto_close_is_closed_by_hand_at_once(tmp_path):
+    """Nobody is signing up, and the window's close time is a minute gone. The timer's close runs:
+    Discord refuses "Signups are now closed", so the queue stops at `post_closed`, and a league
+    admin discards it. The window is not recorded closed, and its line says to close it with
+    `/signup close`, running `/signup close-time cancel` first only where a close time is still
+    to come, and letting a season's end or wind-down on the queue finish first. Manager 77 then
+    runs `/signup close`, the channel taking the notice again: he is not refused for the close
+    time gone, and once the queue runs signups are closed, the closed notice posted and the close
+    time cleared."""
     league = await _close_league(tmp_path)
-    await league.write("UPDATE signup_module_config SET close_at = ?", "2026-10-13T11:00:00+00:00")
-    league.channel(LEAGUE_SIGNUP_CHANNEL).fail_when = lambda content, _kwargs: CLOSED_TEXT in str(content)
+    signup = league.channel(LEAGUE_SIGNUP_CHANNEL)
+    signup.fail_when = lambda content, _kwargs: CLOSED_TEXT in str(content)
 
-    await close_signups_unattended(
-        change_queue=league.bot.change_queue,
-        module_service=league.bot.module_service,
-        signup_module_service=league.bot.signup_module_service,
-        cause="timer",
-    )
+    await _auto_close(league, "timer")
     await run_queue(league.bot)
     await discard_job(league.bot)
 
@@ -832,7 +860,17 @@ async def test_a_close_that_could_not_record_the_window_closed_names_the_close_t
     [line] = [each for each in league.log().split("\n⌛") if "Signups auto-close" in each] or [league.log()]
     assert "`/signup close`" in line and "`/signup close-time cancel`" in line
     assert line.index("`/signup close-time cancel`") > line.index("`/signup close`")
+    assert "Where a close time is still to come" in line, line
     assert "season's end or wind-down is still on the queue, let it finish first" in line, line
+
+    signup.fail_when = None
+    asked = await _signup_close(league)
+    assert "auto-close" not in acknowledgement(asked)
+    await run_queue(league.bot)
+
+    window = await _window(league)
+    assert not window["signups_open"] and window["close_at"] is None
+    assert len(_closed_notices(league)) == 1
 
 
 async def test_a_confirm_after_the_window_changed_is_refused_when_it_runs(tmp_path):
