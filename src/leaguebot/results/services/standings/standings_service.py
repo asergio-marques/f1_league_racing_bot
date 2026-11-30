@@ -267,24 +267,41 @@ def order_teams(
 # Driver standings
 # ---------------------------------------------------------------------------
 
+async def rounds_up_to_on(
+    db: aiosqlite.Connection, division_id: int, up_to_round_id: int
+) -> dict[int, int]:
+    """The division's rounds up to *up_to_round_id*, as round id -> round number; none where that
+    round does not exist.
+
+    A round is up to it where its round number is no later than its own: rounds count in
+    calendar order, never in the order they were added. A round's id follows the order it was
+    added in while its number follows the calendar (core renumbers the rounds whenever one is
+    added or moved), so a round added after a later one carries the higher id and is counted
+    all the same. This is the one statement of which rounds a classification after
+    *up_to_round_id* counts: the totals are summed over them, and the standings pictures fill
+    their grid from them alone. The rounds are core's to say, read through core on the same
+    connection.
+    """
+    up_to = await season_service.round_facts_on(db, up_to_round_id)
+    if up_to is None:
+        return {}
+    return {
+        r.id: r.round_number
+        for r in await season_service.division_rounds_in_order_on(db, division_id)
+        if r.round_number <= up_to.round_number
+    }
+
+
 async def _scored_rows_up_to(
     db: aiosqlite.Connection, division_id: int, up_to_round_id: int
 ) -> list[dict[str, Any]]:
     """The active race rows, then the active qualifying rows, of the division's rounds up to
     *up_to_round_id*, in round order; none where that round does not exist.
 
-    A round is up to it where its id and its round number are both no later than its own. The
-    rounds are core's to say, read through core on the same connection; the rows are results'
-    own, read by round id. Each row carries ``round_id`` and ``round_number``.
+    The rounds counted are :func:`rounds_up_to_on`'s; the rows are results' own, read by round
+    id. Each row carries ``round_id`` and ``round_number``.
     """
-    up_to = await season_service.round_facts_on(db, up_to_round_id)
-    if up_to is None:
-        return []
-    number_of = {
-        r.id: r.round_number
-        for r in await season_service.division_rounds_in_order_on(db, division_id)
-        if r.id <= up_to_round_id and r.round_number <= up_to.round_number
-    }
+    number_of = await rounds_up_to_on(db, division_id, up_to_round_id)
     if not number_of:
         return []
     marks = ", ".join("?" for _ in number_of)

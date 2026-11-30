@@ -2668,7 +2668,9 @@ paste of step 137 ready before step 136.
          new picture, the old one deleted after it. After Round 1: Hiro Hayashi 35, Kevin Keller 29,
          Emil Engel 24, Rafael Rossi 22, …; teams Delta Racing 37, Foxtrot Motorsport 32, …. After
          Round 3: Kevin Keller 109, Hiro Hayashi 107, the rest as step 132; teams
-         Foxtrot Motorsport 119, Delta Racing 114, the rest as step 132. The
+         Foxtrot Motorsport 119, Delta Racing 114, the rest as step 132. Each picture's grid
+         stops at its own round: the After Round 1 pictures carry no result and no car in the
+         Round 2 and Round 3 columns, and the After Round 2 pictures none in Round 3's. The
          opening classification posted at approval is left where it stands;
        - `#d1-attendance`: the attendance sheet again, a new picture, the old one deleted; its
          totals unchanged (Pim Prasert 7, Dirk Dekker 4, Adam Archer 3, Ian Irwin 3, Victor Vance
