@@ -363,3 +363,23 @@ def test_a_phase_with_no_recorded_draw_has_no_text_rather_than_the_mystery_notic
 
     with pytest.raises(ValueError):
         forecast_text(phase, 801, None)
+
+
+def test_the_calculation_log_shows_its_payload_s_characters_as_written():
+    """A manager reads the calculation log in Discord, where an escape such as the arrow's code
+    shows as its code: Interlagos and a slot sequence "Clear → Overcast" appear as written, and
+    the block still parses back to the payload it was built from (#703)."""
+    import json
+
+    from leaguebot.weather.utils.message_builder import phase_log_message
+
+    track = "Autódromo José Carlos Pace"
+    payload = {"track": track, "slots_display": "Clear → Overcast"}
+
+    logged = phase_log_message(3, "round 3 in **Pro**", track, payload)
+
+    body = logged.split("```json\n", 1)[1].rsplit("\n```", 1)[0]
+    assert f'"track": "{track}"' in body
+    assert '"slots_display": "Clear → Overcast"' in body
+    assert chr(92) + "u" not in logged
+    assert json.loads(body) == payload

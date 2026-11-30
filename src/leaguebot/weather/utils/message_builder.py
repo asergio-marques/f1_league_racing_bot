@@ -159,14 +159,16 @@ def phase_log_message(
 ) -> str:
     """Produce a structured log entry for the calculation log channel. *called* is the round as
     core names it for a league ("round 3 in **Pro**", `round_called_on`), never by its database
-    id; the header capitalises it."""
+    id; the header capitalises it. The JSON shows its characters as written, an accented track
+    name or the slot arrow included, since a manager reads it in Discord, where an escape shows
+    as its code."""
     import json
 
     header = (
         f"📋 **Phase {phase_number} Calculation Log** | "
         f"{called[:1].upper()}{called[1:]} | {track}"
     )
-    body = json.dumps(payload, indent=2, default=str)
+    body = json.dumps(payload, indent=2, default=str, ensure_ascii=False)
     return f"{header}\n```json\n{body}\n```"
 
 
