@@ -166,29 +166,38 @@ async def test_a_tell_mentions_nobody_but_the_member_its_payload_names(env):
 LONG = "\n".join(f"{n:04d} " + "x" * 995 for n in range(3))
 
 
-@pytest.mark.parametrize("refused_at", [None, 2], ids=["whole", "refused part-way"])
-async def test_a_long_tell_is_posted_in_parts(env, refused_at):
+@pytest.mark.parametrize(
+    "failure",
+    [
+        None,
+        lambda: http_error(discord.Forbidden, status=403, text="Missing Access"),
+        lambda: OSError("Connection reset by peer"),
+    ],
+    ids=["whole", "refused part-way", "connection lost part-way"],
+)
+async def test_a_long_tell_is_posted_in_parts(env, failure):
     """The bot asks for three lines of a thousand characters each to be told in channel 707, too
     long for one message: they are posted as three messages, in order, each under Discord's limit.
-    Where Discord refuses the second, the queue stops at the tell with the first posted; a minute
-    later it is tried again and posts the second and third alone, never the first a second time."""
+    Where the second fails once, Discord refusing it or the connection lost, the queue stops at the
+    tell with the first posted; a minute later it is tried again and posts the second and third
+    alone, never the first a second time."""
     parts = LONG.split("\n")
-    if refused_at is not None:
+    if failure is not None:
         original = env.channel.send.side_effect
         sends = {"n": 0}
 
-        async def _refusing_once(content: str = "", **kwargs: Any) -> Any:
+        async def _failing_once(content: str = "", **kwargs: Any) -> Any:
             sends["n"] += 1
-            if sends["n"] == refused_at:
-                raise http_error(discord.Forbidden, status=403, text="Missing Access")
+            if sends["n"] == 2:
+                raise failure()
             return await original(content, **kwargs)
 
-        env.channel.send.side_effect = _refusing_once
+        env.channel.send.side_effect = _failing_once
     await _tell(env, text=LONG)
 
     await run_queue(env.bot)
 
-    if refused_at is not None:
+    if failure is not None:
         assert (await stopped_job(env.db_path))["name"] == "tell"
         assert env.channel.sent == parts[:1]
         env.clock.advance(minutes=1)
