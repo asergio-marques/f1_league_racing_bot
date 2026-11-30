@@ -530,7 +530,7 @@ review has no timer: it does not expire.
 
     **Expect:** as `01-full-season.md` step 31:
     - **Ack:** `Approving round 1's appeals (Division 1)`
-    - **Then:** `✅ Round 1's appeals are approved (Division 1): no corrections were staged. The round is final.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
+    - **Then:** no update to the acknowledgement: its channel is deleted by this press. In `#bot-commands` in its place, `✅ Round 1 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.`; where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts:** the results and standings again, `Final Results`; nothing in `#d1-verdicts`; the
       channel `#s1-division-1-r1-results` **deleted**.
     - **Log:** `<you> | APPEALS_REVIEW_APPROVED | Success` with `round: 1 (Division 1)` and
