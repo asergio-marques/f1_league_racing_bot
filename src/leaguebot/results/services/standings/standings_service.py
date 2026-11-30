@@ -273,10 +273,14 @@ async def rounds_up_to_on(
     """The division's rounds up to *up_to_round_id*, as round id -> round number; none where that
     round does not exist.
 
-    A round is up to it where its id and its round number are both no later than its own. This
-    is the one statement of which rounds a classification after *up_to_round_id* counts: the
-    totals are summed over them, and the standings pictures fill their grid from them alone. The
-    rounds are core's to say, read through core on the same connection.
+    A round is up to it where its round number is no later than its own: rounds count in
+    calendar order, never in the order they were added. A round's id follows the order it was
+    added in while its number follows the calendar (core renumbers the rounds whenever one is
+    added or moved), so a round added after a later one carries the higher id and is counted
+    all the same. This is the one statement of which rounds a classification after
+    *up_to_round_id* counts: the totals are summed over them, and the standings pictures fill
+    their grid from them alone. The rounds are core's to say, read through core on the same
+    connection.
     """
     up_to = await season_service.round_facts_on(db, up_to_round_id)
     if up_to is None:
@@ -284,7 +288,7 @@ async def rounds_up_to_on(
     return {
         r.id: r.round_number
         for r in await season_service.division_rounds_in_order_on(db, division_id)
-        if r.id <= up_to_round_id and r.round_number <= up_to.round_number
+        if r.round_number <= up_to.round_number
     }
 
 
