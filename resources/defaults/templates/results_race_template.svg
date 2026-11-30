@@ -47,8 +47,8 @@
        declaration is what a writer must replace, and stating it on the field
        says plainly what colour the template gave it. The column is headed
        "FAST LAP" and the plate "FASTEST LAP" because they are not the same
-       thing, one being every entry's own best lap and the other the holder of
-       the bonus.
+       thing, one being every entry's own best lap and the other the session's
+       fastest lap and who set it, whether or not it scored.
 
        A shape marked class="fastest-lap-background" is a ground behind the cells
        of the column, and the contrast of the fastest lap colour is measured
@@ -142,7 +142,7 @@
   <text id="race_name" inkscape:label="race_name" class="sub" x="48" y="220">Grand Prix Name</text>
   <line x1="48" y1="252" x2="1252" y2="252" stroke="#262B33" stroke-width="1"/>
 
-  <!--  fastest lap of the session: the holder of the bonus, not a column  -->
+  <!--  fastest lap of the session: who set it, not a column  -->
   <g id="fastest_lap_group" inkscape:label="fastest_lap_group">
     <rect x="892" y="108" width="360" height="120" rx="12" fill="#14171C" stroke="#262B33" stroke-width="1"/>
     <text class="statlbl" x="1228" y="137" text-anchor="end">FASTEST LAP</text>
