@@ -80,10 +80,28 @@ class TestTeamList:
         content = args[0] if args else kwargs["content"]
         assert "No teams" in content
 
+    async def test_teams_no_season_shows_server_list(self):
+        from leaguebot.core.cogs.team_cog import TeamCog
+        teams = [
+            {"name": "Ferrari", "full_name": "Ferrari Racing", "max_seats": 2, "is_reserve": False, "role_id": 111},
+            {"name": "Alpine", "full_name": "Alpine Racing", "max_seats": 2, "is_reserve": False, "role_id": None},
+        ]
+        bot = _make_bot(teams_with_roles=teams, setup_season=None)
+        cog = TeamCog(bot)
+        interaction = _make_interaction()
+
+        await _unwrap(cog.team_list)(cog, interaction)
+
+        args, kwargs = interaction.followup.send.call_args
+        content = args[0] if args else kwargs["content"]
+        assert content.startswith("**Server team list:**")
+        assert "Ferrari" in content
+        assert "Alpine" in content
+        assert "⚠️" not in content
+
     @pytest.mark.parametrize(
         "stage",
         [
-            pytest.param(None, id="no_setup_season"),
             pytest.param(
                 "CONFIGURATION",
                 id="setup_season_in_configuration",
@@ -104,15 +122,15 @@ class TestTeamList:
     )
     async def test_the_server_list_is_shown_whatever_the_season(self, stage):
         """A division copies the server list as it is added, so a season's list is never other
-        than the server's: the command shows the server list alone, with no warning and no
-        caveat, whether or not a season is in setup."""
+        than the server's: while a season is in setup, at any stage, the command shows the server
+        list alone, with no warning and no caveat."""
         from leaguebot.core.cogs.team_cog import TeamCog
         from leaguebot.core.models.season import SeasonStage
         teams = [
             {"name": "Ferrari", "full_name": "Ferrari Racing", "max_seats": 2, "is_reserve": False, "role_id": 111},
             {"name": "Alpine", "full_name": "Alpine Racing", "max_seats": 2, "is_reserve": False, "role_id": None},
         ]
-        season = None if stage is None else _make_season(season_number=3, stage=SeasonStage(stage))
+        season = _make_season(season_number=3, stage=SeasonStage(stage))
         bot = _make_bot(teams_with_roles=teams, setup_season=season)
         cog = TeamCog(bot)
         interaction = _make_interaction()
