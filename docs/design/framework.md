@@ -39,8 +39,8 @@ service by its file, not its folder.
 tiers the change queue asks (who is a league admin, who a league manager) and `league_settings` the
 league's settings the posting handlers and the change queue read (the claimed server, the roles,
 the log channel, and the interaction channel, which the queue reads to tell a change's outcome where
-its reply is lost), each as a protocol. Core's `ConfigService` fulfils both, so the rule stays in core
-(`core.md`, "Services, and what each owns") and no framework service names a core type; only
+its reply is lost), each as a protocol. Core's `ConfigService` fulfils both, so the rule stays in
+core (`core.md`, "Services, and what each owns") and no framework service names a core type; only
 `LeagueBot` does, for the type checker (`architecture.md`, "How the code is laid out").
 
 **The framework's models** (`framework/models/`) are plain data: the change queue's vocabulary
