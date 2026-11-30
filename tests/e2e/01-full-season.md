@@ -1422,7 +1422,10 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
     Kevin Keller wins and holds the fastest lap; Niels Nygaard is a lap down; Victor Vance retires.
 
     **Expect:** as step 63, for `Sprint Race` (`session: SPRINT_RACE`), the next
-    prompt being `Feature Qualifying`'s, with the qualifying format lines.
+    prompt being `Feature Qualifying`'s, with the qualifying format lines. The lap scores nothing
+    (a sprint carries no bonus), yet Kevin Keller's fastest-lap time is drawn in the fastest-lap
+    colour in the picture, with the fastest-lap block naming him, and his points column shows no
+    bonus.
 
 65. **Do:** send step 63's qualifying again, and press **Standard**.
 
@@ -1782,7 +1785,11 @@ same two pastes.
     19, <@9000000000000000043>, KLO, DNF, N/A, N/A
     ```
 
-    **Expect:** as step 64, for Division 2; then the Feature Qualifying prompt.
+    Aaron Abbott, third, sets the fastest lap (`1:21.000`).
+
+    **Expect:** as step 64, for Division 2; then the Feature Qualifying prompt. The sprint scores
+    no bonus, yet Aaron Abbott's fastest-lap time is drawn in the fastest-lap colour in the
+    picture, with the fastest-lap block naming him.
 
 88. **Do:** send step 86's qualifying again, and press **Standard**.
 
@@ -2430,7 +2437,9 @@ of phase 0: the notice of step 99 is the one message in `#d1-weather`.
 
      Owen Oakley, seventeenth, sets the fastest lap. The bonus goes to the holder alone, and only
      within the first fifteen, so **nobody** scores it this round: Aaron Abbott's lap, the fastest
-     of the top fifteen, is not counted either.
+     of the top fifteen, is not counted either. The picture still marks the lap as Owen Oakley's:
+     his fastest-lap time is drawn in the fastest-lap colour and the fastest-lap block names him,
+     with no bonus in his points column.
 
      **Expect:** as step 44, for round 3: two pictures in `#d2-results`,
      `Provisional Results`; the standings in `#d2-standings`, as step 132 gives them; the
