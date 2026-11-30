@@ -16,9 +16,11 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.utils.roster_import import SYNTHETIC_ID_BASE, parse_roster_csv
+from tests.support.driver_records_hooks import signed_up_read
 
 
 SERVER_ID = 7700
+
 
 HEADER = "ID,Driver name"
 
@@ -73,11 +75,11 @@ def _row(offset, name):
 
 async def _bulk(path, drivers):
     """Create *drivers* through the roster's writer, on a connection of the test's own, committed
-    as a change's save commits it."""
+    as a change's save commits it, signup asked who has signed up as the builder asks it."""
     from leaguebot.core.services.test_mode.test_roster_service import add_test_drivers_in_bulk_on
 
     async with get_connection(path) as db:
-        result = await add_test_drivers_in_bulk_on(db, drivers)
+        result = await add_test_drivers_in_bulk_on(db, drivers, signed_up_read=signed_up_read())
         await db.commit()
     return result
 
@@ -136,16 +138,33 @@ async def test_the_ids_written_are_the_ids_the_file_named(season, first, second)
 
 
 async def test_every_fault_is_reported_at_once(season):
-    """Which is what importing the same file twice looks like. Quicksilver and Badger are imported, then the same two IDs again under other names: the
-    second import creates nobody and names both IDs as already on this server."""
+    """Which is what importing the same file twice looks like. Quicksilver and Badger are
+    imported, and Quicksilver signs up; signup also keeps a signup under the next two IDs, one
+    rejected and one approved, as deleted fake drivers leave them. Then a file is imported naming
+    Quicksilver's and Badger's IDs again under other names, the two IDs holding a signup, and one
+    free ID: the import creates nobody, not even the free ID's driver. It names Quicksilver's and
+    Badger's IDs as already on this server, Quicksilver's only so though it holds a signup too, and
+    each of the next two as still holding the signup of a deleted fake driver, line by line."""
     await _apply(season, _csv(_row(1, "Quicksilver"), _row(2, "Badger")))
+    async with get_connection(season) as db:
+        for offset, approved in ((1, 1), (3, 0), (4, 1)):
+            await db.execute(
+                "INSERT INTO signup_records (discord_user_id, created_at, approved) "
+                "VALUES (?, '2026-03-01T12:00:00+00:00', ?)",
+                (str(SYNTHETIC_ID_BASE + offset), approved),
+            )
+        await db.commit()
 
-    created, errors = await _apply(season, _csv(_row(1, "Kestrel"), _row(2, "Wolf")))
+    created, errors = await _apply(season, _csv(
+        _row(1, "Kestrel"), _row(2, "Wolf"), _row(3, "Heron"), _row(4, "Lynx"), _row(5, "Otter"),
+    ))
 
     assert created == 0
     assert errors == [
         f"Line 2: a driver with ID {SYNTHETIC_ID_BASE + 1} is already on this server.",
         f"Line 3: a driver with ID {SYNTHETIC_ID_BASE + 2} is already on this server.",
+        f"Line 4: the ID {SYNTHETIC_ID_BASE + 3} still holds the signup of a deleted fake driver.",
+        f"Line 5: the ID {SYNTHETIC_ID_BASE + 4} still holds the signup of a deleted fake driver.",
     ]
     assert [name for _uid, name in await _created(season)] == ["Quicksilver", "Badger"]
 

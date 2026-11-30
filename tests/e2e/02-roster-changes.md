@@ -14,9 +14,10 @@ and driver, and its conventions for the acknowledgement and the log line.
 
 A fake driver is created, at Not Signed Up, and removed **in any stage of the season** while test
 mode is on (`test_roster_changes.standing_refusal_on`). What the roster keeps is a fake driver who
-has raced or holds a confirmed seat, which only `/driver sack` frees, and one part way through a
-signup. The base ends with Season #1 approved and ongoing, every Fixture driver in a confirmed
-seat, so the restored base is where those refusals are shown (Part B).
+has ever signed up, which nothing frees until test mode ends, one who has raced or holds a
+confirmed seat, which only `/driver sack` frees, and one part way through a signup. The base
+ends with Season #1 approved and ongoing, every Fixture driver signed up and in a confirmed seat,
+so the restored base is where those refusals are shown (Part B).
 
 A fake driver is seated as any driver is: signed up, approved, then placed with `/driver assign`.
 To walk that, the spec ends Season #1 and builds a second season through its signup window into
@@ -195,15 +196,19 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
 7. **A driver in a confirmed seat.** **Do:** `/test-mode roster remove user_id:9000000000000000001`
 
    **Expect:**
-   - **Reply:** ``⛔ **Adam Archer** has raced or holds a confirmed seat. Run `/driver sack` first; a fake driver who has raced stays until test mode ends.``
-   - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — **Adam Archer** has raced or holds a confirmed seat. Run `/driver sack` first; a fake driver who has raced stays until test mode ends.``
+   - **Reply:** `⛔ **Adam Archer** has signed up, and a fake driver who has signed up stays until test mode ends.`
+   - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — **Adam Archer** has signed up, and a fake driver who has signed up stays until test mode ends.``
+   - The signed-up reason comes first: Adam Archer holds a confirmed seat too, which `/driver sack`
+     would free, but a signup once made is kept and the driver with it.
 
 8. **A division of them.** **Do:** `/test-mode roster clear division:Division 1`
 
-   **Expect:** the whole division refused, every driver kept named, in the order they were
+   **Expect:** the whole division refused, every driver kept named once, in the order they were
    created, which is the Fixture's.
-   - **Reply:** ``⛔ **Division 1** holds fake drivers who have raced or hold a confirmed seat: **Adam Archer**, **Bruno Bianchi**, **Carlos Cortes**, **Dirk Dekker**, **Emil Engel**, **Felix Fournier**, **Gabriel Gomes**, **Hiro Hayashi**, **Ian Irwin**, **Jari Jokinen**, **Kevin Keller**, **Liam Lavoie**, **Mateo Morales**, **Niels Nygaard**, **Olivier Orsini**, **Pim Prasert**, **Quinn Quayle**, **Rafael Rossi**, **Samuel Shaw**, **Tomas Torres**, **Ugo Ulivi**, **Victor Vance**, **Willem Wouters**, **Xavier Xu**. Run `/driver sack` first; a fake driver who has raced stays until test mode ends.``
-   - **Log:** ``⛔ `/test-mode roster clear` refused for <you> — **Division 1** holds fake drivers who have raced or hold a confirmed seat: **Adam Archer**, **Bruno Bianchi**, **Carlos Cortes**, **Dirk Dekker**, **Emil Engel**, **Felix Fournier**, **Gabriel Gomes**, **Hiro Hayashi**, **Ian Irwin**, **Jari Jokinen**, **Kevin Keller**, **Liam Lavoie**, **Mateo Morales**, **Niels Nygaard**, **Olivier Orsini**, **Pim Prasert**, **Quinn Quayle**, **Rafael Rossi**, **Samuel Shaw**, **Tomas Torres**, **Ugo Ulivi**, **Victor Vance**, **Willem Wouters**, **Xavier Xu**. Run `/driver sack` first; a fake driver who has raced stays until test mode ends.``
+   - **Reply:** `⛔ **Division 1** holds fake drivers who have signed up: **Adam Archer**, **Bruno Bianchi**, **Carlos Cortes**, **Dirk Dekker**, **Emil Engel**, **Felix Fournier**, **Gabriel Gomes**, **Hiro Hayashi**, **Ian Irwin**, **Jari Jokinen**, **Kevin Keller**, **Liam Lavoie**, **Mateo Morales**, **Niels Nygaard**, **Olivier Orsini**, **Pim Prasert**, **Quinn Quayle**, **Rafael Rossi**, **Samuel Shaw**, **Tomas Torres**, **Ugo Ulivi**, **Victor Vance**, **Willem Wouters**, **Xavier Xu**. A fake driver who has signed up stays until test mode ends.`
+   - **Log:** ``⛔ `/test-mode roster clear` refused for <you> — **Division 1** holds fake drivers who have signed up: **Adam Archer**, **Bruno Bianchi**, **Carlos Cortes**, **Dirk Dekker**, **Emil Engel**, **Felix Fournier**, **Gabriel Gomes**, **Hiro Hayashi**, **Ian Irwin**, **Jari Jokinen**, **Kevin Keller**, **Liam Lavoie**, **Mateo Morales**, **Niels Nygaard**, **Olivier Orsini**, **Pim Prasert**, **Quinn Quayle**, **Rafael Rossi**, **Samuel Shaw**, **Tomas Torres**, **Ugo Ulivi**, **Victor Vance**, **Willem Wouters**, **Xavier Xu**. A fake driver who has signed up stays until test mode ends.``
+   - Every one of the 24 has signed up, so all are named in this one sentence, each once, and no
+     sentence of drivers who raced or hold a seat follows it.
 
 9. **`/test-mode set-former-driver` takes a mention or an ID**, a fake driver's included. **Do:**
    `/test-mode set-former-driver user:1234 value:True`
@@ -732,10 +737,12 @@ cancelled, so this is Season #2.
     - **Then:**
       ```
       ✅ Added fake driver **Emil Engel**.
-      Mention string (copy-paste into results): `<@9000000000000000001>`
+      Mention string (copy-paste into results): `<@9000000000000000046>`
       ```
-      The cancellation deleted every fake driver, so the ID allocated starts again from the first:
-      a single add takes one above the highest fake driver's on the server, and there is none.
+      The cancellation deleted every fake driver but kept their signups, so the ID allocated starts
+      from the first and steps past each that holds a signup: the Fixture's 45 each signed up in
+      Season #1, so the driver takes `9000000000000000046`, the first ID that holds none. Without
+      the step it would take `…001`, and show Adam Archer's British flag and answers.
     - **Log:**
       ```
       <you> | /test-mode roster add | Success
@@ -810,6 +817,11 @@ cancelled, so this is Season #2.
 Season #2's signup window is open and it has no division yet; Emil Engel is its one fake driver,
 at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left it.
 
+**Every ID here is above `9000000000000000045`.** The Fixture's 45 drivers each signed up in Season
+#1, the cancellation (step 31) deleted them and kept their signups, and an ID that holds a signup is
+given to no new fake driver and is refused to an import (`test_roster_service`). A new driver under
+one would show the old one's nationality and answers.
+
 ### Listing
 
 58. **Do:** `/test-mode roster list`
@@ -819,7 +831,7 @@ at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left
       ```
       Name                 Mention                        State                      Nationality    Seats
       --------------------------------------------------------------------------------------------------------------
-      Emil Engel           <@9000000000000000001>         Not Signed Up              —              none
+      Emil Engel           <@9000000000000000046>         Not Signed Up              —              none
       ```
     - **Log:** nothing.
 
@@ -837,14 +849,14 @@ at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left
 
     ```
     ID,Driver name
-    9000000000000000002,Bruno Bianchi,Italian
+    9000000000000000047,Bruno Bianchi,Italian
     1234,Carlos Cortes
     abc,Dirk Dekker
-    9000000000000000006,Felix Fournier
-    9000000000000000006,Gabriel Gomes
-    9000000000000000008,Felix Fournier
-    9000000000000000009,
-    9000000000000000010,**Jari Jokinen**
+    9000000000000000051,Felix Fournier
+    9000000000000000051,Gabriel Gomes
+    9000000000000000053,Felix Fournier
+    9000000000000000054,
+    9000000000000000055,**Jari Jokinen**
     ```
 
     **Expect:** the form reads every line before refusing, and refuses the whole file; no
@@ -855,7 +867,7 @@ at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left
       • Line 2: expected 2 columns (ID, driver name) but found 3.
       • Line 3: 1234 is below the range test drivers use. A real Discord account cannot be created as a fake driver.
       • Line 4: `abc` is not a driver ID.
-      • Line 6: driver ID 9000000000000000006 is already used on line 5.
+      • Line 6: driver ID 9000000000000000051 is already used on line 5.
       • Line 7: `Felix Fournier` is already named on line 5.
       • Line 8: the driver has no name.
       • Line 9: The formatting `` **Jari Jokinen** `` in the driver name reads differently as text and on a graphic. Remove it, then try again.
@@ -867,9 +879,9 @@ at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left
 
     ```
     ID,Driver name
-    9000000000000000002,Bruno Bianchi
-    9000000000000000003,Carlos Cortes
-    9000000000000000004,Dirk Dekker
+    9000000000000000047,Bruno Bianchi
+    9000000000000000048,Carlos Cortes
+    9000000000000000049,Dirk Dekker
     ```
 
     **Expect:**
@@ -893,9 +905,9 @@ at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left
     - **Reply:**
       ```
       ⛔ The roster was not imported — 3 problem(s). **No drivers were added.**
-      • Line 2: a driver with ID 9000000000000000002 is already on this server.
-      • Line 3: a driver with ID 9000000000000000003 is already on this server.
-      • Line 4: a driver with ID 9000000000000000004 is already on this server.
+      • Line 2: a driver with ID 9000000000000000047 is already on this server.
+      • Line 3: a driver with ID 9000000000000000048 is already on this server.
+      • Line 4: a driver with ID 9000000000000000049 is already on this server.
       ```
     - **Log:** `⛔ the “Import a test roster” form refused for <you> — The roster was not imported — 3 problem(s). **No drivers were added.**`
 
@@ -915,8 +927,8 @@ at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left
 
     ```
     ID,Driver name,Nationality
-    9000000000000000021,Felix Fournier
-    9000000000000000022,Gabriel Gomes,Klingon
+    9000000000000000066,Felix Fournier
+    9000000000000000067,Gabriel Gomes,Klingon
     ```
 
     **Expect:** refused by the form before anything is asked; no acknowledgement. A row of an ID and
@@ -949,8 +961,8 @@ at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left
 
     ```
     ID,Driver name,Nationality
-    9000000000000000002,Bruno Bianchi,
-    9000000000000000021,Felix Fournier,British
+    9000000000000000047,Bruno Bianchi,
+    9000000000000000066,Felix Fournier,British
     ```
 
     **Expect:** refused by the change queue at the ask, every fault together, the database's before
@@ -958,7 +970,7 @@ at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left
     - **Reply:**
       ```
       ⛔ The list was not signed up — 2 problem(s). **No drivers were added.**
-      • Line 2: a driver with ID 9000000000000000002 is already on this server.
+      • Line 2: a driver with ID 9000000000000000047 is already on this server.
       • Line 3: a nationality is given, but `/test-mode nationality` is off. Leave it blank, or turn it on first.
       ```
       Bruno Bianchi was created by step 61, at Not Signed Up; sign-up-bulk creates every driver it
@@ -985,10 +997,10 @@ at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left
 
     ```
     ID,Driver name,Nationality
-    9000000000000000021,Felix Fournier,United Kingdom
-    9000000000000000022,Gabriel Gomes,Brazilian
-    9000000000000000023,Willem Wouters,German
-    9000000000000000024,Xavier Xu,
+    9000000000000000066,Felix Fournier,United Kingdom
+    9000000000000000067,Gabriel Gomes,Brazilian
+    9000000000000000068,Willem Wouters,German
+    9000000000000000069,Xavier Xu,
     ```
 
     **Expect:**
@@ -1009,21 +1021,21 @@ at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left
       ```
       Name                 Mention                        State                      Nationality    Seats
       --------------------------------------------------------------------------------------------------------------
-      Emil Engel           <@9000000000000000001>         Not Signed Up              —              none
-      Bruno Bianchi        <@9000000000000000002>         Not Signed Up              —              none
-      Carlos Cortes        <@9000000000000000003>         Not Signed Up              —              none
-      Dirk Dekker          <@9000000000000000004>         Not Signed Up              —              none
-      Felix Fournier       <@9000000000000000021>         Unassigned                 British        none
-      Gabriel Gomes        <@9000000000000000022>         Unassigned                 Brazilian      none
-      Willem Wouters       <@9000000000000000023>         Unassigned                 German         none
-      Xavier Xu            <@9000000000000000024>         Unassigned                 —              none
+      Emil Engel           <@9000000000000000046>         Not Signed Up              —              none
+      Bruno Bianchi        <@9000000000000000047>         Not Signed Up              —              none
+      Carlos Cortes        <@9000000000000000048>         Not Signed Up              —              none
+      Dirk Dekker          <@9000000000000000049>         Not Signed Up              —              none
+      Felix Fournier       <@9000000000000000066>         Unassigned                 British        none
+      Gabriel Gomes        <@9000000000000000067>         Unassigned                 Brazilian      none
+      Willem Wouters       <@9000000000000000068>         Unassigned                 German         none
+      Xavier Xu            <@9000000000000000069>         Unassigned                 —              none
       ```
       The country is stored as its nationality.
     - **Log:** nothing.
 
 ### A signup in progress
 
-70. **Do:** `/signup start user:9000000000000000001`
+70. **Do:** `/signup start user:9000000000000000046`
 
     **Expect:**
     - **Ack:** `Signing up`
@@ -1041,13 +1053,13 @@ at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left
         driver: Emil Engel
       ```
 
-71. **Do:** `/test-mode roster remove user_id:9000000000000000001`
+71. **Do:** `/test-mode roster remove user_id:9000000000000000046`
 
     **Expect:**
     - **Reply:** `⛔ **Emil Engel** has a signup in progress. Finish it — approve or reject it — or cancel it first.`
     - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — **Emil Engel** has a signup in progress. Finish it — approve or reject it — or cancel it first.``
 
-72. **Do:** `/signup cancel user:9000000000000000001`. In the form **Cancel signup**, leave
+72. **Do:** `/signup cancel user:9000000000000000046`. In the form **Cancel signup**, leave
     **Reason (told to the driver)** empty, and submit.
 
     **Expect:**
@@ -1129,7 +1141,7 @@ at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left
 
 Each division holds the Fixture's eleven teams of two seats and a Reserve team, all empty.
 
-77. **A driver who never signed up.** **Do:** `/driver assign user:9000000000000000002 division:Division 1 team:ALP`
+77. **A driver who never signed up.** **Do:** `/driver assign user:9000000000000000047 division:Division 1 team:ALP`
 
     **Expect:**
     - **Reply:** `⛔ Driver must be Unassigned or Assigned to be placed (current state: Not Signed Up).`
@@ -1141,10 +1153,10 @@ Each division holds the Fixture's eleven teams of two seats and a Reserve team, 
 
     | ID | Driver | Team | Full name |
     |---|---|---|---|
-    | `9000000000000000021` | Felix Fournier | `ALP` | Alpha Racing |
-    | `9000000000000000022` | Gabriel Gomes | `BRV` | Bravo Motorsport |
-    | `9000000000000000023` | Willem Wouters | `Reserve` | Reserve |
-    | `9000000000000000024` | Xavier Xu | `Reserve` | Reserve |
+    | `9000000000000000066` | Felix Fournier | `ALP` | Alpha Racing |
+    | `9000000000000000067` | Gabriel Gomes | `BRV` | Bravo Motorsport |
+    | `9000000000000000068` | Willem Wouters | `Reserve` | Reserve |
+    | `9000000000000000069` | Xavier Xu | `Reserve` | Reserve |
 
     **Expect**, for each row:
     - **Ack:** `Assigning **<Driver>** to **<Full name>** in **Division 1**`
@@ -1166,18 +1178,19 @@ Each division holds the Fixture's eleven teams of two seats and a Reserve team, 
       ```
       Name                 Mention                        State                      Nationality    Seats
       --------------------------------------------------------------------------------------------------------------
-      Felix Fournier       <@9000000000000000021>         Assigned                   British        ALP = Alpha Racing (Division 1)
-      Gabriel Gomes        <@9000000000000000022>         Assigned                   Brazilian      BRV = Bravo Motorsport (Division 1)
-      Willem Wouters       <@9000000000000000023>         Assigned                   German         Reserve = Reserve (Division 1)
-      Xavier Xu            <@9000000000000000024>         Assigned                   —              Reserve = Reserve (Division 1)
+      Felix Fournier       <@9000000000000000066>         Assigned                   British        ALP = Alpha Racing (Division 1)
+      Gabriel Gomes        <@9000000000000000067>         Assigned                   Brazilian      BRV = Bravo Motorsport (Division 1)
+      Willem Wouters       <@9000000000000000068>         Assigned                   German         Reserve = Reserve (Division 1)
+      Xavier Xu            <@9000000000000000069>         Assigned                   —              Reserve = Reserve (Division 1)
       ```
       The four unseated drivers are left out of a list of a division.
     - **Log:** nothing.
 
 ### Removing one driver
 
-An unconfirmed seat is no confirmed one: a driver placed in placements and not yet approved is
-removed like any other.
+An unconfirmed seat is no confirmed one, but a seated driver here has signed up, and a driver who
+has signed up stays until test mode ends, whatever its seat. Only a driver who never signed up, made
+by `roster add` or `add-bulk`, is removed.
 
 80. **Do:** `/test-mode roster remove user_id:abc`
 
@@ -1191,24 +1204,18 @@ removed like any other.
     - **Reply:** `⛔ No test driver found with that user ID on this server.`
     - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — No test driver found with that user ID on this server.``
 
-82. **A seated driver.** **Do:** `/test-mode roster remove user_id:9000000000000000022`
+82. **A seated driver who has signed up.** **Do:** `/test-mode roster remove user_id:9000000000000000067`
 
     **Expect:**
-    - **Ack:** `Removing fake driver **Gabriel Gomes**`
-    - **Then:** `✅ Removed fake driver **Gabriel Gomes** from **Bravo Motorsport**.`
-    - **Log:**
-      ```
-      <you> | /test-mode roster remove | Success
-        driver: Gabriel Gomes
-        team: Bravo Motorsport
-        user_id: 9000000000000000022
-      ```
+    - **Reply:** `⛔ **Gabriel Gomes** has signed up, and a fake driver who has signed up stays until test mode ends.`
+    - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — **Gabriel Gomes** has signed up, and a fake driver who has signed up stays until test mode ends.``
+    - Nothing is changed: Gabriel Gomes keeps the seat step 78 gave him.
 
 83. **The same driver again.** **Do:** step 82 again.
 
-    **Expect:** as step 81: the driver is gone.
+    **Expect:** as step 82: refused in the same words, and the driver is still there.
 
-84. **An unseated driver.** **Do:** `/test-mode roster remove user_id:9000000000000000004`
+84. **An unseated driver.** **Do:** `/test-mode roster remove user_id:9000000000000000049`
 
     **Expect:**
     - **Ack:** `Removing fake driver **Dirk Dekker**`
@@ -1217,7 +1224,7 @@ removed like any other.
       ```
       <you> | /test-mode roster remove | Success
         driver: Dirk Dekker
-        user_id: 9000000000000000004
+        user_id: 9000000000000000049
       ```
 
 ### Clearing a division
@@ -1241,35 +1248,34 @@ removed like any other.
       ```
 
 87. **A division named in another case.** The division is found whatever its case, and named
-    back as typed. **Do:** `/test-mode roster clear division:division 1`
+    back as stored. **Do:** `/test-mode roster clear division:division 1`
 
-    **Expect:**
-    - **Ack:** `Clearing the fake drivers from **division 1**`
-    - **Then:** `✅ Removed **3** fake driver(s) from **division 1**.`
-    - **Log:**
-      ```
-      <you> | /test-mode roster clear | Success
-        division: division 1
-        removed_drivers: 3
-      ```
+    **Expect:** the whole division refused, each driver named once in the order they were created.
+    All four seated drivers signed up in step 68.
+    - **Reply:** `⛔ **Division 1** holds fake drivers who have signed up: **Felix Fournier**, **Gabriel Gomes**, **Willem Wouters**, **Xavier Xu**. A fake driver who has signed up stays until test mode ends.`
+    - **Log:** ``⛔ `/test-mode roster clear` refused for <you> — **Division 1** holds fake drivers who have signed up: **Felix Fournier**, **Gabriel Gomes**, **Willem Wouters**, **Xavier Xu**. A fake driver who has signed up stays until test mode ends.``
 
 88. **Do:** `/test-mode roster list division:Division 1`
 
-    **Expect:**
-    - **Reply:** ``ℹ️ No fake drivers in **Division 1**. Use `/test-mode roster add` to create some.``
-    - **Log:** nothing.
+    **Expect:** as step 79: the four drivers are all still listed, nothing having been cleared.
+    No log line.
 
-89. **A clear takes only the seated.** **Do:** `/test-mode roster list`
+89. **Nothing but the removed one is gone.** **Do:** `/test-mode roster list`
 
     **Expect:**
     - **Reply**, under `**Fake Driver Roster**`:
       ```
       Name                 Mention                        State                      Nationality    Seats
       --------------------------------------------------------------------------------------------------------------
-      Emil Engel           <@9000000000000000001>         Not Signed Up              —              none
-      Bruno Bianchi        <@9000000000000000002>         Not Signed Up              —              none
-      Carlos Cortes        <@9000000000000000003>         Not Signed Up              —              none
+      Emil Engel           <@9000000000000000046>         Not Signed Up              —              none
+      Bruno Bianchi        <@9000000000000000047>         Not Signed Up              —              none
+      Carlos Cortes        <@9000000000000000048>         Not Signed Up              —              none
+      Felix Fournier       <@9000000000000000066>         Assigned                   British        ALP = Alpha Racing (Division 1)
+      Gabriel Gomes        <@9000000000000000067>         Assigned                   Brazilian      BRV = Bravo Motorsport (Division 1)
+      Willem Wouters       <@9000000000000000068>         Assigned                   German         Reserve = Reserve (Division 1)
+      Xavier Xu            <@9000000000000000069>         Assigned                   —              Reserve = Reserve (Division 1)
       ```
+      Only Dirk Dekker, who never signed up, was removed (step 84).
     - **Log:** nothing.
 
 ---

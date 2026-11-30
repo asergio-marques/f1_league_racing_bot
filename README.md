@@ -1026,16 +1026,16 @@ Creates a synthetic driver profile at Not Signed Up — no seat, no signup, no n
 |-----------|------|----------|-------------|
 | `driver_name` | String | ✅ | Display name for the fake driver. Held to the rules a division's name is: no role mention, `@everyone`, `@here`, mention of a member, emoji or formatting |
 
-`roster add` and `add-bulk` take no nationality: a fake driver's flag is the nationality its signup gave, as any driver's, and none where it gave none. **Held to your templates.** `/driver assign` refuses a fake driver wherever it would refuse a real one: past the reserve slots your lineup template draws, the rows of your attendance sheet, or the rows of your driver standings — each only while that image output is on.
+`roster add` and `add-bulk` take no nationality: a fake driver's flag is the nationality its signup gave, as any driver's, and none where it gave none. **The ID is never one that holds a signup.** The next ID above the highest still held is given unless a signup is kept under it, a fake driver having signed up under it and since gone, and then the next that holds none: a new fake driver never shows an earlier one's nationality or answers. **Held to your templates.** `/driver assign` refuses a fake driver wherever it would refuse a real one: past the reserve slots your lineup template draws, the rows of your attendance sheet, or the rows of your driver standings — each only while that image output is on.
 
 #### `/test-mode roster add-bulk` — Create a whole roster at once
 *Access: League admin · Requires test mode active*
 
 No parameters. Opens a box; paste the roster, header row and all, two columns, `ID,Driver name`, and every driver in it is created at Not Signed Up, with no seat. Each is seated afterwards with `/driver assign` or `/driver assign-bulk`, once its signup is approved, or at once with the signup module off.
 
-**The IDs in the file are the IDs written**, unlike `roster add`, which allocates its own. The generator's other scripts — results, check-ins — name drivers by those IDs, so importing the CSV keeps a generated results file lined up with the grid.
+**The IDs in the file are the IDs written**, unlike `roster add`, which allocates its own, with one exception: an ID that still holds the signup of a deleted fake driver is refused. The generator's other scripts — results, check-ins — name drivers by those IDs, so importing the CSV keeps a generated results file lined up with the grid.
 
-> **Nothing is created unless everything can be.** An ID below the test range, two rows sharing an ID or a name, or a name held to the rules a division's name is refuses the whole import and names every fault at once. Fix the file and paste it again — nothing landed the first time.
+> **Nothing is created unless everything can be.** An ID below the test range, an ID that holds a signup, two rows sharing an ID or a name, or a name held to the rules a division's name is refuses the whole import and names every fault at once. Fix the file and paste it again — nothing landed the first time.
 
 > Discord caps the box at 4000 characters, which is roughly 130 drivers. A larger roster goes in two passes, the import adding to the fake drivers the season holds.
 
@@ -1048,7 +1048,7 @@ It makes no signup channel, wizard or review panel, grants no role and posts not
 
 > **Signups must be open**, which is the season in Signups or in Ongoing with signups open, and the signup module enabled, configured and holding an availability slot. Otherwise it is refused, saying which, and writes nothing.
 
-> **Nothing is created unless everything can be**, as with `add-bulk`: an ID below the test range or already held, two rows sharing an ID or a name, a name that breaks a division's rules, an unknown nationality, a row of the wrong width and a nationality while `/test-mode nationality` is off refuse the whole list and name every fault at once. A save discarded after a fault creates no driver, and the reply says to run it again.
+> **Nothing is created unless everything can be**, as with `add-bulk`: an ID below the test range, already held or holding a signup, two rows sharing an ID or a name, a name that breaks a division's rules, an unknown nationality, a row of the wrong width and a nationality while `/test-mode nationality` is off refuse the whole list and name every fault at once. A save discarded after a fault creates no driver, and the reply says to run it again.
 
 > Discord caps the box at 4000 characters. The generator writes the list as `sign_up.csv`, with `--record`.
 
@@ -1059,7 +1059,7 @@ It makes no signup channel, wizard or review panel, grants no role and posts not
 |-----------|------|----------|-------------|
 | `user_id` | String | ✅ | Synthetic user ID, as shown by `roster add` or `roster list` |
 
-**Refused, changing nothing, when** the fake driver's signup is in progress (finish it — approve or reject it — or cancel it first), or it has raced or holds a confirmed seat: run [`/driver sack`](#driver-commands) first, and a fake driver who has raced stays until test mode ends.
+**Refused, changing nothing, when** the fake driver has ever signed up: any signup record of it is kept, approved or rejected, in any season and whatever the signup module's switch says, and it stays until test mode ends. That is the reply given first, whatever else holds of it. Otherwise, when its signup is in progress (finish it — approve or reject it — or cancel it first), or it has raced or holds a confirmed seat: run [`/driver sack`](#driver-commands) first, and a fake driver who has raced stays until test mode ends. With the signup module on, almost every seated fake driver has signed up, and so stays until test mode ends.
 
 #### `/test-mode roster list` — List the fake drivers
 *Access: League admin · Requires test mode active*
@@ -1077,7 +1077,7 @@ Prints each fake driver with their synthetic user ID, their state, the nationali
 |-----------|------|----------|-------------|
 | `division` | String | ✅ | Division name |
 
-Clears the fake drivers seated in the division. It is refused as a whole, naming them, where any is held as `roster remove` holds it: it has raced or holds a confirmed seat.
+Clears the fake drivers seated in the division. It is refused as a whole, naming them, where any is held as `roster remove` holds it: it has signed up, which is named first in a sentence of its own, or it has raced or holds a confirmed seat. Each driver is named once.
 
 > **Setting check-in answers.** The attendance module's own test tool, [`/attendance test rsvp`](#attendance-test-rsvp--bulk-set-rsvp-statuses), opens a form for setting the RSVP status of the test drivers in a division's open check-in. It is described with the attendance module's commands. It is a league admin's, as every command here is, and it is refused while test mode is off.
 

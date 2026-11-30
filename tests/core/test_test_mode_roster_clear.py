@@ -61,6 +61,14 @@ def _kept(names: str) -> str:
     )
 
 
+def _signed_up_kept(names: str) -> str:
+    """The refusal of a clear of Am holding the fake drivers *names* who have signed up."""
+    return (
+        f"⛔ **Am** holds fake drivers who have signed up: {names}. A fake driver who has signed "
+        "up stays until test mode ends."
+    )
+
+
 async def _seat_fake(league, user_id, name, team, seat, division) -> None:
     await league.write(
         "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
@@ -279,6 +287,33 @@ async def _both_raced(league) -> None:
     league.bot.divisions_raced_read.subscribe(raced_in)
 
 
+async def _signup_kept(league, user_id: str, *, approved: bool) -> None:
+    """Signup keeps a signup record under *user_id*, approved or not."""
+    await league.write(
+        "INSERT INTO signup_records (season_id, discord_user_id, created_at, approved) "
+        "VALUES (?, ?, '2026-01-01T00:00:00', ?)",
+        SEASON_ID, user_id, int(approved),
+    )
+
+
+async def _alpha_signed_up(league) -> None:
+    """Mock Alpha once signed up and was rejected: signup keeps the record. Their McLaren seat in
+    Am is not confirmed, and neither has raced."""
+    await _signup_kept(league, ALPHA, approved=False)
+
+
+async def _alpha_signed_up_and_both_confirmed(league) -> None:
+    """Mock Alpha's signup was approved and their McLaren seat in Am confirmed; Mock Beta never
+    signed up, and their McLaren seat in Am is confirmed too."""
+    await _alpha_confirmed(league)
+    await _signup_kept(league, ALPHA, approved=True)
+    await league.write(
+        "UPDATE driver_season_assignments SET committed = 1 WHERE driver_profile_id = "
+        "(SELECT id FROM driver_profiles WHERE discord_user_id = ?)",
+        BETA,
+    )
+
+
 @pytest.mark.parametrize(
     "meanwhile, division, refusal",
     [
@@ -289,6 +324,14 @@ async def _both_raced(league) -> None:
         ),
         pytest.param(
             _both_raced, "Am", _kept("**Mock Alpha**, **Mock Beta**"), id="two who raced"
+        ),
+        pytest.param(
+            _alpha_signed_up, "Am", _signed_up_kept("**Mock Alpha**"), id="one who signed up",
+        ),
+        pytest.param(
+            _alpha_signed_up_and_both_confirmed, "Am",
+            f"{_signed_up_kept('**Mock Alpha**')} {_kept('**Mock Beta**')[2:]}",
+            id="one who signed up and one confirmed who never did",
         ),
     ],
 )
@@ -302,7 +345,12 @@ async def test_it_is_refused_at_the_ask(league, meanwhile, division, refusal):
     fake driver who has raced or holds a confirmed seat, the whole division refused, "**Am**
     holds fake drivers who have raced or hold a confirmed seat: **Mock Alpha**[, **Mock Beta**].
     Run `/driver sack` first; a fake driver who has raced stays until test mode ends.", naming
-    every such driver and no other. Nothing is queued, every driver stands, Mock Beta included
+    every such driver and no other. Where Mock Alpha holds a signup record, approved or rejected,
+    the reply names them first, and once, in a sentence of its own: "**Am** holds fake drivers who
+    have signed up: **Mock Alpha**. A fake driver who has signed up stays until test mode ends.";
+    where Mock Beta, who never signed up, holds a confirmed seat beside Mock Alpha's, the same
+    line goes on to name Mock Beta alone in today's sentence, without a second ⛔. Nothing is
+    queued, every driver stands, Mock Beta included
     where only Mock Alpha is named, the bot's delete hook is not called, nothing is audited, and
     the log channel takes the refusal line."""
     if meanwhile is not None:

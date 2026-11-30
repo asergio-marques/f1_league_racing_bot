@@ -19,7 +19,9 @@ A module's own test tool sits under that module's group, not here, and is test m
 same: `/attendance test rsvp` sets the RSVP status of fake drivers. `/test-mode roster
 sign-up-bulk` is the one exception: it sits here because it creates the roster's drivers, and
 signup's part is handed to signup through the two hooks `fake_signups_ready_read` and
-`fake_signups_approved` (architecture.md, "What each part may do").
+`fake_signups_approved`, and which accounts hold a signup, which the add, remove and clear
+commands and both imports judge by, through `signed_up_read` (architecture.md, "What each part
+may do" and "How modules and core fit together").
 
 Every command here is a league admin's — the core specification places the whole of test
 mode at that tier, backup and restore no more than the rest — and is given in the

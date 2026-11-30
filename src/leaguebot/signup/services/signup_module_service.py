@@ -1105,6 +1105,27 @@ async def driver_signup_on(
     return await cursor.fetchone()
 
 
+async def signed_up_on(db: aiosqlite.Connection, accounts: Iterable[str]) -> set[str]:
+    """The accounts among *accounts* that hold any signup record, read on *db*: in any season,
+    approved or rejected, whatever the module's switch says. A wizard begun and abandoned leaves
+    no signup record, and so does not count.
+
+    Signed up to core's `signed_up_read`, which the roster's add, add-bulk, sign-up-bulk, remove
+    and clear ask on the connection they hold: a fake driver who has signed up is kept until test
+    mode ends, and no new fake driver takes an ID that holds a signup (architecture.md, "How
+    modules and core fit together"). Accounts are handed as text, as they are kept.
+    """
+    held = list(accounts)
+    if not held:
+        return set()
+    cursor = await db.execute(
+        "SELECT DISTINCT discord_user_id FROM signup_records "
+        f"WHERE discord_user_id IN ({', '.join('?' * len(held))})",
+        held,
+    )
+    return {str(row[0]) for row in await cursor.fetchall()}
+
+
 async def driver_names(
     service: SignupModuleService, profile_ids: Iterable[int], season_id: int | None = None
 ) -> SignupNames:

@@ -11,6 +11,7 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from tests.support.delete_hooks import DRIVER_HOOKS, delete_hooks
+from tests.support.driver_records_hooks import signed_up_read
 
 
 SERVER_ID = 7373
@@ -63,11 +64,12 @@ async def _seed_season(db_path):
 
 async def _add(db_path, name="Mock Alpha"):
     """Create the fake driver *name* through the roster's writer, on a connection of the test's
-    own, committed as a change's save commits it."""
+    own, committed as a change's save commits it, signup asked who has signed up as the builder
+    asks it."""
     from leaguebot.core.services.test_mode.test_roster_service import add_test_driver_on
 
     async with get_connection(db_path) as db:
-        result = await add_test_driver_on(db, name)
+        result = await add_test_driver_on(db, name, signed_up_read=signed_up_read())
         await db.commit()
     return result
 
@@ -90,15 +92,27 @@ async def _remove(db_path, discord_user_id: int):
 
 async def test_each_driver_takes_the_next_synthetic_id_and_no_seat(db_path):
     """Mock Alpha and then Mock Bravo are created in a season whose team has two free seats. Each
-    takes the next synthetic ID, Mock Bravo's one past Mock Alpha's; both are at Not Signed Up,
-    and both of the team's seats are still free."""
+    takes the next synthetic ID, Mock Bravo's one past Mock Alpha's. Signup then keeps a signup,
+    one rejected and one approved, under each of the next two IDs, as deleted fake drivers leave
+    them: Mock Charlie, created next, steps past both and takes the ID after them. All three are
+    at Not Signed Up, and both of the team's seats are still free."""
     first = await _add(db_path, name="Mock Alpha")
     second = await _add(db_path, name="Mock Bravo")
+    async with get_connection(db_path) as db:
+        for step, approved in ((1, 0), (2, 1)):
+            await db.execute(
+                "INSERT INTO signup_records (discord_user_id, created_at, approved) "
+                "VALUES (?, '2026-03-01T12:00:00+00:00', ?)",
+                (str(second["discord_user_id"] + step), approved),
+            )
+        await db.commit()
+    third = await _add(db_path, name="Mock Charlie")
 
     assert second["discord_user_id"] == first["discord_user_id"] + 1
+    assert third["discord_user_id"] == second["discord_user_id"] + 3
     async with get_connection(db_path) as db:
         cursor = await db.execute("SELECT current_state FROM driver_profiles ORDER BY id")
-        assert [r[0] for r in await cursor.fetchall()] == ["NOT_SIGNED_UP"] * 2
+        assert [r[0] for r in await cursor.fetchall()] == ["NOT_SIGNED_UP"] * 3
         cursor = await db.execute(
             "SELECT COUNT(*) FROM team_seats WHERE driver_profile_id IS NOT NULL"
         )

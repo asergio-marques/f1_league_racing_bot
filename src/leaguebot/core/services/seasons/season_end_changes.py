@@ -51,8 +51,9 @@ test mode is on, then `end`, one save that runs the driver pass (no history is w
 having none), switches test mode off and deletes the season, **last**. After that save, where test mode
 was on, the `/driver` and `/signup` swap runs (as in the completion's fifth step), then each driver the pass reaches has their signup channel's notice and lock or their driver role as jobs of their
 own, and the portraits of the drivers deleted are discarded. The saved test-mode state is kept,
-a season aborted being one abandoned. The signup records are keyed by account and outlive the season, so a channel is still
-held after the save.
+a season aborted being one abandoned. The save deletes the season's signup records with it, but a
+signup channel is found through the wizard's record, which is kept by account, so a channel is
+still held after the save.
 """
 from __future__ import annotations
 

@@ -118,11 +118,12 @@ def test_roster_sign_up_bulk_change(
     *,
     fake_signups_ready_read: AwaitedHook,
     fake_signups_approved: AwaitedHook,
+    signed_up_read: AwaitedHook,
     now: Callable[[], datetime],
 ) -> ChangeType:
     """The `core.test_roster_sign_up_bulk` change type, for the builder to register:
-    *fake_signups_ready_read* and *fake_signups_approved* are the hooks signup signs up to, and
-    *now* the queue's clock, read when the save runs."""
+    *fake_signups_ready_read*, *fake_signups_approved* and *signed_up_read* are the hooks signup
+    signs up to, and *now* the queue's clock, read when the save runs."""
 
     async def judge(db: aiosqlite.Connection, payload: dict[str, Any]) -> BulkPlan | str:
         """The plan to create and sign up the list, or the reply refusing it, every fault named."""
@@ -133,7 +134,7 @@ def test_roster_sign_up_bulk_change(
         faults: list[str] = []
         answers = await fake_signups_ready_read.call(db)
         faults += [fault for answer in answers for fault in answer] if answers else [NO_SIGNUP]
-        judged = await judge_bulk_on(db, drivers)
+        judged = await judge_bulk_on(db, drivers, signed_up_read)
         plan = None if isinstance(judged, list) else judged
         faults += judged if isinstance(judged, list) else []
         faults += await _nationality_faults_on(db, drivers)

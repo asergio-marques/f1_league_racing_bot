@@ -75,6 +75,15 @@ the latest signup of one account (`get_record`, `get_record_on`, `mark_approved_
 Records are inserted, never overwritten, save that a correction updates the one it was asked of
 (`save_record_on`; `SignupRecord`'s docstring).
 
+**A signup outlives the driver who made it, and the account it is kept under may be taken again.**
+A fake driver deleted by the toggle, a completion or a cancellation leaves their signups under
+their fake account, and a new fake driver given that account would show them. Signup therefore
+says, on request, which accounts hold any signup record (`signed_up_on`), which core asks so as to
+give no such account to a new fake driver and to keep a fake driver who holds one (core
+specification, "Fake drivers and rosters"; "The hooks signup signs up to", below). *Rejected:*
+deleting the signups with the driver, since the core specification keeps a deleted driver's signups
+with the season.
+
 Because no table of signup's refers to `driver_profiles`, a driver deleted or merged leaves signup
 with nothing to delete or re-point, and signup signs up to neither `profiles_deleted` nor
 `profiles_merged`. A change of a driver's current account moves only the held channel's wizard row
@@ -260,7 +269,7 @@ The services sit flat in `signup/services/`, each file a topic. The table groups
 
 | Topic | Files | Holds |
 |---|---|---|
-| The service | `signup_module_service` | `SignupModuleService`, the reads and the `*_on` writers of every table, and signup's subscribers to core's hooks (the confirmation's copy, a driver's names, the turn-down, the account change, the season's delete, the pack, the review's section) |
+| The service | `signup_module_service` | `SignupModuleService`, the reads and the `*_on` writers of every table, and signup's subscribers to core's hooks (the confirmation's copy, a driver's names, the turn-down, the account change, the season's delete, the pack, the review's section, and `signed_up_on`, which says which accounts hold any signup) |
 | Settings | `signup_settings`, `channel_setting`, `close_time_settings`, `module_switch_settings` | the five `/signup` settings that are not the channel or the close time, and `open_to_change`, the refusal they share; `/signup channel`; the close-time group; the switch-on |
 | The helper's signup | `fake_signups` | signup's two subscribers for `/test-mode roster sign-up-bulk`: the faults that stand in its way, and each fake driver's signup, recorded and approved |
 | The switch-off | `signup_off_change` | `module.off:signup` |
@@ -677,6 +686,7 @@ several modules join a hook the entry point calls the function in its order.
 | `fingerprint_areas_read` | `fingerprint_areas.fingerprint_areas` | its channel, window, settings and slots in the season's fingerprint, whatever its switch |
 | `in_memory_state_cleared` | `signup_views.clear_pending_reasons` | drops the pending reasons |
 | `fake_signups_ready_read` | `fake_signups.fake_signups_faults_on` | the faults that stand in the way of signing fake drivers up, as values, whatever the switch says: the module off, or else unconfigured, or else signups not open and no availability slot |
+| `signed_up_read` | `signup_module_service.signed_up_on` | which of the accounts asked hold any signup record, in any season, approved or rejected, and whatever the switch says; a wizard begun and abandoned leaves none |
 | `fake_signups_approved` | `fake_signups.fake_signups_approved_on` | the signup each fake driver would have made, recorded with default answers to the open window and approved, the driver moved through Pending Signup Completion and Pending Admin Approval to Unassigned by core's `transition_on`, and the audit records handed back |
 
 Signup's switch is the keyed hook `ModuleService.register_switch` under `"signup"`. Three of the
@@ -685,7 +695,8 @@ themselves and do nothing while it is off: the confirmation's copy (`configurati
 the turn-down (`driver_turned_down_on`) and the account change (`driver_account_changed_on`;
 `test_a_held_channel_stays_while_the_signup_module_is_off`). A season's end returning its drivers
 (`drivers_returned_on`), the season's delete and the pack write whatever the switch says, reading
-none. The names a signup gives, the channels and the fingerprint read none either, as their
+none. The names a signup gives, the channels, the fingerprint and the accounts that hold a signup
+(`signed_up_on`, a signup being kept whatever the switch says) read none either, as their
 docstrings say (`driver_names`, `channel_uses`, `fingerprint_areas`): a signup kept still names its
 driver, and rows and channels held are held off or on.
 

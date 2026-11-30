@@ -24,6 +24,8 @@ import pytest
 from leaguebot.core.cogs import test_mode_cog
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.settings.config_service import ConfigService
+from tests.support.delete_hooks import DRIVER_HOOKS, delete_hooks
+from tests.support.driver_records_hooks import signed_up_read
 from tests.support.change_queue import (
     Clock,
     acknowledgement,
@@ -155,11 +157,12 @@ def cog(db_path):
 
 async def _add(cog, *, name="Mock Alpha"):
     """Create the fake driver *name*, at Not Signed Up and unseated, through the roster's writer:
-    the listing's tests need fake drivers, not the command that creates them."""
+    the listing's tests need fake drivers, not the command that creates them. Signup is asked who
+    has signed up as the builder asks it."""
     from leaguebot.core.services.test_mode.test_roster_service import add_test_driver_on
 
     async with get_connection(cog.bot.db_path) as db:
-        result = await add_test_driver_on(db, name)
+        result = await add_test_driver_on(db, name, signed_up_read=signed_up_read())
         await db.commit()
     assert not isinstance(result, str), result
     return result
@@ -571,6 +574,28 @@ class TestRosterListShowsIt:
 
         line = _line_of(await self._list(cog), "Mock Alpha")
 
+        assert "—" in line
+
+    async def test_a_driver_added_after_test_mode_ended_prints_a_dash(self, cog):
+        """Mock Alpha's approved signup to the season gave British. Every fake driver is then
+        deleted, as switching test mode off deletes them, and signup keeps Mock Alpha's signup.
+        Mock Bravo is created next and has never signed up: Mock Bravo takes another ID than Mock
+        Alpha held, and its line marks the nationality with a dash, not British."""
+        from leaguebot.core.services.test_mode.test_roster_service import (
+            clear_all_test_drivers_on,
+        )
+
+        alpha = await _add(cog, name="Mock Alpha")
+        await _signed_up(cog, alpha, "British")
+        async with get_connection(cog.bot.db_path) as db:
+            await clear_all_test_drivers_on(db, **delete_hooks(*DRIVER_HOOKS))
+            await db.commit()
+        bravo = await _add(cog, name="Mock Bravo")
+
+        line = _line_of(await self._list(cog), "Mock Bravo")
+
+        assert bravo["discord_user_id"] != alpha["discord_user_id"]
+        assert "British" not in line
         assert "—" in line
 
     async def test_a_seated_driver_shows_its_team_and_division(self, cog):

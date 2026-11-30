@@ -178,6 +178,7 @@ def _make_hooks(bot: LeagueBot) -> None:
     bot.test_mode_turned_on = AwaitedHook()
     bot.season_approved = AwaitedHook()
     bot.divisions_raced_read = AwaitedHook()
+    bot.signed_up_read = AwaitedHook()
     bot.fake_signups_ready_read = AwaitedHook()
     bot.fake_signups_approved = AwaitedHook()
     bot.season_standing_read = AwaitedHook()
@@ -965,12 +966,13 @@ def register_change_types(bot: LeagueBot) -> None:
         )
     )
     bot.change_queue.register(test_mode_former_driver_change())
-    bot.change_queue.register(test_roster_add_change())
-    bot.change_queue.register(test_roster_add_bulk_change())
+    bot.change_queue.register(test_roster_add_change(signed_up_read=bot.signed_up_read))
+    bot.change_queue.register(test_roster_add_bulk_change(signed_up_read=bot.signed_up_read))
     bot.change_queue.register(
         test_roster_sign_up_bulk_change(
             fake_signups_ready_read=bot.fake_signups_ready_read,
             fake_signups_approved=bot.fake_signups_approved,
+            signed_up_read=bot.signed_up_read,
             now=lambda: bot.change_queue.now(),
         )
     )
@@ -978,12 +980,14 @@ def register_change_types(bot: LeagueBot) -> None:
         test_roster_remove_change(
             profiles_deleted=bot.profiles_deleted,
             divisions_raced_read=bot.divisions_raced_read,
+            signed_up_read=bot.signed_up_read,
         )
     )
     bot.change_queue.register(
         test_roster_clear_change(
             profiles_deleted=bot.profiles_deleted,
             divisions_raced_read=bot.divisions_raced_read,
+            signed_up_read=bot.signed_up_read,
         )
     )
     for setting in (

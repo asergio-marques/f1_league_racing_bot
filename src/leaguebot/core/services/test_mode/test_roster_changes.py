@@ -8,14 +8,17 @@ nothing was changed. What the add-bulk, remove and clear kinds judge and write i
 factories' docstrings; what follows is `core.test_roster_add`'s.
 
 `/test-mode roster add` is **a change carrying the fake driver's name**, and nothing more: the
-driver is created at Not Signed Up with no seat and no nationality, its ID allocated by the bot.
+driver is created at Not Signed Up with no seat and no nationality, its ID allocated by the bot,
+stepping past any ID that holds a signup.
 Its division, team and seat are decided as any driver's, by `/driver assign` once its signup is
 approved, and its nationality is the one its signup gave.
 
 **The refusals are the check's**, judged at the ask and again as the change starts, in the league's
-log channel either time, in the words the command has always used: test mode not on, and what creating the driver is refused for (`judge_add_on`): the name and no
-live season. The save judges once more on its own connection, ending the change in the same words
-where one has come up since, changing nothing and not stopping the lane.
+log channel either time, in the words the command has always used: test mode not on, and what
+creating the driver is refused for (`judge_add_on`): the name and no live season. The ID given out
+holds no signup, which the `signed_up_read` hook, handed to the change type, answers. The save
+judges once more on its own connection, ending the change in the same words where one has come up
+since, changing nothing and not stopping the lane.
 
 **One SAVE** creates the driver (`seat_on`) and writes the `TEST_DRIVER_ADDED` audit entry, which
 records the driver and its ID, and the log line, stamped by the queue's clock. The synthetic id is
@@ -64,6 +67,7 @@ from leaguebot.core.services.test_mode.test_roster_service import (
     locate_division_on,
     seat_bulk_on,
     seat_on,
+    signed_up_among,
 )
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
@@ -80,6 +84,13 @@ SAVE = "save"
 #: `/test-mode roster add` as the line names it.
 ADD_COMMAND = "/test-mode roster add"
 
+#: What `roster remove` answers a fake driver who has signed up, ahead of every other reason, a
+#: signup once made being kept until test mode ends.
+SIGNED_UP_REMOVAL = (
+    "⛔ **{driver_name}** has signed up, and a fake driver who has signed up stays until test mode "
+    "ends."
+)
+
 #: What `roster remove` answers a fake driver part way through a signup, and what it and `roster
 #: clear` answer one who has raced or holds a confirmed seat, which only `/driver sack` undoes.
 SIGNUP_UNDER_WAY = (
@@ -93,6 +104,13 @@ KEPT_REMOVAL = (
 KEPT_CLEARING = (
     "⛔ **{division}** holds fake drivers who have raced or hold a confirmed seat: {names}. "
     "Run `/driver sack` first; a fake driver who has raced stays until test mode ends."
+)
+
+#: What `roster clear` answers, first and in a sentence of its own, a division holding fake drivers
+#: who have signed up; the sentence of those who raced or hold a confirmed seat follows it.
+SIGNED_UP_CLEARING = (
+    "⛔ **{division}** holds fake drivers who have signed up: {names}. A fake driver who has "
+    "signed up stays until test mode ends."
 )
 
 #: `/test-mode roster add-bulk` as the line names it.
@@ -161,15 +179,16 @@ async def has_raced_or_holds_a_confirmed_seat(
     return any(await divisions_raced_read.call(db, [driver.discord_user_id]))
 
 
-def test_roster_add_change() -> ChangeType:
-    """The `core.test_roster_add` change type, for the builder to register."""
+def test_roster_add_change(*, signed_up_read: AwaitedHook) -> ChangeType:
+    """The `core.test_roster_add` change type, for the builder to register: *signed_up_read* is the
+    hook signup signs up to so that the ID given out holds no signup."""
 
     async def judge(db: aiosqlite.Connection, payload: dict[str, Any]) -> AddPlan | str:
         """The plan to create the driver, or the reply refusing it."""
         refusal = await standing_refusal_on(db)
         if refusal is not None:
             return refusal
-        judged = await judge_add_on(db, str(payload["driver_name"]))
+        judged = await judge_add_on(db, str(payload["driver_name"]), signed_up_read)
         return f"⛔ {judged}" if isinstance(judged, str) else judged
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -245,8 +264,9 @@ def _drivers_of(payload: dict[str, Any]) -> list[ParsedDriver]:
     return [ParsedDriver(**driver) for driver in payload["drivers"]]
 
 
-def test_roster_add_bulk_change() -> ChangeType:
-    """The `core.test_roster_add_bulk` change type, for the builder to register.
+def test_roster_add_bulk_change(*, signed_up_read: AwaitedHook) -> ChangeType:
+    """The `core.test_roster_add_bulk` change type, for the builder to register: *signed_up_read* is
+    the hook signup signs up to so that an ID holding a signup is refused.
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
     not on, and every fault the database shows in the roster
@@ -262,7 +282,7 @@ def test_roster_add_bulk_change() -> ChangeType:
         refusal = await standing_refusal_on(db)
         if refusal is not None:
             return refusal
-        judged = await judge_bulk_on(db, _drivers_of(payload))
+        judged = await judge_bulk_on(db, _drivers_of(payload), signed_up_read)
         return format_roster_errors(judged) if isinstance(judged, list) else judged
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -333,18 +353,23 @@ def _removed_entry(found: FakeDriver) -> dict[str, Any]:
 
 
 def test_roster_remove_change(
-    *, profiles_deleted: AwaitedHook, divisions_raced_read: AwaitedHook
+    *,
+    profiles_deleted: AwaitedHook,
+    divisions_raced_read: AwaitedHook,
+    signed_up_read: AwaitedHook,
 ) -> ChangeType:
     """The `core.test_roster_remove` change type, for the builder to register: *profiles_deleted*
-    is the hook each module signs up to so that it deletes its own rows of the drivers deleted, and
-    *divisions_raced_read* the one results signs up to so that a driver who has raced is known.
+    is the hook each module signs up to so that it deletes its own rows of the drivers deleted,
+    *divisions_raced_read* the one results signs up to so that a driver who has raced is known, and
+    *signed_up_read* the one signup signs up to so that a driver who has signed up is known.
 
     A change type of its own on the league lane, **carrying the synthetic id typed** (`user_id`),
     which the form of the command has read as a number. The ask reads the driver's name and
     division into the payload (`fill`), for the reply of a save a league admin discarded.
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
-    not on, no fake driver holding the id (a real driver's id is one), a signup in progress
+    not on, no fake driver holding the id (a real driver's id is one), a driver who has signed up
+    (kept until test mode ends, whatever else holds of them, so said first), a signup in progress
     (finish it, or cancel it, first), and a driver who has raced or holds a confirmed seat, which
     `/driver sack` undoes first. **One SAVE** judges once more on its own connection, deletes the driver, keeping
     their history, and writes the `TEST_DRIVER_REMOVED` audit entry, on the division they were
@@ -359,6 +384,8 @@ def test_roster_remove_change(
         found = await find_test_driver_on(db, int(payload["user_id"]))
         if isinstance(found, str):
             return f"⛔ {found}"
+        if await signed_up_among(db, signed_up_read, [found.discord_user_id]):
+            return SIGNED_UP_REMOVAL.format(driver_name=found.display_name)
         if found.state in SIGNUP_IN_PROGRESS:
             return SIGNUP_UNDER_WAY.format(driver_name=found.display_name)
         if await has_raced_or_holds_a_confirmed_seat(db, found, divisions_raced_read):
@@ -438,17 +465,23 @@ def test_roster_remove_change(
 
 
 def test_roster_clear_change(
-    *, profiles_deleted: AwaitedHook, divisions_raced_read: AwaitedHook
+    *,
+    profiles_deleted: AwaitedHook,
+    divisions_raced_read: AwaitedHook,
+    signed_up_read: AwaitedHook,
 ) -> ChangeType:
     """The `core.test_roster_clear` change type, for the builder to register: *profiles_deleted*
-    is the hook each module signs up to so that it deletes its own rows of the drivers deleted.
+    is the hook each module signs up to so that it deletes its own rows of the drivers deleted,
+    *divisions_raced_read* the one results signs up to so that a driver who has raced is known, and
+    *signed_up_read* the one signup signs up to so that a driver who has signed up is known.
 
     A change type of its own on the league lane, **carrying the division as typed**.
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
-    not on, no such division in the live season, and a fake driver in it who has raced or holds a
-    confirmed seat, which refuses the whole division and names them, `/driver sack` undoing it
-    first. **One SAVE** judges once more on its
+    not on, no such division in the live season, and a fake driver in it who has signed up (kept
+    until test mode ends, so named first, in a sentence of its own) or has raced or holds a
+    confirmed seat (`/driver sack` undoing it first), which refuses the whole division and names
+    them, each driver once, in one reply. **One SAVE** judges once more on its
     own connection, deletes every fake driver seated in the division, keeping their history, and
     writes a `TEST_DRIVER_REMOVED` audit entry for each, in the order they were created, and the
     line. A division holding no fake driver is an ordinary answer: it is said, and the line says
@@ -467,15 +500,31 @@ def test_roster_clear_change(
             return f"⛔ {located}"
         division_id, division_name = located
         drivers = await fake_drivers_in_division_on(db, division_id)
+        signed_up = await signed_up_among(
+            db, signed_up_read, [str(driver.discord_user_id) for driver in drivers]
+        )
+        signed_up_names = [d for d in drivers if str(d.discord_user_id) in signed_up]
         kept = [
             driver for driver in drivers
-            if await has_raced_or_holds_a_confirmed_seat(db, driver, divisions_raced_read)
+            if str(driver.discord_user_id) not in signed_up
+            and await has_raced_or_holds_a_confirmed_seat(db, driver, divisions_raced_read)
         ]
-        if kept:
-            return KEPT_CLEARING.format(
-                division=division_name,
-                names=", ".join(f"**{driver.display_name}**" for driver in kept),
-            )
+        if signed_up_names or kept:
+            sentences = []
+            if signed_up_names:
+                sentences.append(
+                    SIGNED_UP_CLEARING.format(
+                        division=division_name,
+                        names=", ".join(f"**{d.display_name}**" for d in signed_up_names),
+                    )
+                )
+            if kept:
+                sentence = KEPT_CLEARING.format(
+                    division=division_name,
+                    names=", ".join(f"**{driver.display_name}**" for driver in kept),
+                )
+                sentences.append(sentence[2:] if sentences else sentence)
+            return " ".join(sentences)
         return division_id, drivers
 
     async def check(ctx: CheckContext) -> Verdict:

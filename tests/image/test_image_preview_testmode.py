@@ -31,6 +31,7 @@ from leaguebot.core.services.test_mode import test_roster_service
 from leaguebot.image.services.config.image_config_service import ImageConfigService
 from leaguebot.image.services.preview.image_preview_service import resolve_context as _resolve_context
 from leaguebot.core.services.seasons.season_service import SeasonService
+from tests.support.driver_records_hooks import signed_up_read
 from tests.support.saves import create_image_defaults
 
 
@@ -127,12 +128,15 @@ async def _seed_test_season(
                 )
         await db.commit()
 
-    # Created through the same service `/test-mode roster add` calls, so the fixture cannot
-    # drift from what test mode actually creates, then seated as a placement seats a driver.
+    # Created through the same service `/test-mode roster add` calls, signup asked who has signed
+    # up as the builder asks it, so the fixture cannot drift from what test mode actually creates,
+    # then seated as a placement seats a driver.
     for index, name in enumerate(MOCK_NAMES):
         team = "Redline" if index < 2 else "Bluewave"
         async with get_connection(db_path) as db:
-            result = await test_roster_service.add_test_driver_on(db, name)
+            result = await test_roster_service.add_test_driver_on(
+                db, name, signed_up_read=signed_up_read()
+            )
             assert not isinstance(result, str), result
             await _seat(db, result["profile_id"], team, season_id, division_id)
             if nationalities:
