@@ -85,10 +85,10 @@ SAVE = "save"
 ADD_COMMAND = "/test-mode roster add"
 
 #: What `roster remove` answers a fake driver who has signed up, ahead of every other reason, a
-#: signup once made being kept until test mode ends.
+#: signup once made being kept for good.
 SIGNED_UP_REMOVAL = (
-    "⛔ **{driver_name}** has signed up, and a fake driver who has signed up stays until test mode "
-    "ends."
+    "⛔ **{driver_name}** has signed up, and a fake driver who has signed up is never "
+    "removed."
 )
 
 #: What `roster remove` answers a fake driver part way through a signup, and what it and `roster
@@ -99,18 +99,18 @@ SIGNUP_UNDER_WAY = (
 )
 KEPT_REMOVAL = (
     "⛔ **{driver_name}** has raced or holds a confirmed seat. Run `/driver sack` first; a fake "
-    "driver who has raced stays until test mode ends."
+    "driver who has raced is never removed."
 )
 KEPT_CLEARING = (
     "⛔ **{division}** holds fake drivers who have raced or hold a confirmed seat: {names}. "
-    "Run `/driver sack` first; a fake driver who has raced stays until test mode ends."
+    "Run `/driver sack` first; a fake driver who has raced is never removed."
 )
 
 #: What `roster clear` answers, first and in a sentence of its own, a division holding fake drivers
 #: who have signed up; the sentence of those who raced or hold a confirmed seat follows it.
 SIGNED_UP_CLEARING = (
     "⛔ **{division}** holds fake drivers who have signed up: {names}. A fake driver who has "
-    "signed up stays until test mode ends."
+    "signed up is never removed."
 )
 
 #: `/test-mode roster add-bulk` as the line names it.
@@ -167,7 +167,7 @@ async def has_raced_or_holds_a_confirmed_seat(
     flag is set, or a module asked through *divisions_raced_read* holds a record of them in some
     division. Holds a confirmed seat: they hold a committed placement now. A membership row a
     confirmed placement once left is neither: a driver `/driver sack` freed without their racing
-    is removable. Such a driver is removed only by `/driver sack`, or by test mode ending."""
+    is removable. Such a driver is undone only by `/driver sack`, never removed."""
     if driver.former_driver:
         return True
     cursor = await db.execute(
@@ -369,7 +369,7 @@ def test_roster_remove_change(
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
     not on, no fake driver holding the id (a real driver's id is one), a driver who has signed up
-    (kept until test mode ends, whatever else holds of them, so said first), a signup in progress
+    (never removed, whatever else holds of them, so said first), a signup in progress
     (finish it, or cancel it, first), and a driver who has raced or holds a confirmed seat, which
     `/driver sack` undoes first. **One SAVE** judges once more on its own connection, deletes the driver, keeping
     their history, and writes the `TEST_DRIVER_REMOVED` audit entry, on the division they were
@@ -478,8 +478,8 @@ def test_roster_clear_change(
     A change type of its own on the league lane, **carrying the division as typed**.
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
-    not on, no such division in the live season, and a fake driver in it who has signed up (kept
-    until test mode ends, so named first, in a sentence of its own) or has raced or holds a
+    not on, no such division in the live season, and a fake driver in it who has signed up (never
+    removed, so named first, in a sentence of its own) or has raced or holds a
     confirmed seat (`/driver sack` undoing it first), which refuses the whole division and names
     them, each driver once, in one reply. **One SAVE** judges once more on its
     own connection, deletes every fake driver seated in the division, keeping their history, and

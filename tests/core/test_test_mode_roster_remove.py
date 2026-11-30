@@ -37,7 +37,6 @@ _AUDIT_TYPE = "TEST_DRIVER_REMOVED"
 _DOING = "Removing fake driver **Mock Alpha**"
 _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
 _NOT_FOUND = "⛔ No test driver found with that user ID on this server."
-NEVER_REMOVED = "#729: the refusal still says the fake driver stays until test mode ends"
 
 _MID_SIGNUP = (
     "⛔ **Mock Alpha** has a signup in progress. Finish it — approve or reject it — or cancel it "
@@ -303,27 +302,21 @@ async def _signed_up_meanwhile(league) -> None:
         ),
         pytest.param(
             _former_driver, MOCK_ID, _KEPT, id="a former driver",
-            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
             _raced, MOCK_ID, _KEPT, id="a driver who raced",
-            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
             _seat_confirmed, MOCK_ID, _KEPT, id="a confirmed seat",
-            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
             _signed_up_and_unseated, MOCK_ID, _SIGNED_UP, id="signed up and unseated",
-            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
             _signed_up_awaiting_review, MOCK_ID, _SIGNED_UP, id="signed up awaiting review",
-            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
             _signed_up_and_seated, MOCK_ID, _SIGNED_UP, id="signed up and seated",
-            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
     ],
 )
@@ -443,11 +436,9 @@ async def _removed_meanwhile(league) -> None:
         pytest.param(_removed_meanwhile, _NOT_FOUND, id="the driver gone"),
         pytest.param(
             _seat_confirmed, _KEPT, id="the seat confirmed",
-            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
             _signed_up_meanwhile, _SIGNED_UP, id="signed up meanwhile",
-            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
     ],
 )
