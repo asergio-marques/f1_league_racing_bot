@@ -644,8 +644,6 @@ async def test_a_long_outcome_is_sent_in_parts(env):
 TAKEN_DOWN = 707
 #: The line a change whose reply's channel it took down tells the interaction channel instead.
 TOLD = "✅ The dummy thing is done, and its channel taken down."
-#: Why the queue's telling of a change that takes down its reply's channel is marked to fail.
-TAKEN_DOWN_PENDING = "#705: the queue does not yet leave alone a reply whose channel was taken down"
 
 
 def _lost_reply_errors(caplog) -> list[logging.LogRecord]:
@@ -729,7 +727,6 @@ async def test_a_change_that_takes_down_its_reply_s_channel_tells_the_interactio
         assert bool(broke) == (case == "hook raises")
 
 
-@pytest.mark.xfail(strict=True, reason=TAKEN_DOWN_PENDING)
 async def test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_alone(env, caplog):
     """A member presses in channel 707 for a change whose first job takes that channel down and
     whose second job then fails: the queue stops at the second job, its stop notice in the log
