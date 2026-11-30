@@ -635,9 +635,11 @@ def amendment_stage_changes(
         if channel is None:
             return StepResult(result={"gone": True})
         message_id = int(payload["message_id"])
-        # The sanction jobs run before the take-downs and head their cards by the round's
-        # banner as it stands, so whether this banner heads one is read now, not when the
-        # rebuild was planned: a banner that also heads a sanction card is kept.
+        # The sanction jobs run before the take-downs, so whether this banner heads a card is
+        # read now, not when the rebuild was planned. A card of the rebuild goes beneath the
+        # rebuild's own heading; but where that heading was discarded, the card is recorded
+        # under the round's last banner, which may be this old one, and a banner that heads a
+        # sanction card is kept.
         async with get_connection(ctx.db_path) as db:
             if await _banners_heading_sanctions_on(db, [message_id]):
                 return StepResult(result={"kept": True})
