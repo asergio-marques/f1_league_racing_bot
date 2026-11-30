@@ -164,8 +164,9 @@ When the maintainer says a step is done:
   failure. A known defect met again is reported as "already #N", not investigated afresh.
 - Update the report.
 
-**A step that makes the maintainer reload Discord.** Where a step's reply ends with the reload
-notice (`🔄 Reload Discord (Ctrl+R on desktop) …`), or the step itself says to reload, as after
+**A step that makes the maintainer reload Discord.** Where a step's reply tells the maintainer to
+reload Discord (the `🔄 Reload Discord (Ctrl+R on desktop) …` notice, or a restart notice ending
+in a reload), or the step itself says to reload, as after
 `/test-mode toggle`, a test season's completion, cancellation or abort, a `!sync`, a backup restored and the bot
 restarted, or `/bot init` and `/bot factory-reset` where their reply asks for a restart, the reload would erase every ephemeral reply still on screen. Before
 the maintainer reloads:
