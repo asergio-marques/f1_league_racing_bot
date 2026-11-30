@@ -88,7 +88,9 @@ def track_fastest_lap_holder_id(rows: Sequence[TrackLapRow], override: int | Non
     This is not scoring's rule: :func:`fastest_lap_holder_id` compares every row, so the
     bonus stays forfeit after a disqualification. That the two compare different rows is
     deliberate, and pinned by the disqualified-driver case in
-    ``tests/results/test_results_formatter.py``.
+    ``tests/results/test_results_formatter.py`` for the holder and by
+    ``test_a_disqualified_drivers_lowest_lap_does_not_pass_the_bonus_on`` in
+    ``tests/results/test_fastest_lap_detection.py`` for the bonus.
     """
     running = [row for row in rows if row.outcome not in (OutcomeModifier.DSQ, OutcomeModifier.DNS)]
     if override is not None and any(row.driver_user_id == override for row in running):
