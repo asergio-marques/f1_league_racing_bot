@@ -816,14 +816,26 @@ def _modified(full_name: str, *changes: str) -> str:
     return "\n".join([f'✅ Team "{full_name}" updated.', *(f"  {each}" for each in changes)])
 
 
-def _modify_line(full_name: str, shorthand: str, role_name: str | None,
-                 role_id: int | None = None, moved: int = 0) -> str:
-    """`/team modify`'s line, word for word: today's, the member named as the queue names them,
-    and the role named only where *role_name* gives one, the role having changed."""
-    role = "" if role_name is None else f"  role: {role_name} (`<@&{role_id}>`)\n"
+def _named(name: str | None, role_id: int) -> str:
+    """A role as a team command's reply and line name it: its name and its mention, or the
+    mention alone where *name* is None, the role being gone from the server."""
+    return f"<@&{role_id}>" if name is None else f"{name} (<@&{role_id}>)"
+
+
+def _was_to(was: str, new: str) -> str:
+    """A value as a team command's reply and line state it: what the change replaced, an arrow
+    and what it set; or what it set alone where the two are the same."""
+    return new if was == new else f"{was} → {new}"
+
+
+def _modify_line(full_name: str, shorthand: str, role: str | None = None, moved: int = 0) -> str:
+    """`/team modify`'s line, word for word, the member named as the queue names them:
+    *full_name* and *shorthand* each as `_was_to` states it, and the role line only where *role*
+    gives one, the role having changed, its mentions in code."""
+    role_line = "" if role is None else f"  role: {_as_logged(role)}\n"
     return (
         f"{_ADMIN} | /team modify | Success\n  team: {full_name}\n  shorthand: {shorthand}\n"
-        f"{role}  seated drivers moved: {moved}"
+        f"{role_line}  seated drivers moved: {moved}"
     )
 
 
@@ -856,6 +868,10 @@ async def _mac_added_meanwhile(league):
 
 
 _NAMED_FROM = {"shorthand": "McLaren", "full_name": "McLaren F1 Team"}
+#: The line and the reply naming the role a team's change replaced, and not only the one it set.
+_WAS_NAMED = "#748: the line and reply name the new values alone, not what the change replaced"
+#: McLaren's role as it stood, and Alpine's that `/team modify` gives it, as the reply names each.
+_MCLAREN_TO_ALPINE = _was_to(_named("McLaren", 812), _named("Alpine", ALPINE_ROLE))
 #: What `/team modify` of McLaren changes, and what each change saves, records, logs and replies.
 _MODIFY_CHANGES = [
     pytest.param(
@@ -866,7 +882,10 @@ _MODIFY_CHANGES = [
             ("TEAM_ROLE_CONFIG", {"team": "McLaren", "role_id": 812},
              {"team": "MCL", "role_id": ALPINE_ROLE}),
         ],
-        _modify_line("McLaren Racing", "MCL", "Alpine", ALPINE_ROLE),
+        _modify_line(
+            _was_to("McLaren F1 Team", "McLaren Racing"), _was_to("McLaren", "MCL"),
+            _MCLAREN_TO_ALPINE,
+        ),
         _modified(
             "McLaren Racing",
             'Full name: "McLaren F1 Team" → "McLaren Racing"',
@@ -875,15 +894,15 @@ _MODIFY_CHANGES = [
             "image directory.",
             f"Role: <@&{ALPINE_ROLE}>",
         ),
-        id="both-names-and-the-role",
+        id="both-names-and-the-role", marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
     ),
     pytest.param(
         {"full_name": "McLaren Racing"},
         {**_STANDING, "McLaren": ("McLaren Racing", 812)},
         [("TEAM_NAMES", _NAMED_FROM, {"shorthand": "McLaren", "full_name": "McLaren Racing"})],
-        _modify_line("McLaren Racing", "McLaren", None),
+        _modify_line(_was_to("McLaren F1 Team", "McLaren Racing"), "McLaren"),
         _modified("McLaren Racing", 'Full name: "McLaren F1 Team" → "McLaren Racing"'),
-        id="the-full-name-alone",
+        id="the-full-name-alone", marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
     ),
     pytest.param(
         {"shorthand": "MCL"},
@@ -893,14 +912,25 @@ _MODIFY_CHANGES = [
             ("TEAM_ROLE_CONFIG", {"team": "McLaren", "role_id": 812},
              {"team": "MCL", "role_id": 812}),
         ],
-        _modify_line("McLaren F1 Team", "MCL", None),
+        _modify_line("McLaren F1 Team", _was_to("McLaren", "MCL")),
         _modified(
             "McLaren F1 Team",
             "Shorthand: `McLaren` → `MCL`",
             "Its artwork is now looked for as `mcl`, not `mclaren` — rename the file in the team "
             "image directory.",
         ),
-        id="the-shorthand-alone",
+        id="the-shorthand-alone", marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+    ),
+    pytest.param(
+        {"role_id": ALPINE_ROLE},
+        {**_STANDING, "McLaren": ("McLaren F1 Team", ALPINE_ROLE)},
+        [
+            ("TEAM_ROLE_CONFIG", {"team": "McLaren", "role_id": 812},
+             {"team": "McLaren", "role_id": ALPINE_ROLE}),
+        ],
+        _modify_line("McLaren F1 Team", "McLaren", _MCLAREN_TO_ALPINE),
+        _modified("McLaren F1 Team", f"Role: {_MCLAREN_TO_ALPINE}"),
+        id="the-role-alone", marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
     ),
 ]
 
@@ -913,22 +943,28 @@ async def test_a_team_modify_its_row_mapping_audit_entries_and_line_are_one_save
     """The core specification's team list, and its record of what changed. Season 3 is in
     Configuration, or completed, the server holding no live season. Admin runs `/team modify` of
     McLaren and submits the "Modify a team" form with the shorthand MCL, the full name "McLaren
-    Racing" and Alpine's role, 813; with the full name "McLaren Racing" alone; or with the shorthand
-    MCL alone; what is not named left as the form offered it. They are answered at once with the
+    Racing" and Alpine's role, 813; with the full name "McLaren Racing" alone; with the shorthand
+    MCL alone; or with Alpine's role alone; what is not named left as the form offered it. They are answered at once with the
     queue's acknowledgement, "Changing **McLaren F1 Team**", naming its first job, and nothing is
     written until the queue runs the change, of kind `core.team_modify`. Once it has, the server's
     list holds MCL, "McLaren Racing", mapped to 813, and no McLaren; McLaren, "McLaren Racing",
-    still mapped to 812; or MCL, "McLaren F1 Team", its mapping to 812 following the new shorthand.
+    still mapped to 812; MCL, "McLaren F1 Team", its mapping to 812 following the new shorthand; or
+    McLaren, "McLaren F1 Team", mapped to 813.
     The audit entries, by Admin, on no division, stamped with the queue's clock, record the names
     (`TEAM_NAMES`: McLaren, "McLaren F1 Team" to MCL, "McLaren Racing", or to McLaren, "McLaren
     Racing", or to MCL, "McLaren F1 Team") and then, where the mapping changed, the mapping
     (`TEAM_ROLE_CONFIG`: McLaren, 812 to MCL, 813, or to MCL, 812, the same role under both
-    shorthands), one entry for the mapping; a change of the full name alone writes no
-    `TEAM_ROLE_CONFIG` entry. The log channel holds today's success line once, no seated driver
-    moved, naming the role only where it changed; no role is given or taken on Discord, no driver
+    shorthands, or to McLaren, 813), one entry for the mapping; a change of the full name alone
+    writes no `TEAM_ROLE_CONFIG` entry, and one of the role alone no `TEAM_NAMES` entry. The log
+    channel holds the success line once, no seated driver moved, stating each name changed as it
+    was and as it became ("team: McLaren F1 Team → McLaren Racing", "shorthand: McLaren → MCL")
+    and each name unchanged as it stands, and naming the role only where it changed, as it was
+    and as it became ("role: McLaren (<@&812>) → Alpine (<@&813>)"); no role is given or taken on
+    Discord, no driver
     being seated; no division's teams change; and the acknowledgement is updated to today's reply,
     naming each change: both names', the artwork's new filename and the role; the full name's alone;
-    or the shorthand's and the artwork's new filename. Takes the place of `test_team_modals.py`'s
+    the shorthand's and the artwork's new filename; or the role's alone, "Role: McLaren (<@&812>) →
+    Alpine (<@&813>)". Takes the place of `test_team_modals.py`'s
     mocked "changing both names records them and names the artwork file",
     `test_team_service_crud.py`'s "a change of name is recorded in the audit log" and
     `test_placement_role_configs.py`'s "a rename records the same role under both names"."""
@@ -1153,6 +1189,7 @@ async def test_a_team_modify_is_judged_again_as_it_starts(tmp_path, fields, mean
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason=_WAS_NAMED)
 async def test_a_refusal_found_inside_the_save_ends_the_team_modify_and_the_lane_goes_on(
     tmp_path,
 ):
@@ -1164,7 +1201,8 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_modify_and_the_lane
     updated to them, and the log channel takes that refusal as a line: no audit entry of it. The
     lane is not stopped, and Ferrari's change, asked after, goes through: Ferrari is mapped to 814,
     one `TEAM_ROLE_CONFIG` entry records it (Ferrari, 811 to 814) and no `TEAM_NAMES` entry, its
-    names being unchanged, and its success line follows McLaren's refusal."""
+    names being unchanged, and its success line follows McLaren's refusal, stating the role as it
+    was and as it became, "role: Ferrari (<@&811>) → Haas (<@&814>)"."""
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.settings_league import last_said, log_lines
 
@@ -1190,7 +1228,10 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_modify_and_the_lane
         line for line in await log_lines(league) if "/team modify" in line or _MODIFY_FORM in line
     ] == [
         _refusal(_MODIFY_FORM, _GONE),
-        _modify_line("Scuderia Ferrari", "Ferrari", "Haas", HAAS_ROLE),
+        _modify_line(
+            "Scuderia Ferrari", "Ferrari",
+            _was_to(_named("Ferrari", 811), _named("Haas", HAAS_ROLE)),
+        ),
     ]
     assert await stopped_job(league.db_path) is None
     assert last_said(ferrari) == _modified("Scuderia Ferrari", f"Role: <@&{HAAS_ROLE}>")
@@ -1229,6 +1270,10 @@ async def test_a_team_modify_asked_again_while_it_waits_is_refused_as_a_repeat(t
     )
 
 
+#: Ferrari's role as it stood, and Alpine's that `/team modify` gives it, as the reply names each.
+_FERRARI_TO_ALPINE = _was_to(_named("Ferrari", 811), _named("Alpine", ALPINE_ROLE))
+
+
 async def _seated_league(tmp_path):
     """`ongoing_league`'s live season with the module docstring's server list: Lewis (101) and
     Max (102) seated at Ferrari in Pro, each holding Pro's role (801) and Ferrari's (811), and
@@ -1245,6 +1290,7 @@ async def _seated_league(tmp_path):
     return league
 
 
+@pytest.mark.xfail(strict=True, reason=_WAS_NAMED)
 async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_path):
     """architecture.md, "A job that fails stops its lane": the roles of a team's members follow
     its change, one job for each member. The season is ongoing, so the form offers the role
@@ -1256,7 +1302,8 @@ async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_p
     changed" for each. Max, whose placement is unconfirmed, and Tester, a test driver holding no
     role, are left alone and get no job; McLaren's Charles is untouched. The reply is today's,
     naming the role and "1 seated driver(s) moved to the new role.", and the success line counts
-    one seated driver moved. Takes the place of `test_team_modals.py`'s mocked "changing the role
+    one seated driver moved and states the role as it was and as it became, "role: Ferrari
+    (<@&811>) → Alpine (<@&813>)". Takes the place of `test_team_modals.py`'s mocked "changing the role
     moves the drivers seated in the team" and `test_driver_move.py`'s "every confirmed driver of
     the team has the old role swapped for the new" and "an unconfirmed driver of the team is left
     alone"."""
@@ -1303,10 +1350,11 @@ async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_p
         "Scuderia Ferrari", f"Role: <@&{ALPINE_ROLE}>", "1 seated driver(s) moved to the new role.",
     )
     assert _team_lines(await log_lines(league), "/team modify") == [
-        _modify_line("Scuderia Ferrari", "Ferrari", "Alpine", ALPINE_ROLE, moved=1),
+        _modify_line("Scuderia Ferrari", "Ferrari", _FERRARI_TO_ALPINE, moved=1),
     ]
 
 
+@pytest.mark.xfail(strict=True, reason=_WAS_NAMED)
 async def test_a_role_refused_after_a_team_modify_is_reported_and_the_queue_goes_on(tmp_path):
     """Decision 5: a role Discord refuses after a team's change is reported, and the queue goes
     on. The season is ongoing. Admin submits the "Modify a team" form of Ferrari with Alpine's
@@ -1316,10 +1364,11 @@ async def test_a_role_refused_after_a_team_modify_is_reported_and_the_queue_goes
     and nothing given; Max has 811 taken and 813 given. Ferrari's reply is today's, counting the
     one driver moved in full, then "⚠️ Done, but on Discord:" and a bullet, "the role <@&813>
     could not be given to <@101>: Discord refused or failed a request from the bot"; its success
-    line counts one driver moved and carries a "not done:" line in the same words, its mentions in
+    line states the role as it was and as it became, "Ferrari (<@&811>) → Alpine (<@&813>)",
+    counts one driver moved and carries a "not done:" line in the same words, its mentions in
     code. The lane is not stopped, and McLaren's change, asked after, is made in full: McLaren is
-    mapped to 814, Charles has 812 taken and 814 given, Tester is left alone, and its reply is
-    today's alone."""
+    mapped to 814, Charles has 812 taken and 814 given, Tester is left alone, its reply is today's
+    alone, and its success line states the role as "McLaren (<@&812>) → Haas (<@&814>)"."""
     import discord
 
     from tests.support.change_queue import http_error, run_queue, stopped_job
@@ -1346,9 +1395,13 @@ async def test_a_role_refused_after_a_team_modify_is_reported_and_the_queue_goes
         + f"\n⚠️ Done, but on Discord:\n• {problem}"
     )
     assert _team_lines(await log_lines(league), "/team modify") == [
-        _modify_line("Scuderia Ferrari", "Ferrari", "Alpine", ALPINE_ROLE, moved=1)
+        _modify_line("Scuderia Ferrari", "Ferrari", _FERRARI_TO_ALPINE, moved=1)
         + f"\n  not done: {_as_logged(problem)}",
-        _modify_line("McLaren F1 Team", "McLaren", "Haas", HAAS_ROLE, moved=1),
+        _modify_line(
+            "McLaren F1 Team", "McLaren",
+            _was_to(_named("McLaren", 812), _named("Haas", HAAS_ROLE)),
+            moved=1,
+        ),
     ]
     assert await stopped_job(league.db_path) is None
     assert last_said(mclaren) == _modified(
