@@ -295,8 +295,8 @@ or the image module is switched on (core answers it for the lineup and the calen
 results and attendance each for their own outputs, only while on), the factory reset gathering the
 channels each module holds, a round's drawn phases read, a driver's signup name, username and
 nationality read for a season, with whether a nationality is collected, which the modules that draw
-a driver ask through core's reader, the divisions a driver's accounts raced in read, the faults in
-the way of signing fake drivers up read and the fake drivers signed up and approved, a driver's
+a driver ask through core's reader, the divisions a driver's accounts raced in read, which accounts
+hold a signup read, the faults in the way of signing fake drivers up read and the fake drivers signed up and approved, a driver's
 standing in a division read for the season's history, a season's fingerprint taken, a season's
 pending test-mode steps read, the test-mode review's marks read, a season's confirmation judged, a
 division's final round read, a season ending, a season, division, round or driver deleted, a driver
