@@ -38,6 +38,7 @@ gone, the queue serialising what they raced.
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -47,6 +48,7 @@ import pytest
 from leaguebot.framework.db.database import get_connection
 from leaguebot.results.services.submission import result_submission_service, paste_reading
 from leaguebot.results.services.submission.paste_reading import DivisionValidationData
+from tests.results.test_appeals_approval_change import _reply_errors, _told
 from tests.results.test_amend_changes import (
     QUALI_PASTE,
     STALE_CHANNEL,
@@ -71,6 +73,7 @@ from tests.support.change_queue import (
     http_error,
     member,
     member_interaction,
+    reply_lost,
     run_queue,
     stopped_job,
     tier_member,
@@ -410,16 +413,26 @@ def _cancel_line(league: Any) -> str:
     return line
 
 
-async def test_cancelling_writes_nothing_and_tidies_up(tmp_path, monkeypatch):
+#: Why the cancel before anything was written is marked to fail.
+TOLD_PENDING = "#705: a cancel that wrote nothing is not yet told in the interaction channel"
+
+
+@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
+async def test_cancelling_writes_nothing_and_tidies_up(tmp_path, monkeypatch, caplog):
     """Alex opens the amendment and, before pasting anything, presses ❌ Cancel Amendment. Once
     the queue runs, nothing is written, Lewis still ahead; the amendment channel is deleted; and
     the log channel holds one line in the standard cancel form, naming `/results rounds amend`
-    cancelled by Alex, saying beneath it that nothing was written and to re-run the command."""
+    cancelled by Alex, saying beneath it that nothing was written and to re-run the command.
+    Alex's reply went with the channel and is never edited, no error logged for it; the
+    interaction channel is told round 3 of Pro's amendment is cancelled by Alex and that nothing
+    was written."""
     league = await _league(tmp_path, monkeypatch)
     await _ask_open(league)
 
-    await _press_cancel(league)
-    await run_queue(league.bot)
+    press = await _press_cancel(league)
+    reply_lost(press)
+    with caplog.at_level(logging.INFO):
+        await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
     assert await _winner(league) == LEWIS
@@ -431,6 +444,12 @@ async def test_cancelling_writes_nothing_and_tidies_up(tmp_path, monkeypatch):
     assert "nothing was written" in below.lower()
     assert "Re-run `/results rounds amend` to try again" in below
     assert "AMEND_CANCELLED" not in league.log()
+    assert press.edit_original_response.await_count == 0
+    assert _reply_errors(caplog) == []
+    told = _told(league)
+    assert told.startswith(
+        f"↩️ Round 3 (Pro)'s amendment is cancelled by <@{MEMBER_ID}>. Nothing was written."
+    ), told
 
 
 async def test_a_refused_channel_deletion_on_a_cancellation_stops_the_queue(

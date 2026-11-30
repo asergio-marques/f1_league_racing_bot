@@ -796,37 +796,24 @@ async def _press_cancel(league: ReviewLeague) -> Any:
 TOLD_PENDING = "#705: the outcome of a cancelled amendment is not yet told in the interaction channel"
 
 
-@pytest.mark.parametrize("typed, told_opening", [
-    pytest.param(
-        True,
-        "The round was put back as it was. Re-run `/results rounds amend` to try again.",
-        id="stage-one-recorded", marks=pytest.mark.xfail(strict=True, reason=TOLD_PENDING),
-    ),
-    pytest.param(
-        False, "Nothing was written.",
-        id="nothing-written", marks=pytest.mark.xfail(strict=True, reason=TOLD_PENDING),
-    ),
-])
+@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
 async def test_cancel_amendment_reverts_and_deletes_the_channel_as_jobs(
-    tmp_path, monkeypatch, caplog, typed, told_opening,
+    tmp_path, monkeypatch, caplog,
 ):
-    """Alex's amendment of round 3 (Pro) is open: either stage one is recorded, Max now ahead, or
-    *typed* is false and nothing has been pasted yet. Alex presses Cancel Amendment in the
-    amendment channel: he is answered privately that it is under way and nothing is undone yet.
-    When the queue runs, the round stands as it did, Lewis ahead, the amendment channel is
-    deleted and its row closed. Alex's reply went with the channel and is never edited, no error
-    logged for it; the interaction channel is told round 3 of Pro's amendment is cancelled by
-    Alex, then either that the round was put back as it was and to re-run `/results rounds
-    amend`, or that nothing was written."""
+    """Stage one of Alex's amendment is recorded, Max now ahead. Alex presses Cancel Amendment in
+    the amendment channel: he is answered privately that it is under way and nothing is undone
+    yet. When the queue runs, the round is put back as it stood, Lewis ahead again, the amendment
+    channel is deleted and its row closed. Alex's reply went with the channel and is never
+    edited, no error logged for it; the interaction channel is told round 3 of Pro's amendment is
+    cancelled by Alex, the round put back as it was, and to re-run `/results rounds amend`."""
     league = await _league(tmp_path, monkeypatch)
     await _ask_open(league)
-    if typed:
-        await _type(league)
+    await _type(league)
 
     press = await _press_cancel(league)
 
     assert acknowledgement(press).startswith("⏳")
-    assert await _winner(league) == (MAX if typed else LEWIS)
+    assert await _winner(league) == MAX
     assert not _deleted(league)
 
     reply_lost(press)
@@ -843,7 +830,8 @@ async def test_cancel_amendment_reverts_and_deletes_the_channel_as_jobs(
     assert _reply_errors(caplog) == []
     told = _told(league)
     assert told.startswith(
-        f"↩️ Round 3 (Pro)'s amendment is cancelled by <@{MEMBER_ID}>. {told_opening}"
+        f"↩️ Round 3 (Pro)'s amendment is cancelled by <@{MEMBER_ID}>. The round was put back as "
+        "it was. Re-run `/results rounds amend` to try again."
     ), told
 
 
