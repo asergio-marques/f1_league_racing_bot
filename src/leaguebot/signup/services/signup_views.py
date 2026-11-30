@@ -525,11 +525,15 @@ class CorrectionParameterView(LeagueView):
                         )
                     # The request's being open, and the five minutes, are judged by the change's
                     # check at the time of the press and again as the queue reaches it.
+                    # The choices' own message, which comes down once a choice is taken.
+                    choices_id = getattr(inter.message, "id", None)
                     await self._queue.ask(
                         "signup.correction.choose",
                         {
                             "user_id": _user_id, "parameter": p, "label": label,
                             "pressed_at": inter.created_at.isoformat(),
+                            **({"choices_message_id": choices_id}
+                               if isinstance(choices_id, int) else {}),
                         },
                         interaction=inter,
                         what=await _review_button(inter, _user_id, label),

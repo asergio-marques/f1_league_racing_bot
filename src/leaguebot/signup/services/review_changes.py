@@ -52,7 +52,10 @@ when it ran. `choose` and `arm_inactivity` cannot be discarded
 (#439, slice 8): dropped, the driver would be left awaiting a choice nobody can make, or a
 correction that never times out, either an unsettled signup that refuses the season's placements;
 a Discard on either is refused and only a Retry moves it. The choice asks back `signup.recollect` on the driver's own lane for the permission
-and the prompt to re-submit, so that a channel Discord refuses stops that driver's lane alone.
+and the prompt to re-submit, so that a channel Discord refuses stops that driver's lane alone. The
+press sends the id of the choices' message, and `recollect` first takes that message's buttons
+down, so that a second choice is not offered once one is taken; where Discord refuses, or finds
+the message gone, one line says so and the prompt is posted all the same.
 
 **The correction's lapse** asks `signup.correction.lapse` (C87), on the league lane, when the five
 minutes run out (the timer `correction_lapse`, which the builder registers) and for each driver
@@ -132,7 +135,7 @@ from leaguebot.signup.services.closing_steps import (
     disarming,
     take_reason_down,
 )
-from leaguebot.signup.services.signup_posting import post
+from leaguebot.signup.services.signup_posting import post, replace_view
 from leaguebot.signup.services.signup_views import _BUTTON_OF, _NOTHING_DONE
 from leaguebot.signup.services.wizard_answers import (
     INACTIVITY,
@@ -170,6 +173,7 @@ CHOOSE = "signup.correction.choose"
 RECOLLECT = "signup.recollect"
 CHOOSE_JOB = "choose"
 ARM_INACTIVITY = "arm_inactivity"
+TAKE_CHOICES_DOWN = "take_choices_down"
 POST_RECOLLECT = "post_recollect"
 LAPSE = "signup.correction.lapse"
 NAMES = "names"
@@ -683,7 +687,9 @@ def choose_change(
 
     The payload is ``user_id`` (the driver's account, as text), ``parameter`` (the answer to
     correct, by its key), ``label`` (the button's, which the line names it by) and ``pressed_at``
-    (when the manager pressed it, which the five minutes are judged against). *now*, *arm_once* and
+    (when the manager pressed it, which the five minutes are judged against), and, where known,
+    ``choices_message_id`` (the message of the choices pressed, which the follow-on carries to take
+    its buttons down). *now*, *arm_once* and
     *disarm* are the queue's clock and the scheduler service's one-off timer and its removal.
     """
 
@@ -707,6 +713,8 @@ def choose_change(
 
     def plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
         shared = {key: payload[key] for key in ("user_id", "parameter", "label")}
+        if payload.get("choices_message_id") is not None:
+            shared["choices_message_id"] = payload["choices_message_id"]
         return (
             PlannedStep(NAME_DRIVER, {"user_id": str(payload["user_id"])}),
             PlannedStep(CHOOSE_JOB, shared),
@@ -768,6 +776,7 @@ def choose_change(
                 {
                     "user_id": user_id, "channel_id": int(wizard.signup_channel_id),
                     "parameter": pl["parameter"], "reason": reason, "fake_name": fake_name,
+                    "choices_message_id": pl.get("choices_message_id"),
                 },
                 "Asking a driver to re-submit an answer",
             ),)
@@ -858,7 +867,11 @@ def recollect_change(
 
     The payload is ``user_id``, ``channel_id``, ``parameter`` (the answer to re-submit) and
     ``reason`` (the manager's, which the prompt gives), with ``fake_name`` (the driver's test name
-    where they are a fake driver, which the in-progress text names them by). Its one job `post_recollect` sets the
+    where they are a fake driver, which the in-progress text names them by) and
+    ``choices_message_id`` (the correction choices the manager pressed, where known). The choices
+    come down first, in `take_choices_down`, which edits that message, addressed by its id and not
+    read, to carry no buttons: a refusal of Discord, or the message found gone, is a line in the
+    log channel and never stops the lane, and the prompt is posted all the same. `post_recollect` sets the
     driver's typing for the step they return to (taken away for a button step, given back for a
     typed one: a driver returned to a typed question with typing revoked could not answer) and
     posts the prompt. *config* and *drivers* are handed to the step's buttons, with which they
@@ -869,10 +882,34 @@ def recollect_change(
     """
 
     def plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
-        return (PlannedStep(POST_RECOLLECT, {
-            "user_id": str(payload["user_id"]), "channel_id": int(payload["channel_id"]),
-            "parameter": payload["parameter"], "reason": payload.get("reason") or "",
-        }),)
+        shared = {"user_id": str(payload["user_id"]), "channel_id": int(payload["channel_id"])}
+        planned = []
+        if payload.get("choices_message_id") is not None:
+            planned.append(PlannedStep(
+                TAKE_CHOICES_DOWN, {**shared, "choices_message_id": int(payload["choices_message_id"])},
+            ))
+        planned.append(PlannedStep(POST_RECOLLECT, {
+            **shared, "parameter": payload["parameter"], "reason": payload.get("reason") or "",
+        }))
+        return tuple(planned)
+
+    async def take_choices_down(ctx: StepContext) -> StepResult:
+        pl = ctx.step_payload
+        channel = await _text_channel(ctx, int(pl["channel_id"]))
+        if channel is None:
+            return StepResult(result={"no_channel": True})
+        outcome = await replace_view(channel, int(pl["choices_message_id"]), None)
+        if outcome == "done":
+            return StepResult(result={})
+        who = await mention_or_name(ctx.db_path, pl["user_id"])
+        where = f"{who}'s signup channel <#{channel.id}>"
+        line = (
+            f"{ctx.named} | Signup | ⚠️ The correction choices in {where} could not be removed; "
+            "a press of one is refused."
+            if outcome == "refused" else
+            f"{ctx.named} | Signup | The correction choices in {where} were already gone."
+        )
+        return StepResult(result={outcome: True}, lines=(line,))
 
     async def standing(_ctx: CheckContext) -> Verdict:
         return Verdict.go()
@@ -933,11 +970,17 @@ def recollect_change(
     async def describe_post(ctx: StepContext) -> str:
         return f"asking for an answer again in <#{ctx.step_payload['channel_id']}>"
 
+    async def describe_take_down(ctx: StepContext) -> str:
+        return f"taking the correction choices' buttons down in <#{ctx.step_payload['channel_id']}>"
+
     return ChangeType(
         kind=RECOLLECT,
         opening=(),
         plan=plan,
         steps={
+            TAKE_CHOICES_DOWN: Step(
+                TAKE_CHOICES_DOWN, StepKind.ACT, take_choices_down, describe=describe_take_down
+            ),
             POST_RECOLLECT: Step(
                 POST_RECOLLECT, StepKind.ACT, post_recollect, describe=describe_post
             ),

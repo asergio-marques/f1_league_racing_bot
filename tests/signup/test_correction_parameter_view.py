@@ -169,8 +169,6 @@ async def test_each_button_carries_its_own_custom_id():
 
 
 @pytest.mark.parametrize("label,key", PARAMETERS, ids=[k for _, k in PARAMETERS])
-@pytest.mark.xfail(strict=True, reason="#747: a chosen correction leaves its field choices' "
-                                       "buttons live")
 async def test_each_button_sends_back_its_own_parameter(tmp_path, label, key):
     """The nine callbacks are built in a loop. A loop variable captured by reference would
     give every button the *last* parameter, so pressing "Nationality" would ask the driver
@@ -206,8 +204,6 @@ async def test_each_button_sends_back_its_own_parameter(tmp_path, label, key):
     pytest.param(http_error(discord.NotFound, status=404, text="Unknown Message"), 0, 1,
                  id="the choices already gone"),
 ])
-@pytest.mark.xfail(strict=True, reason="#747: a chosen correction neither takes its field "
-                                       "choices' buttons down nor notes a refusal")
 async def test_choices_discord_will_not_remove_are_noted_and_the_driver_is_still_asked_again(
     tmp_path, refusal, warned, gone,
 ):
