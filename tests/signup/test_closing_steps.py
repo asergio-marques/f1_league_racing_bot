@@ -33,6 +33,7 @@ from tests.support.change_queue import (
 )
 from tests.support.review_league import channel
 from tests.support.season_league import (
+    BOT_USER_ID,
     SIGNING_UP,
     SIGNUP_CHANNEL_BASE,
     SeasonLeague,
@@ -53,11 +54,113 @@ KIMI_LANE = f"channel:{KIMI_CHANNEL}"
 OTHER_LANE = f"channel:{OTHER_CHANNEL}"
 #: The closing notice the league change hands over.
 NOTICE = "Your signup has been withdrawn. This channel will be deleted in 24 hours."
+#: What stands in Kimi's signup channel from earlier, by message id: a question carrying only
+#: Cancel Signup, the platform question, the review panel, a correction's field choices, a line
+#: the bot posted with no buttons, and a message Kimi typed.
+QUESTION, PLATFORM_QUESTION, PANEL, CHOICES, PLAIN_LINE, TYPED = range(7001, 7007)
+#: Those of them that carry buttons.
+WITH_BUTTONS = (QUESTION, PLATFORM_QUESTION, PANEL, CHOICES)
+
+
+class _Account:
+    """An account, equal to any other of the same id, as discord.py's users and members are."""
+
+    def __init__(self, account_id: int) -> None:
+        self.id = account_id
+
+    def __eq__(self, other: object) -> bool:
+        return getattr(other, "id", None) == self.id
+
+    def __hash__(self) -> int:
+        return hash(self.id)
+
+
+def _rows(view: discord.ui.View | None) -> list[discord.ActionRow]:
+    """*view*'s buttons as Discord gives a message's back, row by row."""
+    return [] if view is None else [discord.ActionRow(row) for row in view.to_components()]
+
+
+def _read_back(chan: Any, *, fails: BaseException | None = None) -> None:
+    """Give *chan* a history: what stands in it as it is read, newest first, or *fails* raised
+    as the read begins."""
+
+    async def _history(*, limit: int | None = 100, **_kwargs: Any) -> Any:
+        if fails is not None:
+            raise fails
+        standing = sorted(chan.messages.values(), key=lambda message: message.id, reverse=True)
+        for message in standing if limit is None else standing[:limit]:
+            yield message
+
+    chan.history = _history
+
+
+def _posted_earlier(
+    chan: Any, message_id: int, *, author: int, content: str = "",
+    view: discord.ui.View | None = None, edit_fails: BaseException | None = None,
+) -> Any:
+    """A message *author* posted in *chan* earlier, standing there with *view*'s buttons. An edit
+    gives it the buttons of the view it is handed (none for ``view=None``), raising *edit_fails*
+    where given."""
+    message = MagicMock(spec=discord.Message)
+    message.id = message_id
+    message.author = _Account(author)
+    message.content = content
+    message.channel = chan
+    message.components = _rows(view)
+
+    async def _edit(**changes: Any) -> Any:
+        if edit_fails is not None:
+            raise edit_fails
+        if "view" in changes:
+            message.components = _rows(changes["view"])
+        if "content" in changes:
+            message.content = changes["content"]
+        return message
+
+    message.edit = AsyncMock(side_effect=_edit)
+    chan.messages[message_id] = message
+    return message
+
+
+async def _signup_so_far(
+    league: SeasonLeague, *, edit_fails: dict[int, BaseException] | None = None,
+) -> dict[int, Any]:
+    """Seed Kimi's signup channel with what stands in it from earlier (`QUESTION` to `TYPED`),
+    the edits of those named in *edit_fails* refused as given, and give each message by id."""
+    from leaguebot.signup.models.signup_module import WizardState
+    from leaguebot.signup.services.signup_views import AdminReviewView, CorrectionParameterView
+    from leaguebot.signup.services.wizard_service import build_step_view
+
+    driver = str(SIGNING_UP)
+    signup, config, drivers = MagicMock(), MagicMock(), MagicMock()
+    services = {"signup": signup, "config": config, "drivers": drivers}
+    views: dict[int, discord.ui.View | None] = {
+        QUESTION: build_step_view(MagicMock(), WizardState.COLLECTING_NATIONALITY, driver,
+                                  **services),
+        PLATFORM_QUESTION: build_step_view(MagicMock(), WizardState.COLLECTING_PLATFORM, driver,
+                                           **services),
+        PANEL: AdminReviewView(driver, signup=signup, drivers=drivers, config=config,
+                               router=MagicMock()),
+        CHOICES: CorrectionParameterView(driver, signup=signup, config=config),
+        PLAIN_LINE: None,
+        TYPED: None,
+    }
+    chan = league.channel(KIMI_CHANNEL)
+    fails = edit_fails or {}
+    return {
+        message_id: _posted_earlier(
+            chan, message_id, author=SIGNING_UP if message_id == TYPED else BOT_USER_ID,
+            content="Finnish" if message_id == TYPED else f"posting {message_id}",
+            view=view, edit_fails=fails.get(message_id),
+        )
+        for message_id, view in views.items()
+    }
 
 
 async def _league(tmp_path: Any) -> SeasonLeague:
     """Season 3 ongoing with signups open; Kimi (105) and a second driver (107) part-way through
-    signing up, each with their signup channel standing, Discord's permission edits recorded."""
+    signing up, each with their signup channel standing, Discord's permission edits recorded and
+    the channel read back as it stands."""
     league = await ongoing_league(tmp_path, signups_open=True)
     for user_id in (SIGNING_UP, OTHER):
         await signing_up(league, user_id)
@@ -65,6 +168,7 @@ async def _league(tmp_path: Any) -> SeasonLeague:
         held = league._recording(channel(cid, league.events))
         held.guild = league.guild
         held.set_permissions = AsyncMock()
+        _read_back(held)
         league.channels[cid] = held
     return league
 
@@ -141,12 +245,20 @@ async def test_a_closing_notice_refused_stops_the_queue(tmp_path):
     assert len(_armed(league)) == 1
 
 
-async def test_close_signup_locks_the_channel_and_asks_its_deletion_a_day_on(tmp_path):
-    """Kimi's signup has ended. The closing change is asked and the queue runs: its jobs
-    `signup_notice`, `close_signup` and `arm_deletion` are done in that order; the notice is
+@pytest.mark.xfail(strict=True, reason="#747: a closing leaves the signup channel's buttons live")
+async def test_close_signup_takes_every_signup_button_down_locks_the_channel_and_asks_its_deletion_a_day_on(
+    tmp_path,
+):
+    """Kimi's signup has ended. His signup channel holds, from earlier, a question carrying only
+    Cancel Signup, the platform question, the review panel, a correction's nine field choices, a
+    line the bot posted with no buttons and a message Kimi typed. The closing change is asked and
+    the queue runs: its jobs `signup_notice`, `close_signup` and `arm_deletion` are done in that
+    order, and no other; each of the four messages with buttons is edited once to carry none,
+    notifying no one, while the plain line and Kimi's message are left as they were; the notice is
     posted in his signup channel, notifying neither everyone nor any role; his typing there is
     revoked; and the channel's deletion is armed, keyed to his account, a day after the job ran."""
     league = await _league(tmp_path)
+    earlier = await _signup_so_far(league)
 
     await _ask_closing(league)
     await run_queue(league.bot)
@@ -162,6 +274,14 @@ async def test_close_signup_locks_the_channel_and_asks_its_deletion_a_day_on(tmp
     assert mentions is not None and mentions.everyone is False and mentions.roles is False
     assert _locked(league)
     assert _armed(league) == [(TIMER, str(SIGNING_UP), league.clock.now + timedelta(hours=24))]
+    for message_id in WITH_BUTTONS:
+        message = earlier[message_id]
+        assert message.components == [], message_id
+        [edit] = message.edit.await_args_list
+        nobody = edit.kwargs.get("allowed_mentions")
+        assert nobody is not None and not (nobody.everyone or nobody.roles or nobody.users)
+    for message_id in (PLAIN_LINE, TYPED):
+        earlier[message_id].edit.assert_not_awaited()
 
 
 async def test_a_closing_notice_asked_back_runs_on_the_driver_s_lane_and_a_refusal_stops_only_it(
