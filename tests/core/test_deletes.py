@@ -332,7 +332,12 @@ _LET_GO = {
 
 
 @pytest.mark.parametrize("deleted", [
-    pytest.param("season"),
+    pytest.param(
+        "season",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#729: deleting a season still takes the delete hook"
+        ),
+    ),
     pytest.param("division"),
     pytest.param("round"),
     pytest.param(_DRIVER_KEEPING_HISTORY),

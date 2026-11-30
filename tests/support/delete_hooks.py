@@ -12,11 +12,11 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-#: The hooks each delete calls: a round's, a division's, a season's (whose test drivers go with
-#: it), a driver's, and a driver merged into another.
+#: The hooks each delete calls: a round's, a division's, a season's (which keeps every driver),
+#: a driver's, and a driver merged into another.
 ROUND_HOOKS = ("rounds_deleted",)
 DIVISION_HOOKS = ("rounds_deleted", "divisions_deleted")
-SEASON_HOOKS = ("rounds_deleted", "divisions_deleted", "season_deleted", "profiles_deleted")
+SEASON_HOOKS = ("rounds_deleted", "divisions_deleted", "season_deleted")
 DRIVER_HOOKS = ("profiles_deleted",)
 MERGE_HOOKS = ("profiles_merged",)
 

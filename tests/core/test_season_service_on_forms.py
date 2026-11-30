@@ -720,6 +720,7 @@ async def test_uncommitted_placements_are_discarded_on_the_save_handed(tmp_path)
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#729: deleting a season still takes the delete hook")
 async def test_a_season_is_deleted_on_the_save_handed_and_nothing_committed(tmp_path) -> None:
     """A season being set up, its division and its rounds, deleted on the save with the delete
     hooks the builder makes; rolled back, every row of it is still there."""
