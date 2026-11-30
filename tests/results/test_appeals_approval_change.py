@@ -314,6 +314,40 @@ async def test_a_final_results_repost_discord_refuses_is_retried(tmp_path):
     assert "The round is final" in updated_reply(interaction)
 
 
+@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
+async def test_a_discarded_final_results_repost_is_named_in_the_interaction_channel(
+    tmp_path, caplog,
+):
+    """Alex presses Approve on round 3's appeals review in the submission channel, and Discord
+    refuses the Final Results repost, which a league admin discards. At the stop the channel still
+    stands, so Alex's reply is updated once, to say the approval is stopped. The rest of the
+    approval then runs and the submission channel is deleted, and with it the reply, which is not
+    edited again, no error logged for it. The interaction channel is told round 3 of Pro is final by
+    Alex's approval, then that its results were not posted, and the command that posts them (results
+    spec, the appeals review's approval: a discarded job is named in the outcome)."""
+    league = await _league(tmp_path)
+    league.channel(RESULTS_CHANNEL).send_fails = http_error(text="Discord is down")
+    interaction = await _approve(league, pressed_in=SUBMISSION_CHANNEL)
+    with caplog.at_level(logging.INFO):
+        await run_queue(league.bot)
+        assert await stopped_at(league) == "post_session_results"
+        _reply_lost(interaction)
+
+        await discard_job(league.bot)
+
+    assert await stopped_at(league) is None
+    assert _channel_deletions(league) == [SUBMISSION_CHANNEL]
+    told = _told(league)
+    assert told.startswith(f"✅ Round 3 (Pro) is final: its appeals were approved by <@{MEMBER_ID}>"), told
+    assert told.index("were not posted") < told.index("/results rounds sync"), told
+    assert interaction.edit_original_response.await_count == 1
+    assert re.fullmatch(
+        r"❌ .+ is stopped at job #\d+ and will be tried again\.", updated_reply(interaction),
+    ), updated_reply(interaction)
+    assert _reply_errors(caplog) == []
+    assert "APPEALS_REVIEW_APPROVED | Incomplete" in league.log()
+
+
 #: The words of the one render notice round 3's republished Feature Race picture is drawn with.
 SESSION_NOTICE = "Font7 was unavailable, so a substitute was drawn"
 
