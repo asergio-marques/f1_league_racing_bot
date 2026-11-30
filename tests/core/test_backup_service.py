@@ -621,11 +621,17 @@ def test_the_staged_database_replaces_the_live_one(tmp_path):
     bs.save(live, jobs)
     _add_round(live, "added after the backup")
     bs.stage_restore(live, jobs)
+    side_files = [
+        Path(f"{bs.staged_path(path)}{suffix}") for path in (live, jobs) for suffix in ("-wal", "-shm")
+    ]
+    for side_file in side_files:
+        side_file.write_bytes(b"")
 
     assert bs.apply_staged_restore(live, jobs) is True
 
     assert "added after the backup" not in _rows(live)
     assert not bs.staged_path(live).exists()
+    assert [path.name for path in side_files if path.exists()] == [], "nothing removes them later"
 
 
 def test_nothing_staged_changes_nothing(tmp_path):
@@ -657,11 +663,15 @@ def test_a_staged_file_that_is_corrupt_is_discarded_not_applied(tmp_path):
     live, jobs = tmp_path / "bot.db", tmp_path / "scheduler.db"
     _database(live, rows=2)
     bs.staged_path(live).write_bytes(b"not a database at all")
+    side_files = [Path(f"{bs.staged_path(live)}{suffix}") for suffix in ("-wal", "-shm")]
+    for side_file in side_files:
+        side_file.write_bytes(b"")
 
     assert bs.apply_staged_restore(live, jobs) is False
 
     assert len(_rows(live)) == 2, "a corrupt staged file replaced the live database"
     assert not bs.staged_path(live).exists(), "it would be retried on every restart"
+    assert not any(side_file.exists() for side_file in side_files), "its side files go with it"
 
 
 # ── Status ────────────────────────────────────────────────────────────────

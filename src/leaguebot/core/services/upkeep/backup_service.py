@@ -194,6 +194,12 @@ def _side_files(path: str | Path) -> tuple[Path, Path]:
     return Path(f"{path}-wal"), Path(f"{path}-shm")
 
 
+def _remove_side_files(path: str | Path) -> None:
+    """Remove the `-wal` and `-shm` beside *path*, where there are any."""
+    for side_file in _side_files(path):
+        side_file.unlink(missing_ok=True)
+
+
 def is_readable_database(path: str | Path) -> bool:
     """Whether *path* is a SQLite database that passes its own integrity check.
 
@@ -439,6 +445,11 @@ def apply_staged_restore(db_path: str | Path, jobstore_path: str | Path) -> bool
     stale `-wal` beside a different database is not merely useless — SQLite would try to
     recover it into the file it now sits beside.
 
+    **So are the staged file's own,** whether it is swapped in or discarded: staging copies the
+    main file alone, so any beside it belong to no write of its own, and once it is renamed away
+    nothing else would ever remove them. They go before the staged file is first opened, too, as
+    the read-write work below would otherwise recover a stray `-wal` into it.
+
     **A restored state brings back no change waiting.** The league database's change queue is
     emptied in the staged file before it is swapped in: a change saved with the state would be
     carried out again against a server whose messages it no longer knows. A stop before the swap
@@ -453,6 +464,7 @@ def apply_staged_restore(db_path: str | Path, jobstore_path: str | Path) -> bool
         staged = staged_path(live)
         if not staged.is_file():
             continue
+        _remove_side_files(staged)
         if not is_readable_database(staged):
             log.error(
                 "backup: the staged %s is not a readable database — leaving the live one "
@@ -465,9 +477,9 @@ def apply_staged_restore(db_path: str | Path, jobstore_path: str | Path) -> bool
             empty_queue_in(staged)
             if live.is_file():
                 carry_job_numbering(staged, highest_job_number(live))
-        for residue in _side_files(live):
-            residue.unlink(missing_ok=True)
+        _remove_side_files(live)
         os.replace(staged, live)
+        _remove_side_files(staged)
         log.info("backup: restored %s from the saved backup", live.name)
         swapped = True
     return swapped
