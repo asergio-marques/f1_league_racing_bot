@@ -68,7 +68,7 @@ it only to place it; the rules governing it belong to its own specification.
     - The base role shall be granted by the league and never by the bot, save where it is replaced as set out below. A module that reads it states what it governs.
     - The driver role shall be granted when a driver's signup is approved, and revoked whenever the driver returns to Not Signed Up. With the signup module off no signup is approved, and the driver role shall be granted instead when the driver's placement is confirmed, where the league has set one. Decided 2026-11-24 (#624).
 - Each shall be set by a command of its own, a league manager's. The command shall acknowledge at once that the change is under way, then update that reply once it has run.
-    - The driver role shall be one the bot can grant. The command setting it shall refuse `@everyone`, a role managed by an integration, a role at or above the bot's own highest, and any role while the bot lacks the permission to manage roles, saying why.
+    - The driver role shall be one the bot can grant. The command setting it shall refuse `@everyone`, a role managed by Discord or a bot, a role at or above the bot's own highest, and any role while the bot lacks the permission to manage roles, saying why.
 - Neither shall be required unless a module requires it. The signup module requires both, as its own specification sets out.
 - Either set to the role it already holds shall change nothing: it shall be answered that nothing changed, recorded in the log channel as nothing changed, with no audit entry, and neither the hub's permissions nor, for the base role, the signup channel's shall be set again. Decided 2026-11-06 (#283).
 - Confirming a season's configuration shall fix both until the season ends. A driver role changed mid-season would leave every driver holding the old one, the season's end revoking only the new.
@@ -581,7 +581,7 @@ Decided 2026-09-22 (#381). Each name has one job, and no name does another's.
 - Every driver holding a committed seat in a team whose role changes shall follow the change: the team's former role shall be revoked from them and its new role granted. A driver created by test mode holds no role and shall be left alone.
 - The team's results and standings shall stay with the team: every round recorded before the change shall remain the team's. Decided 2026-09-22 (#375).
 - A role shall belong to one team only, the Reserve team included. Adding a team, or setting a team's role, with a role another team holds shall be refused, naming that team, and nothing shall change. Decided 2026-09-22 (#375).
-- A team's role shall be one the bot can grant, since it is granted to every driver placed in the team. Each of these shall be refused, saying why, at the moment the role is chosen: "@everyone"; a role managed by an integration; a role at or above the bot's own highest role, saying to move the bot's above it; and any role at all while the bot holds no permission to manage roles. Decided 2026-09-22 (#381).
+- A team's role shall be one the bot can grant, since it is granted to every driver placed in the team. Each of these shall be refused, saying why, at the moment the role is chosen: "@everyone"; a role managed by Discord or a bot; a role at or above the bot's own highest role, saying to move the bot's above it; and any role at all while the bot holds no permission to manage roles. Decided 2026-09-22 (#381).
 
 ### Teams elsewhere
 - Every team other than Reserve shall hold two seats.

@@ -50,36 +50,65 @@ def test_every_role_is_refused_while_the_bot_lacks_manage_roles():
 
 
 @pytest.mark.parametrize(
-    "fault, said",
+    "fault, refusal",
     [
-        pytest.param({"default": True}, "@everyone", id="everyone"),
+        pytest.param(
+            {"default": True},
+            "`@everyone` is everybody on the server, so it cannot stand for a team. Choose a role "
+            "of the team's own.",
+            id="everyone",
+        ),
         # A bot's own role, Server Booster, a linked role: Discord grants those itself.
-        pytest.param({"managed": True}, "integration", id="managed by an integration"),
+        pytest.param(
+            {"managed": True},
+            "<@&111> is managed by Discord or a bot, so it can't be given to a team.",
+            id="managed by Discord or a bot",
+        ),
     ],
 )
-def test_a_team_s_role_is_told_to_choose_one_of_the_team_s_own(fault, said):
-    """`@everyone` and a role an integration manages are refused, each named as what it is. The
-    default wording is a team's, for every caller that sets one."""
-    refusal = role_grant_refusal(_role(**fault))
-
-    assert said in refusal
-    assert "Choose a role of the team's own." in refusal
+def test_a_team_s_role_is_refused_naming_why(fault, refusal):
+    """`@everyone` and a role Discord or a bot manages are refused, each named as what it is,
+    `@everyone` with the remedy of choosing a role of the team's own and a managed role in one
+    plain sentence (#742). The default wording is a team's, for every caller that sets one."""
+    assert role_grant_refusal(_role(**fault)) == refusal
 
 
-@pytest.mark.parametrize("fault", [{"default": True}, {"managed": True}])
-def test_a_role_standing_for_something_else_says_so_and_names_its_own_remedy(fault):
+@pytest.mark.parametrize(
+    "fault, managed_remedy, ending",
+    [
+        pytest.param(
+            {"default": True}, None,
+            "so it cannot stand for the league's drivers. Choose another with `/bot driver-role`.",
+            id="everyone",
+        ),
+        pytest.param(
+            {"managed": True}, "Choose another with `/bot driver-role`.",
+            "so it can't be given to the league's drivers. Choose another with `/bot driver-role`.",
+            id="managed, with a remedy of its own",
+        ),
+        pytest.param(
+            {"managed": True}, None, "so it can't be given to the league's drivers.",
+            id="managed, with none",
+        ),
+    ],
+)
+def test_a_role_standing_for_something_else_says_so_and_names_its_own_remedy(
+    fault, managed_remedy, ending
+):
     """The league's driver role is granted on the same terms (#374), and a refusal telling a
-    league to choose "a role of the team's own" for it would send them to the wrong command."""
+    league to choose "a role of the team's own" for it would send them to the wrong command. A
+    managed role is refused in one plain sentence, followed by a remedy only where the caller
+    gives one for it (#742)."""
+    managed = {} if managed_remedy is None else {"managed_remedy": managed_remedy}
     refusal = role_grant_refusal(
         _role(**fault),
         stands_for="the league's drivers",
         remedy="Choose another with `/bot driver-role`.",
+        **managed,
     )
 
     assert "team" not in refusal
-    assert refusal.endswith("Choose another with `/bot driver-role`.")
-    if fault.get("default"):
-        assert "cannot stand for the league's drivers" in refusal
+    assert refusal.endswith(ending)
 
 
 def test_a_role_carrying_no_guild_is_judged_on_itself_alone():

@@ -2506,8 +2506,8 @@ async def _refused_site(case: str, tmp_path) -> tuple[MagicMock, MagicMock, str,
     if case == "driver-role cannot be granted":
         await _unwrap(cog.handle_driver_role)(cog, interaction, role)
         return bot, interaction, command, (
-            "❌ <@&903> is managed by an integration — a bot, a subscription or a linked role — "
-            "so Discord will not let me grant it. Choose a role of the drivers' own."
+            "❌ <@&903> is managed by Discord or a bot, so it can't be given to the league's "
+            "drivers."
         )
     if case == "hub-channel already another job":
         await _unwrap(cog.handle_hub_channel)(cog, interaction, _unconfigured_channel(CONFIGURED_LOG))
@@ -2637,6 +2637,9 @@ async def test_a_refusal_of_the_bot_cog_is_recorded_in_the_log_channel(tmp_path,
 
     reply = _replied(interaction)
     assert phrase in reply
+    if case == "driver-role cannot be granted":
+        # A managed role is refused in the one plain sentence, with no remedy after it (#742).
+        assert reply.endswith(phrase)
     sent = (
         interaction.response.send_message.await_args_list
         + interaction.followup.send.await_args_list

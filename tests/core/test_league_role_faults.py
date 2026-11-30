@@ -60,12 +60,12 @@ def test_a_driver_role_the_bot_cannot_grant_is_named_with_why():
     assert "Move my role above it" in fault
 
 
-def test_a_driver_role_managed_by_an_integration_names_the_driver_role_command():
+def test_a_driver_role_managed_by_discord_or_a_bot_names_the_driver_role_command():
     (fault,) = league_role_faults(
         _guild(_role(BASE), _role(DRIVER, managed=True)), BASE, DRIVER
     )
 
-    assert "integration" in fault
+    assert "managed by Discord or a bot" in fault
     assert "team" not in fault
     assert "`/bot driver-role`" in fault
 

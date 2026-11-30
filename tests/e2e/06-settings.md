@@ -1215,8 +1215,8 @@ taken away first, so the slots below number as written; the restore of Part J br
     joined the server.
 
     **Expect:**
-    - **Reply:** `❌ <@&<the bot's role id>> is managed by an integration — a bot, a subscription or a linked role — so Discord will not let me grant it. Choose a role of the drivers' own.`
-    - **Log:** ``⛔ `/bot driver-role` refused for <you> — <@&<the bot's role id>> is managed by an integration — a bot, a subscription or a linked role — so Discord will not let me grant it. Choose a role of the drivers' own.``
+    - **Reply:** `❌ <@&<the bot's role id>> is managed by Discord or a bot, so it can't be given to the league's drivers.`
+    - **Log:** ``⛔ `/bot driver-role` refused for <you> — <@&<the bot's role id>> is managed by Discord or a bot, so it can't be given to the league's drivers.``
 
 93. **Do:** `/bot driver-role role:@Stand-in`
 
