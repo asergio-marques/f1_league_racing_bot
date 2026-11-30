@@ -413,11 +413,6 @@ def _cancel_line(league: Any) -> str:
     return line
 
 
-#: Why the cancel before anything was written is marked to fail.
-TOLD_PENDING = "#705: a cancel that wrote nothing is not yet told in the interaction channel"
-
-
-@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
 async def test_cancelling_writes_nothing_and_tidies_up(tmp_path, monkeypatch, caplog):
     """Alex opens the amendment and, before pasting anything, presses ❌ Cancel Amendment. Once
     the queue runs, nothing is written, Lewis still ahead; the amendment channel is deleted; and

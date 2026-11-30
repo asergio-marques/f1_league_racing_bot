@@ -77,6 +77,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    TakenDown,
 )
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.seasons.season_lifecycle_service import season_stage_on
@@ -96,6 +97,7 @@ from leaguebot.results.services.round_amendment.amend_turn_change import (
 from leaguebot.results.services.round_amendment.amend_views import CANCEL_KIND
 from leaguebot.results.services.review.review_posting import (
     DELETE_CHANNEL,
+    channel_taken_down,
     NAMES,
     display_names,
     posting_steps,
@@ -202,7 +204,10 @@ def amend_cancel_change(
             else "Nothing was written. " + amendment_writes.AMENDMENT_RE_RUN
         )
         return StepResult(
-            result={"reverted": reverted},
+            result={
+                "reverted": reverted, "round_number": row.round_number,
+                "division_name": row.division_name,
+            },
             lines=(abandoned_line(ctx.named, what, lapsed=False, detail=detail),),
             then=(PlannedStep(DELETE_CHANNEL, {
                 "channel_id": channel_id, "round_id": round_id,
@@ -236,6 +241,22 @@ def amend_cancel_change(
                 )
         return "\n".join(lines)
 
+    def reply_taken_down(ctx: OutcomeContext) -> TakenDown | None:
+        """The cancel deletes the amendment channel it was pressed in, and the reply with it:
+        the line the interaction channel is told in its place names the round, the division and
+        who cancelled, and what became of the round."""
+        channel_id = channel_taken_down(ctx)
+        reverted = next((view for view in ctx.steps if view.name == REVERT), None)
+        if channel_id is None or reverted is None or "discarded" in (reverted.result or {}):
+            return None
+        result = reverted.result or {}
+        return TakenDown(channel_id, (
+            f"↩️ Round {result['round_number']} ({result['division_name']})'s amendment is "
+            f"cancelled by <@{ctx.actor_id}>. "
+            + (amendment_writes.ROUND_PUT_BACK if result.get("reverted") else
+               "Nothing was written.")
+        ))
+
     return ChangeType(
         kind=KIND,
         opening=(),
@@ -249,6 +270,7 @@ def amend_cancel_change(
         key=lambda payload: f"{KIND}:{payload['amend_id']}",
         doing=lambda _payload: "Cancelling an amendment of a round's results",
         outcome=outcome,
+        reply_taken_down=reply_taken_down,
     )
 
 

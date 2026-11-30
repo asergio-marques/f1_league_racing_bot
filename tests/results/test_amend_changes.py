@@ -792,11 +792,6 @@ async def _press_cancel(league: ReviewLeague) -> Any:
     return press
 
 
-#: Why the outcome of a cancel whose channel is deleted is marked to fail.
-TOLD_PENDING = "#705: the outcome of a cancelled amendment is not yet told in the interaction channel"
-
-
-@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
 async def test_cancel_amendment_reverts_and_deletes_the_channel_as_jobs(
     tmp_path, monkeypatch, caplog,
 ):
