@@ -525,9 +525,24 @@ async def test_the_last_answer_commits_the_record_and_posts_the_review_panel_as_
     """Kimi has answered every question but his notes, and types "Happy to race anywhere". At
     once nothing is saved and no panel posted. When the queue runs his signup is saved with
     every answer and his notes, he is Pending Admin Approval, his wizard is cleared, the review
-    panel is posted in his channel, and the ⏳ is taken off his message. His first review panel
-    replaces none, so his channel is never read back for an earlier one."""
+    panel is posted in his channel, and the ⏳ is taken off his message.
+
+    His first review panel replaces none, so no earlier panel is looked for. His channel, read
+    back as it stands, holds a review panel with its three buttons, which a first submission never
+    has: it is there to show whether one is looked for. It is left as it was, and the log channel
+    has no ⚠️ line and no "already gone" line about his channel."""
+    from tests.signup.test_closing_steps import _posted_earlier, _read_back
+    from tests.support.season_league import BOT_USER_ID
+    from leaguebot.signup.services.signup_views import AdminReviewView
+
     league = await _league(tmp_path, state="COLLECTING_NOTES", draft=ANSWERED_TO_NOTES)
+    chan = league.channel(KIMI_CHANNEL)
+    _read_back(chan)
+    probe = _posted_earlier(
+        chan, EARLIER_PANEL, author=BOT_USER_ID, content="**📋 Signup Review**",
+        view=AdminReviewView(str(SIGNING_UP), router=MagicMock(), signup=MagicMock(),
+                             drivers=MagicMock(), config=MagicMock()),
+    )
 
     message = await _type(league, "Happy to race anywhere")
 
@@ -548,7 +563,9 @@ async def test_the_last_answer_commits_the_record_and_posts_the_review_panel_as_
     assert await _draft(league) == {}
     assert len(_panels(league)) == 1
     assert MARK not in message.marks
-    league.channel(KIMI_CHANNEL).history.assert_not_called()
+    probe.edit.assert_not_awaited()
+    assert [line for line in league.log().splitlines()
+            if f"<#{KIMI_CHANNEL}>" in line and ("⚠️" in line or "already gone" in line)] == []
 
 
 async def test_the_last_answer_hands_the_submission_to_the_league_and_the_panel_comes_back_on_the_lane(
