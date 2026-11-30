@@ -654,6 +654,9 @@ def team_reserve_role_change(
     line names it), or None where its role is cleared; and the role it held at the ask
     (`was_role_id`, None where it held none), with `was_role_name` as the server named it then,
     None where the server no longer had it.
+
+    The line states the role the save replaced, not the one held at the ask: the save returns it
+    (`was_role_id`), as a change asked earlier may have moved the team to another before this ran.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -700,9 +703,10 @@ def team_reserve_role_change(
         )
 
     def details(ctx: StepContext) -> str:
-        role_id = ctx.payload["role_id"]
-        return "  role: cleared" if role_id is None else (
-            f"  role: {ctx.payload['role_name']} (<@&{role_id}>)"
+        payload = ctx.payload
+        role_id = None if payload["role_id"] is None else int(payload["role_id"])
+        return "  role: " + _role_was_to(
+            (_saved(ctx) or {})["was_role_id"], payload, role_id, payload["role_name"]
         )
 
     def outcome(ctx: OutcomeContext) -> str:
