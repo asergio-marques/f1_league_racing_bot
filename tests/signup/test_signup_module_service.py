@@ -664,3 +664,70 @@ async def test_a_driver_with_no_account_has_no_signup(db_path):
     await _save_record(SignupModuleService(db_path), db_path, _make_record("u1"))
     async with get_connection(db_path) as db:
         assert await driver_signup_on(db, []) is None
+
+
+async def _seed_signed_up(db_path) -> None:
+    """Two seasons, the first completed and the second in setup, and what each account left with
+    signup: 101 an approved signup to the second season, 102 a signup to it that was rejected,
+    103 an approved signup to the first season only, 104 a wizard begun and abandoned, which left
+    no signup, and 105 nothing."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO seasons (id, start_date, status) VALUES (1, '2025-01-01', 'COMPLETED'), "
+            "(2, '2026-01-01', 'SETUP')"
+        )
+        for season_id, account, approved in ((2, "101", 1), (2, "102", 0), (1, "103", 1)):
+            await db.execute(
+                "INSERT INTO signup_records (season_id, discord_user_id, created_at, approved) "
+                "VALUES (?, ?, '2025-12-01T00:00:00', ?)",
+                (season_id, account, approved),
+            )
+        await db.execute(
+            "INSERT INTO signup_wizard_records (discord_user_id, wizard_state, last_activity_at, "
+            "created_at) VALUES ('104', 'COLLECTING_NATIONALITY', '2025-12-01T00:00:00', "
+            "'2025-12-01T00:00:00')"
+        )
+        await db.commit()
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#737: signup cannot yet say which accounts have signed up"
+)
+@pytest.mark.parametrize("module_on", [True, False], ids=["signup on", "signup off"])
+async def test_an_account_has_signed_up_where_it_holds_any_signup(db_path, module_on):
+    """Accounts 101 to 105 as `_seed_signed_up` leaves them, with signup switched on or off. Asked
+    on a connection which of them has signed up, signup answers 101 (approved), 102 (rejected)
+    and 103 (an earlier season's): any signup record kept counts, whatever its season or verdict.
+    104, who abandoned a wizard, and 105 have not. The answer is the same with the module off."""
+    from leaguebot.signup.services.signup_module_service import signed_up_on
+    from tests.support.season_league import set_module_flag
+
+    await _seed_signed_up(db_path)
+    await set_module_flag(db_path, "signup", module_on)
+    async with get_connection(db_path) as db:
+        answer = await signed_up_on(db, ["101", "102", "103", "104", "105"])
+
+    assert set(answer) == {"101", "102", "103"}
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#737: the bot has no hook through which signup answers who has signed up"
+)
+async def test_the_builder_signs_signup_up_to_say_who_has_signed_up(tmp_path):
+    """The bot as the builder makes it, `season_league`'s season in Placements under test mode.
+    Fake driver 9000000000000000001 holds a signup record that was rejected, and
+    9000000000000000002 none. Asked through the bot's own `signed_up_read` hook on a connection,
+    signup alone answers, naming 9000000000000000001 and not 9000000000000000002."""
+    from tests.support.season_league import season_league
+
+    league = await season_league(tmp_path, test_mode=True)
+    await league.write(
+        "INSERT INTO signup_records (discord_user_id, created_at, approved) "
+        "VALUES ('9000000000000000001', '2025-12-01T00:00:00', 0)"
+    )
+    async with get_connection(league.db_path) as db:
+        answers = await league.bot.signed_up_read.call(
+            db, ["9000000000000000001", "9000000000000000002"]
+        )
+
+    assert [set(answer) for answer in answers] == [{"9000000000000000001"}]
