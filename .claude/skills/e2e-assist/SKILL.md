@@ -110,6 +110,10 @@ cd <main checkout> && echo $$ > ~/e2e-tests/logs/<run>.pid && exec .venv/bin/pyt
   so the log is appended to. Two bots on one token fight over the gateway and the database.
   A step that asks for a restart passes only when the log shows the bot starting again, plus any
   start-up line the step quotes, such as `Started on a restored database.`
+- **A restart that needs a reload,** as after a backup is restored, or after `/bot init` or
+  `/bot factory-reset` where the reply says the commands will show correctly once the bot is
+  restarted: ask for the ephemeral replies to be pasted before the restart (see "Each step"), and
+  tell the maintainer to reload Discord only once the bot is up again.
 - **At the end of the run,** stop the bot when the maintainer says the run is over, unless they
   ask for it to be left up.
 
@@ -127,7 +131,9 @@ cd <main checkout> && echo $$ > ~/e2e-tests/logs/<run>.pid && exec .venv/bin/pyt
    can be matched to the post it goes with.
 
 The helper cannot see ephemeral replies (shown only to the member who ran the command), nor any
-channel it has no permission for. The maintainer pastes or screenshots those.
+channel it has no permission for. The maintainer pastes or screenshots those. A reload of Discord
+clears every ephemeral reply on the maintainer's screen, so collect them before any reload (see
+"Each step"): once reloaded, a reply nobody pasted is gone, and its step cannot be checked.
 
 ## Each step
 
@@ -156,6 +162,24 @@ When the maintainer says a step is done:
   is a defect. A fault on Discord's side (permissions, rate limits, an outage) is not a bot
   failure. A known defect met again is reported as "already #N", not investigated afresh.
 - Update the report.
+
+**A step that makes the maintainer reload Discord.** Where a step's reply tells the maintainer to
+reload Discord (the `🔄 Reload Discord (Ctrl+R on desktop) …` notice, or a restart notice ending
+in a reload), or the step itself says to reload, as after `/test-mode toggle`, a test season's
+completion, cancellation or abort, a `!sync`, a backup restored and the bot restarted, or
+`/bot init` and `/bot factory-reset` where their reply asks for a restart, the reload would erase
+every ephemeral reply still on screen. Before the maintainer reloads:
+
+1. Ask them to paste that step's reply, and every earlier ephemeral reply not yet checked.
+2. Check them, as above, and record them in the report.
+3. Only then tell them, as an instruction of its own, "Reload Discord now (Ctrl+R on desktop)",
+   or, where the step says to reload later, when to.
+
+Where the reload is put off to a later step, ask again at that step, before giving the
+instruction, for every ephemeral reply not yet checked.
+
+Where the reload follows a restart, the order is the same: paste first, then the restart (see
+"Starting, restarting and stopping the bot"), then the reload once the bot is back.
 
 ## The report
 
