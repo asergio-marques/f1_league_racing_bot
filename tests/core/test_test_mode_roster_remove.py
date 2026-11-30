@@ -428,10 +428,6 @@ async def _kept_from_a_finished_season(league) -> None:
         pytest.param(
             _kept_from_a_finished_season,
             id="kept from a finished season",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#729: a confirmed seat in a finished season still refuses the removal",
-            ),
         ),
     ],
 )

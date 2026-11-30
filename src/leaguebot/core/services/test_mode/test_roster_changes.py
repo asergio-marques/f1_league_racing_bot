@@ -167,11 +167,14 @@ async def has_raced_or_holds_a_confirmed_seat(
     flag is set, or a module asked through *divisions_raced_read* holds a record of them in some
     division. Holds a confirmed seat: they hold a committed placement now. A membership row a
     confirmed placement once left is neither: a driver `/driver sack` freed without their racing
-    is removable. Such a driver is undone only by `/driver sack`, never removed."""
+    is removable. Such a driver is undone only by `/driver sack`, never removed. A placement of a
+    finished season is that season's record, not a seat held now, so a fake driver kept from one is
+    judged by the live season's placements alone."""
     if driver.former_driver:
         return True
     cursor = await db.execute(
-        "SELECT 1 FROM driver_season_assignments WHERE driver_profile_id = ? AND committed = 1",
+        "SELECT 1 FROM driver_season_assignments WHERE driver_profile_id = ? AND committed = 1 "
+        "AND season_id IN (SELECT id FROM seasons WHERE status IN ('ACTIVE', 'SETUP'))",
         (driver.profile_id,),
     )
     if await cursor.fetchone() is not None:

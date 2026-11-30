@@ -214,10 +214,6 @@ async def _alpha_confirmed_in_a_finished_season(league) -> None:
         pytest.param(
             _alpha_confirmed_in_a_finished_season,
             id="a confirmed seat in a finished season",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#729: a confirmed seat in a finished season still refuses the clear",
-            ),
         ),
     ],
 )

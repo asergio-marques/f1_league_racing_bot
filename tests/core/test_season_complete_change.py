@@ -1577,10 +1577,6 @@ async def test_test_mode_is_switched_off_in_the_save_before_the_season_is_archiv
     assert not backup_saved(league)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#729: the roster's listing shows a kept fake driver's seat in a finished season",
-)
 async def test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again(
     tmp_path,
 ):

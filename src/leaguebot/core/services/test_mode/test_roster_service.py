@@ -320,7 +320,9 @@ async def list_test_drivers(
     driver_names_read: AwaitedHook,
 ) -> list[ListedDriver] | str:
     """Every fake driver, or those seated in *division_name*, in the order they were created, each
-    with its state, the nationality its signup gave and each seat it holds.
+    with its state, the nationality its signup gave and each seat it holds **in the live season**:
+    a fake driver kept from a finished season holds none, the seat that season left them being its
+    record alone.
 
     Returns an error string if there is no live season or the division does not exist in it. The
     nationality is read from the driver's signup through *driver_names_read*, as a real driver's is.
@@ -348,9 +350,10 @@ async def list_test_drivers(
             "FROM team_seats ts "
             "JOIN team_instances ti ON ti.id = ts.team_instance_id "
             "JOIN divisions d ON d.id = ti.division_id "
-            "WHERE ts.driver_profile_id IN "
+            "WHERE d.season_id = ? AND ts.driver_profile_id IN "
             "      (SELECT id FROM driver_profiles WHERE is_test_driver = 1) "
-            "ORDER BY ts.driver_profile_id, d.tier, d.id"
+            "ORDER BY ts.driver_profile_id, d.tier, d.id",
+            (season_id,),
         )
         seat_rows = await cursor.fetchall()
 
@@ -402,6 +405,8 @@ class FakeDriver:
     division_name: str | None
 
 
+#: A fake driver's seat is the one it holds in the live season: a driver kept from a finished season
+#: holds none, that season's seat being its record alone.
 _FAKE_DRIVER_SELECT = """
     SELECT dp.id AS profile_id,
            dp.discord_user_id,
@@ -412,7 +417,11 @@ _FAKE_DRIVER_SELECT = """
            d.id AS division_id,
            d.name AS division_name
     FROM driver_profiles dp
-    LEFT JOIN team_seats ts ON ts.driver_profile_id = dp.id
+    LEFT JOIN team_seats ts ON ts.driver_profile_id = dp.id AND ts.team_instance_id IN (
+        SELECT ti_live.id FROM team_instances ti_live
+        JOIN divisions d_live ON d_live.id = ti_live.division_id
+        JOIN seasons s_live ON s_live.id = d_live.season_id
+        WHERE s_live.status IN ('ACTIVE', 'SETUP'))
     LEFT JOIN team_instances ti ON ti.id = ts.team_instance_id
     LEFT JOIN divisions d ON d.id = ti.division_id
 """
