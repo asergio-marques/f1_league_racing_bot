@@ -1271,6 +1271,48 @@ async def test_an_amendment_that_sanctions_keeps_the_banner_its_card_stands_unde
     assert OLD_BANNER not in await _banners_left(league)
 
 
+#: An earlier attendance sanction card standing beneath round 5's banner.
+FIFTH_CARD = 8986
+
+
+@pytest.mark.xfail(strict=True, reason="#712: the card goes beneath round 5's old banner")
+async def test_a_card_falling_due_at_a_round_the_rebuild_posts_no_banner_for_raises_its_own(
+    tmp_path,
+):
+    """Image spec, verdict banner: after an amendment, a sanction card falling due at a round the
+    rebuild posted no banner for raises one of its own, so that it never reads as belonging to an
+    earlier round. Round 3 is amended, its reports (Lewis's and Max's) announced again under a new
+    round 3 heading. Round 5 is the division's latest round, with no verdict of its own: its old
+    banner heads only an earlier sanction card. The rebuild carries the totals to round 5, where
+    Max is now over a threshold. A new round 5 heading is posted after round 3's verdicts, and
+    Max's card goes beneath it; round 5's old banner is kept over its earlier card, so round 5
+    shows two banners."""
+    league = await _amend_league(tmp_path, reports_approved=True, attendance=True)
+    await _seed_round(league, LATER_ROUND_ID, 4, "Spa")
+    await _seed_round(league, LAST_ROUND_ID, 5, "Monza")
+    await _banner(league, LAST_ROUND_ID, FIFTH_BANNER, heads_sanctions=True)
+    league.channel(VERDICTS_CHANNEL).seed(FIFTH_CARD, "an earlier sanction card")
+    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    headed_by = _cards_posted_for_real(league)
+    await _approve_appeals(league)
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    assert headed_by == [LAST_ROUND_ID]
+    sent = league.sent_to(VERDICTS_CHANNEL)
+    [round_3_heading] = verdict_headings(league)
+    round_3 = _sent_saying(league, "Corner cutting")
+    [heading] = _sent_saying(league, ROUND_5_HEADING)
+    card = sent[-1]
+    assert len(round_3) == 2
+    assert (sent.index(round_3_heading) < min(map(sent.index, round_3))
+            < max(map(sent.index, round_3)) < sent.index(heading) < sent.index(card))
+    assert await _heads_sanctions(league, heading) == 1
+    said = league.channel(VERDICTS_CHANNEL).messages
+    assert FIFTH_BANNER in said and FIFTH_CARD in said
+    assert await _banners_left(league) == [FIFTH_BANNER, round_3_heading, heading]
+
+
 # ---------------------------------------------------------------------------
 # The attendance sheet and the sanctions
 # ---------------------------------------------------------------------------
