@@ -49,6 +49,12 @@ _ALPHA_TAKEN = (
     "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
     f"• Line 2: a driver with ID {ALPHA} is already on this server."
 )
+_ALPHA_HOLDS_A_SIGNUP = (
+    "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
+    f"• Line 2: the ID {ALPHA} still holds the signup of a deleted fake driver."
+)
+#: Why the case of an ID that holds a signup does not yet give the refusal it will.
+_SIGNUP_NOT_REFUSED = "#737: the import does not yet refuse an ID that holds a signup"
 
 
 @pytest.fixture
@@ -159,6 +165,16 @@ async def test_a_roster_and_its_audit_entries_and_line_are_one_save(league):
     ]
 
 
+async def _alpha_holds_a_signup(league) -> None:
+    """Signup keeps a rejected signup under Mock Alpha's ID, as a deleted fake driver leaves it,
+    and no driver holds the ID."""
+    await league.write(
+        "INSERT INTO signup_records (discord_user_id, created_at, approved) "
+        "VALUES (?, '2026-01-01T00:00:00', 0)",
+        ALPHA,
+    )
+
+
 @pytest.mark.parametrize(
     "setup, text, refusal",
     [
@@ -170,13 +186,18 @@ async def test_a_roster_and_its_audit_entries_and_line_are_one_save(league):
             id="a fault the file shows on its own",
         ),
         pytest.param(_alpha_taken, ROSTER, _ALPHA_TAKEN, id="a fault the database must answer"),
+        pytest.param(
+            _alpha_holds_a_signup, ROSTER, _ALPHA_HOLDS_A_SIGNUP, id="an ID that holds a signup",
+            marks=pytest.mark.xfail(strict=True, reason=_SIGNUP_NOT_REFUSED),
+        ),
     ],
 )
 async def test_a_roster_it_cannot_create_is_refused_at_the_ask(league, setup, text, refusal):
     """The season is in Placements under test mode. Admin (77) submits `/test-mode roster
     add-bulk`'s form with a roster that cannot be created: a line whose ID is not one, which the
-    file shows on its own; or, with a fake driver Mock Zero already holding Mock Alpha's ID, a
-    roster naming Mock Alpha by it, which the database must answer. They are refused at once,
+    file shows on its own; or, with a fake driver Mock Zero already holding Mock Alpha's ID, or
+    signup keeping a rejected signup under it that no driver holds, a roster naming Mock Alpha by
+    it, which the database must answer. They are refused at once,
     seen by them alone, every fault listed and "No drivers were added" said; nothing is queued,
     no fake driver is created, nothing is audited, and the log channel takes the refusal line."""
     if setup is not None:

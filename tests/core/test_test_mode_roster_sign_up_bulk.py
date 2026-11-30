@@ -59,6 +59,11 @@ _DISCARDED = (
 )
 _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
 _ALPHA_TAKEN = f"Line 2: a driver with ID {ALPHA} is already on this server."
+_ALPHA_HOLDS_A_SIGNUP = (
+    f"Line 2: the ID {ALPHA} still holds the signup of a deleted fake driver."
+)
+#: Why the case of an ID that holds a signup does not yet give the refusal it will.
+_SIGNUP_NOT_REFUSED = "#737: the import does not yet refuse an ID that holds a signup"
 
 
 @pytest.fixture
@@ -388,6 +393,16 @@ async def _alpha_taken(league) -> None:
     )
 
 
+async def _alpha_holds_a_signup(league) -> None:
+    """Signup keeps a rejected signup under Mock Alpha's ID, as a deleted fake driver leaves it,
+    and no driver holds the ID."""
+    await league.write(
+        "INSERT INTO signup_records (discord_user_id, created_at, approved) "
+        "VALUES (?, '2026-01-01T00:00:00', 0)",
+        ALPHA,
+    )
+
+
 def _module_of(subscriber: Any) -> str:
     """The module *subscriber* was written in, through any `partial` round it."""
     while isinstance(subscriber, partial):
@@ -426,6 +441,10 @@ _REFUSALS = [
     pytest.param(_signup_unwired, SIGN_UPS, "⛔", id="the signup module signed up to no hook"),
     pytest.param(_alpha_taken, SIGN_UPS, _ALPHA_TAKEN, id="an ID already held"),
     pytest.param(
+        _alpha_holds_a_signup, SIGN_UPS, _ALPHA_HOLDS_A_SIGNUP, id="an ID that holds a signup",
+        marks=pytest.mark.xfail(strict=True, reason=_SIGNUP_NOT_REFUSED),
+    ),
+    pytest.param(
         _nationality_switch_off, SIGN_UPS, "/test-mode nationality",
         id="a nationality while the switch is off",
     ),
@@ -441,12 +460,14 @@ async def test_a_list_it_cannot_sign_up_is_refused_at_the_ask_writing_nothing(
     signup module is switched off;
     its configuration is gone; its availability slots are gone; the signup module is signed up to
     no hook, as where it is not wired into the bot; a fake driver Mock Zero comes to
-    hold Mock Alpha's ID; or the test-mode nationality switch is turned off, Mock Alpha's line
+    hold Mock Alpha's ID; signup comes to keep a rejected signup under Mock Alpha's ID, no driver
+    holding it; or the test-mode nationality switch is turned off, Mock Alpha's line
     naming British. Admin submits Mock Alpha and Mock Beta. They are refused at once, seen by them
     alone, the fault named ("Signups" for the window, "not enabled" for the module off, "not
-    configured", "slot", Mock Alpha's ID, `/test-mode nationality`); nothing is queued, no driver,
-    signup or audit entry is written, and the log channel takes one line, the refusal's, naming
-    Admin and the reason their reply gives."""
+    configured", "slot", Mock Alpha's ID as held or as still holding the signup of a deleted fake
+    driver, `/test-mode nationality`); nothing is queued, no driver, signup or audit entry is
+    written, the signup kept under Mock Alpha's ID staying the only one, and the log channel takes
+    one line, the refusal's, naming Admin and the reason their reply gives."""
     interaction = _asks(league)
     opening = _asks(league)
     await _command()(league.cog, opening)
@@ -462,12 +483,16 @@ async def test_a_list_it_cannot_sign_up_is_refused_at_the_ask_writing_nothing(
     assert interaction.followup.send.await_args.kwargs.get("ephemeral") is True
     assert await change_rows(league.db_path) == []
     _refusal_logged(league, refusal)
-    if setup is not _alpha_taken:
-        await _nothing_written(league)
-    else:
+    if setup is _alpha_taken:
         assert [row["test_display_name"] for row in await _drivers(league)] == ["Mock Zero"]
         assert await _signups(league) == []
         assert await audit_rows(league.db_path) == []
+    elif setup is _alpha_holds_a_signup:
+        assert await _drivers(league) == []
+        assert [row["approved"] for row in await _signups(league)] == [0]
+        assert await audit_rows(league.db_path) == []
+    else:
+        await _nothing_written(league)
 
 
 async def test_a_list_without_nationalities_is_taken_while_the_switch_is_off(league):
