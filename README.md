@@ -1446,7 +1446,7 @@ Replaces `/team rename` and `/team role`. Name the team by its shorthand, and it
 #### `/team list` — List all teams, with all three of their names
 *Access: League manager*
 
-Displays every team of the server's default list as *full name — `shorthand` → @role*. If a SETUP season is active and its team list differs from the server default, the divergence is shown with a warning.
+Displays every team of the server's default list as *full name — `shorthand` → @role*.
 
 #### `/team lineup` — Show the confirmed team lineups of the season being raced
 *Access: League manager*
