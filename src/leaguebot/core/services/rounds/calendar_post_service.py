@@ -384,7 +384,9 @@ async def post_division_calendar(
 CALENDAR_SYNC = "calendar.sync"
 POST_CALENDAR = "post_calendar"
 CLOSE = "close"
-_COMMAND = "`/division calendar-sync`"
+#: The command `calendar_sync_change` carries out, as a league types it, without its slash.
+SYNC_COMMAND = "division calendar-sync"
+_COMMAND = f"`/{SYNC_COMMAND}`"
 
 #: What puts a calendar fallen back to text right, by where its fault lies (`picture_remedy`): for
 #: the league's own, correct the template, then run the sync command, which is refused once every
@@ -602,10 +604,6 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
         ),
         standing_posts.DELETE_REPLACED: standing_posts.delete_replaced_step(),
     }
-
-
-#: The command `calendar_sync_change` carries out, as a league types it, without its slash.
-SYNC_COMMAND = "division calendar-sync"
 
 
 def sync_refusal(stage: SeasonStage | None) -> str | None:
