@@ -320,10 +320,11 @@ opened and closed, and two fake drivers: one signed up and approved, one never s
     - **Then:**
       ```
       ✅ Added fake driver **Adam Archer**.
-      Mention string (copy-paste into results): `<@9000000000000000001>`
+      Mention string (copy-paste into results): `<@9000000000000000046>`
       ```
-      The first identifier again: the cancellation deleted every fake driver, and a single add
-      takes one above the highest left (`_next_synthetic_id_on`). The driver is created at Not
+      Not the first identifier: the cancellation deleted every fake driver but kept the signups of
+      the Fixture's 45, and an add takes the next identifier above the highest left that holds no
+      signup (`_next_synthetic_id_on`). The driver is created at Not
       Signed Up, with no seat.
     - **Log:**
       ```
@@ -336,7 +337,7 @@ opened and closed, and two fake drivers: one signed up and approved, one never s
     and submit; then, once it has answered, `/signup close`.
 
     ```
-    9000000000000000002,Bruno Bianchi,
+    9000000000000000047,Bruno Bianchi,
     ```
 
     The nationality is left blank, as the form allows; the trailing comma is its third column.
