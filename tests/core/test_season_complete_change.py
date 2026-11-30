@@ -1723,7 +1723,8 @@ _DISCARDS = {
 
 
 @pytest.mark.parametrize("job", [
-    job for job in sorted(_DISCARDS)
+    pytest.param(job) if job == "post_closed" else job
+    for job in sorted(_DISCARDS)
 ])
 async def test_a_discarded_job_is_named_with_what_to_do_by_hand_and_the_line_says_incomplete(
     tmp_path, monkeypatch, job,
@@ -2074,7 +2075,7 @@ CLOSING_LINE = {
 
 #: What the league manager does with the stopped close: Retry once the database takes it, or
 #: Discard it.
-THEN = ["retry", "discard"]
+THEN = ["retry", pytest.param("discard")]
 
 
 @pytest.mark.parametrize("then", THEN)
