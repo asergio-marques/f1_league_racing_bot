@@ -136,6 +136,23 @@ async def in_hand(
         return [(json.loads(row["payload"]), row["job"]) for row in await cursor.fetchall()]
 
 
+async def job_waiting(db_path: str, name: str) -> bool:
+    """Whether a job named *name* is still to be done by a change the queue holds, queued or
+    running, a stopped one included.
+
+    A job done does not wait, nor does any job of a change done, refused, dropped or discarded.
+    Read on a connection of its own, as :func:`unfinished` is. It names no kind: the caller asks
+    for the job it knows by name.
+    """
+    async with get_connection(db_path) as db:
+        cursor = await db.execute(
+            "SELECT 1 FROM queued_change_steps s JOIN queued_changes c ON c.id = s.change_id "
+            "WHERE s.name = ? AND s.done_at IS NULL AND c.state IN ('QUEUED', 'RUNNING') LIMIT 1",
+            (name,),
+        )
+        return await cursor.fetchone() is not None
+
+
 async def pending_job_on(db: aiosqlite.Connection) -> tuple[int, bool, str] | None:
     """The job the queue holds, as (number, stopped, lane), or None where no lane holds one.
 

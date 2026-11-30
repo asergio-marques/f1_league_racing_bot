@@ -2579,7 +2579,6 @@ async def test_in_hand_on_is_true_only_for_a_queued_or_running_change_of_the_kin
         await db.rollback()
 
 
-@pytest.mark.xfail(strict=True, reason="#687: queue_records has no job_waiting yet")
 @pytest.mark.parametrize(
     ("state", "done", "stopped", "name", "expected"),
     [
