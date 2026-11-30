@@ -2864,9 +2864,25 @@ class ChangeQueue:
         was first updated (`ChangeType.tell_origin`), and what it says is kept for the notes that
         follow; *onto* is the reply of the change that asked for *change*, which a note is added
         to without the reply being updated as its own.
+
+        **A reply whose channel the change took down is left alone** (`ChangeType.reply_taken_down`):
+        it went with the channel, so an edit of it could only fail with `404 Unknown Message`. That
+        covers every caller at once, a stop after the channel was deleted included; the outcome is
+        told in the interaction channel instead (`_finish`). A hook that raises is logged and the
+        reply is updated as for any other change. Pinned by
+        `test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_alone`.
         """
         held = onto if onto is not None else self._held_and_updatable(change)
         if held is None:
+            return
+        try:
+            async with get_connection(self._db_path) as db:
+                taken_down = self._taken_down(change, await self._read_steps(db, change["id"]))
+        except Exception:  # noqa: BLE001 — the change is done whatever its hook's fault
+            log.error("could not tell whether %s took down the reply's channel (change %s)",
+                      change["what"], change["id"], exc_info=True)
+            taken_down = None
+        if taken_down is not None and held.interaction.channel_id == taken_down.channel_id:
             return
         if onto is None:
             text = "\n".join([text, *held.notes])

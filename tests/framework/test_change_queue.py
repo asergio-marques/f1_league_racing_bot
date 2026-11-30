@@ -669,7 +669,7 @@ def _taking_down(change_type: Any, *, raises: bool = False) -> Any:
 
 
 @pytest.mark.parametrize("case", [
-    pytest.param("in the deleted channel", marks=pytest.mark.xfail(strict=True, reason=TAKEN_DOWN_PENDING)),
+    "in the deleted channel",
     "none held",
     "elsewhere",
     "hook raises",
