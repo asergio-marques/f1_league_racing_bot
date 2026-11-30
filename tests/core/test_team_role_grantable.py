@@ -76,20 +76,48 @@ def test_a_team_s_role_is_told_to_choose_one_of_the_team_s_own(fault, refusal):
     assert role_grant_refusal(_role(**fault)) == refusal
 
 
-@pytest.mark.parametrize("fault", [{"default": True}, {"managed": True}])
-def test_a_role_standing_for_something_else_says_so_and_names_its_own_remedy(fault):
+@pytest.mark.parametrize(
+    "fault, managed_remedy, ending",
+    [
+        pytest.param(
+            {"default": True}, None,
+            "so it cannot stand for the league's drivers. Choose another with `/bot driver-role`.",
+            id="everyone",
+        ),
+        pytest.param(
+            {"managed": True}, "Choose another with `/bot driver-role`.",
+            "so it can't be given to the league's drivers. Choose another with `/bot driver-role`.",
+            id="managed, with a remedy of its own",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#742: a managed role takes no remedy of its own yet"
+            ),
+        ),
+        pytest.param(
+            {"managed": True}, None, "so it can't be given to the league's drivers.",
+            id="managed, with none",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#742: a managed role is still refused in technical words"
+            ),
+        ),
+    ],
+)
+def test_a_role_standing_for_something_else_says_so_and_names_its_own_remedy(
+    fault, managed_remedy, ending
+):
     """The league's driver role is granted on the same terms (#374), and a refusal telling a
-    league to choose "a role of the team's own" for it would send them to the wrong command."""
+    league to choose "a role of the team's own" for it would send them to the wrong command. A
+    managed role is refused in one plain sentence, followed by a remedy only where the caller
+    gives one for it (#742)."""
+    managed = {} if managed_remedy is None else {"managed_remedy": managed_remedy}
     refusal = role_grant_refusal(
         _role(**fault),
         stands_for="the league's drivers",
         remedy="Choose another with `/bot driver-role`.",
+        **managed,
     )
 
     assert "team" not in refusal
-    assert refusal.endswith("Choose another with `/bot driver-role`.")
-    if fault.get("default"):
-        assert "cannot stand for the league's drivers" in refusal
+    assert refusal.endswith(ending)
 
 
 def test_a_role_carrying_no_guild_is_judged_on_itself_alone():
