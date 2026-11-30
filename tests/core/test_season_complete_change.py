@@ -1583,16 +1583,24 @@ async def test_test_mode_is_switched_off_in_the_save_before_the_season_is_archiv
 async def test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again(
     tmp_path,
 ):
-    """Test mode is on and its fake driver Tester seated at McLaren; the season completes, which
-    switches test mode off. A new season is set up and test mode turned on again: the roster's
-    listing shows Tester, Not Signed Up, and the test-mode `/signup start` naming Tester by ID
-    asks `signup.start` for them rather than refusing, as it would for any fake driver."""
+    """Test mode is on, the signup window open and its fake driver Tester seated at McLaren,
+    signed up for the season; the season completes, which closes the window and switches test
+    mode off. A new season is set up, test mode turned on again and the window opened: the
+    roster's listing shows Tester, Not Signed Up, and the test-mode `/signup start` naming Tester
+    by ID, run through the queue, starts Tester's signup: `signup.start` ran to its end and Tester
+    is at Pending Signup Completion."""
     from tests.signup.test_signup_test_cog import _run_test_command
+    from tests.signup.test_wizard_changes import NEW_CHANNEL, START_KIND, _held
 
+    from leaguebot.core.services.drivers.team_service import TeamService
     from leaguebot.core.services.test_mode.test_roster_service import list_test_drivers
-    from leaguebot.signup.services.wizard_changes import START
 
-    league = await pending_completion_league(tmp_path, test_mode=True)
+    league = await pending_completion_league(tmp_path, test_mode=True, signups_open=True)
+    await league.write(
+        "UPDATE driver_profiles SET test_display_name = 'Tester' WHERE discord_user_id = ?",
+        str(TEST_DRIVER),
+    )
+    league.absent.add(TEST_DRIVER)
     await _asked(league)
     await run_queue(league.bot)
     assert await _status(league) == "COMPLETED"
@@ -1603,16 +1611,23 @@ async def test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_wi
         SEASON_ID + 1,
     )
     await league.set_test_mode(True)
+    await league.write("UPDATE signup_module_config SET signups_open = 1")
+    league.bot.team_service = TeamService(league.db_path)
+    league.created, league.order = [], []
+    league.guild.create_text_channel = AsyncMock(
+        side_effect=lambda *_args, **_kwargs: _held(league, NEW_CHANNEL)
+    )
 
     listed = await list_test_drivers(None, league.db_path, league.bot.driver_names_read)
     assert [(d.discord_user_id, d.state) for d in listed] == [(TEST_DRIVER, "NOT_SIGNED_UP")]
 
-    with patch.object(league.bot.change_queue, "ask", AsyncMock()) as ask:
-        await _run_test_command(league, "signup start", str(TEST_DRIVER))
-    ask.assert_awaited_once()
-    kind, payload = ask.await_args.args
-    assert kind == START
-    assert payload["user_id"] == str(TEST_DRIVER)
+    await _run_test_command(league, "signup start", str(TEST_DRIVER))
+    await run_queue(league.bot)
+
+    [change] = [row for row in await change_rows(league.db_path) if row["kind"] == START_KIND]
+    assert json.loads(change["payload"])["user_id"] == str(TEST_DRIVER)
+    assert change["state"] == "DONE"
+    assert await driver_state(league, TEST_DRIVER) == "PENDING_SIGNUP_COMPLETION"
 
 
 async def test_the_portraits_of_the_drivers_deleted_are_discarded_after_the_save(
