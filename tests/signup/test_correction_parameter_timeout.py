@@ -318,8 +318,6 @@ async def test_a_driver_not_awaiting_a_parameter_is_left_alone(tmp_path):
     assert _posted(league) == ""
 
 
-@pytest.mark.xfail(strict=True, reason="#747: a lapsed correction's fresh panel leaves the earlier "
-                                       "panel's and the field choices' buttons live")
 async def test_the_reposted_review_panel_notifies_no_group_and_takes_the_earlier_panel_and_choices_down(
     tmp_path,
 ):
@@ -348,8 +346,6 @@ async def test_the_reposted_review_panel_notifies_no_group_and_takes_the_earlier
 # ── The ordinary five-minute lapse ────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="#747: a lapsed correction leaves its field choices' "
-                                       "buttons live")
 async def test_the_five_minute_timeout_mentions_the_admin(tmp_path):
     """Manager 77 asked for a correction of Kimi's signup and chose no parameter within five
     minutes of the choices appearing. When the timer's lapse runs Kimi is back awaiting review,

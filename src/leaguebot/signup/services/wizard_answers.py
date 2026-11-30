@@ -89,7 +89,11 @@ from leaguebot.signup.services.driver_naming import mention_or_name, name_of_dri
 from leaguebot.signup.models.signup_module import SignupRecord, SignupWizardRecord, WizardState
 from leaguebot.signup.services.closing_steps import CHANNEL_GONE, END, INACTIVITY_TIMER
 from leaguebot.signup.services.signup_posting import post, replace_view, take_buttons_down
-from leaguebot.signup.services.signup_views import NO_NOTES_ID, TEAMMATE_NO_PREFERENCE_ID
+from leaguebot.signup.services.signup_views import (
+    NO_NOTES_ID,
+    TEAMMATE_NO_PREFERENCE_ID,
+    is_review_button,
+)
 from leaguebot.signup.services.wizard_service import (
     _CORRECTION_LABELS,
     _CORRECTION_PARAMETER_STATES,
@@ -883,7 +887,7 @@ def submit_change(
     stood in); `commit` is one save: the signup record, the driver at Pending Admin Approval, the
     wizard parked with its draft cleared, and the line ("Submitted", or "Correction submitted"
     naming what was corrected); `disarm_timers` takes the 24 hours away. It asks back
-    `signup.panel` on the driver's lane. Behind a close of the window, or any end of the signup,
+    `signup.panel` on the driver's lane, saying that a correction's panel replaces the earlier. Behind a close of the window, or any end of the signup,
     it is no longer due and nothing is saved.
     """
 
@@ -970,7 +974,7 @@ def submit_change(
             follow_ons=(FollowOn(
                 PANEL,
                 {"user_id": user_id, "channel_id": _channel_of(ctx.payload),
-                 "mark": ctx.payload.get("mark")},
+                 "mark": ctx.payload.get("mark"), **({"replaces": True} if correcting else {})},
                 "posting a signup's review panel",
             ),),
         )
@@ -1102,8 +1106,12 @@ def panel_change(
     correction's lapse still writes the lapse's record where the driver has gone, posting
     nothing, and the parts of a divided panel a refused try sent are removed); then `clear_mark` takes
     the ⏳ off the last answer, the mark outliving the whole hand-over. The payload is ``user_id``,
-    ``channel_id``, the ``mark`` and, where a correction's lapse asked it, the ``lapse`` whose
-    record the job writes once the panel stands. A channel gone from the server is nothing to post in: the signup ends instead
+    ``channel_id``, the ``mark``, ``replaces`` where the panel replaces an earlier one (a correction's
+    submission, or a lapse) and, where a correction's lapse asked it, the ``lapse`` whose
+    record the job writes once the panel stands. A panel that replaces one reads the driver's
+    channel back first and takes the buttons off the earlier review panel and any correction
+    choices still standing, so that a press of one is not offered beside the fresh panel's; a first
+    submission reads nothing. A channel gone from the server is nothing to post in: the signup ends instead
     (`channel_gone_ending`). *queue_of*
     gives the change queue the panel's buttons are handed, and *drivers*, *config* and *router* the
     services they read."""
@@ -1112,6 +1120,7 @@ def panel_change(
         shared = {"user_id": str(payload["user_id"]), "channel_id": _channel_of(payload)}
         if payload.get("lapse") is not None:
             shared["lapse"] = payload["lapse"]
+        shared["replaces"] = bool(payload.get("replaces") or payload.get("lapse") is not None)
         planned = [PlannedStep(POST_PANEL, shared)]
         if payload.get("mark") is not None:
             planned.append(PlannedStep(typed_turns.CLEAR_MARK, dict(payload["mark"])))
@@ -1190,6 +1199,8 @@ def panel_change(
         if member is not None:
             await _set_typing(channel, member, allowed=False, reason="Signup wizard channel hold")
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
+        if ctx.step_payload.get("replaces"):
+            await take_buttons_down(channel, me=ctx.bot.user, matches=is_review_button)
         posted = await post_review_panel(
             channel, user_id, signup=signup(), db_path=ctx.db_path, drivers=drivers(),
             view=lambda: _review_view(user_id),

@@ -637,8 +637,6 @@ async def _corrected(
     return league, earlier
 
 
-@pytest.mark.xfail(strict=True, reason="#747: a fresh review panel leaves the earlier panel's "
-                                       "buttons live")
 async def test_a_corrected_answer_commits_the_correction_and_posts_a_fresh_panel(tmp_path):
     """A league manager asked Kimi to correct his platform ID: he is Pending Driver Correction,
     his signup already saved with "kimi7", his wizard asking the platform ID again, and the

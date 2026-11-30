@@ -64,6 +64,15 @@ REVIEW_IDS = frozenset({APPROVE_ID, REQUEST_CHANGES_ID, REJECT_ID})
 CORRECTION_PREFIX = "correct_"
 
 
+def is_review_button(custom_id: str | None) -> bool:
+    """Whether *custom_id* is that of a button of a review: the review panel's, or one of a
+    correction's field choices. Both are replaced when a fresh panel is posted, and the one
+    place they are told apart from a question's buttons."""
+    return custom_id is not None and (
+        custom_id in REVIEW_IDS or custom_id.startswith(CORRECTION_PREFIX)
+    )
+
+
 def is_signup_channel_button(custom_id: str | None) -> bool:
     """Whether *custom_id* is that of a button the bot posts in a driver's signup channel to
     collect, review or correct a signup: any button of a question, the review panel's, or one of
@@ -72,7 +81,7 @@ def is_signup_channel_button(custom_id: str | None) -> bool:
     takes down every button it names."""
     return custom_id is not None and (
         custom_id == WITHDRAW_ID or custom_id.startswith(QUESTION_PREFIXES)
-        or custom_id in REVIEW_IDS or custom_id.startswith(CORRECTION_PREFIX)
+        or is_review_button(custom_id)
     )
 
 # Maps (channel_id, admin_user_id) → pending action context.
