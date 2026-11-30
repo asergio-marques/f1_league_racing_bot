@@ -1930,7 +1930,7 @@ Each line of a race submission block represents one driver. The number of fields
 | `driver` | Discord member mention (e.g. `<@123456789>`) |
 | `team` | The team's **shorthand** (e.g. `RBR`), read whatever the case. A role mention is refused, saying to use the shorthand |
 | `total time / gap` | `H:MM:SS.mmm` for P1; `+M:SS.mmm` or `+SS.mmm` delta for others; `+N Lap(s)` for lapped drivers; `DNF`, `DNS`, or `DSQ` for non-classified entries |
-| `fastest lap` | Lap time string (e.g. `1:24.000`) or `N/A` |
+| `fastest lap` | Lap time string (e.g. `1:24.000`) or `N/A`. On a `DNF`, `DNS` or `DSQ` row too: any other value, such as `1:24.0` or `abc`, refuses the paste, naming the row and the cell |
 | `time penalties` | `N/A`, or an in-game time penalty in `M:SS.mmm` or `SS.mmm` format (e.g. `0:05.000`) |
 
 **Every time is written the one way the bot reads times everywhere:** a dot and exactly three digits after it, with seconds and minutes written after a colon as two digits under sixty. `1:75.000` is refused as a typo. It is the same form a driver's signup lap times are held to.
@@ -2106,10 +2106,10 @@ FL: @Driver
 Rules:
 - The header format is `FL: <@user_id>` (standard Discord member mention). It may be the first line or the last, so results pasted straight from the game can have it added at the end.
 - A submission with an `FL:` line at both ends is refused: "Only one `FL:` line may be given — the first line or the last, not both." In an amendment, that ends the amendment, as any refused paste does.
-- The named driver must appear in the submitted results — if not, the submission is rejected.
+- The named driver must appear in the submitted results with a recorded fastest lap. A driver who is not there is refused: "FL override <@user_id> is not in the submitted results. Please correct and resubmit." One whose Fastest Lap is `N/A` is refused: "FL override <@user_id> has no recorded fastest lap. Please correct and resubmit." A resubmission is refused the same way. In an amendment either refusal ends the amendment, and the reply names the driver in bold, by display name: "Amendment rejected — FL override **Name** is not in the submitted results." or "Amendment rejected — FL override **Name** has no recorded fastest lap."
 - The override replaces automatic time-comparison entirely for that submission.
 - Omitting the header restores normal behaviour: the lowest lap time wins; ties fall to the driver listed highest (lowest finishing position).
-- The posted table and picture name the driver who set the fastest lap whether or not it scored the bonus: one who finished outside the points, one in a sprint that awards none, and one who retired are all shown. A driver who was disqualified or did not start is passed over for the next fastest lap, and so is an `FL:` header naming one. Only the points column shows whether the bonus was earned; this does not pass the bonus on, and the standings pictures still mark a fastest lap only where the bonus was awarded.
+- The posted table and picture name the driver who set the fastest lap whether or not it scored the bonus: one who finished outside the points, one in a sprint that awards none, and one who retired are all shown. A driver who was disqualified or did not start, and has a lap time, is passed over for the next fastest lap, and so is an `FL:` header naming one. Only the points column shows whether the bonus was earned; this does not pass the bonus on, and the standings pictures still mark a fastest lap only where the bonus was awarded.
 - The header is ignored for qualifying submissions.
 
 ##### `/results rounds amend` — Re-submit results for a completed session

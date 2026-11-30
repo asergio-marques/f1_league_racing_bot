@@ -345,26 +345,53 @@ async def test_a_paste_whose_round_is_cancelled_before_its_turn_is_logged(tmp_pa
     _names_the_paste(line, content=QUALI_PASTE, reason="Round 3 has been cancelled")
 
 
-async def test_a_fastest_lap_override_refused_is_logged(tmp_path, monkeypatch):
-    """The qualifying is saved; the admin pastes the race with "FL: <@103>", Charles, who is not
-    among its finishers. When its turn comes nothing is saved, the channel is told the override is
-    not in the submitted results, and one `RESULT_SUBMISSION_REJECTED` line is logged naming
-    season 3, Pro, round 3 and the race, with the reason "FL override <@103> is not in the
-    submitted results" and the paste (results :261; owner Q-G3a)."""
+#: The race with Max's Fastest Lap given as N/A.
+RACE_PASTE_MAX_NO_LAP = (
+    "1, <@101>, FER, 1:30:00.000, 1:20.000, N/A\n2, <@102>, FER, +5.000, N/A, N/A"
+)
+
+
+@pytest.mark.parametrize(
+    ("paste", "reason"),
+    [
+        pytest.param(
+            f"FL: <@103>\n{RACE_PASTE}",
+            "FL override <@103> is not in the submitted results",
+            id="not-in-the-paste",
+        ),
+        pytest.param(
+            f"FL: <@102>\n{RACE_PASTE_MAX_NO_LAP}",
+            "FL override <@102> has no recorded fastest lap",
+            id="no-recorded-lap",
+        ),
+    ]
+    + [
+        pytest.param(
+            f"FL: <@102>\n1, <@101>, FER, 1:30:00.000, 1:20.000, N/A\n"
+            f"2, <@102>, FER, {outcome}, N/A, N/A",
+            "FL override <@102> has no recorded fastest lap",
+            id=f"{outcome.lower()}-no-recorded-lap",
+        )
+        for outcome in ("DSQ", "DNS")
+    ],
+)
+async def test_a_fastest_lap_override_refused_is_logged(tmp_path, monkeypatch, paste, reason):
+    """The qualifying is saved; the admin pastes the race with an `FL:` line the paste cannot
+    support: "FL: <@103>", Charles, who is not among its finishers, or "FL: <@102>", Max,
+    whose Fastest Lap is N/A, whether he finished second or is given as DSQ or DNS. When its
+    turn comes nothing is saved, the channel is told the reason, and one
+    `RESULT_SUBMISSION_REJECTED` line is logged naming season 3, Pro, round 3 and the race, with
+    that reason and the paste (results :261, :358, :373; owner Q-G3a; #769)."""
     league = await _league(tmp_path, monkeypatch)
     await accept_session(league, ROUND_3, session="FEATURE_QUALIFYING")
-    paste = f"FL: <@103>\n{RACE_PASTE}"
 
     await _type(league, paste)
     await run_queue(league.bot)
 
     assert ("FEATURE_RACE", "ACTIVE") not in await _sessions(league)
-    assert "FL override <@103> is not in the submitted results" in _said(league)
+    assert reason in _said(league)
     [line] = await _refused_lines(league)
-    _names_the_paste(
-        line, content=paste, session="FEATURE_RACE",
-        reason="FL override <@103> is not in the submitted results",
-    )
+    _names_the_paste(line, content=paste, session="FEATURE_RACE", reason=reason)
 
 
 async def test_the_validation_refusal_s_line_is_unchanged(tmp_path, monkeypatch):

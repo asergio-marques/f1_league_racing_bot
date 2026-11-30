@@ -20,8 +20,8 @@ cleared at the same moment.
 
 **A rejected paste writes nothing.** Validation errors go to the log channel, where a manager
 can read all of them, rather than to an ephemeral reply that would have to be truncated. A
-fastest-lap override naming a driver not in the paste is its own refusal, because it would
-otherwise award a bonus to somebody who did not race.
+fastest-lap override naming a driver not in the paste, or one with no recorded lap, is its own
+refusal, because it would otherwise award a bonus to somebody who did not set the lap.
 
 **The points configuration is chosen without asking where it can be.** One configuration on the
 season is used; the session's existing one is kept where it is still attached; only where
@@ -324,20 +324,40 @@ async def test_a_paste_that_fails_validation_writes_nothing(tmp_path, monkeypatc
     assert row["closed_at"] is not None
 
 
-async def test_a_fastest_lap_override_for_a_driver_not_in_the_paste_is_refused(
-    tmp_path, monkeypatch,
+#: The amended Feature Race, Max ahead, with Max's Fastest Lap given as N/A.
+RACE_PASTE_MAX_NO_LAP = (
+    "1, <@102>, FER, 1:30:00.000, N/A, N/A\n2, <@101>, FER, +5.000, 1:21.000, N/A"
+)
+
+
+@pytest.mark.parametrize(
+    ("paste", "told"),
+    [
+        pytest.param(
+            f"FL: <@103>\n{RACE_PASTE}", "is not in the submitted results",
+            id="not-in-the-paste",
+        ),
+        pytest.param(
+            f"FL: <@{MAX}>\n{RACE_PASTE_MAX_NO_LAP}", "has no recorded fastest lap",
+            id="no-recorded-lap",
+        ),
+    ],
+)
+async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
+    tmp_path, monkeypatch, paste, told,
 ):
-    """It would award a bonus to somebody who did not race. Alex's amended Feature Race opens
-    with "FL: <@103>", a driver not in it. Once its turn runs, nothing is written; the amendment
-    channel is told the override is not in the submitted results, and the log channel carries one
-    refusal line in the standard form, refused for Alex, giving the override as the reason."""
+    """It would award a bonus to somebody who did not set the lap. Alex's amended Feature Race,
+    Max ahead, opens with "FL: <@103>", a driver not in it, or "FL: <@102>", Max, whose Fastest
+    Lap is N/A. Once its turn runs, nothing is written, Lewis still ahead; the amendment channel
+    is told the reason, and the log channel carries one refusal line in the standard form,
+    refused for Alex, giving the override as the reason (results :358, :478; #769)."""
     league = await _league(tmp_path, monkeypatch)
     await _ask_open(league)
 
-    await _type(league, f"FL: <@103>\n{RACE_PASTE}")
+    await _type(league, paste)
 
     assert await _winner(league) == LEWIS
-    assert any("is not in the submitted results" in text for text in _texts(league))
+    assert any(told in text for text in _texts(league))
     refusals = [line for line in league.bot.log_channel.sent if line.startswith("⛔ ")]
     assert len(refusals) == 1
     assert "refused for Alex" in refusals[0]

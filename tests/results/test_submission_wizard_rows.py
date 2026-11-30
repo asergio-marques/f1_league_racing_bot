@@ -20,10 +20,9 @@ absolute time — a delta there would be a gap to nobody — while a qualifying 
 is simply not checked. `test_the_leading_race_row_must_give_an_absolute_time` and
 `test_a_qualifying_leader_s_gap_is_not_checked` sit on the two halves.
 
-**A retirement suspends the rest of the row's rules.** A driver who did not start has no
-fastest lap and no time, so `DNS`, `DNF` and `DSQ` in the time field stop the fastest-lap check
-from running — asking a retired driver for a lap time would refuse every row a retirement
-appears in.
+**A retirement is not asked for a lap, but what it gives is read.** A driver who did not start
+has no fastest lap and no time, so a `DNS`, `DNF` or `DSQ` row may give `N/A`; but a lap it does
+give must be a time the bot can read, as a finisher's must, or the row is refused (#769).
 
 The tyre compound's rules are pinned with the closed set in `test_result_submission_service.py`.
 """
@@ -231,27 +230,51 @@ def test_a_following_race_row_refuses_anything_else():
     assert "Total Time" in result
 
 
-def test_a_race_fastest_lap_must_be_a_time_or_absent():
-    result = _validate_race_row_wizard(_race(fastest_lap="quick"), is_first=True)
+def _retired(outcome: str, fastest_lap: str):
+    """A row's arguments for P2 retired with *outcome*, giving *fastest_lap*."""
+    return (_race(position="2", total_time=outcome, fastest_lap=fastest_lap), False)
+
+
+@pytest.mark.parametrize(
+    ("row", "is_first", "fastest_lap"),
+    [
+        pytest.param(_race(fastest_lap="quick"), True, "quick", id="finisher-quick"),
+    ]
+    + [
+        pytest.param(
+            *_retired(outcome, lap), lap, id=f"{outcome.lower()}-{name}",
+        )
+        for outcome in ("DNF", "DNS", "DSQ")
+        for lap, name in (("1:23.4", "tenth"), ("abc", "abc"), ("—", "dash"))
+    ],
+)
+def test_a_race_fastest_lap_must_be_a_time_or_absent(row, is_first, fastest_lap):
+    """A finisher's row, or a DNF, DNS or DSQ row at P2, gives a Fastest Lap that is neither a
+    time the bot reads nor N/A: "quick", a time to a tenth ("1:23.4"), "abc" or a dash. The row
+    is refused, and the refusal names the Fastest Lap and quotes the cell back (results spec
+    :352, :356; #769)."""
+    result = _validate_race_row_wizard(row, is_first=is_first)
 
     assert _refused(result)
     assert "Fastest Lap" in result
+    assert f"`{fastest_lap}`" in result
 
 
-@pytest.mark.parametrize("fastest_lap", ["1:23.456", "N/A", "n/a"])
-def test_the_two_acceptable_fastest_lap_forms(fastest_lap):
-    result = _validate_race_row_wizard(_race(fastest_lap=fastest_lap), is_first=True)
-
-    assert not _refused(result)
-
-
-@pytest.mark.parametrize("outcome", ["DNF", "DNS", "DSQ"])
-def test_a_retired_driver_is_not_asked_for_a_fastest_lap(outcome):
-    """They did not finish, so there is nothing to give. Checking anyway would refuse
-    every row a retirement appears in."""
-    result = _validate_race_row_wizard(
-        _race(position="2", total_time=outcome, fastest_lap="—"), is_first=False
-    )
+@pytest.mark.parametrize(
+    ("row", "is_first"),
+    [
+        pytest.param(_race(fastest_lap="1:23.456"), True, id="finisher-time"),
+        pytest.param(_race(fastest_lap="N/A"), True, id="finisher-n/a"),
+        pytest.param(_race(fastest_lap="n/a"), True, id="finisher-lower-n/a"),
+        pytest.param(*_retired("DNF", "1:23.456"), id="dnf-time"),
+        pytest.param(*_retired("DNS", "1:23.456"), id="dns-time"),
+        pytest.param(*_retired("DSQ", "1:23.456"), id="dsq-time"),
+    ],
+)
+def test_the_two_acceptable_fastest_lap_forms(row, is_first):
+    """A finisher's row gives a time or N/A, and a DNF, DNS or DSQ row at P2 gives a real time:
+    the row is accepted. A retirement's N/A is pinned in `test_result_submission_service.py`."""
+    result = _validate_race_row_wizard(row, is_first=is_first)
 
     assert not _refused(result)
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Protocol
 
+from leaguebot.core.utils.input_validator import parse_time
 from leaguebot.results.models.session_result import OutcomeModifier
 
 
@@ -25,40 +26,32 @@ class LapRow(Protocol):
     fastest_lap: str | None
 
 
+def has_recorded_lap(lap: str | None) -> bool:
+    """Whether *lap* is a recorded fastest lap: a time the paste's own reader reads.
+
+    The comparison below counts a row exactly where this holds. A missing cell, ``N/A``, a
+    retirement literal or anything else that reader refuses is no recorded lap.
+    """
+    return parse_time(lap) is not None
+
+
 def fastest_lap_setter(rows: Sequence[LapRow]) -> int | None:
     """Return the driver_user_id of the driver who set the fastest lap, or None.
 
-    Compares the raw ``fastest_lap`` string values, which are in M:SS.mmm or
-    SS.mmm or H:MM:SS.mmm format. Lower parsed time wins.
+    Compares the raw ``fastest_lap`` strings, each read by the paste's own time reader
+    (:func:`leaguebot.core.utils.input_validator.parse_time`); a cell it cannot read is no lap.
+    Lower time wins, and a tie goes to the earlier row.
     """
-    def _to_ms(t: str) -> float:
-        """Parse a lap-time string to total milliseconds; return infinity on failure."""
-        try:
-            parts = t.split(":")
-            if len(parts) == 2:
-                mins = float(parts[0])
-                secs_ms = float(parts[1])
-                return mins * 60_000 + secs_ms * 1_000
-            elif len(parts) == 3:
-                # H:MM:SS.mmm
-                hours = float(parts[0])
-                mins = float(parts[1])
-                secs_ms = float(parts[2])
-                return hours * 3_600_000 + mins * 60_000 + secs_ms * 1_000
-            else:
-                return float(t) * 1_000
-        except (ValueError, IndexError):
-            return float("inf")
-
-    best_ms = float("inf")
+    best_ms: int | None = None
     best_driver: int | None = None
 
     for row in rows:
-        if row.fastest_lap and row.fastest_lap.upper() not in {"N/A", "DNS", "DNF", "DSQ"}:
-            t = _to_ms(row.fastest_lap)
-            if t < best_ms:
-                best_ms = t
-                best_driver = row.driver_user_id
+        if not has_recorded_lap(row.fastest_lap):
+            continue
+        t = parse_time(row.fastest_lap)
+        if t is not None and (best_ms is None or t < best_ms):
+            best_ms = t
+            best_driver = row.driver_user_id
 
     return best_driver
 
