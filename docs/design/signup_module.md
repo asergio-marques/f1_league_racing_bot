@@ -81,7 +81,8 @@ their fake account, and a new fake driver given that account would show them. Si
 says, on request, which accounts hold any signup record (`signed_up_on`), which core asks so as to
 give no such account to a new fake driver and to keep a fake driver who holds one (core
 specification, "Fake drivers and rosters"; "The hooks signup signs up to", below). *Rejected:*
-deleting the signups with the driver.
+deleting the signups with the driver, since the core specification keeps a deleted driver's signups
+with the season.
 
 Because no table of signup's refers to `driver_profiles`, a driver deleted or merged leaves signup
 with nothing to delete or re-point, and signup signs up to neither `profiles_deleted` nor
