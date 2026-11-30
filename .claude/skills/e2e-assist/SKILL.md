@@ -164,7 +164,7 @@ When the maintainer says a step is done:
 
 **A step that makes the maintainer reload Discord.** Where a step's reply ends with the reload
 notice (`🔄 Reload Discord (Ctrl+R on desktop) …`), or the step itself says to reload, as after
-a toggle of the signup module, a season's end, a `!sync`, a backup restored and the bot
+`/test-mode toggle`, a test season's completion, cancellation or abort, a `!sync`, a backup restored and the bot
 restarted, or `/bot init`, the reload would erase every ephemeral reply still on screen. Before
 the maintainer reloads:
 
