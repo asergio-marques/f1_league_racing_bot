@@ -16,14 +16,16 @@ saves and resumes:
    fault in it fails the whole approval), the standings snapshots of this round and every later
    one, and the round's status. A failure rolls the lot back: nothing is changed and the review is
    still open. It plans every job after it.
-3. **`post_batch_notice`**, the posting jobs under "Post-Race Penalty Results" for this round and
-   the standings of every later round, and **`delete_batch_notice`** (`review_posting`).
-4. **The verdicts** (`review_verdicts`): the heading, then one `announce_verdict` for each penalty.
-5. **The attendance sheet and the sanctions** (`review_verdicts`), read **at the latest round the
+3. **The verdicts** (`review_verdicts`): the heading, then one `announce_verdict` for each penalty.
+4. **The attendance sheet and the sanctions** (`review_verdicts`), read **at the latest round the
    cascade reached**, not the round approved: each round's stored total is the driver's total as
    at that round, so approving round 3 while round 4 is already final leaves the division's
    current standing on round 4, and it is the current standing a sheet must show and a threshold
    must be read from (decided with #238).
+5. **`post_batch_notice`**, the posting jobs under "Post-Race Penalty Results" for this round and
+   the standings of every later round, and **`delete_batch_notice`** (`review_posting`). They come
+   **after** the attendance work, so that a driver a sanction has just sacked or moved to Reserve
+   is drawn in the seat he now holds, not the one he has left (#712).
 6. **`close`**, **an opening job**, so that it runs last whatever was discarded before it. It
    writes `PENALTY_REVIEW_APPROVED | Success`, or `| Incomplete` naming every job a league admin
    discarded. Where `names` or `apply` was discarded nothing was changed, and it asks for
@@ -222,16 +224,16 @@ def report_approval_change(
 
         then: list[PlannedStep] = []
         then.extend(
-            await plan_posts(
-                db, round_id, label="Post-Race Penalty Results", later_rounds=True, notice=True
-            )
-        )
-        then.extend(
             review_verdicts.plan_verdicts(round_id, round_number, "penalty_records", records)
         )
         then.extend(review_verdicts.plan_attendance(
             latest, division_id, division_name, heading_round_id=round_id
         ))
+        then.extend(
+            await plan_posts(
+                db, round_id, label="Post-Race Penalty Results", later_rounds=True, notice=True
+            )
+        )
         return StepResult(
             result={
                 "round_number": round_number, "division_name": division_name,

@@ -761,7 +761,6 @@ _TABLE_JOBS = ("post_batch_notice", "post_session_results", "post_standings",
                "delete_batch_notice")
 
 
-@pytest.mark.xfail(strict=True, reason="#712: the tables are posted before the sanctions")
 async def test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger(
     tmp_path,
 ):
