@@ -209,6 +209,14 @@ def _disarmed(league) -> list[tuple]:
             if call.args and call.args[0] == CLOSE_TIMER]
 
 
+async def _passed_close_time(league) -> str:
+    """Store a close time on *league*'s window a minute gone by the queue's clock, as an automatic
+    close that was discarded leaves it; give that time."""
+    gone = (league.clock.now - timedelta(minutes=1)).isoformat()
+    await league.write("UPDATE signup_module_config SET close_at = ?", gone)
+    return gone
+
+
 async def _close_time_audits(db_path) -> list[str]:
     return [t for t in await _audit_types(db_path) if t.startswith("SIGNUP_CLOSE_TIME")]
 
@@ -352,15 +360,22 @@ class TestTheCloseRefusal:
 
 
 class TestCancel:
-    async def test_it_clears_the_stored_time_and_the_scheduled_job(self, tmp_path):
-        """The window is open with its close time armed a week on. Manager 77 runs `/signup
+    @pytest.mark.parametrize("passed", [
+        pytest.param(False, id="close-time-ahead"),
+        pytest.param(True, id="close-time-passed"),
+    ])
+    async def test_it_clears_the_stored_time_and_the_scheduled_job(self, tmp_path, passed):
+        """The window is open with its close time armed a week on, or with one a minute gone by
+        the queue's clock, as a discarded automatic close leaves it. Manager 77 runs `/signup
         close-time cancel`: he is answered as under way and nothing is saved as it is asked; when
-        the queue runs, the close time is cleared and the close timer disarmed."""
+        the queue runs, the close time is cleared and the close timer disarmed. A passed time is
+        cleared as one still to come is: cancel is how a league keeps signups open past it."""
         league = await _close_league(tmp_path, close_at=ARMED)
+        stored = await _passed_close_time(league) if passed else ARMED
 
         asked = await _asked(league, _cancel)
         assert said(asked)[0].startswith("⏳ ")
-        assert await _close_at(league.db_path) == ARMED
+        assert await _close_at(league.db_path) == stored
         await run_queue(league.bot)
 
         assert await _close_at(league.db_path) is None
@@ -411,6 +426,33 @@ class TestAdd:
         assert await _close_at(league.db_path) == LATER
         [(_, _key, run_at)] = _armed(league)
         assert run_at == datetime.fromisoformat(LATER)
+
+    @pytest.mark.xfail(
+        strict=True, reason="#687: a close time already passed still refuses /signup close-time add"
+    )
+    async def test_it_replaces_a_close_time_already_passed(self, tmp_path):
+        """The window is open with a close time a minute gone by the queue's clock, as a
+        discarded automatic close leaves it. Manager 77 runs `/signup close-time add` for two weeks
+        on: he is not refused as if a close time were set; he is told signups will auto-close at
+        the new time, which is saved, the close timer is armed once for it, and the add is audited
+        with the passed time as the value it replaced."""
+        from tests.support.change_queue import updated_reply
+
+        league = await _close_league(tmp_path, close_at=None)
+        gone = await _passed_close_time(league)
+
+        interaction = await _ran(league, _add, LATER)
+
+        assert "already auto-close" not in _reply(interaction)
+        assert "✅ Signups will auto-close at" in updated_reply(interaction)
+        assert await _close_at(league.db_path) == LATER
+        [(_, _key, run_at)] = _armed(league)
+        assert run_at == datetime.fromisoformat(LATER)
+        [row] = await league.rows(
+            "SELECT old_value, new_value FROM audit_entries "
+            "WHERE change_type = 'SIGNUP_CLOSE_TIME_ADD'"
+        )
+        assert (json.loads(row["old_value"]), json.loads(row["new_value"])) == (gone, LATER)
 
     async def test_it_is_refused_when_one_is_already_armed(self, tmp_path):
         league = await _close_league(tmp_path, close_at=ARMED)
@@ -467,13 +509,24 @@ class TestModify:
         [(_, _key, run_at)] = _armed(league)
         assert run_at == datetime.fromisoformat(LATER)
 
-    async def test_it_is_refused_when_nothing_is_armed(self, tmp_path):
+    @pytest.mark.parametrize("passed", [
+        pytest.param(False, id="none-set"),
+        pytest.param(True, id="close-time-passed", marks=pytest.mark.xfail(
+            strict=True, reason="#687: a close time already passed can still be modified")),
+    ])
+    async def test_it_is_refused_when_nothing_is_armed(self, tmp_path, passed):
+        """The window is open with no close time, or with one a minute gone by the queue's clock,
+        as a discarded automatic close leaves it. Manager 77 runs `/signup close-time modify` for
+        two weeks on: he is refused as nothing being set, pointed at `/signup close-time add`, the
+        stored time is left as it was and no timer is armed."""
         league = await _close_league(tmp_path, close_at=None)
+        stored = await _passed_close_time(league) if passed else None
 
         interaction = await _ran(league, _modify, LATER)
 
+        assert "No auto-close time is set, so there is nothing to change." in _reply(interaction)
         assert "`/signup close-time add`" in _reply(interaction)
-        assert await _close_at(league.db_path) is None
+        assert await _close_at(league.db_path) == stored
         assert _armed(league) == []
 
     async def test_a_rejected_time_leaves_the_armed_one_alone(self, tmp_path):

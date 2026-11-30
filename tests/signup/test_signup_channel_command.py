@@ -842,23 +842,34 @@ async def _sign_up_button_kept(db_path) -> tuple[int, int]:
         return tuple(await cursor.fetchone())
 
 
+@pytest.mark.parametrize("close_in", [
+    pytest.param(None, id="no-close-time"),
+    pytest.param(timedelta(days=7), id="close-time-ahead"),
+    pytest.param(timedelta(minutes=-1), id="close-time-passed", marks=pytest.mark.xfail(
+        strict=True, reason="#687: the Sign Up message still shows a close time already passed")),
+])
 async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign_up_button(
-    tmp_path,
+    tmp_path, close_in,
 ):
     """Season 3 is in its Signups stage with the window open, its information message (900)
-    posted in the league's signup channel, 650, which has since been deleted from the server. An
-    admin replaces it with 700 through `/signup channel`: 700 is saved, the information message
-    with its Sign Up button is posted in 700, and that post (901) is kept as the window's
-    information message with 700 as the channel it was posted in, so drivers can sign up again
-    without the window being closed and reopened. The old message went with its channel, so
-    nothing is left to delete by hand: the queue goes on and the admin is told the move succeeded."""
+    posted in the league's signup channel, 650, which has since been deleted from the server. The
+    window has no close time, one a week on by the queue's clock, or one a minute gone, as a
+    discarded automatic close leaves it. An admin replaces the channel with 700 through `/signup
+    channel`: 700 is saved, the information message with its Sign Up button is posted in 700, and
+    that post (901) is kept as the window's information message with 700 as the channel it was
+    posted in, so drivers can sign up again without the window being closed and reopened. The
+    message carries an "Auto-closes" line for the close time a week on alone: never for one
+    already passed. The old message went with its channel, so nothing is left to delete by hand:
+    the queue goes on and the admin is told the move succeeded."""
     from leaguebot.signup.services.signup_views import SignupButtonView
 
     league = await _league(tmp_path, held=OLD)
     await _signups_open_in_the_old_channel(league)
+    close_at = None if close_in is None else (NOW + close_in).isoformat()
     async with get_connection(league.db_path) as db:
         await db.execute(
-            "UPDATE signup_module_config SET signup_button_message_channel_id = ?", (OLD,)
+            "UPDATE signup_module_config SET signup_button_message_channel_id = ?, close_at = ?",
+            (OLD, close_at),
         )
         await db.commit()
     new = _channel(NEW)
@@ -882,6 +893,8 @@ async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign
         if isinstance(call.kwargs.get("view"), SignupButtonView)
     ]
     assert len(posted) == 1
+    shown = "Auto-closes" in posted[0].kwargs["embed"].description
+    assert shown == (close_in is not None and close_in > timedelta(0))
     assert await _sign_up_button_kept(league.db_path) == (901, NEW)
     assert await stopped_job(league.db_path) is None
     assert last_said(asked).startswith("✅")
