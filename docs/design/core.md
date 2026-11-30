@@ -448,7 +448,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.configuration.confirm` | ✅ Confirm configuration | the stage, signup's kept settings, the audit entry | — |
 | `season.approve` | ✅ Approve | sessions, points snapshot, placements committed, the season Ongoing | arming, roles, lineups, calendars, the modules' opening posts |
 | `season.placements.confirm` | ✅ Confirm placements, mid-season | placements, the season back to Ongoing | roles, lineups |
-| `season.approve.tell`, `channel.tell` | an approval, or a mid-season confirmation, refused or discarded; `channel.tell` also a change whose reply's channel it deleted (`reply_taken_down`) | none | one line in the review's channel, or the interaction channel's, in parts where long |
+| `season.approve.tell`, `channel.tell` | an approval, or a mid-season confirmation, refused or discarded | none | one line in the review's channel |
 | `core.driver_*` (eight) | `/driver …` | the seats or the state, and the audit entry; `core.driver_assign_bulk` seats every driver of a pasted list, an entry for each | role moves, lineups (`core.driver_assign_bulk`: none) |
 | `core.team_*` (four) | `/team add`, `modify`, `remove`, `reserve-role` | the list and the role mapping, audited | role moves |
 | `core.test_mode_toggle` | `/test-mode toggle` | the flag, the modules' part, the audit entries (its own and those the modules' part hands back); turned off, every fake driver deleted | the swap of the `/driver` and `/signup` commands, the jobs the modules hand back for what test mode posted, the backup deleted |
@@ -646,7 +646,7 @@ files; this section says what core posts through them.
 | A season review's question | notice | as above | `post_question` | `season_review_prompts.message_id` |
 | A review's expiry notice | notice | as above | `season.review.take_down`'s `post_expiry` | not kept |
 | The approval's batch notice | notice | the review's channel | `season.approve`'s `post_batch_notice` | its job's result, read by the job that deletes it |
-| A line to the review's channel, or to the interaction channel for a change that took its reply's channel down | notice | the review's channel, the interaction channel | `season.approve.tell`, `channel.tell` | not kept |
+| A line to the review's channel | notice | the review's channel | `season.approve.tell`, `channel.tell` | not kept |
 | A module's cancellation notice | notice | the module's channel | `cancellation_notice_service`: `post_cancellation_notice`, which attendance's and weather's jobs call and which drops the message, and `post_cancellation_message`, which results' job calls and which hands the message back | not kept, except results', in `called_off_notes`, where its switch-off finds it again |
 
 The log channel's lines and the stop notice are the framework's (`framework.md`, "Posting to

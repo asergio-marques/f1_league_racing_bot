@@ -1,4 +1,5 @@
-"""The league's settings as the framework reads them: a row naming the roles and the log channel."""
+"""The league's settings as the framework reads them: a row naming the roles, the log channel and
+the interaction channel."""
 
 from __future__ import annotations
 

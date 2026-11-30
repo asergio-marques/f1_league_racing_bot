@@ -323,7 +323,8 @@ class ChangeType:
     with it and is never updated, a stop included; once the change is done, the line is told in the
     interaction channel, as a change of the bot's (`channel.tell`), where the reply cannot be
     updated otherwise: it stood in that channel, or none is held. A hook that raises is logged and
-    the reply is updated as for any other change.
+    the reply is updated as for any other change. The press is not followed up on either, where the
+    log channel fails to take a stop notice or a job's lines.
 
     *on_check_fault*, where set, makes a check that raises as a **member's** change starts end the
     change instead of stopping the lane: it is handed the change's `what`, its payload and the error, and returns
