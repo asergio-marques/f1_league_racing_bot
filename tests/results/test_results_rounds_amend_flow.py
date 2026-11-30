@@ -413,14 +413,18 @@ def _cancel_line(league: Any) -> str:
     return line
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "#705: the interaction channel's line for a cancel before anything was written does not yet "
+    "give the command to re-run"
+))
 async def test_cancelling_writes_nothing_and_tidies_up(tmp_path, monkeypatch, caplog):
     """Alex opens the amendment and, before pasting anything, presses ❌ Cancel Amendment. Once
     the queue runs, nothing is written, Lewis still ahead; the amendment channel is deleted; and
     the log channel holds one line in the standard cancel form, naming `/results rounds amend`
     cancelled by Alex, saying beneath it that nothing was written and to re-run the command.
     Alex's reply went with the channel and is never edited, no error logged for it; the
-    interaction channel is told round 3 of Pro's amendment is cancelled by Alex and that nothing
-    was written."""
+    interaction channel is told round 3 of Pro's amendment is cancelled by Alex, the line ending
+    that nothing was written and to re-run `/results rounds amend`."""
     league = await _league(tmp_path, monkeypatch)
     await _ask_open(league)
 
@@ -442,8 +446,9 @@ async def test_cancelling_writes_nothing_and_tidies_up(tmp_path, monkeypatch, ca
     assert press.edit_original_response.await_count == 0
     assert _reply_errors(caplog) == []
     told = _told(league)
-    assert told.startswith(
-        f"↩️ Round 3 (Pro)'s amendment is cancelled by <@{MEMBER_ID}>. Nothing was written."
+    assert told.startswith(f"↩️ Round 3 (Pro)'s amendment is cancelled by <@{MEMBER_ID}>. "), told
+    assert told.endswith(
+        "Nothing was written. Re-run `/results rounds amend` to try again."
     ), told
 
 
