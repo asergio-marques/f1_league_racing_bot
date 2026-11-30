@@ -221,7 +221,7 @@ Two things about test mode matter here specifically. **Enabling it attaches poin
 
 See [Test mode](test-mode.md) for the whole picture.
 
-> **Test mode is chosen for a season, in its configuration.** `/test-mode toggle` works only while a season is in configuration, and is refused while any real driver is signed up, unassigned or assigned — which, once a season has ended, nobody is. A season confirmed in test mode opens its signup windows as any other does, but only fake drivers sign up in it, and while test mode is on no real driver may sign up or be placed. It stays on until that season is completed, cancelled or aborted, which switches it off and deletes the fake drivers — so test in a season of its own, and abort it with `/season abort` if you would rather not race it out. See [Setting up the bot for your league](configuring-the-core-bot.md) for the season's stages.
+> **Test mode is a core feature.** How a season is put in it and what ending it does are in [Test mode](test-mode.md); this guide covers only what it changes here.
 
 > **A round whose submission is open blocks `/test-mode advance`.** Paste its results first, then finish the penalty and appeals stages; the refusal tells you which round is waiting, and for what.
 

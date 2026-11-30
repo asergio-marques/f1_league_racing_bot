@@ -319,7 +319,7 @@ The lineup channel is set per division with `/division lineup-channel` — see s
 
 You will want to see the wizard before your league does. Test mode lets you create fake drivers and walk the flow without waiting on anybody — see [Test mode](test-mode.md).
 
-**A test belongs to a season of its own.** Test mode can be switched on only while a season is in configuration, and a season confirmed with it on goes to waiting and opens its signup window as any other. While it is on, nobody real can sign up or be placed: a league admin starts each fake driver's signup with `/signup start` and answers its wizard in its channel, any league admin being allowed to, and approves it as any signup. It switches itself off when that season is completed, cancelled or aborted, and every fake driver is deleted with it; abort the test season with `/season abort` and start the real one.
+**While test mode is on, nobody real can sign up or be placed.** A league admin starts each fake driver's signup with `/signup start` and answers its wizard in its channel, any league admin being allowed to, and approves it as any signup. How a season is put in test mode and what ending it does are in [Test mode](test-mode.md).
 
 The one thing you cannot fake is a real member pressing the button, so it is worth asking one other member to run a signup through end to end before you announce it, with test mode off.
 
