@@ -454,24 +454,31 @@ async def _calendar(db_path: str, division_id: int):
     return headings, ordinal_of_round
 
 
-async def _round_session_results(db_path: str, ordinal_of_round: dict[int, int]):
-    """Round ordinal -> session type value -> the rows of that session.
+async def _round_session_results(
+    db_path: str, ordinal_of_round: dict[int, int], division_id: int, round_id: int
+):
+    """Round ordinal -> session type value -> the rows of that session, for the rounds up to
+    *round_id*, the round the pictures stand after.
 
     A round with no active session result is **absent** from the mapping, which is how the
-    grid tells "not yet run, or cancelled" from "run, and this driver took no part".
+    grid tells "not yet run, or cancelled" from "run, and this driver took no part". A round
+    after the one drawn is absent as an unrun one is, whatever it holds: the grid is read up to
+    the round the totals are (``standings_service.rounds_up_to_on``), so a picture reposted
+    for an earlier round shows nothing of a round run since.
     """
     from leaguebot.results.services.publishing.results_post_service import load_driver_rows
 
-    if not ordinal_of_round:
-        return {}
-
-    placeholders = ",".join("?" * len(ordinal_of_round))
     async with get_connection(db_path) as db:
+        counted = await standings_service.rounds_up_to_on(db, division_id, round_id)
+        drawn = [rid for rid in ordinal_of_round if rid in counted]
+        if not drawn:
+            return {}
+        placeholders = ",".join("?" * len(drawn))
         rows = await (
             await db.execute(
                 f"SELECT id, round_id, session_type FROM session_results "
                 f"WHERE round_id IN ({placeholders}) AND status = 'ACTIVE'",
-                list(ordinal_of_round),
+                drawn,
             )
         ).fetchall()
 
@@ -556,6 +563,10 @@ async def build_drawings(
     Both are built from one pass over the shared data — the calendar, the session results
     behind the grid, the names — because the two graphics draw the same season and differ
     only in what a row stands for.
+
+    The grid heads every round the division holds, but fills only those up to *round_id*: a
+    later round is drawn empty, as one yet to be run is, so a picture stands after its round
+    in its cells as in its totals.
     """
     driver_keys = [s.driver_user_id for s in driver_snapshots]
     team_keys = [s.team_instance_id for s in team_snapshots]
@@ -574,7 +585,9 @@ async def build_drawings(
     artwork_keys_by_team = await team_artwork_keys_for_instances(db_path, team_keys)
 
     headings, ordinal_of_round = await _calendar(db_path, division_id)
-    session_results = await _round_session_results(db_path, ordinal_of_round)
+    session_results = await _round_session_results(
+        db_path, ordinal_of_round, division_id, round_id
+    )
     seat_assignments, seat_counts, driver_team_names, driver_team_keys = await _seats(
         db_path, division_id
     )
