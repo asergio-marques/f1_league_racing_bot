@@ -3,7 +3,9 @@
 A driver's signup channel is closed in three jobs, each built by a factory the builder registers
 with what it needs handed it (and, where a manager's typed reason began the closing, a fourth
 before them, `delete_reason`, which takes that message down): `signup_notice` tells the channel why it closes, mentioning the
-driver and no one else; `close_signup` takes the driver's typing from it; `arm_deletion` arms the
+driver and no one else; `close_signup` takes the driver's typing from it and every button the bot
+left in it, so that a press of a question's Cancel Signup is not offered for the day the channel
+stands; `arm_deletion` arms the
 channel's deletion a day on (the `signup_channel_delete` timer, keyed by the driver's account).
 The notice goes first, so a driver is never locked out of a channel that says nothing: where
 Discord refuses it, the job stops its lane with nothing locked and nothing armed, and a Retry finds
@@ -57,7 +59,8 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.signup.services.driver_naming import fake_name_of, mention_or_name, named_in_progress
-from leaguebot.signup.services.signup_posting import post, post_standing_message
+from leaguebot.signup.services.signup_posting import post, post_standing_message, take_buttons_down
+from leaguebot.signup.services.signup_views import is_signup_channel_button
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -302,7 +305,12 @@ def closing_steps(
     payload without ``channel_id`` (a season's end plans none, as it knows no channel) has the
     channel the driver's wizard still holds read when the job runs. A channel gone from the
     server is nothing to tell, lock or delete: `signup_notice` says so, and the two after it find
-    nothing to do. *now* and *arm_once* are the queue's clock and the scheduler service's one-off
+    nothing to do.
+
+    `close_signup`, once it has locked a channel that stands, reads the channel back and takes the
+    buttons off the bot's own messages in it (`take_buttons_down`). A refusal by Discord to read
+    or edit, or a message found gone, is a line in the log channel under Signup, never a stop of
+    the driver's lane: the lock and the deletion do not wait on it. Any other fault stops the lane. *now* and *arm_once* are the queue's clock and the scheduler service's one-off
     timer.
 
     A season's end closes a driver in two jobs, not three: its `close_signup` carries ``hold``,
@@ -373,7 +381,31 @@ def closing_steps(
                 raise StepFailedOnDiscord(
                     f"the signup channel {channel.id} could not be locked"
                 ) from error
-        return StepResult(result=_hold(ctx, channel) if held else {})
+        lines: tuple[str, ...] = ()
+        if channel is not None:
+            lines = await _buttons_down(ctx, channel)
+        return StepResult(result=_hold(ctx, channel) if held else {}, lines=lines)
+
+    async def _buttons_down(ctx: StepContext, channel: discord.TextChannel) -> tuple[str, ...]:
+        """Take every button the bot left in the driver's signup channel down, and the lines of
+        what Discord would not let it. A refusal is a line and never a stop: the closing's lock
+        and deletion do not wait on a decoration, and a press on a button left is refused."""
+        taken = await take_buttons_down(channel, me=ctx.bot.user, matches=is_signup_channel_button)
+        if not (taken.refused or taken.gone):
+            return ()
+        who = await mention_or_name(ctx.db_path, ctx.step_payload["user_id"])
+        lines = []
+        if taken.refused:
+            lines.append(
+                f"{ctx.named} | Signup | ⚠️ The buttons in {who}'s signup channel <#{channel.id}> "
+                "could not all be removed; a press of one is refused."
+            )
+        if taken.gone:
+            lines.append(
+                f"{ctx.named} | Signup | {taken.gone} of {who}'s signup messages in "
+                f"<#{channel.id}> were already gone."
+            )
+        return tuple(lines)
 
     async def arm_deletion(ctx: StepContext) -> StepResult:
         if _passed_over(ctx):

@@ -245,7 +245,6 @@ async def test_a_closing_notice_refused_stops_the_queue(tmp_path):
     assert len(_armed(league)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="#747: a closing leaves the signup channel's buttons live")
 async def test_close_signup_takes_every_signup_button_down_locks_the_channel_and_asks_its_deletion_a_day_on(
     tmp_path,
 ):
@@ -305,8 +304,6 @@ def _closing_lines(league: SeasonLeague) -> tuple[list[str], list[str]]:
     ),
     pytest.param({}, RuntimeError("not Discord's"), None, None, id="a fault not Discord's"),
 ])
-@pytest.mark.xfail(strict=True, reason="#747: a closing neither takes the buttons down nor notes "
-                                       "a refusal")
 async def test_buttons_discord_will_not_remove_are_noted_and_the_closing_goes_on(
     tmp_path, edit_fails, history_fails, warned, gone,
 ):
