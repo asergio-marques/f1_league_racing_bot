@@ -9,8 +9,6 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-import pytest
-
 from leaguebot.core.utils.channel_guard import league_role_faults
 
 BASE = 501
@@ -62,7 +60,6 @@ def test_a_driver_role_the_bot_cannot_grant_is_named_with_why():
     assert "Move my role above it" in fault
 
 
-@pytest.mark.xfail(strict=True, reason="#742: a managed role is still refused in technical words")
 def test_a_driver_role_managed_by_discord_or_a_bot_names_the_driver_role_command():
     (fault,) = league_role_faults(
         _guild(_role(BASE), _role(DRIVER, managed=True)), BASE, DRIVER

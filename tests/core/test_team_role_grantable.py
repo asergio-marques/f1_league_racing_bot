@@ -85,9 +85,6 @@ def test_a_team_s_role_is_refused_naming_why(fault, refusal):
             {"managed": True}, "Choose another with `/bot driver-role`.",
             "so it can't be given to the league's drivers. Choose another with `/bot driver-role`.",
             id="managed, with a remedy of its own",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#742: a managed role takes no remedy of its own yet"
-            ),
         ),
         pytest.param(
             {"managed": True}, None, "so it can't be given to the league's drivers.",

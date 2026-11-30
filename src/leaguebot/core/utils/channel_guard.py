@@ -129,6 +129,7 @@ def role_grant_refusal(
     *,
     stands_for: str = "a team",
     remedy: str = "Choose a role of the team's own.",
+    managed_remedy: str | None = None,
 ) -> str | None:
     """Why the bot could not grant *role* to a driver, or None where it can.
 
@@ -148,7 +149,8 @@ def role_grant_refusal(
 
     The league's driver role is granted on the same terms, so *stands_for* and *remedy*
     let the first two refusals say what the role is for and how to choose another. A managed
-    role is refused in one plain sentence that names what it cannot be given to. The last two
+    role is refused in one plain sentence that names what it cannot be given to, followed by
+    *managed_remedy* only where the caller has one for it. The last two
     name their own remedy, which is the same whatever the role is for.
     """
     if getattr(role, "is_default", None) is not None and role.is_default():
@@ -158,7 +160,10 @@ def role_grant_refusal(
         )
     if getattr(role, "managed", False):
         mention = getattr(role, "mention", None) or getattr(role, "name", "that role")
-        return f"{mention} is managed by Discord or a bot, so it can't be given to {stands_for}."
+        sentence = (
+            f"{mention} is managed by Discord or a bot, so it can't be given to {stands_for}."
+        )
+        return sentence if managed_remedy is None else f"{sentence} {managed_remedy}"
 
     me = getattr(getattr(role, "guild", None), "me", None)
     if me is None:
@@ -222,6 +227,7 @@ def league_role_faults(
                 driver_role,
                 stands_for=DRIVER_ROLE_STANDS_FOR,
                 remedy="Choose another with `/bot driver-role`.",
+                managed_remedy="Choose another with `/bot driver-role`.",
             )
             if refusal is not None:
                 faults.append(f"The league's **driver role**: {refusal}")
