@@ -633,6 +633,82 @@ class TestRedistribution:
 
 
 # ---------------------------------------------------------------------------
+# 6c. The teams still short once the reserves are placed (#709)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("teams, reserves, expected", [
+    pytest.param([("Alpha Racing", 2, [])], [], ["Alpha Racing"],
+                 id="no-driver-seated-no-reserve"),
+    pytest.param([("Alpha Racing", 1, ["DECLINED"])], [], ["Alpha Racing"], id="declined"),
+    pytest.param([("Alpha Racing", 1, ["NO_RSVP"])], [], ["Alpha Racing"], id="never-answered"),
+    pytest.param([("Alpha Racing", 2, ["ACCEPTED"])], [], ["Alpha Racing"],
+                 id="empty-seat-beside-an-accepted-driver"),
+    pytest.param([("Alpha Racing", 1, ["TENTATIVE"])], [], [], id="only-tentative"),
+    pytest.param([("Alpha Racing", 2, ["TENTATIVE"])], [], ["Alpha Racing"],
+                 id="tentative-and-an-empty-seat"),
+    pytest.param([("Alpha Racing", 2, ["ACCEPTED", "ACCEPTED"])], [], [],
+                 id="all-accepted-and-full"),
+    pytest.param([("Alpha Racing", 1, ["DECLINED"])], ["ACCEPTED"], [],
+                 id="one-declined-one-reserve-placed"),
+    pytest.param([("Alpha Racing", 2, [])], ["ACCEPTED"], ["Alpha Racing"],
+                 id="two-empty-seats-one-reserve-placed"),
+    pytest.param([("Alpha Racing", 2, ["DECLINED", "TENTATIVE"])], ["ACCEPTED"], [],
+                 id="declined-and-tentative-one-reserve-placed"),
+    pytest.param([("Alpha Racing", 1, ["ACCEPTED"])], ["NO_RSVP"], [],
+                 id="the-reserve-team-is-never-named"),
+    pytest.param(
+        [("Zulu Motorsport", 1, ["DECLINED"]), ("Alpha Racing", 1, ["NO_RSVP"])], [],
+        ["Alpha Racing", "Zulu Motorsport"], id="two-short-teams-alphabetically",
+    ),
+])
+async def test_the_teams_still_short_are_those_with_gaps_no_reserve_filled(
+    tmp_path, teams, reserves, expected
+):
+    """A team's gaps are its drivers who declined or never answered and its empty seats; a
+    tentative driver is not one (owner, 2026-11-30). A team is still short where its gaps
+    outnumber the reserves placed in it, and the reserve team never is. Named by full name, in
+    alphabetical order.
+
+    *teams* holds each full-time team's full name, its seats and its seated drivers' answers, in
+    the order the teams are created; *reserves* the answers of the drivers seated in the
+    reserve team, which has two seats. The reserves are placed as the deadline places them."""
+    from leaguebot.attendance.services.check_in.rsvp_service import teams_still_short_on
+
+    db_path = await _make_db(tmp_path)
+    await _seed_base(db_path)
+    driver = 0
+    async with get_connection(db_path) as db:
+        for team_id, (full_name, max_seats, answers) in enumerate(teams, start=101):
+            await db.execute(
+                "INSERT INTO team_instances (id, division_id, name, full_name, is_reserve, "
+                "max_seats) VALUES (?, 10, ?, ?, 0, ?)",
+                (team_id, full_name[:3].upper(), full_name, max_seats),
+            )
+            for answer in answers:
+                driver += 1
+                await _insert_driver(db, driver, f"Driver {driver}")
+                await _add_driver_to_team(db, team_id, driver)
+                await _insert_dra(db, 42, 10, driver, answer)
+        await _insert_team(db, 199, 10, "Reserve", is_reserve=1)
+        for answer in reserves:
+            driver += 1
+            await _insert_driver(db, driver, f"Reserve {driver}")
+            await _add_driver_to_team(db, 199, driver)
+            await _insert_dra(
+                db, 42, 10, driver, answer,
+                "2025-06-01T10:00:00+00:00" if answer == "ACCEPTED" else None,
+            )
+        await db.commit()
+
+    async with get_connection(db_path) as db:
+        assignments, _standby = await reserve_distribution_on(db, 42, 10)
+        short = await teams_still_short_on(db, 42, 10, assignments)
+
+    assert short == expected
+
+
+# ---------------------------------------------------------------------------
 # 7. AttendanceService CRUD round-trips
 # ---------------------------------------------------------------------------
 

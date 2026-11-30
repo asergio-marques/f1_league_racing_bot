@@ -702,18 +702,58 @@ async def _distribution_recorded(db_path: str) -> Any:
         return (await cursor.fetchone())["distribution_msg_id"]
 
 
-async def test_the_no_reserve_notice_is_posted_and_recorded(tmp_path):
-    """Recording the message id is what lets the round's cleanup take it down."""
+@pytest.mark.parametrize("answers, empty_teams, expected", [
+    pytest.param(
+        {FULL_TIME_PROFILE: "ACCEPTED"}, (),
+        "✅ **Reserve Distribution** — No reserves were placed; all seats are filled.",
+        id="seats-all-filled",
+    ),
+    pytest.param(
+        {FULL_TIME_PROFILE: "TENTATIVE", RESERVE_PROFILE: "DECLINED"}, (),
+        "✅ **Reserve Distribution** — No reserves were placed; all seats are filled.",
+        id="only-a-tentative-driver",
+    ),
+    pytest.param(
+        {FULL_TIME_PROFILE: "DECLINED", RESERVE_PROFILE: "DECLINED"}, (),
+        "⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. "
+        "Still short: **Alpha**.",
+        id="a-team-left-short",
+    ),
+    pytest.param(
+        {FULL_TIME_PROFILE: "DECLINED", RESERVE_PROFILE: "DECLINED"}, ("Bravo",),
+        "⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. "
+        "Still short: **Alpha**, **Bravo**.",
+        id="two-teams-left-short",
+    ),
+])
+async def test_the_no_reserve_notice_is_posted_and_recorded(
+    tmp_path, answers, empty_teams, expected
+):
+    """With no reserve placed, the notice says every seat is filled only where no team is short:
+    a team whose driver declined or never answered, or whose seat is empty, is named. A tentative
+    driver is not a gap (#709). Several teams short are each named in bold, separated by commas.
+    Recording the message id is what lets the round's cleanup take it down.
+
+    *empty_teams* names further full-time teams, each of one seat with nobody in it."""
     db_path = await _make_db(tmp_path)
     await _seed_embed_row(db_path)
-    deadline = await _past_its_deadline(db_path)
-    await _accept(db_path, FULL_TIME_PROFILE, deadline - timedelta(hours=1))
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE team_instances SET max_seats = 1 WHERE id = 10")
+        for team_id, full_name in enumerate(empty_teams, start=12):
+            await db.execute(
+                "INSERT INTO team_instances "
+                "(id, division_id, name, full_name, max_seats, is_reserve) "
+                "VALUES (?, ?, ?, ?, 1, 0)",
+                (team_id, DIVISION_ID, full_name, full_name),
+            )
+        await db.commit()
+    await _past_its_deadline(db_path)
+    await _seed_answers(db_path, answers)
     bot = await _queue_bot(db_path, RSVP_CHANNEL_ID)
 
     await _ask_deadline(bot)
 
-    [notice] = _announced(bot)
-    assert "No reserves were placed" in notice
+    assert _announced(bot) == [expected]
     [posted] = _sent(bot)
     assert await _distribution_recorded(db_path) == str(posted)
 
@@ -782,6 +822,8 @@ async def test_a_full_time_driver_s_acceptance_is_not_a_distribution(tmp_path):
 
 
 async def test_a_placed_reserve_is_announced_with_their_team(tmp_path):
+    """Alpha has two seats and its one driver declined: the one reserve placed there fills one of
+    its two gaps, so the post names Alpha as still short beneath the placement (#709)."""
     db_path = await _make_db(tmp_path)
     await _seed_embed_row(db_path)
     deadline = await _past_its_deadline(db_path)
@@ -792,14 +834,17 @@ async def test_a_placed_reserve_is_announced_with_their_team(tmp_path):
     await _ask_deadline(bot)
 
     [body] = _announced(bot)
-    assert "Reserve Distribution Results" in body
-    assert "Alpha" in body
-    assert "Stand In" in body
+    assert body == (
+        "📋 **Reserve Distribution Results**\n"
+        f"  <@{RESERVE_PROFILE}> (Stand In) → **Alpha**\n"
+        "⚠️ Still short: **Alpha**."
+    )
 
 
 async def test_a_standby_reserve_is_announced_as_standby(tmp_path):
     """A reserve beyond the available vacancies. Announcing them as placed would send a
-    driver to a race they have no seat in."""
+    driver to a race they have no seat in. With every seat filled, no team is named as still
+    short (#709)."""
     db_path = await _make_db(tmp_path)
     await _seed_embed_row(db_path)
     deadline = await _past_its_deadline(db_path)
@@ -814,6 +859,7 @@ async def test_a_standby_reserve_is_announced_as_standby(tmp_path):
 
     [body] = _announced(bot)
     assert "Standby" in body
+    assert "Still short" not in body
 
 
 async def test_a_reserve_who_accepted_after_the_deadline_is_announced_as_unassigned(tmp_path):

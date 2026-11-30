@@ -543,6 +543,57 @@ def _answered_by(answered_at: object, moment: datetime) -> bool:
     return given <= moment
 
 
+async def _answers_on(
+    db: aiosqlite.Connection, round_id: int, division_id: int
+) -> list[aiosqlite.Row]:
+    """Every answer of *round_id* in *division_id*, the earliest acceptance first."""
+    cur = await db.execute(
+        """
+        SELECT id AS dra_id, driver_profile_id, rsvp_status, accepted_at
+          FROM driver_round_attendance
+         WHERE round_id = ? AND division_id = ?
+         ORDER BY accepted_at ASC, id ASC
+        """,
+        (round_id, division_id),
+    )
+    return list(await cur.fetchall())
+
+
+def _team_rows(
+    division_teams: Sequence[Mapping[str, Any]],
+    answers: Sequence[aiosqlite.Row],
+    positions: Mapping[int, int],
+) -> list[dict[str, Any]]:
+    """One row for each full-time team of the division: its seats, the answers its seated drivers
+    hold counted by kind, and its place in *positions* (team id to constructors' position). A team
+    with no driver still has its row."""
+    statuses_of: dict[int, list[str]] = {}
+    for each in answers:
+        statuses_of.setdefault(each["driver_profile_id"], []).append(each["rsvp_status"])
+    team_rows = []
+    for team in division_teams:
+        if team["is_reserve"]:
+            continue
+        held = [
+            status
+            for seat in team["seats"]
+            if seat["driver_profile_id"] is not None
+            for status in statuses_of.get(seat["driver_profile_id"], [])
+        ]
+        team_rows.append({
+            "team_id": team["id"],
+            "team_name": team["full_name"],
+            "max_seats": team["max_seats"],
+            "no_rsvp_count": held.count("NO_RSVP"),
+            "declined_count": held.count("DECLINED"),
+            "tentative_count": held.count("TENTATIVE"),
+            "accepted_count": held.count("ACCEPTED"),
+            "total_drivers": len(held),
+            "standing_position": positions.get(team["id"]),
+        })
+    return team_rows
+
+
 async def reserve_distribution_on(
     db: aiosqlite.Connection,
     round_id: int,
@@ -572,16 +623,7 @@ async def reserve_distribution_on(
         for seat in team["seats"]
         if seat["driver_profile_id"] is not None
     }
-    cur = await db.execute(
-        """
-        SELECT id AS dra_id, driver_profile_id, rsvp_status, accepted_at
-          FROM driver_round_attendance
-         WHERE round_id = ? AND division_id = ?
-         ORDER BY accepted_at ASC, id ASC
-        """,
-        (round_id, division_id),
-    )
-    answers = await cur.fetchall()
+    answers = await _answers_on(db, round_id, division_id)
     accepted_reserves = [
         each for each in answers
         if each["rsvp_status"] == "ACCEPTED" and each["driver_profile_id"] in reserve_profiles
@@ -601,34 +643,11 @@ async def reserve_distribution_on(
     # Candidate teams: non-Reserve teams in division (FR-020).
     # Tiering and tie-breaks are applied below in _static_tier / _current_sort_key.
     # A team with zero FT drivers still appears.
-    statuses_of: dict[int, list[str]] = {}
-    for each in answers:
-        statuses_of.setdefault(each["driver_profile_id"], []).append(each["rsvp_status"])
     # The constructors' standings going into the round: after the latest earlier round of the
     # division, none where there is no such round.
     earlier = [each for each in await division_round_states_on(db, division_id) if each < round_id]
     positions = await team_positions_in_round_on(db, max(earlier)) if earlier else {}
-    team_rows = []
-    for team in division_teams:
-        if team["is_reserve"]:
-            continue
-        held = [
-            status
-            for seat in team["seats"]
-            if seat["driver_profile_id"] is not None
-            for status in statuses_of.get(seat["driver_profile_id"], [])
-        ]
-        team_rows.append({
-            "team_id": team["id"],
-            "team_name": team["full_name"],
-            "max_seats": team["max_seats"],
-            "no_rsvp_count": held.count("NO_RSVP"),
-            "declined_count": held.count("DECLINED"),
-            "tentative_count": held.count("TENTATIVE"),
-            "accepted_count": held.count("ACCEPTED"),
-            "total_drivers": len(held),
-            "standing_position": positions.get(team["id"]),
-        })
+    team_rows = _team_rows(division_teams, answers, positions)
 
     def _static_tier(t) -> int:
         """Tier based solely on RSVP/seat state, used for eligibility filtering."""
@@ -701,6 +720,37 @@ async def reserve_distribution_on(
 
 
     return assignments, standby_ids
+
+
+async def teams_still_short_on(
+    db: aiosqlite.Connection,
+    round_id: int,
+    division_id: int,
+    assignments: Sequence[tuple[int, int]],
+) -> list[str]:
+    """The full names of the teams of *division_id* still short once *assignments* (the
+    (answer, team) pairs `reserve_distribution_on` placed) stand, alphabetically. Reads on *db*,
+    writes nothing.
+
+    A team's gaps are its drivers who declined, its drivers who never answered and its empty
+    seats. A tentative driver is not one: the team is not named for them, though the placement
+    algorithm counts them a vacancy. A team is short where its gaps outnumber the reserves placed
+    in it; the reserve team never is. Worked out on the answers the placement was, and carried to
+    the post, so that what the post says is what the placement did.
+    """
+    division_teams = await TeamService.division_teams_on(db, division_id)
+    answers = await _answers_on(db, round_id, division_id)
+    placed_in: dict[int, int] = {}
+    for _answer, team_id in assignments:
+        placed_in[team_id] = placed_in.get(team_id, 0) + 1
+    short = [
+        row["team_name"]
+        for row in _team_rows(division_teams, answers, {})
+        if row["no_rsvp_count"] + row["declined_count"]
+        + max(0, row["max_seats"] - row["total_drivers"])
+        > placed_in.get(row["team_id"], 0)
+    ]
+    return sorted(short, key=lambda name: (name.lower(), name))
 
 
 async def write_distribution_on(
@@ -801,16 +851,29 @@ async def _rebuild_embed_for_round(
     )
 
 
-NO_RESERVE_NOTICE = "✅ **Reserve Distribution** — No reserves were placed; all seats are filled."
+def _still_short_names(short: Sequence[str]) -> str:
+    return ", ".join(f"**{name}**" for name in short)
+
+
+def no_reserve_notice(short: Sequence[str]) -> str:
+    """The post of a deadline that placed no reserve: that every seat is filled where no team is
+    in *short* (the full names `teams_still_short_on` gave), else the teams still short."""
+    if not short:
+        return "✅ **Reserve Distribution** — No reserves were placed; all seats are filled."
+    return (
+        "⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. "
+        f"Still short: {_still_short_names(short)}."
+    )
 
 
 async def distribution_announcement(
-    db_path: str, round_id: int, division_id: int
+    db_path: str, round_id: int, division_id: int, short: Sequence[str] = ()
 ) -> tuple[str, list[int]] | None:
     """The reserve distribution announcement of *round_id* (FR-025 / FR-026) and the Discord ids
     of the drivers it names, or None where no reserve accepted (no announcement then).
 
-    Composed from the placements as they stand when it is posted."""
+    Composed from the placements as they stand when it is posted. A last line names the teams in
+    *short* (the full names `teams_still_short_on` gave at placement) as still short."""
     async with get_connection(db_path) as db:
         division_teams = await TeamService.division_teams_on(db, division_id)
         cur = await db.execute(
@@ -864,6 +927,8 @@ async def distribution_announcement(
             lines.append(f"  {driver_str} → **{row['team_name']}**")
         else:
             lines.append(f"  {driver_str} — no assignment")
+    if short:
+        lines.append(f"⚠️ Still short: {_still_short_names(short)}.")
 
     return "\n".join(lines), [int(row["discord_user_id"]) for row in eligible_rows]
 
