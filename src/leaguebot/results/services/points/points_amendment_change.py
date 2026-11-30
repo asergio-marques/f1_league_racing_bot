@@ -26,9 +26,11 @@ the season's own (`season_points_service.install_staged_points_on`), every raced
 again, every division's standings are recomputed, and attendance is recalculated through the hook
 at each division's latest approved round. A fault in any of it rolls the whole save back, the season
 keeps its points, the staged changes and amendment mode, and the queue stops at it to retry. The save
-then plans the posts (`review_posting.plan_division_posts`, each replacement posted before the old
-message is deleted), and each division's attendance sheet and sanctions (`review_verdicts`), where
-each driver's sanction is a job of its own that stops the queue. `close` writes the line.
+then plans each division's attendance sheet and sanctions (`review_verdicts`), where each driver's
+sanction is a job of its own that stops the queue, and **after every division's, the posts**
+(`review_posting.plan_division_posts`, each replacement posted before the old message is deleted),
+so that a driver a sanction has sacked or moved to Reserve, in whichever division, is drawn in the
+seat he now holds (#712). `close` writes the line.
 
 **The save checks again that it may.** Amendment mode off, or the working copy out of order, refuses
 the save having written nothing (`StagedPointsNotApprovable`), where the check at run was passed and
@@ -385,7 +387,14 @@ def points_amendment_change(
                 latest[division.id] = division.latest_round_id
                 await attendance.recalculate_on(db, division.latest_round_id, division.id)
 
+        # Every division's sheet and sanctions go before any division's posts, so that a sack
+        # reaching another division is made before that division's tables are drawn (#712).
         then: list[PlannedStep] = []
+        for division in divisions:
+            if division.id in latest:
+                then.extend(review_verdicts.plan_attendance(
+                    latest[division.id], division.id, division.name
+                ))
         reposted: set[int] = set()
         posted_in: set[int] = set()
         for division in divisions:
@@ -396,11 +405,6 @@ def points_amendment_change(
             for post in posts:
                 reposted.add(int(post.payload["round_id"]))
                 posted_in.add(division.id)
-        for division in divisions:
-            if division.id in latest:
-                then.extend(review_verdicts.plan_attendance(
-                    latest[division.id], division.id, division.name
-                ))
         audit = AuditRecord(
             "POINTS_AMENDMENT_APPROVED",
             {"season_id": season_id, "changed": changed.before()},

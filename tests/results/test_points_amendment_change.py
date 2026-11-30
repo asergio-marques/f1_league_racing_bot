@@ -1136,7 +1136,6 @@ def _headed_by(league: Any) -> list[int]:
     return headed
 
 
-@pytest.mark.xfail(strict=True, reason="#712: the reposts come before the sheets and sanctions")
 async def test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round(
     tmp_path,
 ):
