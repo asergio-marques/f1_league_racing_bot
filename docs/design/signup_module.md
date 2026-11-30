@@ -76,7 +76,7 @@ Records are inserted, never overwritten, save that a correction updates the one 
 (`save_record_on`; `SignupRecord`'s docstring).
 
 **A signup outlives the driver who made it, and the account it is kept under may be taken again.**
-A fake driver deleted by the toggle, a season's end or a roster change leaves their signups under
+A fake driver deleted by the toggle, a season's end or a cancellation leaves their signups under
 their fake account, and a new fake driver given that account would show them. Signup therefore
 says, on request, which accounts hold any signup record (`signed_up_on`), so that core never gives
 such an account to a new fake driver and keeps a fake driver who holds one until test mode ends
