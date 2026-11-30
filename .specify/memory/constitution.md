@@ -1,6 +1,24 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-11-30 — v14.19.0 → v14.20.0: MINOR — leaving test mode keeps every test driver (issue #729)]
+  Version change    : 14.19.0 → 14.20.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decision on #729 widens a
+                      rule within Principle VIII — a test driver is no longer deleted when test
+                      mode is switched off, so each test season starts with the drivers and the
+                      history the last one left. No principle is added or removed.
+
+  Modified sections :
+    - Principle VIII, Pending deletion: test drivers are kept, at Not Signed Up with their
+      history linked, when test mode is left by the toggle or by a test season completing,
+      being cancelled or aborted, and removed only by the roster's remove and clear.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Templates checked : .specify/templates/*.md cite principles by number only — no change needed.
+  Documents to follow: none; the core specification, the README and the guides already say so.
+  Deferred / TODO   : none.
+
 [2026-11-24 — v14.18.1 → v14.19.0: MINOR — a fake driver is placed straight from Not Signed Up while the signup module is off (issue #624)]
   Version change    : 14.18.1 → 14.19.0
   Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-11-24
@@ -6040,9 +6058,11 @@ stewarding module, which will bring the bar together with the commands that impo
   any route is **pending deletion**. The profile MUST NOT be deleted at the transition: it
   stands at *Not Signed Up*, and MAY sign up again, until the driver pass run when the season
   is completed, cancelled or aborted deletes it with its placements and history entries. Its
-  signups are kept. The driver pass MUST NOT delete a test driver; test drivers are deleted
-  when test mode is switched off, their history entries kept by their identifier, so that a
-  test driver created again under the same identifier holds them.
+  signups are kept. The driver pass MUST NOT delete a test driver, and leaving test mode —
+  by the toggle, or by a test season completing, being cancelled or aborted — MUST NOT delete
+  one either: it is kept at *Not Signed Up* with its history entries linked, and is hidden from
+  every league reader by construction until test mode is on again. A test driver is removed only
+  by the roster's remove and clear, while test mode is on.
 - **A driver's accounts**: A driver profile owns every Discord account the driver has held.
   One is current; any of them identifies the driver. A league manager may make another
   account current, the replaced one joining the past accounts, and may make a past account
@@ -9205,4 +9225,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.19.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-11-24
+**Version**: 14.20.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-11-30
