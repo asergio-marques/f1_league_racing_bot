@@ -1273,7 +1273,6 @@ async def test_an_amendment_that_sanctions_keeps_the_banner_its_card_stands_unde
 FIFTH_CARD = 8986
 
 
-@pytest.mark.xfail(strict=True, reason="#712: the card goes beneath round 5's old banner")
 async def test_a_card_falling_due_at_a_round_the_rebuild_posts_no_banner_for_raises_its_own(
     tmp_path,
 ):

@@ -43,8 +43,9 @@ standings (each a new message), so that the tables show the seats as the sanctio
 A round's superseded announcements and the banner heading them are taken down only where every
 verdict replacing them was posted (a verdict deleted from a channel is in no channel at all), and a
 banner that also heads an attendance sanction card is kept, which its take-down reads as it runs:
-the rebuild's own sanction cards head themselves by the round's banner before it. Ones left standing are named, with a
-link, for deletion by hand.
+the rebuild's own sanction cards go beneath the new banner of the round they fall due at, a
+round it posted no banner for raising one of its own, the old banner standing over its earlier
+card. Ones left standing are named, with a link, for deletion by hand.
 
 **The payloads** are `round_id`, `division_id`, `session_types` (the sessions amended, as their
 values), `staged` (the reports of the report stage, the corrections of the appeals stage, each as
@@ -990,7 +991,8 @@ async def _plan_rebuild(
             }))
 
     planned.extend(review_verdicts.plan_attendance(
-        await _latest_round(db, round_id, division_id), division_id, division_name
+        await _latest_round(db, round_id, division_id), division_id, division_name,
+        own_heading=True,
     ))
     planned.extend(await plan_division_posts(db, division_id))
     planned.append(PlannedStep(DELETE_BATCH_NOTICE, {"channel_id": channel_id}))
