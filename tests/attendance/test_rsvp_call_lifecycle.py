@@ -702,19 +702,19 @@ async def _distribution_recorded(db_path: str) -> Any:
         return (await cursor.fetchone())["distribution_msg_id"]
 
 
-@pytest.mark.parametrize("answers, expected", [
+@pytest.mark.parametrize("answers, empty_teams, expected", [
     pytest.param(
-        {FULL_TIME_PROFILE: "ACCEPTED"},
+        {FULL_TIME_PROFILE: "ACCEPTED"}, (),
         "✅ **Reserve Distribution** — No reserves were placed; all seats are filled.",
         id="seats-all-filled",
     ),
     pytest.param(
-        {FULL_TIME_PROFILE: "TENTATIVE", RESERVE_PROFILE: "DECLINED"},
+        {FULL_TIME_PROFILE: "TENTATIVE", RESERVE_PROFILE: "DECLINED"}, (),
         "✅ **Reserve Distribution** — No reserves were placed; all seats are filled.",
         id="only-a-tentative-driver",
     ),
     pytest.param(
-        {FULL_TIME_PROFILE: "DECLINED", RESERVE_PROFILE: "DECLINED"},
+        {FULL_TIME_PROFILE: "DECLINED", RESERVE_PROFILE: "DECLINED"}, (),
         "⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. "
         "Still short: **Alpha**.",
         id="a-team-left-short",
@@ -723,16 +723,37 @@ async def _distribution_recorded(db_path: str) -> Any:
             reason="#709: the no-reserve notice does not yet name the teams still short",
         ),
     ),
+    pytest.param(
+        {FULL_TIME_PROFILE: "DECLINED", RESERVE_PROFILE: "DECLINED"}, ("Bravo",),
+        "⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. "
+        "Still short: **Alpha**, **Bravo**.",
+        id="two-teams-left-short",
+        marks=pytest.mark.xfail(
+            strict=True,
+            reason="#709: the no-reserve notice does not yet name the teams still short",
+        ),
+    ),
 ])
-async def test_the_no_reserve_notice_is_posted_and_recorded(tmp_path, answers, expected):
+async def test_the_no_reserve_notice_is_posted_and_recorded(
+    tmp_path, answers, empty_teams, expected
+):
     """With no reserve placed, the notice says every seat is filled only where no team is short:
     a team whose driver declined or never answered, or whose seat is empty, is named. A tentative
-    driver is not a gap (#709). Recording the message id is what lets the round's cleanup take it
-    down."""
+    driver is not a gap (#709). Several teams short are each named in bold, separated by commas.
+    Recording the message id is what lets the round's cleanup take it down.
+
+    *empty_teams* names further full-time teams, each of one seat with nobody in it."""
     db_path = await _make_db(tmp_path)
     await _seed_embed_row(db_path)
     async with get_connection(db_path) as db:
         await db.execute("UPDATE team_instances SET max_seats = 1 WHERE id = 10")
+        for team_id, full_name in enumerate(empty_teams, start=12):
+            await db.execute(
+                "INSERT INTO team_instances "
+                "(id, division_id, name, full_name, max_seats, is_reserve) "
+                "VALUES (?, ?, ?, ?, 1, 0)",
+                (team_id, DIVISION_ID, full_name, full_name),
+            )
         await db.commit()
     await _past_its_deadline(db_path)
     await _seed_answers(db_path, answers)
