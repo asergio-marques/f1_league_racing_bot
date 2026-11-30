@@ -88,7 +88,12 @@ from leaguebot.framework.utils.member_names import member_named
 from leaguebot.signup.services.driver_naming import mention_or_name, name_of_driver
 from leaguebot.signup.models.signup_module import SignupRecord, SignupWizardRecord, WizardState
 from leaguebot.signup.services.closing_steps import CHANNEL_GONE, END, INACTIVITY_TIMER
-from leaguebot.signup.services.signup_posting import post, replace_view, take_buttons_down
+from leaguebot.signup.services.signup_posting import (
+    ButtonsTaken,
+    post,
+    replace_view,
+    take_buttons_down,
+)
 from leaguebot.signup.services.signup_views import (
     NO_NOTES_ID,
     TEAMMATE_NO_PREFERENCE_ID,
@@ -1090,6 +1095,27 @@ def correction_lapse_line(
     )
 
 
+def _earlier_review_lines(
+    named: str, who: str, channel_id: int, taken: ButtonsTaken,
+) -> tuple[str, ...]:
+    """The log channel's lines for what Discord would not let the bot do taking the buttons off
+    the earlier review panel and correction choices in *who*'s signup channel: one where it
+    refused, one where it found messages gone. Neither stops the fresh panel being posted."""
+    lines = []
+    if taken.refused:
+        lines.append(
+            f"{named} | Signup | ⚠️ The buttons of the earlier review panel or correction choices "
+            f"in {who}'s signup channel <#{channel_id}> could not all be removed; a press of "
+            "one is refused."
+        )
+    if taken.gone:
+        lines.append(
+            f"{named} | Signup | {taken.gone} of the earlier review panel or correction choices "
+            f"in {who}'s signup channel <#{channel_id}> were already gone."
+        )
+    return tuple(lines)
+
+
 def panel_change(
     *,
     signup: Callable[[], "SignupModuleService"],
@@ -1111,7 +1137,9 @@ def panel_change(
     record the job writes once the panel stands. A panel that replaces one reads the driver's
     channel back first and takes the buttons off the earlier review panel and any correction
     choices still standing, so that a press of one is not offered beside the fresh panel's; a first
-    submission reads nothing. A channel gone from the server is nothing to post in: the signup ends instead
+    submission reads nothing. A refusal of Discord, or a message found gone, is a line in the log
+    channel (`_earlier_review_lines`) and never stops the lane: the fresh panel is posted all the
+    same. A channel gone from the server is nothing to post in: the signup ends instead
     (`channel_gone_ending`). *queue_of*
     gives the change queue the panel's buttons are handed, and *drivers*, *config* and *router* the
     services they read."""
@@ -1199,14 +1227,17 @@ def panel_change(
         if member is not None:
             await _set_typing(channel, member, allowed=False, reason="Signup wizard channel hold")
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
+        earlier: tuple[str, ...] = ()
         if ctx.step_payload.get("replaces"):
-            await take_buttons_down(channel, me=ctx.bot.user, matches=is_review_button)
+            taken = await take_buttons_down(channel, me=ctx.bot.user, matches=is_review_button)
+            who = await mention_or_name(ctx.db_path, user_id)
+            earlier = _earlier_review_lines(ctx.named, who, channel.id, taken)
         posted = await post_review_panel(
             channel, user_id, signup=signup(), db_path=ctx.db_path, drivers=drivers(),
             view=lambda: _review_view(user_id),
         )
         lines = () if lapse is None else (correction_lapse_line(lapse, panel=posted),)
-        return StepResult(result={} if posted else {"no_record": True}, lines=lines)
+        return StepResult(result={} if posted else {"no_record": True}, lines=earlier + lines)
 
     async def describe_panel(ctx: StepContext) -> str:
         return f"posting the review panel in <#{ctx.step_payload['channel_id']}>"

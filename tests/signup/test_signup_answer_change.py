@@ -675,8 +675,6 @@ async def test_a_corrected_answer_commits_the_correction_and_posts_a_fresh_panel
     pytest.param(http_error(discord.NotFound, status=404, text="Unknown Message"), None, 0, 1,
                  id="the earlier panel already gone"),
 ])
-@pytest.mark.xfail(strict=True, reason="#747: a fresh review panel neither takes the earlier "
-                                       "panel's buttons down nor notes a refusal")
 async def test_an_earlier_panel_discord_will_not_strip_is_noted_and_the_fresh_panel_stands(
     tmp_path, panel_fails, read_fails, warned, gone,
 ):
