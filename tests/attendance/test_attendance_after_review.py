@@ -497,7 +497,6 @@ async def _sanction_on(db, profile_id: int):
     return row["sanction"]
 
 
-@pytest.mark.xfail(strict=True, reason="#711: applying a sanction records nothing of its kind")
 async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_nothing(tmp_path):
     """Lewis is over the autosack threshold. Saving his autosack on the save handed takes him
     back to Not Signed Up with no placement on that save, and records the sack on his attendance
@@ -527,7 +526,6 @@ async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_noth
     bot.output_router.post_log.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason="#711: applying a sanction records nothing of its kind")
 async def test_apply_sanction_on_moves_to_reserve_and_names_the_roles_to_swap(tmp_path):
     """Max is over the autoreserve threshold alone. Saving it on the save handed, then
     committing, moves him from Alpha to the Reserve team of Pro, still placed, and records the
