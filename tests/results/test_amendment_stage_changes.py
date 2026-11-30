@@ -670,7 +670,6 @@ async def test_a_discarded_repost_during_pending_completion_names_results_rounds
     assert "/results rounds sync" not in reply
 
 
-@pytest.mark.xfail(strict=True, reason="#712: the rebuild posts its tables before the sanctions")
 async def test_the_rebuild_goes_in_the_order_a_league_reads_it(tmp_path):
     """Results spec, amendment: the rebuild announces each round's report verdicts, then its
     appeal verdicts, then posts the attendance sheet and the sanctions, and only then every
@@ -1235,7 +1234,6 @@ async def _heads_sanctions(league: ReviewLeague, banner: int) -> int:
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#712: the card goes beneath round 5's old banner")
 async def test_an_amendment_that_sanctions_keeps_the_banner_its_card_stands_under(tmp_path):
     """Results spec, amendment; image spec, verdict banner: a sanction card goes beneath the
     banner the rebuild posts for its round, and the round's old banner comes down. Round 3 is

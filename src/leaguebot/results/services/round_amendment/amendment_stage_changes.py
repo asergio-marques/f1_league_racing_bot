@@ -35,9 +35,11 @@ holds a staging or a confirmation in hand (`staging_in_hand`, C56a), whichever s
 leaves no standings or attendance owed. Once that save is made the amendment can no longer be
 abandoned.
 
-**The rebuild is the division's, in the order a league reads it**: every round's results, then
-every round's standings (each a new message), the attendance sheet and the sanctions it owes, then
-each round's heading over its report verdicts and its appeal verdicts, from the amended round on.
+**The rebuild is the division's, in the order a league reads it**: the notice, then each round's
+heading over its report verdicts and its appeal verdicts, from the amended round on, then the
+attendance sheet and the sanctions it owes, and only then every round's results and every round's
+standings (each a new message), so that the tables show the seats as the sanctions leave them
+(#712). The superseded announcements and banners come down, and the channel is deleted, last.
 A round's superseded announcements and the banner heading them are taken down only where every
 verdict replacing them was posted (a verdict deleted from a channel is in no channel at all), and a
 banner that also heads an attendance sanction card is kept, which its take-down reads as it runs:
@@ -926,10 +928,6 @@ async def _plan_rebuild(
 
     planned: list[PlannedStep] = [
         PlannedStep(POST_BATCH_NOTICE, {"channel_id": channel_id, "text": _REBUILD_NOTICE}),
-        *await plan_division_posts(db, division_id),
-        *review_verdicts.plan_attendance(
-            await _latest_round(db, round_id, division_id), division_id, division_name
-        ),
     ]
     takes_down: list[PlannedStep] = []
     for rnd in rounds:
@@ -991,6 +989,10 @@ async def _plan_rebuild(
                 "message_id": int(message_id), "link": link(banner_channel, int(message_id)),
             }))
 
+    planned.extend(review_verdicts.plan_attendance(
+        await _latest_round(db, round_id, division_id), division_id, division_name
+    ))
+    planned.extend(await plan_division_posts(db, division_id))
     planned.append(PlannedStep(DELETE_BATCH_NOTICE, {"channel_id": channel_id}))
     planned.extend(takes_down)
     planned.append(PlannedStep(DELETE_CHANNEL, {
