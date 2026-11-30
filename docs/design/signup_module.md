@@ -277,7 +277,7 @@ The services sit flat in `signup/services/`, each file a topic. The table groups
 | The wizard | `wizard_changes`, `wizard_answers`, `wizard_service`, `driver_naming` | the start, the end, a held channel's deletion and a member leaving; the answers, the submission and the review panel; `WizardService`, the channel's making and lock, the prompts and the review panel's text; how a signup names its driver wherever it names one (log lines, posts, job descriptions, refusals), a fake driver by its test name |
 | The review | `review_changes` | Approve, Request Changes, the correction choices and their lapse |
 | A channel's closing | `closing_steps` | the jobs that close a driver's channel (notice, lock, deletion armed), `signup.closing`, the timers' names and asks, the window's closing jobs, and the start-up catch-ups of the wizards and of the held channels |
-| Posting | `signup_posting`, `signup_views` | the one place signup posts (below); every view and button signup posts, with the pending reasons |
+| Posting | `signup_posting`, `signup_views` | the one place signup posts, and takes its buttons down (below); every view and button signup posts, with the pending reasons, and the ids that name them |
 | Seams with core | `signup_prerequisites`, `held_channel_moves`, `channel_uses`, `fingerprint_areas` | what a season's confirmation and configuration lack; the held channel's move to a new account; the channels signup holds; signup's area of a season's fingerprint |
 
 **Two service classes, the rest functions.** `SignupModuleService` carries the database path and the
@@ -622,8 +622,9 @@ docstring). Pinned by `test_a_close_time_missed_while_down_closes_on_start`,
 
 ## Posting to Discord
 
-Answers to `architecture.md`, "Posting to Discord". Every message signup posts as a job, and every
-driver's channel it deletes, goes through `signup_posting.py`, the one place it does so, which hands
+Answers to `architecture.md`, "Posting to Discord". Every message signup posts as a job, every
+button it takes off a message it posted, and every driver's channel it deletes, goes through
+`signup_posting.py`, the one place it does so, which hands
 it to the framework's handler for its kind and turns Discord's refusal into `StepFailedOnDiscord`
 with the reason its caller gives. A message taken down (the Sign Up button, the closed notice, a
 manager's reason) is taken down by the framework's `standing_posts.delete_replaced_step`; a driver's
@@ -635,6 +636,26 @@ channel is created by `WizardService._create_wizard_channel`, in the `create_cha
 | the "signups are closed" notice | standing post | the signup channel | `post_standing_message`, no mentions, by a close and by `/signup channel` (`CARRY_CLOSED`) | `signup_module_config.signup_closed_message_id` and its channel, which a switch-off keeps |
 | the welcome, the questions, the refusals, the review panel, the choices, the closing notice | bot-owned channel | the driver's signup channel | `post` (`post_in_owned_channel`), naming who each may mention | the channel itself; a divided panel's parts are kept by the job for a retry |
 | the driver's signup channel | bot-owned channel | in the signup channel's category | made by `WizardService`; deleted whole by `delete_channel` (`delete_owned_channel`) | `signup_wizard_records.signup_channel_id` |
+
+**A signup's buttons are taken down by edits, in four jobs, and none of them stops its lane where
+Discord refuses.** `signup_views` names the ids in one place: what the buttons of a question
+begin with (`WITHDRAW_ID` and `QUESTION_PREFIXES`), the review panel's three (`REVIEW_IDS`) and
+what the correction choices begin with (`CORRECTION_PREFIX`), with `is_signup_channel_button` and
+`is_review_button` saying which a closing and a fresh panel take down. `take_answer_buttons`, a job of `signup.answer` after the
+answer is saved, leaves an answered question only its Cancel Signup, by the id of the message the
+press came from (`replace_view`); a typed teammate or notes answer carries no such id, so the
+channel is read back for that question's answer button (`take_buttons_down`). `take_choices_down`,
+a job of `signup.recollect`, takes a chosen correction's field buttons off by the id the press
+carried. `post_panel`, where it replaces an earlier panel, reads the channel back and takes the
+earlier panel's buttons and any unchosen choices down before it posts the fresh one, and
+`close_signup` does the same for every signup button once it has locked the channel. Each catches
+`discord.HTTPException` by name and returns a line instead of raising: a refusal Discord gives to
+read or edit, and a message found gone, are lines under Signup in the log channel, and the answer,
+the fresh panel, the next question or the lock and deletion go ahead. Any other fault stops the
+lane. The reading back is the exception to `architecture.md`'s rule against scanning a channel,
+and the lane going on past a refusal its exception to "A job that fails stops its lane"; both
+there. A driver's channel is short-lived and holds one driver's dialogue, which is why a read
+finds the bot's own messages without a guess.
 
 **The information message and the closed notice are the window's two standing posts**, and the
 channel always shows one or the other: an opening takes the notice down only once its message is up
@@ -827,6 +848,8 @@ Each is stated where it lives and pinned by the test named.
 | The review panel is divided, and a retry posts its parts once | `post_review_panel`'s docstring | `test_the_worst_case_panel_is_posted_in_parts`, `test_a_divided_panel_retried_posts_its_earlier_parts_once` |
 | A correction's choice is judged at the press | `review_changes`' docstring | `test_a_choice_pressed_in_time_counts_though_it_runs_after` |
 | A restart releases every driver awaiting a correction choice | `recover_correction_timeouts`' docstring | `test_a_restart_reverts_even_within_the_five_minutes` |
+| A refusal to take a signup's buttons down is a line and never a stop of the lane | `close_signup`'s, `take_buttons_down`'s and `replace_view`'s docstrings | `test_buttons_discord_will_not_remove_are_noted_and_the_closing_goes_on`, `test_an_answered_question_discord_will_not_edit_is_noted_and_the_answer_stands`, `test_an_earlier_panel_discord_will_not_strip_is_noted_and_the_fresh_panel_stands`, `test_choices_discord_will_not_remove_are_noted_and_the_driver_is_still_asked_again` |
+| Every button a signup channel carries is one its closing takes down | `is_signup_channel_button`'s docstring | `test_every_button_a_signup_channel_carries_is_one_its_closing_takes_down` |
 | A close time already passed counts as none to a league, though the close timer and the restart still act on it | `close_time_ahead`'s and `close_time_settings`' docstrings | `test_close_is_refused_only_while_its_close_time_is_still_to_come`, `test_it_replaces_a_close_time_already_passed`, `TestModify::test_it_is_refused_when_nothing_is_armed`, `test_the_close_timer_and_a_restart_past_the_close_time_ask_the_close`, `test_a_close_time_missed_while_down_closes_on_start` |
 | No Sign Up button is posted in a replaced channel while a close's notice waits, and the notice reads the signup channel as it runs | `channel_setting`'s and `window_close_steps`' docstrings | `test_a_signup_channel_replaced_while_a_close_s_notice_waits_posts_no_sign_up_button`, `test_a_stopped_closed_notice_retried_after_the_channel_is_set_posts_in_the_new_channel` |
 | The close timer closes only where the stored close time has come | `close_when_due`'s docstring | `test_a_close_time_cancelled_does_not_close_signups` |
