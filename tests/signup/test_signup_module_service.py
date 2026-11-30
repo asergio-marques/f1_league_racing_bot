@@ -707,9 +707,6 @@ async def test_an_account_has_signed_up_where_it_holds_any_signup(db_path, modul
     assert set(answer) == {"101", "102", "103"}
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#737: the bot has no hook through which signup answers who has signed up"
-)
 async def test_the_builder_signs_signup_up_to_say_who_has_signed_up(tmp_path):
     """The bot as the builder makes it, `season_league`'s season in Placements under test mode.
     Account 9000000000000000001 holds a rejected signup record and 9000000000000000002 holds

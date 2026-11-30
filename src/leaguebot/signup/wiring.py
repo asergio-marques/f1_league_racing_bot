@@ -47,6 +47,7 @@ def sign_up(bot: "LeagueBot") -> None:
     sign_up_to_driver_turned_down(bot)
     sign_up_to_driver_account_changed(bot)
     sign_up_to_fake_signups(bot)
+    sign_up_to_signed_up_read(bot)
     sign_up_to_season_end(bot)
 
 
@@ -138,6 +139,15 @@ def sign_up_to_fake_signups(bot: "LeagueBot") -> None:
         fake_signups.fake_signups_approved_on,
         lambda: bot.signup_module_service, lambda: bot.driver_service,
     ))
+
+
+def sign_up_to_signed_up_read(bot: "LeagueBot") -> None:
+    """Sign signup's read of its own signup records up to the hook the roster asks which accounts
+    have signed up through, handed the connection of the check or the save that asks and the
+    accounts. It answers whatever signup's switch says, a signup once made being kept."""
+    from leaguebot.signup.services import signup_module_service
+
+    bot.signed_up_read.subscribe(signup_module_service.signed_up_on)
 
 
 def sign_up_to_season_end(bot: "LeagueBot") -> None:
