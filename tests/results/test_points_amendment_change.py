@@ -1136,13 +1136,17 @@ def _headed_by(league: Any) -> list[int]:
     return headed
 
 
-async def test_each_division_s_sheet_and_sanctions_follow_its_reposts_at_its_latest_approved_round(
+async def test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round(
     tmp_path,
 ):
-    """Attendance on, Pro and Am. The save recalculates each division's attendance at its round
-    2; each division's sheet, and the job working out its sanctions, come after that division's
-    last repost, at round 2."""
+    """Results spec, points amendment: every division's attendance sheet and sanctions go before
+    any division's reposts, so that a sack reaching another division lands before its tables are
+    drawn. Attendance on, Pro and Am, Max owed an autoreserve. The save recalculates each
+    division's attendance at its round 2; every sheet, Pro's redrawn after Max's sanction
+    included, the job working out each division's sanctions and Max's sanction come before the
+    first results or standings repost of either division, at round 2."""
     league = await points_league(tmp_path, attendance=True)
+    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
 
     press = await press_approve(league)
     await run_queue(league.bot)
@@ -1150,21 +1154,24 @@ async def test_each_division_s_sheet_and_sanctions_follow_its_reposts_at_its_lat
     recalculated = [call for call in league.attendance.calls if call[0] == "recalculate_on"]
     assert recalculated == [("recalculate_on", round_id(PRO, LATEST), PRO),
                             ("recalculate_on", round_id(AM, LATEST), AM)]
+    # Pro's sheet, Pro's again after Max's sanction, then Am's.
     assert [call for call in league.attendance.calls if call[0] == "post_sheet"] == [
-        ("post_sheet", PRO, False), ("post_sheet", AM, False),
+        ("post_sheet", PRO, False), ("post_sheet", PRO, False), ("post_sheet", AM, False),
     ]
     jobs = await _jobs(league)
-    for division_id, name in ((PRO, "Pro"), (AM, "Am")):
-        last_post = max(
-            i for i, job in enumerate(jobs)
-            if job["name"] in ("post_session_results", "post_standings")
-            and job["payload"]["division"] == name
-        )
+    names = [job["name"] for job in jobs]
+    first_post = min(
+        i for i, job in enumerate(jobs)
+        if job["name"] in ("post_session_results", "post_standings")
+    )
+    for division_id in (PRO, AM):
         for job_name in ("attendance_sheet", "plan_sanctions"):
             at = next(i for i, job in enumerate(jobs)
                       if job["name"] == job_name and job["payload"]["division_id"] == division_id)
-            assert at > last_post
+            assert at < first_post, names
             assert jobs[at]["payload"]["round_id"] == round_id(division_id, LATEST)
+    attendance_work = ("attendance_sheet", "apply_sanction", "refresh_lineup")
+    assert max(i for i, name in enumerate(names) if name in attendance_work) < first_post, names
     assert updated_reply(press) == SUCCESS
 
 

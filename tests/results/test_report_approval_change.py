@@ -755,6 +755,50 @@ async def test_each_driver_over_a_threshold_is_sanctioned_and_announced_in_jobs_
     ]
 
 
+#: The jobs that post the round's tables again: the "Updating" notice, the results and the
+#: standings, and the notice's take-down.
+_TABLE_JOBS = ("post_batch_notice", "post_session_results", "post_standings",
+               "delete_batch_notice")
+
+
+async def test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger(
+    tmp_path,
+):
+    """Results spec, report approval: the verdicts first, then the attendance sheet, each
+    sanction and the lineups and sheets it changes, then the results and standings, so that they
+    show the seats as the sanctions leave them, and the appeals prompt last. Max is owed an
+    autoreserve in Pro. Alex approves round 3's reports, a penalty each for Lewis and Max: both
+    verdicts go before Pro's first sheet, and every job posting the tables comes after Max's
+    sanction, Pro's lineup and the sheet drawn after the sanction. The verdicts channel reads the
+    heading, the two verdicts, then Max's card, and the appeals prompt follows the tables."""
+    league = await review_league(tmp_path, attendance=True)
+    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    _cards_posted_for_real(league)
+    await _approve(league)
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    steps = await step_rows(league.db_path)
+    tables = [i for i, row in enumerate(steps) if row["name"] in _TABLE_JOBS]
+    verdicts = _named(steps, "announce_verdict")
+    sheets = _named(steps, "attendance_sheet")
+    [sanction] = _named(steps, "apply_sanction", MAX_PROFILE)
+    [lineup] = _named(steps, "refresh_lineup")
+    assert tables and len(verdicts) == 2 and len(sheets) == 2
+    assert max(verdicts) < min(sheets)
+    assert max(sanction, lineup, *sheets) < min(tables), [row["name"] for row in steps]
+
+    channel = league.channel(VERDICTS_CHANNEL)
+    sent = league.sent_to(VERDICTS_CHANNEL)
+    assert len(sent) == 4
+    assert verdict_headings(league) == sent[:1]
+    assert all("Corner cutting" in str(channel.messages[mid].content or "") for mid in sent[1:3])
+    assert "Corner cutting" not in str(channel.messages[sent[3]].content or "")
+    [prompt] = appeals_prompts(league)
+    posted = [event for event in league.events if event[0] == "send"]
+    assert posted[-1] == ("send", SUBMISSION_CHANNEL, prompt), posted
+
+
 #: Round 4's banner, heading its own verdicts in the verdicts channel since it went final.
 LATER_BANNER = 8970
 

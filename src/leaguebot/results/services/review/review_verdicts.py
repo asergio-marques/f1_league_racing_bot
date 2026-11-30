@@ -126,6 +126,10 @@ _NO_MENTIONS = discord.AllowedMentions.none()
 #: What an `announce_heading` payload carries where it heads a round's sanction cards and no
 #: verdict, so that its job and a Discard of it name what it heads.
 _OVER_SANCTIONS = "sanctions"
+#: The payload key, on the jobs that plan, apply and announce a sanction and on the heading over
+#: its cards, that a card is headed by a banner of its own where the rebuild posted none
+#: (`plan_attendance`).
+_OWN_HEADING = "own_heading"
 
 
 def verdict_steps(
@@ -281,7 +285,8 @@ def plan_round_verdicts(
 
 
 def plan_attendance(
-    round_id: int, division_id: int, division_name: str, *, heading_round_id: int | None = None
+    round_id: int, division_id: int, division_name: str, *, heading_round_id: int | None = None,
+    own_heading: bool = False,
 ) -> list[PlannedStep]:
     """The division's attendance sheet as at *round_id*, then the job that plans the sanctions the
     round's attendance owes. Callers pass the latest round the totals were carried to, which is
@@ -291,16 +296,26 @@ def plan_attendance(
     round approved and not the latest one the cascade reached: the cards are headed by that
     round's banner, read back from its row, or by a heading of their own posted for that round
     where it has none, and a later round's banner would head them wrongly.
-    It defaults to *round_id*, which is right where the two are the same round."""
+    It defaults to *round_id*, which is right where the two are the same round.
+
+    *own_heading* is the round amendment's rule for the banner, which no other caller keeps: the
+    rebuild reposts the verdicts of every round it covers under banners of its own, and a card
+    falling due at a round it posted none for takes a heading of its own, even where an old banner
+    stands over that round, for the old one belongs to the earlier card it heads and a card
+    beneath it would read as the earlier round's. Every other caller heads its cards by the
+    round's banner where one stands, and plans a heading only where the round has none."""
+    sanctions: dict[str, Any] = {
+        "round_id": round_id, "division_id": division_id, "division": division_name,
+        "heading_round_id": round_id if heading_round_id is None else heading_round_id,
+    }
+    if own_heading:
+        sanctions[_OWN_HEADING] = True
     return [
         PlannedStep(ATTENDANCE_SHEET, {
             "round_id": round_id, "division_id": division_id, "division": division_name,
             "sanctioned": [], "after_sanctions": False,
         }),
-        PlannedStep(PLAN_SANCTIONS, {
-            "round_id": round_id, "division_id": division_id, "division": division_name,
-            "heading_round_id": round_id if heading_round_id is None else heading_round_id,
-        }),
+        PlannedStep(PLAN_SANCTIONS, sanctions),
     ]
 
 
@@ -585,12 +600,15 @@ async def _heading_still_due(ctx: StepContext, hook: AttendanceAfterReview) -> b
     the hook posts none once it is off, so a heading tried after attendance was turned off (on a
     Retry, the switch not being a change the queue carries) would stand over no card; and the
     cards of `/attendance sync` go beneath the banner the round's verdicts already have, so it
-    plans a heading for any that has none and the job finds the round headed. The switch is
-    asked of the hook, never read here."""
+    plans a heading for any that has none and the job finds the round headed. A round
+    amendment's heading is due whatever banner stands (`plan_attendance`, *own_heading*). The
+    switch is asked of the hook, never read here."""
     if ctx.step_payload.get("over") != _OVER_SANCTIONS:
         return True
     if not await hook.enabled():
         return False
+    if ctx.step_payload.get(_OWN_HEADING):
+        return True
     return not await vas._banners_of(ctx.db_path, int(ctx.step_payload["round_id"]))
 
 
@@ -798,6 +816,8 @@ async def _plan_sanctions(ctx: StepContext, hook: AttendanceAfterReview) -> Step
         job = {"round_id": round_id, "division_id": division_id, "division": division,
                "candidate": candidate, "hint": hint,
                "heading_round_id": int(payload.get("heading_round_id", round_id))}
+        if payload.get(_OWN_HEADING):
+            job[_OWN_HEADING] = True
         if candidate["sanction"] == "AUTORESERVE":
             planned.append(PlannedStep(CHECK_SANCTION, job))
         planned.append(PlannedStep(APPLY_SANCTION, job))
@@ -910,8 +930,10 @@ async def _sanction_heading_on(db: Any, ctx: StepContext) -> tuple[PlannedStep, 
     One heading per approval: where a heading of this change over the round's verdicts has run,
     the cards go beneath it, and where it was discarded they stand beneath none, as the verdicts
     do. A round whose verdicts already stand under a recorded banner heads its cards with that
-    banner, read back from its row. Only where neither is so is a heading planned, a job like the
-    one over the verdicts, which stops the queue where it cannot be posted.
+    banner, read back from its row, except in a round amendment's rebuild, where a banner
+    standing is an old one and a card heads itself by a new banner where the rebuild posted none
+    (`plan_attendance`, *own_heading*). Only where neither is so is a heading planned, a job like
+    the one over the verdicts, which stops the queue where it cannot be posted.
     """
     round_id = int(ctx.step_payload.get("heading_round_id", ctx.step_payload["round_id"]))
     if any(
@@ -920,10 +942,13 @@ async def _sanction_heading_on(db: Any, ctx: StepContext) -> tuple[PlannedStep, 
         for view in ctx.steps
     ):
         return ()
-    if await vas._banners_of_on(db, round_id):
+    own = bool(ctx.step_payload.get(_OWN_HEADING))
+    if not own and await vas._banners_of_on(db, round_id):
         return ()
     facts = await season_service.round_facts_on(db, round_id)
     heading: dict[str, Any] = {"round_id": round_id, "over": _OVER_SANCTIONS}
+    if own:
+        heading[_OWN_HEADING] = True
     if facts is not None:
         heading["round_number"] = facts.round_number
     return (PlannedStep(ANNOUNCE_HEADING, heading),)

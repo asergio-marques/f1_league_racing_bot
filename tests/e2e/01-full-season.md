@@ -766,6 +766,14 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     - **Ack:** `Approving round 1's reports (Division 1)`
     - **Then:** `✅ Round 1's reports are approved (Division 1): 1 penalty applied. Its appeals review is posted below.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts**, in this order:
+      - `#d1-verdicts`: the verdict banner, a picture, then the verdict, a picture with the text
+        `<@9000000000000000018>`, for Rafael Rossi's +5s in the Race with its description and
+        justification;
+      - `#d1-attendance`: the attendance sheet after Round 1, a picture captioned
+        `**Attendance Standings**`: Adam Archer on 3 points (declined, did not race: the absent
+        penalty), every other racing driver on 0, and Willem Wouters on 0 with a row of his own,
+        a reserve placed into a seat being scored (0, since he raced). Xavier Xu, on standby, is
+        not scored and has no row. Rows run by total, highest first;
       - submission channel: `🎨 Updating results and standings — one moment.`, deleted once the
         posts below are up;
       - `#d1-results`: the two pictures posted again, labelled `Post-Race Penalty Results`, the
@@ -776,14 +784,6 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         Bruno Bianchi 18, the rest as step 26. Teams: Foxtrot Motorsport 37,
         Delta Racing 32, Charlie GP 24, India Motorsport 23, Alpha Racing 22, the rest as step
         26;
-      - `#d1-verdicts`: the verdict banner, a picture, then the verdict, a picture with the text
-        `<@9000000000000000018>`, for Rafael Rossi's +5s in the Race with its description and
-        justification;
-      - `#d1-attendance`: the attendance sheet after Round 1, a picture captioned
-        `**Attendance Standings**`: Adam Archer on 3 points (declined, did not race: the absent
-        penalty), every other racing driver on 0, and Willem Wouters on 0 with a row of his own,
-        a reserve placed into a seat being scored (0, since he raced). Xavier Xu, on standby, is
-        not scored and has no row. Rows run by total, highest first;
       - submission channel: the penalty review deleted, and the appeals review posted, with
         **➕ Add Correction**, **No Changes / Confirm** and **✅ Approve**:
         ```
@@ -1137,6 +1137,13 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
     - **Ack:** `Approving round 1's reports (Division 2)`
     - **Then:** `✅ Round 1's reports are approved (Division 2): 4 penalties applied. Its appeals review is posted below.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts:** as step 30 for Division 2:
+      - `#d2-verdicts`: the verdict banner, then **four** verdicts, one per penalty in the order
+        staged, each a picture with the text `<@<driver id>>`: Lucas Lambert `Disqualified` in
+        the Qualifying, Bastien Blanc `5 seconds added`, Diego Duarte `3 seconds removed` and
+        Noah Novak `No further action` in the Race. No further action changes no result, but is a
+        verdict all the same;
+      - `#d2-attendance`: the attendance sheet, every row on 0 — Diego Duarte (tentative, raced),
+        and Rory Reid and Stefan Sommer, placed reserves who raced, among them;
       - `#d2-results`: both pictures again, `Post-Race Penalty Results`. Qualifying: Lucas Lambert
         disqualified and last, the classified drivers re-sorted by their laps, so Aaron Abbott
         moves up to third. Race: Diego Duarte, his total now `+4.600`, up from sixth to fourth;
@@ -1148,13 +1155,6 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
         1, then the six on 0; teams — Alpha Racing 37, Foxtrot Motorsport 32, Charlie GP 27, Echo
         Racing 24, India Motorsport 18, Delta Racing 17, Golf GP 16, Hotel Racing 11, Juliett GP 9,
         Kilo Racing 7, **Bravo Motorsport 0**;
-      - `#d2-verdicts`: the verdict banner, then **four** verdicts, one per penalty in the order
-        staged, each a picture with the text `<@<driver id>>`: Lucas Lambert `Disqualified` in
-        the Qualifying, Bastien Blanc `5 seconds added`, Diego Duarte `3 seconds removed` and
-        Noah Novak `No further action` in the Race. No further action changes no result, but is a
-        verdict all the same;
-      - `#d2-attendance`: the attendance sheet, every row on 0 — Diego Duarte (tentative, raced),
-        and Rory Reid and Stefan Sommer, placed reserves who raced, among them;
       - the appeals review `⚖️ **Appeals Review — Round 1 | Division 2**`.
     - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success`, with `  round: 1 (Division 2)` and
       `  penalties: 4`, then the `old=` and `new=` lines.
@@ -1538,18 +1538,18 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
     - **Ack:** `Approving round 2's reports (Division 1)`
     - **Then:** `✅ Round 2's reports are approved (Division 1): 1 penalty applied and 1 pardon granted. Its appeals review is posted below.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts:**
-      - `#d1-results`: the four pictures again, `Post-Race Penalty Results`. In the Sprint Race,
-        Bruno Bianchi drops from fifth to sixth (`+16.000` against Samuel Shaw's `+14.250`);
-        the other three sessions as they were;
-      - `#d1-standings`: drivers and teams again, `Post-Race Penalty Results`: Bruno Bianchi 41,
-        Samuel Shaw 36, the rest as step 66; teams: Alpha Racing 50, Juliett GP 36, the rest
-        unchanged;
       - `#d1-verdicts`: the verdict banner and one verdict, Bruno Bianchi `5 seconds added` in
         the Sprint Race;
       - `#d1-attendance`: the attendance sheet after Round 2. Pim Prasert 5, Dirk Dekker 4, Adam
         Archer 3, Ian Irwin 3, Victor Vance 2, every other row on 0 — Willem Wouters's no-show
         pardoned, Xavier Xu raced. Pim Prasert and Dirk Dekker carry the approaching mark, being
         within 2 of the limit of 6; nobody has reached it, so no sanction;
+      - `#d1-results`: the four pictures again, `Post-Race Penalty Results`. In the Sprint Race,
+        Bruno Bianchi drops from fifth to sixth (`+16.000` against Samuel Shaw's `+14.250`);
+        the other three sessions as they were;
+      - `#d1-standings`: drivers and teams again, `Post-Race Penalty Results`: Bruno Bianchi 41,
+        Samuel Shaw 36, the rest as step 66; teams: Alpha Racing 50, Juliett GP 36, the rest
+        unchanged;
       - the appeals review `⚖️ **Appeals Review — Round 2 | Division 1**`.
     - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success` with `round: 2 (Division 1)` and
       `penalties: 1`. The pardon is not listed there; its staging line (step
@@ -1896,10 +1896,10 @@ same two pastes.
     **Expect:**
     - **Ack:** `Approving round 2's reports (Division 2)`
     - **Then:** `✅ Round 2's reports are approved (Division 2): 2 pardons granted. Its appeals review is posted below.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
-    - **Posts:** the four results and the standings again, `Post-Race Penalty Results`, unchanged;
-      nothing in `#d2-verdicts`; the attendance sheet after Round 2 in `#d2-attendance`: Kai Kimura
-      3 (5, less the 2 his pardon waives), every other row on 0, Marco Moretti's absence pardoned;
-      no sanction; the appeals review `⚖️ **Appeals Review — Round 2 | Division 2**`.
+    - **Posts:** nothing in `#d2-verdicts`; the attendance sheet after Round 2 in `#d2-attendance`:
+      Kai Kimura 3 (5, less the 2 his pardon waives), every other row on 0, Marco Moretti's absence
+      pardoned; no sanction; then the four results and the standings again, `Post-Race Penalty
+      Results`, unchanged; the appeals review `⚖️ **Appeals Review — Round 2 | Division 2**`.
     - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success` with `round: 2 (Division 2)` and
       `penalties: none`.
 
@@ -2109,8 +2109,6 @@ the round's reports are approved. Both reserves decline, so none is placed.
      - **Ack:** `Approving round 3's reports (Division 1)`
      - **Then:** `✅ Round 3's reports are approved (Division 1): nothing was staged. Its appeals review is posted below.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
      - **Posts**, in this order:
-       - `#d1-results` and `#d1-standings`: the results and standings again, `Post-Race Penalty
-         Results`, unchanged;
        - `#d1-attendance`: the attendance sheet after Round 3: Pim Prasert 7, Dirk Dekker 4, Adam
          Archer 3, Ian Irwin 3, Victor Vance 2, every other row on 0;
        - `#d1-verdicts`: a heading, the round having no verdict banner of its own, then the
@@ -2124,6 +2122,8 @@ the round's reports are approved. Both reserves decline, so none is placed.
          Xavier Xu. No role changes: a fake driver has no account;
        - `#d1-attendance`: the sheet posted again, Pim Prasert marked as having reached the limit;
          its plate reads `RESERVE AT 6`. Dirk Dekker (4) carries the approaching mark;
+       - `#d1-results` and `#d1-standings`: the results and standings again, `Post-Race Penalty
+         Results`, after the sanction, so that they show the seats as it leaves them;
        - the appeals review `⚖️ **Appeals Review — Round 3 | Division 1**`.
      - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success` with `round: 3 (Division 1)` and
        `penalties: none`; the sanction's line,
@@ -2446,7 +2446,6 @@ of phase 0: the notice of step 99 is the one message in `#d1-weather`.
      - **Ack:** `Approving round 3's reports (Division 2)`
      - **Then:** `✅ Round 3's reports are approved (Division 2): nothing was staged. Its appeals review is posted below.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
      - **Posts**, in this order:
-       - `#d2-results` and `#d2-standings`: `Post-Race Penalty Results`, unchanged;
        - `#d2-attendance`: the attendance sheet after Round 3: Kai Kimura 8, every other row on 0;
        - `#d2-verdicts`: a heading, then the sanction's card, a picture: `Sacked`, `Sacked due to
          accumulation of attendance points.`, and
@@ -2460,6 +2459,8 @@ of phase 0: the notice of step 99 is the one message in `#d1-weather`.
          reached the limit, its plate `SACKED AT 6`. He keeps his row at his last total;
          > UNVERIFIED: whether the picture draws a sacked driver's row, which the sheet's rows
          > keep (`attendance_sheet._sheet_rows`) but the drawing's notes say never reaches it.
+       - `#d2-results` and `#d2-standings`: `Post-Race Penalty Results`, unchanged, after the
+         sanction, so that they show the seats as it leaves them;
        - the appeals review `⚖️ **Appeals Review — Round 3 | Division 2**`.
      - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success` with `round: 3 (Division 2)` and
        `penalties: none`; the sanction's line,
@@ -2666,6 +2667,14 @@ paste of step 137 ready before step 136.
      - **Posts**, in this order:
        - amendment channel: `🎨 Rebuilding the division's results, standings and verdicts — one moment.`,
          deleted once the rebuild is up;
+       - `#d1-verdicts`: Round 1's and then Round 2's verdicts posted again, each under a new
+         banner — Rafael Rossi's +5s; Bruno Bianchi's `5 seconds added` and `5 seconds removed` —
+         and the earlier banners and verdicts of both rounds deleted once the rebuild is up.
+         Round 3's sanction card and its heading stand;
+       - `#d1-attendance`: the attendance sheet again, a new picture, the old one deleted; its
+         totals unchanged (Pim Prasert 7, Dirk Dekker 4, Adam Archer 3, Ian Irwin 3, Victor Vance
+         2), a swap of places moving nobody's attendance. The sanctions are judged at Round 3
+         against the auto-sack of 6: nobody is owed one, Pim Prasert being in Reserve;
        - `#d1-results`: **every round of Division 1**, in round order, each session a new picture
          at the bottom of the channel, the old one deleted once its replacement stands: Round 1's
          two, Round 2's four and Round 3's two, each `Final Results`. In Round 1's Race, Hiro
@@ -2679,14 +2688,6 @@ paste of step 137 ready before step 136.
          stops at its own round: the After Round 1 pictures carry no result and no car in the
          Round 2 and Round 3 columns, and the After Round 2 pictures none in Round 3's. The
          opening classification posted at approval is left where it stands;
-       - `#d1-attendance`: the attendance sheet again, a new picture, the old one deleted; its
-         totals unchanged (Pim Prasert 7, Dirk Dekker 4, Adam Archer 3, Ian Irwin 3, Victor Vance
-         2), a swap of places moving nobody's attendance. The sanctions are judged at Round 3
-         against the auto-sack of 6: nobody is owed one, Pim Prasert being in Reserve;
-       - `#d1-verdicts`: Round 1's and then Round 2's verdicts posted again, each under a new
-         banner — Rafael Rossi's +5s; Bruno Bianchi's `5 seconds added` and `5 seconds removed` —
-         and the earlier banners and verdicts of both rounds deleted once their replacements are
-         up. Round 3's sanction card and its heading stand;
        - the amendment channel is deleted.
      - **Log:** any notice blocks, and last:
        ```

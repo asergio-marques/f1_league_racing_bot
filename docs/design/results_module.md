@@ -296,15 +296,15 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 |---|---|---|
 | `results.review.stage` | a form or press of the review | the item applied to the review held in memory; the approval question withdrawn; the prompt redrawn. Repeatable, on the review's channel's lane (the round's, or the amendment's) |
 | `results.review.confirm` | No Penalties / Confirm, and the like | `post_approval`, its id saved with its mark. Repeatable, on the review's channel's lane (the round's, or the amendment's) |
-| `results.reports.approve` | Approve, stage one | `names`; **`apply`**: penalties, points, the round's attendance through the hook, the snapshots from the round on, the round's status; the posts; the heading and one verdict each; the sheet and the sanctions; `close`† |
+| `results.reports.approve` | Approve, stage one | `names`; **`apply`**: penalties, points, the round's attendance through the hook, the snapshots from the round on, the round's status; the heading and one verdict each; the sheet and the sanctions; the posts, after them; `close`† |
 | `results.appeals.approve` | Approve, stage two | `names`; **`apply`**: corrections and appeal records, points, snapshots, the round final with its former drivers, the division's status, the submission and amendment rows closed; the posts; the verdicts; `delete_channel`; `close`† |
 | `results.resubmission.start` | 🔄 Resubmit Initial Results | **`mark`**†; the prompt and approval question deleted; the announcement posted; `first_prompt`; on the round's lane |
 | `results.review.open` (returning cancelled) | the resubmission's Cancel | as under "A follow-on" |
 | `results.submission.config`, `results.resubmission.config`, `results.amend.config` | the configuration picker | **the session saved** (or held as a draft) under the configuration chosen |
 | `results.amend.cancel` | Cancel Amendment | `names`; **`revert`**: the round put back from its snapshot, the standings recomputed, the drafts dropped, the row closed; `delete_channel` |
 | `results.amendment.reports.approve` | Approve, an amendment's report stage | **`apply`**: the superseded announcements noted, the amended sessions' verdicts written back with the points; `close`, which asks the amendment's lane for `results.amend.prompt` |
-| `results.amendment.appeals.approve` | Approve, an amendment's appeals stage | `names`; **`apply`**: the appeals, pardons, former drivers, snapshots, attendance recalculated, the snapshot and deadline released, the row closed; the division's rebuild; the superseded verdicts and banners taken down; `delete_channel`; `close` |
-| `results.points_amendment.approve` | Approve on `/results amend review` | `plan_names`, one `names` for each division; **`apply`**: the staged points installed, every raced session scored again, every division's snapshots recomputed, attendance recalculated, the audit entry; each division's posts, sheet and sanctions; `close` |
+| `results.amendment.appeals.approve` | Approve, an amendment's appeals stage | `names`; **`apply`**: the appeals, pardons, former drivers, snapshots, attendance recalculated, the snapshot and deadline released, the row closed; the division's rebuild: its verdicts, then the sheet and the sanctions, then the posts; the superseded verdicts and banners taken down; `delete_channel`; `close` |
+| `results.points_amendment.approve` | Approve on `/results amend review` | `plan_names`, one `names` for each division; **`apply`**: the staged points installed, every raced session scored again, every division's snapshots recomputed, attendance recalculated, the audit entry; every division's sheet and sanctions, then every division's posts; `close` |
 
 **A message typed in a channel**
 
@@ -394,8 +394,9 @@ approved on the league lane:
   (`review_stage_change`'s docstring). A redraw Discord refuses stops the round's lane alone, and
   a Retry draws it again without staging twice.
 - **An approval carries what is staged in its payload** and saves it in one `apply`, then plans
-  its posts from `review_posting`, its verdicts, sheet and sanctions from `review_verdicts`, and
-  closes in a job that runs last whatever is discarded before it (an opening job). A discard of
+  its posts and verdicts in the order its stage asks: stage one its verdicts, sheet and sanctions from
+  `review_verdicts` and then its posts from `review_posting`, stage two its posts and then its
+  verdicts; it closes in a job that runs last whatever is discarded before it (an opening job). A discard of
   `apply` asks the review open again, so a fresh prompt replaces the dead one.
 - **The prompt is the conversation's.** Where a member's request opened the review or approved stage
   one, the prompt is put up by `results.review.prompt` on the round's lane, so a prompt Discord
@@ -831,6 +832,7 @@ Each is stated where it lives and pinned by the test named.
 | An approval's writes are one save | `report_approval_change`'s and `points_amendment_change`'s docstrings | `test_penalties_and_attendance_are_saved_in_one_save`, `test_the_points_rescoring_standings_and_attendance_are_saved_in_one_save` |
 | A retry posts text, the picture tried on the first try alone | `review_posting`'s docstring | `test_a_post_discord_refuses_stops_the_queue_and_is_tried_again_as_text` |
 | A verdict notifies its driver and no group | `_VERDICT_MENTIONS` | `test_the_textual_verdict_notifies_drivers_and_no_group` |
+| An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; results specification, "Penalties and appeals are settled in the submission channel", "Amending a submitted session" and "Changing points system mid-season" | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
 | A sanction card marks the banner over it, which is then never taken down | the baseline's comment on `verdict_banner_messages` | `test_a_sanction_card_marks_exactly_its_banner`, `test_a_banner_heading_a_sanction_card_is_kept`, `test_a_banner_over_a_sanction_card_stays` |
 | The picker claims a choice before its edit and releases it once the message is put back | `_ConfigSelectView`'s docstring | `test_the_picker_s_claim_is_held_until_it_is_put_back` |
 | `/results`' subgroups are imported in the order a league sees them | the comment in `results_cog.py` | `test_the_results_subgroups_are_sent_in_their_listed_order` |

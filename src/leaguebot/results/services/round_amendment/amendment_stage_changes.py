@@ -35,14 +35,17 @@ holds a staging or a confirmation in hand (`staging_in_hand`, C56a), whichever s
 leaves no standings or attendance owed. Once that save is made the amendment can no longer be
 abandoned.
 
-**The rebuild is the division's, in the order a league reads it**: every round's results, then
-every round's standings (each a new message), the attendance sheet and the sanctions it owes, then
-each round's heading over its report verdicts and its appeal verdicts, from the amended round on.
+**The rebuild is the division's, in the order a league reads it**: the notice, then each round's
+heading over its report verdicts and its appeal verdicts, from the amended round on, then the
+attendance sheet and the sanctions it owes, and only then every round's results and every round's
+standings (each a new message), so that the tables show the seats as the sanctions leave them
+(#712). The superseded announcements and banners come down, and the channel is deleted, last.
 A round's superseded announcements and the banner heading them are taken down only where every
 verdict replacing them was posted (a verdict deleted from a channel is in no channel at all), and a
 banner that also heads an attendance sanction card is kept, which its take-down reads as it runs:
-the rebuild's own sanction cards head themselves by the round's banner before it. Ones left standing are named, with a
-link, for deletion by hand.
+the rebuild's own sanction cards go beneath the new banner of the round they fall due at, a
+round it posted no banner for raising one of its own, the old banner standing over its earlier
+card. Ones left standing are named, with a link, for deletion by hand.
 
 **The payloads** are `round_id`, `division_id`, `session_types` (the sessions amended, as their
 values), `staged` (the reports of the report stage, the corrections of the appeals stage, each as
@@ -632,9 +635,11 @@ def amendment_stage_changes(
         if channel is None:
             return StepResult(result={"gone": True})
         message_id = int(payload["message_id"])
-        # The sanction jobs run before the take-downs and head their cards by the round's
-        # banner as it stands, so whether this banner heads one is read now, not when the
-        # rebuild was planned: a banner that also heads a sanction card is kept.
+        # The sanction jobs run before the take-downs, so whether this banner heads a card is
+        # read now, not when the rebuild was planned. A card of the rebuild goes beneath the
+        # rebuild's own heading; but where that heading was discarded, the card is recorded
+        # under the round's last banner, which may be this old one, and a banner that heads a
+        # sanction card is kept.
         async with get_connection(ctx.db_path) as db:
             if await _banners_heading_sanctions_on(db, [message_id]):
                 return StepResult(result={"kept": True})
@@ -926,10 +931,6 @@ async def _plan_rebuild(
 
     planned: list[PlannedStep] = [
         PlannedStep(POST_BATCH_NOTICE, {"channel_id": channel_id, "text": _REBUILD_NOTICE}),
-        *await plan_division_posts(db, division_id),
-        *review_verdicts.plan_attendance(
-            await _latest_round(db, round_id, division_id), division_id, division_name
-        ),
     ]
     takes_down: list[PlannedStep] = []
     for rnd in rounds:
@@ -991,6 +992,11 @@ async def _plan_rebuild(
                 "message_id": int(message_id), "link": link(banner_channel, int(message_id)),
             }))
 
+    planned.extend(review_verdicts.plan_attendance(
+        await _latest_round(db, round_id, division_id), division_id, division_name,
+        own_heading=True,
+    ))
+    planned.extend(await plan_division_posts(db, division_id))
     planned.append(PlannedStep(DELETE_BATCH_NOTICE, {"channel_id": channel_id}))
     planned.extend(takes_down)
     planned.append(PlannedStep(DELETE_CHANNEL, {

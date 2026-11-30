@@ -552,9 +552,13 @@ async def test_staged_pardons_are_persisted(tmp_path):
     assert await one(league.db_path, "SELECT pardons FROM attendance_recorded") == 1
 
 
-async def test_without_a_guild_nothing_is_posted_but_points_are_distributed(tmp_path):
+async def test_without_a_guild_the_sheet_is_asked_for_and_the_queue_stops_but_points_are_distributed(
+    tmp_path,
+):
     """The round's attendance is in the approval's save, which needs no server. What needs the
-    server cannot be posted, and stops the queue rather than being skipped in silence (#239)."""
+    server cannot be posted, and stops the queue rather than being skipped in silence (#239).
+    The sheet is asked of the attendance hook once, ahead of the notice that stops the queue,
+    since an approval posts its sheet before its tables (#712)."""
     league = await review_league(tmp_path, attendance=True)
     league.bot.get_guild = MagicMock(return_value=None)
 
@@ -562,7 +566,7 @@ async def test_without_a_guild_nothing_is_posted_but_points_are_distributed(tmp_
 
     assert league.attendance._calls("record_on") == [("record_on", ROUND_ID, DIVISION_ID)]
     assert await stopped_at(league) is not None
-    assert league.attendance._calls("post_sheet") == []
+    assert league.attendance._calls("post_sheet") == [("post_sheet", DIVISION_ID, False)]
 
 
 async def test_incomplete_sanctions_are_told_to_the_approving_manager(tmp_path):

@@ -496,11 +496,11 @@ review has no timer: it does not expire.
     **Expect:** as `01-full-season.md` step 30, but for the attendance sheet:
     - **Ack:** `Approving round 1's reports (Division 1)`
     - **Then:** `✅ Round 1's reports are approved (Division 1): 1 penalty applied. Its appeals review is posted below.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
-    - **Posts:** the results and standings again, `Post-Race Penalty Results`, Rafael Rossi fourth
-      on his five seconds (drivers: Kevin Keller 34, Hiro Hayashi 30, Emil Engel 24, Rafael Rossi
-      22, …); the verdict banner and Rafael Rossi's verdict in `#d1-verdicts`; an attendance sheet
-      in `#d1-attendance`, which this spec does not check (the check-in was not answered as
-      `01-full-season.md`'s was); the review deleted, and the appeals review posted:
+    - **Posts:** the verdict banner and Rafael Rossi's verdict in `#d1-verdicts`; an attendance
+      sheet in `#d1-attendance`, which this spec does not check (the check-in was not answered as
+      `01-full-season.md`'s was); then the results and standings again, `Post-Race Penalty
+      Results`, Rafael Rossi fourth on his five seconds (drivers: Kevin Keller 34, Hiro Hayashi
+      30, Emil Engel 24, Rafael Rossi 22, …); the review deleted, and the appeals review posted:
       ```
       ⚖️ **Appeals Review — Round 1 | Division 1**
 
@@ -694,7 +694,9 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
       `<you> | /results amend review | Review posted`
     - **Ack** at the press: `Approving season 1's points amendment`
     - **Then:** `✅ Amendment approved. All standings recomputed and reposted.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
-    - **Posts**, each new message posted before the one it replaces is deleted:
+    - **Posts**, each new message posted before the one it replaces is deleted, the attendance
+      sheet before any results or standings:
+      - `#d1-attendance`: the attendance sheet again, unchanged: points move no attendance;
       - `#d1-results`: the two pictures of round 1 again, `Final Results`. **Kevin Keller first**,
         with the fastest lap, on 37 (35, and the fastest lap's 2); Hiro Hayashi second; Rafael Rossi
         fourth. Hiro Hayashi first would mean step 33 did not put the round back: a failure;
@@ -703,7 +705,6 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
         `01-full-season.md` step 26. Teams: Foxtrot Motorsport **42**, Delta Racing 32, Charlie GP 24,
         India Motorsport 23, Alpha Racing 22, Juliett GP 15, Hotel Racing 13, Echo Racing 11,
         Golf GP 9, Bravo Motorsport 7, Kilo Racing 5;
-      - `#d1-attendance`: the attendance sheet again, unchanged: points move no attendance;
       - nothing in any Division 2 channel;
       - nothing in `#d1-verdicts`: the verdict is not posted again
         (`points_amendment_change` plans the results, standings and attendance alone).

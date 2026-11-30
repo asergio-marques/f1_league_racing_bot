@@ -746,10 +746,10 @@ announcement, and a reserve may still race for any team.
     **Expect:**
     - **Ack:** `Approving round 1's reports (Division 1)`
     - **Then:** `✅ Round 1's reports are approved (Division 1): nothing was staged. Its appeals review is posted below.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
-    - **Posts:** the results and standings again, `Post-Race Penalty Results`, the totals of step
-      51 unchanged; nothing in `#d1-verdicts`; the attendance sheet after Round 1 in
-      `#d1-attendance`, which this spec does not check (nobody answered the call); and the
-      appeals review `⚖️ **Appeals Review — Round 1 | Division 1**`.
+    - **Posts:** nothing in `#d1-verdicts`; the attendance sheet after Round 1 in
+      `#d1-attendance`, which this spec does not check (nobody answered the call); then the
+      results and standings again, `Post-Race Penalty Results`, the totals of step 51 unchanged;
+      and the appeals review `⚖️ **Appeals Review — Round 1 | Division 1**`.
     - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success` with `round: 1 (Division 1)` and
       `penalties: none`.
 
@@ -1021,7 +1021,10 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
     **Expect:**
     - **Ack:** `Approving season 1's points amendment`
     - **Then:** `✅ Amendment approved. All standings recomputed and reposted.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
-    - **Posts**, each new message posted before the one it replaces is deleted:
+    - **Posts**, each new message posted before the one it replaces is deleted, every division's
+      attendance sheet, and any sanction it owes, going up before any results or standings:
+      - `#d1-attendance`: the attendance sheet after round 1 again, unchanged: points move no
+        attendance;
       - `#d1-results`: the two pictures of round 1 again, `**Season 1 Division 1 Round 1 — Qualifying**`
         and `… — Race**`, `Final Results`, the old pair deleted. The qualifying gives Hiro
         Hayashi 5 and Kevin Keller 3; the race gives Kevin Keller 40 (35, and the fastest lap's
@@ -1033,8 +1036,6 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
         on 0 as before. Teams: Foxtrot Motorsport **46**, Delta Racing **34**, India Motorsport
         26, Alpha Racing 22, Charlie GP 21, Juliett GP 15, Hotel Racing 13, Echo Racing 11, Golf
         GP 9, Bravo Motorsport 7, Kilo Racing 5;
-      - `#d1-attendance`: the attendance sheet after round 1 again, unchanged: points move no
-        attendance;
       - nothing in any Division 2 channel: it has no raced round to repost.
     - **Log:**
       ```
