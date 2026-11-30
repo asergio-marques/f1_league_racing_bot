@@ -649,7 +649,7 @@ async def test_the_last_stage_s_reposts_are_retried(tmp_path):
 
 
 @pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
-async def test_the_amendment_reply_names_what_was_discarded(tmp_path, caplog):
+async def test_the_amendment_s_outcome_names_what_was_discarded(tmp_path, caplog):
     """Round 3's amendment has its reports approved, and Alex presses Approve on its appeals stage
     in the amendment channel. Discord refuses the results channel's repost, which a league admin
     discards. At the stop the amendment channel still stands, so Alex's reply is updated once, to
