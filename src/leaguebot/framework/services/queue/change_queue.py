@@ -208,6 +208,7 @@ from leaguebot.framework.models.change import (
     Verdict,
     VerdictKind,
 )
+from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_types import (
     Ahead,
@@ -220,6 +221,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
+    TakenDown,
 )
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
 from leaguebot.framework.utils.in_a_job import running_job
@@ -2753,6 +2755,12 @@ class ChangeQueue:
             except Exception:  # noqa: BLE001 — the change is done whatever its lines' wording does
                 log.error("could not word the lines closing %s (change %s)", change["what"],
                           change["id"], exc_info=True)
+        told: FollowOn | None = None
+        try:
+            told = await self._told_instead(change, step_rows)
+        except Exception:  # noqa: BLE001 — the change is done whatever telling its outcome does
+            log.error("could not tell the interaction channel what became of %s (change %s)",
+                      change["what"], change["id"], exc_info=True)
         line_ids: list[int] = []
         async with self._writing, get_connection(self._db_path) as db:
             await db.execute(
@@ -2762,6 +2770,8 @@ class ChangeQueue:
                 line_id = await self._router.queue_log_on(db, line)
                 if line_id is not None:
                     line_ids.append(line_id)
+            if told is not None:
+                await self._ask_on(db, change, told)
             await db.commit()
         if line_ids:
             await self._router.deliver_queued(line_ids)
@@ -2775,6 +2785,45 @@ class ChangeQueue:
         await self._update_reply(change, text)
         await self._tell_origin(change, change_type, step_rows)
         self._release(change)
+
+    def _taken_down(
+        self, change: aiosqlite.Row, step_rows: list[aiosqlite.Row] | tuple[aiosqlite.Row, ...]
+    ) -> TakenDown | None:
+        """What the change's type says it has deleted (`ChangeType.reply_taken_down`), None where
+        it says nothing or has no such hook. A hook that raises raises here: its callers
+        (`_finish`, `_update_reply`) log it and carry on as for a change that took nothing down."""
+        change_type = self._types.get(change["kind"])
+        if change_type is None or change_type.reply_taken_down is None:
+            return None
+        return change_type.reply_taken_down(self._outcome_context(change, step_rows))
+
+    async def _told_instead(
+        self, change: aiosqlite.Row, step_rows: list[aiosqlite.Row]
+    ) -> FollowOn | None:
+        """The `channel.tell` follow-on that tells the interaction channel what became of a change
+        that took down a channel (`ChangeType.reply_taken_down`), where its reply cannot be updated
+        elsewhere: it stood in the channel taken down, or none is held (a bot's change, a restart,
+        fourteen minutes on). None otherwise, and with no interaction channel set, where it is
+        logged as a warning. A fault reading the hook or the settings raises, for `_finish` to log."""
+        taken_down = self._taken_down(change, step_rows)
+        if taken_down is None:
+            return None
+        held = self._held_and_updatable(change)
+        if held is not None and held.interaction.channel_id != taken_down.channel_id:
+            return None
+        if CHANNEL_TELL not in self._types:
+            raise KeyError(f"no change type {CHANNEL_TELL!r} is registered to tell: {taken_down.told}")
+        config = await self._config.get_server_config()
+        channel_id = None if config is None else config.interaction_channel_id
+        if not channel_id:
+            log.warning("no interaction channel is set to tell what became of %s (change %s): %s",
+                        change["what"], change["id"], taken_down.told)
+            return None
+        return FollowOn(
+            CHANNEL_TELL,
+            {"channel_id": channel_id, "text": taken_down.told},
+            f"Telling <#{channel_id}> what became of {change['what']}",
+        )
 
     async def _tell_origin(
         self, change: aiosqlite.Row, change_type: ChangeType,
