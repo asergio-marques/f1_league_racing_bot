@@ -771,9 +771,6 @@ async def test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_a
 
 
 @pytest.mark.parametrize("refused", ["a line delivered", "the stop notice"])
-@pytest.mark.xfail(strict=True, reason=(
-    "#705: the queue still hands the router the press whose reply went with its channel"
-))
 async def test_a_log_channel_failure_is_not_followed_up_on_a_reply_taken_down(
     env, caplog, refused,
 ):

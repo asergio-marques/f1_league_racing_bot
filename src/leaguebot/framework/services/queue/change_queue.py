@@ -1980,7 +1980,9 @@ class ChangeQueue:
         had one; False where the save was not made."""
         if saved is None:
             return False
-        links = await self._router.deliver_queued(saved.ids, interaction=self._answerable(change))
+        links = await self._router.deliver_queued(
+            saved.ids, interaction=await self._answerable_in_place(change)
+        )
         held = self._held.get(change["id"])
         # A router stood in for by a mock hands back no mapping: no link, and the reply still goes.
         if held is not None and saved.linked is not None and isinstance(links, dict):
@@ -2162,7 +2164,7 @@ class ChangeQueue:
                 await db.rollback()
                 raise
         self._retrying.pop(row["id"], None)
-        await self._router.deliver_queued(ids, interaction=self._answerable(change))
+        await self._router.deliver_queued(ids, interaction=await self._answerable_in_place(change))
         if first:
             await self._post_notice(change, row["id"], named, kind)
             await self._update_reply(
@@ -2200,7 +2202,7 @@ class ChangeQueue:
                     stop_line(job_id, job, change["what"], self._named(change), fault,
                               change["lane"], admins=admins),
                     QueueStopView(self),
-                    interaction=self._answerable(change),
+                    interaction=await self._answerable_in_place(change),
                     mention_role=admins,
                 )
                 if message is None:
@@ -2727,6 +2729,30 @@ class ChangeQueue:
         acknowledged, otherwise None."""
         held = self._held_and_updatable(change)
         return None if held is None else held.interaction
+
+    async def _answerable_in_place(self, change: aiosqlite.Row) -> discord.Interaction | None:
+        """`_answerable`, less where the change took down the channel the interaction was answered
+        in (`ChangeType.reply_taken_down`): the reply went with the channel, so a follow-up to
+        the press could only fail, and the host would log an error for it. Used where a job has
+        run, to deliver its lines and post a stop notice, whose router falls back on a follow-up
+        to the press when the log channel fails. A hook that raises is logged and the
+        interaction is answerable as for any other change."""
+        interaction = self._answerable(change)
+        if interaction is None:
+            return None
+        change_type = self._types.get(change["kind"])
+        if change_type is None or change_type.reply_taken_down is None:
+            return interaction
+        try:
+            async with get_connection(self._db_path) as db:
+                taken_down = self._taken_down(change, await self._read_steps(db, change["id"]))
+        except Exception:  # noqa: BLE001 — the stop and the lines stand whatever its hook's fault
+            log.error("could not tell whether %s took down the reply's channel (change %s)",
+                      change["what"], change["id"], exc_info=True)
+            return interaction
+        if taken_down is not None and interaction.channel_id == taken_down.channel_id:
+            return None
+        return interaction
 
     def _held_and_updatable(self, change: aiosqlite.Row) -> "_Held | None":
         held = self._held.get(change["id"])
