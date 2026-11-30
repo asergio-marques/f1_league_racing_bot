@@ -541,12 +541,12 @@ attendance's query. Every sheet is drawn at the division's latest round, so the 
 at posting are the seats as at the sheet's round and no history of seats is kept; the final sheet
 holds, because the completion posts it before the driver pass empties the seats. The words of the
 two kinds are image's `SANCTION_ANNOTATIONS`, read by the textual sheet and the picture alike, so
-that the two never differ. A mark drops once the driver is seated again in the division, a rule
-read off the seats and not stored. *Rejected:* a list of sanctioned drivers carried in each job's
-payload, which only the sheet posted with the sanction could mark. *Rejected:* a record of each
-seat held at each round, for a rule that needs only the seats now. The cost is that a driver
-sanctioned, seated again and then removed by hand shows the old mark again, which is accepted; a
-seat history would be needed to tell it apart.
+that the two never differ. When a mark stands and when it drops is the attendance specification's,
+"Updating attendance sheets"; the design point is that the rule is read off the seats at posting and
+is not stored. *Rejected:* a list of sanctioned drivers carried in each job's payload, which only
+the sheet posted with the sanction could mark. *Rejected:* a record of each seat held at each
+round, for a rule that needs only the seats now. The price is the hand-removal case the same
+section accepts, which a seat history would be needed to tell apart.
 
 ---
 
