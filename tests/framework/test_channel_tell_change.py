@@ -166,7 +166,6 @@ async def test_a_tell_mentions_nobody_but_the_member_its_payload_names(env):
 LONG = "\n".join(f"{n:04d} " + "x" * 995 for n in range(3))
 
 
-@pytest.mark.xfail(strict=True, reason="#705: a tell too long for one message is not yet posted in parts")
 @pytest.mark.parametrize("refused_at", [None, 2], ids=["whole", "refused part-way"])
 async def test_a_long_tell_is_posted_in_parts(env, refused_at):
     """The bot asks for three lines of a thousand characters each to be told in channel 707, too
