@@ -55,6 +55,7 @@ class ResultsEntry:
     time: str | None = None
     fastest_lap: str | None = None
     ingame_penalty: str | None = None
+    #: Set the fastest lap, whether or not it scored the bonus.
     holds_fastest_lap: bool = False
 
 

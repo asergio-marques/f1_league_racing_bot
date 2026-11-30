@@ -164,8 +164,9 @@ def build_fill_spec(
             put(f"{stem}_time", entry.time)
             put(f"{stem}_fastest_lap", entry.fastest_lap)
             put(f"{stem}_ingame_penalty", entry.ingame_penalty)
-            # The module's one data-driven recolour. It does not consume the field: the
-            # fastest lap is filled above exactly as any other cell is (XIV.2).
+            # The module's one data-driven recolour, for the driver who set the fastest
+            # lap whether or not it scored. It does not consume the field: the fastest lap
+            # is filled above exactly as any other cell is (XIV.2).
             if (
                 entry.holds_fastest_lap
                 and drawing.fastest_lap_colour
@@ -174,7 +175,7 @@ def build_fill_spec(
                 recolour[f"{stem}_fastest_lap"] = drawing.fastest_lap_colour
 
     # The fastest-lap block: a block group (XIV.2, v4.4.0) wrapping fields that stand or
-    # fall together. Removed whole where the session conferred no bonus; where the template
+    # fall together. Removed whole where the session has no fastest lap; where the template
     # declares no group, the fields alone are emptied.
     if not drawing.is_qualifying:
         if drawing.fastest_lap is not None:
@@ -182,8 +183,8 @@ def build_fill_spec(
             put("fastest_lap_time", drawing.fastest_lap.lap_time)
         elif "fastest_lap_group" in declared:
             remove.append("fastest_lap_group")
-            # The legend saying a lap is marked by colour is untrue of a session that
-            # conferred no bonus, so it leaves with the plate. It carries a group of its
+            # The legend saying a lap is marked by colour is untrue of a session with no
+            # fastest lap, so it leaves with the plate. It carries a group of its
             # own rather than sitting inside the plate's, because it is drawn in the
             # footer band the crop carries up and a node cannot be in two groups.
             if "fastest_lap_legend_group" in declared:
