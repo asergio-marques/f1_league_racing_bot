@@ -147,11 +147,11 @@ def role_grant_refusal(
     The hierarchy and the permission can change after this, so this is a check at the moment of
     setting and not a guarantee; it catches the misconfiguration a league can see and fix.
 
-    The league's driver role is granted on the same terms, so *stands_for* and *remedy*
-    let the first two refusals say what the role is for and how to choose another. A managed
+    The league's driver role is granted on the same terms, so *stands_for* names what the role
+    is for in the first two refusals. *remedy* follows the `@everyone` refusal alone. A managed
     role is refused in one plain sentence that names what it cannot be given to, followed by
-    *managed_remedy* only where the caller has one for it. The last two
-    name their own remedy, which is the same whatever the role is for.
+    *managed_remedy* only where the caller has one for it. The last two name their own remedy,
+    which is the same whatever the role is for.
     """
     if getattr(role, "is_default", None) is not None and role.is_default():
         return (
