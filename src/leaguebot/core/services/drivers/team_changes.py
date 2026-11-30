@@ -488,6 +488,14 @@ def team_modify_change(
             payload["was_shorthand"], payload["was_full_name"]
         )
 
+    def _names_now(payload: dict[str, Any], saved: dict[str, Any]) -> tuple[str, str]:
+        """The full name and shorthand the team has once the save is done: the ones asked where
+        the save wrote names, those it found where it wrote none (the payload's, then, may be
+        stale: an earlier change may have renamed the team since the form opened)."""
+        if names_changed(payload):
+            return payload["full_name"], payload["shorthand"]
+        return saved["was_full_name"], saved["was_shorthand"]
+
     async def check(ctx: CheckContext) -> Verdict:
         """The refusals of the season, the team, the list's lock, the role and the names, each in
         its words."""
@@ -583,7 +591,7 @@ def team_modify_change(
     def details(ctx: StepContext) -> str:
         payload = ctx.payload
         saved = _saved(ctx) or {}
-        full_name, shorthand = payload["full_name"], payload["shorthand"]
+        full_name, shorthand = _names_now(payload, saved)
         if full_name != saved["was_full_name"]:
             full_name = f"{saved['was_full_name']} → {full_name}"
         if shorthand != saved["was_shorthand"]:
@@ -607,12 +615,13 @@ def team_modify_change(
         payload = ctx.payload
         saved = _saved(ctx) or {}
         was_full_name, was_shorthand = saved["was_full_name"], saved["was_shorthand"]
-        lines = [f'✅ Team "{payload["full_name"]}" updated.']
-        if payload["full_name"] != was_full_name:
-            lines.append(f'  Full name: "{was_full_name}" → "{payload["full_name"]}"')
-        if payload["shorthand"] != was_shorthand:
-            lines.append(f"  Shorthand: `{was_shorthand}` → `{payload['shorthand']}`")
-            old_file, new_file = normalise(was_shorthand), normalise(payload["shorthand"])
+        full_name, shorthand = _names_now(payload, saved)
+        lines = [f'✅ Team "{full_name}" updated.']
+        if full_name != was_full_name:
+            lines.append(f'  Full name: "{was_full_name}" → "{full_name}"')
+        if shorthand != was_shorthand:
+            lines.append(f"  Shorthand: `{was_shorthand}` → `{shorthand}`")
+            old_file, new_file = normalise(was_shorthand), normalise(shorthand)
             if old_file != new_file:
                 lines.append(
                     f"  Its artwork is now looked for as `{new_file}`, not `{old_file}` — "
