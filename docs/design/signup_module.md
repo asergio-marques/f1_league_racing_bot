@@ -292,7 +292,7 @@ view, so its buttons answer after a restart.
 command that changes something parses its own input (the close time, through `_parse_close_time`,
 one parser for `/signup open` and `/signup close-time`) and asks one change. A setting command holds
 no rule of its own; `/signup open` and `/signup close` also refuse at the ask (no configuration;
-signups not open, a season's end in hand, a close time armed), and `close` chooses between asking at
+signups not open, a season's end in hand, a close time armed and still to come), and `close` chooses between asking at
 once and `ConfirmCloseView`, the change's check judging again when its turn comes. `cancel` is the
 same shape: it reads the driver's state through the driver service on the bot (the cog runs no SQL),
 refuses at the ask through `cancellation_refusal`, a pure reader of that state, and opens
@@ -441,7 +441,11 @@ overtake a stopped lane (`close_time_settings`' docstring). The refusals are the
 command's order and words, made at the ask and again as the change starts. `open_to_change` holds
 the two the five settings and the channel share (the module on, the configuration not fixed by a
 confirmed season); the close-time group's check reads the switch itself and judges no fixed
-configuration, and the switch-on refuses where the module is already on. **A slot is removed by its
+configuration, and the switch-on refuses where the module is already on. **The close-time group
+judges the stored time against the queue's clock** (`close_time_ahead`, the clock passed to
+`close_time_settings`, never the wall's): a time already passed counts as none, so `add` replaces
+it, `modify` is refused as nothing armed and `cancel` still clears it, the one way to keep the
+window open past it. **A slot is removed by its
 identity, not its rank**, the command resolving the rank to a day and time at the ask
 (`test_removing_slot_n_twice_removes_one_slot`).
 
@@ -461,7 +465,10 @@ cleared all the same, being no longer the signup channel. It is a repair setting
 confirmed season has fixed the configuration, and runs while the lane is stopped. Where a window is
 open, a second step (`POST_INFORMATION`) posts the information message with its Sign Up button in
 the new channel and keeps its id, and the channel it was posted in, as the window's, so drivers can
-sign up there at once; the old message is not taken down, since a move while a window is open is
+sign up there at once, unless a close's notice is still to be posted (`job_waiting` on
+`POST_CLOSED`, stopped included), when no button goes up, the step saying so for the reply, since
+the retried notice posts in this channel and a live button beside it would be wrong; the old
+message is not taken down, since a move while a window is open is
 allowed only once the old channel is gone from the server, and the message with it; a fault in
 it leaves the channel saved and the reply says what was not posted. Where signups are closed and a
 closed notice stands in another channel, two more steps follow: `CARRY_CLOSED` posts it in the new
@@ -626,7 +633,9 @@ channel is created by `WizardService._create_wizard_channel`, in the `create_cha
 channel always shows one or the other: an opening takes the notice down only once its message is up
 (`delete_closed`), from the channel the notice was posted in, and a close takes the button down
 before it posts the notice, from the channel the button was posted in, the notice going up in the
-present signup channel (`window_changes`' module docstring). A notice standing in another channel
+signup channel as it stands when the post runs, read in the step and not frozen when the close is
+planned, so a notice stopped on a channel gone from the server and retried after `/signup channel`
+posts in the new one (`closing_steps`' docstring). A notice standing in another channel
 when `/signup channel` moves the signup channel while signups are closed is carried in the
 opening's order: posted anew in the new channel (`CARRY_CLOSED`), then taken down from the old one
 in a step of its own (`DELETE_CARRIED_CLOSED`), so that, once the copy is up, the channel is never
@@ -808,6 +817,8 @@ Each is stated where it lives and pinned by the test named.
 | The review panel is divided, and a retry posts its parts once | `post_review_panel`'s docstring | `test_the_worst_case_panel_is_posted_in_parts`, `test_a_divided_panel_retried_posts_its_earlier_parts_once` |
 | A correction's choice is judged at the press | `review_changes`' docstring | `test_a_choice_pressed_in_time_counts_though_it_runs_after` |
 | A restart releases every driver awaiting a correction choice | `recover_correction_timeouts`' docstring | `test_a_restart_reverts_even_within_the_five_minutes` |
+| A close time already passed counts as none to a league, though the close timer and the restart still act on it | `close_time_ahead`'s and `close_time_settings`' docstrings | `test_close_is_refused_only_while_its_close_time_is_still_to_come`, `test_it_replaces_a_close_time_already_passed`, `test_it_is_refused_when_nothing_is_armed` |
+| No Sign Up button is posted in a replaced channel while a close's notice waits, and the notice reads the signup channel as it runs | `channel_setting`'s and `closing_steps`' docstrings | `test_a_signup_channel_replaced_while_a_close_s_notice_waits_posts_no_sign_up_button`, `test_a_stopped_closed_notice_retried_after_the_channel_is_set_posts_in_the_new_channel` |
 | The close timer closes only where the stored close time has come | `close_when_due`'s docstring | `test_a_close_time_cancelled_does_not_close_signups` |
 | A fault reading the configuration at a review's button grants nothing | `_may_review_signup`'s docstring | `test_a_signup_review_refuses_when_the_config_cannot_be_read` |
 | Core's season checks read signup only through its hooks | `signup_prerequisites`' docstring | `test_the_signup_module_lacks_only_its_channel_while_it_is_on` |
