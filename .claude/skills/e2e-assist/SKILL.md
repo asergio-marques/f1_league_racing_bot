@@ -176,6 +176,9 @@ the maintainer reloads:
 3. Only then tell them, as an instruction of its own, "Reload Discord now (Ctrl+R on desktop)",
    or, where the step says to reload later, when to.
 
+Where the reload is put off to a later step, ask again at that step, before giving the
+instruction, for every ephemeral reply not yet checked.
+
 Where the reload follows a restart, the order is the same: paste first, then the restart (see
 "Starting, restarting and stopping the bot"), then the reload once the bot is back.
 
