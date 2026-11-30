@@ -265,20 +265,34 @@ async def test_a_fault_stops_the_change_and_keeps_what_earlier_steps_saved(env):
     assert (await stopped_job(env.db_path))["name"] == "b"
 
 
-async def test_a_fault_is_reported_to_the_member_the_log_channel_and_the_host(env, caplog):
+@pytest.mark.parametrize(
+    ("kind", "error", "fault"),
+    [
+        ("ACT", RuntimeError("boom"), "the bot hit an internal fault"),
+        # A delete or an edit failing for any reason but its message being gone is a fault,
+        # logged as one: only `NotFound` is the quiet "already gone" case.
+        ("DELETE", http_error(discord.Forbidden, status=403, text="Missing Access"),
+         "Discord refused or failed a request from the bot"),
+        ("EDIT", http_error(status=503, text="Service Unavailable"),
+         "Discord refused or failed a request from the bot"),
+    ],
+)
+async def test_a_fault_is_reported_to_the_member_the_log_channel_and_the_host(
+    env, caplog, kind, error, fault,
+):
     """The stop notice is one ❌ message in the log channel naming job #N, what it was, the
     request, who asked and the kind of fault, carrying the Retry and Discard buttons; the member's
     acknowledgement says the request is stopped at that job; the traceback is in the host's log."""
     caplog.set_level(logging.INFO)
     api = _api()
 
-    async def _boom(_ctx):
-        raise RuntimeError("boom")
+    async def _boom(*_args):
+        raise error
 
     async def _describe(_ctx):
         return "doing the dummy step"
 
-    _queue(env, _type(steps=[api.Step("a", api.StepKind.ACT, _boom, describe=_describe)]))
+    _queue(env, _type(steps=[api.Step("a", api.StepKind[kind], _boom, describe=_describe)]))
     interaction = member_interaction(env.bot)
 
     await _ask(env, interaction=interaction)
@@ -286,7 +300,7 @@ async def test_a_fault_is_reported_to_the_member_the_log_channel_and_the_host(en
 
     job = await stopped_job(env.db_path)
     stop = STOPPED_AT.format(
-        id=job["id"], job="doing the dummy step", request=WHAT, asker=NAMED, fault="the bot hit an internal fault",
+        id=job["id"], job="doing the dummy step", request=WHAT, asker=NAMED, fault=fault,
     )
     [notice] = [m for m in env.bot.log_channel.posted if m.content.startswith(stop)]
     assert "a league manager or admin may press Retry" in notice.content
@@ -296,7 +310,8 @@ async def test_a_fault_is_reported_to_the_member_the_log_channel_and_the_host(en
     reply = updated_reply(interaction)
     assert reply.startswith("❌")
     assert f"job #{job['id']}" in reply
-    assert any("boom" in str(r.exc_info[1]) for r in _host_errors(caplog))
+    assert any(r.exc_info[1] is error for r in _host_errors(caplog))
+    assert not any("already gone" in r.getMessage() for r in caplog.records)
 
 
 async def test_changes_run_one_at_a_time_in_the_order_asked(env):
