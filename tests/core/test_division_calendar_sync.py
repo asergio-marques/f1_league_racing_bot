@@ -39,7 +39,7 @@ import pytest
 
 from leaguebot.core.cogs.division_cog import DivisionCog
 from leaguebot.framework.db.database import run_migrations
-from leaguebot.core.models.season import Season, SeasonStage, SeasonStatus
+from leaguebot.core.models.season import Season, SeasonStage, status_of_stage
 from leaguebot.core.services.rounds.calendar_post_service import CalendarPosting
 from tests.support.change_queue import (
     http_error,
@@ -67,12 +67,13 @@ def _season(stage: SeasonStage = SeasonStage.ONGOING, *, season_number: int = 7)
 
     Nothing in production hands out a stageless season — the schema's triggers fill the
     column on every insert — so a `Season()` left at the dataclass default would be a
-    fixture the bot never produces, and would refuse for a reason no league can meet.
+    fixture the bot never produces, and would refuse for a reason no league can meet. The
+    status follows the stage for the same reason, as the schema's triggers hold it.
     """
     return Season(
         id=1,
         start_date=date(2026, 1, 1),
-        status=SeasonStatus.ACTIVE,
+        status=status_of_stage(stage),
         season_number=season_number,
         stage=stage,
     )
