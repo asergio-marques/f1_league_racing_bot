@@ -900,7 +900,6 @@ async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign
     assert last_said(asked).startswith("✅")
 
 
-@pytest.mark.xfail(strict=True, reason="#687: /signup channel still posts a Sign Up button while a close's notice waits")
 async def test_a_signup_channel_replaced_while_a_close_s_notice_waits_posts_no_sign_up_button(
     tmp_path,
 ):
