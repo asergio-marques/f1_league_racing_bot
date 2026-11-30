@@ -598,7 +598,7 @@ the toggle is refused; the team list is open.
     | `NOV` | `**November**` | `@Driver` | ```⛔ The formatting `` **November** `` in the full name reads differently as text and on a graphic. Remove it, then try again.``` |
     | `NOV` | `November Racing` | `@Alpha Racing` | `⛔ <@&<Alpha Racing role id>> is already the role of "ALP". A role belongs to one team only.` |
     | `NOV` | `November Racing` | `@Lima Racing` | `⛔ <@&<Lima Racing role id>> is already the role of "LMA". A role belongs to one team only.` |
-    | `NOV` | `November Racing` | the bot's own role | `⛔ <@&<bot's role id>> is managed by an integration — a bot, a subscription or a linked role — so Discord will not let me grant it. Choose a role of the team's own.` |
+    | `NOV` | `November Racing` | the bot's own role | `⛔ <@&<bot's role id>> is managed by Discord or a bot, so it can't be given to a team.` |
 
     **Expect**, for each row: the **Reply** as the table gives it, to you alone, and no
     acknowledgement; and the **Log**
