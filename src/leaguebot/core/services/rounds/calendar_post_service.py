@@ -45,6 +45,7 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.core.models.fault_source import FaultSource
 from leaguebot.core.models.round import RoundStatus
+from leaguebot.core.models.season import ONGOING_STAGES, STAGES_OF_STATUS, SeasonStage, SeasonStatus
 from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.queue.change_types import (
     CheckContext,
@@ -67,7 +68,7 @@ from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import (
     drawn_notices_line, drawn_notices_section, refusal_line, reply_reason,
 )
-from leaguebot.core.utils.season_gate import stage_refusal
+from leaguebot.core.utils.season_gate import stage_label, stage_refusal
 
 if TYPE_CHECKING:
     from leaguebot.core.services.seasons.season_service import SeasonService
@@ -603,6 +604,31 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
     }
 
 
+#: The command `calendar_sync_change` carries out, as a league types it, without its slash.
+SYNC_COMMAND = "division calendar-sync"
+
+
+def sync_refusal(stage: SeasonStage | None) -> str | None:
+    """The refusal of `/division calendar-sync` where the live season stands at *stage*
+    (`None` where there is none), or `None` where the sync may run.
+
+    The one statement of the stages the sync runs in, which the command and the change's check
+    both answer by so that the two cannot disagree. A calendar is first posted when the season's
+    placements are confirmed, so a season still in its setup has none to post again and a sync
+    would stand in the calendar channel as though it had been approved: refused, saying why and
+    naming the stage. From confirmation on, every ongoing stage — a signup window or its
+    placements included — runs it, and it is refused again once every division is done. The
+    other refusals are the shared ones (`stage_refusal`), word for word.
+    """
+    if stage in STAGES_OF_STATUS[SeasonStatus.SETUP]:
+        return (
+            "❌ A division's calendar is first posted when the season's placements are "
+            f"confirmed, so `/{SYNC_COMMAND}` is not available until then. "
+            f"The season stands at **{stage_label(stage)}**."
+        )
+    return stage_refusal(stage, SYNC_COMMAND, stages=ONGOING_STAGES)
+
+
 def calendar_sync_change(seasons: "SeasonService", drawing: ImageDrawing) -> ChangeType:
     """`/division calendar-sync` carried out on the change queue, whole: it only posts.
 
@@ -620,8 +646,8 @@ def calendar_sync_change(seasons: "SeasonService", drawing: ImageDrawing) -> Cha
         payload = ctx.payload
         season = await seasons.get_setup_or_active_season()
         if season is None:
-            return Verdict.refuse(str(stage_refusal(None, "division calendar-sync")))
-        refusal = stage_refusal(season.stage, "division calendar-sync")
+            return Verdict.refuse(str(sync_refusal(None)))
+        refusal = sync_refusal(season.stage)
         if refusal is not None:
             return Verdict.refuse(refusal)
         name = payload["division_name"]

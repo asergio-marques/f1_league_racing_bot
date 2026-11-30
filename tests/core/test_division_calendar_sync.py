@@ -373,11 +373,6 @@ async def test_a_season_with_no_number_still_draws_and_is_logged(tmp_path, caplo
 # ---------------------------------------------------------------------------
 
 
-#: Why a setup-stage case is not yet refused: the command lets every live stage but Pending
-#: completion through.
-_UNTIL_CONFIRMED = "#754: the sync is not yet refused before placements are confirmed"
-
-
 def _before_confirmation(stage: SeasonStage, label: str):
     """The case of a season standing at *stage*, its placements not yet confirmed: refused,
     naming the stage as *label*."""
@@ -387,7 +382,6 @@ def _before_confirmation(stage: SeasonStage, label: str):
         "so `/division calendar-sync` is not available until then. The season stands at "
         f"**{label}**.",
         id=f"a_season_in_{stage.value.lower()}",
-        marks=pytest.mark.xfail(strict=True, reason=_UNTIL_CONFIRMED),
     )
 
 

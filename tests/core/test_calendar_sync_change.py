@@ -288,7 +288,6 @@ _NOT_YET = (
 )
 
 
-@pytest.mark.xfail(strict=True, reason="#754: there is no single rule of the sync's stages yet")
 @pytest.mark.parametrize(("stage", "refusal"), [
     pytest.param(None,
                  "❌ `/division calendar-sync` acts on the season this server is building or "
