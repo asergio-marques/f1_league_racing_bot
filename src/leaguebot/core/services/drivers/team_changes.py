@@ -645,11 +645,21 @@ def team_modify_change(
             MOVE_ROLES: role_move_step(roles, reason=MODIFY_REASON),
         },
         check=check,
-        key=lambda payload: f"{TEAM_MODIFY}|{json.dumps(payload, sort_keys=True)}",
+        key=lambda payload: _key_without_was_role(TEAM_MODIFY, payload),
         doing=lambda payload: f"Changing **{payload['was_full_name']}**",
         outcome=outcome,
         lane=lambda _payload: LEAGUE_LANE,
     )
+
+
+def _key_without_was_role(kind: str, payload: dict[str, Any]) -> str:
+    """The repeat key of *kind* asked with *payload*, leaving out the role the team held at the
+    ask (`was_role_id`, `was_role_name`): the line and the reply state the role the save replaced,
+    so those two only show, and a change is named by what it does, what it acts on and the values
+    it sets. Two asks alike but for the server renaming the old role between them are one repeat.
+    """
+    named = {k: v for k, v in payload.items() if k not in ("was_role_id", "was_role_name")}
+    return f"{kind}|{json.dumps(named, sort_keys=True)}"
 
 
 def team_reserve_role_change(
@@ -745,7 +755,7 @@ def team_reserve_role_change(
             MOVE_ROLES: role_move_step(roles, reason=RESERVE_REASON),
         },
         check=check,
-        key=lambda payload: f"{TEAM_RESERVE_ROLE}|{json.dumps(payload, sort_keys=True)}",
+        key=lambda payload: _key_without_was_role(TEAM_RESERVE_ROLE, payload),
         doing=lambda payload: (
             "Clearing the Reserve team's role" if payload["role_id"] is None
             else "Setting the Reserve team's role"

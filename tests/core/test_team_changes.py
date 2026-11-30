@@ -1801,19 +1801,25 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_reserve_role_and_th
     assert last_said(haas) == _added("Haas", "Haas F1 Team", HAAS_ROLE)
 
 
-async def test_a_team_reserve_role_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
+@pytest.mark.parametrize("renamed", [False, True], ids=["the-same", "the-old-role-renamed-between"])
+async def test_a_team_reserve_role_asked_again_while_it_waits_is_refused_as_a_repeat(
+    tmp_path, renamed
+):
     """The season is in Configuration, and the Reserve team is mapped to 815. Admin runs
     `/team reserve-role` with 816 and is acknowledged; before the queue runs it, they run it again,
-    the same. The second is refused at once, in the queue's words; only the one change is queued.
-    The queue runs it: the Reserve team is mapped to 816, with one `TEAM_ROLE_CONFIG` entry, and
-    the first is answered "✅ Reserve team role: Reserve (<@&815>) → Reserves (<@&816>).", the role
-    it replaced and the role it set."""
+    the same — or the same after the server renamed 815, a name the ask carries only to show. The
+    second is refused at once, in the queue's words; only the one change is queued. The queue runs
+    it: the Reserve team is mapped to 816, with one `TEAM_ROLE_CONFIG` entry, and the first is
+    answered "✅ Reserve team role: Reserve (<@&815>) → Reserves (<@&816>).", the role it replaced,
+    named as the server named it at the first ask, and the role it set."""
     from tests.support.change_queue import change_rows, run_queue
     from tests.support.settings_league import said
     from tests.support.setup_rounds import repeated
 
     league = await _reserve_team_league(tmp_path)
     first = await _ask_reserve_role(league)
+    if renamed:
+        league._role(RESERVE_ROLE).name = "Old Reserve"
     repeat = await _ask_reserve_role(league)
 
     assert said(repeat) == [repeated(_setting())]
