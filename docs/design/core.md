@@ -741,6 +741,7 @@ which each `_sign_up_to_*` docstring states where it matters.
 | `driver_turned_down` | A | signup | `driver_changes`, `season_lifecycle_service` |
 | `driver_account_changed`, `driver_account_changed_steps` | A, P | signup | `driver_changes` (`/driver reassign`) |
 | `divisions_raced_read` | A | results | `driver_service`, `test_roster_changes` (the roster's removal and clear) |
+| `signed_up_read` | A | signup | `test_roster_changes` (the roster's add, add-bulk, sign-up-bulk, removal and clear), and through them `test_roster_service`'s allocator and import check: which accounts hold any signup record |
 | `fake_signups_ready_read` | A | signup | `test_roster_sign_up_change` (the faults standing in the way of signing fake drivers up, gathered into the refusal) |
 | `fake_signups_approved` | A | signup | `test_roster_sign_up_change` (signup's record of each driver's signup, and its passage to Unassigned, in the save) |
 | `final_round_read` | A | results | `season_end_changes` |
@@ -857,6 +858,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 | A season starts on the UTC date of the queue's clock | `season_setup_change`'s docstring | `test_the_start_date_is_the_utc_date` |
 | Every store of league state in memory is cleared by pack and factory reset, or named as holding none | `core/services/upkeep/in_memory_state.py` | `tests/core/test_in_memory_state.py` |
 | `/bot init` judges its two channels again as it claims the server, though the ask judged them | `bot_init_change`'s docstring | `test_bot_init_is_refused_as_it_claims_where_a_channel_can_no_longer_be_used` |
+| The add's id is not plain highest-held plus one: it steps past an id that holds a signup, and takes the hook as a required parameter | `_next_synthetic_id_on`'s docstring | `test_each_driver_takes_the_next_synthetic_id_and_no_seat` |
 | The test-mode `/driver` group is kept off the global tree, by clearing the cog's list in place as it loads, so that the two groups never clash there | `DriverTestCog.cog_load` | `test_both_groups_load_and_the_global_tree_carries_the_member_group` |
 
 ---
@@ -1023,9 +1025,23 @@ shows wrong on its own is refused by the form before the ask. A roster command i
 of the season, only on test mode being on and a season standing: a fake driver is created unsigned,
 and the signup and `/driver assign` or `/driver assign-bulk` after it, or those alone with the
 signup module off, carry every rule of the stage (`sign-up-bulk`, which makes the signup, being the
-exception, below). Removal asks whether the driver has raced through core's reader of the divisions
-a driver raced in (`divisions_raced_read`) and the former-driver flag, and whether it holds a
-committed seat, never the results tables, so core reads no table another module owns.
+exception, below). Removal asks whether the driver has signed up through signup's reader of which
+accounts hold any signup record (`signed_up_read`), whether it has raced through core's reader of the
+divisions a driver raced in (`divisions_raced_read`) and the former-driver flag, and whether it holds
+a committed seat, never the signup or results tables, so core reads no table another module owns.
+A driver who has signed up is judged first and kept, whatever else holds of it, and a clear names
+those drivers in a sentence of their own before the others.
+
+**An id that holds a signup is never given to a new fake driver.** A deleted fake driver's signups
+stay under its id (a signup is kept by account, and the toggle, a season's end and a cancellation
+delete every fake driver without touching them), so a new fake driver given the same id would show
+the old one's nationality and answers. The allocator therefore steps from the highest id held to the
+next that no signup holds, asking `signed_up_read`, and the import refuses a row whose id holds one
+where no driver holds that id. The hook is a required parameter of the writer, the judgement and the
+import check, not a default, since a caller that left it out would hand a used id out without a
+sound. Deleting the signups instead was rejected: a signup is signup's record, which core may not
+delete (see "Each module deletes its own rows"), and the rule that a driver who has signed up stays
+until test mode ends needs the records to be there to be read.
 
 **`/test-mode roster sign-up-bulk` creates in core and signs up in signup.** The one roster command
 judged on the season's state: it is refused unless signups are open (core specification, "Fake
