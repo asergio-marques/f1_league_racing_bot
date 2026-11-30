@@ -664,8 +664,8 @@ async def produce_session_results(
             team_display=team_display, dsq_phase_map=dsq_phase_map,
         )
     else:
-        # Who set the fastest lap is named whether or not it scored, and a tie between equal
-        # laps is settled by the session's FL: line (#733).
+        # Who set the fastest lap is named whether or not it scored, and the session's FL: line
+        # names the holder where it names a driver still in the running (#733).
         fastest_lap_override = await load_fastest_lap_override(db_path, session_result.id)
         table = results_formatter.format_race_table(
             driver_rows, points_map, member_display=test_display or None,

@@ -253,8 +253,9 @@ def build_race_rows(
     first-placed entry; and the interval to that entry for anyone else. Where no time is
     recorded for the first-placed entry, every entry carries its own total race time.
 
-    *fastest_lap_override* is the driver the ``FL:`` line named, which settles a tie for the
-    fastest lap where nobody scored it.
+    *fastest_lap_override* is the driver the ``FL:`` line named, who is the holder where
+    nobody scored the bonus and the driver is still in the running (a disqualified driver or a
+    non-starter falls through to the next fastest; see ``track_fastest_lap_holder_id``).
     """
     sorted_rows = sorted(driver_rows, key=lambda r: r.finishing_position)
 

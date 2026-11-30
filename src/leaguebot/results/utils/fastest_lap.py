@@ -7,6 +7,8 @@ util, needs it too and may not import a service.
 is given. ``fastest_lap_holder_id`` is **scoring's** rule, which feeds the bonus: the stored
 ``FL:`` override if there is one, else the lowest lap over every row, a disqualified driver's
 included, so a disqualification forfeits the bonus rather than passing it on.
+``track_fastest_lap_holder_id`` is **the posted results'** rule: it passes over the rows of
+a disqualified driver and a non-starter, so the next fastest lap is named.
 """
 from __future__ import annotations
 

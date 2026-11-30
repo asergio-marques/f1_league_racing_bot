@@ -120,8 +120,9 @@ def resolve_drawing(
     which is what keeps this function free of Discord: a graphic carries no mention, and the
     name that stands in its place is settled before anything reaches here (XIV.16).
 
-    *fastest_lap_override* is the driver the session's ``FL:`` line names, which settles a tie
-    between equal laps in the fastest-lap block and colour.
+    *fastest_lap_override* is the driver the session's ``FL:`` line names, who is the holder in
+    the fastest-lap block and colour where still in the running (a disqualified driver or a
+    non-starter falls through to the next fastest; see ``track_fastest_lap_holder_id``).
 
     *team_keys* holds each team's shorthand, which its artwork is found by, apart from the
     full name drawn (#381). A team absent from it is found by the name drawn.
