@@ -7,8 +7,8 @@ discarded. The line mentions nobody but the member the payload's `mention` names
 repeatable: two requests for the same line are two lines.
 
 **A line too long for one message is posted in parts**, divided at its line breaks
-(`chunk_message`), in order. Where Discord refuses a part after others went out, the job stops
-keeping how many are posted (`RESULT_SENT`, on `StepFailedOnDiscord.result`), and the next try posts
+(`chunk_message`), in order. Where a part after the first fails, whether Discord refuses it or the
+connection drops, the job stops keeping how many are posted (`RESULT_SENT`, on `StepFailedOnDiscord.result`), and the next try posts
 the rest alone, never a part twice. A refusal of the first part stops as a single message's does.
 Pinned by `test_a_long_tell_is_posted_in_parts`.
 
@@ -61,7 +61,7 @@ async def _tell(ctx: StepContext) -> StepResult:
     for number, part in enumerate(parts[posted:], start=posted):
         try:
             await send_notice(channel, part, mentions=allowed)
-        except discord.HTTPException as exc:
+        except Exception as exc:  # noqa: BLE001 — a later part's fault of any kind keeps the count
             if number == 0:
                 raise
             raise StepFailedOnDiscord(str(exc), result={RESULT_SENT: number}) from exc
