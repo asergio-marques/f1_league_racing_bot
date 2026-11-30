@@ -521,6 +521,31 @@ async def test_compute_team_standings_includes_qualifying_points(db_path):
     assert tid_to_pts[666] == 20, f"Team B expected 20 pts (18+2), got {tid_to_pts[666]}"
 
 
+@pytest.mark.asyncio
+async def test_the_rounds_up_to_one_are_counted_by_number_not_by_the_order_they_were_added(
+    db_path,
+):
+    """Round 2 added first and Round 1 after it, so Round 1 carries the later id. The
+    standings after Round 2 count both rounds' points, drivers' and teams' alike."""
+    async with get_connection(db_path) as db:
+        div_id, _ = await _bootstrap(db, server_id=14)
+        round_two = await _round(db, div_id, 2)
+        round_one = await _round(db, div_id, 1)
+        assert round_one > round_two
+        await _result(db, await _session(db, round_one, div_id), 111, pos=1, pts=25, team=555)
+        await _result(db, await _session(db, round_two, div_id), 111, pos=1, pts=18, team=555)
+        await db.commit()
+
+    drivers = await compute_driver_standings(db_path, div_id, round_two)
+    teams = await compute_team_standings(db_path, div_id, round_two)
+    assert {s.driver_user_id: s.total_points for s in drivers}[111] == 43
+    assert {s.team_instance_id: s.total_points for s in teams}[555] == 43
+    after_round_one = await compute_driver_standings(db_path, div_id, round_one)
+    assert {s.driver_user_id: s.total_points for s in after_round_one}[111] == 25, (
+        "Round 2 is after Round 1 whatever its id"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Reserve DNF / participation tiebreaker tests
 # ---------------------------------------------------------------------------

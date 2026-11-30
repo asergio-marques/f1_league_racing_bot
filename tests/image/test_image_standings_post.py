@@ -645,11 +645,29 @@ async def test_the_run_round_fills_its_cells_and_the_unrun_one_empties_them(
         assert entry.cells[2].cars == {}, "a round after the one drawn carries no car"
 
 
-async def test_a_round_drawn_after_two_run_rounds_fills_both_columns(tmp_path):
+@pytest.mark.parametrize("added_against_the_calendar", [False, True], ids=["in-order", "against"])
+async def test_a_round_drawn_after_two_run_rounds_fills_both_columns(
+    tmp_path, added_against_the_calendar
+):
+    """Both rounds run, the picture drawn after Round 2 fills both columns. A round counts by
+    its number, not by the order it was added in: where Round 1 was added after Round 2, so
+    carries the later id, its column is filled all the same."""
+    from leaguebot.framework.db.database import get_connection
+
     db_path, division_id, round_ids = await _seed_league(tmp_path)
     await _run_round_two(db_path, division_id, round_ids)
+    drawn_after = round_ids[1]
+    if added_against_the_calendar:
+        # The round added first becomes Round 2 and the one added second Round 1.
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "UPDATE rounds SET round_number = 3 - round_number WHERE division_id = ?",
+                (division_id,),
+            )
+            await db.commit()
+        drawn_after = round_ids[0]
 
-    drivers, constructors = await _both_drawn(db_path, division_id, round_ids[1], 2)
+    drivers, constructors = await _both_drawn(db_path, division_id, drawn_after, 2)
 
     for ordinal in (1, 2):
         assert drivers.entries[0].cells[ordinal].sessions["feature_race_result"].text != ""
