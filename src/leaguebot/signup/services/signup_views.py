@@ -722,10 +722,13 @@ async def _answer(
     already picked, and a wizard gone are refused then, the line naming the button and the
     driver's signup wizard. *queue* is the change queue the view was handed when it was built;
     *button* is the kind `wizard_answers.judge_button` knows, *value* what the button names and
-    *drivers* names a fake driver whose wizard it is."""
+    *drivers* names a fake driver whose wizard it is. The payload carries the id of the question
+    the button sits on (``answered_message_id``), for the answer's job to take its answer buttons
+    off, leaving Cancel Signup."""
     if queue is None:
         raise RuntimeError("a signup view was built with no change queue to ask")
     named = f"the “{label}” button of {await _wizard_owner(interaction, owner_id, drivers)} signup wizard"
+    question = getattr(interaction.message, "id", None)
     await queue.ask(
         "signup.answer",
         {
@@ -733,6 +736,7 @@ async def _answer(
             "channel_id": channel_id_of(interaction),
             "button": button,
             "value": value,
+            "answered_message_id": question if isinstance(question, int) else None,
         },
         interaction=interaction,
         what=named,

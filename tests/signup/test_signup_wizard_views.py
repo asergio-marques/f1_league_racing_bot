@@ -549,7 +549,6 @@ def _button_ids(message: Any) -> list[str]:
     pytest.param("COLLECTING_NOTES", "NoNotesButtonView", "no_notes_button",
                  lambda draft, state: state != "COLLECTING_NOTES", id="No Notes"),
 ])
-@pytest.mark.xfail(strict=True, reason="#747: an answered question keeps its answer buttons")
 async def test_an_accepted_button_answer_leaves_its_question_only_cancel_signup(
     tmp_path, state, view_name, button, saved,
 ):

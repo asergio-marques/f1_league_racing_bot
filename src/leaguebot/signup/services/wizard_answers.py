@@ -16,6 +16,12 @@ takes the ⏳ off. An answer to a question the wizard has moved past is refused 
 comes, naming the step it was typed at. A button is judged by the change's check, so a refusal is
 the queue's: the press's acknowledgement is updated and one line records it.
 
+**An answered question keeps only Cancel Signup.** A button answer the wizard took sends the id of
+the question its button sat on, and `take_answer_buttons`, right after the save, edits that
+question (addressed by its id, so the channel is not read) to carry Cancel Signup alone, so that a
+press of an answer button on a question the wizard has moved past is not offered. The edit is
+decoration: where Discord refuses it, the answer stands.
+
 **The last answer hands over.** It saves the complete draft on the lane and asks, as a follow-on
 of its own save, `signup.submit` of the league: the signup is saved, the driver moved to Pending
 Admin Approval and the wizard parked in one save, the driver's name read first by a job of its
@@ -79,7 +85,7 @@ from leaguebot.framework.utils.member_names import member_named
 from leaguebot.signup.services.driver_naming import mention_or_name, name_of_driver
 from leaguebot.signup.models.signup_module import SignupRecord, SignupWizardRecord, WizardState
 from leaguebot.signup.services.closing_steps import CHANNEL_GONE, END, INACTIVITY_TIMER
-from leaguebot.signup.services.signup_posting import post
+from leaguebot.signup.services.signup_posting import post, replace_view
 from leaguebot.signup.services.wizard_service import (
     _CORRECTION_LABELS,
     _CORRECTION_PARAMETER_STATES,
@@ -104,6 +110,7 @@ PANEL = "signup.panel"
 JUDGE = "judge"
 REFUSE = "refuse"
 SAVE_ANSWER = "save_answer"
+TAKE_ANSWER_BUTTONS = "take_answer_buttons"
 ARM_INACTIVITY = "arm_inactivity"
 SHOW_NEXT = "show_next"
 NAME_DRIVER = "name_driver"
@@ -564,7 +571,8 @@ def answer_change(
     The payload is ``user_id`` (the driver's account, as text), ``channel_id`` and, of a typed
     answer, ``state`` (the question it answers), ``message_id``, ``content``, ``attachments`` (the
     urls), ``typed_at`` and ``owner`` (whose wizard, for the line), or, of a button's, ``button``
-    and ``value`` (`judge_button`). *signup* is the module service, *queue_of* the change queue
+    and ``value`` (`judge_button`), with ``answered_message_id``, the question the button sat on
+where its message is known. *signup* is the module service, *queue_of* the change queue
     the questions' buttons are handed, *now* the queue's clock and *arm_once* the scheduler
     service's one-off timer, handed so that no job looks the scheduler up on the bot.
 
@@ -634,6 +642,11 @@ def answer_change(
             "line": line, "mark": mark,
         }
         planned = [PlannedStep(SAVE_ANSWER, saving)]
+        answered = payload.get("answered_message_id")
+        if button is not None and isinstance(answered, int):
+            planned.append(PlannedStep(TAKE_ANSWER_BUTTONS, {
+                "user_id": user_id, "channel_id": channel_id, "message_id": answered,
+            }))
         if kind != "done":
             planned.append(PlannedStep(ARM_INACTIVITY, {"user_id": user_id}))
             planned.append(PlannedStep(SHOW_NEXT, {
@@ -679,6 +692,19 @@ def answer_change(
                 "submitting a signup",
             ),),
         )
+
+    async def take_answer_buttons(ctx: StepContext) -> StepResult:
+        from leaguebot.signup.services.signup_views import WithdrawButtonView
+
+        pl = ctx.step_payload
+        channel = await _text_channel(ctx, int(pl["channel_id"]))
+        if channel is None:
+            return StepResult(result={"no_channel": True})
+        only_cancel = WithdrawButtonView(
+            str(pl["user_id"]), queue_of(), signup=signup(), config=config, drivers=drivers(),
+        )
+        taken = await replace_view(channel, int(pl["message_id"]), only_cancel)
+        return StepResult(result={"buttons": taken})
 
     async def arm_inactivity(ctx: StepContext) -> StepResult:
         arm_once(INACTIVITY_TIMER, str(ctx.step_payload["user_id"]), now() + INACTIVITY)
@@ -736,6 +762,9 @@ def answer_change(
     async def describe_save(_ctx: StepContext) -> str:
         return "keeping a signup answer"
 
+    async def describe_take(ctx: StepContext) -> str:
+        return f"taking the answer buttons off a question in <#{ctx.step_payload['channel_id']}>"
+
     async def describe_arm(_ctx: StepContext) -> str:
         return "arming the signup's 24 hours again"
 
@@ -760,6 +789,10 @@ def answer_change(
         JUDGE: Step(JUDGE, StepKind.ACT, judge, describe=describe_judge),
         REFUSE: Step(REFUSE, StepKind.ACT, refuse, describe=describe_refuse),
         SAVE_ANSWER: Step(SAVE_ANSWER, StepKind.SAVE, save_answer, describe=describe_save),
+        TAKE_ANSWER_BUTTONS: Step(
+            TAKE_ANSWER_BUTTONS, StepKind.ACT, take_answer_buttons, still_due=_saved_due,
+            describe=describe_take,
+        ),
         ARM_INACTIVITY: Step(
             ARM_INACTIVITY, StepKind.ACT, arm_inactivity, still_due=_saved_due,
             describe=describe_arm, undiscardable=would_never_time_out,

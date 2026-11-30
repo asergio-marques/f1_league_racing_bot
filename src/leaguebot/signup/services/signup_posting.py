@@ -9,17 +9,19 @@ keeps standing in the signup channel, through the standing-post handler (`post_s
 What is signup's is the wrap: where Discord refuses a post, the job fails with the reason the
 caller gives.
 
-The one edit signup makes to messages it did not just post is `take_buttons_down`, which reads a
-driver's signup channel back and takes the buttons off the bot's own messages in it. That read is
-the exception the architecture states for a channel holding one driver's dialogue; the edit,
-through the bot-owned channel handler's `edit_in_owned_channel`, is decoration, so a refusal
-of it is counted and handed back for the caller to note, never raised.
+The edits signup makes to messages it did not just post are decoration, so a refusal of one is
+handed back for the caller to note, never raised: `replace_view` swaps the buttons of one message
+the caller knows by id, and `take_buttons_down` reads a driver's signup channel back and takes the
+buttons off the bot's own messages in it. That read is the exception the architecture states for a
+channel holding one driver's dialogue. Each edit goes through the bot-owned channel handler's
+`edit_in_owned_channel`.
 """
 
 from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable
+from typing import Literal
 
 import discord
 
@@ -32,7 +34,10 @@ from leaguebot.framework.services.posting.owned_channel_handler import (
 from leaguebot.framework.services.posting.standing_post_handler import post_standing
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 
-__all__ = ["ButtonsTaken", "delete_channel", "post", "post_standing_message", "take_buttons_down"]
+__all__ = [
+    "ButtonsTaken", "delete_channel", "post", "post_standing_message", "replace_view",
+    "take_buttons_down",
+]
 
 
 @posts_in_a_job
@@ -72,6 +77,28 @@ async def delete_channel(channel: discord.abc.GuildChannel, *, reason: str) -> N
     what either means for it.
     """
     await delete_owned_channel(channel, reason=reason)
+
+
+@posts_in_a_job
+async def replace_view(
+    channel: discord.TextChannel, message_id: int, view: discord.ui.View | None,
+) -> Literal["done", "gone", "refused"]:
+    """Give the message *message_id* of the driver's signup *channel* the buttons of *view*, or
+    none where *view* is None, notifying no one, and say what became of it: ``"done"``,
+    ``"gone"`` where the message no longer stands, or ``"refused"`` where Discord will not let
+    it. The message is addressed by its id and not read, so no history is needed. Only
+    `discord.HTTPException` is caught, by name: any other fault raises and stops the job's lane.
+    """
+    try:
+        await edit_in_owned_channel(
+            channel.get_partial_message(message_id), mentions=discord.AllowedMentions.none(),
+            view=view,
+        )
+    except discord.NotFound:
+        return "gone"
+    except discord.HTTPException:
+        return "refused"
+    return "done"
 
 
 @dataclasses.dataclass(frozen=True)
