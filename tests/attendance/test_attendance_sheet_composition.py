@@ -4,7 +4,7 @@ Every driver currently seated full-time in the division, and every driver who ha
 it during the season — full-time, or as a Reserve placed into a seat for a round — whether or not
 they still hold it. Before #220 the sheet read the drivers still seated, so the sheet posted
 after an autosack or an autoreserve left out the very drivers it had just sanctioned, and the
-"reached point limit" annotation could never appear.
+sanction's mark ("Moved to Reserve" or "Sacked") could never appear.
 """
 from __future__ import annotations
 
