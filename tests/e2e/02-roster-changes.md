@@ -697,8 +697,22 @@ cancelled, so this is Season #2.
 
 48. **Do:** `/team list`
 
-    **Expect:** as step 38: headed `**Server team list:**`, the eleven teams and `Reserve`, whatever
-    the season. No log line.
+    **Expect:**
+    - **Reply:**
+      ```
+      ⚠️ Season 2 divisions differ from the server list.
+
+      **Server list:**
+        Alpha Racing — `ALP` → <@&<Alpha Racing role id>>
+        …one line per team, as in step 38, Reserve last…
+        Reserve — `Reserve` → <@&<Reserve role id>>
+
+      **Season 2 effective teams:**
+        *(empty)*
+      ```
+      Season #2 has no division yet, so it holds no team, and the list reads as differing from
+      the server's (`TeamCog.team_list`). Step 76 shows it agreeing once the divisions exist.
+    - **Log:** nothing.
 
 49. **Do:** `/test-mode toggle`
 
@@ -1123,7 +1137,8 @@ at Not Signed Up. Test mode's nationality switch is **on**, as `00-base.md` left
 
 76. **Do:** `/team list`
 
-    **Expect:** as step 38: headed `**Server team list:**`, the same lines. No log line.
+    **Expect:** headed `**Server team list (Season 2 will use this list):**`, then the lines of
+    step 38. No log line.
 
 ### Seating with `/driver assign`
 
