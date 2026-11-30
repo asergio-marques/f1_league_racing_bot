@@ -111,9 +111,6 @@ async def test_drawing_a_completed_season_again_changes_nothing_stored(tmp_path)
     assert ("R", PAST, 1) in before
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#733: the stored fastest-lap override is never read for posting"
-)
 async def test_the_fastest_lap_override_is_read_under_the_current_account(tmp_path):
     """An `FL:` line naming the driver's old account names the one they use now."""
     from leaguebot.results.services.publishing.results_post_service import (

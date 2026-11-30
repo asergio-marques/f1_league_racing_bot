@@ -1546,6 +1546,27 @@ async def load_driver_rows(
     ]
 
 
+async def load_fastest_lap_override(db_path: str, session_result_id: int) -> int | None:
+    """The driver the session's ``FL:`` line named, under the account they use **now**.
+
+    Read for drawing and posting only, as :func:`load_driver_rows` reads rows: the stored
+    override may name an account the driver has since moved off, and the rows it is compared
+    with already name the current one. Nothing stored is altered. None where the session
+    carries no ``FL:`` line.
+    """
+    async with get_connection(db_path) as db:
+        cursor = await db.execute(
+            "SELECT division_id, fl_driver_override FROM session_results WHERE id = ?",
+            (session_result_id,),
+        )
+        header = await cursor.fetchone()
+        if header is None or header["fl_driver_override"] is None:
+            return None
+        current_of = await current_account_map_for_division(db, header["division_id"])
+    named = int(header["fl_driver_override"])
+    return current_of.get(named, named)
+
+
 # ---------------------------------------------------------------------------
 # What a repost needs of a channel
 # ---------------------------------------------------------------------------
