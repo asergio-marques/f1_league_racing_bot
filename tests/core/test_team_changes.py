@@ -1411,36 +1411,68 @@ async def test_a_role_refused_after_a_team_modify_is_reported_and_the_queue_goes
     )
 
 
+#: The names `TEAM_NAMES` records McLaren carrying once renamed "McLaren Racing".
+_NAMED_RACING = {"shorthand": "McLaren", "full_name": "McLaren Racing"}
+
+
 @pytest.mark.parametrize(
-    "first, second, line, reply",
+    "first, second, audits, line, reply",
     [
         pytest.param(
             {"role_id": ALPINE_ROLE}, {"role_id": HAAS_ROLE},
+            [
+                ("TEAM_ROLE_CONFIG", {"team": "McLaren", "role_id": 812},
+                 {"team": "McLaren", "role_id": ALPINE_ROLE}),
+                ("TEAM_ROLE_CONFIG", {"team": "McLaren", "role_id": ALPINE_ROLE},
+                 {"team": "McLaren", "role_id": HAAS_ROLE}),
+            ],
             _modify_line("McLaren F1 Team", "McLaren", _ALPINE_TO_HAAS),
             _modified("McLaren F1 Team", f"Role: {_ALPINE_TO_HAAS}"),
             id="the-role-changed-twice",
         ),
         pytest.param(
             {"full_name": "McLaren Racing"}, {"full_name": "McLaren Team"},
+            [
+                ("TEAM_NAMES", _NAMED_FROM, _NAMED_RACING),
+                ("TEAM_NAMES", _NAMED_RACING,
+                 {"shorthand": "McLaren", "full_name": "McLaren Team"}),
+            ],
             _modify_line(_was_to("McLaren Racing", "McLaren Team"), "McLaren"),
             _modified("McLaren Team", 'Full name: "McLaren Racing" → "McLaren Team"'),
             id="the-full-name-changed-twice",
         ),
+        pytest.param(
+            {"full_name": "McLaren Racing"}, {"role_id": ALPINE_ROLE},
+            [
+                ("TEAM_NAMES", _NAMED_FROM, _NAMED_RACING),
+                ("TEAM_ROLE_CONFIG", {"team": "McLaren", "role_id": 812},
+                 {"team": "McLaren", "role_id": ALPINE_ROLE}),
+            ],
+            _modify_line("McLaren Racing", "McLaren", _MCLAREN_TO_ALPINE),
+            _modified("McLaren Racing", f"Role: {_MCLAREN_TO_ALPINE}"),
+            id="the-role-changed-after-a-rename",
+        ),
     ],
 )
 async def test_a_team_modify_names_what_its_save_replaced_not_what_was_asked(
-    tmp_path, first, second, line, reply,
+    tmp_path, first, second, audits, line, reply,
 ):
     """The core specification's record of what changed: the line and the reply of a change state
     what its save replaced, as its audit entry does, and not what the team was when the change was
     asked. Season 3 is in Configuration. Admin submits the "Modify a team" form of McLaren with
     Alpine's role, 813, and then, before the queue runs, the form again with Haas's role, 814; or
-    with the full name "McLaren Racing", and then again with "McLaren Team", each form having
-    opened on McLaren as it stood, mapped to 812 and named "McLaren F1 Team". The queue runs both
-    in turn. The second's success line and reply state what the first had made it: the role as
-    "<@&813> → Haas (<@&814>)", 813 named by its mention alone, the second form having been asked
-    with 812 standing; or the full name as "team: McLaren Racing → McLaren Team" on the line and
-    'Full name: "McLaren Racing" → "McLaren Team"' in the reply."""
+    with the full name "McLaren Racing", and then again with "McLaren Team"; or with the full name
+    "McLaren Racing", and then again with Alpine's role alone, its names left as the form offered
+    them; each form having opened on McLaren as it stood, mapped to 812 and named "McLaren F1
+    Team". The queue runs both in turn, and the audit entries record each change in turn. The
+    second's success line and reply state what the first had made it: the role as "<@&813> → Haas
+    (<@&814>)", 813 named by its mention alone, the second form having been asked with 812
+    standing; or the full name as "team: McLaren Racing → McLaren Team" on the line and 'Full
+    name: "McLaren Racing" → "McLaren Team"' in the reply; or, the second changing the role
+    alone, its line names the team as it stands, "team: McLaren Racing" and "shorthand: McLaren"
+    with no arrow, and the role as "McLaren (<@&812>) → Alpine (<@&813>)", and its reply reads
+    '✅ Team "McLaren Racing" updated.' with the role's line alone, no full name or shorthand
+    line; the second writing no `TEAM_NAMES` entry, its names unchanged."""
     from tests.support.change_queue import run_queue
     from tests.support.settings_league import last_said, log_lines
 
@@ -1449,6 +1481,10 @@ async def test_a_team_modify_names_what_its_save_replaced_not_what_was_asked(
     asked = await _ask_modify(league, **second)
     await run_queue(league.bot)
 
+    assert [
+        (each["change_type"], each["old_value"], each["new_value"])
+        for each in await _team_audits(league)
+    ] == audits
     lines = _team_lines(await log_lines(league), "/team modify")
     assert len(lines) == 2 and lines[1] == line
     assert last_said(asked) == reply
