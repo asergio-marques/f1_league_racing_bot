@@ -579,12 +579,16 @@ EARLIER_PANEL, CANCEL_ONLY_QUESTION = 7102, 7103
 REVIEW_BUTTONS = {"admin_approve", "admin_request_changes", "admin_reject"}
 
 
-async def _corrected(tmp_path: Any) -> tuple[SeasonLeague, dict[int, Any]]:
+async def _corrected(
+    tmp_path: Any, *, panel_fails: BaseException | None = None,
+    read_fails: BaseException | None = None,
+) -> tuple[SeasonLeague, dict[int, Any]]:
     """A league manager asked Kimi to correct his platform ID: he is Pending Driver Correction,
     his signup already saved with "kimi7", his wizard asking the platform ID again. His signup
-    channel holds, from earlier, the review panel with its three buttons and a question carrying
-    only Cancel Signup, and is read back as it stands. Gives the league and those two messages by
-    id."""
+    channel holds, from earlier, the review panel with its three buttons (an edit of it raising
+    *panel_fails* where given) and a question carrying only Cancel Signup, and is read back as it
+    stands (the read raising *read_fails* where given). Gives the league and those two messages
+    by id."""
     from tests.signup.test_closing_steps import _posted_earlier, _read_back
     from tests.support.season_league import BOT_USER_ID
     from leaguebot.signup.services.signup_views import AdminReviewView, WithdrawButtonView
@@ -600,12 +604,13 @@ async def _corrected(tmp_path: Any) -> tuple[SeasonLeague, dict[int, Any]]:
         SEASON_ID, str(SIGNING_UP),
     )
     chan = league.channel(KIMI_CHANNEL)
-    _read_back(chan)
+    _read_back(chan, fails=read_fails)
     services = {"signup": MagicMock(), "drivers": MagicMock(), "config": MagicMock()}
     earlier = {
         EARLIER_PANEL: _posted_earlier(
             chan, EARLIER_PANEL, author=BOT_USER_ID, content="**📋 Signup Review**",
             view=AdminReviewView(str(SIGNING_UP), router=MagicMock(), **services),
+            edit_fails=panel_fails,
         ),
         CANCEL_ONLY_QUESTION: _posted_earlier(
             chan, CANCEL_ONLY_QUESTION, author=BOT_USER_ID, content="Step 1 — Nationality",
@@ -647,6 +652,42 @@ async def test_a_corrected_answer_commits_the_correction_and_posts_a_fresh_panel
     nobody = edit.kwargs.get("allowed_mentions")
     assert nobody is not None and not (nobody.everyone or nobody.roles or nobody.users)
     earlier[CANCEL_ONLY_QUESTION].edit.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("panel_fails", "read_fails", "warned", "gone"), [
+    pytest.param(None, http_error(discord.Forbidden, status=403, text="Missing Access"), 1, 0,
+                 id="the channel not read"),
+    pytest.param(http_error(discord.NotFound, status=404, text="Unknown Message"), None, 0, 1,
+                 id="the earlier panel already gone"),
+])
+@pytest.mark.xfail(strict=True, reason="#747: a fresh review panel neither takes the earlier "
+                                       "panel's buttons down nor notes a refusal")
+async def test_an_earlier_panel_discord_will_not_strip_is_noted_and_the_fresh_panel_stands(
+    tmp_path, panel_fails, read_fails, warned, gone,
+):
+    """As the corrected answer above, Kimi types "kimi_new" to correct his platform ID and the
+    queue runs; but Discord refuses to read his signup channel back (403), or finds the earlier
+    review panel already gone when its buttons are taken off (404). The correction stands all the
+    same: his signup holds "kimi_new", he is Pending Admin Approval, the fresh review panel is
+    posted in his channel and the turns in his channel are not stopped. Where the channel is not
+    read, the log channel has one ⚠️ line under Signup naming his signup channel; where the earlier
+    panel is already gone, one line under Signup naming it and saying so, and no ⚠️ line."""
+    league, _earlier = await _corrected(tmp_path, panel_fails=panel_fails, read_fails=read_fails)
+
+    await _type(league, "kimi_new")
+    await run_queue(league.bot)
+
+    [record] = await league.rows(
+        "SELECT platform_id FROM signup_records WHERE discord_user_id = ?", str(SIGNING_UP)
+    )
+    assert record["platform_id"] == "kimi_new"
+    assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
+    assert len(_panels(league)) == 1
+    assert await stopped_job(league.db_path, KIMI_LANE) is None
+    about = [line for line in league.log().splitlines()
+             if f"<#{KIMI_CHANNEL}>" in line and " | Signup | " in line]
+    assert (len([line for line in about if "⚠️" in line]),
+            len([line for line in about if "already gone" in line])) == (warned, gone), league.log()
 
 
 
