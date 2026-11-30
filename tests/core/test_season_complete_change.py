@@ -1577,15 +1577,20 @@ async def test_test_mode_is_switched_off_in_the_save_before_the_season_is_archiv
     assert not backup_saved(league)
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#729: the roster's listing shows a kept fake driver's seat in a finished season",
+)
 async def test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again(
     tmp_path,
 ):
     """Test mode is on, the signup window open and its fake driver Tester seated at McLaren,
     signed up for the season; the season completes, which closes the window and switches test
     mode off. A new season is set up, test mode turned on again and the window opened: the
-    roster's listing shows Tester, Not Signed Up, and the test-mode `/signup start` naming Tester
-    by ID, run through the queue, starts Tester's signup: `signup.start` ran to its end and Tester
-    is at Pending Signup Completion."""
+    roster's listing shows Tester, Not Signed Up and holding no seat, the McLaren seat of the
+    finished season staying that season's record alone, and the test-mode `/signup start` naming
+    Tester by ID, run through the queue, starts Tester's signup: `signup.start` ran to its end and
+    Tester is at Pending Signup Completion."""
     from tests.signup.test_signup_test_cog import _run_test_command
     from tests.signup.test_wizard_changes import NEW_CHANNEL, START_KIND, _held
 
@@ -1616,7 +1621,9 @@ async def test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_wi
     )
 
     listed = await list_test_drivers(None, league.db_path, league.bot.driver_names_read)
-    assert [(d.discord_user_id, d.state) for d in listed] == [(TEST_DRIVER, "NOT_SIGNED_UP")]
+    assert [(d.discord_user_id, d.state, d.seats) for d in listed] == [
+        (TEST_DRIVER, "NOT_SIGNED_UP", ())
+    ]
 
     await _run_test_command(league, "signup start", str(TEST_DRIVER))
     await run_queue(league.bot)
