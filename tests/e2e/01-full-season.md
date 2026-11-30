@@ -2983,7 +2983,7 @@ backup is gone.
        `bot.db` and `scheduler.db` remain.
 
      In one save the completion wrote a history entry for every driver in every division they took
-     part in, switched test mode off — which deleted every fake driver — and marked the season
+     part in, switched test mode off — which keeps every fake driver — and marked the season
      completed, last.
 
 156. **Check the history on the host.** From the bot host folder, with the bot running or not,
@@ -2996,12 +2996,12 @@ backup is gone.
      ```
 
      **Expect:**
-     - `0`: every fake driver is deleted.
-     - `45|0`: a history entry for each of the 45 fake drivers, reserves included, kept by its
-       synthetic ID with its profile link cleared, so a fake driver created again under the same
-       ID holds it again. Pim Prasert, moved to Reserve, and Kai Kimura, sacked, keep theirs: an
-       entry is written for every division a driver was ever placed in, whatever became of the
-       placement (`write_driver_history_entries_on`).
+     - `45`: every fake driver is kept, each at Not Signed Up, and hidden while test mode is off.
+     - `45|45`: a history entry for each of the 45 fake drivers, reserves included, still linked to
+       its profile, so a fake driver signing up again in a later test season holds it. Pim Prasert,
+       moved to Reserve, and Kai Kimura, sacked, keep theirs: an entry is written for every
+       division a driver was ever placed in, whatever became of the placement
+       (`write_driver_history_entries_on`).
      - `0`: test mode is off.
 
      No command shows a driver's history on Discord; this is where to read it.
@@ -3039,5 +3039,5 @@ backup is gone.
      - **Reply:** `❌ No season is being raced, so there is none to complete.`
      - **Log:** ``⛔ `/season complete` refused for <you> — No season is being raced, so there is none to complete.``
 
-The season is complete, test mode is off, and the server holds no fake driver and no saved
-backup.
+The season is complete, test mode is off, and the server still holds its 45 fake drivers, hidden, and
+no saved backup.
