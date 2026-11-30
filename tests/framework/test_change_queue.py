@@ -648,6 +648,14 @@ TOLD = "✅ The dummy thing is done, and its channel taken down."
 TAKEN_DOWN_PENDING = "#705: the queue does not yet leave alone a reply whose channel was taken down"
 
 
+def _lost_reply_errors(caplog) -> list[logging.LogRecord]:
+    """The host's error records about a reply gone with its channel: an edit of it the queue
+    could not make, or a follow-up to it the router could not send."""
+    lost = ("could not update the reply", "could not tell the member the log channel failed")
+    return [r for r in caplog.records
+            if r.levelno >= logging.ERROR and any(words in r.getMessage() for words in lost)]
+
+
 def _taking_down(change_type: Any, *, raises: bool = False) -> Any:
     """*change_type* with a hook (`ChangeType.reply_taken_down`) saying that the channel
     `TAKEN_DOWN` was taken down once its job "take_down" is done, the interaction channel to be told
@@ -726,9 +734,9 @@ async def test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_a
     """A member presses in channel 707 for a change whose first job takes that channel down and
     whose second job then fails: the queue stops at the second job, its stop notice in the log
     channel, but the reply, gone with its channel, is never edited, no follow-up is sent to the
-    press, and no error is logged. A league manager presses Retry with the fault cleared: the
-    change is done, the interaction channel is told the hook's line, and the reply is still never
-    edited."""
+    press, and no error is logged for the lost reply (the failing job's own error is). A league
+    manager presses Retry with the fault cleared: the change is done, the interaction channel is
+    told the hook's line, and the reply is still never edited."""
     from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
 
     holder: dict[str, Any] = {"fail": RuntimeError("boom")}
@@ -749,7 +757,7 @@ async def test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_a
         assert any("The queue is stopped at job #" in line for line in await _lines(env))
         assert interaction.edit_original_response.await_count == 0
         assert interaction.followup.send.await_count == 0
-        assert _host_errors(caplog) == []
+        assert _lost_reply_errors(caplog) == []
         assert env.bot.interaction_channel.sent == []
 
         holder["fail"] = None
@@ -759,7 +767,7 @@ async def test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_a
     assert set(await _states(env)) == {"DONE"}
     assert env.bot.interaction_channel.sent == [TOLD]
     assert interaction.edit_original_response.await_count == 0
-    assert _host_errors(caplog) == []
+    assert _lost_reply_errors(caplog) == []
 
 
 # ---------------------------------------------------------------------------
