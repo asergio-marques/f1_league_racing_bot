@@ -1143,9 +1143,9 @@ async def test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_
     """Results spec, points amendment: every division's attendance sheet and sanctions go before
     any division's reposts, so that a sack reaching another division lands before its tables are
     drawn. Attendance on, Pro and Am, Max owed an autoreserve. The save recalculates each
-    division's attendance at its round 2; each division's sheet, the job working out its
-    sanctions and Max's sanction come before the first results or standings repost of either
-    division, at round 2."""
+    division's attendance at its round 2; every sheet, Pro's redrawn after Max's sanction
+    included, the job working out each division's sanctions and Max's sanction come before the
+    first results or standings repost of either division, at round 2."""
     league = await points_league(tmp_path, attendance=True)
     league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
 
@@ -1171,8 +1171,8 @@ async def test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_
                       if job["name"] == job_name and job["payload"]["division_id"] == division_id)
             assert at < first_post, names
             assert jobs[at]["payload"]["round_id"] == round_id(division_id, LATEST)
-    assert max(i for i, name in enumerate(names)
-               if name in ("apply_sanction", "refresh_lineup")) < first_post, names
+    attendance_work = ("attendance_sheet", "apply_sanction", "refresh_lineup")
+    assert max(i for i, name in enumerate(names) if name in attendance_work) < first_post, names
     assert updated_reply(press) == SUCCESS
 
 
