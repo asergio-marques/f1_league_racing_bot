@@ -47,6 +47,31 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+#: The `custom_id` of the Cancel Signup button the first question carries.
+WITHDRAW_ID = "withdraw_button"
+#: What the `custom_id` of every other button of a question begins with: the platform's `plat_`,
+#: the driver type's `dtype_`, the teams' `pteam_`, the teammate's `tmmate_` and the notes'
+#: `no_notes_`, each question's Cancel Signup among them. The ids are what a restart re-registers
+#: the views by and are never changed.
+QUESTION_PREFIXES = ("plat_", "dtype_", "pteam_", "tmmate_", "no_notes_")
+#: The `custom_id` of the review panel's three buttons.
+APPROVE_ID, REQUEST_CHANGES_ID, REJECT_ID = "admin_approve", "admin_request_changes", "admin_reject"
+REVIEW_IDS = frozenset({APPROVE_ID, REQUEST_CHANGES_ID, REJECT_ID})
+#: What the `custom_id` of each field a correction offers begins with, the field's key following.
+CORRECTION_PREFIX = "correct_"
+
+
+def is_signup_channel_button(custom_id: str | None) -> bool:
+    """Whether *custom_id* is that of a button the bot posts in a driver's signup channel to
+    collect, review or correct a signup: any button of a question, the review panel's, or one of
+    a correction's field choices. The Sign Up button, which stands in the signup channel proper,
+    is not one. This is the one place those ids are told apart from the rest: a signup's closing
+    takes down every button it names."""
+    return custom_id is not None and (
+        custom_id == WITHDRAW_ID or custom_id.startswith(QUESTION_PREFIXES)
+        or custom_id in REVIEW_IDS or custom_id.startswith(CORRECTION_PREFIX)
+    )
+
 # Maps (channel_id, admin_user_id) → pending action context.
 # Used to capture the admin's reason message before executing the action.
 #
@@ -341,7 +366,7 @@ class AdminReviewView(LeagueView):
             return False, None
         return True, _user_id
 
-    @discord.ui.button(label="Approve", style=discord.ButtonStyle.success, custom_id="admin_approve")
+    @discord.ui.button(label="Approve", style=discord.ButtonStyle.success, custom_id=APPROVE_ID)
     async def approve_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
@@ -399,7 +424,7 @@ class AdminReviewView(LeagueView):
                 report=self._router.post_log,
             )
 
-    @discord.ui.button(label="Request Changes", style=discord.ButtonStyle.secondary, custom_id="admin_request_changes")
+    @discord.ui.button(label="Request Changes", style=discord.ButtonStyle.secondary, custom_id=REQUEST_CHANGES_ID)
     async def request_changes_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
@@ -412,7 +437,7 @@ class AdminReviewView(LeagueView):
             "Your message will be automatically deleted.",
         )
 
-    @discord.ui.button(label="Reject", style=discord.ButtonStyle.danger, custom_id="admin_reject")
+    @discord.ui.button(label="Reject", style=discord.ButtonStyle.danger, custom_id=REJECT_ID)
     async def reject_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
@@ -502,7 +527,7 @@ class CorrectionParameterView(LeagueView):
             btn = CallbackButton(
                 label=label,
                 style=discord.ButtonStyle.secondary,
-                custom_id=f"correct_{param_key}",
+                custom_id=f"{CORRECTION_PREFIX}{param_key}",
                 on_press=make_callback(param_key, label),
             )
             self.add_item(btn)
@@ -786,7 +811,7 @@ class WithdrawButtonView(WizardStepView):
     @discord.ui.button(
         label="Cancel Signup",
         style=discord.ButtonStyle.danger,
-        custom_id="withdraw_button",
+        custom_id=WITHDRAW_ID,
     )
     async def withdraw_button(
         self, interaction: discord.Interaction, button: discord.ui.Button

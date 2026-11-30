@@ -372,7 +372,6 @@ async def test_a_closing_notice_asked_back_runs_on_the_driver_s_lane_and_a_refus
 
 
 
-@pytest.mark.xfail(strict=True, reason="#747: the buttons a closing takes down are not yet named")
 async def test_every_button_a_signup_channel_carries_is_one_its_closing_takes_down():
     """Every button the bot posts in a driver's signup channel: each question's, whatever state
     the wizard is in (two teams offered where it asks for teams), the review panel's Approve,
