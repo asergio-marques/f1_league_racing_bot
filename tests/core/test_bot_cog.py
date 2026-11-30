@@ -2506,8 +2506,8 @@ async def _refused_site(case: str, tmp_path) -> tuple[MagicMock, MagicMock, str,
     if case == "driver-role cannot be granted":
         await _unwrap(cog.handle_driver_role)(cog, interaction, role)
         return bot, interaction, command, (
-            "❌ <@&903> is managed by an integration — a bot, a subscription or a linked role — "
-            "so Discord will not let me grant it. Choose a role of the drivers' own."
+            "❌ <@&903> is managed by Discord or a bot, so it can't be given to the league's "
+            "drivers."
         )
     if case == "hub-channel already another job":
         await _unwrap(cog.handle_hub_channel)(cog, interaction, _unconfigured_channel(CONFIGURED_LOG))
@@ -2615,7 +2615,12 @@ def _replied(interaction: MagicMock) -> str:
         "interaction-channel already another job",
         "interaction-channel already this setting",
         "base-role fixed for the season",
-        "driver-role cannot be granted",
+        pytest.param(
+            "driver-role cannot be granted",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#742: a managed role is still refused in technical words"
+            ),
+        ),
         "hub-channel already another job",
         "hub-channel already this setting",
         pytest.param("hub-channel lacks permissions"),

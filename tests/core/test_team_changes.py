@@ -272,9 +272,9 @@ def _unmanaged(league):
         ],
         pytest.param(
             "managed", "Alpine", "Alpine Racing", ALPINE_ROLE,
-            "⛔ <@&813> is managed by an integration — a bot, a subscription or a linked role — "
-            "so Discord will not let me grant it. Choose a role of the team's own.",
+            "⛔ <@&813> is managed by Discord or a bot, so it can't be given to a team.",
             id="a-role-the-bot-cannot-grant",
+            marks=pytest.mark.xfail(strict=True, reason="#742: a managed role is still refused in technical words"),
         ),
         pytest.param(
             None, "Alpine", "Alpine Racing", 811, _held_by(811, "Ferrari"),
@@ -762,8 +762,8 @@ _SEASON_DONE = (
     "— completing the season revokes the team roles. Repair the mapping once the season has ended."
 )
 _UNGRANTABLE = (
-    "⛔ <@&813> is managed by an integration — a bot, a subscription or a linked role — so Discord "
-    "will not let me grant it. Choose a role of the team's own. Nothing was written."
+    "⛔ <@&813> is managed by Discord or a bot, so it can't be given to a team. Nothing was "
+    "written."
 )
 
 
@@ -977,6 +977,7 @@ async def test_a_team_modify_its_row_mapping_audit_entries_and_line_are_one_save
         pytest.param(
             _alpine_s_role_now_managed, {"role_id": ALPINE_ROLE}, _UNGRANTABLE, _STANDING,
             id="a-role-the-bot-cannot-grant",
+            marks=pytest.mark.xfail(strict=True, reason="#742: a managed role is still refused in technical words"),
         ),
         pytest.param(
             None, {"role_id": 811}, f"{_held_by(811, 'Ferrari')} Nothing was written.",
@@ -1105,6 +1106,7 @@ async def test_a_failed_team_modify_changes_nothing(tmp_path):
         pytest.param(
             {"role_id": ALPINE_ROLE}, _alpine_s_role_now_managed, _UNGRANTABLE, _STANDING,
             id="the-role-no-longer-grantable",
+            marks=pytest.mark.xfail(strict=True, reason="#742: a managed role is still refused in technical words"),
         ),
         pytest.param(
             {"role_id": ALPINE_ROLE}, _alpine_s_role_deleted,
@@ -1505,9 +1507,9 @@ async def test_a_team_reserve_role_its_mapping_audit_entry_and_line_are_one_save
         ),
         pytest.param(
             _reserves_role_now_managed, RESERVES_ROLE,
-            "⛔ <@&816> is managed by an integration — a bot, a subscription or a linked role — "
-            "so Discord will not let me grant it. Choose a role of the team's own.",
+            "⛔ <@&816> is managed by Discord or a bot, so it can't be given to a team.",
             id="a-role-the-bot-cannot-grant",
+            marks=pytest.mark.xfail(strict=True, reason="#742: a managed role is still refused in technical words"),
         ),
         pytest.param(None, 811, _held_by(811, "Ferrari"), id="a-role-another-team-holds"),
     ],
@@ -1583,9 +1585,9 @@ async def test_a_failed_team_reserve_role_changes_nothing(tmp_path):
         ),
         pytest.param(
             _reserves_role_now_managed,
-            "⛔ <@&816> is managed by an integration — a bot, a subscription or a linked role — "
-            "so Discord will not let me grant it. Choose a role of the team's own.",
+            "⛔ <@&816> is managed by Discord or a bot, so it can't be given to a team.",
             _RESERVE_STANDING, id="the-role-no-longer-grantable",
+            marks=pytest.mark.xfail(strict=True, reason="#742: a managed role is still refused in technical words"),
         ),
         pytest.param(_reserves_role_deleted, _gone(RESERVES_ROLE), _RESERVE_STANDING,
                      id="the-role-deleted"),

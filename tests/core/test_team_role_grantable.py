@@ -50,20 +50,30 @@ def test_every_role_is_refused_while_the_bot_lacks_manage_roles():
 
 
 @pytest.mark.parametrize(
-    "fault, said",
+    "fault, refusal",
     [
-        pytest.param({"default": True}, "@everyone", id="everyone"),
+        pytest.param(
+            {"default": True},
+            "`@everyone` is everybody on the server, so it cannot stand for a team. Choose a role "
+            "of the team's own.",
+            id="everyone",
+        ),
         # A bot's own role, Server Booster, a linked role: Discord grants those itself.
-        pytest.param({"managed": True}, "integration", id="managed by an integration"),
+        pytest.param(
+            {"managed": True},
+            "<@&111> is managed by Discord or a bot, so it can't be given to a team.",
+            id="managed by Discord or a bot",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#742: a managed role is still refused in technical words"
+            ),
+        ),
     ],
 )
-def test_a_team_s_role_is_told_to_choose_one_of_the_team_s_own(fault, said):
-    """`@everyone` and a role an integration manages are refused, each named as what it is. The
-    default wording is a team's, for every caller that sets one."""
-    refusal = role_grant_refusal(_role(**fault))
-
-    assert said in refusal
-    assert "Choose a role of the team's own." in refusal
+def test_a_team_s_role_is_told_to_choose_one_of_the_team_s_own(fault, refusal):
+    """`@everyone` and a role Discord or a bot manages are refused, each named as what it is,
+    `@everyone` with the remedy of choosing a role of the team's own and a managed role in one
+    plain sentence (#742). The default wording is a team's, for every caller that sets one."""
+    assert role_grant_refusal(_role(**fault)) == refusal
 
 
 @pytest.mark.parametrize("fault", [{"default": True}, {"managed": True}])
