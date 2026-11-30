@@ -845,8 +845,7 @@ async def _sign_up_button_kept(db_path) -> tuple[int, int]:
 @pytest.mark.parametrize("close_in", [
     pytest.param(None, id="no-close-time"),
     pytest.param(timedelta(days=7), id="close-time-ahead"),
-    pytest.param(timedelta(minutes=-1), id="close-time-passed", marks=pytest.mark.xfail(
-        strict=True, reason="#687: the Sign Up message still shows a close time already passed")),
+    pytest.param(timedelta(minutes=-1), id="close-time-passed"),
 ])
 async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign_up_button(
     tmp_path, close_in,

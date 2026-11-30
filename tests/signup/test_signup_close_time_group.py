@@ -424,9 +424,6 @@ class TestAdd:
         [(_, _key, run_at)] = _armed(league)
         assert run_at == datetime.fromisoformat(LATER)
 
-    @pytest.mark.xfail(
-        strict=True, reason="#687: a close time already passed still refuses /signup close-time add"
-    )
     async def test_it_replaces_a_close_time_already_passed(self, tmp_path):
         """The window is open with a close time a minute gone by the queue's clock, as a
         discarded automatic close leaves it. Manager 77 runs `/signup close-time add` for two weeks
@@ -508,8 +505,7 @@ class TestModify:
 
     @pytest.mark.parametrize("passed", [
         pytest.param(False, id="none-set"),
-        pytest.param(True, id="close-time-passed", marks=pytest.mark.xfail(
-            strict=True, reason="#687: a close time already passed can still be modified")),
+        pytest.param(True, id="close-time-passed"),
     ])
     async def test_it_is_refused_when_nothing_is_armed(self, tmp_path, passed):
         """The window is open with no close time, or with one a minute gone by the queue's clock,

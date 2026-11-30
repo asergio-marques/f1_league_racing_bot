@@ -439,7 +439,7 @@ def register_change_types(bot: "LeagueBot") -> None:
     bot.change_queue.register(close_timer_arm_change(arm_once=bot.scheduler_service.arm_once))
     for setting in close_time_settings(
         modules=bot.module_service, signup=bot.signup_module_service,
-        scheduler=lambda: bot.scheduler_service,
+        scheduler=lambda: bot.scheduler_service, now=lambda: bot.change_queue.now(),
     ):
         bot.change_queue.register(setting_change(setting))
 

@@ -9,12 +9,17 @@ leaves the close time saved, the reply says the auto-close was not armed or not 
 bot arms it when it next starts (`window_close.recover_missed_close`).
 
 **The refusals are the check, in the command's order and words,** made at the ask and again as the
-change starts: the module on, the window open, a close time armed (add) or not (cancel, modify),
+change starts: the module on, the window open, a close time set (cancel), still to come (add) or not (modify),
 and then the time the command was given. The command parses that time, which is its own input, as
 `/signup open close_time:` does (one parser, decided 2026-09-15), and hands the check the result or
 the refusal; the check gives it in its place in the order. The kinds do not carry ".setting.":
 they are not among the settings core's lane overtakes a stop with, and a close time repairs
 nothing.
+
+**A close time already passed counts as none** (`close_time_ahead`, against the clock *now* gives,
+the queue's): `add` replaces it, its audit entry recording the passed time as the value replaced,
+`modify` is refused as nothing set, and `cancel` clears it, the one way to keep the window open
+past it. The stored time is read as it is only to tell what an add replaced or a cancel cleared.
 
 **A time given that is already the armed one is "Nothing changed"**, judged in the save on the
 connection that writes: no audit entry, no timer armed or disarmed.
@@ -23,6 +28,7 @@ connection that writes: no audit entry, no timer armed or disarmed.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from leaguebot.signup.models.switch import SWITCH_KEY
@@ -34,6 +40,7 @@ from leaguebot.signup.services.signup_settings import NOT_ENABLED
 from leaguebot.signup.services.window_close import (
     CLOSE_TIMER,
     CLOSE_TIMER_KEY,
+    close_time_ahead,
     close_time_of,
     same_instant,
 )
@@ -108,8 +115,10 @@ def close_time_settings(
     modules: "ModuleService",
     signup: "SignupModuleService",
     scheduler: Callable[[], "SchedulerService"],
+    now: Callable[[], datetime],
 ) -> tuple[Setting, ...]:
-    """The three close-time settings: add, cancel and modify."""
+    """The three close-time settings: add, cancel and modify. *now* is the queue's clock, read
+    where a check runs."""
 
     async def open_window(ctx: CheckContext) -> tuple[str | None, str | None]:
         """The refusal of a module off or a window not open, and the close time stored."""
@@ -128,9 +137,9 @@ def close_time_settings(
         refusal, stored = await open_window(ctx)
         if refusal:
             return Verdict.refuse(refusal)
-        if stored is not None:
+        if (ahead := close_time_ahead(stored, now())) is not None:
             return Verdict.refuse(
-                f"❌ Signups already auto-close at {_when(stored)}. Use `/signup close-time "
+                f"❌ Signups already auto-close at {_when(ahead)}. Use `/signup close-time "
                 "modify` to change it, or `/signup close-time cancel` to clear it."
             )
         return given(ctx.payload) or Verdict.go()
@@ -149,7 +158,7 @@ def close_time_settings(
         refusal, stored = await open_window(ctx)
         if refusal:
             return Verdict.refuse(refusal)
-        if stored is None:
+        if close_time_ahead(stored, now()) is None:
             return Verdict.refuse(
                 "❌ No auto-close time is set, so there is nothing to change. Use "
                 "`/signup close-time add` to arm one."
@@ -158,10 +167,11 @@ def close_time_settings(
 
     async def save_add(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         close_at = str(payload["close_at"])
+        previous = await _stored_on(db)
         await signup.set_close_at_on(db, close_at)
         return Saved(
             changed=True,
-            audits=(AuditRecord("SIGNUP_CLOSE_TIME_ADD", "", close_at),),
+            audits=(AuditRecord("SIGNUP_CLOSE_TIME_ADD", previous or "", close_at),),
             details=(f"close_time: {close_at}",),
             result={"close_at": close_at},
             then=(PlannedStep(ARM_TIMER, {"close_at": close_at}),),
