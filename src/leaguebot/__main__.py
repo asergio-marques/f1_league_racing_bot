@@ -958,7 +958,6 @@ def register_change_types(bot: LeagueBot) -> None:
     bot.change_queue.register(
         test_mode_toggle_change(
             test_mode_turned_on=bot.test_mode_turned_on,
-            profiles_deleted=bot.profiles_deleted,
             test_mode_flushed=bot.test_mode_flushed,
             season_end_steps=bot.season_end_steps,
             scheduler=bot.scheduler_service,

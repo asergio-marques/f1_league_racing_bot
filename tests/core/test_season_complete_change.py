@@ -89,7 +89,6 @@ from tests.support.season_league import (
 
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
-KEPT = "#729: completing a test season still deletes its fake drivers"
 COMPLETED = "✅ Season marked as complete."
 SUCCESS = "Admin (`<@77>`) | /season complete | Success\n  season: Season #3"
 INCOMPLETE = "Admin (`<@77>`) | /season complete | Incomplete"
@@ -564,8 +563,8 @@ async def test_a_signup_window_that_cannot_be_closed_stops_the_queue(tmp_path):
 
 
 @pytest.mark.parametrize("where", [
-    pytest.param("the flush", marks=pytest.mark.xfail(strict=True, reason=KEPT)),
-    pytest.param("the switch-off", marks=pytest.mark.xfail(strict=True, reason=KEPT)),
+    pytest.param("the flush"),
+    pytest.param("the switch-off"),
 ])
 async def test_test_mode_that_cannot_be_switched_off_stops_the_queue(tmp_path, monkeypatch, where):
     """Test mode is on and its fake driver seated; the forecasts' flush, or the switch-off on the
@@ -1538,7 +1537,6 @@ async def test_a_history_entry_is_written_for_every_division_each_driver_took_pa
     assert (await _change(league))["state"] == "DONE"
 
 
-@pytest.mark.xfail(strict=True, reason=KEPT)
 async def test_test_mode_is_switched_off_in_the_save_before_the_season_is_archived(tmp_path):
     """Test mode is on and its fake driver seated at McLaren; the season's archive fails on the
     end save, which leaves the fake driver and the flag as they were. Retried, the flag is off and
@@ -1579,7 +1577,6 @@ async def test_test_mode_is_switched_off_in_the_save_before_the_season_is_archiv
     assert not backup_saved(league)
 
 
-@pytest.mark.xfail(strict=True, reason=KEPT)
 async def test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again(
     tmp_path,
 ):

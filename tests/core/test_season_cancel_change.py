@@ -94,7 +94,6 @@ PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
 R2, R3, R4 = round_id(PRO, 2), round_id(PRO, 3), round_id(PRO, 4)
 #: The message Am's calendar was posted as, where `_am_calendar_posted` says so.
 AM_CALENDAR_MESSAGE = 6002
-KEPT = "#729: cancelling a test season still deletes its fake drivers"
 CANCELLED = "✅ Season cancelled."
 SUCCESS = "Admin (`<@77>`) | /season cancel | Success"
 REFUSAL = "⛔ `/season cancel` refused for Admin (`<@77>`) — "
@@ -491,8 +490,8 @@ async def test_a_signup_window_that_cannot_be_closed_stops_the_queue(tmp_path):
 
 
 @pytest.mark.parametrize("where", [
-    pytest.param("the flush", marks=pytest.mark.xfail(strict=True, reason=KEPT)),
-    pytest.param("the switch-off", marks=pytest.mark.xfail(strict=True, reason=KEPT)),
+    pytest.param("the flush"),
+    pytest.param("the switch-off"),
 ])
 async def test_test_mode_that_cannot_be_switched_off_stops_the_queue(tmp_path, monkeypatch, where):
     failing = {"now": where == "the flush"}
@@ -752,7 +751,6 @@ async def test_nothing_is_announced_until_the_cancellation_is_recorded(tmp_path)
     assert await _history(league) == []
 
 
-@pytest.mark.xfail(strict=True, reason=KEPT)
 async def test_the_history_the_driver_pass_test_mode_and_the_season_s_cancellation_are_saved_together(
     tmp_path,
 ):
@@ -1286,7 +1284,6 @@ async def test_the_driver_pass_returns_the_drivers_and_deletes_those_who_never_r
     assert await _status(league) == "CANCELLED"
 
 
-@pytest.mark.xfail(strict=True, reason=KEPT)
 async def test_test_mode_is_switched_off_and_its_saved_state_kept(tmp_path):
     league = await ongoing_league(tmp_path, test_mode=True)
     await _asked(league)

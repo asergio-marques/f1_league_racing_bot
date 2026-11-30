@@ -80,11 +80,8 @@ async def _profiles(db_path):
         return [r["id"] for r in await cursor.fetchall()]
 
 
-KEPT = "#729: switching test mode off still deletes every fake driver"
-HOOK = "#729: switching test mode off still takes the delete hook"
 
 
-@pytest.mark.xfail(strict=True, reason=KEPT)
 async def test_every_fake_driver_is_kept_with_its_seat_and_history(db_path):
     """Two fake drivers, one seated who raced and one unseated, and a real driver; test mode is
     switched off. All three are kept: the seated fake driver's seat, placement and attendance
@@ -122,7 +119,6 @@ async def _switch_off(db_path):
         await db.commit()
 
 
-@pytest.mark.xfail(strict=True, reason=HOOK)
 @pytest.mark.parametrize(
     "setup",
     [
@@ -174,7 +170,6 @@ async def _flag_on(db):
     return (await cursor.fetchone())[0]
 
 
-@pytest.mark.xfail(strict=True, reason=KEPT)
 async def test_switching_off_on_the_save_handed_commits_nothing(db_path):
     """The flag is cleared on the save and nothing is returned; rolled back, the flag is on again.
     It takes the save alone, with no bot to flush forecasts through, their clearing being a change

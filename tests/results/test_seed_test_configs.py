@@ -341,7 +341,6 @@ async def test_half_points_really_is_the_lesser_ladder(db_path, season_id):
     assert winner(half) < winner(standard)
 
 
-@pytest.mark.xfail(strict=True, reason="#729: switching test mode off still takes the delete hook")
 async def test_leaving_test_mode_keeps_the_seeded_configs(db_path, season_id):
     """Decided 2026-09-04: a points ladder is not scaffolding.
 

@@ -458,7 +458,6 @@ async def test_switching_test_mode_on_names_what_the_modules_handed_back(cog, db
 # ── Disabling ─────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="#729: turning test mode off still deletes the fake drivers")
 async def test_turning_test_mode_off_is_one_save_with_its_audit_entry_and_line(cog, db_path):
     """The server is in test mode with one fake driver, and the queue's clock is five minutes on
     from `NOW` when it runs. Admin runs the command: they are answered at once with the queue's
@@ -520,7 +519,6 @@ async def test_toggling_off_with_nothing_saved_says_nothing_about_a_backup(cog, 
     assert "backup" not in last_said(interaction).lower()
 
 
-@pytest.mark.xfail(strict=True, reason="#729: turning test mode off still deletes the fake drivers")
 async def test_a_backup_that_cannot_be_deleted_stops_the_queue_after_test_mode_is_off(
     cog, db_path, monkeypatch
 ):

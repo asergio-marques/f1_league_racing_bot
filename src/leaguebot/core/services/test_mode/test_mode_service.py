@@ -1,8 +1,8 @@
 """test_mode_service — Test mode state management and phase queue.
 
 Provides async functions consumed by TestModeCog, among them:
-  - switch_test_mode_off_on:      switch test mode off on a save's connection, deleting every fake
-                                  driver
+  - switch_test_mode_off_on:      switch test mode off on a save's connection, the fake drivers
+                                  kept
   - count_live_real_drivers:      how many real drivers stand in the way of enabling test mode
   - get_next_pending_phase, get_passed_over_steps: the next step to advance and the steps advance
                                   passes over, each module handing back its own through the
@@ -274,29 +274,19 @@ async def test_mode_on(db: aiosqlite.Connection) -> bool:
     return row is not None and bool(row["test_mode_active"])
 
 
-async def switch_test_mode_off_on(
-    db: aiosqlite.Connection, *, profiles_deleted: AwaitedHook
-) -> int:
-    """Switch test mode off on *db*, committing nothing, deleting every driver it created.
+async def switch_test_mode_off_on(db: aiosqlite.Connection) -> None:
+    """Switch test mode off on *db*, committing nothing, and touch nothing else.
 
     `/test-mode toggle` does it in its save, with the flag's audit entry. A season's end does it
-    inside the save that records its end, just before the season itself is written, so the test
-    drivers, the flag and the season's archive land together or not at all. The forecasts posted
-    under test mode are not flushed here: that is a job of its own, before the save at a season's
-    end and after it at the toggle, and the saved backup's deletion one after it. Every fake driver
-    is deleted and their history kept. A server not in test mode is left as it is.
-
-    Returns the count of fake drivers removed.
+    inside the save that records its end, just before the season itself is written, so the flag
+    and the season's archive land together or not at all. The fake drivers are kept, with their
+    seats and history: the season's driver pass has already left each Not Signed Up, which hides
+    them from every reader of a season, and turning test mode on again finds them as they were. The
+    forecasts posted under test mode are not flushed here: that is a job of its own, before the
+    save at a season's end and after it at the toggle, and the saved backup's deletion one after
+    it. A server not in test mode is left as it is.
     """
-    from leaguebot.core.services.test_mode.test_roster_service import clear_all_test_drivers_on
-
-    cursor = await db.execute("SELECT test_mode_active FROM server_configs")
-    row = await cursor.fetchone()
-    if row is None or not row["test_mode_active"]:
-        return 0
-    removed = await clear_all_test_drivers_on(db, profiles_deleted=profiles_deleted)
-    await db.execute("UPDATE server_configs SET test_mode_active = 0")
-    return removed
+    await db.execute("UPDATE server_configs SET test_mode_active = 0 WHERE test_mode_active")
 
 
 async def count_live_real_drivers(db_path: str) -> int:
@@ -307,10 +297,9 @@ async def count_live_real_drivers(db_path: str) -> int:
     sitting at NOT_SIGNED_UP is a retained former driver — the profile of someone who has
     left, kept only for their history — and is not in the league, so it does not count.
 
-    Test mode and a real league may not share a server: toggling test mode off deletes
-    every fake driver on it, unscoped and unconfirmed, and a mixed roster corrupts the
-    standings, the attendance sheets and the lineup graphics alike. This count is what
-    /test-mode toggle refuses on.
+    Test mode and a real league may not share a server while test mode is on: a mixed roster
+    corrupts the standings, the attendance sheets and the lineup graphics alike, and the signup and
+    placement paths refuse real drivers outright. This count is what /test-mode toggle refuses on.
     """
     async with get_connection(db_path) as db:
         cursor = await db.execute(
