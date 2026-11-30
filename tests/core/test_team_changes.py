@@ -1276,6 +1276,9 @@ async def test_a_team_modify_asked_again_while_it_waits_is_refused_as_a_repeat(t
 _FERRARI_TO_ALPINE = _was_to(_named("Ferrari", 811), _named("Alpine", ALPINE_ROLE))
 #: McLaren's role as it stood, and Haas's that `/team modify` gives it, as the reply names each.
 _MCLAREN_TO_HAAS = _was_to(_named("McLaren", 812), _named("Haas", HAAS_ROLE))
+#: Alpine's role, named by its mention alone, replaced by Haas's: what a second `/team modify` of
+#: McLaren, asked while 812 stood, replaces once a first has given McLaren Alpine's role.
+_ALPINE_TO_HAAS = _was_to(_named(None, ALPINE_ROLE), _named("Haas", HAAS_ROLE))
 
 
 async def _seated_league(tmp_path):
@@ -1411,6 +1414,50 @@ async def test_a_role_refused_after_a_team_modify_is_reported_and_the_queue_goes
     assert last_said(mclaren) == _modified(
         "McLaren F1 Team", f"Role: {_MCLAREN_TO_HAAS}", "1 seated driver(s) moved to the new role.",
     )
+
+
+@pytest.mark.parametrize(
+    "first, second, line, reply",
+    [
+        pytest.param(
+            {"role_id": ALPINE_ROLE}, {"role_id": HAAS_ROLE},
+            _modify_line("McLaren F1 Team", "McLaren", _ALPINE_TO_HAAS),
+            _modified("McLaren F1 Team", f"Role: {_ALPINE_TO_HAAS}"),
+            id="the-role-changed-twice", marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+        ),
+        pytest.param(
+            {"full_name": "McLaren Racing"}, {"full_name": "McLaren Team"},
+            _modify_line(_was_to("McLaren Racing", "McLaren Team"), "McLaren"),
+            _modified("McLaren Team", 'Full name: "McLaren Racing" → "McLaren Team"'),
+            id="the-full-name-changed-twice",
+            marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+        ),
+    ],
+)
+async def test_a_team_modify_names_what_its_save_replaced_not_what_was_asked(
+    tmp_path, first, second, line, reply,
+):
+    """The core specification's record of what changed: the line and the reply of a change state
+    what its save replaced, as its audit entry does, and not what the team was when the change was
+    asked. Season 3 is in Configuration. Admin submits the "Modify a team" form of McLaren with
+    Alpine's role, 813, and then, before the queue runs, the form again with Haas's role, 814; or
+    with the full name "McLaren Racing", and then again with "McLaren Team", each form having
+    opened on McLaren as it stood, mapped to 812 and named "McLaren F1 Team". The queue runs both
+    in turn. The second's success line and reply state what the first had made it: the role as
+    "<@&813> → Haas (<@&814>)", 813 named by its mention alone, the second form having been asked
+    with 812 standing; or the full name as "team: McLaren Racing → McLaren Team" on the line and
+    'Full name: "McLaren Racing" → "McLaren Team"' in the reply."""
+    from tests.support.change_queue import run_queue
+    from tests.support.settings_league import last_said, log_lines
+
+    league = await _team_league(tmp_path)
+    await _ask_modify(league, **first)
+    asked = await _ask_modify(league, **second)
+    await run_queue(league.bot)
+
+    lines = _team_lines(await log_lines(league), "/team modify")
+    assert len(lines) == 2 and lines[1] == line
+    assert last_said(asked) == reply
 
 
 # ── /team reserve-role ────────────────────────────────────────────────────────────────
