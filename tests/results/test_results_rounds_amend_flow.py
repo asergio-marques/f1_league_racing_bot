@@ -340,9 +340,6 @@ RACE_PASTE_MAX_NO_LAP = (
         pytest.param(
             f"FL: <@{MAX}>\n{RACE_PASTE_MAX_NO_LAP}", "has no recorded fastest lap",
             id="no-recorded-lap",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#769: an FL: line naming a driver with no lap is accepted"
-            ),
         ),
     ],
 )
