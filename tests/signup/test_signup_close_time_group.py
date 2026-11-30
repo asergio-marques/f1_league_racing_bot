@@ -297,8 +297,7 @@ class TestTheCloseRefusal:
 
         league = await _close_league(tmp_path, close_at=None if passed else ARMED)
         if passed:
-            gone = (league.clock.now - timedelta(minutes=1)).isoformat()
-            await league.write("UPDATE signup_module_config SET close_at = ?", gone)
+            await _passed_close_time(league)
         if stopped:
             signup = league.channel(SIGNUP_CHANNEL)
             signup.fail_when = lambda content, _kwargs: "Signups are now closed" in str(content)
