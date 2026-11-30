@@ -19,7 +19,7 @@ import pytest
 # Imported as a module: pytest tries to collect a bare `TestModeCog` name as a test class.
 from leaguebot.core.cogs import test_mode_cog
 from tests.support.change_queue import change_rows, member, run_queue, step_rows, stopped_job
-from tests.support.season_league import season_league
+from tests.support.season_league import SEASON_ID, season_league
 from tests.support.settings_league import audit_rows, last_said, said, unruled
 from tests.support.settings_league import interaction as member_asks
 from tests.support.setup_rounds import acknowledged
@@ -121,6 +121,32 @@ async def test_a_fake_driver_and_its_audit_entry_and_line_are_one_save(league):
         f"{_NAMED} | /test-mode roster add | Success\n"
         "  driver: Mock Alpha"
     ]
+
+
+async def test_an_id_that_holds_a_signup_is_stepped_past(league):
+    """The core specification's fake drivers: `roster add` never gives out an ID that holds a
+    signup. The season is in Placements under test mode, with no fake driver, but signup keeps a
+    rejected signup record under the first synthetic id, left by a fake driver since deleted.
+    Admin (77) runs `/test-mode roster add` naming Mock Alpha, and the queue runs the change as
+    the bot registers it, asking signup through the bot's own hook who has signed up. Mock Alpha
+    takes the synthetic id after it, which the reply's mention and the audit entry name, and the
+    id that holds the signup is given to nobody."""
+    await league.write(
+        "INSERT INTO signup_records (season_id, discord_user_id, created_at, approved) "
+        "VALUES (?, ?, '2026-01-01T00:00:00', 0)",
+        SEASON_ID, MOCK_ID,
+    )
+    next_id = str(int(MOCK_ID) + 1)
+    interaction = _asks(league)
+
+    await _ask(league, interaction)
+    await run_queue(league.bot)
+
+    assert [row["discord_user_id"] for row in await _fake_drivers(league)] == [next_id]
+    assert [row["new_value"] for row in await audit_rows(league.db_path)] == [
+        {"driver": "Mock Alpha", "user_id": next_id}
+    ]
+    assert last_said(interaction).endswith(f"`<@{next_id}>`")
 
 
 async def test_it_is_judged_again_as_it_starts(league):
