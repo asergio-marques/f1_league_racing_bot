@@ -62,8 +62,6 @@ _ALPHA_TAKEN = f"Line 2: a driver with ID {ALPHA} is already on this server."
 _ALPHA_HOLDS_A_SIGNUP = (
     f"Line 2: the ID {ALPHA} still holds the signup of a deleted fake driver."
 )
-#: Why the case of an ID that holds a signup does not yet give the refusal it will.
-_SIGNUP_NOT_REFUSED = "#737: the import does not yet refuse an ID that holds a signup"
 
 
 @pytest.fixture
@@ -442,7 +440,6 @@ _REFUSALS = [
     pytest.param(_alpha_taken, SIGN_UPS, _ALPHA_TAKEN, id="an ID already held"),
     pytest.param(
         _alpha_holds_a_signup, SIGN_UPS, _ALPHA_HOLDS_A_SIGNUP, id="an ID that holds a signup",
-        marks=pytest.mark.xfail(strict=True, reason=_SIGNUP_NOT_REFUSED),
     ),
     pytest.param(
         _nationality_switch_off, SIGN_UPS, "/test-mode nationality",

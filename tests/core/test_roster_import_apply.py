@@ -137,9 +137,6 @@ async def test_the_ids_written_are_the_ids_the_file_named(season, first, second)
     ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#737: the import does not yet refuse an ID that holds a signup"
-)
 async def test_every_fault_is_reported_at_once(season):
     """Which is what importing the same file twice looks like. Quicksilver and Badger are
     imported, and Quicksilver signs up; signup also keeps a signup under the next two IDs, one

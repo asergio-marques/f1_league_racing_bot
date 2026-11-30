@@ -53,8 +53,6 @@ _ALPHA_HOLDS_A_SIGNUP = (
     "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
     f"• Line 2: the ID {ALPHA} still holds the signup of a deleted fake driver."
 )
-#: Why the case of an ID that holds a signup does not yet give the refusal it will.
-_SIGNUP_NOT_REFUSED = "#737: the import does not yet refuse an ID that holds a signup"
 
 
 @pytest.fixture
@@ -188,7 +186,6 @@ async def _alpha_holds_a_signup(league) -> None:
         pytest.param(_alpha_taken, ROSTER, _ALPHA_TAKEN, id="a fault the database must answer"),
         pytest.param(
             _alpha_holds_a_signup, ROSTER, _ALPHA_HOLDS_A_SIGNUP, id="an ID that holds a signup",
-            marks=pytest.mark.xfail(strict=True, reason=_SIGNUP_NOT_REFUSED),
         ),
     ],
 )

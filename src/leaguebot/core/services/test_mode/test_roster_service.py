@@ -244,7 +244,9 @@ async def judge_bulk_on(
 
     *drivers* are `leaguebot.core.utils.roster_import.ParsedDriver` rows, already checked for the things
     a file can be wrong about on its own. What is checked here is what needs the database: a live
-    season, and that no driver already holds the ID the file names.
+    season, that no driver already holds the ID the file names, and that no deleted fake driver's
+    signup does (*signed_up_read* is the hook signup answers which accounts have signed up
+    through): a driver given such an ID would show the deleted one's nationality and answers.
 
     **A plan and the faults are exclusive**: a fault creates nobody. A roster is one artefact — the
     sibling generator scripts read the whole CSV and expect every driver in it — so a
@@ -262,8 +264,12 @@ async def judge_bulk_on(
         return ["No active or setup season found."]
 
     # An ID already in the database would collide on insert, and the collision is the
-    # one thing worth naming precisely: it means the file has already been imported.
+    # one thing worth naming precisely: it means the file has already been imported. An ID no
+    # driver holds but a signup does is named apart, and only where no driver holds it.
     errors: list[str] = []
+    with_signup = await signed_up_among(
+        db, signed_up_read, [str(driver.discord_user_id) for driver in drivers]
+    )
     for driver in drivers:
         cursor = await db.execute(
             "SELECT 1 FROM driver_profiles WHERE discord_user_id = ?",
@@ -273,6 +279,11 @@ async def judge_bulk_on(
             errors.append(
                 f"Line {driver.line}: a driver with ID {driver.discord_user_id} is "
                 f"already on this server."
+            )
+        elif str(driver.discord_user_id) in with_signup:
+            errors.append(
+                f"Line {driver.line}: the ID {driver.discord_user_id} still holds the signup "
+                f"of a deleted fake driver."
             )
     return errors or BulkPlan(drivers=list(drivers))
 
