@@ -23,7 +23,6 @@ import logging
 import re
 from typing import Any
 
-import discord
 import pytest
 
 from leaguebot.framework.db.database import get_connection
