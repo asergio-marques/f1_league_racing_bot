@@ -411,6 +411,36 @@ async def test_a_division_s_and_a_round_s_statuses_match_their_enums(db_path):
     assert _check_list(db_path, "rounds", "status") == {s.value for s in RoundStatus}
 
 
+@pytest.mark.xfail(strict=True, reason="#711: no sanction column on driver_round_attendance, nor SanctionKind")
+async def test_an_attendance_row_s_sanction_kinds_match_the_enum(db_path):
+    """The sanction applied on a round is written twice, in the CHECK list on
+    `driver_round_attendance.sanction` and in attendance's `SanctionKind`, and must not drift."""
+    from leaguebot.attendance.models.attendance import SanctionKind
+
+    assert _check_list(db_path, "driver_round_attendance", "sanction") == {k.value for k in SanctionKind}
+
+
+@pytest.mark.xfail(strict=True, reason="#711: attendance has no PardonType enum")
+async def test_a_pardon_s_types_match_the_enum(db_path):
+    """A pardon's type is written twice, in the CHECK list on `attendance_pardons.pardon_type` and
+    in attendance's `PardonType`, and must not drift."""
+    from leaguebot.attendance.models.attendance import PardonType
+
+    assert _check_list(db_path, "attendance_pardons", "pardon_type") == {p.value for p in PardonType}
+
+
+async def test_a_classification_post_s_occasions_match_the_enum(db_path):
+    """A classification post's occasion is written twice, in the CHECK list on
+    `classification_posts.occasion` and in `ClassificationOccasion`, and must not drift. The list
+    leaves out `AFTER_ROUND` alone: an after-round post is kept in `round_standings_posts`, not
+    here."""
+    from leaguebot.core.models.classification_occasion import ClassificationOccasion
+
+    assert _check_list(db_path, "classification_posts", "occasion") == (
+        {o.value for o in ClassificationOccasion} - {"AFTER_ROUND"}
+    )
+
+
 def _draw(db: sqlite3.Connection, phase: int, status: str = "ACTIVE") -> None:
     """Store a draw of *phase* for round 1 of Pro, in *status*."""
     db.execute(
