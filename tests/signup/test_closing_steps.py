@@ -284,6 +284,67 @@ async def test_close_signup_takes_every_signup_button_down_locks_the_channel_and
         earlier[message_id].edit.assert_not_awaited()
 
 
+def _closing_lines(league: SeasonLeague) -> tuple[list[str], list[str]]:
+    """The log channel's lines a closing wrote about Kimi's signup channel's buttons: those that
+    could not be removed, and those of messages already gone."""
+    about = [line for line in league.log().splitlines()
+             if f"<#{KIMI_CHANNEL}>" in line and " | Signup | " in line]
+    return ([line for line in about if "⚠️" in line],
+            [line for line in about if "already gone" in line])
+
+
+@pytest.mark.parametrize(("edit_fails", "history_fails", "warned", "gone"), [
+    pytest.param(
+        {PANEL: http_error(discord.Forbidden, status=403, text="Missing Permissions"),
+         QUESTION: http_error(discord.NotFound, status=404, text="Unknown Message")},
+        None, 1, 1, id="one edit refused, another message gone",
+    ),
+    pytest.param(
+        {}, http_error(discord.Forbidden, status=403, text="Missing Access"), 1, 0,
+        id="the channel not read",
+    ),
+    pytest.param({}, RuntimeError("not Discord's"), None, None, id="a fault not Discord's"),
+])
+@pytest.mark.xfail(strict=True, reason="#747: a closing neither takes the buttons down nor notes "
+                                       "a refusal")
+async def test_buttons_discord_will_not_remove_are_noted_and_the_closing_goes_on(
+    tmp_path, edit_fails, history_fails, warned, gone,
+):
+    """Kimi's signup has ended, his signup channel holding what `_signup_so_far` seeds. The
+    closing change is asked and the queue runs.
+
+    Where Discord refuses the review panel's edit (403) and finds the Cancel Signup question
+    already gone (404), the closing is done all the same: his lane is not stopped, his typing is
+    revoked and the deletion armed; the platform question and the correction choices lose their
+    buttons; and the log channel has one ⚠️ line saying the buttons in his signup channel could
+    not all be removed and one saying messages there were already gone, each naming the channel
+    under Signup. Where Discord refuses to read the channel back (403), the closing is done just
+    the same, with the one ⚠️ line and no line of messages gone. A fault that is not Discord's
+    refusal stops his lane at `close_signup`, with the deletion not armed."""
+    league = await _league(tmp_path)
+    earlier = await _signup_so_far(league, edit_fails=edit_fails)
+    if history_fails is not None:
+        _read_back(league.channel(KIMI_CHANNEL), fails=history_fails)
+
+    await _ask_closing(league)
+    await run_queue(league.bot)
+
+    if warned is None:
+        job = await stopped_job(league.db_path, KIMI_LANE)
+        assert job is not None and job["name"] == "close_signup"
+        assert _armed(league) == []
+        return
+    assert await stopped_job(league.db_path, KIMI_LANE) is None
+    assert (await _closing(league))["state"] == "DONE"
+    assert _locked(league)
+    assert len(_armed(league)) == 1
+    refused, already_gone = _closing_lines(league)
+    assert (len(refused), len(already_gone)) == (warned, gone), league.log()
+    if history_fails is None:
+        assert earlier[PLATFORM_QUESTION].components == []
+        assert earlier[CHOICES].components == []
+
+
 async def test_a_closing_notice_asked_back_runs_on_the_driver_s_lane_and_a_refusal_stops_only_it(
     tmp_path,
 ):
