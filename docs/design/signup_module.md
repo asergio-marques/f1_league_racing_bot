@@ -298,11 +298,11 @@ turn comes. `cancel` is the same shape: it reads the driver's state through the 
 the bot (the cog runs no SQL), refuses at the ask through `cancellation_refusal`, a pure reader of
 that state, and opens `CancelSignupModal`, a `LeagueModal` with one optional reason; its submit
 reads the state again and asks `signup.end` with `CANCELLED`, the change's check judging a third
-time when its turn comes. Six command bodies run `module_gate` (`signup_commands.py`) after the cog's tier guard:
-`time-slot list`, `open`, `close`, `cancel`, `unassigned list` and `unassigned export`. The setting
-commands go straight to the queue and leave the module-on refusal to their change's check:
-`open_to_change` for the five settings and `/signup channel`, the close-time group's own check for
-its three.
+time when its turn comes. Six command bodies run `module_gate` (`signup_commands.py`) after the
+cog's tier guard: `time-slot list`, `open`, `close`, `cancel`, `unassigned list` and `unassigned
+export`. The setting commands go straight to the queue and leave the module-on refusal to their
+change's check: `open_to_change` for the five settings and `/signup channel`, the close-time
+group's own check for its three.
 
 **Each command's body is a function of the bot** (`signup/cogs/signup_commands.py`), the cogs
 declaring a command, with its tier and guard, and calling the function, so that the member group and
@@ -468,15 +468,14 @@ sign up there at once, unless a close's notice is still to be posted (`job_waiti
 `POST_CLOSED`, stopped included), when no button goes up and the step says so in its result
 (`HELD_BACK`), as the specification's "Signup module configuration" has it; the old message is
 not taken down, since a move while a window is open is allowed only once the old channel is gone
-from the server, and the message with it; a fault in it leaves the channel saved and the reply
-says what was not posted. Where signups are closed and a
-closed notice stands in another channel, two more steps follow: `CARRY_CLOSED` posts it in the new
-channel, keeping the new message and channel as the notice's record, and `DELETE_CARRIED_CLOSED`
-takes the old one down through the standing-post handler, a message or channel already gone
-counting as done. A failure of either step, refused or not, is named once in the reply and recorded
-as a failure line, the channel staying saved and the lane going on: a refused post leaves the old
-notice standing for the next opening (none, where its channel is gone), and a refused delete names
-the old message with its link
+from the server, and the message with it; a fault in it leaves the channel saved and the reply says
+what was not posted. Where signups are closed and a closed notice stands in another channel, two
+more steps follow: `CARRY_CLOSED` posts it in the new channel, keeping the new message and channel
+as the notice's record, and `DELETE_CARRIED_CLOSED` takes the old one down through the
+standing-post handler, a message or channel already gone counting as done. A failure of either
+step, refused or not, is named once in the reply and recorded as a failure line, the channel
+staying saved and the lane going on: a refused post leaves the old notice standing for the next
+opening (none, where its channel is gone), and a refused delete names the old message with its link
 (`channel_setting`'s module docstring; the specification's "Enabling signup flow"). Pinned by
 `test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_before_anything_is_edited`,
 `test_moving_the_signup_channel_sets_the_new_before_clearing_the_old`,
