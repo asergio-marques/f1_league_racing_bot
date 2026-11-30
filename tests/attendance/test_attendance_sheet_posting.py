@@ -411,11 +411,13 @@ async def test_a_recorded_sanction_is_marked_by_its_kind_on_a_later_sheet(
 @pytest.mark.parametrize("kind,seat,mark", [
     ("AUTORESERVE", "D1 full-time", None),
     ("AUTOSACK", "D1 reserve", None),
+    ("AUTORESERVE", "D2 full-time", "AUTORESERVE"),
     ("AUTOSACK", "D2 full-time", "AUTOSACK"),
     ("AUTOSACK", "D1 unconfirmed", "AUTOSACK"),
 ], ids=[
     "moved-to-reserve-now-full-time",
     "sacked-now-in-the-reserve-team",
+    "moved-to-reserve-seated-only-in-another-division",
     "sacked-seated-only-in-another-division",
     "sacked-seated-on-an-unconfirmed-placement",
 ])
