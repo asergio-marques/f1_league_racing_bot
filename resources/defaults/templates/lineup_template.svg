@@ -56,7 +56,7 @@
        that overflows on somebody else's machine. A seat gives the name 310 px
        at 15 px, about thirty-four characters of DejaVu, and a reserve slot
        gives it 140 px at 12 px, about twenty-three. A Discord display name is
-       of no length anyone controls; these are the widest a 1200 px canvas
+       of no length anyone controls; these are the widest a 1300 px canvas
        affords across two seats and six slots to a band.
 
        Mandatory : division_name,
