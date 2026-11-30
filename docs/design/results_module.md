@@ -635,11 +635,11 @@ says is the results specification's ("Penalties and appeals are settled in the s
 (`ChangeType.reply_taken_down`, `architecture.md`, "How a change is carried out"). A discarded
 deletion leaves the channel standing, so the hook answers nothing and the reply is updated as for
 any change. The hooks read what the steps' results hold and post nothing, so no post of results' is
-made off the queue for it. A stop after the deletion posts nothing new, and the change tells its
-line once it ends, whichever way it does (Retry, Discard or a restart). What follows the deletion
-differs by change: the appeals approval's `close` follows it and cannot be discarded, so that change
-always ends through Retry; the amendment's appeals stage's `close` follows it and can be discarded;
-Cancel Amendment has no job after it.
+made off the queue for it. A stop after the deletion leaves the reply alone, its notice going to the
+log channel as any stop's does, and the change tells its line once it ends, whichever way it does
+(Retry, Discard or a restart). What follows the deletion differs by change: the appeals approval's
+`close` follows it and cannot be discarded, so a stop at it ends only through Retry; the amendment's
+appeals stage's `close` follows it and can be discarded; Cancel Amendment has no job after it.
 
 **Results' posts off the queue** are `architecture.md`'s exceptions alone ("Every post is made in a
 job"): its replies, the configuration picker's edit of the message pressed (`_ConfigSelectView`),
