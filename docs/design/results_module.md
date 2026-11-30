@@ -394,8 +394,9 @@ approved on the league lane:
   (`review_stage_change`'s docstring). A redraw Discord refuses stops the round's lane alone, and
   a Retry draws it again without staging twice.
 - **An approval carries what is staged in its payload** and saves it in one `apply`, then plans
-  its verdicts, sheet and sanctions from `review_verdicts`, then its posts from `review_posting`, and
-  closes in a job that runs last whatever is discarded before it (an opening job). A discard of
+  its posts and verdicts in the order its stage asks: stage one its verdicts, sheet and sanctions from
+  `review_verdicts` and then its posts from `review_posting`, stage two its posts and then its
+  verdicts; it closes in a job that runs last whatever is discarded before it (an opening job). A discard of
   `apply` asks the review open again, so a fresh prompt replaces the dead one.
 - **The prompt is the conversation's.** Where a member's request opened the review or approved stage
   one, the prompt is put up by `results.review.prompt` on the round's lane, so a prompt Discord
