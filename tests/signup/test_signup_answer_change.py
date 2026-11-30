@@ -572,11 +572,23 @@ async def test_the_last_answer_hands_the_submission_to_the_league_and_the_panel_
     assert panel_jobs[-1] == "clear_mark"
 
 
-async def test_a_corrected_answer_commits_the_correction_and_posts_a_fresh_panel(tmp_path):
+#: The review panel posted for Kimi's signup before a manager asked him to correct it, and a
+#: question of his carrying only Cancel Signup, both standing in his signup channel.
+EARLIER_PANEL, CANCEL_ONLY_QUESTION = 7102, 7103
+#: The review panel's three buttons.
+REVIEW_BUTTONS = {"admin_approve", "admin_request_changes", "admin_reject"}
+
+
+async def _corrected(tmp_path: Any) -> tuple[SeasonLeague, dict[int, Any]]:
     """A league manager asked Kimi to correct his platform ID: he is Pending Driver Correction,
-    his signup already saved with "kimi7", his wizard asking the platform ID again. He types
-    "kimi_new" and the queue runs. His same signup record now holds "kimi_new", he is Pending
-    Admin Approval again, and a fresh review panel is posted in his channel."""
+    his signup already saved with "kimi7", his wizard asking the platform ID again. His signup
+    channel holds, from earlier, the review panel with its three buttons and a question carrying
+    only Cancel Signup, and is read back as it stands. Gives the league and those two messages by
+    id."""
+    from tests.signup.test_closing_steps import _posted_earlier, _read_back
+    from tests.support.season_league import BOT_USER_ID
+    from leaguebot.signup.services.signup_views import AdminReviewView, WithdrawButtonView
+
     draft = dict(ANSWERED_TO_NOTES, notes="Happy to race anywhere", _is_correction=True)
     league = await _league(tmp_path, state="COLLECTING_PLATFORM_ID", draft=draft,
                            driver_state="PENDING_DRIVER_CORRECTION")
@@ -587,6 +599,33 @@ async def test_a_corrected_answer_commits_the_correction_and_posts_a_fresh_panel
         "'Happy to race anywhere')",
         SEASON_ID, str(SIGNING_UP),
     )
+    chan = league.channel(KIMI_CHANNEL)
+    _read_back(chan)
+    services = {"signup": MagicMock(), "drivers": MagicMock(), "config": MagicMock()}
+    earlier = {
+        EARLIER_PANEL: _posted_earlier(
+            chan, EARLIER_PANEL, author=BOT_USER_ID, content="**📋 Signup Review**",
+            view=AdminReviewView(str(SIGNING_UP), router=MagicMock(), **services),
+        ),
+        CANCEL_ONLY_QUESTION: _posted_earlier(
+            chan, CANCEL_ONLY_QUESTION, author=BOT_USER_ID, content="Step 1 — Nationality",
+            view=WithdrawButtonView(str(SIGNING_UP), league.bot.change_queue),
+        ),
+    }
+    return league, earlier
+
+
+@pytest.mark.xfail(strict=True, reason="#747: a fresh review panel leaves the earlier panel's "
+                                       "buttons live")
+async def test_a_corrected_answer_commits_the_correction_and_posts_a_fresh_panel(tmp_path):
+    """A league manager asked Kimi to correct his platform ID: he is Pending Driver Correction,
+    his signup already saved with "kimi7", his wizard asking the platform ID again, and the
+    earlier review panel and a question carrying only Cancel Signup still stand in his channel.
+    He types "kimi_new" and the queue runs. His same signup record now holds "kimi_new", he is
+    Pending Admin Approval again, and a fresh review panel is posted in his channel with its
+    Approve, Request Changes and Reject buttons. The earlier panel is edited once to carry no
+    buttons, notifying no one; the question carrying only Cancel Signup is left as it was."""
+    league, earlier = await _corrected(tmp_path)
     [before] = await league.rows(
         "SELECT id FROM signup_records WHERE discord_user_id = ?", str(SIGNING_UP)
     )
@@ -599,7 +638,15 @@ async def test_a_corrected_answer_commits_the_correction_and_posts_a_fresh_panel
     )
     assert (after["id"], after["platform_id"]) == (before["id"], "kimi_new")
     assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
-    assert len(_panels(league)) == 1
+    [fresh] = _panels(league)
+    assert {getattr(child, "custom_id", None)
+            for child in fresh.kwargs["view"].children} >= REVIEW_BUTTONS
+    panel = earlier[EARLIER_PANEL]
+    assert panel.components == []
+    [edit] = panel.edit.await_args_list
+    nobody = edit.kwargs.get("allowed_mentions")
+    assert nobody is not None and not (nobody.everyone or nobody.roles or nobody.users)
+    earlier[CANCEL_ONLY_QUESTION].edit.assert_not_awaited()
 
 
 
