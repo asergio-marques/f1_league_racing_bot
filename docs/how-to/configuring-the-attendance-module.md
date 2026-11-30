@@ -225,7 +225,7 @@ See [Test mode](test-mode.md) for the whole picture, including the synthetic dri
 
 > **Test mode is chosen for a season, in its configuration.** `/test-mode toggle` works only while a season is in configuration, and is refused while any real driver is signed up, unassigned or assigned — which, once a season has ended, nobody is. A season confirmed in test mode opens its signup windows as any other does, but only fake drivers sign up in it, and while test mode is on no real driver may sign up or be placed. It stays on until that season is completed, cancelled or aborted, which switches it off and deletes the fake drivers — so test in a season of its own, and abort it with `/season abort` if you would rather not race it out. See [Setting up the bot for your league](configuring-the-core-bot.md) for the season's stages.
 
-> **Leaving test mode deletes every fake driver on the server**, across all divisions, without asking — when you toggle it off in configuration, or when the test season ends. Build your test roster expecting to lose it.
+> **Leaving test mode keeps every fake driver on the server**, across all divisions, at Not Signed Up with its history, whether you toggle it off in configuration or the test season ends.
 
 ---
 

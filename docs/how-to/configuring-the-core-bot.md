@@ -703,7 +703,7 @@ Where the window closes with nobody left to settle, the season goes straight bac
 2. the season's roles are revoked, one driver at a time;
 3. an open signup window is closed;
 4. the forecasts posted under test mode are cleared, where it is on;
-5. **in one save**, a history entry is written for every division each driver took part in (one they were moved or released from included), every driver returns to **Not Signed Up**, drivers who never raced are deleted (their signups kept with the season; former drivers are kept), test mode is switched off with the drivers it created deleted, and the season is archived — written last, so a save that fails leaves the season as it was;
+5. **in one save**, a history entry is written for every division each driver took part in (one they were moved or released from included), every driver returns to **Not Signed Up**, drivers who never raced are deleted (their signups kept with the season; former drivers are kept), test mode is switched off with the drivers it created kept, and the season is archived — written last, so a save that fails leaves the season as it was;
 6. each driver the save returned has their signup channel closed or their driver role taken back, one job each;
 7. the saved test-mode state, if there was one, is deleted.
 
