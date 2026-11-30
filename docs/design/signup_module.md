@@ -444,8 +444,8 @@ confirmed season); the close-time group's check reads the switch itself and judg
 configuration, and the switch-on refuses where the module is already on. **The close-time group
 judges the stored time against the queue's clock** (`close_time_ahead`, the clock passed to
 `close_time_settings`, never the wall's); what a time already passed means for each command is
-the specification's, under "Signup module configuration". **A slot is removed by its
-identity, not its rank**, the command resolving the rank to a day and time at the ask
+the specification's, under "Signup module configuration". **A slot is removed by its identity,
+not its rank**, the command resolving the rank to a day and time at the ask
 (`test_removing_slot_n_twice_removes_one_slot`).
 
 **`/signup channel` is a setting whose check judges both channels before the save.** It refuses,
@@ -630,8 +630,8 @@ channel is created by `WizardService._create_wizard_channel`, in the `create_cha
 **The information message and the closed notice are the window's two standing posts**, and the
 channel always shows one or the other: an opening takes the notice down only once its message is up
 (`delete_closed`), from the channel the notice was posted in, and a close takes the button down
-before it posts the notice, from the channel the button was posted in (`window_changes`' module
-docstring), the notice going up in the signup channel as it stands when the post runs, read in the
+before it posts the notice, from the channel the button was posted in
+(`planned_by_a_member_s_close`'s docstring), the notice going up in the signup channel as it stands when the post runs, read in the
 step and not frozen when the close is planned (`window_close_steps`' docstring), as the
 specification's "Signup module configuration" has it. A notice standing in another channel when
 `/signup channel` moves the signup channel while signups are closed is carried in the opening's
