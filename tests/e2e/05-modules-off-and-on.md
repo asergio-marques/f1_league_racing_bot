@@ -24,7 +24,7 @@ Three ways end it, and only one keeps the base's backup:
   deletes the saved backup.
 - **Switching test mode off** with `/test-mode toggle` is refused once the configuration is
   confirmed, and would delete the backup too.
-- **`/season cancel`** ends the season, switches test mode off and deletes the fake drivers, and
+- **`/season cancel`** ends the season, switches test mode off, which keeps every fake driver, and
   **keeps the saved backup**, as `02-roster-changes.md` Part C shows. That is the route taken
   (Part I).
 
@@ -749,7 +749,7 @@ their channels is told; with images off, the calendars go out as text.
       ```
       Nothing follows it: the one check-in call standing is Round 1's, which is final and not
       called off, so no round carries a check-in's audit beneath the line.
-    - **Test mode is off**, and every fake driver deleted. **The saved backup is kept**:
+    - **Test mode is off**, and every fake driver kept, hidden. **The saved backup is kept**:
       `bot.bkup.db`, `scheduler.bkup.db` and `backup.lock` are still in the bot host folder.
 
 ---
