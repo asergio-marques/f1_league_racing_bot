@@ -138,7 +138,7 @@ def role_grant_refusal(
     which is the one moment a league is there to choose another:
 
     * **@everyone**, which is everybody on the server and is granted to nobody;
-    * a role **managed by an integration** — a bot's own, Server Booster, a linked role — which
+    * a role **managed by Discord or a bot** — a bot's own, Server Booster, a linked role — which
       Discord grants and revokes itself and refuses anybody else;
     * a role **at or above the bot's own highest**, which Discord refuses by hierarchy;
     * **any** role while the bot lacks Manage Roles.
@@ -147,7 +147,8 @@ def role_grant_refusal(
     setting and not a guarantee; it catches the misconfiguration a league can see and fix.
 
     The league's driver role is granted on the same terms, so *stands_for* and *remedy*
-    let the first two refusals say what the role is for and how to choose another. The last two
+    let the first two refusals say what the role is for and how to choose another. A managed
+    role is refused in one plain sentence that names what it cannot be given to. The last two
     name their own remedy, which is the same whatever the role is for.
     """
     if getattr(role, "is_default", None) is not None and role.is_default():
@@ -157,10 +158,7 @@ def role_grant_refusal(
         )
     if getattr(role, "managed", False):
         mention = getattr(role, "mention", None) or getattr(role, "name", "that role")
-        return (
-            f"{mention} is managed by an integration — a bot, a subscription or a linked "
-            f"role — so Discord will not let me grant it. {remedy}"
-        )
+        return f"{mention} is managed by Discord or a bot, so it can't be given to {stands_for}."
 
     me = getattr(getattr(role, "guild", None), "me", None)
     if me is None:

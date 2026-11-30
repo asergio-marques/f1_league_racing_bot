@@ -2615,12 +2615,7 @@ def _replied(interaction: MagicMock) -> str:
         "interaction-channel already another job",
         "interaction-channel already this setting",
         "base-role fixed for the season",
-        pytest.param(
-            "driver-role cannot be granted",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#742: a managed role is still refused in technical words"
-            ),
-        ),
+        "driver-role cannot be granted",
         "hub-channel already another job",
         "hub-channel already this setting",
         pytest.param("hub-channel lacks permissions"),

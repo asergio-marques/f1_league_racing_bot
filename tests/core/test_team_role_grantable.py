@@ -63,9 +63,6 @@ def test_every_role_is_refused_while_the_bot_lacks_manage_roles():
             {"managed": True},
             "<@&111> is managed by Discord or a bot, so it can't be given to a team.",
             id="managed by Discord or a bot",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#742: a managed role is still refused in technical words"
-            ),
         ),
     ],
 )
@@ -95,9 +92,6 @@ def test_a_team_s_role_is_refused_naming_why(fault, refusal):
         pytest.param(
             {"managed": True}, None, "so it can't be given to the league's drivers.",
             id="managed, with none",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#742: a managed role is still refused in technical words"
-            ),
         ),
     ],
 )
