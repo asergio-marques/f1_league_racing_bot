@@ -452,6 +452,97 @@ async def test_the_final_answers_are_saved_before_the_commit_reads_them(tmp_path
     ]
 
 
+#: The teammate question, posted earlier in Kimi's signup channel.
+TEAMMATE_QUESTION = 7102
+
+
+def _posting_as_the_bot(chan: Any) -> None:
+    """Make each message posted in *chan* from now on stand there as the bot's own, carrying the
+    buttons of the view it was posted with, as Discord gives a message back; an edit of it gives
+    it the buttons of the view it is handed."""
+    from tests.signup.test_closing_steps import _Account, _rows
+    from tests.support.season_league import BOT_USER_ID
+
+    sending = chan.send.side_effect
+
+    async def _send(content: str = "", **kwargs: Any) -> Any:
+        message = await sending(content, **kwargs)
+        message.author = _Account(BOT_USER_ID)
+        message.components = _rows(kwargs.get("view"))
+        editing = message.edit.side_effect
+
+        async def _edit(**changes: Any) -> Any:
+            edited = await editing(**changes)
+            if "view" in changes:
+                message.components = _rows(changes["view"])
+            return edited
+
+        message.edit = AsyncMock(side_effect=_edit)
+        return message
+
+    chan.send = AsyncMock(side_effect=_send)
+
+
+def _labels(message: Any) -> list[str]:
+    return [child.label for row in message.components for child in row.children]
+
+
+@pytest.mark.parametrize(("read_refused", "teammate_left", "warned"), [
+    pytest.param(False, ["Cancel Signup"], 0, id="his channel read back"),
+    pytest.param(True, ["No Preference", "Cancel Signup"], 1, id="his channel not read"),
+])
+@pytest.mark.xfail(strict=True, reason="#747: a question answered by typing keeps its answer "
+                                       "buttons, and a refused read-back is not noted")
+async def test_a_typed_teammate_leaves_its_question_only_cancel_signup_and_the_notes_question_its_own(
+    tmp_path, read_refused, teammate_left, warned,
+):
+    """No tracks selected. The teammate question stands in Kimi's signup channel with its No
+    Preference and Cancel Signup buttons, and what the bot posts there from now on stands with the
+    buttons it was posted with. Kimi types "Lewis" as his preferred teammate and the queue runs.
+    His answer is saved, his wizard asks his notes, the notes question is posted with both its
+    buttons, No Notes and Cancel Signup, and left so, and the turns in his channel are not
+    stopped.
+
+    Where his channel is read back as it stands, the teammate question is left carrying one
+    button, Cancel Signup, its No Preference gone, and the log channel has no ⚠️ line about his
+    channel. Where Discord refuses to read his channel back (403), the teammate question keeps
+    both its buttons and the log channel has one ⚠️ line under Signup naming his channel."""
+    import json
+
+    import discord
+
+    from leaguebot.signup.services.signup_views import NoNotesButtonView, NoPreferenceTeammateView
+    from tests.signup.test_closing_steps import _posted_earlier, _read_back
+    from tests.support.change_queue import http_error
+    from tests.support.season_league import BOT_USER_ID
+
+    league = await _league(tmp_path, "COLLECTING_PREFERRED_TEAMMATE", tracks=())
+    chan = league.channel(KIMI_CHANNEL)
+    _read_back(chan, fails=http_error(discord.Forbidden, status=403, text="Missing Access")
+               if read_refused else None)
+    question = _posted_earlier(
+        chan, TEAMMATE_QUESTION, author=BOT_USER_ID, content="Step 8 — Preferred Teammate",
+        view=NoPreferenceTeammateView(str(SIGNING_UP), league.bot.change_queue),
+    )
+    _posting_as_the_bot(chan)
+
+    await _type(league, "Lewis")
+    await run_queue(league.bot)
+
+    wizard = await _wizard(league)
+    assert wizard is not None and wizard["wizard_state"] == "COLLECTING_NOTES"
+    assert json.loads(wizard["draft_answers_json"])["preferred_teammate"] == "Lewis"
+    [notes] = [message for message in chan.messages.values()
+               if isinstance(getattr(message, "view", None), NoNotesButtonView)]
+    assert _labels(notes) == ["No Notes", "Cancel Signup"]
+    notes.edit.assert_not_awaited()
+    assert await stopped_job(league.db_path, KIMI_LANE) is None
+    assert _labels(question) == teammate_left
+    assert len([line for line in league.log().splitlines()
+                if f"<#{KIMI_CHANNEL}>" in line and " | Signup | " in line
+                and "⚠️" in line]) == warned, league.log()
+
+
 # ---------------------------------------------------------------------------
 # Correction mode
 # ---------------------------------------------------------------------------
