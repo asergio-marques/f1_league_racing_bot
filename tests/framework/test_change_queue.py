@@ -639,6 +639,136 @@ async def test_a_long_outcome_is_sent_in_parts(env):
     assert "\n".join(parts).split() == links
 
 
+#: The channel a change takes down, as an approval deletes the channel it was pressed in.
+TAKEN_DOWN = 707
+#: The line a change whose reply's channel it took down tells the interaction channel instead.
+TOLD = "✅ The dummy thing is done, and its channel taken down."
+#: Why the queue's telling of a change that takes down its reply's channel is marked to fail.
+TAKEN_DOWN_PENDING = "#705: the queue does not yet leave alone a reply whose channel was taken down"
+
+
+def _taking_down(change_type: Any, *, raises: bool = False) -> Any:
+    """*change_type* with a hook (`ChangeType.reply_taken_down`) saying that the channel
+    `TAKEN_DOWN` was taken down once its job "take_down" is done, the interaction channel to be told
+    `TOLD`; raising where *raises*. A queue whose change types carry no such hook yet is handed the
+    type unchanged."""
+    if "reply_taken_down" not in {f.name for f in dataclasses.fields(change_type)}:
+        return change_type
+
+    def _hook(ctx):
+        from leaguebot.framework.services.queue.change_types import TakenDown
+
+        if raises:
+            raise RuntimeError("the hook broke")
+        if not any(step.name == "take_down" and step.done for step in ctx.steps):
+            return None
+        return TakenDown(channel_id=TAKEN_DOWN, told=TOLD)
+
+    return dataclasses.replace(change_type, reply_taken_down=_hook)
+
+
+def _reply_lost(interaction: Any) -> None:
+    """Answer an edit of *interaction*'s reply, or a follow-up to it, as Discord does once the
+    channel the reply stood in is deleted."""
+    lost = http_error(discord.NotFound, status=404, text="Unknown Message")
+    interaction.edit_original_response.side_effect = lost
+    interaction.followup.send.side_effect = lost
+
+
+@pytest.mark.parametrize("case", [
+    pytest.param("in the deleted channel", marks=pytest.mark.xfail(strict=True, reason=TAKEN_DOWN_PENDING)),
+    pytest.param("none held", marks=pytest.mark.xfail(strict=True, reason=TAKEN_DOWN_PENDING)),
+    "elsewhere",
+    pytest.param("hook raises", marks=pytest.mark.xfail(strict=True, reason=TAKEN_DOWN_PENDING)),
+])
+async def test_a_change_that_takes_down_its_reply_s_channel_tells_the_interaction_channel_instead(
+    env, caplog, case,
+):
+    """A change whose one job takes down channel 707, its type saying so through its hook:
+    - pressed in channel 707, where the reply stood and is now gone, the reply is never edited
+      and no error is logged; the interaction channel is told the hook's line, mentioning nobody;
+    - asked by the bot, with no reply held, the interaction channel is told the line likewise;
+    - pressed in the interaction channel, which still stands, the reply is updated with the
+      outcome as before and the interaction channel is told nothing more;
+    - where the hook itself raises, its fault is logged on the host and the reply is updated with
+      the outcome as before, the interaction channel told nothing."""
+    from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
+
+    api = _api()
+    _queue(
+        env,
+        _taking_down(_type(steps=[_act("take_down", [])]), raises=case == "hook raises"),
+        channel_tell_change(),
+    )
+    interaction = member_interaction(env.bot)
+    if case == "in the deleted channel":
+        interaction.channel_id = TAKEN_DOWN
+        _reply_lost(interaction)
+
+    with caplog.at_level(logging.INFO):
+        if case == "none held":
+            await _ask(env, origin=api.ChangeOrigin.BOT)
+        else:
+            await _ask(env, interaction=interaction)
+        await run_queue(env.bot)
+
+    assert set(await _states(env)) == {"DONE"}
+    told = env.bot.interaction_channel.sent
+    if case in ("in the deleted channel", "none held"):
+        assert told == [TOLD]
+        allowed = env.bot.interaction_channel.send.await_args.kwargs["allowed_mentions"]
+        assert not allowed.everyone and not allowed.roles and not allowed.users
+        assert interaction.edit_original_response.await_count == 0
+        assert interaction.followup.send.await_count == 0
+        assert _host_errors(caplog) == []
+    else:
+        assert told == []
+        assert updated_reply(interaction) == "✅ Done."
+        broke = [r for r in _host_errors(caplog) if str(r.exc_info[1]) == "the hook broke"]
+        assert bool(broke) == (case == "hook raises")
+
+
+@pytest.mark.xfail(strict=True, reason=TAKEN_DOWN_PENDING)
+async def test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_alone(env, caplog):
+    """A member presses in channel 707 for a change whose first job takes that channel down and
+    whose second job then fails: the queue stops at the second job, its stop notice in the log
+    channel, but the reply, gone with its channel, is never edited, no follow-up is sent to the
+    press, and no error is logged. A league manager presses Retry with the fault cleared: the
+    change is done, the interaction channel is told the hook's line, and the reply is still never
+    edited."""
+    from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
+
+    holder: dict[str, Any] = {"fail": RuntimeError("boom")}
+    _queue(
+        env,
+        _taking_down(_type(steps=[_act("take_down", []), _fails_while(holder, "close")])),
+        channel_tell_change(),
+    )
+    interaction = member_interaction(env.bot)
+    interaction.channel_id = TAKEN_DOWN
+    _reply_lost(interaction)
+
+    with caplog.at_level(logging.INFO):
+        await _ask(env, interaction=interaction)
+        await run_queue(env.bot)
+
+        assert (await stopped_job(env.db_path))["name"] == "close"
+        assert any("The queue is stopped at job #" in line for line in await _lines(env))
+        assert interaction.edit_original_response.await_count == 0
+        assert interaction.followup.send.await_count == 0
+        assert _host_errors(caplog) == []
+        assert env.bot.interaction_channel.sent == []
+
+        holder["fail"] = None
+        await retry_job(env.bot)
+
+    assert await stopped_job(env.db_path) is None
+    assert set(await _states(env)) == {"DONE"}
+    assert env.bot.interaction_channel.sent == [TOLD]
+    assert interaction.edit_original_response.await_count == 0
+    assert _host_errors(caplog) == []
+
+
 # ---------------------------------------------------------------------------
 # Log lines and audit records
 # ---------------------------------------------------------------------------
