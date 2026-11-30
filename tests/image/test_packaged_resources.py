@@ -402,6 +402,47 @@ def test_the_calendar_background_covers_the_canvas():
     assert float(ground.get("width")) == float(root.get("width"))
 
 
+def test_the_lineup_reserve_slots_are_evenly_spaced():
+    """Every reserve slot stands one pitch from the next, and the last ends at the margin.
+
+    Widening the canvas from 1200 to 1300 px moved only part of the first band, leaving
+    two slots, a gap, then the rest. A slot's frame, picture, flag and name move as one,
+    and the second band stands directly under the first.
+    """
+    path = RESOURCES / "templates" / "lineup_template.svg"
+    root = etree.parse(str(path)).getroot()
+    group = root.find(f".//{{{SVG_NS}}}g[@id='reserve_group']")
+    rname = re.search(r"\.rname\s+\{[^}]*inline-size:\s*(\d+)px", path.read_text(encoding="utf-8"))
+    name_room = float(rname.group(1))
+    right_margin = float(root.get("width")) - 48
+
+    def x_of(element_id):
+        return float(group.find(f".//*[@id='{element_id}']").get("x"))
+
+    frames = {
+        (float(rect.get("x")), float(rect.get("y")))
+        for rect in group.iter(f"{{{SVG_NS}}}rect")
+    }
+    slots = sorted(
+        (float(image.get("y")), float(image.get("x")), image.get("id"))
+        for image in group.iter(f"{{{SVG_NS}}}image")
+        if re.fullmatch(r"reserve_driver_\d+_image", image.get("id") or "")
+    )
+    bands: dict[float, list[float]] = {}
+    for y, x, image_id in slots:
+        assert (x, y) in frames, image_id
+        stem = image_id.removesuffix("_image")
+        assert x_of(f"{stem}_flag") == x + 44, stem
+        assert x_of(f"{stem}_name") == x + 44, stem
+        bands.setdefault(y, []).append(x)
+
+    first, second = (bands[y] for y in sorted(bands))
+    gaps = [b - a for a, b in zip(first, first[1:])]
+    assert len(set(gaps)) == 1, gaps
+    assert second == first[: len(second)]
+    assert first[-1] + 44 + name_room <= right_margin, first[-1]
+
+
 # --------------------------------------------------------------------------
 # One heading rhythm across the shipped templates (2026-09-02)
 # --------------------------------------------------------------------------
