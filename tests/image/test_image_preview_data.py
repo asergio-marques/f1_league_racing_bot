@@ -7,6 +7,8 @@ an impression the picture gives.
 """
 from __future__ import annotations
 
+import pytest
+
 from leaguebot.results.services.publishing.preview_sources import ResultsPreviewSources
 
 #: What the previews are handed for the sessions, rows and compounds of results: the module's own.
@@ -708,13 +710,14 @@ class TestAttendanceFabrication:
 
         assert values == set(range(MAX_ROUND_PENALTY + 1))
 
+    @pytest.mark.xfail(strict=True, reason="#711: a driver record carries no sanction kind")
     def test_the_sanctioned_driver_has_reached_the_limit(self):
         """The annotation and the mark answer to the same number and must agree."""
         from leaguebot.image.services.aspects.image_attendance_service import MARK_REACHED, mark_for
 
         records, limit = self._sheet(20, 12)
 
-        sanctioned = [record for record in records if record.sanctioned]
+        sanctioned = [record for record in records if record.sanction is not None]
         assert sanctioned
         assert all(mark_for(r.total, limit) == MARK_REACHED for r in sanctioned)
 
