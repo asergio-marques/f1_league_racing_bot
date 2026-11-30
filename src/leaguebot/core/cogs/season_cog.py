@@ -673,7 +673,10 @@ class SeasonCog(commands.Cog):
                 lineup_lines.append(
                     "  **Teams:** " + ", ".join(t["full_name"] for t in teams)
                 )
-                if role_warning is not None:
+                # Kept out of a picture's stand-in text, as the calendar's date faults are: the
+                # warning is posted in a section of its own after the picture, and the text
+                # stands in for that picture where it is refused or cannot be drawn.
+                if role_warning is not None and not draws_lineup:
                     lineup_lines.append(role_warning)
             assignment_rows = await self.bot.placement_service.division_lineup(div.id)
             if assignment_rows:

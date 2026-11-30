@@ -1315,7 +1315,9 @@ async def test_a_lineup_shown_as_a_picture_still_warns_of_a_team_without_a_role(
         db_path, monkeypatch):
     """A finding the picture cannot show is posted either way. Pro's team Ghost has no role and
     its lineup is a picture: the report the review asks of the queue still warns that Ghost has
-    no role, in the section placed straight after the lineup."""
+    no role, in the section placed straight after the lineup. #702: the picture's stand-in text,
+    shown where the picture is refused or cannot be drawn, leaves the warning out, so it is not
+    shown twice."""
     cog = _cog(
         db_path,
         images=True,
@@ -1333,6 +1335,8 @@ async def test_a_lineup_shown_as_a_picture_still_warns_of_a_team_without_a_role(
     [lineup] = [p for p in _pictures(cog) if p["kind"] == "lineup"]
     assert 'No role assigned:** "Ghost"' in _public(messages)
     assert 'No role assigned:** "Ghost"' in _asked(cog)["report"][lineup["after_sections"]]
+    assert "No role assigned" not in lineup["text"]
+    assert "**Teams:** Red, Ghost" in lineup["text"]
 
 
 async def test_a_calendar_shown_as_a_picture_still_names_a_round_gone_by(db_path, monkeypatch):
