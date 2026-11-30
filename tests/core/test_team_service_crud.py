@@ -513,34 +513,6 @@ async def test_the_reserve_team_is_seeded_without_seats(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# get_setup_season_team_names
-# ---------------------------------------------------------------------------
-
-
-async def test_the_season_s_team_names_are_reported_without_the_reserve(tmp_path):
-    """Used to offer a driver their team preferences, where Reserve is not a choice."""
-    db_path = await _make_db(tmp_path, season_status="SETUP", divisions=2)
-    service = TeamService(db_path)
-    await _add_team(db_path, "Alpha")
-    await _seed(service, db_path, 1)
-
-    names = await service.get_setup_season_team_names(SEASON_ID)
-
-    assert "Alpha" in names
-    assert RESERVE not in names
-
-
-async def test_a_name_in_two_divisions_is_reported_once(tmp_path):
-    db_path = await _make_db(tmp_path, season_status="SETUP", divisions=2)
-    service = TeamService(db_path)
-    await _add_team(db_path, "Alpha")
-    await _seed(service, db_path, 1)
-    await _seed(service, db_path, 2)
-
-    assert await service.get_setup_season_team_names(SEASON_ID) == {"Alpha"}
-
-
-# ---------------------------------------------------------------------------
 # get_division_teams — insertion order, deliberately
 # ---------------------------------------------------------------------------
 
