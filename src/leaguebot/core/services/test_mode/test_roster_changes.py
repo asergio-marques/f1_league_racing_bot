@@ -16,8 +16,9 @@ approved, and its nationality is the one its signup gave.
 **The refusals are the check's**, judged at the ask and again as the change starts, in the league's
 log channel either time, in the words the command has always used: test mode not on, and what
 creating the driver is refused for (`judge_add_on`): the name and no live season. The ID given out
-holds no signup, which the `signed_up_read` hook, handed to the change type, answers. The save judges once more on its own connection, ending the change in the same words
-where one has come up since, changing nothing and not stopping the lane.
+holds no signup, which the `signed_up_read` hook, handed to the change type, answers. The save
+judges once more on its own connection, ending the change in the same words where one has come up
+since, changing nothing and not stopping the lane.
 
 **One SAVE** creates the driver (`seat_on`) and writes the `TEST_DRIVER_ADDED` audit entry, which
 records the driver and its ID, and the log line, stamped by the queue's clock. The synthetic id is
