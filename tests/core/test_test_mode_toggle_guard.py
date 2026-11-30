@@ -85,10 +85,6 @@ BACKUP_KEPT = (
 
 FAKE_DRIVER = "9000000000000000001"
 
-REFUSAL_WORDED = (
-    "#729: the real-driver refusal still says switching test mode off deletes every fake driver"
-)
-
 
 # ── The league ────────────────────────────────────────────────────────────────
 
@@ -302,7 +298,6 @@ class TestEnabling:
         assert (audit["change_type"], audit["actor_id"]) == (AUDIT_TYPE, ACTOR_ID)
         assert await stopped_job(db_path) is None
 
-    @pytest.mark.xfail(strict=True, reason=REFUSAL_WORDED)
     async def test_a_real_driver_refuses_it(self, cog, db_path):
         """A real driver is assigned. Admin runs the command: it is refused at once in the
         command's words, naming the one driver, seen by Admin alone, one refusal line names Admin
@@ -623,7 +618,6 @@ async def _a_real_driver_signs_up(db_path: str) -> None:
         pytest.param(False, _leave_configuration, NOT_IN_CONFIGURATION, id="on_moved_on"),
         pytest.param(
             False, _a_real_driver_signs_up, ONE_REAL_DRIVER, id="on_real_driver",
-            marks=pytest.mark.xfail(strict=True, reason=REFUSAL_WORDED),
         ),
         pytest.param(True, _leave_configuration, NOT_IN_CONFIGURATION, id="off_moved_on"),
     ],

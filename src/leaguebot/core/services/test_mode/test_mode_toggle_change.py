@@ -10,8 +10,8 @@ path.
 **The refusals are the check's**, judged at the ask and again as the change starts, in the
 league's log channel either time: no season in Configuration, and, to turn test mode on, a real
 driver on the server. Test mode is chosen for a season, while it is in Configuration; and a real
-roster and test mode may not share a server, since switching test mode off deletes every fake
-driver and while it is on the signup and placement paths refuse real drivers outright.
+roster and test mode may not share a server, since while it is on the signup and placement paths
+refuse real drivers outright.
 
 **Turning test mode on is one SAVE**: the flag, the modules' part through the hook for test mode
 turned on (results seeds its points configurations), handed the save's own connection and the
@@ -119,8 +119,7 @@ NOT_IN_CONFIGURATION = (
 )
 REAL_DRIVERS = (
     "⛔ Test mode cannot be enabled while this server has **{count}** real driver(s).\n"
-    "Test mode is for an empty league — disabling it deletes every fake "
-    "driver, and while it is on no real driver may sign up or be placed."
+    "Test mode is for an empty league — while it is on no real driver may sign up or be placed."
 )
 DISABLED = (
     "✅ Test mode **disabled**. "
