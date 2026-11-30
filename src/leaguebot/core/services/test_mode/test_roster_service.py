@@ -92,9 +92,9 @@ async def _next_synthetic_id_on(db: aiosqlite.Connection, signed_up_read: Awaite
     """Return the next synthetic driver ID to give out: the one above the highest a fake driver
     holds, stepping past each ID that holds a signup.
 
-    The ID is **not plain MAX + 1**. A fake driver deleted after signing up (by test mode ending,
-    say) leaves their signup under their ID, and a new driver given that ID would show the deleted
-    one's nationality and answers. *signed_up_read* asks signup which IDs those are, so that the
+    The ID is **not plain MAX + 1**. A fake driver deleted after signing up (in a database from
+    before test mode kept its drivers when it ended) leaves their signup under their ID, and a new
+    driver given that ID would show the deleted one's nationality and answers. *signed_up_read* asks signup which IDs those are, so that the
     hook is required here and a caller cannot hand out a used ID by leaving it out
     (`test_each_driver_takes_the_next_synthetic_id_and_no_seat`).
     """
@@ -116,9 +116,9 @@ async def _next_synthetic_id_on(db: aiosqlite.Connection, signed_up_read: Awaite
 async def _reattach_history(db, discord_user_id: str, profile_id: int) -> None:
     """Give a driver created by test mode the history an earlier one of the same identifier left.
 
-    Test mode deletes its drivers when it is switched off, and keeps their history entries.
-    A driver created again under the same identifier in a later season holds that history as their
-    own.
+    A database from before test mode kept its drivers when it ended holds history entries of
+    drivers it deleted then, kept unlinked. A driver created again under the same identifier holds
+    that history as their own.
     """
     await db.execute(
         "UPDATE driver_history_entries SET driver_profile_id = ? "
@@ -452,8 +452,8 @@ async def delete_test_drivers_on(
 ) -> None:
     """Delete the fake drivers *profile_ids*, keeping their history, on *db*, committing nothing.
 
-    Deleted by ``delete_driver_profiles``, the route `roster clear` and switching test mode
-    off take, so a table that comes to hold a driver is let go of here as well.
+    Deleted by ``delete_driver_profiles``, the route `roster remove` and `roster clear` take,
+    so a table that comes to hold a driver is let go of here as well.
     """
     from leaguebot.core.services.seasons.season_lifecycle_service import delete_driver_profiles
 
