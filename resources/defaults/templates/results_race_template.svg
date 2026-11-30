@@ -64,7 +64,7 @@
 
        The legend in the right of the footer stands with the rest of the footer
        and carries fastest_lap_legend_group of its own. It says that a lap is
-       marked by colour, which is untrue of a session that conferred no bonus,
+       marked by colour, which is untrue of a session with no fastest lap,
        so it must leave when the plate does — and a group is how a template says
        that a piece of chrome belongs to a thing that may not be drawn. It has
        its own rather than sitting inside fastest_lap_group because it is drawn
