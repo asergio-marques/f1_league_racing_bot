@@ -316,10 +316,10 @@ async def test_buttons_discord_will_not_remove_are_noted_and_the_closing_goes_on
     Where Discord refuses the review panel's edit (403) and finds the Cancel Signup question
     already gone (404), the closing is done all the same: his lane is not stopped, his typing is
     revoked and the deletion armed; the platform question and the correction choices lose their
-    buttons; and the log channel has one ⚠️ line saying the buttons in his signup channel could
-    not all be removed and one saying messages there were already gone, each naming the channel
-    under Signup. Where Discord refuses to read the channel back (403), the closing is done just
-    the same, with the one ⚠️ line and no line of messages gone. A fault that is not Discord's
+    buttons; and the log channel has one ⚠️ line under Signup naming his signup channel and one
+    line under Signup naming it and saying messages there were already gone. Where Discord refuses
+    to read the channel back (403), the closing is done just the same, with the one ⚠️ line and no
+    line of messages gone. A fault that is not Discord's
     refusal stops his lane at `close_signup`, with the deletion not armed."""
     league = await _league(tmp_path)
     earlier = await _signup_so_far(league, edit_fails=edit_fails)
