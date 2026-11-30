@@ -27,6 +27,8 @@ _KIND = "core.driver_assign_bulk"
 _NICO, _NICO_PAST = 109, 110
 #: An account that is not in the server.
 _STRANGER = 111
+#: The first synthetic account test mode gives a fake driver.
+_KEPT_FAKE = 9_000_000_000_000_000_001
 
 
 async def _placing_bulk(tmp_path):
@@ -247,6 +249,16 @@ async def _past_account_gone(league):
     league.absent.add(_NICO)
 
 
+async def _kept_fake_driver(league):
+    """Test mode is off, and a fake driver a past test season left behind is kept, Not Signed Up,
+    on its synthetic account, which Discord knows as no member."""
+    await league.write(
+        "INSERT INTO driver_profiles (id, discord_user_id, current_state, is_test_driver) "
+        "VALUES (50, ?, 'NOT_SIGNED_UP', 1)", str(_KEPT_FAKE),
+    )
+    league.absent.add(_KEPT_FAKE)
+
+
 async def _placements_open_mid_season(league):
     """The season is Ongoing with placements open, as a closed mid-season signup window leaves it:
     its divisions active, no round run, Lewis's seat at Ferrari in Pro confirmed and every other
@@ -307,6 +319,10 @@ async def _as_built(_league):
             "is not in the server.",
             id="past-account-gone",
         ),
+        pytest.param(
+            _kept_fake_driver, f"<@{_KEPT_FAKE}>, Am, Williams",
+            f"<@{_KEPT_FAKE}> is not a member of this server.", id="a-kept-fake-driver",
+        ),
     ],
 )
 async def test_a_refused_line_places_nobody(tmp_path, arrange, second, reason):
@@ -315,7 +331,8 @@ async def test_a_refused_line_places_nobody(tmp_path, arrange, second, reason):
     Oscar into McLaren, whose last free seat the first line takes; Charles into Williams in Am,
     where he already holds a seat; Oscar, holding no profile, with the signup module on; Oscar
     into a division named Masters, or a team Haas, neither of which exists; a member who is not
-    in the server; or Nico's past account, whose current account has left the server. Or the
+    in the server; Nico's past account, whose current account has left the server; or, with test
+    mode off, a fake driver a past test season kept, by its synthetic account. Or the
     season is Ongoing with placements open, Lewis holding a confirmed seat at Ferrari in Pro, and
     the second line puts Lewis into Williams in Am. Nobody is
     placed, Valtteri included, no profile is made, no audit entry is written and no change is
