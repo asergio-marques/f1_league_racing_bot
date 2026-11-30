@@ -525,7 +525,8 @@ async def test_the_last_answer_commits_the_record_and_posts_the_review_panel_as_
     """Kimi has answered every question but his notes, and types "Happy to race anywhere". At
     once nothing is saved and no panel posted. When the queue runs his signup is saved with
     every answer and his notes, he is Pending Admin Approval, his wizard is cleared, the review
-    panel is posted in his channel, and the ⏳ is taken off his message."""
+    panel is posted in his channel, and the ⏳ is taken off his message. His first review panel
+    replaces none, so his channel is never read back for an earlier one."""
     league = await _league(tmp_path, state="COLLECTING_NOTES", draft=ANSWERED_TO_NOTES)
 
     message = await _type(league, "Happy to race anywhere")
@@ -547,6 +548,7 @@ async def test_the_last_answer_commits_the_record_and_posts_the_review_panel_as_
     assert await _draft(league) == {}
     assert len(_panels(league)) == 1
     assert MARK not in message.marks
+    league.channel(KIMI_CHANNEL).history.assert_not_called()
 
 
 async def test_the_last_answer_hands_the_submission_to_the_league_and_the_panel_comes_back_on_the_lane(
