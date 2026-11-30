@@ -58,6 +58,7 @@ from tests.support.season_league import (
     FERRARI_ROLE,
     LEWIS,
     MAX,
+    MCLAREN,
     MCLAREN_ROLE,
     PRO,
     PRO_ROLE,
@@ -75,6 +76,7 @@ from tests.support.season_league import (
     driver_state,
     pending_completion_league,
     posted_forecast,
+    profile_id,
     reply,
     round_id,
     season_end_changes,
@@ -87,6 +89,7 @@ from tests.support.season_league import (
 
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
+KEPT = "#729: completing a test season still deletes its fake drivers"
 COMPLETED = "✅ Season marked as complete."
 SUCCESS = "Admin (`<@77>`) | /season complete | Success\n  season: Season #3"
 INCOMPLETE = "Admin (`<@77>`) | /season complete | Incomplete"
@@ -561,9 +564,14 @@ async def test_a_signup_window_that_cannot_be_closed_stops_the_queue(tmp_path):
 
 
 @pytest.mark.parametrize("where", [
-    "the flush", "the test drivers' deletion",
+    pytest.param("the flush", marks=pytest.mark.xfail(strict=True, reason=KEPT)),
+    pytest.param("the switch-off", marks=pytest.mark.xfail(strict=True, reason=KEPT)),
 ])
 async def test_test_mode_that_cannot_be_switched_off_stops_the_queue(tmp_path, monkeypatch, where):
+    """Test mode is on and its fake driver seated; the forecasts' flush, or the switch-off on the
+    end save, fails. The queue stops with the season active, the fake driver Assigned and the flag
+    on; retried, the season completes, the flag is off and the fake driver is kept, Not Signed
+    Up."""
     failing = {"now": where == "the flush"}
     if where == "the flush":
         _flush_failing(monkeypatch, failing)
@@ -574,7 +582,7 @@ async def test_test_mode_that_cannot_be_switched_off_stops_the_queue(tmp_path, m
         await run_queue(league.bot)
         assert await _stopped_at(league) == ("flush_forecasts", None)
     else:
-        with _failing("clear_all_test_drivers_on"):
+        with _failing("switch_test_mode_off_on"):
             await run_queue(league.bot)
         assert await _stopped_at(league) == ("end", None)
     assert await _status(league) == "ACTIVE"
@@ -586,7 +594,7 @@ async def test_test_mode_that_cannot_be_switched_off_stops_the_queue(tmp_path, m
     failing["now"] = False
     await retry_job(league.bot)
     assert await _status(league) == "COMPLETED"
-    assert await driver_state(league, TEST_DRIVER) is None
+    assert await driver_state(league, TEST_DRIVER) == "NOT_SIGNED_UP"
     config = await league.rows("SELECT test_mode_active FROM server_configs")
     assert config[0]["test_mode_active"] == 0
 
@@ -1530,7 +1538,12 @@ async def test_a_history_entry_is_written_for_every_division_each_driver_took_pa
     assert (await _change(league))["state"] == "DONE"
 
 
+@pytest.mark.xfail(strict=True, reason=KEPT)
 async def test_test_mode_is_switched_off_in_the_save_before_the_season_is_archived(tmp_path):
+    """Test mode is on and its fake driver seated at McLaren; the season's archive fails on the
+    end save, which leaves the fake driver and the flag as they were. Retried, the flag is off and
+    the season archived, and the fake driver is kept: Not Signed Up, their history entry linked to
+    them and their seat in the completed season still theirs."""
     league = await pending_completion_league(tmp_path, test_mode=True)
     await _asked(league)
 
@@ -1546,12 +1559,60 @@ async def test_test_mode_is_switched_off_in_the_save_before_the_season_is_archiv
 
     names = [name for name, _key in await _names(league)]
     assert names.index("flush_forecasts") < names.index("end") < names.index("discard_backup")
-    assert await driver_state(league, TEST_DRIVER) is None
+    assert await driver_state(league, TEST_DRIVER) == "NOT_SIGNED_UP"
     assert [row for row in await _history(league) if row[0] == str(TEST_DRIVER)]
+    linked = await league.rows(
+        "SELECT driver_profile_id FROM driver_history_entries WHERE discord_user_id = ?",
+        str(TEST_DRIVER),
+    )
+    assert [row["driver_profile_id"] for row in linked] == [profile_id(TEST_DRIVER)]
+    seats = await league.rows(
+        "SELECT ts.team_instance_id FROM driver_season_assignments dsa "
+        "JOIN team_seats ts ON ts.id = dsa.team_seat_id "
+        "WHERE dsa.driver_profile_id = ? AND dsa.season_id = ?",
+        profile_id(TEST_DRIVER), SEASON_ID,
+    )
+    assert [row["team_instance_id"] for row in seats] == [MCLAREN]
     config = await league.rows("SELECT test_mode_active FROM server_configs")
     assert config[0]["test_mode_active"] == 0
     assert await _status(league) == "COMPLETED"
     assert not backup_saved(league)
+
+
+@pytest.mark.xfail(strict=True, reason=KEPT)
+async def test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again(
+    tmp_path,
+):
+    """Test mode is on and its fake driver Tester seated at McLaren; the season completes, which
+    switches test mode off. A new season is set up and test mode turned on again: the roster's
+    listing shows Tester, Not Signed Up, and the test-mode `/signup start` naming Tester by ID
+    asks `signup.start` for them rather than refusing, as it would for any fake driver."""
+    from tests.signup.test_signup_test_cog import _run_test_command
+
+    from leaguebot.core.services.test_mode.test_roster_service import list_test_drivers
+    from leaguebot.signup.services.wizard_changes import START
+
+    league = await pending_completion_league(tmp_path, test_mode=True)
+    await _asked(league)
+    await run_queue(league.bot)
+    assert await _status(league) == "COMPLETED"
+
+    await league.write(
+        "INSERT INTO seasons (id, start_date, status, season_number) "
+        "VALUES (?, '2031-06-01', 'SETUP', 4)",
+        SEASON_ID + 1,
+    )
+    await league.set_test_mode(True)
+
+    listed = await list_test_drivers(None, league.db_path, league.bot.driver_names_read)
+    assert [(d.discord_user_id, d.state) for d in listed] == [(TEST_DRIVER, "NOT_SIGNED_UP")]
+
+    with patch.object(league.bot.change_queue, "ask", AsyncMock()) as ask:
+        await _run_test_command(league, "signup start", str(TEST_DRIVER))
+    ask.assert_awaited_once()
+    kind, payload = ask.await_args.args
+    assert kind == START
+    assert payload["user_id"] == str(TEST_DRIVER)
 
 
 async def test_the_portraits_of_the_drivers_deleted_are_discarded_after_the_save(
