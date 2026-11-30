@@ -892,7 +892,7 @@ _MODIFY_CHANGES = [
             "Shorthand: `McLaren` → `MCL`",
             "Its artwork is now looked for as `mcl`, not `mclaren` — rename the file in the team "
             "image directory.",
-            f"Role: <@&{ALPINE_ROLE}>",
+            f"Role: {_MCLAREN_TO_ALPINE}",
         ),
         id="both-names-and-the-role", marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
     ),
@@ -962,7 +962,8 @@ async def test_a_team_modify_its_row_mapping_audit_entries_and_line_are_one_save
     and as it became ("role: McLaren (<@&812>) → Alpine (<@&813>)"); no role is given or taken on
     Discord, no driver
     being seated; no division's teams change; and the acknowledgement is updated to today's reply,
-    naming each change: both names', the artwork's new filename and the role; the full name's alone;
+    naming each change: both names', the artwork's new filename and the role as it was and as it
+    became, "Role: McLaren (<@&812>) → Alpine (<@&813>)"; the full name's alone;
     the shorthand's and the artwork's new filename; or the role's alone, "Role: McLaren (<@&812>) →
     Alpine (<@&813>)". Takes the place of `test_team_modals.py`'s
     mocked "changing both names records them and names the artwork file",
@@ -1202,7 +1203,8 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_modify_and_the_lane
     lane is not stopped, and Ferrari's change, asked after, goes through: Ferrari is mapped to 814,
     one `TEAM_ROLE_CONFIG` entry records it (Ferrari, 811 to 814) and no `TEAM_NAMES` entry, its
     names being unchanged, and its success line follows McLaren's refusal, stating the role as it
-    was and as it became, "role: Ferrari (<@&811>) → Haas (<@&814>)"."""
+    was and as it became, "role: Ferrari (<@&811>) → Haas (<@&814>)", as its reply does, "Role:
+    Ferrari (<@&811>) → Haas (<@&814>)"."""
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.settings_league import last_said, log_lines
 
@@ -1211,6 +1213,7 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_modify_and_the_lane
     ferrari = await _ask_modify(league, "Ferrari", role_id=HAAS_ROLE)
     gone = _check_then(league, "core.team_modify", _mclaren_removed_meanwhile)
     await run_queue(league.bot)
+    ferrari_to_haas = _was_to(_named("Ferrari", 811), _named("Haas", HAAS_ROLE))
 
     assert gone == [True]
     assert last_said(mclaren) == _GONE
@@ -1228,13 +1231,10 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_modify_and_the_lane
         line for line in await log_lines(league) if "/team modify" in line or _MODIFY_FORM in line
     ] == [
         _refusal(_MODIFY_FORM, _GONE),
-        _modify_line(
-            "Scuderia Ferrari", "Ferrari",
-            _was_to(_named("Ferrari", 811), _named("Haas", HAAS_ROLE)),
-        ),
+        _modify_line("Scuderia Ferrari", "Ferrari", ferrari_to_haas),
     ]
     assert await stopped_job(league.db_path) is None
-    assert last_said(ferrari) == _modified("Scuderia Ferrari", f"Role: <@&{HAAS_ROLE}>")
+    assert last_said(ferrari) == _modified("Scuderia Ferrari", f"Role: {ferrari_to_haas}")
 
 
 async def test_a_team_modify_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
@@ -1272,6 +1272,8 @@ async def test_a_team_modify_asked_again_while_it_waits_is_refused_as_a_repeat(t
 
 #: Ferrari's role as it stood, and Alpine's that `/team modify` gives it, as the reply names each.
 _FERRARI_TO_ALPINE = _was_to(_named("Ferrari", 811), _named("Alpine", ALPINE_ROLE))
+#: McLaren's role as it stood, and Haas's that `/team modify` gives it, as the reply names each.
+_MCLAREN_TO_HAAS = _was_to(_named("McLaren", 812), _named("Haas", HAAS_ROLE))
 
 
 async def _seated_league(tmp_path):
@@ -1300,8 +1302,9 @@ async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_p
     `TEAM_ROLE_CONFIG` entry records it (Ferrari, 811 to 813), and then the queue moves Lewis's
     roles in a job of its own: 811 taken and 813 given, Discord's audit log told "Team's role
     changed" for each. Max, whose placement is unconfirmed, and Tester, a test driver holding no
-    role, are left alone and get no job; McLaren's Charles is untouched. The reply is today's,
-    naming the role and "1 seated driver(s) moved to the new role.", and the success line counts
+    role, are left alone and get no job; McLaren's Charles is untouched. The reply names the role
+    as it was and as it became, "Role: Ferrari (<@&811>) → Alpine (<@&813>)", and then "1 seated
+    driver(s) moved to the new role.", and the success line counts
     one seated driver moved and states the role as it was and as it became, "role: Ferrari
     (<@&811>) → Alpine (<@&813>)". Takes the place of `test_team_modals.py`'s mocked "changing the role
     moves the drivers seated in the team" and `test_driver_move.py`'s "every confirmed driver of
@@ -1347,7 +1350,8 @@ async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_p
     assert league.granted == {LEWIS: [ALPINE_ROLE]}
     assert league.revoke_reasons[LEWIS] == league.grant_reasons[LEWIS] == [_MODIFY_REASON]
     assert last_said(asked) == _modified(
-        "Scuderia Ferrari", f"Role: <@&{ALPINE_ROLE}>", "1 seated driver(s) moved to the new role.",
+        "Scuderia Ferrari", f"Role: {_FERRARI_TO_ALPINE}",
+        "1 seated driver(s) moved to the new role.",
     )
     assert _team_lines(await log_lines(league), "/team modify") == [
         _modify_line("Scuderia Ferrari", "Ferrari", _FERRARI_TO_ALPINE, moved=1),
@@ -1361,14 +1365,16 @@ async def test_a_role_refused_after_a_team_modify_is_reported_and_the_queue_goes
     role, 813, then that of McLaren with Haas's, 814, before the queue runs; Discord refuses to
     give Lewis any role (403 Missing Permissions). The queue runs both. Ferrari's change stands,
     saved before the roles were asked of Discord: Ferrari is mapped to 813; Lewis has 811 taken
-    and nothing given; Max has 811 taken and 813 given. Ferrari's reply is today's, counting the
+    and nothing given; Max has 811 taken and 813 given. Ferrari's reply names the role as it was
+    and as it became, "Role: Ferrari (<@&811>) → Alpine (<@&813>)", counting the
     one driver moved in full, then "⚠️ Done, but on Discord:" and a bullet, "the role <@&813>
     could not be given to <@101>: Discord refused or failed a request from the bot"; its success
     line states the role as it was and as it became, "Ferrari (<@&811>) → Alpine (<@&813>)",
     counts one driver moved and carries a "not done:" line in the same words, its mentions in
     code. The lane is not stopped, and McLaren's change, asked after, is made in full: McLaren is
-    mapped to 814, Charles has 812 taken and 814 given, Tester is left alone, its reply is today's
-    alone, and its success line states the role as "McLaren (<@&812>) → Haas (<@&814>)"."""
+    mapped to 814, Charles has 812 taken and 814 given, Tester is left alone, and its reply and
+    success line state the role as it was and as it became, "McLaren (<@&812>) → Haas
+    (<@&814>)"."""
     import discord
 
     from tests.support.change_queue import http_error, run_queue, stopped_job
@@ -1390,22 +1396,18 @@ async def test_a_role_refused_after_a_team_modify_is_reported_and_the_queue_goes
     assert league.revoked == {LEWIS: [811], MAX: [811], CHARLES: [812]}
     assert league.granted == {MAX: [ALPINE_ROLE], CHARLES: [HAAS_ROLE]}
     assert last_said(ferrari) == (
-        _modified("Scuderia Ferrari", f"Role: <@&{ALPINE_ROLE}>",
+        _modified("Scuderia Ferrari", f"Role: {_FERRARI_TO_ALPINE}",
                   "1 seated driver(s) moved to the new role.")
         + f"\n⚠️ Done, but on Discord:\n• {problem}"
     )
     assert _team_lines(await log_lines(league), "/team modify") == [
         _modify_line("Scuderia Ferrari", "Ferrari", _FERRARI_TO_ALPINE, moved=1)
         + f"\n  not done: {_as_logged(problem)}",
-        _modify_line(
-            "McLaren F1 Team", "McLaren",
-            _was_to(_named("McLaren", 812), _named("Haas", HAAS_ROLE)),
-            moved=1,
-        ),
+        _modify_line("McLaren F1 Team", "McLaren", _MCLAREN_TO_HAAS, moved=1),
     ]
     assert await stopped_job(league.db_path) is None
     assert last_said(mclaren) == _modified(
-        "McLaren F1 Team", f"Role: <@&{HAAS_ROLE}>", "1 seated driver(s) moved to the new role.",
+        "McLaren F1 Team", f"Role: {_MCLAREN_TO_HAAS}", "1 seated driver(s) moved to the new role.",
     )
 
 
@@ -1810,6 +1812,7 @@ async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save
     ]
 
 
+@pytest.mark.xfail(strict=True, reason=_WAS_NAMED)
 async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queue_goes_on(
     tmp_path,
 ):
@@ -1824,7 +1827,8 @@ async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queu
     "the role <@&816> could not be given to <@101>: Discord refused or failed a request from the
     bot"; its success line carries a "not done:" line in the same words, its mentions in code.
     The lane is not stopped, and McLaren's change, asked after, is made in full: McLaren is
-    mapped to 814, Charles has 812 taken and 814 given, and its reply is today's alone."""
+    mapped to 814, Charles has 812 taken and 814 given, and its reply reports no problem, naming the
+    role as it was and as it became, "Role: McLaren (<@&812>) → Haas (<@&814>)"."""
     import discord
 
     from tests.support.change_queue import http_error, run_queue, stopped_job
@@ -1853,5 +1857,5 @@ async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queu
     ]
     assert await stopped_job(league.db_path) is None
     assert last_said(mclaren) == _modified(
-        "McLaren F1 Team", f"Role: <@&{HAAS_ROLE}>", "1 seated driver(s) moved to the new role.",
+        "McLaren F1 Team", f"Role: {_MCLAREN_TO_HAAS}", "1 seated driver(s) moved to the new role.",
     )
