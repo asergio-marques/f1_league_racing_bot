@@ -37,8 +37,9 @@ service by its file, not its folder.
 
 **What the framework asks of the league it does not decide.** `authority` declares the authority
 tiers the change queue asks (who is a league admin, who a league manager) and `league_settings` the
-league's settings the posting handlers read (the claimed server, the roles and the log channel),
-each as a protocol. Core's `ConfigService` fulfils both, so the rule stays in core
+league's settings the posting handlers and the change queue read (the claimed server, the roles,
+the log channel, and the interaction channel, which the queue reads to tell a change's outcome where
+its reply is lost), each as a protocol. Core's `ConfigService` fulfils both, so the rule stays in core
 (`core.md`, "Services, and what each owns") and no framework service names a core type; only
 `LeagueBot` does, for the type checker (`architecture.md`, "How the code is laid out").
 
@@ -202,6 +203,9 @@ told to a channel as a change of its own is `channel.tell` (`channel_tell_change
 than a message holds is posted in parts, and where one part fails the retry sends what is left. It
 is also how the queue tells the interaction channel the outcome of a change that deleted its own
 reply's channel (`ChangeType.reply_taken_down`; `architecture.md`, "How a change is carried out").
+The press of a change that deleted the channel it stood in is not followed up on either: where the
+log channel fails, neither the stop notice nor the delivery of a job's lines falls back on a
+follow-up to the press (`_answerable_in_place`), which could only fail.
 
 ### Settings
 

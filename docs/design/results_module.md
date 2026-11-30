@@ -547,7 +547,7 @@ results makes is a job of a change, and every function that posts carries `posts
 | The heading over a round's verdicts | notice, through `send_notice`, its picture drawn by `ImageDrawing.draw_banner` | the verdicts channel | — | `verdict_banner_messages`, saved in the job's `record` | takes it down, but where it heads a sanction card |
 | An attendance sanction card | notice | the verdicts channel | the driver it names | not kept; its banner is marked `heads_sanctions` | leaves it, as attendance's |
 | The called-off note | notice, silent, through core's `post_cancellation_message` | the division's results channel | nobody | `called_off_notes`, saved in the job's `record` (`record_note_on`) | takes it down |
-| The line told where a reply went with its channel | notice, a follow-on `channel.tell` of core's queue | the interaction channel | nobody (the presser is named, not pinged) | not kept | leaves it |
+| The line told where a reply went with its channel | notice, a follow-on `channel.tell` of the framework's queue | the interaction channel | nobody (the presser is named, not pinged) | not kept | leaves it |
 | The batch notice | notice | the submission or amendment channel | nobody | the job's result, read by `delete_batch_notice` | goes with the channel |
 | A submission or amendment channel | bot-owned channel | beside the interaction channel | — | `round_submission_channels.channel_id`, `round_amend_channels.channel_id`, saved in the job's `record` | takes it down |
 | The submission's opening line | in a bot-owned channel | the submission channel | the interaction role | the job's result | goes with the channel |
@@ -629,14 +629,16 @@ the section that lists them (`review_posting.with_drawn_notices`).
 **Three presses delete the channel they were answered in:** the appeals approval, an amendment's
 appeals stage and Cancel Amendment. Each gives its change type a `reply_taken_down` hook, which
 reads the steps and, once `review_posting.channel_taken_down` finds the `delete_channel` job done,
-answers with that channel's id and the line the reply would have carried: the round, the division
-and who pressed, by mention and so pinging nobody, then what was not done and, for the two
-approvals, the pictures' notices (`ChangeType.reply_taken_down`, `architecture.md`, "How a change is
-carried out"). A discarded deletion leaves the channel standing, so the hook answers nothing and
+answers with that channel's id and a line taken from what the steps' results hold; what the line
+says is the results specification's ("Penalties and appeals are settled in the submission channel",
+"Amending a submitted session"), and the mechanism is the framework's (`ChangeType.reply_taken_down`,
+`architecture.md`, "How a change is carried out"). A discarded deletion leaves the channel standing, so the hook answers nothing and
 the reply is updated as for any change. The hooks read what the steps' results hold and post
 nothing, so no post of results' is made off the queue for it. A stop after the deletion posts
-nothing new: only `close` is left after it, which cannot be discarded, so the change always ends
-through Retry and tells its line then.
+nothing new, and the change tells its line once it ends, whichever way it does (Retry, Discard or a
+restart). What follows the deletion differs by change: the appeals approval's `close` follows it
+and cannot be discarded, so that change always ends through Retry; the amendment's appeals stage's
+`close` follows it and can be discarded; Cancel Amendment has no job after it.
 
 **Results' posts off the queue** are `architecture.md`'s exceptions alone ("Every post is made in a
 job"): its replies, the configuration picker's edit of the message pressed (`_ConfigSelectView`),

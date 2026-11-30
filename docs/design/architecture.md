@@ -507,7 +507,7 @@ would make the file's write wait on a record of it.
   channel and the line to tell instead). The queue leaves such a reply alone, at the end and at a
   stop alike, rather than edit a message that went with its channel and log the refusal as a
   fault, and where the reply cannot be updated otherwise it asks the interaction channel to be
-  told the line as a follow-on, `channel.tell`, in the done-save. The queue stays blind to the
+  told the line as a follow-on, `channel.tell`, in the save that marks the change done. The queue stays blind to the
   modules: it reads the hook and the interaction channel in the settings' own protocol, and knows
   nothing of the change that answered.
 - **Checked before it is queued, and again before it runs.** Whatever can be checked is checked (the
@@ -1507,8 +1507,9 @@ request itself fails, and the queue once the change is under way.
 - **Changes**, from whatever starting point, are reported by the queue: the outcome to whoever asked
   while their reply can still be updated, and otherwise to the log channel (see "How a change is
   carried out"), and to the log channel as the change's specification asks. A reply that went with
-  a channel the change deleted is not a failure: the queue does not edit it, and tells the
-  interaction channel the line the change gave in its place.
+  a channel the change deleted is not a failure: the queue does not edit it, and where an
+  interaction channel is set (otherwise a warning on the host) tells it the line the change gave in
+  its place.
 - **Commands, buttons and forms** go through `report_failure`
   (`framework/utils/interaction_errors.py`), called by the `LeagueCommandTree`, `LeagueView` and
   `LeagueModal` base classes. What the member and the log channel are told is the core
