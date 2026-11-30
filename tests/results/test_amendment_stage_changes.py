@@ -1198,26 +1198,16 @@ async def test_a_later_round_s_replacements_do_not_license_the_amended_round_s_t
 #: Round 5's report for Max, and the banner heading it.
 FIFTH_REPORT = 8984
 FIFTH_BANNER = 8985
+#: The written heading over a batch of round 5's verdicts or cards, image generation being off.
+ROUND_5_HEADING = "**Season 1 Pro Round 5**"
 
 
-async def test_an_amendment_that_sanctions_keeps_the_banner_its_card_stands_under(tmp_path):
-    """Results spec, amendment: a banner that also heads an attendance sanction card is kept.
-    Round 3 is amended in a division already at round 5, whose report for Max stands under its
-    banner. The rebuild carries the totals to round 5, where Max is over a threshold: the sanction
-    jobs run before the superseded announcements are taken down, so his card goes beneath round
-    5's banner as it stands, and that banner is kept, though it heads a card only once the
-    rebuild was planned. The other superseded banner and announcements come down. The double's
-    announcement posts the card as the real hook does, through `announce_sanction`, beneath the
-    banner of the round it is handed."""
+def _cards_posted_for_real(league: ReviewLeague) -> list[int]:
+    """Make the double's announcement post the card as the real hook does, through
+    `announce_sanction`, at the foot of the verdicts channel beneath the latest banner of the round
+    it is handed. Gives the list each such round is appended to as its card is announced."""
     from leaguebot.results.services.review import verdict_announcement_service
 
-    league = await _amend_league(tmp_path, reports_approved=True, attendance=True)
-    await _seed_round(league, LATER_ROUND_ID, 4, "Spa")
-    fifth = await _seed_round(league, LAST_ROUND_ID, 5, "Monza")
-    await _announced_verdict(league, fifth[MAX], FIFTH_REPORT, description="Pit lane speeding")
-    await _banner(league, ROUND_ID, OLD_BANNER)
-    await _banner(league, LAST_ROUND_ID, FIFTH_BANNER)
-    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
     headed_by: list[int] = []
     recorded = league.attendance.announce_sanction
 
@@ -1234,21 +1224,50 @@ async def test_an_amendment_that_sanctions_keeps_the_banner_its_card_stands_unde
         )
 
     league.attendance.announce_sanction = _announce
+    return headed_by
+
+
+async def _heads_sanctions(league: ReviewLeague, banner: int) -> int:
+    return await one(
+        league.db_path,
+        "SELECT heads_sanctions FROM verdict_banner_messages WHERE message_id = ?",
+        str(banner),
+    )
+
+
+@pytest.mark.xfail(strict=True, reason="#712: the card goes beneath round 5's old banner")
+async def test_an_amendment_that_sanctions_keeps_the_banner_its_card_stands_under(tmp_path):
+    """Results spec, amendment; image spec, verdict banner: a sanction card goes beneath the
+    banner the rebuild posts for its round, and the round's old banner comes down. Round 3 is
+    amended in a division already at round 5, whose report for Max stands under round 5's old
+    banner. The rebuild carries the totals to round 5, where Max is over a threshold. It announces
+    round 5's report again under a new round 5 heading before it works out the sanctions, so Max's
+    card goes beneath that new heading, which is marked as heading a card and kept; round 5's old
+    banner heads no card and comes down with round 3's and the superseded announcements."""
+    league = await _amend_league(tmp_path, reports_approved=True, attendance=True)
+    await _seed_round(league, LATER_ROUND_ID, 4, "Spa")
+    fifth = await _seed_round(league, LAST_ROUND_ID, 5, "Monza")
+    await _announced_verdict(league, fifth[MAX], FIFTH_REPORT, description="Pit lane speeding")
+    await _banner(league, ROUND_ID, OLD_BANNER)
+    await _banner(league, LAST_ROUND_ID, FIFTH_BANNER)
+    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    headed_by = _cards_posted_for_real(league)
     await _approve_appeals(league)
     await run_queue(league.bot)
 
     assert await stopped_at(league) is None
     assert headed_by == [LAST_ROUND_ID]
+    sent = league.sent_to(VERDICTS_CHANNEL)
+    [heading] = _sent_saying(league, ROUND_5_HEADING)
+    [report] = _sent_saying(league, "Pit lane speeding")
+    card = sent[-1]
+    assert sent.index(heading) < sent.index(report) < sent.index(card)
+    assert await _heads_sanctions(league, heading) == 1
+    assert heading in await _banners_left(league)
     said = league.channel(VERDICTS_CHANNEL).messages
-    assert FIFTH_BANNER in said
-    assert FIFTH_BANNER in await _banners_left(league)
-    assert await one(
-        league.db_path,
-        "SELECT heads_sanctions FROM verdict_banner_messages WHERE message_id = ?",
-        str(FIFTH_BANNER),
-    ) == 1
-    for superseded in (OLD_BANNER, OLD_VERDICT, FIFTH_REPORT):
+    for superseded in (FIFTH_BANNER, OLD_BANNER, OLD_VERDICT, FIFTH_REPORT):
         assert superseded not in said
+    assert FIFTH_BANNER not in await _banners_left(league)
     assert OLD_BANNER not in await _banners_left(league)
 
 
