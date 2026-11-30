@@ -824,7 +824,7 @@ Each is stated where it lives and pinned by the test named.
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|
-| Scoring compares every row for the fastest lap, the posted holder skips the disqualified and non-starters | `fastest_lap`'s module docstring | `test_the_holder_is_marked_whether_or_not_it_scored` (its disqualified-driver case) |
+| Scoring compares every row for the fastest lap, the posted holder skips the disqualified and non-starters | `track_fastest_lap_holder_id`'s docstring, beside `fastest_lap`'s module docstring | `test_the_holder_is_marked_whether_or_not_it_scored` (its disqualified-driver case) |
 | A replacement is posted before the message it replaces is deleted | `review_posting`'s docstring | `test_a_replacement_is_posted_before_the_old_message_is_deleted` |
 | A round's standings posting is kept on its own row, never on a snapshot | `set_standings_message_id_on`, `_drop_superseded_driver_rows` | `test_a_recomputation_that_reorders_a_round_leaves_its_standings_posting_found` |
 | A posting's chunks are the ids recorded; nothing that follows it is deleted | `_send_chunked`, `_delete_posting` | `test_nothing_that_merely_follows_the_posting_is_deleted`, `test_a_posting_that_fails_part_way_takes_its_first_chunks_down` |
