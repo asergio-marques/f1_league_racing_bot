@@ -37,6 +37,7 @@ from tests.support.change_queue import (
     member_interaction,
     queued_log_lines,
     register,
+    reply_lost,
     restart_queue,
     retry_job,
     run_queue,
@@ -667,14 +668,6 @@ def _taking_down(change_type: Any, *, raises: bool = False) -> Any:
     return dataclasses.replace(change_type, reply_taken_down=_hook)
 
 
-def _reply_lost(interaction: Any) -> None:
-    """Answer an edit of *interaction*'s reply, or a follow-up to it, as Discord does once the
-    channel the reply stood in is deleted."""
-    lost = http_error(discord.NotFound, status=404, text="Unknown Message")
-    interaction.edit_original_response.side_effect = lost
-    interaction.followup.send.side_effect = lost
-
-
 @pytest.mark.parametrize("case", [
     pytest.param("in the deleted channel", marks=pytest.mark.xfail(strict=True, reason=TAKEN_DOWN_PENDING)),
     pytest.param("none held", marks=pytest.mark.xfail(strict=True, reason=TAKEN_DOWN_PENDING)),
@@ -703,7 +696,7 @@ async def test_a_change_that_takes_down_its_reply_s_channel_tells_the_interactio
     interaction = member_interaction(env.bot)
     if case == "in the deleted channel":
         interaction.channel_id = TAKEN_DOWN
-        _reply_lost(interaction)
+        reply_lost(interaction)
 
     with caplog.at_level(logging.INFO):
         if case == "none held":
@@ -746,7 +739,7 @@ async def test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_a
     )
     interaction = member_interaction(env.bot)
     interaction.channel_id = TAKEN_DOWN
-    _reply_lost(interaction)
+    reply_lost(interaction)
 
     with caplog.at_level(logging.INFO):
         await _ask(env, interaction=interaction)

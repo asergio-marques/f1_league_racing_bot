@@ -33,6 +33,7 @@ from tests.support.change_queue import (
     discard_job,
     http_error,
     member_interaction,
+    reply_lost,
     restart_queue,
     retry_job,
     run_queue,
@@ -132,14 +133,6 @@ async def _division_active(league: ReviewLeague) -> None:
 
 #: Why the outcome of an approval that deletes the channel it was pressed in is marked to fail.
 TOLD_PENDING = "#705: the outcome of an approval whose channel is deleted is not yet told in the interaction channel"
-
-
-def _reply_lost(interaction: Any) -> None:
-    """Answer an edit of *interaction*'s reply, or a follow-up to it, as Discord does once the
-    submission channel the reply stood in is deleted."""
-    lost = http_error(discord.NotFound, status=404, text="Unknown Message")
-    interaction.edit_original_response.side_effect = lost
-    interaction.followup.send.side_effect = lost
 
 
 def _told(league: ReviewLeague) -> str:
@@ -331,7 +324,7 @@ async def test_a_discarded_final_results_repost_is_named_in_the_interaction_chan
     with caplog.at_level(logging.INFO):
         await run_queue(league.bot)
         assert await stopped_at(league) == "post_session_results"
-        _reply_lost(interaction)
+        reply_lost(interaction)
 
         await discard_job(league.bot)
 
@@ -389,11 +382,11 @@ async def test_the_approval_s_outcome_names_the_session_picture_drawn_with_notic
     with stack:
         interaction = await _approve(league, pressed_in=SUBMISSION_CHANNEL)
         if not refused:
-            _reply_lost(interaction)
+            reply_lost(interaction)
         await run_queue(league.bot)
         if refused:
             assert await stopped_at(league) == "post_session_results"
-            _reply_lost(interaction)
+            reply_lost(interaction)
             results.send_fails = None
             await retry_job(league.bot)
 
@@ -577,7 +570,7 @@ async def test_no_changes_with_nothing_staged_finishes_the_round_through_the_que
     interaction channel is told the round is final with no corrections staged."""
     league = await _league(tmp_path)
     interaction = await _approve(league, staged=[], pressed_in=SUBMISSION_CHANNEL)
-    _reply_lost(interaction)
+    reply_lost(interaction)
     with caplog.at_level(logging.INFO):
         await run_queue(league.bot)
 
@@ -620,7 +613,7 @@ async def test_the_manager_is_told_the_round_is_final(tmp_path, caplog):
     assert re.search(r"job #\d+", acknowledgement(interaction)), (
         "the appeals approval's acknowledgement does not name its job"
     )
-    _reply_lost(interaction)
+    reply_lost(interaction)
 
     with caplog.at_level(logging.INFO):
         await run_queue(league.bot)

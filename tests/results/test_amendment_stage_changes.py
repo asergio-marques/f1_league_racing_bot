@@ -43,7 +43,7 @@ from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.attendance.services.hooks.attendance_after_review import sanction_card_texts
 from leaguebot.framework.db.database import get_connection
 from leaguebot.results.services.publishing.results_post_service import set_standings_message_id_on
-from tests.results.test_appeals_approval_change import _reply_errors, _reply_lost, _told
+from tests.results.test_appeals_approval_change import _reply_errors, _told
 from tests.support.change_queue import (
     MEMBER_ID,
     acknowledgement,
@@ -51,6 +51,7 @@ from tests.support.change_queue import (
     http_error,
     member_interaction,
     queued_log_lines,
+    reply_lost,
     restart_queue,
     retry_job,
     run_queue,
@@ -662,7 +663,7 @@ async def test_the_amendment_reply_names_what_was_discarded(tmp_path, caplog):
     with caplog.at_level(logging.INFO):
         await run_queue(league.bot)
         assert await stopped_at(league) == "post_session_results"
-        _reply_lost(interaction)
+        reply_lost(interaction)
 
         await discard_job(league.bot)
 
@@ -778,7 +779,7 @@ async def test_the_amendment_s_outcome_names_the_session_picture_drawn_with_noti
     )]
     with stack, caplog.at_level(logging.INFO):
         interaction = await _approve_appeals(league, pressed_in=AMEND_CHANNEL)
-        _reply_lost(interaction)
+        reply_lost(interaction)
         await run_queue(league.bot)
 
     held = [(n, line) for n, line in enumerate(league.bot.log_channel.sent, 1)

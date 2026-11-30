@@ -44,7 +44,7 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.core.services.seasons.season_service import SeasonService
 from leaguebot.results.services.submission import result_submission_service, paste_reading
 from leaguebot.results.services.submission.paste_reading import DivisionValidationData
-from tests.results.test_appeals_approval_change import _reply_errors, _reply_lost, _told
+from tests.results.test_appeals_approval_change import _reply_errors, _told
 from tests.support.change_queue import (
     MARK,
     MEMBER_ID,
@@ -54,6 +54,7 @@ from tests.support.change_queue import (
     held_on,
     http_error,
     member_interaction,
+    reply_lost,
     retry_job,
     run_queue,
     step_rows,
@@ -815,7 +816,7 @@ async def test_cancel_amendment_reverts_and_deletes_the_channel_as_jobs(
     assert await _winner(league) == MAX
     assert not _deleted(league)
 
-    _reply_lost(press)
+    reply_lost(press)
     with caplog.at_level(logging.INFO):
         await run_queue(league.bot)
 

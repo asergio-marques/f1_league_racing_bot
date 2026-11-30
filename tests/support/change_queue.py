@@ -709,6 +709,14 @@ def member_interaction(bot: Any, *, user: Any = None, created_at: datetime | Non
     return interaction
 
 
+def reply_lost(interaction: Any) -> None:
+    """Answer an edit of *interaction*'s reply, or a follow-up to it, as Discord does once the
+    channel the reply stood in is deleted (#705)."""
+    lost = http_error(discord.NotFound, status=404, text="Unknown Message")
+    interaction.edit_original_response.side_effect = lost
+    interaction.followup.send.side_effect = lost
+
+
 class _InItsSlot:
     """*interaction*, its response read from discord.py's response slot (`_cs_response`), as a
     real interaction's is, so that what puts another response in the slot is answered through."""
