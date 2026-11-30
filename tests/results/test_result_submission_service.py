@@ -558,41 +558,64 @@ async def test_channel_not_in_penalty_review_when_flag_zero(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+_ROW = "1, <@100>, T400, 1:23:45.678, 1:25.000, N/A"
+
+
 @pytest.mark.parametrize(
-    "header, expected",
-    [("FL: <@12345>", 12345), ("FL: <@!99999>", 99999), ("fl: <@777>", 777)],
-    ids=["mention", "legacy mention", "lower case"],
+    "lines, expected, rows",
+    [
+        (["FL: <@12345>", _ROW], 12345, [_ROW]),
+        (["FL: <@!99999>", _ROW], 99999, [_ROW]),
+        (["fl: <@777>", _ROW], 777, [_ROW]),
+        ([_ROW, "FL: <@12345>"], 12345, [_ROW]),
+        ([_ROW, "FL: <@12345>", "", "   "], 12345, [_ROW]),
+        (["FL: <@12345>"], 12345, []),
+    ],
+    ids=["mention", "legacy mention", "lower case", "last line", "last line then blank",
+         "only line"],
 )
-def test_extract_fl_override_present(header, expected):
-    """A valid FL: header is stripped and the driver ID is returned. FL: <@!id> (legacy
-    mention format) is also accepted, and the 'FL:' prefix is matched case-insensitively."""
-    lines = [header, "1, <@100>, T400, 1:23:45.678, 1:25.000, N/A"]
-    fl_id, remaining = extract_fl_override(lines)
+def test_extract_fl_override_present(lines, expected, rows):
+    """A valid FL: line is stripped and the driver ID is returned, with no refusal. It may be the
+    first line or the last line that is not blank; FL: <@!id> (legacy mention format) is also
+    accepted, the 'FL:' prefix is matched case-insensitively, and a paste of the FL: line alone
+    counts it once."""
+    fl_id, remaining, refusal = extract_fl_override(lines)
     assert fl_id == expected
-    assert remaining == ["1, <@100>, T400, 1:23:45.678, 1:25.000, N/A"]
+    assert [line for line in remaining if line.strip()] == rows
+    assert refusal is None
+
+
+def test_extract_fl_override_refuses_a_line_at_both_ends():
+    """A paste with an FL: line first and another last names no holder: both lines are stripped
+    and the paste is refused, the reason saying only one may be given."""
+    fl_id, remaining, refusal = extract_fl_override(["FL: <@1>", _ROW, "FL: <@2>"])
+    assert fl_id is None
+    assert remaining == [_ROW]
+    assert refusal == (
+        "Only one `FL:` line may be given — the first line or the last, not both."
+    )
 
 
 @pytest.mark.parametrize(
     "lines",
     [
-        ["1, <@100>, T400, 1:23:45.678, 1:25.000, N/A"],
-        ["1, <@100>, T400, 1:23:45.678, 1:25.000, N/A", "2, <@200>, T500, +0:05.000, 1:26.000, N/A"],
+        [_ROW],
+        [_ROW, "2, <@200>, T500, +0:05.000, 1:26.000, N/A"],
     ],
     ids=["one row", "two rows"],
 )
 def test_extract_fl_override_absent(lines):
-    """When no FL: header is present, None is returned and lines is unchanged: a first line
-    that looks like a driver row is not consumed."""
-    fl_id, remaining = extract_fl_override(lines)
+    """When no FL: line is present, None is returned with no refusal and lines is unchanged: a
+    first or last line that looks like a driver row is not consumed."""
+    fl_id, remaining, refusal = extract_fl_override(lines)
     assert fl_id is None
     assert remaining is lines  # same object — unchanged
+    assert refusal is None
 
 
 def test_extract_fl_override_empty_list():
-    """Empty input returns (None, [])."""
-    fl_id, remaining = extract_fl_override([])
-    assert fl_id is None
-    assert remaining == []
+    """Empty input returns (None, [], None)."""
+    assert extract_fl_override([]) == (None, [], None)
 
 
 # ---------------------------------------------------------------------------

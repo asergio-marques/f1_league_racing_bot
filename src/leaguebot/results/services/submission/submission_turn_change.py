@@ -352,7 +352,9 @@ def turn_steps(
 
         lines = content.splitlines()
         current_of = await paste_reading.current_accounts(ctx.db_path)
-        fl_override, lines = paste_reading.extract_current_fl_override(lines, expected, current_of)
+        fl_override, lines, fl_refusal = paste_reading.extract_current_fl_override(
+            lines, expected, current_of
+        )
         if resubmission:
             # Checked against the resubmission's own drafts, not the stored results being
             # replaced: those may be wrong in exactly the way that made the manager resubmit.
@@ -374,6 +376,8 @@ def turn_steps(
             POST_PROMPT,
             {"channel_id": channel_id, "round_id": round_id, "session_type": expected.value},
         )
+        if fl_refusal is not None:
+            errors.insert(0, fl_refusal)
         if errors:
             error_list = "\n".join(f"• {e}" for e in errors)
             return StepResult(
@@ -617,7 +621,7 @@ def turn_steps(
                 POST_PROMPT,
                 {
                     "channel_id": channel_id, "round_id": round_id,
-                    "session_type": upcoming.value, "override_fl": True,
+                    "session_type": upcoming.value,
                 },
             ))
             return StepResult(result={"saved": True}, lines=lines, then=tuple(then))

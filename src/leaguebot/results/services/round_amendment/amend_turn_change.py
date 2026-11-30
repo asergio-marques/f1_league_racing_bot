@@ -283,7 +283,7 @@ def turn_steps(
             each.strip() for each in str(payload["content"]).strip().splitlines() if each.strip()
         ]
         current_of = await paste_reading.current_accounts(ctx.db_path)
-        fl_override, lines_raw = paste_reading.extract_current_fl_override(
+        fl_override, lines_raw, fl_refusal = paste_reading.extract_current_fl_override(
             lines_raw, expected, current_of
         )
         # A driver's team must agree across the round's sessions. The sessions being replaced are
@@ -303,6 +303,9 @@ def turn_steps(
                 team_names=data.team_names, team_of_shorthand=data.team_of_shorthand,
             )
         )
+
+        if fl_refusal is not None:
+            errors.insert(0, fl_refusal)
 
         def refused(reply: str, reason: str) -> StepResult:
             """The whole amendment ends, earlier pastes and all (decided 2026-09-21): the paste
@@ -432,7 +435,7 @@ def turn_steps(
         channel_id = int(payload["channel_id"])
         asking: list[PlannedStep] = [PlannedStep(POST_PROMPT, {
             "channel_id": channel_id, "round_id": int(payload["round_id"]),
-            "session_type": upcoming.value, "override_fl": True,
+            "session_type": upcoming.value,
         })]
         if payload.get("several"):
             # Which of the amendment's sessions is asked for, as the pastes follow one another.

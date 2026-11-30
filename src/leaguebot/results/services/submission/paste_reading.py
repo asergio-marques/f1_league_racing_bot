@@ -41,8 +41,8 @@ def _placeholders(items) -> str:
 # Times, gaps and lap gaps are read by the shared parsers (#362): one strict form across the
 # bot, the one this paste always asked for.
 
-# Optional fastest-lap override header:  FL: <@123>  (case-insensitive). The mention is the
-# shared one (#362), so the header names a driver exactly as a row of the paste does.
+# Optional fastest-lap override line:  FL: <@123>  (case-insensitive). The mention is the
+# shared one (#362), so the line names a driver exactly as a row of the paste does.
 _FL_OVERRIDE_RE = re.compile(rf"^FL:\s*{USER_MENTION}\s*$", re.IGNORECASE)
 
 
@@ -282,25 +282,36 @@ def _validate_race_row_wizard(line: str, is_first: bool) -> ParsedRaceRow | str:
 # Validation — block-level function
 # ---------------------------------------------------------------------------
 
-def extract_fl_override(lines: list[str]) -> tuple[int | None, list[str]]:
-    """Strip an optional ``FL: <@user_id>`` header from the start of *lines*.
+_BOTH_FL_LINES = "Only one `FL:` line may be given — the first line or the last, not both."
 
-    Returns ``(fl_driver_id, remaining_lines)``.  If the first line does not
-    match the header pattern, returns ``(None, lines)`` unchanged.
-    Only meaningful for race sessions; callers should ignore the override for
+
+def extract_fl_override(lines: list[str]) -> tuple[int | None, list[str], str | None]:
+    """Strip an optional ``FL: <@user_id>`` line from *lines*: the first line or the last that
+    is not blank, so a paste can come straight from the game with the line added at either end.
+
+    Returns ``(fl_driver_id, remaining_lines, refusal)``.  If neither end matches, returns
+    ``(None, lines, None)`` with *lines* unchanged.  A line at both ends names no holder: both
+    are stripped and the refusal says only one may be given.  A paste of the one line counts it
+    once.  Only meaningful for race sessions; callers should ignore the override for
     qualifying submissions.
     """
-    if not lines:
-        return None, lines
-    m = _FL_OVERRIDE_RE.match(lines[0].strip())
-    if m is None:
-        return None, lines
-    return int(m.group(1)), lines[1:]
+    last = next((i for i in range(len(lines) - 1, -1, -1) if lines[i].strip()), None)
+    if last is None:
+        return None, lines, None
+    at_first = _FL_OVERRIDE_RE.match(lines[0].strip())
+    at_last = _FL_OVERRIDE_RE.match(lines[last].strip())
+    if at_first is not None and at_last is not None and last != 0:
+        return None, lines[1:last] + lines[last + 1:], _BOTH_FL_LINES
+    if at_first is not None:
+        return int(at_first.group(1)), lines[1:], None
+    if at_last is not None:
+        return int(at_last.group(1)), lines[:last] + lines[last + 1:], None
+    return None, lines, None
 
 
 def extract_current_fl_override(
     lines: list[str], session_type: SessionType, current_of: Mapping[int, int]
-) -> tuple[int | None, list[str]]:
+) -> tuple[int | None, list[str], str | None]:
     """`extract_fl_override` for a race session, the holder moved onto their current account.
 
     The rows of the paste are moved onto current accounts by `validate_submission_block`, so
@@ -308,11 +319,11 @@ def extract_current_fl_override(
     that now read `<@new>` (issue #243). A qualifying session carries no override.
     """
     if session_type.is_qualifying:
-        return None, lines
-    fl_override, lines = extract_fl_override(lines)
+        return None, lines, None
+    fl_override, lines, refusal = extract_fl_override(lines)
     if fl_override is not None:
         fl_override = current_of.get(fl_override, fl_override)
-    return fl_override, lines
+    return fl_override, lines, refusal
 
 
 _Row = TypeVar("_Row", ParsedQualifyingRow, ParsedRaceRow)

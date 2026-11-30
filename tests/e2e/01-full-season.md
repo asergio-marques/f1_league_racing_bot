@@ -623,7 +623,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       📋 Submit **Race** results (one driver per line), or type `CANCELLED`.
       Format: `Position, @Driver, Team, TotalTime, FastestLap, TimePenalties`
       Team: its shorthand.
-      Optional first line: `FL: @Driver` to designate the fastest-lap holder (use when two drivers share the same lap time).
+      Optional first or last line: `FL: @Driver` to designate the fastest-lap holder (use when two drivers share the same lap time).
       ```
       The ⏳ on your message comes off.
     - **Log**, two messages:
@@ -2562,7 +2562,7 @@ paste of step 137 ready before step 136.
          📋 Submit **Race** results (one driver per line), or type `CANCELLED`.
          Format: `Position, @Driver, Team, TotalTime, FastestLap, TimePenalties`
          Team: its shorthand.
-         Optional first line: `FL: @Driver` to override fastest-lap holder.
+         Optional first or last line: `FL: @Driver` to designate the fastest-lap holder (use when two drivers share the same lap time).
          ```
        - nothing in `#d1-results`, `#d1-standings`, `#d1-verdicts` or `#d1-attendance`.
      - **Log:** nothing: opening an amendment writes no line of its own.

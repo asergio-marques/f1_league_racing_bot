@@ -194,8 +194,9 @@ async def test_the_channel_is_recorded_before_anything_is_waited_for(tmp_path, m
 
 async def test_the_manager_is_pointed_at_the_channel(tmp_path, monkeypatch):
     """Once the queue opens Alex's amendment of round 3's Feature Race, his acknowledgement is
-    updated to name the amendment channel, and the opening there names the round, its division
-    and the sessions amended."""
+    updated to name the amendment channel, the opening there names the round, its division and
+    the sessions amended, and the Feature Race's prompt says the `FL:` line may be the first or
+    the last, in the words of a first submission."""
     league = await _league(tmp_path, monkeypatch)
 
     interaction = await _ask_open(league)
@@ -204,6 +205,11 @@ async def test_the_manager_is_pointed_at_the_channel(tmp_path, monkeypatch):
     [opening] = [text for text in _texts(league) if "Amend Results" in text]
     assert "Round 3 (Pro)" in opening
     assert "Sessions: Feature Race." in opening
+    [prompt] = [text for text in _texts(league) if text.startswith("📋 Submit **")]
+    assert (
+        "Optional first or last line: `FL: @Driver` to designate the fastest-lap holder "
+        "(use when two drivers share the same lap time)."
+    ) in prompt
 
 
 # ---------------------------------------------------------------------------
@@ -272,13 +278,18 @@ async def test_the_sessions_existing_configuration_is_kept_where_still_attached(
     assert (await _active_race(league))["config_name"] == "Standard"
 
 
-async def test_a_fastest_lap_override_in_the_paste_is_passed_on(tmp_path, monkeypatch):
-    """Alex's amended Feature Race opens with "FL: <@102>", naming Max, who finished. Once the
-    queue runs, the amended Feature Race carries Max as its fastest-lap override."""
+@pytest.mark.parametrize("paste", [
+    pytest.param(f"FL: <@{MAX}>\n{RACE_PASTE}", id="first line"),
+    pytest.param(f"{RACE_PASTE}\nFL: <@{MAX}>", id="last line"),
+])
+async def test_a_fastest_lap_override_in_the_paste_is_passed_on(tmp_path, monkeypatch, paste):
+    """Alex's amended Feature Race carries "FL: <@102>", naming Max, who finished, as its first
+    line or as its last. Once the queue runs, the amended Feature Race carries Max as its
+    fastest-lap override."""
     league = await _league(tmp_path, monkeypatch)
     await _ask_open(league)
 
-    await _type(league, f"FL: <@{MAX}>\n{RACE_PASTE}")
+    await _type(league, paste)
 
     assert await stopped_job(league.db_path) is None
     assert (await _active_race(league))["fl_driver_override"] == MAX
@@ -329,6 +340,28 @@ async def test_a_fastest_lap_override_for_a_driver_not_in_the_paste_is_refused(
     assert "refused for Alex" in refusals[0]
     assert "FL override" in refusals[0]
     assert "AMEND_REJECTED" not in league.log()
+
+
+async def test_an_amendment_paste_with_an_fl_line_at_both_ends_is_rejected(
+    tmp_path, monkeypatch,
+):
+    """Alex's amended Feature Race has "FL: <@101>" as its first line and "FL: <@102>" as its
+    last. Once its turn runs, nothing is written, Lewis still ahead; the amendment channel is told
+    validation errors were found, the log channel says only one `FL:` line may be given, and the
+    amendment is ended: its channel deleted and its row closed."""
+    league = await _league(tmp_path, monkeypatch)
+    await _ask_open(league)
+
+    await _type(league, f"FL: <@{LEWIS}>\n{RACE_PASTE}\nFL: <@{MAX}>")
+
+    assert await _winner(league) == LEWIS
+    assert any("validation errors were found" in text for text in _texts(league))
+    assert (
+        "Only one `FL:` line may be given — the first line or the last, not both."
+    ) in league.log()
+    assert _deleted(league)
+    [row] = await _amendment_rows(league)
+    assert row["closed_at"] is not None
 
 
 @pytest.mark.parametrize(

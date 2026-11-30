@@ -209,7 +209,7 @@ def resubmission_start_change(*, queue: ChangeQueue, server_config: ReadServerCo
             result={"prompted": True},
             then=(PlannedStep(POST_PROMPT, {
                 "channel_id": int(payload["channel_id"]), "round_id": int(payload["round_id"]),
-                "session_type": first.value, "override_fl": True,
+                "session_type": first.value,
             }),),
         )
 

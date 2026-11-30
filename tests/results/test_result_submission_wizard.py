@@ -648,18 +648,42 @@ async def test_a_fastest_lap_override_naming_a_non_finisher_is_refused(tmp_path,
     assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
 
 
-async def test_a_valid_fastest_lap_override_is_saved(tmp_path, monkeypatch):
-    """The admin pastes the race with a fastest-lap override naming Max: the race is saved with
-    Max as its override."""
+@pytest.mark.parametrize("race", [
+    pytest.param("FL: <@102>\n" + RACE_PASTE, id="first line"),
+    pytest.param(RACE_PASTE + "\nFL: <@102>", id="last line"),
+])
+async def test_a_valid_fastest_lap_override_is_saved(tmp_path, monkeypatch, race):
+    """The admin pastes the race with a fastest-lap override naming Max, as its first line or as
+    its last: the race is saved with Max as its override."""
     league = await _paste_league(tmp_path, monkeypatch)
 
-    await _paste(league, QUALI_PASTE, "FL: <@102>\n" + RACE_PASTE)
+    await _paste(league, QUALI_PASTE, race)
 
     rows = await league.rows(
         "SELECT fl_driver_override FROM session_results WHERE round_id = ? "
         "AND session_type = 'FEATURE_RACE'", ROUND_3,
     )
     assert [r["fl_driver_override"] for r in rows] == [102]
+
+
+async def test_a_paste_with_an_fl_line_at_both_ends_is_refused(tmp_path, monkeypatch):
+    """The admin pastes the qualifying, then a race with "FL: <@101>" as its first line and
+    "FL: <@102>" as its last, then the race again with neither. The second paste is refused as
+    failing validation, saying only one `FL:` line may be given, and the race is saved from the
+    third, with no override."""
+    league = await _paste_league(tmp_path, monkeypatch)
+
+    await _paste(league, QUALI_PASTE, "FL: <@101>\n" + RACE_PASTE + "\nFL: <@102>", RACE_PASTE)
+
+    said = _sub_said(league)
+    assert "Validation failed" in said
+    assert "• Only one `FL:` line may be given — the first line or the last, not both." in said
+    assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
+    rows = await league.rows(
+        "SELECT fl_driver_override FROM session_results WHERE round_id = ? "
+        "AND session_type = 'FEATURE_RACE'", ROUND_3,
+    )
+    assert [r["fl_driver_override"] for r in rows] == [None]
 
 
 # ---------------------------------------------------------------------------

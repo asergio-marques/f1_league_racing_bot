@@ -125,16 +125,18 @@ async def test_current_accounts_maps_the_leagues_past_accounts(tmp_path):
 
 
 def test_an_fl_override_naming_a_past_account_names_the_current_one():
-    """E37: `FL: <@PAST>` over rows the validator moves onto NOW."""
+    """E37: `FL: <@PAST>` over rows the validator moves onto NOW, with no refusal."""
     lines = [f"FL: <@{PAST}>", "row"]
 
-    override, rest = extract_current_fl_override(lines, SessionType.FEATURE_RACE, {PAST: NOW})
+    override, rest, refusal = extract_current_fl_override(
+        lines, SessionType.FEATURE_RACE, {PAST: NOW}
+    )
 
-    assert (override, rest) == (NOW, ["row"])
+    assert (override, rest, refusal) == (NOW, ["row"], None)
 
 
 def test_a_qualifying_paste_carries_no_override_to_map():
     lines = [f"FL: <@{PAST}>"]
     assert extract_current_fl_override(
         lines, SessionType.FEATURE_QUALIFYING, {PAST: NOW}
-    ) == (None, lines)
+    ) == (None, lines, None)
