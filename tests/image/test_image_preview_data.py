@@ -7,8 +7,6 @@ an impression the picture gives.
 """
 from __future__ import annotations
 
-import pytest
-
 from leaguebot.results.services.publishing.preview_sources import ResultsPreviewSources
 
 #: What the previews are handed for the sessions, rows and compounds of results: the module's own.
