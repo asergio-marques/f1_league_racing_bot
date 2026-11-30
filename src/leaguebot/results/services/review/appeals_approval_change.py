@@ -74,6 +74,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    TakenDown,
 )
 from leaguebot.core.services.drivers.driver_service import current_account_map_for_division
 from leaguebot.core.services.seasons import season_lifecycle_service, season_service
@@ -322,6 +323,27 @@ def appeals_approval_change(
         left = [*review_posting.not_done(ctx), *review_verdicts.not_done(ctx)]
         return review_posting.with_drawn_notices(ctx, "\n".join([reply, *left]))
 
+    def reply_taken_down(ctx: OutcomeContext) -> TakenDown | None:
+        """The approval deletes the channel it was pressed in, and the reply with it: the line
+        the interaction channel is told in its place names the round, the division and who
+        approved, then what was not done and the pictures' notices, as the reply would have."""
+        channel_id = review_posting.channel_taken_down(ctx)
+        applied = next((view for view in ctx.steps if view.name == _APPLY), None)
+        if channel_id is None or applied is None or _discarded(applied.result):
+            return None
+        result = applied.result or {}
+        corrections = int(result.get("corrections", 0))
+        what = (
+            f"{_plural(corrections, 'correction', 'corrections')} applied"
+            if corrections else "with no corrections staged"
+        )
+        told = (
+            f"✅ Round {result.get('round_number', '?')} ({result.get('division_name', '?')}) is "
+            f"final: its appeals were approved by <@{ctx.actor_id}>, {what}."
+        )
+        left = [*review_posting.not_done(ctx), *review_verdicts.not_done(ctx)]
+        return TakenDown(channel_id, review_posting.with_drawn_notices(ctx, "\n".join([told, *left])))
+
     steps: dict[str, Step] = {
         **posting_steps(drawing, driver_names_read),
         **review_verdicts.verdict_steps(now, attendance, drawing, driver_names_read),
@@ -350,4 +372,5 @@ def appeals_approval_change(
         key=lambda payload: f"{KIND}:{payload['round_id']}",
         doing=doing,
         outcome=outcome,
+        reply_taken_down=reply_taken_down,
     )

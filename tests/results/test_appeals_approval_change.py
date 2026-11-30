@@ -130,10 +130,6 @@ async def _division_active(league: ReviewLeague) -> None:
         await db.commit()
 
 
-#: Why the outcome of an approval that deletes the channel it was pressed in is marked to fail.
-TOLD_PENDING = "#705: the outcome of an approval whose channel is deleted is not yet told in the interaction channel"
-
-
 def _told(league: ReviewLeague) -> str:
     """What the interaction channel (#bot-commands) was sent, every message in order."""
     return "\n".join(league.bot.interaction_channel.sent)
@@ -306,7 +302,6 @@ async def test_a_final_results_repost_discord_refuses_is_retried(tmp_path):
     assert "The round is final" in updated_reply(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
 async def test_a_discarded_final_results_repost_is_named_in_the_interaction_channel(
     tmp_path, caplog,
 ):
@@ -348,7 +343,6 @@ SESSION_NOTICE = "Font7 was unavailable, so a substitute was drawn"
     pytest.param(False, id="first try"),
     pytest.param(True, id="retried as text"),
 ])
-@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
 async def test_the_approval_s_outcome_names_the_session_picture_drawn_with_notices(
     tmp_path, refused, caplog,
 ):
@@ -563,7 +557,6 @@ async def test_the_season_is_wound_down_as_a_change_of_its_own_when_the_division
     assert wind_downs[0]["id"] > approvals[0]["id"]
 
 
-@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
 async def test_no_changes_with_nothing_staged_finishes_the_round_through_the_queue(tmp_path, caplog):
     """Alex presses No Changes / Confirm in the submission channel with no correction staged: the
     round is made final through the queue, no appeal recorded, and the submission channel deleted.
@@ -602,7 +595,6 @@ async def test_a_second_appeals_approval_while_the_first_is_in_hand_is_refused(t
     assert await _appeal_penalty(league.db_path) == -5000
 
 
-@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
 async def test_the_manager_is_told_the_round_is_final(tmp_path, caplog):
     """Alex presses Approve in the submission channel with one correction staged: Alex is answered
     at once, naming the job. The approval deletes the submission channel, and with it the reply,
