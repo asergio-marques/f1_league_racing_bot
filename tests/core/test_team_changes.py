@@ -896,7 +896,7 @@ _MODIFY_CHANGES = [
             "image directory.",
             f"Role: {_MCLAREN_TO_ALPINE}",
         ),
-        id="both-names-and-the-role", marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+        id="both-names-and-the-role",
     ),
     pytest.param(
         {"full_name": "McLaren Racing"},
@@ -932,7 +932,7 @@ _MODIFY_CHANGES = [
         ],
         _modify_line("McLaren F1 Team", "McLaren", _MCLAREN_TO_ALPINE),
         _modified("McLaren F1 Team", f"Role: {_MCLAREN_TO_ALPINE}"),
-        id="the-role-alone", marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+        id="the-role-alone",
     ),
 ]
 
@@ -1192,7 +1192,6 @@ async def test_a_team_modify_is_judged_again_as_it_starts(tmp_path, fields, mean
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_WAS_NAMED)
 async def test_a_refusal_found_inside_the_save_ends_the_team_modify_and_the_lane_goes_on(
     tmp_path,
 ):
@@ -1297,7 +1296,6 @@ async def _seated_league(tmp_path):
     return league
 
 
-@pytest.mark.xfail(strict=True, reason=_WAS_NAMED)
 async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_path):
     """architecture.md, "A job that fails stops its lane": the roles of a team's members follow
     its change, one job for each member. The season is ongoing, so the form offers the role
@@ -1363,7 +1361,6 @@ async def test_a_team_modify_moves_its_seated_drivers_roles_after_the_save(tmp_p
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=_WAS_NAMED)
 async def test_a_role_refused_after_a_team_modify_is_reported_and_the_queue_goes_on(tmp_path):
     """Decision 5: a role Discord refuses after a team's change is reported, and the queue goes
     on. The season is ongoing. Admin submits the "Modify a team" form of Ferrari with Alpine's
@@ -1423,14 +1420,13 @@ async def test_a_role_refused_after_a_team_modify_is_reported_and_the_queue_goes
             {"role_id": ALPINE_ROLE}, {"role_id": HAAS_ROLE},
             _modify_line("McLaren F1 Team", "McLaren", _ALPINE_TO_HAAS),
             _modified("McLaren F1 Team", f"Role: {_ALPINE_TO_HAAS}"),
-            id="the-role-changed-twice", marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+            id="the-role-changed-twice",
         ),
         pytest.param(
             {"full_name": "McLaren Racing"}, {"full_name": "McLaren Team"},
             _modify_line(_was_to("McLaren Racing", "McLaren Team"), "McLaren"),
             _modified("McLaren Team", 'Full name: "McLaren Racing" → "McLaren Team"'),
             id="the-full-name-changed-twice",
-            marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
         ),
     ],
 )
@@ -1964,11 +1960,10 @@ _RESERVES_NAMED = _named("Reserves", RESERVES_ROLE)
         pytest.param(
             _mclaren_s_role_deleted, "/team modify", ALPINE_ROLE,
             _was_to(_named(None, 812), _ALPINE_NAMED), id="modify-its-role-deleted",
-            marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
         ),
         pytest.param(
             _mclaren_unmapped, "/team modify", ALPINE_ROLE, _was_to("no role", _ALPINE_NAMED),
-            id="modify-no-role-held", marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+            id="modify-no-role-held",
         ),
         pytest.param(
             _reserve_s_role_deleted, "/team reserve-role", RESERVES_ROLE,

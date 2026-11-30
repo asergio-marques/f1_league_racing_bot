@@ -605,19 +605,23 @@ def team_modify_change(
         if _saved(ctx) is None:
             return NOTHING_MODIFIED.format(**ctx.payload)
         payload = ctx.payload
+        saved = _saved(ctx) or {}
+        was_full_name, was_shorthand = saved["was_full_name"], saved["was_shorthand"]
         lines = [f'✅ Team "{payload["full_name"]}" updated.']
-        if payload["full_name"] != payload["was_full_name"]:
-            lines.append(f'  Full name: "{payload["was_full_name"]}" → "{payload["full_name"]}"')
-        if payload["shorthand"] != payload["was_shorthand"]:
-            lines.append(f"  Shorthand: `{payload['was_shorthand']}` → `{payload['shorthand']}`")
-            old_file, new_file = normalise(payload["was_shorthand"]), normalise(payload["shorthand"])
+        if payload["full_name"] != was_full_name:
+            lines.append(f'  Full name: "{was_full_name}" → "{payload["full_name"]}"')
+        if payload["shorthand"] != was_shorthand:
+            lines.append(f"  Shorthand: `{was_shorthand}` → `{payload['shorthand']}`")
+            old_file, new_file = normalise(was_shorthand), normalise(payload["shorthand"])
             if old_file != new_file:
                 lines.append(
                     f"  Its artwork is now looked for as `{new_file}`, not `{old_file}` — "
                     "rename the file in the team image directory."
                 )
         if payload["role_id"] is not None:
-            lines.append(f"  Role: <@&{payload['role_id']}>")
+            lines.append("  Role: " + _role_was_to(
+                saved["was_role_id"], payload, int(payload["role_id"]), payload["role_name"]
+            ))
             moved = _moved(ctx)
             if moved:
                 lines.append(f"  {moved} seated driver(s) moved to the new role.")
