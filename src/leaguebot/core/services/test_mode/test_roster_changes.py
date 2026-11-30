@@ -103,6 +103,13 @@ KEPT_CLEARING = (
     "Run `/driver sack` first; a fake driver who has raced stays until test mode ends."
 )
 
+#: What `roster clear` answers, first and in a sentence of its own, a division holding fake drivers
+#: who have signed up; the sentence of those who raced or hold a confirmed seat follows it.
+SIGNED_UP_CLEARING = (
+    "⛔ **{division}** holds fake drivers who have signed up: {names}. A fake driver who has "
+    "signed up stays until test mode ends."
+)
+
 #: `/test-mode roster add-bulk` as the line names it.
 ADD_BULK_COMMAND = "/test-mode roster add-bulk"
 
@@ -455,17 +462,23 @@ def test_roster_remove_change(
 
 
 def test_roster_clear_change(
-    *, profiles_deleted: AwaitedHook, divisions_raced_read: AwaitedHook
+    *,
+    profiles_deleted: AwaitedHook,
+    divisions_raced_read: AwaitedHook,
+    signed_up_read: AwaitedHook,
 ) -> ChangeType:
     """The `core.test_roster_clear` change type, for the builder to register: *profiles_deleted*
-    is the hook each module signs up to so that it deletes its own rows of the drivers deleted.
+    is the hook each module signs up to so that it deletes its own rows of the drivers deleted,
+    *divisions_raced_read* the one results signs up to so that a driver who has raced is known, and
+    *signed_up_read* the one signup signs up to so that a driver who has signed up is known.
 
     A change type of its own on the league lane, **carrying the division as typed**.
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
-    not on, no such division in the live season, and a fake driver in it who has raced or holds a
-    confirmed seat, which refuses the whole division and names them, `/driver sack` undoing it
-    first. **One SAVE** judges once more on its
+    not on, no such division in the live season, and a fake driver in it who has signed up (kept
+    until test mode ends, so named first, in a sentence of its own) or has raced or holds a
+    confirmed seat (`/driver sack` undoing it first), which refuses the whole division and names
+    them, each driver once, in one reply. **One SAVE** judges once more on its
     own connection, deletes every fake driver seated in the division, keeping their history, and
     writes a `TEST_DRIVER_REMOVED` audit entry for each, in the order they were created, and the
     line. A division holding no fake driver is an ordinary answer: it is said, and the line says
@@ -484,15 +497,31 @@ def test_roster_clear_change(
             return f"⛔ {located}"
         division_id, division_name = located
         drivers = await fake_drivers_in_division_on(db, division_id)
+        signed_up = await signed_up_among(
+            db, signed_up_read, [str(driver.discord_user_id) for driver in drivers]
+        )
+        signed_up_names = [d for d in drivers if str(d.discord_user_id) in signed_up]
         kept = [
             driver for driver in drivers
-            if await has_raced_or_holds_a_confirmed_seat(db, driver, divisions_raced_read)
+            if str(driver.discord_user_id) not in signed_up
+            and await has_raced_or_holds_a_confirmed_seat(db, driver, divisions_raced_read)
         ]
-        if kept:
-            return KEPT_CLEARING.format(
-                division=division_name,
-                names=", ".join(f"**{driver.display_name}**" for driver in kept),
-            )
+        if signed_up_names or kept:
+            sentences = []
+            if signed_up_names:
+                sentences.append(
+                    SIGNED_UP_CLEARING.format(
+                        division=division_name,
+                        names=", ".join(f"**{d.display_name}**" for d in signed_up_names),
+                    )
+                )
+            if kept:
+                sentence = KEPT_CLEARING.format(
+                    division=division_name,
+                    names=", ".join(f"**{driver.display_name}**" for driver in kept),
+                )
+                sentences.append(sentence[2:] if sentences else sentence)
+            return " ".join(sentences)
         return division_id, drivers
 
     async def check(ctx: CheckContext) -> Verdict:

@@ -69,10 +69,6 @@ def _signed_up_kept(names: str) -> str:
     )
 
 
-#: Why a case of a fake driver holding a signup does not yet give the reply it will.
-_NOT_KEPT_FOR_A_SIGNUP = "#737: a fake driver who has signed up is not yet named as one"
-
-
 async def _seat_fake(league, user_id, name, team, seat, division) -> None:
     await league.write(
         "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
@@ -331,13 +327,11 @@ async def _alpha_signed_up_and_both_confirmed(league) -> None:
         ),
         pytest.param(
             _alpha_signed_up, "Am", _signed_up_kept("**Mock Alpha**"), id="one who signed up",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_FOR_A_SIGNUP),
         ),
         pytest.param(
             _alpha_signed_up_and_both_confirmed, "Am",
             f"{_signed_up_kept('**Mock Alpha**')} {_kept('**Mock Beta**')[2:]}",
             id="one who signed up and one confirmed who never did",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_FOR_A_SIGNUP),
         ),
     ],
 )
