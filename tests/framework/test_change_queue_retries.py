@@ -9,6 +9,7 @@ league are `test_change_queue.py`'s.
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -171,12 +172,27 @@ async def test_a_stopped_job_no_longer_due_at_its_next_try_is_dropped_and_the_re
 # ---------------------------------------------------------------------------
 
 
-async def test_a_message_already_gone_completes_a_delete_without_a_line(env):
+QUEUE_LOGGER = "leaguebot.framework.services.queue.change_queue"
+
+
+def _assert_gone_logged_once(caplog: pytest.LogCaptureFixture) -> None:
+    """A message already gone is expected, not a fault: the host's log carries one info line
+    for it, with no traceback, and nothing at warning or above."""
+    queue = [r for r in caplog.records if r.name == QUEUE_LOGGER]
+    assert [r for r in queue if r.levelno >= logging.WARNING] == []
+    assert all(r.exc_info is None for r in queue)
+    gone = [r for r in queue if "already gone" in r.getMessage()]
+    assert len(gone) == 1
+    assert gone[0].levelno == logging.INFO
+
+
+async def test_a_message_already_gone_completes_a_delete_without_a_line(env, caplog):
     api = _api()
     holder = {"fail": http_error(discord.NotFound, status=404, text="Unknown Message")}
     _queue(env, _type(steps=[_flaky("remove", holder, kind=api.StepKind.DELETE)]))
 
     await _ask(env)
+    caplog.set_level(logging.INFO, logger=QUEUE_LOGGER)
     await run_queue(env.bot)
 
     [step] = await step_rows(env.db_path)
@@ -184,15 +200,17 @@ async def test_a_message_already_gone_completes_a_delete_without_a_line(env):
     assert step["tries"] == 0
     assert await _lines(env) == []
     assert await _states(env) == ["DONE"]
+    _assert_gone_logged_once(caplog)
 
 
-async def test_a_message_already_gone_completes_an_edit_with_a_line(env):
+async def test_a_message_already_gone_completes_an_edit_with_a_line(env, caplog):
     api = _api()
     gone = "ℹ️ The dummy message was gone, so it was not edited."
     holder = {"fail": http_error(discord.NotFound, status=404, text="Unknown Message")}
     _queue(env, _type(steps=[_flaky("edit", holder, kind=api.StepKind.EDIT, gone_line=gone)]))
 
     await _ask(env)
+    caplog.set_level(logging.INFO, logger=QUEUE_LOGGER)
     await run_queue(env.bot)
 
     [step] = await step_rows(env.db_path)
@@ -200,3 +218,4 @@ async def test_a_message_already_gone_completes_an_edit_with_a_line(env):
     assert step["tries"] == 0
     assert any(gone in line for line in await _lines(env))
     assert await _states(env) == ["DONE"]
+    _assert_gone_logged_once(caplog)

@@ -1811,7 +1811,9 @@ class ChangeQueue:
         """Run the step *row*, saving its mark with its writes, audits and lines.
 
         A step no longer due is marked done as dropped. One that raises has its save rolled back
-        whole, and stops the queue at it.
+        whole, and stops the queue at it. A `DELETE` or `EDIT` job whose message is already gone
+        (`_already_gone`) is expected, not a fault: the host's log carries one info line for it,
+        with no traceback, where any other failure is logged at `_failure_level` with its own.
         """
         step = change_type.steps.get(row["name"])
         if step is None:
@@ -1869,8 +1871,12 @@ class ChangeQueue:
                 recheck=recheck,
             )
         except Exception as error:  # noqa: BLE001 — the failure path for changes; see `_stop`
-            log.log(self._failure_level(row), "job %s (%r) of %s raised (change %s)", row["id"],
-                    row["name"], change["what"], change["id"], exc_info=error)
+            if self._already_gone(step, error, produced):
+                log.info("job %s (%r) of %s found its message already gone (change %s)",
+                         row["id"], row["name"], change["what"], change["id"])
+            else:
+                log.log(self._failure_level(row), "job %s (%r) of %s raised (change %s)",
+                        row["id"], row["name"], change["what"], change["id"], exc_info=error)
             return await self._step_failed(change, step, ctx, row, error, produced)
 
     @staticmethod
@@ -2012,11 +2018,7 @@ class ChangeQueue:
         kept on the job as a partial result, so that the next try can remove what this one sent.
         A hook that raises stops the lane, on the job's own fault.
         """
-        if (
-            produced is None
-            and isinstance(error, discord.NotFound)
-            and step.kind in (StepKind.DELETE, StepKind.EDIT)
-        ):
+        if self._already_gone(step, error, produced):
             lines: tuple[str, ...] = ()
             if step.kind is StepKind.EDIT and step.gone_line is not None:
                 gone = step.gone_line if isinstance(step.gone_line, str) else step.gone_line(ctx)
@@ -2045,6 +2047,17 @@ class ChangeQueue:
         kept = produced.result if produced is not None and step.kind is not StepKind.SAVE else None
         await self._stop(change, row, error, job=job, partial=kept)
         return False
+
+    @staticmethod
+    def _already_gone(step: Step, error: Exception, produced: StepResult | None) -> bool:
+        """Whether *error* says the message a `DELETE` or `EDIT` job *step* acts on is already
+        gone: Discord answered `NotFound` before the job returned (*produced* is None). Such a job
+        is complete, not failed."""
+        return (
+            produced is None
+            and isinstance(error, discord.NotFound)
+            and step.kind in (StepKind.DELETE, StepKind.EDIT)
+        )
 
     @staticmethod
     def _failure_level(row: aiosqlite.Row | None) -> int:
