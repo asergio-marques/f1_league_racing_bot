@@ -112,9 +112,8 @@ cd <main checkout> && echo $$ > ~/e2e-tests/logs/<run>.pid && exec .venv/bin/pyt
   start-up line the step quotes, such as `Started on a restored database.`
 - **A restart that needs a reload,** as after a backup is restored, or after `/bot init` or
   `/bot factory-reset` where the reply says the commands will show correctly once the bot is
-  restarted: ask for the
-  ephemeral replies to be pasted before the restart (see "Each step"), and tell the maintainer to
-  reload Discord only once the bot is up again.
+  restarted: ask for the ephemeral replies to be pasted before the restart (see "Each step"), and
+  tell the maintainer to reload Discord only once the bot is up again.
 - **At the end of the run,** stop the bot when the maintainer says the run is over, unless they
   ask for it to be left up.
 
@@ -166,10 +165,10 @@ When the maintainer says a step is done:
 
 **A step that makes the maintainer reload Discord.** Where a step's reply tells the maintainer to
 reload Discord (the `🔄 Reload Discord (Ctrl+R on desktop) …` notice, or a restart notice ending
-in a reload), or the step itself says to reload, as after
-`/test-mode toggle`, a test season's completion, cancellation or abort, a `!sync`, a backup restored and the bot
-restarted, or `/bot init` and `/bot factory-reset` where their reply asks for a restart, the reload would erase every ephemeral reply still on screen. Before
-the maintainer reloads:
+in a reload), or the step itself says to reload, as after `/test-mode toggle`, a test season's
+completion, cancellation or abort, a `!sync`, a backup restored and the bot restarted, or
+`/bot init` and `/bot factory-reset` where their reply asks for a restart, the reload would erase
+every ephemeral reply still on screen. Before the maintainer reloads:
 
 1. Ask them to paste that step's reply, and every earlier ephemeral reply not yet checked.
 2. Check them, as above, and record them in the report.
