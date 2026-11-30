@@ -19,9 +19,11 @@ channel.
 """
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any
 
+import discord
 import pytest
 
 from leaguebot.framework.db.database import get_connection
@@ -87,12 +89,15 @@ def _payload(*, staged: Any = None, prompt: int = APPEALS_PROMPT) -> dict[str, A
     }
 
 
-async def _approve(league: ReviewLeague, **payload: Any) -> Any:
+async def _approve(league: ReviewLeague, *, pressed_in: int | None = None, **payload: Any) -> Any:
     """Press Approve on round 3's appeals review as the league manager Alex; the queue is not
-    yet run. Gives Alex's interaction."""
+    yet run. Gives Alex's interaction, answered in the interaction channel, or in the channel
+    *pressed_in* where given (the submission channel, as the review's buttons stand there)."""
     interaction = member_interaction(
         league.bot, user=tier_member("manager", display_name="Alex", name="Alex#0001"),
     )
+    if pressed_in is not None:
+        interaction.channel_id = pressed_in
     await league.bot.change_queue.ask(
         KIND, _payload(**payload), interaction=interaction,
         what="✅ Approve on round 3's appeals review",
@@ -123,6 +128,29 @@ async def _division_active(league: ReviewLeague) -> None:
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE divisions SET status = 'ACTIVE' WHERE id = ?", (DIVISION_ID,))
         await db.commit()
+
+
+#: Why the outcome of an approval that deletes the channel it was pressed in is marked to fail.
+TOLD_PENDING = "#705: the outcome of an approval whose channel is deleted is not yet told in the interaction channel"
+
+
+def _reply_lost(interaction: Any) -> None:
+    """Answer an edit of *interaction*'s reply, or a follow-up to it, as Discord does once the
+    submission channel the reply stood in is deleted."""
+    lost = http_error(discord.NotFound, status=404, text="Unknown Message")
+    interaction.edit_original_response.side_effect = lost
+    interaction.followup.send.side_effect = lost
+
+
+def _told(league: ReviewLeague) -> str:
+    """What the interaction channel (#bot-commands) was sent, every message in order."""
+    return "\n".join(league.bot.interaction_channel.sent)
+
+
+def _reply_errors(caplog: Any) -> list[logging.LogRecord]:
+    """The host's error records of a reply the queue could not update."""
+    return [r for r in caplog.records
+            if r.levelno >= logging.ERROR and "could not update the reply" in r.getMessage()]
 
 
 def _channel_deletions(league: ReviewLeague) -> list[int]:
@@ -294,7 +322,8 @@ SESSION_NOTICE = "Font7 was unavailable, so a substitute was drawn"
     pytest.param(False, id="first try"),
     pytest.param(True, id="retried as text"),
 ])
-async def test_the_approval_s_reply_names_the_session_picture_drawn_with_notices(
+@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
+async def test_the_approval_s_outcome_names_the_session_picture_drawn_with_notices(
     tmp_path, refused,
 ):
     """Images on and the results picture's template sound: the league manager Alex presses
@@ -304,10 +333,11 @@ async def test_the_approval_s_reply_names_the_session_picture_drawn_with_notices
     table, and once Discord takes posts again Retry posts the table as text. The notice reaches
     the log channel once, in a block opening with Alex and the press ("| ✅ Approve on round 3's
     appeals review |"), then "Image render notices — <picture>:" and the notice grouped beneath
-    "Font substituted", naming its field. The reply says the appeals are approved and ends in one
-    "Image notices" section listing the picture under the name its log line gives it, linked to
-    the log channel's message holding it, and the notice beneath, once (owner decision
-    2026-11-24; image spec, Errors and the rejection of input, #550; issue #635)."""
+    "Font substituted", naming its field. Alex pressed in the submission channel, which the approval
+    deletes, so the reply is never edited: the interaction channel is told the round is final and
+    the line ends in one "Image notices" section listing the picture under the name its log line
+    gives it, linked to the log channel's message holding it, and the notice beneath, once (owner
+    decision 2026-11-24; image spec, Errors and the rejection of input, #550; issues #635, #705)."""
     from leaguebot.image.models.image_module import RenderNotice
     from tests.results.test_rounds_sync_change import _results_drawn
 
@@ -321,7 +351,8 @@ async def test_the_approval_s_reply_names_the_session_picture_drawn_with_notices
     if refused:
         results.send_fails = http_error(text="Discord is down")
     with stack:
-        interaction = await _approve(league)
+        interaction = await _approve(league, pressed_in=SUBMISSION_CHANNEL)
+        _reply_lost(interaction)
         await run_queue(league.bot)
         if refused:
             assert await stopped_at(league) == "post_session_results"
@@ -329,8 +360,9 @@ async def test_the_approval_s_reply_names_the_session_picture_drawn_with_notices
             await retry_job(league.bot)
 
     assert await stopped_at(league) is None
-    told = updated_reply(interaction)
-    assert "✅ Round 3's appeals are approved" in told, told
+    assert interaction.edit_original_response.await_count == 0
+    told = _told(league)
+    assert "✅ Round 3 (Pro) is final" in told, told
     assert told.count("⚠️ **Image notices**") == 1, told
     held = [(n, line) for n, line in enumerate(league.bot.log_channel.sent, 1)
             if SESSION_NOTICE in line]
@@ -354,9 +386,12 @@ async def test_the_approval_s_reply_names_the_session_picture_drawn_with_notices
 
 
 async def test_a_discarded_channel_deletion_names_the_channel_for_deletion_by_hand(tmp_path):
+    """Alex presses Approve in the submission channel, and Discord refuses its deletion, which a
+    league admin discards: the channel still stands, so Alex's reply there is updated, naming the
+    channel to delete by hand, and the interaction channel is told nothing."""
     league = await _league(tmp_path)
     league.channel(SUBMISSION_CHANNEL).delete_fails = http_error(status=403, text="Missing Access")
-    interaction = await _approve(league)
+    interaction = await _approve(league, pressed_in=SUBMISSION_CHANNEL)
     await run_queue(league.bot)
     assert await stopped_at(league) == "delete_channel"
 
@@ -366,6 +401,7 @@ async def test_a_discarded_channel_deletion_names_the_channel_for_deletion_by_ha
     reply = updated_reply(interaction)
     assert f"<#{SUBMISSION_CHANNEL}>" in reply
     assert "by hand" in reply
+    assert "Round 3 (Pro)" not in _told(league)
     assert "APPEALS_REVIEW_APPROVED | Incomplete" in league.log()
     assert await round_status(league.db_path) == "FINAL"
 
@@ -491,18 +527,30 @@ async def test_the_season_is_wound_down_as_a_change_of_its_own_when_the_division
     assert wind_downs[0]["id"] > approvals[0]["id"]
 
 
-async def test_no_changes_with_nothing_staged_finishes_the_round_through_the_queue(tmp_path):
+@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
+async def test_no_changes_with_nothing_staged_finishes_the_round_through_the_queue(tmp_path, caplog):
+    """Alex presses No Changes / Confirm in the submission channel with no correction staged: the
+    round is made final through the queue, no appeal recorded, and the submission channel deleted.
+    The reply went with the channel and is never edited, no error is logged for it, and the
+    interaction channel is told the round is final with no corrections staged."""
     league = await _league(tmp_path)
-    interaction = await _approve(league, staged=[])
-    await run_queue(league.bot)
+    interaction = await _approve(league, staged=[], pressed_in=SUBMISSION_CHANNEL)
+    _reply_lost(interaction)
+    with caplog.at_level(logging.INFO):
+        await run_queue(league.bot)
 
     assert len(await changes_of(league.db_path, KIND)) == 1
     assert await round_status(league.db_path) == "FINAL"
     assert await _appeal_records(league.db_path) == 0
     assert _channel_deletions(league) == [SUBMISSION_CHANNEL]
-    reply = updated_reply(interaction)
-    assert "The round is final" in reply
-    assert "0 corrections" not in reply
+    told = _told(league)
+    assert (
+        f"✅ Round 3 (Pro) is final: its appeals were approved by <@{MEMBER_ID}>, with no "
+        "corrections staged."
+    ) in told, told
+    assert "0 corrections" not in told
+    assert interaction.edit_original_response.await_count == 0
+    assert _reply_errors(caplog) == []
 
 
 async def test_a_second_appeals_approval_while_the_first_is_in_hand_is_refused(tmp_path):
@@ -518,20 +566,32 @@ async def test_a_second_appeals_approval_while_the_first_is_in_hand_is_refused(t
     assert await _appeal_penalty(league.db_path) == -5000
 
 
-async def test_the_manager_is_told_the_round_is_final(tmp_path):
+@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
+async def test_the_manager_is_told_the_round_is_final(tmp_path, caplog):
+    """Alex presses Approve in the submission channel with one correction staged: Alex is answered
+    at once, naming the job. The approval deletes the submission channel, and with it the reply,
+    which is never edited, no error logged for it; the interaction channel is told the round is
+    final, who approved it, and the one correction applied, mentioning nobody."""
     league = await _league(tmp_path)
-    interaction = await _approve(league)
+    interaction = await _approve(league, pressed_in=SUBMISSION_CHANNEL)
     assert acknowledgement(interaction).startswith("⏳")
     assert re.search(r"job #\d+", acknowledgement(interaction)), (
         "the appeals approval's acknowledgement does not name its job"
     )
+    _reply_lost(interaction)
 
-    await run_queue(league.bot)
+    with caplog.at_level(logging.INFO):
+        await run_queue(league.bot)
 
-    assert (
-        "✅ Round 3's appeals are approved (Pro): 1 correction applied. The round is final."
-        in updated_reply(interaction)
-    )
+    told = _told(league)
+    assert told.startswith(
+        f"✅ Round 3 (Pro) is final: its appeals were approved by <@{MEMBER_ID}>, 1 correction "
+        "applied."
+    ), told
+    allowed = league.bot.interaction_channel.send.await_args.kwargs["allowed_mentions"]
+    assert not allowed.everyone and not allowed.roles and not allowed.users
+    assert interaction.edit_original_response.await_count == 0
+    assert _reply_errors(caplog) == []
     assert "APPEALS_REVIEW_APPROVED | Success" in league.log()
 
 
