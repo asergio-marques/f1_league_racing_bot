@@ -436,6 +436,7 @@ def test_the_lineup_reserve_slots_are_evenly_spaced():
         assert x_of(f"{stem}_flag") == x + 44, stem
         assert x_of(f"{stem}_name") == x + 44, stem
         bands.setdefault(y, []).append(x)
+    assert frames == {(x, y) for y, x, _ in slots}
 
     first, second = (bands[y] for y in sorted(bands))
     gaps = [b - a for a, b in zip(first, first[1:])]
