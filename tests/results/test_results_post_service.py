@@ -222,6 +222,115 @@ async def test_session_results_label_appears_for_all_status_values(tmp_path):
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
+@pytest.mark.xfail(
+    strict=True, reason="#733: the posted table names only a driver who scored the bonus"
+)
+async def test_the_posted_table_names_the_stored_fastest_lap_holder_on_a_tie(tmp_path):
+    """Two drivers tie on the lowest lap, neither scored, and the `FL:` line names the second:
+    the posted table's fastest-lap footnote names the second."""
+    from leaguebot.framework.db.database import run_migrations, get_connection
+    from leaguebot.results.services.publishing.results_post_service import produce_session_results
+    from leaguebot.results.models.session_result import (
+        OutcomeModifier,
+        RaceSessionResult,
+        SessionResult,
+    )
+
+    db_path = str(tmp_path / "test.db")
+    await run_migrations(db_path)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "interaction_channel_id, log_channel_id) VALUES (1, 10, 20, 30)"
+        )
+        cursor = await db.execute(
+            "INSERT INTO seasons (start_date, status, season_number) "
+            "VALUES ('2026-01-01', 'ACTIVE', 3)"
+        )
+        season_id = cursor.lastrowid
+        cursor = await db.execute(
+            "INSERT INTO divisions (season_id, name, mention_role_id) VALUES (?, 'Main', 777)",
+            (season_id,),
+        )
+        division_id = cursor.lastrowid
+        cursor = await db.execute(
+            "INSERT INTO rounds (division_id, round_number, format, status, scheduled_at) "
+            "VALUES (?, 5, 'NORMAL', 'FINAL', '2026-06-01T18:00:00+00:00')",
+            (division_id,),
+        )
+        round_id = cursor.lastrowid
+        cursor = await db.execute(
+            "INSERT INTO session_results (round_id, division_id, session_type, status, "
+            "fl_driver_override) VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', 102)",
+            (round_id, division_id),
+        )
+        session_result_id = cursor.lastrowid
+        await db.commit()
+
+    session_result = SessionResult(
+        id=session_result_id,
+        round_id=round_id,
+        division_id=division_id,
+        session_type="FEATURE_RACE",
+        status="ACTIVE",
+        config_name=None,
+        submitted_by=None,
+        submitted_at=None,
+        results_message_id=None,
+    )
+    driver_rows = [
+        RaceSessionResult(
+            id=position,
+            session_result_id=session_result_id,
+            driver_user_id=user_id,
+            team_instance_id=500 + position,
+            finishing_position=position,
+            outcome=OutcomeModifier.CLASSIFIED,
+            base_time_ms=5025678 + position,
+            laps_behind=None,
+            ingame_time_penalties_ms=0,
+            postrace_time_penalties_ms=0,
+            appeal_time_penalties_ms=0,
+            fastest_lap="1:23.000",
+            fastest_lap_bonus=0,
+            points_awarded=0,
+        )
+        for position, user_id in ((1, 101), (2, 102))
+    ]
+
+    captured_content: list[str] = []
+    mock_channel = AsyncMock()
+
+    async def fake_send(content, **kwargs):
+        captured_content.append(content)
+        msg = MagicMock()
+        msg.id = 9999
+        return msg
+
+    mock_channel.send = fake_send
+    mock_guild = MagicMock()
+    mock_guild.get_member.return_value = None
+    mock_guild.fetch_member = AsyncMock(side_effect=Exception("not found"))
+
+    with in_a_job():
+        await produce_session_results(
+            db_path=db_path,
+            session_result=session_result,
+            driver_rows=driver_rows,
+            points_map={101: 25, 102: 18},
+            results_channel=mock_channel,
+            guild=mock_guild,
+            round_number=5,
+            track_name="Monaco",
+            label="Final Results",
+            driver_names_read=AwaitedHook(),
+        )
+
+    content = "\n".join(captured_content)
+    assert "🏎 **Fastest lap** — <@102> — 1:23.000" in content
+
+
+@pytest.mark.asyncio
 async def test_produce_standings_includes_heading_and_label(tmp_path):
     """produce_standings must include the heading and label in the posted standings message."""
     from leaguebot.framework.db.database import run_migrations, get_connection

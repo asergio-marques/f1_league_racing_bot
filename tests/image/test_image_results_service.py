@@ -48,6 +48,7 @@ def _race(
     fastest_lap: str | None = "1:23.456",
     fl_bonus: int = 0,
     ingame_ms: int = 0,
+    outcome: OutcomeModifier = OutcomeModifier.CLASSIFIED,
 ):
     return RaceSessionResult(
         id=position,
@@ -55,7 +56,7 @@ def _race(
         driver_user_id=user_id,
         team_instance_id=900 + position,
         finishing_position=position,
-        outcome=OutcomeModifier.CLASSIFIED,
+        outcome=outcome,
         base_time_ms=base_time_ms,
         laps_behind=None,
         ingame_time_penalties_ms=ingame_ms,
@@ -187,19 +188,87 @@ def test_a_session_recording_no_entry_at_all_is_fatal():
 # ── The fastest-lap block ─────────────────────────────────────────────────
 
 
-def test_the_block_names_the_holder_and_their_lap():
-    drawing = _resolve(
-        [_race(1, 10), _race(2, 11, fl_bonus=1, fastest_lap="1:21.000")],
-        session_type=SessionType.FEATURE_RACE,
-    )
+_BLOCK_NOT_BUILT = "#733: the block names only a driver who scored the bonus"
+
+
+@pytest.mark.parametrize(
+    "rows, session_type, extra, holder, lap",
+    [
+        pytest.param(
+            [_race(1, 10), _race(2, 11, fl_bonus=1, fastest_lap="1:21.000")],
+            SessionType.FEATURE_RACE,
+            {},
+            11,
+            "1:21.000",
+            id="scored",
+        ),
+        pytest.param(
+            [_race(1, 10), _race(2, 11), _race(17, 26, fastest_lap="1:21.000")],
+            SessionType.FEATURE_RACE,
+            {},
+            26,
+            "1:21.000",
+            id="unscored-outside-the-points",
+            marks=pytest.mark.xfail(strict=True, reason=_BLOCK_NOT_BUILT),
+        ),
+        pytest.param(
+            [_race(1, 10), _race(2, 11, fastest_lap="1:21.000")],
+            SessionType.SPRINT_RACE,
+            {"is_sprint": True},
+            11,
+            "1:21.000",
+            id="sprint-with-no-bonus",
+            marks=pytest.mark.xfail(strict=True, reason=_BLOCK_NOT_BUILT),
+        ),
+        pytest.param(
+            [
+                _race(1, 10),
+                _race(2, 11, fastest_lap="1:21.000", outcome=OutcomeModifier.DNF),
+            ],
+            SessionType.FEATURE_RACE,
+            {},
+            11,
+            "1:21.000",
+            id="retirement-holds-it",
+            marks=pytest.mark.xfail(strict=True, reason=_BLOCK_NOT_BUILT),
+        ),
+        pytest.param(
+            [
+                _race(1, 10, fastest_lap="1:22.500"),
+                _race(2, 11, fastest_lap="1:22.000"),
+                _race(3, 12, fastest_lap="1:21.000", outcome=OutcomeModifier.DSQ),
+            ],
+            SessionType.FEATURE_RACE,
+            {},
+            11,
+            "1:22.000",
+            id="disqualified-next-fastest-named",
+            marks=pytest.mark.xfail(strict=True, reason=_BLOCK_NOT_BUILT),
+        ),
+        pytest.param(
+            [_race(1, 10, fastest_lap="1:21.000"), _race(2, 11, fastest_lap="1:21.000")],
+            SessionType.FEATURE_RACE,
+            {"fastest_lap_override": 11},
+            11,
+            "1:21.000",
+            id="override-on-a-tie",
+            marks=pytest.mark.xfail(strict=True, reason=_BLOCK_NOT_BUILT),
+        ),
+    ],
+)
+def test_the_block_names_the_holder_and_their_lap(rows, session_type, extra, holder, lap):
+    """The block and the colour mark whoever set the fastest lap, scored or not (#733)."""
+    drawing = _resolve(rows, session_type=session_type, **extra)
     assert drawing.fastest_lap is not None
-    assert drawing.fastest_lap.driver_name == "Driver 11"
-    assert drawing.fastest_lap.lap_time == "1:21.000"
-    assert [entry.holds_fastest_lap for entry in drawing.entries] == [False, True]
+    assert drawing.fastest_lap.driver_name == f"Driver {holder}"
+    assert drawing.fastest_lap.lap_time == lap
+    assert [entry.holds_fastest_lap for entry in drawing.entries] == [
+        row.driver_user_id == holder for row in rows
+    ]
 
 
-def test_there_is_no_block_where_the_session_conferred_no_bonus():
-    drawing = _resolve([_race(1, 10)], session_type=SessionType.FEATURE_RACE)
+def test_there_is_no_block_where_no_lap_was_set():
+    drawing = _resolve([_race(1, 10, fastest_lap=None)], session_type=SessionType.FEATURE_RACE)
     assert drawing.fastest_lap is None
     assert not any(entry.holds_fastest_lap for entry in drawing.entries)
 

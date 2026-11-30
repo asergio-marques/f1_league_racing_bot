@@ -148,13 +148,26 @@ def test_format_race_table_headers():
     assert "1." in table or "**1.**" in table
 
 
-def test_format_race_table_fl_footer_shown_when_bonus():
-    """When a driver has fastest_lap_bonus > 0, a FL footnote appears after the table."""
+@pytest.mark.parametrize(
+    "bonus",
+    [
+        pytest.param(1, id="scored"),
+        pytest.param(
+            0,
+            id="set-the-lap-scored-nothing",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#733: the footnote names only a driver who scored"
+            ),
+        ),
+    ],
+)
+def test_format_race_table_fl_footer_names_the_holder(bonus):
+    """The footnote names whoever set the fastest lap, after the table, scored or not."""
     row = _make_race(1, driver_user_id=100, fastest_lap="1:23.456")
-    row.fastest_lap_bonus = 1
+    row.fastest_lap_bonus = bonus
     table = format_race_table(
         [row],
-        points_by_driver={100: 26},
+        points_by_driver={100: 25 + bonus},
     )
     assert "Fastest lap" in table
     assert "<@100>" in table
@@ -165,10 +178,9 @@ def test_format_race_table_fl_footer_shown_when_bonus():
     assert footer_pos > last_driver_line
 
 
-def test_format_race_table_no_fl_footer_when_no_bonus():
-    """No FL footnote when no driver has a fastest_lap_bonus."""
-    row = _make_race(1, driver_user_id=100, fastest_lap="1:23.456")
-    row.fastest_lap_bonus = 0
+def test_format_race_table_no_fl_footer_when_no_lap_was_set():
+    """No FL footnote where nobody recorded a lap."""
+    row = _make_race(1, driver_user_id=100, fastest_lap=None)
     table = format_race_table(
         [row],
         points_by_driver={100: 25},
@@ -383,8 +395,116 @@ def test_fastest_lap_holder_is_the_entry_the_bonus_was_conferred_on():
     assert [row.holds_fastest_lap for row in rows] == [False, True]
 
 
-def test_fastest_lap_holder_is_none_where_the_session_conferred_no_bonus():
-    assert fastest_lap_holder(build_race_rows([_make_race(1, 100)], {})) is None
+def _race_entry(
+    position: int,
+    driver_user_id: int,
+    fastest_lap: str | None,
+    outcome: OutcomeModifier = OutcomeModifier.CLASSIFIED,
+    bonus: int = 0,
+) -> RaceSessionResult:
+    return RaceSessionResult(
+        **{
+            **_make_race(position, driver_user_id, fastest_lap).__dict__,
+            "outcome": outcome,
+            "fastest_lap_bonus": bonus,
+        }
+    )
+
+
+_HOLDER_NOT_BUILT = "#733: only the driver who scored the bonus is marked"
+
+
+@pytest.mark.parametrize(
+    "entries, override, holder",
+    [
+        pytest.param(
+            [
+                _race_entry(1, 100, "1:24.000"),
+                _race_entry(2, 101, "1:24.500"),
+                _race_entry(17, 116, "1:23.000"),
+            ],
+            None,
+            116,
+            id="p17-lowest-lap-no-bonus",
+            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
+        ),
+        pytest.param(
+            [
+                _race_entry(1, 100, "1:24.000"),
+                _race_entry(2, 101, "1:23.000", OutcomeModifier.DNF),
+            ],
+            None,
+            101,
+            id="retirement-lowest-lap",
+            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
+        ),
+        pytest.param(
+            [
+                _race_entry(1, 100, "1:24.500"),
+                _race_entry(2, 101, "1:24.000"),
+                _race_entry(3, 102, "1:23.000", OutcomeModifier.DSQ),
+            ],
+            None,
+            101,
+            id="disqualified-lowest-lap-next-fastest",
+            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
+        ),
+        pytest.param(
+            [
+                _race_entry(1, 100, "1:24.000"),
+                _race_entry(2, 101, "1:23.000", OutcomeModifier.DNS),
+            ],
+            None,
+            100,
+            id="non-starter-stray-time",
+            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
+        ),
+        pytest.param(
+            [
+                _race_entry(1, 100, "1:23.000"),
+                _race_entry(2, 101, "1:23.000"),
+            ],
+            101,
+            101,
+            id="override-breaks-a-tie",
+            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
+        ),
+        pytest.param(
+            [
+                _race_entry(1, 100, "1:24.500"),
+                _race_entry(2, 101, "1:24.000"),
+                _race_entry(3, 102, "1:23.000", OutcomeModifier.DSQ),
+            ],
+            102,
+            101,
+            id="override-naming-a-disqualified-driver-falls-through",
+            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
+        ),
+    ],
+)
+def test_the_holder_is_marked_whether_or_not_it_scored(entries, override, holder):
+    """The row marks who set the fastest lap, whether or not it scored the bonus (#733).
+
+    Nobody here scored: the holder is the ``FL:`` line where it names a driver still in the
+    running, else the lowest lap; a retirement counts, and a disqualified driver or a
+    non-starter is passed over for the next fastest. Where a driver did score, that driver is
+    marked (``test_fastest_lap_holder_is_the_entry_the_bonus_was_conferred_on``).
+    """
+    if override is None:
+        rows = build_race_rows(entries, {})
+    else:
+        rows = build_race_rows(entries, {}, fastest_lap_override=override)
+    found = fastest_lap_holder(rows)
+    assert found is not None and found.driver_user_id == holder
+    assert [row.holds_fastest_lap for row in rows] == [
+        entry.driver_user_id == holder for entry in entries
+    ]
+
+
+def test_fastest_lap_holder_is_none_where_no_lap_was_set():
+    rows = build_race_rows([_make_race(1, 100, fastest_lap=None)], {})
+    assert fastest_lap_holder(rows) is None
+    assert not any(row.holds_fastest_lap for row in rows)
 
 
 def test_text_table_renders_a_none_cell_as_the_placeholder():

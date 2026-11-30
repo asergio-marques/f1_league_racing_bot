@@ -539,6 +539,53 @@ async def test_the_division_tier_and_season_reach_the_drawing(tmp_path):
     assert captured["race_name"] == "Monaco"
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#733: the stored fastest-lap override never reaches the drawing"
+)
+async def test_the_stored_fastest_lap_override_reaches_the_drawing(tmp_path):
+    """The `FL:` line the session was submitted with is read and handed to the drawing."""
+    from leaguebot.framework.db.database import get_connection
+    from leaguebot.image.services.aspects import image_results_post
+    from leaguebot.results.services.publishing import results_drawing_composer
+    from leaguebot.results.services.publishing.results_post_service import produce_session_results
+
+    db_path, session_result = await _seeded(tmp_path)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE session_results SET fl_driver_override = 4711 WHERE id = ?",
+            (session_result.id,),
+        )
+        await db.commit()
+    sent: list = []
+    png = tmp_path / "results.png"
+    png.write_bytes(b"\x89PNG")
+    captured: dict = {}
+
+    async def capture(db_path, guild, **kwargs):
+        captured.update(kwargs)
+        return _drawing()
+
+    with patch.object(results_drawing_composer, "build_drawing", capture), patch.object(
+        image_results_post, "render_png", AsyncMock(return_value=_decision(png=png))
+    ):
+        with in_a_job():
+            await produce_session_results(
+                db_path=db_path,
+                session_result=session_result,
+                driver_rows=[],
+                points_map={},
+                results_channel=_channel(sent),
+                guild=_guild(),
+                round_number=5,
+                track_name="Monaco",
+                label="Final Results",
+                drawing=_image_drawing(_bot(db_path)),
+                driver_names_read=AwaitedHook(),
+            )
+
+    assert captured["fastest_lap_override"] == 4711
+
+
 # ── Failure isolation and the retry path (T043, T046, T047) ───────────────
 
 

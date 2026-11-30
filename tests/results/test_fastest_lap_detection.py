@@ -1,7 +1,7 @@
 """Deciding who set the fastest lap, and whether they earn the bonus for it.
 
 Issue #208. `standings_service.py` is otherwise well covered; what was left is the lap-time
-parser inside `detect_fastest_lap` and the eligibility rules that decide whether the holder
+parser inside `fastest_lap_setter` and the eligibility rules that decide whether the holder
 actually gets the points.
 
 **These are two separate questions and the code keeps them apart.** *Who* set the fastest lap
@@ -36,10 +36,7 @@ from leaguebot.results.models.points_config import (
     SessionType,
 )
 from leaguebot.results.models.session_result import DriverSessionResult, OutcomeModifier
-from leaguebot.results.services.standings.standings_service import (
-    compute_points_for_session,
-    detect_fastest_lap,
-)
+from leaguebot.results.services.standings.standings_service import compute_points_for_session
 
 DRIVER_A = 4001
 DRIVER_B = 4002
@@ -50,8 +47,13 @@ def _row(user_id: int, fastest_lap: str):
     return SimpleNamespace(driver_user_id=user_id, fastest_lap=fastest_lap)
 
 
+_NOT_MOVED = "#733: the comparison has not yet moved to results/utils/fastest_lap.py"
+
+
 def _detect(rows):
-    return detect_fastest_lap(rows, SessionType.FEATURE_RACE)
+    from leaguebot.results.utils.fastest_lap import fastest_lap_setter
+
+    return fastest_lap_setter(rows)
 
 
 # ---------------------------------------------------------------------------
@@ -59,12 +61,14 @@ def _detect(rows):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_MOVED)
 def test_the_quickest_lap_wins():
     result = _detect([_row(DRIVER_A, "1:23.456"), _row(DRIVER_B, "1:22.100")])
 
     assert result == DRIVER_B
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_MOVED)
 def test_a_difference_of_one_millisecond_decides_it():
     """Lap times are recorded to the millisecond precisely so they can be separated."""
     result = _detect([_row(DRIVER_A, "1:23.456"), _row(DRIVER_B, "1:23.455")])
@@ -72,6 +76,7 @@ def test_a_difference_of_one_millisecond_decides_it():
     assert result == DRIVER_B
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_MOVED)
 def test_a_session_nobody_set_a_lap_in_has_no_holder():
     """Every time unparseable, so every comparison lost — which is the same as nobody
     having set one."""
@@ -80,6 +85,7 @@ def test_a_session_nobody_set_a_lap_in_has_no_holder():
     assert result is None
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_MOVED)
 def test_an_empty_session_has_no_holder():
     assert _detect([]) is None
 
@@ -89,6 +95,7 @@ def test_an_empty_session_has_no_holder():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_MOVED)
 @pytest.mark.parametrize(
     "quick,slow",
     [
@@ -104,6 +111,7 @@ def test_each_shape_is_compared_correctly_against_its_own_kind(quick, slow):
     assert result == DRIVER_B
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_MOVED)
 def test_shapes_are_comparable_against_each_other():
     """A league writes whichever the game gave them, and one session can hold more than
     one shape — so the parser has to put them on the same scale."""
@@ -112,6 +120,7 @@ def test_shapes_are_comparable_against_each_other():
     assert result == DRIVER_B
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_MOVED)
 def test_an_hour_long_time_does_not_sort_as_a_minute():
     """The three-part case read as two parts would make an hour look like a minute and
     hand the bonus to somebody who did not earn it."""
@@ -125,6 +134,7 @@ def test_an_hour_long_time_does_not_sort_as_a_minute():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_MOVED)
 @pytest.mark.parametrize("bad", ["N/A", "", "quick", "-", "1:2:3:4.5", "abc.def"])
 def test_an_unreadable_time_never_wins(bad):
     """Infinity loses every comparison, which is the behaviour wanted — a malformed cell
@@ -134,6 +144,7 @@ def test_an_unreadable_time_never_wins(bad):
     assert result == DRIVER_B
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_MOVED)
 def test_one_unreadable_row_does_not_stop_the_others_being_compared():
     """Every driver's time is compared in one pass; raising on one bad row would take the
     whole round's scoring down."""
@@ -144,6 +155,7 @@ def test_one_unreadable_row_does_not_stop_the_others_being_compared():
     assert result == DRIVER_C
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_MOVED)
 def test_a_time_with_no_colon_is_read_as_seconds():
     """`SS.mmm` is what the game gives for a short lap, and reading it as minutes would
     make it sixty times too slow."""
@@ -332,6 +344,7 @@ def test_qualifying_awards_no_fastest_lap_bonus():
     assert rows[0].fastest_lap_bonus == 0
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_MOVED)
 def test_holding_the_lap_and_scoring_for_it_are_separate_questions():
     """A driver outside the limit still holds the fastest lap; only the bonus is withheld.
     Conflating the two would lose the fact from the standings entirely."""
