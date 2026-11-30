@@ -320,13 +320,16 @@ async def test_the_discard_log_is_machine_readable(tmp_path, monkeypatch):
 
 async def test_the_discarded_pardons_are_logged_in_full(tmp_path, monkeypatch):
     """The entry listed the penalties it threw away and not the pardons, which went with them
-    unrecorded (#356). They are written as the penalties are, count and detail."""
+    unrecorded (#356). They are written as the penalties are, count and detail, and a
+    justification's characters as written rather than escaped, since a manager reads the log in
+    Discord (#703)."""
     league, _state, _interaction = await _press(
         tmp_path, monkeypatch, staged=[_penalty(5)],
-        pardons=[_pardon("ABSENT", "Ill"), _pardon("NO_RSVP", "Power cut")],
+        pardons=[_pardon("ABSENT", "Ill"), _pardon("NO_RSVP", "Doença — febre")],
     )
 
     logged = "\n".join(_lines(league))
+    assert '"justification": "Doença — febre"' in logged
     assert "discarded_count: 1" in logged
     assert "discarded_pardons_count: 2" in logged
     line = next(
@@ -335,7 +338,7 @@ async def test_the_discarded_pardons_are_logged_in_full(tmp_path, monkeypatch):
     payload = json.loads(line.split("discarded_pardons:", 1)[1].strip())
     assert payload == [
         {"driver_user_id": DRIVER_A, "pardon_type": "ABSENT", "justification": "Ill"},
-        {"driver_user_id": DRIVER_A, "pardon_type": "NO_RSVP", "justification": "Power cut"},
+        {"driver_user_id": DRIVER_A, "pardon_type": "NO_RSVP", "justification": "Doença — febre"},
     ]
 
 

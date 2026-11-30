@@ -164,13 +164,16 @@ def _plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
 
 
 def _started_line(named: str, payload: dict[str, Any]) -> str:
+    """The resubmission's log line. Its JSON shows a justification's characters as written, an
+    accent or an emoji included, since a manager reads it in Discord, where an escape shows as
+    its code."""
     return (
         f"{named} | RESULTS_RESUBMISSION | Started\n"
         f"  round_id: {payload['round_id']} ({payload['division_name']})\n"
         f"  discarded_count: {len(payload['discarded'])}\n"
-        f"  discarded: {json.dumps(payload['discarded'])}\n"
+        f"  discarded: {json.dumps(payload['discarded'], ensure_ascii=False)}\n"
         f"  discarded_pardons_count: {len(payload['discarded_pardons'])}\n"
-        f"  discarded_pardons: {json.dumps(payload['discarded_pardons'])}"
+        f"  discarded_pardons: {json.dumps(payload['discarded_pardons'], ensure_ascii=False)}"
     )
 
 
