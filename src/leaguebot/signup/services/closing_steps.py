@@ -84,14 +84,15 @@ DISARM_TIMERS = "disarm_timers"
 CLOSE_WINDOW = "close_window"
 #: What the signup channel of a driver is told where the signup window closes under it.
 WINDOW_CLOSED_NOTICE = "🔒 Signups have closed. This channel will be automatically deleted in 24 hours."
-#: What a close, a season's end or a wind-down says of a window it could not close. A close time
-#: that was armed stays armed, and `/signup close` refuses while one is, so it is named first; it
-#: refuses too while a season's end or wind-down is in hand on the queue, so that is named too.
+#: What a close, a season's end or a wind-down says of a window it could not close. `/signup close`
+#: refuses while a close time is still to come (one already passed counts as none), so that is
+#: named first; it refuses too while a season's end or wind-down is in hand on the queue, so that
+#: is named too.
 WINDOW_NOT_CLOSED = (
     "The signup window could not be closed. Close it with `/signup close`. "
-    "Where a close time is set, run `/signup close-time cancel` first, and where a season's end "
-    "or wind-down is still on the queue, let it finish first, as `/signup close` is refused "
-    "until then."
+    "Where a close time is still to come, run `/signup close-time cancel` first, and where a "
+    "season's end or wind-down is still on the queue, let it finish first, as `/signup close` "
+    "is refused until then."
 )
 #: What a discarded deletion of the Sign Up button leaves for a league admin to do.
 BUTTON_KEPT = "The Sign Up button could not be removed from the signup channel."

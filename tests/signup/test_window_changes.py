@@ -839,7 +839,6 @@ async def test_a_discarded_lock_says_the_channel_stays_open_to_typing_until_it_d
     assert "will not delete itself" not in said
 
 
-@pytest.mark.xfail(strict=True, reason="#687: the line says 'where a close time is set', and a close time already passed still refuses /signup close")
 async def test_a_discarded_auto_close_is_closed_by_hand_at_once(tmp_path):
     """Nobody is signing up, and the window's close time is a minute gone. The timer's close runs:
     Discord refuses "Signups are now closed", so the queue stops at `post_closed`, and a league

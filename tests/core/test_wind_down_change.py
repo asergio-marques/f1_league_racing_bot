@@ -484,8 +484,6 @@ WINDOW_OPEN = (
     "season's end or wind-down is still on the queue, let it finish first, as `/signup close` "
     "is refused until then."
 )
-#: Why the window-not-closed wording above is not yet what the signup module says.
-STILL_TO_COME = "#687: a window not closed still says 'where a close time is set'"
 #: How a driver returned and left untold would be named: never for a discarded closed notice,
 #: which drops only that post (b15-2).
 RETURNED_NOT_TOLD = (
@@ -549,7 +547,6 @@ async def test_a_window_close_cut_off_by_a_kill_after_the_window_is_recorded_clo
     assert await _stage(league) == "PENDING_COMPLETION"
 
 
-@pytest.mark.xfail(strict=True, reason=STILL_TO_COME)
 async def test_a_discarded_closed_notice_still_tells_and_closes_the_drivers_the_wind_down_returned(
     tmp_path,
 ):
