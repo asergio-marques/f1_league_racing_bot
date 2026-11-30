@@ -699,6 +699,41 @@ async def test_a_close_takes_the_sign_up_button_down_from_the_channel_it_was_pos
     assert window["signup_closed_message_channel_id"] == LEAGUE_SIGNUP_CHANNEL
 
 
+@pytest.mark.xfail(strict=True, reason="#687: the closed notice still goes to the channel set when the close was planned")
+@pytest.mark.parametrize("close", ["/signup close", "the close time"])
+async def test_a_stopped_closed_notice_retried_after_the_channel_is_set_posts_in_the_new_channel(
+    tmp_path, close,
+):
+    """Signups are open in signup channel 620, and 620 is deleted from the server. The window is
+    closed, by manager 77 running `/signup close` (nobody is signing up) or by the close time
+    passing, and the queue stops at `post_closed`: there is no signup channel to post in.
+    `/signup channel` then sets the signup channel to 621, a channel on the server, and a league
+    manager presses Retry: "Signups are now closed" is posted in 621, the window is recorded
+    closed with that notice, kept against 621, and the queue runs on."""
+    league = await _close_league(tmp_path)
+    league.remove_channel(LEAGUE_SIGNUP_CHANNEL)
+    if close == "/signup close":
+        await _signup_close(league)
+    else:
+        await _auto_close(league, "timer")
+    await run_queue(league.bot)
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "post_closed"
+
+    new = league._recording(channel(OLD_SIGNUP_CHANNEL, league.events))
+    new.guild = league.guild
+    league.channels[OLD_SIGNUP_CHANNEL] = new
+    await league.write("UPDATE signup_module_config SET signup_channel_id = ?", OLD_SIGNUP_CHANNEL)
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    [notice] = [message for message in new.messages.values() if message.content == CLOSED_TEXT]
+    window = await _window(league)
+    assert not window["signups_open"]
+    assert window["signup_closed_message_id"] == notice.id
+    assert window["signup_closed_message_channel_id"] == OLD_SIGNUP_CHANNEL
+
+
 async def test_a_close_s_window_and_season_move_are_saved_together(tmp_path):
     """Nobody is signing up. Manager 77 runs `/signup close`; until the queue runs the window
     stays open, the season at Signups and no close audited. When it runs, `post_closed`'s record

@@ -197,6 +197,7 @@ SIGNUP_CHANNEL, BUTTON_POSTED_IN = 620, 621
 BUTTON = 6201
 
 
+@pytest.mark.xfail(strict=True, reason="#687: the closed notice's job still names the signup channel as planned")
 @pytest.mark.parametrize(("recorded", "deleted_from"), [
     pytest.param(BUTTON_POSTED_IN, BUTTON_POSTED_IN, id="moved since"),
     pytest.param(None, SIGNUP_CHANNEL, id="no channel recorded"),
@@ -205,7 +206,8 @@ def test_a_season_end_s_close_deletes_the_button_where_it_was_posted(recorded, d
     """A season ends with signups open: the signup channel is 620 and the Sign Up button (6201)
     was posted in 621 before the channel was moved, or has no channel recorded (a button posted
     before channels were kept). The jobs the close plans delete the button from 621, or from the
-    present signup channel where none is recorded, and post "Signups are now closed" in 620."""
+    present signup channel where none is recorded, and post "Signups are now closed" with no
+    channel fixed in advance: the job posts in the signup channel as it stands when it runs."""
     from leaguebot.signup.services.closing_steps import (
         DELETE_BUTTON,
         POST_CLOSED,
@@ -220,4 +222,4 @@ def test_a_season_end_s_close_deletes_the_button_where_it_was_posted(recorded, d
     assert (delete.name, delete.payload["channel_id"], delete.payload["message_id"]) == (
         DELETE_BUTTON, deleted_from, BUTTON
     )
-    assert (post.name, post.payload["channel_id"]) == (POST_CLOSED, SIGNUP_CHANNEL)
+    assert (post.name, post.payload.get("channel_id")) == (POST_CLOSED, None)
