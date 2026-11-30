@@ -376,9 +376,13 @@ class DivisionCog(commands.Cog):
         # final attendance sheet, and neither is a calendar. The rule is the change's own check's
         # (`sync_refusal`), so that the two cannot disagree.
         season = await self.bot.season_service.get_setup_or_active_season()
-        refusal = _calendar.sync_refusal(None if season is None else season.stage)
-        if season is None or refusal is not None:
-            await refuse(interaction, str(refusal), what=f"`/{_calendar.SYNC_COMMAND}`")
+        what = f"`/{_calendar.SYNC_COMMAND}`"
+        if season is None:
+            await refuse(interaction, _calendar.sync_refusal(None), what=what)
+            return
+        refusal = _calendar.sync_refusal(season.stage)
+        if refusal is not None:
+            await refuse(interaction, refusal, what=what)
             return
 
         divisions = await self.bot.season_service.get_divisions(season.id)

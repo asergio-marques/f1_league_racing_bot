@@ -26,7 +26,7 @@ import dataclasses
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, overload
 
 import aiosqlite
 
@@ -606,6 +606,10 @@ def calendar_steps(seasons: "SeasonService", drawing: ImageDrawing) -> dict[str,
     }
 
 
+@overload
+def sync_refusal(stage: None) -> str: ...
+@overload
+def sync_refusal(stage: SeasonStage) -> str | None: ...
 def sync_refusal(stage: SeasonStage | None) -> str | None:
     """The refusal of `/division calendar-sync` where the live season stands at *stage*
     (`None` where there is none), or `None` where the sync may run.
@@ -616,7 +620,8 @@ def sync_refusal(stage: SeasonStage | None) -> str | None:
     would stand in the calendar channel as though it had been approved: refused, saying why and
     naming the stage. From confirmation on, every ongoing stage — a signup window or its
     placements included — runs it, and it is refused again once every division is done. The
-    other refusals are the shared ones (`stage_refusal`), word for word.
+    other refusals are the shared ones (`stage_refusal`), word for word. Where there is no season
+    (*stage* `None`) the answer is always a refusal, which the first overload says.
     """
     if stage in STAGES_OF_STATUS[SeasonStatus.SETUP]:
         return (
@@ -644,7 +649,7 @@ def calendar_sync_change(seasons: "SeasonService", drawing: ImageDrawing) -> Cha
         payload = ctx.payload
         season = await seasons.get_setup_or_active_season()
         if season is None:
-            return Verdict.refuse(str(sync_refusal(None)))
+            return Verdict.refuse(sync_refusal(None))
         refusal = sync_refusal(season.stage)
         if refusal is not None:
             return Verdict.refuse(refusal)
