@@ -6,8 +6,8 @@ team. Until now the roster reached the bot through `commands.txt`, one
 `/test-mode roster add` per driver, fifty-one of them for a two-division league.
 
 **The ID column is honoured, not predicted.** The generator's IDs "mirror the convention"
-in `test_roster_service.py`, which allocates `MAX(existing) + 1` — so they line up only
-when the import lands on a clean season. That is a fragile thing for the sibling scripts to
+in `test_roster_service.py`, which allocates the ID above the highest held (stepping past any that holds a
+signup) — so they line up only when the import lands on a clean season. That is a fragile thing for the sibling scripts to
 depend on, and they depend on it entirely: a results file naming driver
 9000000000000000007 means nothing if the bot seated that driver as 9000000000000000009.
 So the import writes the IDs the file states, and the CSV is authoritative rather than

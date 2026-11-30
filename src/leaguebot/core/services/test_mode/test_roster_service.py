@@ -14,6 +14,12 @@ belong to and commit nothing:
                                    its signup's nationality and each seat it holds (for cheat
                                    sheet), a read on a connection of its own
 
+No ID is given out that holds a signup, and no import names one: signup keeps a deleted fake
+driver's signup under their ID, and a new driver given it would show the old one's nationality and
+answers. Core learns which IDs hold one through the `signed_up_read` hook (`signed_up_among`), which
+`judge_add_on`, `add_test_driver_on`, `judge_bulk_on` and `add_test_drivers_in_bulk_on` therefore
+require.
+
 A fake driver is created with an ID and a name alone, at Not Signed Up: no seat, no assignment, no
 nationality. Its division, team and seat are decided as any driver's, by `/driver assign` once its
 signup is approved, and its nationality is the one its signup gave. It is inserted straight into
