@@ -477,6 +477,10 @@ def team_modify_change(
     (`role_id`, with `role_name` as the line names it; None where the role is not changed).
     Where the role is changed it also carries the role the team held at the ask (`was_role_id`),
     and `was_role_name` as the server named it then, None where the server no longer had it.
+
+    The line and the reply state what the save replaced, not what was asked: the save returns the
+    names and the role it replaced (`was_full_name`, `was_shorthand` and, where the role is
+    changed, `was_role_id`), as a change asked earlier may have changed them before this one ran.
     """
 
     def names_changed(payload: dict[str, Any]) -> bool:
@@ -578,12 +582,19 @@ def team_modify_change(
 
     def details(ctx: StepContext) -> str:
         payload = ctx.payload
+        saved = _saved(ctx) or {}
+        full_name, shorthand = payload["full_name"], payload["shorthand"]
+        if full_name != saved["was_full_name"]:
+            full_name = f"{saved['was_full_name']} → {full_name}"
+        if shorthand != saved["was_shorthand"]:
+            shorthand = f"{saved['was_shorthand']} → {shorthand}"
         role = (
-            "" if payload["role_id"] is None
-            else f"  role: {payload['role_name']} (<@&{payload['role_id']}>)\n"
+            "" if payload["role_id"] is None else "  role: " + _role_was_to(
+                saved["was_role_id"], payload, int(payload["role_id"]), payload["role_name"]
+            ) + "\n"
         )
         return (
-            f"  team: {payload['full_name']}\n  shorthand: {payload['shorthand']}\n{role}"
+            f"  team: {full_name}\n  shorthand: {shorthand}\n{role}"
             f"  seated drivers moved: {_moved(ctx)}"
         )
 

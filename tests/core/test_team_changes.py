@@ -904,7 +904,7 @@ _MODIFY_CHANGES = [
         [("TEAM_NAMES", _NAMED_FROM, {"shorthand": "McLaren", "full_name": "McLaren Racing"})],
         _modify_line(_was_to("McLaren F1 Team", "McLaren Racing"), "McLaren"),
         _modified("McLaren Racing", 'Full name: "McLaren F1 Team" → "McLaren Racing"'),
-        id="the-full-name-alone", marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+        id="the-full-name-alone",
     ),
     pytest.param(
         {"shorthand": "MCL"},
@@ -921,7 +921,7 @@ _MODIFY_CHANGES = [
             "Its artwork is now looked for as `mcl`, not `mclaren` — rename the file in the team "
             "image directory.",
         ),
-        id="the-shorthand-alone", marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+        id="the-shorthand-alone",
     ),
     pytest.param(
         {"role_id": ALPINE_ROLE},
