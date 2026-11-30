@@ -2808,7 +2808,8 @@ class ChangeQueue:
     ) -> TakenDown | None:
         """What the change's type says it has deleted (`ChangeType.reply_taken_down`), None where
         it says nothing or has no such hook. A hook that raises raises here: its callers
-        (`_finish`, `_update_reply`) log it and carry on as for a change that took nothing down."""
+        (`_finish`, through `_told_instead`, and `_taken_down_now`) log it and carry on as for a
+        change that took nothing down."""
         change_type = self._types.get(change["kind"])
         if change_type is None or change_type.reply_taken_down is None:
             return None
