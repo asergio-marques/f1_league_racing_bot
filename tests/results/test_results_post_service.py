@@ -217,10 +217,6 @@ async def test_session_results_label_appears_for_all_status_values(tmp_path):
         assert label in captured[0], f"Label '{label}' not found for status {status}"
 
 
-# ---------------------------------------------------------------------------
-# produce_standings — heading and label in message content
-# ---------------------------------------------------------------------------
-
 @pytest.mark.asyncio
 @pytest.mark.xfail(
     strict=True, reason="#733: the posted table names only a driver who scored the bonus"
@@ -329,6 +325,10 @@ async def test_the_posted_table_names_the_stored_fastest_lap_holder_on_a_tie(tmp
     content = "\n".join(captured_content)
     assert "🏎 **Fastest lap** — <@102> — 1:23.000" in content
 
+
+# ---------------------------------------------------------------------------
+# produce_standings — heading and label in message content
+# ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_produce_standings_includes_heading_and_label(tmp_path):
