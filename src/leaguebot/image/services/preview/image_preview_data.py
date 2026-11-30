@@ -583,7 +583,7 @@ def fabricate_attendance_records(drivers, round_ordinals, limit: int | None = No
                 key=driver.key,
                 total=sum(value or 0 for value in points.values()),
                 round_points=points,
-                sanctioned=bool(points) and index == len(drivers) - 1,
+                sanction="AUTOSACK" if points and index == len(drivers) - 1 else None,
             )
         )
     return records

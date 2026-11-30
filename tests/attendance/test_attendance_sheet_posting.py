@@ -298,8 +298,6 @@ async def test_the_composed_sheet_text_is_unchanged_by_the_reorder(sheet_db):
     assert channel.sent_file is None
 
 
-_NOT_YET_KEPT = "#711: a sanction is marked only on the sheet posted with it, never by its kind"
-
 _MARK = {"AUTORESERVE": " *(Moved to Reserve)*", "AUTOSACK": " *(Sacked)*", None: ""}
 
 
@@ -386,7 +384,6 @@ async def _line_of_111(db_path, occasion_name: str = "AFTER_ROUND") -> str:
     return next(line for line in channel.sent_content.splitlines() if line.startswith("<@111>"))
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_KEPT)
 @pytest.mark.parametrize("occasion_name", ["AFTER_ROUND", "SEASON_FINAL"])
 @pytest.mark.parametrize("kind,seat", [
     ("AUTORESERVE", "D1 reserve"),
@@ -407,7 +404,6 @@ async def test_a_recorded_sanction_is_marked_by_its_kind_on_a_later_sheet(
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_KEPT)
 @pytest.mark.parametrize("kind,seat,mark", [
     ("AUTORESERVE", "D1 full-time", None),
     ("AUTOSACK", "D1 reserve", None),
@@ -432,7 +428,6 @@ async def test_a_mark_drops_once_the_driver_is_reseated_in_the_division(sheet_db
     assert await _line_of_111(sheet_db) == "<@111> — 4 attendance points" + _MARK[mark]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_KEPT)
 @pytest.mark.parametrize("sanctions,seat,mark", [
     ([("AUTORESERVE", "D1"), ("AUTOSACK", "D2")], "none", "AUTOSACK"),
     ([("AUTORESERVE", "D2")], "D1 reserve", None),
@@ -454,7 +449,6 @@ async def test_a_sack_through_another_division_marks_the_driver_but_a_move_to_re
     assert await _line_of_111(sheet_db) == "<@111> — 4 attendance points" + _MARK[mark]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_KEPT)
 @pytest.mark.parametrize("kind,seat", [
     ("AUTORESERVE", "D1 reserve"),
     ("AUTOSACK", "none"),

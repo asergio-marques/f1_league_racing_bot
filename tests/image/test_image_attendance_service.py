@@ -209,7 +209,6 @@ def test_an_empty_cell_is_never_drawn_as_a_dash_or_a_zero():
 _WORDS = {"AUTORESERVE": "Moved to Reserve", "AUTOSACK": "Sacked"}
 
 
-@pytest.mark.xfail(strict=True, reason="#711: the sheet draws one annotation for both sanctions, never the kind")
 def test_a_sanctioned_driver_carries_the_annotation():
     """One driver per kind of sanction attendance records, in the order its enum lists them, each
     on the limit: each row draws the words for its kind, the plain literal the message emphasises.
@@ -370,7 +369,6 @@ def test_a_clean_sheet_is_never_marked(limit):
     assert mark_for(None, limit) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#711: a driver record carries no sanction kind")
 def test_the_mark_is_projected_beneath_the_total_it_answers_to():
     drawing = resolve_drawing(
         division_name="D",

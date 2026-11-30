@@ -9,7 +9,7 @@ a sheet is in `sheet_posting`.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping, Set
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 import aiosqlite
 import discord
 
+from leaguebot.attendance.models.attendance import SanctionKind
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import StepFailedOnDiscord
@@ -30,7 +31,9 @@ from leaguebot.core.services.seasons.season_service import (
     division_on,
     division_rounds_in_order_on,
     round_facts_on,
+    season_divisions_on,
 )
+from leaguebot.image.models.attendance_drawing import SANCTION_ANNOTATIONS
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.services.posting.standing_post_handler import post_standing
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
@@ -83,7 +86,6 @@ async def post_attendance_sheet(
     db_path: str,
     round_id: int,
     division_id: int,
-    sanctioned_profile_ids: set[int] | None = None,
     occasion: ClassificationOccasion = ClassificationOccasion.AFTER_ROUND,
     *,
     as_text: bool = False,
@@ -116,8 +118,10 @@ async def post_attendance_sheet(
     lost with it. The lines a try before this one kept are the job's to add
     (`sheet_posting`'s `framed_picture_lines`), not this function's.
 
-    Pass ``sanctioned_profile_ids`` to annotate those drivers with "(reached point limit)"
-    on this posting.
+    **A sanction is marked by its kind on every sheet it stands on** (#711): a row carrying
+    one (`_sheet_rows`) is annotated ``*(Moved to Reserve)*`` or ``*(Sacked)*``, the words the
+    picture draws (image's `SANCTION_ANNOTATIONS`), whichever occasion the sheet is for and
+    whichever job posts it; the caller hands in no list of the drivers sanctioned.
 
     **The replacement ordering (Constitution XIV.8).** The replacement is produced and posted
     **before** the message it replaces is deleted, so that at no instant is the channel
@@ -234,7 +238,7 @@ async def post_attendance_sheet(
         mention = f"<@{r['discord_user_id']}>"
         if r["test_display_name"]:
             mention += f" ({r['test_display_name']})"
-        suffix = " *(reached point limit)*" if sanctioned_profile_ids and r["driver_profile_id"] in sanctioned_profile_ids else ""
+        suffix = f" *({SANCTION_ANNOTATIONS[r['sanction']]})*" if r["sanction"] else ""
         lines.append(f"{mention} — {pts} attendance point{'s' if pts != 1 else ''}{suffix}")
 
     # Footer (FR-019).
@@ -275,7 +279,6 @@ async def post_attendance_sheet(
             division_id=division_id,
             sorted_drivers=sorted_drivers,
             cfg_row=cfg_row,
-            sanctioned_profile_ids=sanctioned_profile_ids,
             occasion=occasion,
             faults=faults,
         )
@@ -449,6 +452,10 @@ async def _sheet_rows(db, round_id: int, division_id: int) -> list:
     recorded at their latest scored round up to this one, and nought where none is. Each row
     carries ``seat`` too, the seat the driver holds now as `after_round_order` takes it: a named
     team, the reserve team, or None where they hold none.
+
+    **Each row carries ``sanction`` too** (#711): the kind of sanction that still stands against
+    the driver in this division, or None (`_standing_sanctions`), which the sheet marks them by
+    on this posting and on every later one.
     """
     current = await round_facts_on(db, round_id)
     number_of = {
@@ -476,6 +483,7 @@ async def _sheet_rows(db, round_id: int, division_id: int) -> list:
         driver.profile_id: (1 if driver.is_reserve else 0, driver.team_name)
         for driver in holders
     }
+    sanctions = await _standing_sanctions(db, division_id, seated=seated, seat_holders=seat_of.keys())
     identities = await driver_identities_on(db, latest.keys() | seated)
     return [
         {
@@ -484,9 +492,60 @@ async def _sheet_rows(db, round_id: int, division_id: int) -> list:
             "test_display_name": name,
             "total_points_after": latest[profile_id][1] if profile_id in latest else 0,
             "seat": seat_of.get(profile_id),
+            "sanction": sanctions.get(profile_id),
         }
         for profile_id, (account, name) in sorted(identities.items())
     ]
+
+
+async def _standing_sanctions(
+    db, division_id: int, *, seated: Set[int], seat_holders: Collection[int]
+) -> dict[int, str]:
+    """The kind of sanction standing against each driver on *division_id*'s sheet, by driver.
+
+    A sanction is recorded on the driver's attendance row when it is applied
+    (`apply_sanction_on`), and stands until the driver is seated again **in this division**,
+    judged on the seats the division holds at posting, as `seat_holders_on` reads them (a
+    placement not yet confirmed is no seat). Every sheet is drawn at the division's latest
+    round, so the seats as they stand are the seats as at the sheet's round, and no seat history
+    is kept or needed.
+
+    - ``AUTORESERVE`` recorded on the driver's rows in this division stands while the driver
+      holds no full-time seat in it (*seated*).
+    - ``AUTOSACK`` recorded on the driver's rows in any division of this division's season
+      stands while the driver holds no seat in this division at all, the reserve team's
+      included (*seat_holders*): a driver moved to Reserve here and then sacked through another
+      division is sacked here too.
+    - Where both stand, ``AUTOSACK`` wins.
+
+    A driver sanctioned, reseated and later removed by hand shows the old mark again, as the
+    record does not say it was cleared: accepted, as the seat is the whole of what is judged.
+    """
+    division = await division_on(db, division_id)
+    if division is None:
+        return {}
+    season_division_ids = [d.id for d in await season_divisions_on(db, division.season_id)]
+    standing: dict[int, str] = {}
+    cursor = await db.execute(
+        "SELECT DISTINCT driver_profile_id FROM driver_round_attendance "
+        "WHERE division_id = ? AND sanction = ?",
+        (division_id, SanctionKind.AUTORESERVE.value),
+    )
+    for row in await cursor.fetchall():
+        profile_id = int(row["driver_profile_id"])
+        if profile_id not in seated:
+            standing[profile_id] = SanctionKind.AUTORESERVE.value
+    placeholders = ",".join("?" * len(season_division_ids))
+    cursor = await db.execute(
+        "SELECT DISTINCT driver_profile_id FROM driver_round_attendance "
+        f"WHERE sanction = ? AND division_id IN ({placeholders})",
+        (SanctionKind.AUTOSACK.value, *season_division_ids),
+    )
+    for row in await cursor.fetchall():
+        profile_id = int(row["driver_profile_id"])
+        if profile_id not in seat_holders:
+            standing[profile_id] = SanctionKind.AUTOSACK.value
+    return standing
 
 
 async def _opening_attendance_rows(db, division_id: int) -> list[dict]:
@@ -509,6 +568,7 @@ async def _opening_attendance_rows(db, division_id: int) -> list[dict]:
             "discord_user_id": identities[driver.profile_id][0],
             "test_display_name": identities[driver.profile_id][1],
             "seat": (0, driver.team_name),
+            "sanction": None,
         }
         for driver in seated
         if driver.profile_id in identities
@@ -536,7 +596,6 @@ async def _sheet_attachment(
     division_id: int,
     sorted_drivers,
     cfg_row,
-    sanctioned_profile_ids: set[int] | None,
     occasion: ClassificationOccasion = ClassificationOccasion.AFTER_ROUND,
     faults: list[str] | None = None,
     drawing: ImageDrawing | None = None,
@@ -626,10 +685,7 @@ async def _sheet_attachment(
                     key=key,
                     total=row["total_points_after"] or 0,
                     round_points=cells.get(profile_of.get(key, -1), {}),
-                    sanctioned=bool(
-                        sanctioned_profile_ids
-                        and row["driver_profile_id"] in sanctioned_profile_ids
-                    ),
+                    sanction=row["sanction"],
                 )
             )
 

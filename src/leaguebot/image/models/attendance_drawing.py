@@ -32,19 +32,18 @@ from leaguebot.image.models.image_module import DrawingRefused
 ATTENDANCE_TEMPLATE_KEY = "attendance_template"
 
 
-#: The annotation a driver sanctioned upon this posting carries. The textual sheet appends
-#: " *(reached point limit)*"; the graphic draws the plain literal, the emphasis being message
-#: formatting rather than a value. It reads the same for the autoreserve and the autosack
-#: sanctions: the sheet is not where they are told apart, and the verdict announced for the
-#: driver names which was enforced.
-SANCTION_ANNOTATION = "Reached point limit"
+#: The words a sanction standing against a driver is drawn as, by the kind attendance records
+#: (`SanctionKind`'s values). The textual sheet appends the same words, emphasised as message
+#: formatting, which is not a value: the one map is read by both, so the picture and the text
+#: never differ.
+SANCTION_ANNOTATIONS = {"AUTORESERVE": "Moved to Reserve", "AUTOSACK": "Sacked"}
 
 
 #: The two labels the one limit plate can carry. The sheet draws a single plate because a
 #: league can only have a single limit: `/attendance config autoreserve` and
 #: `/attendance config autosack` refuse each other, so a template declaring one block for each
 #: would always draw one and delete the other, leaving a hole beside the survivor. The label
-#: is therefore a field the projection fills, as `SANCTION_ANNOTATION` is a literal it draws.
+#: is therefore a field the projection fills, as `SANCTION_ANNOTATIONS` are literals it draws.
 LIMIT_LABEL_RESERVE = "RESERVE AT"
 LIMIT_LABEL_SACK = "SACKED AT"
 
@@ -89,7 +88,7 @@ class DriverRecord:
     key: int
     total: int
     round_points: Mapping[int, int | None] = field(default_factory=dict)
-    sanctioned: bool = False
+    sanction: str | None = None
 
 
 @dataclass(frozen=True)
@@ -215,7 +214,7 @@ def mark_for(total: int | None, limit: int | None) -> str | None:
 
     Two tiers, and *limit* is whichever of the two thresholds is live — the mark says a driver
     is close to losing their seat and not which of the two ways they would lose it, exactly as
-    ``SANCTION_ANNOTATION`` does once they have.
+    ``SANCTION_ANNOTATIONS`` does once they have.
 
     ``>=`` at the limit, matching `owed_sanctions`: the sheet must not draw a
     driver as merely close when the same number has already sanctioned them.
@@ -300,7 +299,7 @@ def resolve_drawing(
                 team_name=team_map.get(record.key, ""),
                 team_key=key_map.get(record.key),
                 nationality=nationality_map.get(record.key),
-                sanction=SANCTION_ANNOTATION if record.sanctioned else "",
+                sanction=SANCTION_ANNOTATIONS[record.sanction] if record.sanction else "",
                 mark=mark_for(record.total, limit[1] if limit else None),
                 round_points={
                     ordinal: cell_text(value)

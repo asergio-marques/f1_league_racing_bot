@@ -94,10 +94,6 @@ def test_the_attachment_helper_swallows_every_failure():
     assert "return None" in source
 
 
-_NO_KIND_YET = "#711: the picture is handed the drivers sanctioned upon the posting, not each row's kind"
-
-
-@pytest.mark.xfail(strict=True, reason=_NO_KIND_YET)
 @pytest.mark.asyncio
 async def test_a_render_that_raises_yields_no_attachment_rather_than_an_error():
     guild = MagicMock()
@@ -117,7 +113,6 @@ async def test_a_render_that_raises_yields_no_attachment_rather_than_an_error():
     assert result is None
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_KIND_YET)
 @pytest.mark.asyncio
 async def test_no_bot_and_no_guild_yield_no_attachment():
     assert (
@@ -129,7 +124,6 @@ async def test_no_bot_and_no_guild_yield_no_attachment():
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_NO_KIND_YET)
 @pytest.mark.asyncio
 async def test_the_picture_draws_each_row_s_sanction(tmp_path, monkeypatch):
     """Division 7's sheet after round 1, the images module on. Its rows are three drivers: 111
@@ -275,7 +269,6 @@ def _lightness(rgb):
     return 116 * (y ** (1 / 3)) - 16 if y > 0.008856 else 903.3 * y
 
 
-@pytest.mark.xfail(strict=True, reason="#711: the attendance sample's sacked driver carries a sanction kind no driver record takes yet")
 @pytest.mark.rasteriser
 def test_the_two_marks_reach_the_raster_and_are_told_apart_by_hue(tmp_path):
     """Rule XIV.14 — the marks are verified as pixels, never as markup.

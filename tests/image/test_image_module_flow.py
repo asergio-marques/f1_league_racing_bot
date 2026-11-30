@@ -863,7 +863,6 @@ def _render_service(config_service, module_service):
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#711: the attendance sample's sacked driver carries a sanction kind no driver record takes yet")
 @pytest.mark.rasteriser
 async def test_render_without_season(
     db_path, module_service, config_service, template_dir, monkeypatch, tmp_path,

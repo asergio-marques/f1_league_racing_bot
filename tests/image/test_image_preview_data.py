@@ -710,7 +710,6 @@ class TestAttendanceFabrication:
 
         assert values == set(range(MAX_ROUND_PENALTY + 1))
 
-    @pytest.mark.xfail(strict=True, reason="#711: a driver record carries no sanction kind")
     def test_the_sanctioned_driver_has_reached_the_limit(self):
         """The annotation and the mark answer to the same number and must agree."""
         from leaguebot.image.services.aspects.image_attendance_service import MARK_REACHED, mark_for

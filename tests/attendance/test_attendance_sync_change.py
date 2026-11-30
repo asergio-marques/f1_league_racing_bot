@@ -381,7 +381,6 @@ async def test_a_stop_between_the_sanctions_and_their_cards_finishes_on_restart(
     assert len(league.sync_lines()) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="#711: the second sync's sheet no longer marks the sacked driver")
 async def test_a_second_sync_announces_nothing_already_announced(tmp_path):
     """Round 1 is final and its driver owes an auto-sack. Manager 77 runs `/attendance sync`
     from round 1 and the queue is run: the driver is sacked, and the verdicts channel is sent the

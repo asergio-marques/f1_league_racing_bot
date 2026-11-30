@@ -33,7 +33,7 @@ from leaguebot.image.utils.country_data import country_for_nationality
 # composes its sheet through (`leaguebot.image.models.attendance_drawing`); this file projects them.
 from leaguebot.image.models.attendance_drawing import (  # noqa: F401 — re-exported for image's own callers
     ATTENDANCE_TEMPLATE_KEY,
-    SANCTION_ANNOTATION,
+    SANCTION_ANNOTATIONS,
     LIMIT_LABEL_RESERVE,
     LIMIT_LABEL_SACK,
     MARK_NEAR,
