@@ -798,8 +798,10 @@ async def _ask_modify(league, team: str = "McLaren", *, meanwhile=None, shorthan
     if form.shorthand is not None:
         form.shorthand._value = shorthand if shorthand is not None else form.shorthand.default
         form.full_name._value = full_name if full_name is not None else form.full_name.default
-    [standing] = form.role.default_values
-    form.role._values = [league._role(role_id if role_id is not None else standing.id)]
+    if role_id is None:
+        [standing] = form.role.default_values
+        role_id = standing.id
+    form.role._values = [league._role(role_id)]
     submitted = _admin(None)
     await form.on_submit(submitted)
     return submitted
@@ -1881,3 +1883,95 @@ async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queu
     assert last_said(mclaren) == _modified(
         "McLaren F1 Team", f"Role: {_MCLAREN_TO_HAAS}", "1 seated driver(s) moved to the new role.",
     )
+
+
+async def _mclaren_s_role_deleted(league):
+    """McLaren's role, 812, deleted from the server, McLaren still mapped to it."""
+    league.roles_gone.add(812)
+
+
+async def _mclaren_unmapped(league):
+    """McLaren mapped to no role."""
+    await league.write("DELETE FROM team_role_configs WHERE team_name = 'McLaren'")
+
+
+async def _reserve_s_role_deleted(league):
+    """The Reserve team mapped to 815 (`_reserve_holds`), and 815 then deleted from the server."""
+    await _reserve_holds(league)
+    league.roles_gone.add(RESERVE_ROLE)
+
+
+async def _reserves_on_the_server(league):
+    """816, "Reserves", on the server and grantable, the Reserve team mapped to no role."""
+    _grantable(league, RESERVES_ROLE, "Reserves")
+
+
+#: Alpine's role and the Reserves role, as the reply and line name the role a change sets.
+_ALPINE_NAMED = _named("Alpine", ALPINE_ROLE)
+_RESERVES_NAMED = _named("Reserves", RESERVES_ROLE)
+
+
+@pytest.mark.parametrize(
+    "setup, command, role_id, role",
+    [
+        pytest.param(
+            _mclaren_s_role_deleted, "/team modify", ALPINE_ROLE,
+            _was_to(_named(None, 812), _ALPINE_NAMED), id="modify-its-role-deleted",
+            marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+        ),
+        pytest.param(
+            _mclaren_unmapped, "/team modify", ALPINE_ROLE, _was_to("no role", _ALPINE_NAMED),
+            id="modify-no-role-held", marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+        ),
+        pytest.param(
+            _reserve_s_role_deleted, "/team reserve-role", RESERVES_ROLE,
+            _was_to(_named(None, RESERVE_ROLE), _RESERVES_NAMED),
+            id="reserve-role-its-role-deleted",
+            marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+        ),
+        pytest.param(
+            _reserves_on_the_server, "/team reserve-role", RESERVES_ROLE,
+            _was_to("no role", _RESERVES_NAMED), id="reserve-role-no-role-held-set",
+            marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+        ),
+        pytest.param(
+            None, "/team reserve-role", None, "cleared", id="reserve-role-no-role-held-cleared",
+            marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
+        ),
+    ],
+)
+async def test_a_team_role_change_names_a_former_role_it_cannot_name_as_best_it_can(
+    tmp_path, setup, command, role_id, role,
+):
+    """The core specification's record of what changed, as the owner decided for #748: a role a
+    team's change replaced is named by its name and its mention where it can be, by its mention
+    alone where it is gone from the server, and as "no role" where the team held none; and where
+    the change replaced nothing, what it set is written alone. Season 3 is in Configuration.
+    Admin submits the "Modify a team" form of McLaren with Alpine's role, 813, McLaren's role, 812,
+    having been deleted from the server, or McLaren mapped to no role; or runs
+    `/team reserve-role` with 816, "Reserves", the Reserve team's role, 815, having been deleted
+    from the server, or the Reserve team mapped to no role; or runs it with no role, the Reserve
+    team holding none. The queue runs the change, and the team is mapped to the role asked, or to
+    none. `/team modify`'s success line and reply state the role as "<@&812> → Alpine (<@&813>)"
+    or "no role → Alpine (<@&813>)"; `/team reserve-role`'s as "<@&815> → Reserves (<@&816>)" or
+    "no role → Reserves (<@&816>)", or, clearing a role the team did not hold, "cleared" alone:
+    "role: cleared" on the line and "✅ Reserve team role: cleared." as the reply."""
+    from tests.support.change_queue import run_queue
+    from tests.support.settings_league import last_said, log_lines
+
+    league = await _team_league(tmp_path)
+    if setup is not None:
+        await setup(league)
+    if command == "/team modify":
+        team, asked = "McLaren", await _ask_modify(league, role_id=role_id)
+        line, reply = _modify_line("McLaren F1 Team", "McLaren", role), _modified(
+            "McLaren F1 Team", f"Role: {role}",
+        )
+    else:
+        team, asked = "Reserve", await _ask_reserve_role(league, role_id)
+        line, reply = _reserve_line(role), _reserve_set(role)
+    await run_queue(league.bot)
+
+    assert (await _mappings(league)).get(team) == role_id
+    assert _team_lines(await log_lines(league), command) == [line]
+    assert last_said(asked) == reply
