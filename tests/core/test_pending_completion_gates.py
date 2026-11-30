@@ -131,6 +131,8 @@ def _interaction():
     interaction = MagicMock()
     interaction.guild_id = SERVER_ID
     interaction.guild = MagicMock()
+    # `/team reserve-role` asks the server for the role the Reserve team held (#748): gone here.
+    interaction.guild.get_role = MagicMock(return_value=None)
     interaction.user = MagicMock()
     interaction.user.id = 77
     interaction.user.display_name = "Manager"

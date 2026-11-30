@@ -1437,6 +1437,8 @@ Replaces `/team rename` and `/team role`. Name the team by its shorthand, and it
 
 **A role another team already holds is refused**, naming that team; nothing changes and no driver is moved. The role must also be one the bot can grant, on the same terms as `/team add`.
 
+**The reply and the log line state what the change replaced.** The log line gives the full name and the shorthand, each changed one as *old → new* and one left as it was as it stands; the reply names only what changed, each changed name as *old → new*. Where the role is changed, both give it as it was and as it became: *Old (@Old) → New (@New)*. A role the server no longer has is written as its mention alone, and a team that held none as *no role*. What counts as "old" is what the change replaced when it was saved, which an earlier change still waiting in the queue may have altered since the form was opened.
+
 **Changing the shorthand changes the artwork filename**, and the reply tells you the old name and the new one so you can rename the file in your team image directory.
 
 **Its results stay with it.** A result records the team, not the role or the name it was submitted under, so every round raced before a change remains the team's: the team standings keep it as one entry with all its points. Posted results and standings name a team by its full name, never by a mention of its role.
@@ -1464,6 +1466,8 @@ Where the league draws its lineup, each division is a picture, and a division wh
 *Access: League manager*
 
 Sets the Discord role granted to (and revoked from) drivers placed in the Reserve team. Omit the `role` parameter to clear any existing mapping. As with `/team modify`, the drivers already seated in Reserve with a confirmed placement follow the change: the old role is taken and the new one, where given, granted — and, as with `/team modify`, it is refused once the season is pending completion, refuses a role another team already holds, and refuses a role the bot cannot grant.
+
+The reply and the log line state the role it replaced, *Old (@Old) → New (@New)*, or *→ cleared* where the role is cleared, on the same terms as `/team modify`: a role the server no longer has is written as its mention alone, a Reserve team that held none as *no role*, and a role set to the one it already holds is written alone.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|

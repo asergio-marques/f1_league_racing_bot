@@ -22,6 +22,12 @@ refuses a driver ends that driver's job and is reported, in the reply and the li
 on: the seat is the league's record and the role Discord's copy of it. Only a driver moved in full
 is counted.
 
+A modify's line and reply, and a Reserve role's, state **what the save replaced**: the save puts
+the names and the role it replaced in its result, and the line and the reply read them there, so
+that the two agree with the audit entry even where a change asked earlier has changed the team
+since this one was asked. Only the *name* of the role replaced is the ask's (the payload's
+`was_role_name`): the save reads no server, and a role's name is the server's to give.
+
 **Every refusal is the check's,** at the ask and again as the change starts, in the log channel
 either time: the list fixed once a season's configuration is confirmed, a role the bot cannot grant,
 a role another team holds (a role belongs to one team only), and what `TeamService` refuses (the
@@ -415,6 +421,31 @@ def _with_problems(reply: str, ctx: OutcomeContext) -> str:
     return reply + "\n⚠️ Done, but on Discord:\n" + "\n".join(f"• {each}" for each in problems)
 
 
+def _role_was_to(
+    was_id: int | None, payload: dict[str, Any], new_id: int | None, new_name: str | None
+) -> str:
+    """A team's role as its reply and its line state a change of it: the role the save replaced,
+    an arrow, and the role it set.
+
+    The role replaced is named by its name and its mention where the ask knew the name of the
+    role the save replaced (`was_role_name`, kept only where `was_role_id` is that role: a change
+    asked earlier may have moved the team to another before this one ran), by its mention alone
+    where it cannot be named, and as `no role` where the team held none. The role set is its name
+    and its mention, or `cleared` where *new_id* is None. Where the save replaced the role with
+    itself, nothing was replaced, and the role set stands alone.
+    """
+    new = "cleared" if new_id is None else f"{new_name} (<@&{new_id}>)"
+    if was_id == new_id:
+        return new
+    if was_id is None:
+        was = "no role"
+    elif payload["was_role_id"] == was_id and payload["was_role_name"] is not None:
+        was = f"{payload['was_role_name']} (<@&{was_id}>)"
+    else:
+        was = f"<@&{was_id}>"
+    return f"{was} → {new}"
+
+
 def _close_step(command: str, details: Callable[[StepContext], str]) -> Step:
     """The job that writes the line of *command*, last, so that it carries what was not done:
     *details* is what follows the line's first, where the save went through."""
@@ -444,12 +475,26 @@ def team_modify_change(
     The payload names the team as it stood at the ask (`was_shorthand`, `was_full_name`), its
     names as they are to be (`shorthand`, `full_name`, the form's trimmed) and its new role
     (`role_id`, with `role_name` as the line names it; None where the role is not changed).
+    Where the role is changed it also carries the role the team held at the ask (`was_role_id`),
+    and `was_role_name` as the server named it then, None where the server no longer had it.
+
+    The line and the reply state what the save replaced, not what was asked: the save returns the
+    names and the role it replaced (`was_full_name`, `was_shorthand` and, where the role is
+    changed, `was_role_id`), as a change asked earlier may have changed them before this one ran.
     """
 
     def names_changed(payload: dict[str, Any]) -> bool:
         return (payload["shorthand"], payload["full_name"]) != (
             payload["was_shorthand"], payload["was_full_name"]
         )
+
+    def _names_now(payload: dict[str, Any], saved: dict[str, Any]) -> tuple[str, str]:
+        """The full name and shorthand the team has once the save is done: the ones asked where
+        the save wrote names, those it found where it wrote none (the payload's, then, may be
+        stale: an earlier change may have renamed the team since the form opened)."""
+        if names_changed(payload):
+            return payload["full_name"], payload["shorthand"]
+        return saved["was_full_name"], saved["was_shorthand"]
 
     async def check(ctx: CheckContext) -> Verdict:
         """The refusals of the season, the team, the list's lock, the role and the names, each in
@@ -532,20 +577,32 @@ def team_modify_change(
             await roles.seated_user_ids_on(db, was)
             if role_id is not None and old_role_id != role_id else []
         )
+        replaced: dict[str, Any] = {
+            "was_full_name": current["full_name"], "was_shorthand": current["name"]
+        }
+        if role_id is not None:
+            replaced["was_role_id"] = old_role_id
         return StepResult(
-            result={"saved": True},
+            result={"saved": True, **replaced},
             audits=tuple(audits),
             then=_moves(users, old_role_id, mapped),
         )
 
     def details(ctx: StepContext) -> str:
         payload = ctx.payload
+        saved = _saved(ctx) or {}
+        full_name, shorthand = _names_now(payload, saved)
+        if full_name != saved["was_full_name"]:
+            full_name = f"{saved['was_full_name']} → {full_name}"
+        if shorthand != saved["was_shorthand"]:
+            shorthand = f"{saved['was_shorthand']} → {shorthand}"
         role = (
-            "" if payload["role_id"] is None
-            else f"  role: {payload['role_name']} (<@&{payload['role_id']}>)\n"
+            "" if payload["role_id"] is None else "  role: " + _role_was_to(
+                saved["was_role_id"], payload, int(payload["role_id"]), payload["role_name"]
+            ) + "\n"
         )
         return (
-            f"  team: {payload['full_name']}\n  shorthand: {payload['shorthand']}\n{role}"
+            f"  team: {full_name}\n  shorthand: {shorthand}\n{role}"
             f"  seated drivers moved: {_moved(ctx)}"
         )
 
@@ -556,19 +613,24 @@ def team_modify_change(
         if _saved(ctx) is None:
             return NOTHING_MODIFIED.format(**ctx.payload)
         payload = ctx.payload
-        lines = [f'✅ Team "{payload["full_name"]}" updated.']
-        if payload["full_name"] != payload["was_full_name"]:
-            lines.append(f'  Full name: "{payload["was_full_name"]}" → "{payload["full_name"]}"')
-        if payload["shorthand"] != payload["was_shorthand"]:
-            lines.append(f"  Shorthand: `{payload['was_shorthand']}` → `{payload['shorthand']}`")
-            old_file, new_file = normalise(payload["was_shorthand"]), normalise(payload["shorthand"])
+        saved = _saved(ctx) or {}
+        was_full_name, was_shorthand = saved["was_full_name"], saved["was_shorthand"]
+        full_name, shorthand = _names_now(payload, saved)
+        lines = [f'✅ Team "{full_name}" updated.']
+        if full_name != was_full_name:
+            lines.append(f'  Full name: "{was_full_name}" → "{full_name}"')
+        if shorthand != was_shorthand:
+            lines.append(f"  Shorthand: `{was_shorthand}` → `{shorthand}`")
+            old_file, new_file = normalise(was_shorthand), normalise(shorthand)
             if old_file != new_file:
                 lines.append(
                     f"  Its artwork is now looked for as `{new_file}`, not `{old_file}` — "
                     "rename the file in the team image directory."
                 )
         if payload["role_id"] is not None:
-            lines.append(f"  Role: <@&{payload['role_id']}>")
+            lines.append("  Role: " + _role_was_to(
+                saved["was_role_id"], payload, int(payload["role_id"]), payload["role_name"]
+            ))
             moved = _moved(ctx)
             if moved:
                 lines.append(f"  {moved} seated driver(s) moved to the new role.")
@@ -583,11 +645,21 @@ def team_modify_change(
             MOVE_ROLES: role_move_step(roles, reason=MODIFY_REASON),
         },
         check=check,
-        key=lambda payload: f"{TEAM_MODIFY}|{json.dumps(payload, sort_keys=True)}",
+        key=lambda payload: _key_without_was_role(TEAM_MODIFY, payload),
         doing=lambda payload: f"Changing **{payload['was_full_name']}**",
         outcome=outcome,
         lane=lambda _payload: LEAGUE_LANE,
     )
+
+
+def _key_without_was_role(kind: str, payload: dict[str, Any]) -> str:
+    """The repeat key of *kind* asked with *payload*, leaving out the role the team held at the
+    ask (`was_role_id`, `was_role_name`): the line and the reply state the role the save replaced,
+    so those two only show, and a change is named by what it does, what it acts on and the values
+    it sets. Two asks alike but for the server renaming the old role between them are one repeat.
+    """
+    named = {k: v for k, v in payload.items() if k not in ("was_role_id", "was_role_name")}
+    return f"{kind}|{json.dumps(named, sort_keys=True)}"
 
 
 def team_reserve_role_change(
@@ -598,7 +670,13 @@ def team_reserve_role_change(
     drivers seated in the Reserve team, *now* the queue's clock.
 
     The payload names the role the Reserve team is to be given (`role_id`, with `role_name` as the
-    line names it), or None where its role is cleared.
+    line names it), or None where its role is cleared; and the role it held at the ask
+    (`was_role_id`, None where it held none), with `was_role_name` as the server named it then,
+    None where the server no longer had it.
+
+    The line and the reply state the role the save replaced, not the one held at the ask: the save
+    returns it (`was_role_id`), as a change asked earlier may have moved the team to another before
+    this ran.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -640,26 +718,29 @@ def team_reserve_role_change(
             await roles.seated_user_ids_on(db, RESERVE_NAME) if old_role_id != role_id else []
         )
         return StepResult(
-            result={"saved": True}, audits=audits, then=_moves(users, old_role_id, role_id)
+            result={"saved": True, "was_role_id": old_role_id}, audits=audits,
+            then=_moves(users, old_role_id, role_id),
         )
 
     def details(ctx: StepContext) -> str:
-        role_id = ctx.payload["role_id"]
-        return "  role: cleared" if role_id is None else (
-            f"  role: {ctx.payload['role_name']} (<@&{role_id}>)"
+        payload = ctx.payload
+        role_id = None if payload["role_id"] is None else int(payload["role_id"])
+        return "  role: " + _role_was_to(
+            (_saved(ctx) or {})["was_role_id"], payload, role_id, payload["role_name"]
         )
 
     def outcome(ctx: OutcomeContext) -> str:
         refused = _refused(ctx)
         if refused is not None:
             return refused
-        if _saved(ctx) is None:
+        saved = _saved(ctx)
+        if saved is None:
             return NOTHING_RESERVED
-        role_id = ctx.payload["role_id"]
-        reply = (
-            "✅ Reserve team role cleared." if role_id is None
-            else f"✅ Reserve team role set to <@&{role_id}>."
-        )
+        payload = ctx.payload
+        role_id = None if payload["role_id"] is None else int(payload["role_id"])
+        reply = "✅ Reserve team role: " + _role_was_to(
+            saved["was_role_id"], payload, role_id, payload["role_name"]
+        ) + "."
         moved = _moved(ctx)
         if moved:
             reply += f" {moved} seated driver(s) moved to the new role."
@@ -674,7 +755,7 @@ def team_reserve_role_change(
             MOVE_ROLES: role_move_step(roles, reason=RESERVE_REASON),
         },
         check=check,
-        key=lambda payload: f"{TEAM_RESERVE_ROLE}|{json.dumps(payload, sort_keys=True)}",
+        key=lambda payload: _key_without_was_role(TEAM_RESERVE_ROLE, payload),
         doing=lambda payload: (
             "Clearing the Reserve team's role" if payload["role_id"] is None
             else "Setting the Reserve team's role"
