@@ -22,6 +22,12 @@ refuses a driver ends that driver's job and is reported, in the reply and the li
 on: the seat is the league's record and the role Discord's copy of it. Only a driver moved in full
 is counted.
 
+A modify's line and reply, and a Reserve role's, state **what the save replaced**: the save puts
+the names and the role it replaced in its result, and the line and the reply read them there, so
+that the two agree with the audit entry even where a change asked earlier has changed the team
+since this one was asked. Only the *name* of the role replaced is the ask's (the payload's
+`was_role_name`): the save reads no server, and a role's name is the server's to give.
+
 **Every refusal is the check's,** at the ask and again as the change starts, in the log channel
 either time: the list fixed once a season's configuration is confirmed, a role the bot cannot grant,
 a role another team holds (a role belongs to one team only), and what `TeamService` refuses (the
@@ -415,6 +421,31 @@ def _with_problems(reply: str, ctx: OutcomeContext) -> str:
     return reply + "\n⚠️ Done, but on Discord:\n" + "\n".join(f"• {each}" for each in problems)
 
 
+def _role_was_to(
+    was_id: int | None, payload: dict[str, Any], new_id: int | None, new_name: str | None
+) -> str:
+    """A team's role as its reply and its line state a change of it: the role the save replaced,
+    an arrow, and the role it set.
+
+    The role replaced is named by its name and its mention where the ask knew the name of the
+    role the save replaced (`was_role_name`, kept only where `was_role_id` is that role: a change
+    asked earlier may have moved the team to another before this one ran), by its mention alone
+    where it cannot be named, and as `no role` where the team held none. The role set is its name
+    and its mention, or `cleared` where *new_id* is None. Where the save replaced the role with
+    itself, nothing was replaced, and the role set stands alone.
+    """
+    new = "cleared" if new_id is None else f"{new_name} (<@&{new_id}>)"
+    if was_id == new_id:
+        return new
+    if was_id is None:
+        was = "no role"
+    elif payload["was_role_id"] == was_id and payload["was_role_name"] is not None:
+        was = f"{payload['was_role_name']} (<@&{was_id}>)"
+    else:
+        was = f"<@&{was_id}>"
+    return f"{was} → {new}"
+
+
 def _close_step(command: str, details: Callable[[StepContext], str]) -> Step:
     """The job that writes the line of *command*, last, so that it carries what was not done:
     *details* is what follows the line's first, where the save went through."""
@@ -534,8 +565,13 @@ def team_modify_change(
             await roles.seated_user_ids_on(db, was)
             if role_id is not None and old_role_id != role_id else []
         )
+        replaced: dict[str, Any] = {
+            "was_full_name": current["full_name"], "was_shorthand": current["name"]
+        }
+        if role_id is not None:
+            replaced["was_role_id"] = old_role_id
         return StepResult(
-            result={"saved": True},
+            result={"saved": True, **replaced},
             audits=tuple(audits),
             then=_moves(users, old_role_id, mapped),
         )
@@ -644,7 +680,8 @@ def team_reserve_role_change(
             await roles.seated_user_ids_on(db, RESERVE_NAME) if old_role_id != role_id else []
         )
         return StepResult(
-            result={"saved": True}, audits=audits, then=_moves(users, old_role_id, role_id)
+            result={"saved": True, "was_role_id": old_role_id}, audits=audits,
+            then=_moves(users, old_role_id, role_id),
         )
 
     def details(ctx: StepContext) -> str:
