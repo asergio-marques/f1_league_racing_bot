@@ -543,6 +543,57 @@ def _answered_by(answered_at: object, moment: datetime) -> bool:
     return given <= moment
 
 
+async def _answers_on(
+    db: aiosqlite.Connection, round_id: int, division_id: int
+) -> list[aiosqlite.Row]:
+    """Every answer of *round_id* in *division_id*, the earliest acceptance first."""
+    cur = await db.execute(
+        """
+        SELECT id AS dra_id, driver_profile_id, rsvp_status, accepted_at
+          FROM driver_round_attendance
+         WHERE round_id = ? AND division_id = ?
+         ORDER BY accepted_at ASC, id ASC
+        """,
+        (round_id, division_id),
+    )
+    return list(await cur.fetchall())
+
+
+def _team_rows(
+    division_teams: Sequence[Mapping[str, Any]],
+    answers: Sequence[aiosqlite.Row],
+    positions: Mapping[int, int],
+) -> list[dict[str, Any]]:
+    """One row for each full-time team of the division: its seats, the answers its seated drivers
+    hold counted by kind, and its place in *positions* (team id to constructors' position). A team
+    with no driver still has its row."""
+    statuses_of: dict[int, list[str]] = {}
+    for each in answers:
+        statuses_of.setdefault(each["driver_profile_id"], []).append(each["rsvp_status"])
+    team_rows = []
+    for team in division_teams:
+        if team["is_reserve"]:
+            continue
+        held = [
+            status
+            for seat in team["seats"]
+            if seat["driver_profile_id"] is not None
+            for status in statuses_of.get(seat["driver_profile_id"], [])
+        ]
+        team_rows.append({
+            "team_id": team["id"],
+            "team_name": team["full_name"],
+            "max_seats": team["max_seats"],
+            "no_rsvp_count": held.count("NO_RSVP"),
+            "declined_count": held.count("DECLINED"),
+            "tentative_count": held.count("TENTATIVE"),
+            "accepted_count": held.count("ACCEPTED"),
+            "total_drivers": len(held),
+            "standing_position": positions.get(team["id"]),
+        })
+    return team_rows
+
+
 async def reserve_distribution_on(
     db: aiosqlite.Connection,
     round_id: int,
@@ -572,16 +623,7 @@ async def reserve_distribution_on(
         for seat in team["seats"]
         if seat["driver_profile_id"] is not None
     }
-    cur = await db.execute(
-        """
-        SELECT id AS dra_id, driver_profile_id, rsvp_status, accepted_at
-          FROM driver_round_attendance
-         WHERE round_id = ? AND division_id = ?
-         ORDER BY accepted_at ASC, id ASC
-        """,
-        (round_id, division_id),
-    )
-    answers = await cur.fetchall()
+    answers = await _answers_on(db, round_id, division_id)
     accepted_reserves = [
         each for each in answers
         if each["rsvp_status"] == "ACCEPTED" and each["driver_profile_id"] in reserve_profiles
@@ -601,34 +643,11 @@ async def reserve_distribution_on(
     # Candidate teams: non-Reserve teams in division (FR-020).
     # Tiering and tie-breaks are applied below in _static_tier / _current_sort_key.
     # A team with zero FT drivers still appears.
-    statuses_of: dict[int, list[str]] = {}
-    for each in answers:
-        statuses_of.setdefault(each["driver_profile_id"], []).append(each["rsvp_status"])
     # The constructors' standings going into the round: after the latest earlier round of the
     # division, none where there is no such round.
     earlier = [each for each in await division_round_states_on(db, division_id) if each < round_id]
     positions = await team_positions_in_round_on(db, max(earlier)) if earlier else {}
-    team_rows = []
-    for team in division_teams:
-        if team["is_reserve"]:
-            continue
-        held = [
-            status
-            for seat in team["seats"]
-            if seat["driver_profile_id"] is not None
-            for status in statuses_of.get(seat["driver_profile_id"], [])
-        ]
-        team_rows.append({
-            "team_id": team["id"],
-            "team_name": team["full_name"],
-            "max_seats": team["max_seats"],
-            "no_rsvp_count": held.count("NO_RSVP"),
-            "declined_count": held.count("DECLINED"),
-            "tentative_count": held.count("TENTATIVE"),
-            "accepted_count": held.count("ACCEPTED"),
-            "total_drivers": len(held),
-            "standing_position": positions.get(team["id"]),
-        })
+    team_rows = _team_rows(division_teams, answers, positions)
 
     def _static_tier(t) -> int:
         """Tier based solely on RSVP/seat state, used for eligibility filtering."""
