@@ -411,7 +411,6 @@ async def test_a_division_s_and_a_round_s_statuses_match_their_enums(db_path):
     assert _check_list(db_path, "rounds", "status") == {s.value for s in RoundStatus}
 
 
-@pytest.mark.xfail(strict=True, reason="#711: no sanction column on driver_round_attendance, nor SanctionKind")
 async def test_an_attendance_row_s_sanction_kinds_match_the_enum(db_path):
     """The sanction applied on a round is written twice, in the CHECK list on
     `driver_round_attendance.sanction` and in attendance's `SanctionKind`, and must not drift."""
