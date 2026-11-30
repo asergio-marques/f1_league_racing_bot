@@ -600,7 +600,9 @@ def team_reserve_role_change(
     drivers seated in the Reserve team, *now* the queue's clock.
 
     The payload names the role the Reserve team is to be given (`role_id`, with `role_name` as the
-    line names it), or None where its role is cleared.
+    line names it), or None where its role is cleared; and the role it held at the ask
+    (`was_role_id`, None where it held none), with `was_role_name` as the server named it then,
+    None where the server no longer had it.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
