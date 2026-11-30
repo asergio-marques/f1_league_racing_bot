@@ -188,9 +188,6 @@ def test_a_session_recording_no_entry_at_all_is_fatal():
 # ── The fastest-lap block ─────────────────────────────────────────────────
 
 
-_BLOCK_NOT_BUILT = "#733: the block names only a driver who scored the bonus"
-
-
 @pytest.mark.parametrize(
     "rows, session_type, extra, holder, lap",
     [
@@ -248,7 +245,6 @@ _BLOCK_NOT_BUILT = "#733: the block names only a driver who scored the bonus"
             11,
             "1:21.000",
             id="override-on-a-tie",
-            marks=pytest.mark.xfail(strict=True, reason=_BLOCK_NOT_BUILT),
         ),
     ],
 )

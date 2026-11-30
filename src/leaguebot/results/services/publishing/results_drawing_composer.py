@@ -111,6 +111,7 @@ def resolve_drawing(
     season_number: str | int | None = None,
     fastest_lap_colour: str | None = None,
     nationality_collected: bool = True,
+    fastest_lap_override: int | None = None,
 ) -> ResultsDrawing:
     """Resolve every value a results graphic draws, or raise :class:`ResultsDataError`.
 
@@ -118,6 +119,9 @@ def resolve_drawing(
     rows of the session. *driver_names* and *team_names* are already resolved by the caller,
     which is what keeps this function free of Discord: a graphic carries no mention, and the
     name that stands in its place is settled before anything reaches here (XIV.16).
+
+    *fastest_lap_override* is the driver the session's ``FL:`` line names, which settles a tie
+    between equal laps in the fastest-lap block and colour.
 
     *team_keys* holds each team's shorthand, which its artwork is found by, apart from the
     full name drawn (#381). A team absent from it is found by the name drawn.
@@ -185,7 +189,10 @@ def resolve_drawing(
             )
     else:
         race_rows = build_race_rows(
-            list(driver_rows), dict(points_map), dsq_phase_map=dict(dsq_phase_map or {})
+            list(driver_rows),
+            dict(points_map),
+            dsq_phase_map=dict(dsq_phase_map or {}),
+            fastest_lap_override=fastest_lap_override,
         )
         for ordinal, race_row in enumerate(race_rows, start=1):
             entries.append(
@@ -252,6 +259,7 @@ async def build_drawing(
     division_tier=None,
     season_number=None,
     dsq_phase_map=None,
+    fastest_lap_override: int | None = None,
 ) -> ResultsDrawing:
     """Resolve one session into a ResultsDrawing, or raise ResultsDataError.
 
@@ -284,4 +292,5 @@ async def build_drawing(
         ),
         dsq_phase_map=dsq_phase_map or {},
         nationality_collected=await read_nationality_collected(db_path, driver_names_read),
+        fastest_lap_override=fastest_lap_override,
     )
