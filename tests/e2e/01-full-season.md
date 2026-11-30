@@ -811,7 +811,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
 
     **Expect:**
     - **Ack:** `Approving round 1's appeals (Division 1)`
-    - **Then:** `✅ Round 1's appeals are approved (Division 1): no corrections were staged. The round is final.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
+    - **Then:** no update to the acknowledgement: the channel it stands in is deleted by this very press. In `#bot-commands` in its place, `✅ Round 1 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.` (<you> as a mention, nobody pinged); where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37. Nothing is logged as an error.
     - **Posts**, in this order:
       - submission channel: `🎨 Updating results and standings — one moment.`, deleted once the
         posts are up;
@@ -828,7 +828,6 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         old=<JSON>
         new=<JSON>
       ```
-      > UNVERIFIED: whether the acknowledgement is still updated once its channel is deleted.
 
 32. **Do:** `/test-mode review`
 
@@ -1162,7 +1161,7 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
 50. **Do:** press **No Changes / Confirm** on the appeals review.
 
     **Expect:** as step 31 for Division 2:
-    `✅ Round 1's appeals are approved (Division 2): no corrections were staged. The round is final.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
+    no update to the acknowledgement, and in `#bot-commands` `✅ Round 1 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
     `Final Results` in `#d2-results` and `#d2-standings`, `Bravo Motorsport` still last on 0; the
     submission channel deleted; the `APPEALS_REVIEW_APPROVED | Success` line with
     `round: 1 (Division 2)`.
@@ -1589,7 +1588,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
 
     **Expect:**
     - **Ack:** `Approving round 2's appeals (Division 1)`
-    - **Then:** `✅ Round 2's appeals are approved (Division 1): 1 correction applied. The round is final.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
+    - **Then:** no update to the acknowledgement: its channel is deleted by this press. In `#bot-commands` in its place, `✅ Round 2 (Division 1) is final: its appeals were approved by <you>, 1 correction applied.`; where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts:**
       - `#d1-results`: the four pictures again, `Final Results`: Bruno Bianchi back to fifth in the
         Sprint Race;
@@ -1912,7 +1911,7 @@ same two pastes.
 
 96. **Do:** press **No Changes / Confirm** on the appeals review.
 
-    **Expect:** as step 31, for round 2 of Division 2: `✅ Round 2's appeals are approved (Division 2): no corrections were staged. The round is final.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
+    **Expect:** as step 31, for round 2 of Division 2: no update to the acknowledgement, and in `#bot-commands` `✅ Round 2 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
     the four results and the standings as `Final Results`; the channel deleted.
 
 ### Division 2's clean-ups
@@ -2139,7 +2138,7 @@ the round's reports are approved. Both reserves decline, so none is placed.
 
 109. **Do:** press **No Changes / Confirm** on the appeals review.
 
-     **Expect:** as step 31, for round 3 of Division 1: `✅ Round 3's appeals are approved (Division 1): no corrections were staged. The round is final.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
+     **Expect:** as step 31, for round 3 of Division 1: no update to the acknowledgement, and in `#bot-commands` `✅ Round 3 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
      `Final Results`; the channel deleted. Division 1 is done: no sanction is judged at the appeals.
 
 ### The thresholds switched, and a recalculation
@@ -2478,7 +2477,7 @@ of phase 0: the notice of step 99 is the one message in `#d1-weather`.
 
 131. **Do:** press **No Changes / Confirm** on the appeals review.
 
-     **Expect:** as step 31, for round 3 of Division 2: `✅ Round 3's appeals are approved (Division 2): no corrections were staged. The round is final.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
+     **Expect:** as step 31, for round 3 of Division 2: no update to the acknowledgement, and in `#bot-commands` `✅ Round 3 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
      `Final Results`; the channel deleted. With this, every round of both divisions is final, and
      the season moves on to its **Pending completion** stage of itself: nothing posts and nothing is
      logged for it (no placement was pending to turn down).
@@ -2672,7 +2671,7 @@ paste of step 137 ready before step 136.
 
      **Expect:**
      - **Ack:** `Approving the appeals of round 1's amendment (Division 1)`
-     - **Then:** `✅ Amendment applied, and the division's channels rebuilt in round order.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
+     - **Then:** no update to the acknowledgement: the amendment channel it stands in is deleted by this press. In `#bot-commands` in its place, `✅ Round 1 (Division 1) is amended: its appeals stage was approved by <you>, and the division's channels are rebuilt in round order.`, or, where something could not be posted, `⚠️ Round 1 (Division 1) is amended: its appeals stage was approved by <you>, but some of it could not be posted:` and what is left; where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
      - **Posts**, in this order:
        - amendment channel: `🎨 Rebuilding the division's results, standings and verdicts — one moment.`,
          deleted once the rebuild is up;

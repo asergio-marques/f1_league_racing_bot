@@ -6,6 +6,12 @@ where Discord refuses the post or the channel is gone, to be tried again on the 
 discarded. The line mentions nobody but the member the payload's `mention` names, by id. It is
 repeatable: two requests for the same line are two lines.
 
+**A line too long for one message is posted in parts**, divided at its line breaks
+(`chunk_message`), in order. Where a part after the first fails, whether Discord refuses it or the
+connection drops, the job stops keeping how many are posted (`RESULT_SENT`, on `StepFailedOnDiscord.result`), and the next try posts
+the rest alone, never a part twice. A refusal of the first part stops as a single message's does.
+Pinned by `test_a_long_tell_is_posted_in_parts`.
+
 The mid-season confirmation uses it, to tell the review's channel that the placements were not
 confirmed.
 `season_approval_tell_change` is left as it is: folding it in would be a refactor.
@@ -24,9 +30,11 @@ from leaguebot.framework.models.change import (
 from leaguebot.framework.services.queue.change_types import ChangeType, CheckContext, Step, StepContext
 from leaguebot.framework.services.posting.notice_handler import send_notice
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
+from leaguebot.utils.messages import chunk_message
 
 KIND = "channel.tell"
 TELL = "tell"
+RESULT_SENT = "sent"
 
 
 @posts_in_a_job
@@ -48,7 +56,15 @@ async def _tell(ctx: StepContext) -> StepResult:
         if mention is not None
         else discord.AllowedMentions.none()
     )
-    await send_notice(channel, str(ctx.payload["text"]), mentions=allowed)
+    parts = chunk_message(str(ctx.payload["text"]))
+    posted = int((ctx.kept or {}).get(RESULT_SENT, 0))
+    for number, part in enumerate(parts[posted:], start=posted):
+        try:
+            await send_notice(channel, part, mentions=allowed)
+        except Exception as exc:  # noqa: BLE001 — a later part's fault of any kind keeps the count
+            if number == 0:
+                raise
+            raise StepFailedOnDiscord(str(exc), result={RESULT_SENT: number}) from exc
     return StepResult(result={"told": True})
 
 

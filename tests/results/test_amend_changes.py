@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -43,6 +44,7 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.core.services.seasons.season_service import SeasonService
 from leaguebot.results.services.submission import result_submission_service, paste_reading
 from leaguebot.results.services.submission.paste_reading import DivisionValidationData
+from tests.results.test_appeals_approval_change import _reply_errors, _told
 from tests.support.change_queue import (
     MARK,
     MEMBER_ID,
@@ -52,6 +54,7 @@ from tests.support.change_queue import (
     held_on,
     http_error,
     member_interaction,
+    reply_lost,
     retry_job,
     run_queue,
     step_rows,
@@ -789,11 +792,15 @@ async def _press_cancel(league: ReviewLeague) -> Any:
     return press
 
 
-async def test_cancel_amendment_reverts_and_deletes_the_channel_as_jobs(tmp_path, monkeypatch):
-    """Stage one of Alex's amendment is recorded, Max now ahead. Alex presses Cancel Amendment: he
-    is answered privately that it is under way and nothing is undone yet. When the queue runs, the
-    round is put back as it stood, Lewis ahead again, the amendment channel is deleted and its row
-    closed."""
+async def test_cancel_amendment_reverts_and_deletes_the_channel_as_jobs(
+    tmp_path, monkeypatch, caplog,
+):
+    """Stage one of Alex's amendment is recorded, Max now ahead. Alex presses Cancel Amendment in
+    the amendment channel: he is answered privately that it is under way and nothing is undone
+    yet. When the queue runs, the round is put back as it stood, Lewis ahead again, the amendment
+    channel is deleted and its row closed. Alex's reply went with the channel and is never
+    edited, no error logged for it; the interaction channel is told round 3 of Pro's amendment is
+    cancelled by Alex, the round put back as it was, and to re-run `/results rounds amend`."""
     league = await _league(tmp_path, monkeypatch)
     await _ask_open(league)
     await _type(league)
@@ -804,7 +811,9 @@ async def test_cancel_amendment_reverts_and_deletes_the_channel_as_jobs(tmp_path
     assert await _winner(league) == MAX
     assert not _deleted(league)
 
-    await run_queue(league.bot)
+    reply_lost(press)
+    with caplog.at_level(logging.INFO):
+        await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
     assert [change["state"] for change in await _changes(league, CANCEL)] == ["DONE"]
@@ -812,6 +821,13 @@ async def test_cancel_amendment_reverts_and_deletes_the_channel_as_jobs(tmp_path
     assert _deleted(league)
     [row] = await _amend_rows(league)
     assert row["closed_at"] is not None
+    assert press.edit_original_response.await_count == 0
+    assert _reply_errors(caplog) == []
+    told = _told(league)
+    assert told.startswith(
+        f"↩️ Round 3 (Pro)'s amendment is cancelled by <@{MEMBER_ID}>. The round was put back as "
+        "it was. Re-run `/results rounds amend` to try again."
+    ), told
 
 
 async def test_cancel_amendment_runs_on_the_league_and_ends_the_conversation(

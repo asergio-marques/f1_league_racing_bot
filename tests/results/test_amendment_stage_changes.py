@@ -29,6 +29,7 @@ corrections and pardons carried as plain data (`to_payload`).
 
 from __future__ import annotations
 
+import logging
 import re
 
 import json
@@ -42,6 +43,7 @@ from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.attendance.services.hooks.attendance_after_review import sanction_card_texts
 from leaguebot.framework.db.database import get_connection
 from leaguebot.results.services.publishing.results_post_service import set_standings_message_id_on
+from tests.results.test_appeals_approval_change import _reply_errors, _told
 from tests.support.change_queue import (
     MEMBER_ID,
     acknowledgement,
@@ -49,6 +51,7 @@ from tests.support.change_queue import (
     http_error,
     member_interaction,
     queued_log_lines,
+    reply_lost,
     restart_queue,
     retry_job,
     run_queue,
@@ -184,10 +187,13 @@ async def _approve_reports(league: ReviewLeague, *, staged: Any = None) -> Any:
     return interaction
 
 
-async def _approve_appeals(league: ReviewLeague) -> Any:
+async def _approve_appeals(league: ReviewLeague, *, pressed_in: int | None = None) -> Any:
     """Press Approve on the amendment's appeals stage as Alex, with no correction staged; the
-    queue is not yet run. Gives Alex's interaction."""
+    queue is not yet run. Gives Alex's interaction, answered in the interaction channel, or in the
+    channel *pressed_in* where given (the amendment channel, as the stage's buttons stand there)."""
     interaction = _manager(league)
+    if pressed_in is not None:
+        interaction.channel_id = pressed_in
     await league.bot.change_queue.ask(
         APPEALS,
         {
@@ -638,18 +644,35 @@ async def test_the_last_stage_s_reposts_are_retried(tmp_path):
     assert "RESULT_AMENDED | Success" in league.log()
 
 
-async def test_the_amendment_reply_names_what_was_discarded(tmp_path):
+async def test_the_amendment_s_outcome_names_what_was_discarded(tmp_path, caplog):
+    """Round 3's amendment has its reports approved, and Alex presses Approve on its appeals stage
+    in the amendment channel. Discord refuses the results channel's repost, which a league admin
+    discards. At the stop the amendment channel still stands, so Alex's reply is updated once, to
+    say the approval is stopped. The rest of the rebuild then runs and the amendment channel is
+    deleted, and with it the reply, which is not edited again, no error logged for it. The
+    interaction channel is told, with a warning, that round 3 of Pro is amended by Alex's approval,
+    and to repost the results with `/results rounds sync`."""
     league = await _amend_league(tmp_path, reports_approved=True)
     league.channel(RESULTS_CHANNEL).send_fails = http_error(status=403, text="Missing Access")
-    interaction = await _approve_appeals(league)
-    await run_queue(league.bot)
-    assert await stopped_at(league) == "post_session_results"
+    interaction = await _approve_appeals(league, pressed_in=AMEND_CHANNEL)
+    with caplog.at_level(logging.INFO):
+        await run_queue(league.bot)
+        assert await stopped_at(league) == "post_session_results"
+        reply_lost(interaction)
 
-    await discard_job(league.bot)
+        await discard_job(league.bot)
 
-    reply = updated_reply(interaction)
-    assert "⚠️" in reply
-    assert "/results rounds sync" in reply
+    assert _amend_channel_deleted(league)
+    told = _told(league)
+    assert told.startswith("⚠️"), told
+    assert "Round 3 (Pro)" in told, told
+    assert f"approved by <@{MEMBER_ID}>" in told, told
+    assert "/results rounds sync" in told, told
+    assert interaction.edit_original_response.await_count == 1
+    assert re.fullmatch(
+        r"❌ .+ is stopped at job #\d+ and will be tried again\.", updated_reply(interaction),
+    ), updated_reply(interaction)
+    assert _reply_errors(caplog) == []
     assert OLD_RESULTS in league.channel(RESULTS_CHANNEL).messages
     assert "RESULT_AMENDED | Incomplete" in league.log()
 
@@ -725,17 +748,20 @@ async def test_the_rebuild_goes_in_the_order_a_league_reads_it(tmp_path):
 SESSION_NOTICE = "Font7 was unavailable, so a substitute was drawn"
 
 
-async def test_the_amendment_s_reply_names_the_session_picture_drawn_with_notices(tmp_path):
+async def test_the_amendment_s_outcome_names_the_session_picture_drawn_with_notices(
+    tmp_path, caplog,
+):
     """Images on and the results picture's template sound: round 3's amendment has its reports
-    approved, and the league manager Alex presses Approve on its appeals stage. The rebuild's
-    Feature Race picture draws as a PNG with one font substituted. The notice reaches the log
-    channel once, in a block opening with Alex and the press ("| ✅ Approve on round 3's
-    amendment appeals |"), then "Image render notices — <picture>:" and the notice grouped
-    beneath "Font substituted", naming its field. The reply says the amendment is applied and the
-    channels rebuilt, and ends in one "Image notices" section listing the picture under the name
-    its log line gives it, linked to the log channel's message holding it, and the notice
-    beneath, once (owner decision 2026-11-24; image spec, Errors and the rejection of input,
-    #550; issue #635)."""
+    approved, and the league manager Alex presses Approve on its appeals stage in the amendment
+    channel. The rebuild's Feature Race picture draws as a PNG with one font substituted. The
+    notice reaches the log channel once, in a block opening with Alex and the press ("| ✅ Approve
+    on round 3's amendment appeals |"), then "Image render notices — <picture>:" and the notice
+    grouped beneath "Font substituted", naming its field. The amendment channel is deleted, and
+    with it the reply, which is never edited, no error logged for it: the interaction channel is
+    told round 3 of Pro is amended, Alex named, and the channels rebuilt, and the line ends in one
+    "Image notices" section listing the picture under the name its log line gives it, linked to
+    the log channel's message holding it, and the notice beneath, once (owner decision
+    2026-11-24; image spec, Errors and the rejection of input, #550; issues #635, #705)."""
     from leaguebot.image.models.image_module import RenderNotice
     from tests.results.test_rounds_sync_change import _results_drawn
 
@@ -745,16 +771,23 @@ async def test_the_amendment_s_reply_names_the_session_picture_drawn_with_notice
         image_type="results_race_template", notice_kind="FONT_SUBSTITUTED",
         field_id="driver_name_1", detail=SESSION_NOTICE,
     )]
-    with stack:
-        interaction = await _approve_appeals(league)
+    with stack, caplog.at_level(logging.INFO):
+        interaction = await _approve_appeals(league, pressed_in=AMEND_CHANNEL)
+        reply_lost(interaction)
         await run_queue(league.bot)
 
     held = [(n, line) for n, line in enumerate(league.bot.log_channel.sent, 1)
             if SESSION_NOTICE in line]
     assert len(held) == 1, league.bot.log_channel.sent
     assert await stopped_at(league) is None
-    told = updated_reply(interaction)
-    assert "✅ Amendment applied, and the division's channels rebuilt in round order." in told, told
+    assert _amend_channel_deleted(league)
+    assert interaction.edit_original_response.await_count == 0
+    assert _reply_errors(caplog) == []
+    told = _told(league)
+    assert told.startswith(
+        f"✅ Round 3 (Pro) is amended: its appeals stage was approved by <@{MEMBER_ID}>, and the "
+        "division's channels are rebuilt in round order."
+    ), told
     assert told.count("⚠️ **Image notices**") == 1, told
     n, line = held[0]
     opening = (f"Alex (`<@{MEMBER_ID}>`) | ✅ Approve on round 3's amendment appeals | "

@@ -613,6 +613,18 @@ def with_drawn_notices(ctx: OutcomeContext, reply: str) -> str:
     return f"{reply}\n\n{section}" if section else reply
 
 
+def channel_taken_down(ctx: OutcomeContext) -> int | None:
+    """The id of the channel the change's `delete_channel` job has taken down (it deleted it, or
+    found it already gone), None while the job is not done or was discarded and the channel stands.
+    What a results change's `reply_taken_down` reads: the reply that stood in that channel went
+    with it (`ChangeType.reply_taken_down`)."""
+    for view in ctx.steps:
+        result = view.result or {}
+        if view.name == DELETE_CHANNEL and view.done and (result.get("deleted") or result.get("gone")):
+            return int(view.payload["channel_id"])
+    return None
+
+
 # ---------------------------------------------------------------------------
 # The drivers' display names
 # ---------------------------------------------------------------------------
@@ -1342,6 +1354,6 @@ def cancellation_steps() -> dict[str, Step]:
 
 
 __all__ = [
-    "cancellation_steps", "cancellation_delete_step", "NAMES", "display_names", "DEFAULT_NOTICE", "DELETE_BATCH_NOTICE", "DELETE_CHANNEL", "DELETE_MESSAGE", "POST_BATCH_NOTICE",
+    "cancellation_steps", "cancellation_delete_step", "channel_taken_down", "NAMES", "display_names", "DEFAULT_NOTICE", "DELETE_BATCH_NOTICE", "DELETE_CHANNEL", "DELETE_MESSAGE", "POST_BATCH_NOTICE",
     "POST_SESSION_RESULTS", "POST_STANDINGS", "POST_STANDINGS_AFRESH", "not_done", "plan_division_posts", "plan_posts", "posting_steps",
 ]

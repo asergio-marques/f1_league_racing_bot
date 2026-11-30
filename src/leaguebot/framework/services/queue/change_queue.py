@@ -208,6 +208,7 @@ from leaguebot.framework.models.change import (
     Verdict,
     VerdictKind,
 )
+from leaguebot.framework.services.posting.channel_tell_change import KIND as CHANNEL_TELL
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_types import (
     Ahead,
@@ -220,6 +221,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
+    TakenDown,
 )
 from leaguebot.framework.services.queue.queue_stop_view import QueueStopView
 from leaguebot.framework.utils.in_a_job import running_job
@@ -1978,7 +1980,9 @@ class ChangeQueue:
         had one; False where the save was not made."""
         if saved is None:
             return False
-        links = await self._router.deliver_queued(saved.ids, interaction=self._answerable(change))
+        links = await self._router.deliver_queued(
+            saved.ids, interaction=await self._answerable_in_place(change)
+        )
         held = self._held.get(change["id"])
         # A router stood in for by a mock hands back no mapping: no link, and the reply still goes.
         if held is not None and saved.linked is not None and isinstance(links, dict):
@@ -2160,7 +2164,7 @@ class ChangeQueue:
                 await db.rollback()
                 raise
         self._retrying.pop(row["id"], None)
-        await self._router.deliver_queued(ids, interaction=self._answerable(change))
+        await self._router.deliver_queued(ids, interaction=await self._answerable_in_place(change))
         if first:
             await self._post_notice(change, row["id"], named, kind)
             await self._update_reply(
@@ -2198,7 +2202,7 @@ class ChangeQueue:
                     stop_line(job_id, job, change["what"], self._named(change), fault,
                               change["lane"], admins=admins),
                     QueueStopView(self),
-                    interaction=self._answerable(change),
+                    interaction=await self._answerable_in_place(change),
                     mention_role=admins,
                 )
                 if message is None:
@@ -2726,6 +2730,21 @@ class ChangeQueue:
         held = self._held_and_updatable(change)
         return None if held is None else held.interaction
 
+    async def _answerable_in_place(self, change: aiosqlite.Row) -> discord.Interaction | None:
+        """`_answerable`, less where the change took down the channel the interaction was answered
+        in (`ChangeType.reply_taken_down`): the reply went with the channel, so a follow-up to
+        the press could only fail, and the host would log an error for it. Used where a job has
+        run, to deliver its lines and post a stop notice, whose router falls back on a follow-up
+        to the press when the log channel fails. A hook that raises is logged and the
+        interaction is answerable as for any other change."""
+        interaction = self._answerable(change)
+        if interaction is None:
+            return None
+        taken_down = await self._taken_down_now(change)
+        if taken_down is not None and interaction.channel_id == taken_down.channel_id:
+            return None
+        return interaction
+
     def _held_and_updatable(self, change: aiosqlite.Row) -> "_Held | None":
         held = self._held.get(change["id"])
         if held is None or held.borrowed is not None:
@@ -2753,6 +2772,12 @@ class ChangeQueue:
             except Exception:  # noqa: BLE001 — the change is done whatever its lines' wording does
                 log.error("could not word the lines closing %s (change %s)", change["what"],
                           change["id"], exc_info=True)
+        told: FollowOn | None = None
+        try:
+            told = await self._told_instead(change, step_rows)
+        except Exception:  # noqa: BLE001 — the change is done whatever telling its outcome does
+            log.error("could not tell the interaction channel what became of %s (change %s)",
+                      change["what"], change["id"], exc_info=True)
         line_ids: list[int] = []
         async with self._writing, get_connection(self._db_path) as db:
             await db.execute(
@@ -2762,6 +2787,8 @@ class ChangeQueue:
                 line_id = await self._router.queue_log_on(db, line)
                 if line_id is not None:
                     line_ids.append(line_id)
+            if told is not None:
+                await self._ask_on(db, change, told)
             await db.commit()
         if line_ids:
             await self._router.deliver_queued(line_ids)
@@ -2775,6 +2802,63 @@ class ChangeQueue:
         await self._update_reply(change, text)
         await self._tell_origin(change, change_type, step_rows)
         self._release(change)
+
+    def _taken_down(
+        self, change: aiosqlite.Row, step_rows: list[aiosqlite.Row] | tuple[aiosqlite.Row, ...]
+    ) -> TakenDown | None:
+        """What the change's type says it has deleted (`ChangeType.reply_taken_down`), None where
+        it says nothing or has no such hook. A hook that raises raises here: its callers
+        (`_finish`, through `_told_instead`, and `_taken_down_now`) log it and carry on as for a
+        change that took nothing down."""
+        change_type = self._types.get(change["kind"])
+        if change_type is None or change_type.reply_taken_down is None:
+            return None
+        return change_type.reply_taken_down(self._outcome_context(change, step_rows))
+
+    async def _taken_down_now(self, change: aiosqlite.Row) -> TakenDown | None:
+        """`_taken_down`, read from the change's steps as they stand: for a caller that holds no
+        step rows (`_update_reply`, `_answerable_in_place`). A type with no hook is answered
+        before any connection is opened. A hook or a read that raises is logged and answers None,
+        as for a change that took nothing down: the stop, the lines and the reply stand whatever
+        the hook's fault."""
+        change_type = self._types.get(change["kind"])
+        if change_type is None or change_type.reply_taken_down is None:
+            return None
+        try:
+            async with get_connection(self._db_path) as db:
+                return self._taken_down(change, await self._read_steps(db, change["id"]))
+        except Exception:  # noqa: BLE001 — the reply stands whatever its hook's fault
+            log.error("could not tell whether %s took down the reply's channel (change %s)",
+                      change["what"], change["id"], exc_info=True)
+            return None
+
+    async def _told_instead(
+        self, change: aiosqlite.Row, step_rows: list[aiosqlite.Row]
+    ) -> FollowOn | None:
+        """The `channel.tell` follow-on that tells the interaction channel what became of a change
+        that took down a channel (`ChangeType.reply_taken_down`), where its reply cannot be updated
+        elsewhere: it stood in the channel taken down, or none is held (a bot's change, a restart,
+        fourteen minutes on). None otherwise, and with no interaction channel set, where it is
+        logged as a warning. A fault reading the hook or the settings raises, for `_finish` to log."""
+        taken_down = self._taken_down(change, step_rows)
+        if taken_down is None:
+            return None
+        held = self._held_and_updatable(change)
+        if held is not None and held.interaction.channel_id != taken_down.channel_id:
+            return None
+        if CHANNEL_TELL not in self._types:
+            raise KeyError(f"no change type {CHANNEL_TELL!r} is registered to tell: {taken_down.told}")
+        config = await self._config.get_server_config()
+        channel_id = None if config is None else config.interaction_channel_id
+        if not channel_id:
+            log.warning("no interaction channel is set to tell what became of %s (change %s): %s",
+                        change["what"], change["id"], taken_down.told)
+            return None
+        return FollowOn(
+            CHANNEL_TELL,
+            {"channel_id": channel_id, "text": taken_down.told},
+            f"Telling <#{channel_id}> what became of {change['what']}",
+        )
 
     async def _tell_origin(
         self, change: aiosqlite.Row, change_type: ChangeType,
@@ -2815,9 +2899,19 @@ class ChangeQueue:
         was first updated (`ChangeType.tell_origin`), and what it says is kept for the notes that
         follow; *onto* is the reply of the change that asked for *change*, which a note is added
         to without the reply being updated as its own.
+
+        **A reply whose channel the change took down is left alone** (`ChangeType.reply_taken_down`):
+        it went with the channel, so an edit of it could only fail with `404 Unknown Message`. That
+        covers every caller at once, a stop after the channel was deleted included; the outcome is
+        told in the interaction channel instead (`_finish`). A hook that raises is logged and the
+        reply is updated as for any other change. Pinned by
+        `test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_alone`.
         """
         held = onto if onto is not None else self._held_and_updatable(change)
         if held is None:
+            return
+        taken_down = await self._taken_down_now(change)
+        if taken_down is not None and held.interaction.channel_id == taken_down.channel_id:
             return
         if onto is None:
             text = "\n".join([text, *held.notes])

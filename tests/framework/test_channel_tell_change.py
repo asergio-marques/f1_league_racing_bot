@@ -65,13 +65,13 @@ async def env(tmp_path):
     return SimpleNamespace(db_path=db_path, bot=bot, clock=Clock(NOW), channel=channel)
 
 
-async def _tell(env, *, mention: int | None = None) -> None:
-    """Register `channel.tell` alone and ask it, as the bot's, to tell channel 707 `TEXT`."""
+async def _tell(env, *, mention: int | None = None, text: str = TEXT) -> None:
+    """Register `channel.tell` alone and ask it, as the bot's, to tell channel 707 *text*."""
     from leaguebot.framework.models.change import ChangeOrigin
     from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
 
     attach_queue(env.bot, env.db_path, now=env.clock, types=(channel_tell_change(),))
-    payload: dict[str, Any] = {"channel_id": CHANNEL, "text": TEXT}
+    payload: dict[str, Any] = {"channel_id": CHANNEL, "text": text}
     if mention is not None:
         payload["mention"] = mention
     await env.bot.change_queue.ask(
@@ -159,3 +159,51 @@ async def test_a_tell_mentions_nobody_but_the_member_its_payload_names(env):
     assert not plain.everyone and not plain.roles and not plain.users
     assert not pinging.everyone and not pinging.roles
     assert [user.id for user in pinging.users] == [4242]
+
+
+#: Three lines of a thousand characters each: too long for one message, and divided at its line
+#: breaks into three.
+LONG = "\n".join(f"{n:04d} " + "x" * 995 for n in range(3))
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        None,
+        lambda: http_error(discord.Forbidden, status=403, text="Missing Access"),
+        lambda: OSError("Connection reset by peer"),
+    ],
+    ids=["whole", "refused part-way", "connection lost part-way"],
+)
+async def test_a_long_tell_is_posted_in_parts(env, failure):
+    """The bot asks for three lines of a thousand characters each to be told in channel 707, too
+    long for one message: they are posted as three messages, in order, each under Discord's limit.
+    Where the second fails once, Discord refusing it or the connection lost, the queue stops at the
+    tell with the first posted; a minute later it is tried again and posts the second and third
+    alone, never the first a second time."""
+    parts = LONG.split("\n")
+    if failure is not None:
+        original = env.channel.send.side_effect
+        sends = {"n": 0}
+
+        async def _failing_once(content: str = "", **kwargs: Any) -> Any:
+            sends["n"] += 1
+            if sends["n"] == 2:
+                raise failure()
+            return await original(content, **kwargs)
+
+        env.channel.send.side_effect = _failing_once
+    await _tell(env, text=LONG)
+
+    await run_queue(env.bot)
+
+    if failure is not None:
+        assert (await stopped_job(env.db_path))["name"] == "tell"
+        assert env.channel.sent == parts[:1]
+        env.clock.advance(minutes=1)
+        await run_queue(env.bot)
+
+    assert env.channel.sent == parts
+    assert all(len(part) <= 2000 for part in env.channel.sent)
+    assert await stopped_job(env.db_path) is None
+    assert _states(await change_rows(env.db_path)) == ["DONE"]

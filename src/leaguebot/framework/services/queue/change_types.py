@@ -252,6 +252,15 @@ class DiscardedContext:
     reply_updatable: bool
 
 
+@dataclass(frozen=True)
+class TakenDown:
+    """What a change's `reply_taken_down` says once the change has deleted a channel: its id, and
+    *told*, the line the interaction channel is told in place of the reply that stood in it."""
+
+    channel_id: int
+    told: str
+
+
 def league_lane(_payload: dict[str, Any]) -> str:
     """The lane of a change type that names none: the league's."""
     return LEAGUE_LANE
@@ -307,6 +316,16 @@ class ChangeType:
     or a note of None, tells nothing; the note is added beneath what the reply already says, or
     stands in the log alone once the reply can no longer be updated.
 
+    *reply_taken_down*, on a change one of whose jobs deletes a channel the member may have pressed
+    in (an approval deletes the channel it was pressed in), says from what became of the change
+    whether it has: the channel's id and the line to tell the interaction channel instead
+    (`TakenDown`), or None while the channel stands. A reply that stood in that channel is gone
+    with it and is never updated, a stop included; once the change is done, the line is told in the
+    interaction channel, as a change of the bot's (`channel.tell`), where the reply cannot be
+    updated otherwise: it stood in that channel, or none is held. A hook that raises is logged and
+    the reply is updated as for any other change. The press is not followed up on either, where the
+    log channel fails to take a stop notice or a job's lines.
+
     *on_check_fault*, where set, makes a check that raises as a **member's** change starts end the
     change instead of stopping the lane: it is handed the change's `what`, its payload and the error, and returns
     the reply the acknowledgement is updated with, and the queue records the failure line. It
@@ -338,6 +357,7 @@ class ChangeType:
     plan: Callable[[dict[str, Any]], tuple[PlannedStep, ...]] | None = None
     finished_lines: Callable[[OutcomeContext], tuple[str, ...]] | None = None
     tell_origin: Callable[[OutcomeContext], str | None] | None = None
+    reply_taken_down: Callable[[OutcomeContext], TakenDown | None] | None = None
     on_check_fault: Callable[[str, dict[str, Any], BaseException], str] | None = None
 
     def opening_steps(self, payload: dict[str, Any]) -> tuple[PlannedStep, ...]:

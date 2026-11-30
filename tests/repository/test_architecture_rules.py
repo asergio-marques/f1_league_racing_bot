@@ -3065,6 +3065,9 @@ CATCH_ALLS_ALLOWED = {
     ("framework/services/queue/change_queue.py", "ChangeQueue._update_reply"):
         "a stated exception: the queue's own telling, of an outcome, a stop or a press, never "
         "undoes what it tells",
+    ("framework/services/queue/change_queue.py", "ChangeQueue._taken_down_now"):
+        "a stated exception: the queue's own telling, of an outcome, a stop or a press, never "
+        "undoes what it tells",
     ("framework/services/queue/change_queue.py", "ChangeQueue._end_on_check_fault"):
         "a failure path: a hook that raises leads to the lane's stop",
     ("framework/services/queue/change_queue.py", "ChangeQueue._refuse"):
