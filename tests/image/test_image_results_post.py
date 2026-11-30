@@ -539,9 +539,6 @@ async def test_the_division_tier_and_season_reach_the_drawing(tmp_path):
     assert captured["race_name"] == "Monaco"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#733: the stored fastest-lap override never reaches the drawing"
-)
 async def test_the_stored_fastest_lap_override_reaches_the_drawing(tmp_path):
     """The `FL:` line the session was submitted with is read and handed to the drawing."""
     from leaguebot.framework.db.database import get_connection

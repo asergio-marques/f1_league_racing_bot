@@ -641,6 +641,7 @@ async def produce_session_results(
     """
     session_type = SessionType(session_result.session_type)
     session_label = results_formatter.format_session_label(session_type, is_sprint=is_sprint)
+    fastest_lap_override: int | None = None
 
     user_ids = [r.driver_user_id for r in driver_rows]
     test_display = await _build_test_driver_display(db_path, user_ids)
@@ -663,9 +664,13 @@ async def produce_session_results(
             team_display=team_display, dsq_phase_map=dsq_phase_map,
         )
     else:
+        # Who set the fastest lap is named whether or not it scored, and a tie between equal
+        # laps is settled by the session's FL: line (#733).
+        fastest_lap_override = await load_fastest_lap_override(db_path, session_result.id)
         table = results_formatter.format_race_table(
             driver_rows, points_map, member_display=test_display or None,
             team_display=team_display, dsq_phase_map=dsq_phase_map,
+            fastest_lap_override=fastest_lap_override,
         )
 
     season_number, division_name = await _get_heading_context(db_path, session_result.round_id)
@@ -713,6 +718,7 @@ async def produce_session_results(
                     season_number=season_number,
                     division_tier=await _get_division_tier(db_path, session_result.division_id),
                     dsq_phase_map=dsq_phase_map,
+                    fastest_lap_override=fastest_lap_override,
                 )
                 file, lines = await drawing.draw_results(composed)
         except SwitchNotSignedUp:

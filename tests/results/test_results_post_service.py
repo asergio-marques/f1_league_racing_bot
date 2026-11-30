@@ -218,9 +218,6 @@ async def test_session_results_label_appears_for_all_status_values(tmp_path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(
-    strict=True, reason="#733: the posted table names only a driver who scored the bonus"
-)
 async def test_the_posted_table_names_the_stored_fastest_lap_holder_on_a_tie(tmp_path):
     """Two drivers tie on the lowest lap, neither scored, and the `FL:` line names the second:
     the posted table's fastest-lap footnote names the second."""
