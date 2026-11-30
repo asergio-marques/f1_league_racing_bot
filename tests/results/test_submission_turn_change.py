@@ -367,14 +367,27 @@ RACE_PASTE_MAX_NO_LAP = (
                 strict=True, reason="#769: an FL: line naming a driver with no lap is accepted"
             ),
         ),
+    ]
+    + [
+        pytest.param(
+            f"FL: <@102>\n1, <@101>, FER, 1:30:00.000, 1:20.000, N/A\n"
+            f"2, <@102>, FER, {outcome}, N/A, N/A",
+            "FL override <@102> has no recorded fastest lap",
+            id=f"{outcome.lower()}-no-recorded-lap",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#769: an FL: line naming a driver with no lap is accepted"
+            ),
+        )
+        for outcome in ("DSQ", "DNS")
     ],
 )
 async def test_a_fastest_lap_override_refused_is_logged(tmp_path, monkeypatch, paste, reason):
     """The qualifying is saved; the admin pastes the race with an `FL:` line the paste cannot
     support: "FL: <@103>", Charles, who is not among its finishers, or "FL: <@102>", Max,
-    whose Fastest Lap is N/A. When its turn comes nothing is saved, the channel is told the
-    reason, and one `RESULT_SUBMISSION_REJECTED` line is logged naming season 3, Pro, round 3
-    and the race, with that reason and the paste (results :261, :358; owner Q-G3a; #769)."""
+    whose Fastest Lap is N/A, whether he finished second or is given as DSQ or DNS. When its
+    turn comes nothing is saved, the channel is told the reason, and one
+    `RESULT_SUBMISSION_REJECTED` line is logged naming season 3, Pro, round 3 and the race, with
+    that reason and the paste (results :261, :358, :373; owner Q-G3a; #769)."""
     league = await _league(tmp_path, monkeypatch)
     await accept_session(league, ROUND_3, session="FEATURE_QUALIFYING")
 
