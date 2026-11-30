@@ -21,6 +21,7 @@ configuration read from the database, the guild and the bot finding the channels
 from __future__ import annotations
 
 import os
+from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
@@ -884,6 +885,68 @@ async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign
     assert await _sign_up_button_kept(league.db_path) == (901, NEW)
     assert await stopped_job(league.db_path) is None
     assert last_said(asked).startswith("✅")
+
+
+@pytest.mark.xfail(strict=True, reason="#687: /signup channel still posts a Sign Up button while a close's notice waits")
+async def test_a_signup_channel_replaced_while_a_close_s_notice_waits_posts_no_sign_up_button(
+    tmp_path,
+):
+    """Season 3 is in its Signups stage with the window open, its information message (900)
+    posted in the league's signup channel, 650, which has since been deleted from the server.
+    Signups were being closed, and the queue is stopped at the close's "Signups are now closed"
+    post, its next try an hour away. An admin replaces the channel with 700 through
+    `/signup channel`: 700 is saved and its permissions set, but no information message with a
+    Sign Up button is posted in it, and the window's information message is left as it was
+    recorded. The admin is answered ✅ that the channel is set, with an ℹ️ line beneath saying
+    no Sign Up button was posted because signups are closing and that Retry on the close posts
+    the closed notice there; the close is still stopped at its post."""
+    from leaguebot.signup.services.signup_views import SignupButtonView
+
+    league = await _league(tmp_path, held=OLD)
+    await _signups_open_in_the_old_channel(league)
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "UPDATE signup_module_config SET signup_button_message_channel_id = ?", (OLD,)
+        )
+        cursor = await db.execute(
+            "INSERT INTO queued_changes (kind, dedup_key, payload, origin, state, what) "
+            "VALUES ('signup.close', 'signup.close', '{}', 'MEMBER', 'RUNNING', '`/signup close`')"
+        )
+        await db.execute(
+            "INSERT INTO queued_change_steps (change_id, position, name, payload, tries, "
+            "failing_since, last_failure, next_try_at) "
+            "VALUES (?, 0, 'post_closed', '{}', 1, ?, ?, ?)",
+            (cursor.lastrowid, NOW.isoformat(), "the signup channel could not be found to post in",
+             (NOW + timedelta(hours=1)).isoformat()),
+        )
+        await db.commit()
+    new = _channel(NEW)
+    new.send = AsyncMock(return_value=MagicMock(id=901))
+    _discord(league, new)
+    gone = discord.NotFound(MagicMock(status=404, reason="Not Found"), "Unknown Channel")
+
+    async def _fetch(channel_id):
+        if channel_id == OLD:
+            raise gone
+        return new
+
+    league.guild.fetch_channel = AsyncMock(side_effect=_fetch)
+    league.bot.fetch_channel = AsyncMock(side_effect=_fetch)
+
+    asked = await _run(league, new)
+
+    assert await _stored(league.db_path) == NEW
+    assert not [
+        call for call in new.send.await_args_list
+        if isinstance(call.kwargs.get("view"), SignupButtonView)
+    ]
+    assert await _sign_up_button_kept(league.db_path) == (OLD_INFORMATION, OLD)
+    said = last_said(asked)
+    first, *beneath = said.splitlines()
+    assert first == f"✅ Signup channel set to <#{NEW}>."
+    assert [line for line in beneath if line.startswith("ℹ️") and "Retry" in line], said
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "post_closed"
 
 
 @pytest.mark.parametrize(
