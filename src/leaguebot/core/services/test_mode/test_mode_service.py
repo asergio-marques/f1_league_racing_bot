@@ -279,10 +279,20 @@ async def switch_test_mode_off_on(db: aiosqlite.Connection) -> None:
 
     `/test-mode toggle` does it in its save, with the flag's audit entry. A season's end does it
     inside the save that records its end, just before the season itself is written, so the flag
-    and the season's archive land together or not at all. The fake drivers are kept, with their
-    seats and history: the season's driver pass has already left each Not Signed Up, which hides
-    them from every reader of a season, and turning test mode on again finds them as they were. The
-    forecasts posted under test mode are not flushed here: that is a job of its own, before the
+    and the season's archive land together or not at all.
+
+    The fake drivers are kept, with their history, and **no filter is added to hide them**: a kept
+    driver is hidden by construction, and a reader that gains a filter of its own is a second
+    place to forget. At a season's end the driver pass has left each Not Signed Up, holding no seat
+    in the live season (a finished season's seat is that season's record alone), which the readers
+    of a season and of a state pass by. The toggle runs no driver pass but is allowed in
+    Configuration alone, where no fake driver can hold a seat or a state beyond Not Signed Up
+    (`PLACEMENT_STAGES` is Placements and Ongoing, placements only). A reader keyed by a Discord
+    account never reaches one, no member holding its id. The readers that do list one, the roster's
+    and `/signup start`, are test-mode commands, refused while test mode is off, so turning it on
+    again finds the drivers usable as before (pinned by
+    `test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again`).
+    The forecasts posted under test mode are not flushed here: that is a job of its own, before the
     save at a season's end and after it at the toggle, and the saved backup's deletion one after
     it. A server not in test mode is left as it is.
     """

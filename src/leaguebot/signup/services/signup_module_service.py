@@ -1111,8 +1111,8 @@ async def signed_up_on(db: aiosqlite.Connection, accounts: Iterable[str]) -> set
     no signup record, and so does not count.
 
     Signed up to core's `signed_up_read`, which the roster's add, add-bulk, sign-up-bulk, remove
-    and clear ask on the connection they hold: a fake driver who has signed up is kept until test
-    mode ends, and no new fake driver takes an ID that holds a signup (architecture.md, "How
+    and clear ask on the connection they hold: a fake driver who has signed up is never removed,
+    and no new fake driver takes an ID that holds a signup (architecture.md, "How
     modules and core fit together"). Accounts are handed as text, as they are kept.
     """
     held = list(accounts)
