@@ -343,6 +343,13 @@ class LeagueBot(commands.Bot):
     #: joins the answers to the divisions the driver holds a seat in; with no subscriber the
     #: driver raced in none. The builder makes it and hands it to the change.
     divisions_raced_read: AwaitedHook
+    #: The accounts that have signed up (`/test-mode roster`'s add, add-bulk, sign-up-bulk, remove
+    #: and clear), given the connection and the accounts: each module signing up its own read,
+    #: handing back the accounts it holds any signup record of, in any season, approved or not
+    #: (signup's). Core refuses to remove or clear a fake driver who has signed up, and never
+    #: gives a new one an ID that holds a signup; with no subscriber no account has signed up.
+    #: The builder makes it and hands it to each of those changes.
+    signed_up_read: AwaitedHook
     #: What stands in the way of signing fake drivers up (`/test-mode roster sign-up-bulk`'s ask
     #: and its save), given the connection: each module signing up its own read, handing back the
     #: faults that stand, in words (signup's: off, or else unconfigured, or else signups not open

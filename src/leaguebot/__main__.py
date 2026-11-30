@@ -178,6 +178,7 @@ def _make_hooks(bot: LeagueBot) -> None:
     bot.test_mode_turned_on = AwaitedHook()
     bot.season_approved = AwaitedHook()
     bot.divisions_raced_read = AwaitedHook()
+    bot.signed_up_read = AwaitedHook()
     bot.fake_signups_ready_read = AwaitedHook()
     bot.fake_signups_approved = AwaitedHook()
     bot.season_standing_read = AwaitedHook()
