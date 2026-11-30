@@ -210,10 +210,6 @@ async def _approve_appeals(league: ReviewLeague, *, pressed_in: int | None = Non
     return interaction
 
 
-#: Why the outcome of an amendment whose channel is deleted is marked to fail.
-TOLD_PENDING = "#705: the outcome of an amendment whose channel is deleted is not yet told in the interaction channel"
-
-
 async def _run_until_done(league: ReviewLeague, kind: str, job: str) -> None:
     """Run the queue one job at a time until *job* of the last change of *kind* is done."""
     for _ in range(40):
@@ -648,7 +644,6 @@ async def test_the_last_stage_s_reposts_are_retried(tmp_path):
     assert "RESULT_AMENDED | Success" in league.log()
 
 
-@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
 async def test_the_amendment_s_outcome_names_what_was_discarded(tmp_path, caplog):
     """Round 3's amendment has its reports approved, and Alex presses Approve on its appeals stage
     in the amendment channel. Discord refuses the results channel's repost, which a league admin
@@ -753,7 +748,6 @@ async def test_the_rebuild_goes_in_the_order_a_league_reads_it(tmp_path):
 SESSION_NOTICE = "Font7 was unavailable, so a substitute was drawn"
 
 
-@pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
 async def test_the_amendment_s_outcome_names_the_session_picture_drawn_with_notices(
     tmp_path, caplog,
 ):

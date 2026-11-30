@@ -88,6 +88,7 @@ from leaguebot.framework.services.queue.change_types import (
     OutcomeContext,
     Step,
     StepContext,
+    TakenDown,
 )
 from leaguebot.core.services.seasons.season_service import round_facts_on, rounds_from_on
 from leaguebot.framework.utils.channels import as_text_channel
@@ -521,6 +522,27 @@ def amendment_stage_changes(
             text = "✅ Amendment applied, and the division's channels rebuilt in round order."
         return review_posting.with_drawn_notices(ctx, text)
 
+    def appeals_taken_down(ctx: OutcomeContext) -> TakenDown | None:
+        """The approval deletes the amendment channel it was pressed in, and the reply with it:
+        the line the interaction channel is told in its place names the round, the division and
+        who approved, then what could not be posted and the pictures' notices."""
+        channel_id = review_posting.channel_taken_down(ctx)
+        applied = next((view for view in ctx.steps if view.name == _APPLY), None)
+        if channel_id is None or _unapplied(applied):
+            return None
+        assert applied is not None
+        result = applied.result or {}
+        stage = (
+            f"Round {result['round_number']} ({result['division_name']}) is amended: its appeals "
+            f"stage was approved by <@{ctx.actor_id}>"
+        )
+        left = _left(ctx)
+        if left:
+            text = "\n".join([f"⚠️ {stage}, but some of it could not be posted:", *left])
+        else:
+            text = f"✅ {stage}, and the division's channels are rebuilt in round order."
+        return TakenDown(channel_id, review_posting.with_drawn_notices(ctx, text))
+
     # ── The rebuild's own jobs ────────────────────────────────────────────
 
     async def describe_appeals_prompt(ctx: StepContext) -> str:
@@ -715,6 +737,7 @@ def amendment_stage_changes(
         key=lambda payload: f"{APPEALS_KIND}:{payload['round_id']}",
         doing=_doing("appeals"),
         outcome=outcome_appeals,
+        reply_taken_down=appeals_taken_down,
     )
     return reports, appeals, _prompt_change(
         post_appeals_prompt, describe_appeals_prompt, post_reports_prompt, describe_reports_prompt
