@@ -128,12 +128,15 @@ def _said(league: SeasonLeague) -> str:
     return "\n".join(league.texts(SUBMISSION_CHANNEL))
 
 
+@pytest.mark.xfail(strict=True, reason="#707: the race prompt still says the FL: line may be "
+                   "the first line only")
 async def test_a_paste_is_marked_at_once_and_saved_with_the_next_prompt_when_its_turn_comes(
     tmp_path, monkeypatch,
 ):
     """The admin pastes round 3's qualifying. At once the paste is marked ⏳ and nothing is saved
     or posted. When the queue runs, the qualifying is saved, the channel says "✅ **Qualifying**
-    results saved." and then asks for the race, and the mark is cleared."""
+    results saved." and then asks for the race, its hint saying the `FL:` line may be the first
+    or the last, and the mark is cleared."""
     league = await _league(tmp_path, monkeypatch)
 
     paste = await _type(league, QUALI_PASTE)
@@ -148,6 +151,10 @@ async def test_a_paste_is_marked_at_once_and_saved_with_the_next_prompt_when_its
     saved, prompt = league.texts(SUBMISSION_CHANNEL)
     assert f"✅ **{QUALIFYING}** results saved." in saved
     assert f"📋 Submit **{RACE}** results" in prompt
+    assert (
+        "Optional first or last line: `FL: @Driver` to designate the fastest-lap holder "
+        "(use when two drivers share the same lap time)."
+    ) in prompt
     assert MARK not in paste.marks
 
 
