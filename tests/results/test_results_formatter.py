@@ -471,6 +471,16 @@ _HOLDER_NOT_BUILT = "#733: only the driver who scored the bonus is marked"
         ),
         pytest.param(
             [
+                _race_entry(1, 100, "1:23.000"),
+                _race_entry(2, 101, "1:23.000"),
+            ],
+            None,
+            100,
+            id="tie-without-override-higher-placed",
+            marks=pytest.mark.xfail(strict=True, reason=_HOLDER_NOT_BUILT),
+        ),
+        pytest.param(
+            [
                 _race_entry(1, 100, "1:24.500"),
                 _race_entry(2, 101, "1:24.000"),
                 _race_entry(3, 102, "1:23.000", OutcomeModifier.DSQ),
@@ -486,8 +496,9 @@ def test_the_holder_is_marked_whether_or_not_it_scored(entries, override, holder
     """The row marks who set the fastest lap, whether or not it scored the bonus (#733).
 
     Nobody here scored: the holder is the ``FL:`` line where it names a driver still in the
-    running, else the lowest lap; a retirement counts, and a disqualified driver or a
-    non-starter is passed over for the next fastest. Where a driver did score, that driver is
+    running, else the lowest lap, a tie going to the driver higher in the classification; a
+    retirement counts, and a disqualified driver or a non-starter is passed over for the next
+    fastest. Where a driver did score, that driver is
     marked (``test_fastest_lap_holder_is_the_entry_the_bonus_was_conferred_on``).
     """
     if override is None:
