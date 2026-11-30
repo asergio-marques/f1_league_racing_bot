@@ -851,7 +851,19 @@ async def _rebuild_embed_for_round(
     )
 
 
-NO_RESERVE_NOTICE = "✅ **Reserve Distribution** — No reserves were placed; all seats are filled."
+def _still_short_names(short: Sequence[str]) -> str:
+    return ", ".join(f"**{name}**" for name in short)
+
+
+def no_reserve_notice(short: Sequence[str]) -> str:
+    """The post of a deadline that placed no reserve: that every seat is filled where no team is
+    in *short* (the full names `teams_still_short_on` gave), else the teams still short."""
+    if not short:
+        return "✅ **Reserve Distribution** — No reserves were placed; all seats are filled."
+    return (
+        "⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. "
+        f"Still short: {_still_short_names(short)}."
+    )
 
 
 async def distribution_announcement(

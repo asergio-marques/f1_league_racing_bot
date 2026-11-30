@@ -129,6 +129,7 @@ def check_in_deadline_steps(
             db, round_id, division_id, assignments, standby, at=now()
         )
         placed = bool(assignments or standby)
+        short = await rsvp_service.teams_still_short_on(db, round_id, division_id, assignments)
         base = {"round_id": round_id, "division_id": division_id, "distributed": True}
         return StepResult(
             result={"placed": placed, "assigned": len(assignments), "standby": len(standby)},
@@ -137,7 +138,7 @@ def check_in_deadline_steps(
                     **base, "channel_id": int(stored["channel_id"]),
                     "message_id": int(stored["message_id"]),
                 }),
-                PlannedStep(ANNOUNCE, {**base, "placed": placed}),
+                PlannedStep(ANNOUNCE, {**base, "placed": placed, "short": short}),
             ),
         )
 
@@ -228,7 +229,10 @@ def check_in_deadline_steps(
             text, named = composed
             mentions = discord.AllowedMentions(users=[discord.Object(id=each) for each in named])
         else:
-            text, mentions = rsvp_service.NO_RESERVE_NOTICE, discord.AllowedMentions.none()
+            text, mentions = (
+                rsvp_service.no_reserve_notice(ctx.step_payload.get("short", [])),
+                discord.AllowedMentions.none(),
+            )
         config = await service.get_division_config(division_id)
         if config is None or not config.rsvp_channel_id:
             raise StepFailedOnDiscord(

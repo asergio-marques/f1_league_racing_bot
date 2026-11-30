@@ -718,20 +718,12 @@ async def _distribution_recorded(db_path: str) -> Any:
         "⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. "
         "Still short: **Alpha**.",
         id="a-team-left-short",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="#709: the no-reserve notice does not yet name the teams still short",
-        ),
     ),
     pytest.param(
         {FULL_TIME_PROFILE: "DECLINED", RESERVE_PROFILE: "DECLINED"}, ("Bravo",),
         "⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. "
         "Still short: **Alpha**, **Bravo**.",
         id="two-teams-left-short",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="#709: the no-reserve notice does not yet name the teams still short",
-        ),
     ),
 ])
 async def test_the_no_reserve_notice_is_posted_and_recorded(
