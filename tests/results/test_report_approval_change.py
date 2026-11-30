@@ -797,9 +797,7 @@ async def test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions
     assert "Corner cutting" not in str(channel.messages[sent[3]].content or "")
     [prompt] = appeals_prompts(league)
     posted = [event for event in league.events if event[0] == "send"]
-    assert posted.index(("send", SUBMISSION_CHANNEL, prompt)) > max(
-        posted.index(event) for event in posted if event[1] == RESULTS_CHANNEL
-    )
+    assert posted[-1] == ("send", SUBMISSION_CHANNEL, prompt), posted
 
 
 #: Round 4's banner, heading its own verdicts in the verdicts channel since it went final.
