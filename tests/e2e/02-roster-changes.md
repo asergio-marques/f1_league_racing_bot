@@ -829,15 +829,12 @@ would show the old one's nationality and answers.
     **Expect:**
     - **Reply**, under `**Fake Driver Roster**`: one row per driver, the 45 of the Fixture first,
       `<@9000000000000000001>` to `<@9000000000000000045>`, each with the state `Not Signed Up`,
-      its nationality as the Fixture gives it and its seat as Season #1 left it, as `00-base.md`'s
-      steps 33 and 34 give it (`<shorthand> = <team's full name> (Division 1)`, or `(Division 2)`).
-      The last row is:
+      its nationality as the Fixture gives it and the seats `none`: the list shows seats in the
+      live season alone, and Season #2 has no division yet. The last row is:
       ```
       Emil Engel           <@9000000000000000046>         Not Signed Up              —              none
       ```
       The listings below show the rows from Emil Engel on, the 45 standing above them as here.
-      > UNVERIFIED: that a kept driver's seat in the cancelled season is listed. Record what the
-      > column shows.
     - **Log:** nothing.
 
 59. **Do:** `/test-mode roster list division:Division 1`
