@@ -76,12 +76,12 @@ Records are inserted, never overwritten, save that a correction updates the one 
 (`save_record_on`; `SignupRecord`'s docstring).
 
 **A signup outlives the driver who made it, and the account it is kept under may be taken again.**
-A fake driver deleted by the toggle, a season's end or a cancellation leaves their signups under
+A fake driver deleted by the toggle, a completion or a cancellation leaves their signups under
 their fake account, and a new fake driver given that account would show them. Signup therefore
 says, on request, which accounts hold any signup record (`signed_up_on`), which core asks so as to
 give no such account to a new fake driver and to keep a fake driver who holds one (core
-specification, "Fake drivers and rosters"; "The hooks signup signs up to", below). Deleting the
-signups with the driver was rejected.
+specification, "Fake drivers and rosters"; "The hooks signup signs up to", below). *Rejected:*
+deleting the signups with the driver.
 
 Because no table of signup's refers to `driver_profiles`, a driver deleted or merged leaves signup
 with nothing to delete or re-point, and signup signs up to neither `profiles_deleted` nor
@@ -687,7 +687,7 @@ the turn-down (`driver_turned_down_on`) and the account change (`driver_account_
 `test_a_held_channel_stays_while_the_signup_module_is_off`). A season's end returning its drivers
 (`drivers_returned_on`), the season's delete and the pack write whatever the switch says, reading
 none. The names a signup gives, the channels, the fingerprint and the accounts that hold a signup
-(`signed_up_on`, a signup once made being kept) read none either, as their
+(`signed_up_on`, a signup being kept whatever the switch says) read none either, as their
 docstrings say (`driver_names`, `channel_uses`, `fingerprint_areas`): a signup kept still names its
 driver, and rows and channels held are held off or on.
 
