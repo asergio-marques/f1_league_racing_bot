@@ -166,15 +166,15 @@ every division before it records the season's end (`cancellation_changes`, `seas
      ```
      sqlite3 bot.db "SELECT COUNT(*) FROM driver_profiles WHERE is_test_driver = 1;"
      ```
-     answers `0`: test mode was switched off in the save that ended the season, and every fake
-     driver with it (`switch_test_mode_off_on`).
+     answers `45`: test mode was switched off in the save that ended the season, and every fake
+     driver is kept, at Not Signed Up, hidden while test mode is off (`switch_test_mode_off_on`).
      ```
      sqlite3 bot.db "SELECT season_number, division_name, cancelled, COUNT(*) FROM driver_history_entries GROUP BY 1, 2, 3;"
      ```
      answers `1|Division 1|1|24` and `1|Division 2|1|21`: each fake driver keeps a history entry
      for the division they were placed in, **marked cancelled** (`write_driver_history_entries_on`,
-     `force_cancelled`), though the driver is deleted. A fake driver created later under the same
-     identifier is given that history back (`test_roster_service._reattach_history`).
+     `force_cancelled`), still linked to the driver, who signs up again in a later test season
+     holding it.
 
 ### Once it is cancelled
 
@@ -322,10 +322,9 @@ opened and closed, and two fake drivers: one signed up and approved, one never s
       ✅ Added fake driver **Adam Archer**.
       Mention string (copy-paste into results): `<@9000000000000000046>`
       ```
-      Not the first identifier: the cancellation deleted every fake driver but kept the signups of
-      the Fixture's 45, and an add takes the next identifier above the highest left that holds no
-      signup (`_next_synthetic_id_on`). The driver is created at Not
-      Signed Up, with no seat.
+      Not the first identifier: the cancellation kept the Fixture's 45 fake drivers, and an add
+      takes the next identifier above the highest a fake driver holds (`_next_synthetic_id_on`).
+      The driver is created at Not Signed Up, with no seat.
     - **Log:**
       ```
       <you> | /test-mode roster add | Success
@@ -395,10 +394,11 @@ opened and closed, and two fake drivers: one signed up and approved, one never s
       ```
       The driver pass returns every driver Unassigned, Assigned, mid-signup or in review to Not
       Signed Up: Bruno Bianchi, Unassigned, is counted; Adam Archer, at Not Signed Up already, is
-      not. The pass deletes only real drivers who never raced. The fake drivers are deleted by test
-      mode being switched off, in the same save, which the line does not count
-      (`run_driver_pass_on`, `switch_test_mode_off_on`).
-    - **Test mode is off**, and both fake drivers are gone. **The saved backup is kept**:
+      not. The pass deletes only real drivers who never raced, and no fake driver is deleted:
+      test mode being switched off, in the same save, keeps them (`run_driver_pass_on`,
+      `switch_test_mode_off_on`).
+    - **Test mode is off**, and both fake drivers are kept, at Not Signed Up, beside the Fixture's
+      45, hidden while test mode is off. **The saved backup is kept**:
       `bot.bkup.db`, `scheduler.bkup.db` and `backup.lock` are still in the bot host folder.
 
 25. **Do:** `/test-mode roster list`
