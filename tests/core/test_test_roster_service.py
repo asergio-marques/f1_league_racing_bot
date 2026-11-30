@@ -11,10 +11,16 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from tests.support.delete_hooks import DRIVER_HOOKS, delete_hooks
+from tests.support.driver_records_hooks import signed_up_read
 
 
 SERVER_ID = 7373
 DIVISION = "Division 1"
+
+#: Why a test creating a fake driver through the roster's writer does not yet run.
+_NO_HOOK = "#737: the roster's writer does not yet take the hook signup answers who has signed up"
+#: Why the allocator's test does not yet pass.
+_ID_HANDED_OUT = "#737: roster add still hands out an ID that holds a signup"
 
 
 @pytest.fixture
@@ -63,11 +69,12 @@ async def _seed_season(db_path):
 
 async def _add(db_path, name="Mock Alpha"):
     """Create the fake driver *name* through the roster's writer, on a connection of the test's
-    own, committed as a change's save commits it."""
+    own, committed as a change's save commits it, signup asked who has signed up as the builder
+    asks it."""
     from leaguebot.core.services.test_mode.test_roster_service import add_test_driver_on
 
     async with get_connection(db_path) as db:
-        result = await add_test_driver_on(db, name)
+        result = await add_test_driver_on(db, name, signed_up_read=signed_up_read())
         await db.commit()
     return result
 
@@ -88,17 +95,30 @@ async def _remove(db_path, discord_user_id: int):
 # ── A fake driver is created, and nothing more ───────────────────────────
 
 
+@pytest.mark.xfail(strict=True, reason=_ID_HANDED_OUT)
 async def test_each_driver_takes_the_next_synthetic_id_and_no_seat(db_path):
     """Mock Alpha and then Mock Bravo are created in a season whose team has two free seats. Each
-    takes the next synthetic ID, Mock Bravo's one past Mock Alpha's; both are at Not Signed Up,
-    and both of the team's seats are still free."""
+    takes the next synthetic ID, Mock Bravo's one past Mock Alpha's. Signup then keeps a signup,
+    one rejected and one approved, under each of the next two IDs, as deleted fake drivers leave
+    them: Mock Charlie, created next, steps past both and takes the ID after them. All three are
+    at Not Signed Up, and both of the team's seats are still free."""
     first = await _add(db_path, name="Mock Alpha")
     second = await _add(db_path, name="Mock Bravo")
+    async with get_connection(db_path) as db:
+        for step, approved in ((1, 0), (2, 1)):
+            await db.execute(
+                "INSERT INTO signup_records (discord_user_id, created_at, approved) "
+                "VALUES (?, '2026-03-01T12:00:00+00:00', ?)",
+                (str(second["discord_user_id"] + step), approved),
+            )
+        await db.commit()
+    third = await _add(db_path, name="Mock Charlie")
 
     assert second["discord_user_id"] == first["discord_user_id"] + 1
+    assert third["discord_user_id"] == second["discord_user_id"] + 3
     async with get_connection(db_path) as db:
         cursor = await db.execute("SELECT current_state FROM driver_profiles ORDER BY id")
-        assert [r[0] for r in await cursor.fetchall()] == ["NOT_SIGNED_UP"] * 2
+        assert [r[0] for r in await cursor.fetchall()] == ["NOT_SIGNED_UP"] * 3
         cursor = await db.execute(
             "SELECT COUNT(*) FROM team_seats WHERE driver_profile_id IS NOT NULL"
         )
@@ -109,6 +129,7 @@ async def test_each_driver_takes_the_next_synthetic_id_and_no_seat(db_path):
 
 
 class TestTheNameIsChecked:
+    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_a_test_driver_named_with_a_role_mention_is_refused(self, db_path):
         """A mock driver's name is drawn on graphics as a real driver's is."""
         result = await _add(db_path, name="<@&987654321098765432> Alpha")
@@ -116,12 +137,14 @@ class TestTheNameIsChecked:
         assert isinstance(result, str)
         assert "driver name" in result
 
+    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_a_test_driver_named_with_an_emoji_is_refused(self, db_path):
         result = await _add(db_path, name="Alpha \U0001F3CE\uFE0F")
 
         assert isinstance(result, str)
 
 
+    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_a_test_driver_named_with_a_member_mention_is_refused(self, db_path):
         """The name is printed wherever the driver is, so the member would be notified each
         time (#388)."""
@@ -138,6 +161,7 @@ class TestTheNameIsChecked:
 class TestRemovingOneDriver:
     """`roster remove` deletes by the route `roster clear` and switching test mode off take."""
 
+    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_a_driver_holding_attendance_and_standings_rows_is_deleted(self, db_path):
         """A fake driver holding an attendance row and a standings snapshot is removed: its profile
         and attendance row go and the snapshot is kept by its ID, unlinked. The deletion `remove`
@@ -178,6 +202,7 @@ class TestRemovingOneDriver:
             )
             assert [tuple(r) for r in await cursor.fetchall()] == [(uid, None)]
 
+    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_their_history_is_kept_by_identifier(self, db_path):
         """As switching test mode off keeps it: a driver created again under the same
         identifier holds it as their own (#220)."""
@@ -204,6 +229,7 @@ class TestRemovingOneDriver:
 # ── A profile that cannot be written (#442) ───────────────────────────────
 
 
+@pytest.mark.xfail(strict=True, reason=_NO_HOOK)
 async def test_a_test_driver_profile_that_cannot_be_written_raises(db_path):
     """A fault in the database is the bot's, not a refusal the manager can act on: it is
     raised, so the command's failure path reports it, and nothing is written."""

@@ -1,5 +1,5 @@
-"""The hooks core asks results' records of a driver through, as the builder makes them, for a test
-that reassigns a driver or writes a season's history on a real database.
+"""The hooks core asks a module's records of a driver through, as the builder makes them, for a test
+that reassigns a driver, writes a season's history or creates a fake driver on a real database.
 
 `/driver reassign` refuses a merge that would stand one person twice in one division, and asks
 results which divisions a driver's accounts raced in (`divisions_raced_read`); a season's end and
@@ -9,6 +9,10 @@ core declares (architecture.md, "How modules and core fit together"). A test han
 here as the builder makes them, results signed up by its wiring's own
 `sign_up_to_divisions_raced_read` and `sign_up_to_season_standing_read`, so that results' parts are
 the bot's and not a copy.
+
+A fake driver is never created under an ID that holds a signup, and one who has signed up is kept
+until test mode ends: core asks signup which accounts have signed up (`signed_up_read`), and a test
+hands the hook made here, signup's own `signed_up_on` signed up to it.
 """
 from __future__ import annotations
 
@@ -36,3 +40,14 @@ def season_standing_read() -> Any:
     bot = SimpleNamespace(season_standing_read=AwaitedHook())
     sign_up_to_season_standing_read(bot)
     return bot.season_standing_read
+
+
+def signed_up_read() -> Any:
+    """The `signed_up_read` hook, signup's `signed_up_on` signed up to it as the builder signs it,
+    to hand the roster's writer."""
+    from leaguebot.framework.utils.hooks import AwaitedHook
+    from leaguebot.signup.services.signup_module_service import signed_up_on
+
+    hook = AwaitedHook()
+    hook.subscribe(signed_up_on)
+    return hook

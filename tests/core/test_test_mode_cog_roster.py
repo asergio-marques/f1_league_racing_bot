@@ -24,6 +24,8 @@ import pytest
 from leaguebot.core.cogs import test_mode_cog
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.settings.config_service import ConfigService
+from tests.support.delete_hooks import DRIVER_HOOKS, delete_hooks
+from tests.support.driver_records_hooks import signed_up_read
 from tests.support.change_queue import (
     Clock,
     acknowledgement,
@@ -42,6 +44,10 @@ from tests.support.undecorate import undecorate
 
 SERVER_ID = 6161
 DIVISION = "Division 1"
+
+#: Why a listing's test, which creates its fake drivers through the roster's writer, does not yet
+#: run.
+_NO_HOOK = "#737: the roster's writer does not yet take the hook signup answers who has signed up"
 
 
 # ── Stubs ─────────────────────────────────────────────────────────────────
@@ -155,11 +161,12 @@ def cog(db_path):
 
 async def _add(cog, *, name="Mock Alpha"):
     """Create the fake driver *name*, at Not Signed Up and unseated, through the roster's writer:
-    the listing's tests need fake drivers, not the command that creates them."""
+    the listing's tests need fake drivers, not the command that creates them. Signup is asked who
+    has signed up as the builder asks it."""
     from leaguebot.core.services.test_mode.test_roster_service import add_test_driver_on
 
     async with get_connection(cog.bot.db_path) as db:
-        result = await add_test_driver_on(db, name)
+        result = await add_test_driver_on(db, name, signed_up_read=signed_up_read())
         await db.commit()
     assert not isinstance(result, str), result
     return result
@@ -522,6 +529,7 @@ class TestRosterListShowsIt:
         await _unwrap(test_mode_cog.TestModeCog.roster_list)(cog, interaction, division)
         return "\n".join(interaction.sent)
 
+    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_the_column_is_headed(self, cog):
         """Mock Alpha is created; the listing, no division named, is headed with a state and a
         nationality column."""
@@ -532,6 +540,7 @@ class TestRosterListShowsIt:
         assert "State" in rendered
         assert "Nationality" in rendered
 
+    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_the_footer_names_a_team_by_its_shorthand(self, cog):
         """Mock Alpha is created; the listing's footer gives the results paste format with a
         team named by its shorthand, never by a role mention, which the paste refuses."""
@@ -542,6 +551,7 @@ class TestRosterListShowsIt:
         assert "`Position, <@user_id>, <team shorthand>, ...`" in rendered
         assert "<@&" not in rendered
 
+    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_an_unseated_driver_is_listed_with_its_id_and_state(self, cog):
         """Mock Alpha is created and nothing more: no seat, no signup. The listing, no division
         named, shows Mock Alpha on a line of its own with the mention its ID makes, its state Not
@@ -554,6 +564,7 @@ class TestRosterListShowsIt:
         assert "Not Signed Up" in line
         assert "none" in line.lower()
 
+    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_a_drivers_own_is_printed(self, cog):
         """Mock Alpha's approved signup to the season gave Brazilian: Mock Alpha's line shows
         Brazilian."""
@@ -564,6 +575,7 @@ class TestRosterListShowsIt:
 
         assert "Brazilian" in line
 
+    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_a_driver_without_one_prints_a_dash(self, cog):
         """Mock Alpha has no signup, so no nationality: its line marks the nationality with a
         dash."""
@@ -573,6 +585,34 @@ class TestRosterListShowsIt:
 
         assert "—" in line
 
+    @pytest.mark.xfail(
+        strict=True,
+        reason="#737: a new fake driver takes the ID of a deleted one who signed up, and shows "
+        "their nationality",
+    )
+    async def test_a_driver_added_after_test_mode_ended_prints_a_dash(self, cog):
+        """Mock Alpha's approved signup to the season gave British. Every fake driver is then
+        deleted, as switching test mode off deletes them, and signup keeps Mock Alpha's signup.
+        Mock Bravo is created next and has never signed up: Mock Bravo takes another ID than Mock
+        Alpha held, and its line marks the nationality with a dash, not British."""
+        from leaguebot.core.services.test_mode.test_roster_service import (
+            clear_all_test_drivers_on,
+        )
+
+        alpha = await _add(cog, name="Mock Alpha")
+        await _signed_up(cog, alpha, "British")
+        async with get_connection(cog.bot.db_path) as db:
+            await clear_all_test_drivers_on(db, **delete_hooks(*DRIVER_HOOKS))
+            await db.commit()
+        bravo = await _add(cog, name="Mock Bravo")
+
+        line = _line_of(await self._list(cog), "Mock Bravo")
+
+        assert bravo["discord_user_id"] != alpha["discord_user_id"]
+        assert "British" not in line
+        assert "—" in line
+
+    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_a_seated_driver_shows_its_team_and_division(self, cog):
         """Mock Alpha is seated at Redline Racing (shorthand RDL) in Division 1, as `/driver
         assign` and the placements' commit leave a driver: its line shows the seat as `RDL =
@@ -586,6 +626,7 @@ class TestRosterListShowsIt:
         assert "RDL = Redline Racing (Division 1)" in line
         assert "Assigned" in line
 
+    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_a_division_named_lists_only_the_drivers_seated_in_it(self, cog):
         """Mock Alpha is seated at Redline in Division 1 and Mock Bravo is not seated. The
         listing for Division 1 shows Mock Alpha and not Mock Bravo; the listing with no division
@@ -602,6 +643,7 @@ class TestRosterListShowsIt:
         assert "Mock Alpha" in everyone
         assert "Mock Bravo" in everyone
 
+    @pytest.mark.xfail(strict=True, reason=_NO_HOOK)
     async def test_a_roster_too_large_for_one_message_is_sent_as_several(self, cog):
         """The bug: past about twenty drivers Discord refused the whole listing.
 
