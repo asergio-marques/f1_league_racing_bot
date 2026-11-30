@@ -670,15 +670,20 @@ async def test_a_discarded_repost_during_pending_completion_names_results_rounds
     assert "/results rounds sync" not in reply
 
 
+@pytest.mark.xfail(strict=True, reason="#712: the rebuild posts its tables before the sanctions")
 async def test_the_rebuild_goes_in_the_order_a_league_reads_it(tmp_path):
-    """Results spec, amendment: the division's channels are rebuilt "in the order a league reads
-    them: the results, the standings, the attendance sheet, the round's report verdicts, then its
-    appeal verdicts". Round 3's amendment, its reports approved (Lewis's and Max's) and attendance
-    on, has its appeals stage approved by Alex with a 10-second correction for Max upheld."""
+    """Results spec, amendment: the rebuild announces each round's report verdicts, then its
+    appeal verdicts, then posts the attendance sheet and the sanctions, and only then every
+    round's results and standings, so that the tables show the seats as the sanctions leave them.
+    Round 3's amendment, its reports approved (Lewis's and Max's) and attendance on, with Max owed
+    an autoreserve, has its appeals stage approved by Alex with a 10-second correction for Max
+    upheld: every verdict goes before the sheet, the sheet before Max's sanction, the sanction
+    before Pro's lineup, and all of them before the first results or standings."""
     from leaguebot.results.services.review.penalty_service import StagedPenalty
     from leaguebot.results.models.points_config import SessionType
 
     league = await _amend_league(tmp_path, reports_approved=True, attendance=True)
+    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
     correction = StagedPenalty(
         driver_user_id=MAX, session_type=SessionType.FEATURE_RACE, penalty_type="TIME",
         penalty_seconds=10, description="Track limits", justification="Appeal upheld, lap 7",
@@ -701,10 +706,14 @@ async def test_the_rebuild_goes_in_the_order_a_league_reads_it(tmp_path):
     assert await stopped_at(league) is None
     [change] = await changes_of(league.db_path, APPEALS)
     jobs = [row["name"] for row in await step_rows(league.db_path, change["id"])]
-    first = {name: jobs.index(name) for name in
-             ("post_session_results", "post_standings", "attendance_sheet", "announce_verdict")}
-    assert (first["post_session_results"] < first["post_standings"] < first["attendance_sheet"]
-            < first["announce_verdict"])
+    verdicts = [i for i, name in enumerate(jobs) if name == "announce_verdict"]
+    sheets = [i for i, name in enumerate(jobs) if name == "attendance_sheet"]
+    tables = [i for i, name in enumerate(jobs)
+              if name in ("post_session_results", "post_standings")]
+    sanction, lineup = jobs.index("apply_sanction"), jobs.index("refresh_lineup")
+    assert verdicts and sheets and tables
+    assert max(verdicts) < min(sheets) < sanction < lineup < min(tables), jobs
+    assert max(sheets) < min(tables), jobs
     channel = league.channel(VERDICTS_CHANNEL)
     said = [channel.messages[mid].content or "" for mid in league.sent_to(VERDICTS_CHANNEL)]
     reports = [i for i, text in enumerate(said) if "Corner cutting" in text]
