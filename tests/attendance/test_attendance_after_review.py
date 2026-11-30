@@ -487,10 +487,22 @@ async def test_apply_sanction_on_returns_each_line_and_the_roles_and_posts_nothi
     guild.member.remove_roles.assert_not_awaited()
 
 
+async def _sanction_on(db, profile_id: int):
+    """The sanction recorded on *profile_id*'s attendance row for the latest round, read on *db*."""
+    row = await (await db.execute(
+        "SELECT sanction FROM driver_round_attendance "
+        "WHERE round_id = ? AND division_id = ? AND driver_profile_id = ?",
+        (LATEST_ROUND, DIVISION_ID, profile_id),
+    )).fetchone()
+    return row["sanction"]
+
+
+@pytest.mark.xfail(strict=True, reason="#711: applying a sanction records nothing of its kind")
 async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_nothing(tmp_path):
     """Lewis is over the autosack threshold. Saving his autosack on the save handed takes him
-    back to Not Signed Up with no placement on that save, and commits nothing: rolled back, he
-    is still seated in Alpha. No role is changed and nothing is posted."""
+    back to Not Signed Up with no placement on that save, and records the sack on his attendance
+    row for the round, and commits nothing: rolled back, he is still seated in Alpha and his row
+    records no sanction. No role is changed and nothing is posted."""
     db_path = await _db(tmp_path, autoreserve=None)
     await _totals(db_path, LATEST_ROUND, {LEWIS: 25})
     guild = _role_guild((PRO_ROLE, ALPHA_ROLE))
@@ -504,18 +516,23 @@ async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_noth
             "SELECT current_state FROM driver_profiles WHERE id = ?", (LEWIS,)
         )).fetchone()
         assert row["current_state"] == "NOT_SIGNED_UP"
+        assert await _sanction_on(db, LEWIS) == "AUTOSACK"
         await db.rollback()
 
     assert saved["line"].startswith("ATTENDANCE_AUTOSACK | ")
     assert await _state(db_path, LEWIS) == ("ASSIGNED", 1)
+    async with get_connection(db_path) as db:
+        assert await _sanction_on(db, LEWIS) is None
     guild.member.remove_roles.assert_not_awaited()
     bot.output_router.post_log.assert_not_awaited()
 
 
+@pytest.mark.xfail(strict=True, reason="#711: applying a sanction records nothing of its kind")
 async def test_apply_sanction_on_moves_to_reserve_and_names_the_roles_to_swap(tmp_path):
     """Max is over the autoreserve threshold alone. Saving it on the save handed, then
-    committing, moves him from Alpha to the Reserve team of Pro, still placed; the result names
-    Alpha's role to take back and the Reserve team's to give, and no role is changed yet."""
+    committing, moves him from Alpha to the Reserve team of Pro, still placed, and records the
+    move to Reserve on his attendance row for the round; the result names Alpha's role to take
+    back and the Reserve team's to give, and no role is changed yet."""
     db_path = await _db(tmp_path, autosack=None)
     await _totals(db_path, LATEST_ROUND, {MAX: 12})
     guild = _role_guild((PRO_ROLE, ALPHA_ROLE))
@@ -534,6 +551,7 @@ async def test_apply_sanction_on_moves_to_reserve_and_names_the_roles_to_swap(tm
             "WHERE dsa.driver_profile_id = ?",
             (MAX,),
         )).fetchone()
+        assert await _sanction_on(db, MAX) == "AUTORESERVE"
     assert row["name"] == "Reserve"
     assert saved["roles"]["user_id"] == MAX
     assert ALPHA_ROLE in saved["roles"]["revoke"]
