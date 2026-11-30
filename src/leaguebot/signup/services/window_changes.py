@@ -38,8 +38,8 @@ the restart past the close time. Its jobs, in order, are:
 
 A job that fails stops the queue (core specification, "How a change is carried out"). A close a
 member asked for is judged again as it comes up to run: a window closed since, reopened on
-another button, or given a close time is refused, and nothing is closed. A close the bot asked
-for finds a window no longer the one it was asked about no longer due.
+another button, or given a close time still to come is refused, and nothing is closed. A close
+the bot asked for finds a window no longer the one it was asked about no longer due.
 """
 
 from __future__ import annotations
@@ -467,9 +467,9 @@ def planned_by_a_member_s_close(
 ) -> tuple[PlannedStep, ...]:
     """The jobs after the return of a close the queue was asked for: the Sign Up button's
     deletion, from the channel it was posted in (*button_channel_id*, the signup channel where
-    none is recorded), and the "Signups are now closed" post, which names no channel and posts in the
-    signup channel as it stands when it runs (whose record closes the window and moves the season
-    on), then for each driver whose wizard held a channel their notice, lock and deletion's
+    none is recorded), and the "Signups are now closed" post, which names no channel and posts in
+    the signup channel as it stands when it runs (whose record closes the window and moves the
+    season on), then for each driver whose wizard held a channel their notice, lock and deletion's
     arming. The payload's ``audit_action`` is what the close is audited under."""
     planned: list[PlannedStep] = []
     if button_id is not None and channel_id is not None:

@@ -9,12 +9,12 @@ leaves the close time saved, the reply says the auto-close was not armed or not 
 bot arms it when it next starts (`window_close.recover_missed_close`).
 
 **The refusals are the check, in the command's order and words,** made at the ask and again as the
-change starts: the module on, the window open, a close time set (cancel), still to come (add) or not (modify),
-and then the time the command was given. The command parses that time, which is its own input, as
-`/signup open close_time:` does (one parser, decided 2026-09-15), and hands the check the result or
-the refusal; the check gives it in its place in the order. The kinds do not carry ".setting.":
-they are not among the settings core's lane overtakes a stop with, and a close time repairs
-nothing.
+change starts: the module on, the window open, no close time set (cancel), one still to come
+(add) or none still to come (modify), and then the time the command was given. The command parses
+that time, which is its own input, as `/signup open close_time:` does (one parser, decided
+2026-09-15), and hands the check the result or the refusal; the check gives it in its place in
+the order. The kinds do not carry ".setting.": they are not among the settings core's lane
+overtakes a stop with, and a close time repairs nothing.
 
 **A close time already passed counts as none** (`close_time_ahead`, against the clock *now* gives,
 the queue's): `add` replaces it, its audit entry recording the passed time as the value replaced,

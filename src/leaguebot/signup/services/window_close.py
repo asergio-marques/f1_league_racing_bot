@@ -40,6 +40,7 @@ CLOSE_TIMER_KEY = "window"
 ARM_KIND = "signup.close_timer.arm"
 ARM_CLOSE_TIMER = "arm_close_timer"
 
+
 def close_time_ahead(close_at: str | None, now: datetime) -> str | None:
     """The stored close time *close_at* only while it is still to come, as of *now*, else None.
 
