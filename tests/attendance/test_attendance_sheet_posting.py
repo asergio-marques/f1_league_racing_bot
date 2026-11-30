@@ -452,6 +452,47 @@ async def test_a_sack_through_another_division_marks_the_driver_but_a_move_to_re
     assert await _line_of_111(sheet_db) == "<@111> — 4 attendance points" + _MARK[mark]
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_YET_KEPT)
+@pytest.mark.parametrize("kind,seat", [
+    ("AUTORESERVE", "D1 reserve"),
+    ("AUTOSACK", "none"),
+], ids=["moved-to-reserve", "sacked"])
+@pytest.mark.asyncio
+async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
+    sheet_db, monkeypatch, kind, seat
+):
+    """Driver 111 was moved to Reserve, or sacked, in Division 1 at round 2. Division 1's sheet
+    after round 3 is posted with the images module on: the text's mark and the picture's read the
+    same words, the image module's label for the kind (image spec, Attendance: the sheet
+    re-presents the values the textual sheet shows)."""
+    from types import SimpleNamespace
+
+    from leaguebot.core.services.drivers import driver_names
+    from leaguebot.image.models.attendance_drawing import SANCTION_ANNOTATIONS
+
+    async def _empty(*_args, **_kwargs):
+        return {}
+
+    monkeypatch.setattr(driver_names, "read_driver_nationalities", _empty)
+    await _standing(sheet_db, sanctions=[(kind, "D1")], seat=seat)
+    await _config(sheet_db, prior=None)
+    channel = _FakeChannel([])
+    guild = _FakeGuild(channel, {111: "Ayrton"})
+    drawing = _drawing_that_draws_nothing("none")
+
+    with in_a_job():
+        await post_attendance_sheet(
+            SimpleNamespace(db_path=sheet_db), guild, sheet_db, round_id=3, division_id=7,
+            drawing=drawing,
+        )
+
+    line = next(line for line in channel.sent_content.splitlines() if line.startswith("<@111>"))
+    [sheet], _asked = drawing.draw_attendance_sheet.await_args
+    [entry] = sheet.entries
+    assert entry.sanction == SANCTION_ANNOTATIONS[kind]
+    assert line.endswith(f" *({entry.sanction})*")
+
+
 @pytest.mark.asyncio
 async def test_with_a_graphic_the_message_carries_the_heading_alone(sheet_db, monkeypatch):
     """FR-043 / XIV.16: the graphic replaces the table, it does not decorate it.

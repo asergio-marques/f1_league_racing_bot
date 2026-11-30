@@ -94,6 +94,10 @@ def test_the_attachment_helper_swallows_every_failure():
     assert "return None" in source
 
 
+_NO_KIND_YET = "#711: the picture is handed the drivers sanctioned upon the posting, not each row's kind"
+
+
+@pytest.mark.xfail(strict=True, reason=_NO_KIND_YET)
 @pytest.mark.asyncio
 async def test_a_render_that_raises_yields_no_attachment_rather_than_an_error():
     guild = MagicMock()
@@ -109,20 +113,77 @@ async def test_a_render_that_raises_yields_no_attachment_rather_than_an_error():
         division_id=7,
         sorted_drivers=[],
         cfg_row=None,
-        sanctioned_profile_ids=None,
     )
     assert result is None
 
 
+@pytest.mark.xfail(strict=True, reason=_NO_KIND_YET)
 @pytest.mark.asyncio
 async def test_no_bot_and_no_guild_yield_no_attachment():
     assert (
         await attendance_sheet._sheet_attachment(
             None, None, "unused.db", round_id=1, division_id=7,
-            sorted_drivers=[], cfg_row=None, sanctioned_profile_ids=None,
+            sorted_drivers=[], cfg_row=None,
         )
         is None
     )
+
+
+@pytest.mark.xfail(strict=True, reason=_NO_KIND_YET)
+@pytest.mark.asyncio
+async def test_the_picture_draws_each_row_s_sanction(tmp_path, monkeypatch):
+    """Division 7's sheet after round 1, the images module on. Its rows are three drivers: 111
+    sacked, 222 moved to Reserve and 333 sanctioned by neither, as the sheet's rows say. The
+    picture draws "Sacked" on the first row, "Moved to Reserve" on the second and nothing on the
+    third, in the order the rows are handed."""
+    from types import SimpleNamespace
+
+    from leaguebot.core.services.drivers import driver_names
+    from leaguebot.framework.db.database import get_connection, run_migrations
+
+    async def _empty(*_args, **_kwargs):
+        return {}
+
+    monkeypatch.setattr(driver_names, "read_driver_nationalities", _empty)
+    db_path = str(tmp_path / "picture.db")
+    await run_migrations(db_path)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO seasons (id, start_date, status) VALUES (1, '2026-01-01', 'ACTIVE')"
+        )
+        await db.execute(
+            "INSERT INTO divisions (id, season_id, name, mention_role_id) "
+            "VALUES (7, 1, 'Division 1', 3001)"
+        )
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, format, track_name, "
+            "scheduled_at) VALUES (1, 7, 1, 'NORMAL', 'Silverstone Circuit', "
+            "'2026-06-07T18:00:00+00:00')"
+        )
+        await db.commit()
+    drawing = SimpleNamespace(
+        attendance_wanted=AsyncMock(return_value=True),
+        draw_attendance_sheet=AsyncMock(return_value=(None, ())),
+        drawing_fault=str,
+    )
+    rows = [
+        {"discord_user_id": "111", "driver_profile_id": 1, "total_points_after": 20,
+         "sanction": "AUTOSACK"},
+        {"discord_user_id": "222", "driver_profile_id": 2, "total_points_after": 10,
+         "sanction": "AUTORESERVE"},
+        {"discord_user_id": "333", "driver_profile_id": 3, "total_points_after": 0,
+         "sanction": None},
+    ]
+    faults: list[str] = []
+
+    await attendance_sheet._sheet_attachment(
+        MagicMock(), MagicMock(), db_path, round_id=1, division_id=7,
+        sorted_drivers=rows, cfg_row=None, faults=faults, drawing=drawing,
+    )
+
+    assert faults == []
+    [sheet], _asked = drawing.draw_attendance_sheet.await_args
+    assert [entry.sanction for entry in sheet.entries] == ["Sacked", "Moved to Reserve", ""]
 
 
 @pytest.mark.parametrize("name", ["owed_sanctions", "check_sanction", "apply_sanction_on"])
