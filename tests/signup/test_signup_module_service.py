@@ -715,8 +715,8 @@ async def test_an_account_has_signed_up_where_it_holds_any_signup(db_path, modul
 )
 async def test_the_builder_signs_signup_up_to_say_who_has_signed_up(tmp_path):
     """The bot as the builder makes it, `season_league`'s season in Placements under test mode.
-    Fake driver 9000000000000000001 holds a signup record that was rejected, and
-    9000000000000000002 none. Asked through the bot's own `signed_up_read` hook on a connection,
+    Account 9000000000000000001 holds a rejected signup record and 9000000000000000002 holds
+    none; no driver profile holds either. Asked through the bot's own `signed_up_read` hook on a connection,
     signup alone answers, naming 9000000000000000001 and not 9000000000000000002."""
     from tests.support.season_league import season_league
 
