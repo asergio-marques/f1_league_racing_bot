@@ -115,12 +115,14 @@ class ButtonsTaken:
 async def take_buttons_down(
     channel: discord.TextChannel, *, me: discord.ClientUser | None,
     matches: Callable[[str | None], bool],
+    leaving: Callable[[], discord.ui.View] | None = None,
 ) -> ButtonsTaken:
     """Take the buttons off every message *me* posted in the driver's signup *channel* that
     carries one whose `custom_id` satisfies *matches*, by reading the channel back and editing
-    each such message to carry no view at all, notifying no one.
+    each such message to carry *leaving*'s view, made afresh for each message, or no view at all
+    where *leaving* is None, notifying no one.
 
-    Every button of such a message goes with it, whole row and all. A message found gone is
+    Without *leaving*, every button of such a message goes with it, whole row and all. A message found gone is
     counted in `ButtonsTaken.gone`; a refusal by Discord to read the channel or to edit a
     message, in `ButtonsTaken.refused`, the rest of the messages still being tried after a
     refused edit. Only `discord.HTTPException` is caught, by name: any other fault raises and
@@ -132,7 +134,7 @@ async def take_buttons_down(
             if message.author != me or not _carries(message, matches):
                 continue
             try:
-                await edit_in_owned_channel(message, mentions=discord.AllowedMentions.none(), view=None)
+                await edit_in_owned_channel(message, mentions=discord.AllowedMentions.none(), view=None if leaving is None else leaving())
             except discord.NotFound:
                 gone += 1
             except discord.HTTPException:

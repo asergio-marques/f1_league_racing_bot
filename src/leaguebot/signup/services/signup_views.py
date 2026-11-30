@@ -54,6 +54,9 @@ WITHDRAW_ID = "withdraw_button"
 #: `no_notes_`, each question's Cancel Signup among them. The ids are what a restart re-registers
 #: the views by and are never changed.
 QUESTION_PREFIXES = ("plat_", "dtype_", "pteam_", "tmmate_", "no_notes_")
+#: The `custom_id` of the one answer button each question answered by typing carries, the
+#: teammate's No Preference and the notes' No Notes.
+TEAMMATE_NO_PREFERENCE_ID, NO_NOTES_ID = "tmmate_nopref", "no_notes_button"
 #: The `custom_id` of the review panel's three buttons.
 APPROVE_ID, REQUEST_CHANGES_ID, REJECT_ID = "admin_approve", "admin_request_changes", "admin_reject"
 REVIEW_IDS = frozenset({APPROVE_ID, REQUEST_CHANGES_ID, REJECT_ID})
@@ -835,7 +838,7 @@ class NoNotesButtonView(WizardStepView):
     @discord.ui.button(
         label="No Notes",
         style=discord.ButtonStyle.secondary,
-        custom_id="no_notes_button",
+        custom_id=NO_NOTES_ID,
     )
     async def no_notes_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
@@ -1027,7 +1030,7 @@ class PreferredTeamsButtonView(WizardStepView):
 class NoPreferenceTeammateView(WizardStepView):
     """Step 7 — No Preference shortcut plus Cancel Signup."""
 
-    @discord.ui.button(label="No Preference", style=discord.ButtonStyle.secondary, custom_id="tmmate_nopref")
+    @discord.ui.button(label="No Preference", style=discord.ButtonStyle.secondary, custom_id=TEAMMATE_NO_PREFERENCE_ID)
     async def no_preference(self, interaction: discord.Interaction, b: discord.ui.Button) -> None:
         _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
         if _user_id is None or not await self._may_answer(interaction, _user_id):

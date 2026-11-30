@@ -420,8 +420,6 @@ async def test_the_last_step_commits_the_signup(tmp_path):
     assert [row["season_id"] for row in records] == [SEASON_ID]
 
 
-@pytest.mark.xfail(strict=True, reason="#747: a question answered by typing keeps its answer "
-                                       "buttons")
 async def test_the_final_answers_are_saved_before_the_commit_reads_them(tmp_path):
     """The commit reads the draft back out of the database, so an unsaved last answer would be
     committed as though never given. The notes question stands in Kimi's signup channel with its
@@ -491,8 +489,6 @@ def _labels(message: Any) -> list[str]:
     pytest.param(False, ["Cancel Signup"], 0, id="his channel read back"),
     pytest.param(True, ["No Preference", "Cancel Signup"], 1, id="his channel not read"),
 ])
-@pytest.mark.xfail(strict=True, reason="#747: a question answered by typing keeps its answer "
-                                       "buttons, and a refused read-back is not noted")
 async def test_a_typed_teammate_leaves_its_question_only_cancel_signup_and_the_notes_question_its_own(
     tmp_path, read_refused, teammate_left, warned,
 ):

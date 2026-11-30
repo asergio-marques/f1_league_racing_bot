@@ -21,7 +21,9 @@ the question its button sat on, and `take_answer_buttons`, right after the save,
 question (addressed by its id, so the channel is not read) to carry Cancel Signup alone, so that a
 press of an answer button on a question the wizard has moved past is not offered. The edit is
 decoration: where Discord refuses it, or finds the question gone, the answer stands, the next
-question is posted and one line in the log channel says which.
+question is posted and one line in the log channel says which. A question answered by typing
+(the teammate, the notes) is not known by its message: once its answer is taken, the job reads
+the channel back for the message carrying that question's answer button and edits it the same.
 
 **The last answer hands over.** It saves the complete draft on the lane and asks, as a follow-on
 of its own save, `signup.submit` of the league: the signup is saved, the driver moved to Pending
@@ -86,7 +88,8 @@ from leaguebot.framework.utils.member_names import member_named
 from leaguebot.signup.services.driver_naming import mention_or_name, name_of_driver
 from leaguebot.signup.models.signup_module import SignupRecord, SignupWizardRecord, WizardState
 from leaguebot.signup.services.closing_steps import CHANNEL_GONE, END, INACTIVITY_TIMER
-from leaguebot.signup.services.signup_posting import post, replace_view
+from leaguebot.signup.services.signup_posting import post, replace_view, take_buttons_down
+from leaguebot.signup.services.signup_views import NO_NOTES_ID, TEAMMATE_NO_PREFERENCE_ID
 from leaguebot.signup.services.wizard_service import (
     _CORRECTION_LABELS,
     _CORRECTION_PARAMETER_STATES,
@@ -136,6 +139,12 @@ STEP_NAMES: dict[WizardState, str] = {
 }
 
 _SEQUENCE = list(STEP_NAMES)
+#: The questions answered by typing that also carry a button of their own, and the `custom_id` of
+#: that button (the teammate's No Preference, the notes' No Notes): a typed answer takes it off.
+_TYPED_WITH_BUTTONS = {
+    WizardState.COLLECTING_PREFERRED_TEAMMATE: TEAMMATE_NO_PREFERENCE_ID,
+    WizardState.COLLECTING_NOTES: NO_NOTES_ID,
+}
 #: The states a button answers alone, so that typing is taken away while they stand.
 _BUTTON_ONLY = WizardService._BUTTON_ONLY_STATES
 #: The platforms and driver types a typed or pressed answer may name.
@@ -649,6 +658,13 @@ where its message is known. *signup* is the module service, *queue_of* the chang
                 "user_id": user_id, "channel_id": channel_id, "message_id": answered,
                 "step": STEP_NAMES[wizard.wizard_state],
             }))
+        elif button is None and wizard.wizard_state in _TYPED_WITH_BUTTONS:
+            # The question's message is not known to a typed answer: its channel is read back.
+            planned.append(PlannedStep(TAKE_ANSWER_BUTTONS, {
+                "user_id": user_id, "channel_id": channel_id, "message_id": None,
+                "step": STEP_NAMES[wizard.wizard_state],
+                "answer_button": _TYPED_WITH_BUTTONS[wizard.wizard_state],
+            }))
         if kind != "done":
             planned.append(PlannedStep(ARM_INACTIVITY, {"user_id": user_id}))
             planned.append(PlannedStep(SHOW_NEXT, {
@@ -705,17 +721,32 @@ where its message is known. *signup* is the module service, *queue_of* the chang
         only_cancel = WithdrawButtonView(
             str(pl["user_id"]), queue_of(), signup=signup(), config=config, drivers=drivers(),
         )
-        taken = await replace_view(channel, int(pl["message_id"]), only_cancel)
-        if taken == "done":
-            return StepResult(result={"buttons": taken})
+        if pl["message_id"] is not None:
+            outcome = await replace_view(channel, int(pl["message_id"]), only_cancel)
+            refused, gone = outcome == "refused", outcome == "gone"
+        else:
+            answer_button = str(pl["answer_button"])
+            found = await take_buttons_down(
+                channel, me=ctx.bot.user, matches=lambda custom_id: custom_id == answer_button,
+                leaving=lambda: WithdrawButtonView(
+                    str(pl["user_id"]), queue_of(), signup=signup(), config=config,
+                    drivers=drivers(),
+                ),
+            )
+            refused, gone = bool(found.refused), bool(found.gone)
+        if not (refused or gone):
+            return StepResult(result={})
         who = await mention_or_name(ctx.db_path, pl["user_id"])
         question = f"{who}'s {str(pl['step']).lower()} question in <#{channel.id}>"
-        line = (
-            f"{ctx.named} | Signup | ⚠️ The answer buttons on {question} could not be removed; "
-            "a press of one is refused." if taken == "refused"
-            else f"{ctx.named} | Signup | {question} was already gone."
-        )
-        return StepResult(result={"buttons": taken}, lines=(line,))
+        lines = []
+        if refused:
+            lines.append(
+                f"{ctx.named} | Signup | ⚠️ The answer buttons on {question} could not be removed; "
+                "a press of one is refused."
+            )
+        if gone:
+            lines.append(f"{ctx.named} | Signup | {question} was already gone.")
+        return StepResult(result={"refused": refused, "gone": gone}, lines=tuple(lines))
 
     async def arm_inactivity(ctx: StepContext) -> StepResult:
         arm_once(INACTIVITY_TIMER, str(ctx.step_payload["user_id"]), now() + INACTIVITY)
