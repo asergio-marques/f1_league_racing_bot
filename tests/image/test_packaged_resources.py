@@ -403,18 +403,19 @@ def test_the_calendar_background_covers_the_canvas():
 
 
 def test_the_lineup_reserve_slots_are_evenly_spaced():
-    """Every reserve slot stands one pitch from the next, and the last ends at the margin.
+    """Every reserve slot stands one pitch from the next, across the full width.
 
     Widening the canvas from 1200 to 1300 px moved only part of the first band, leaving
     two slots, a gap, then the rest. A slot's frame, picture, flag and name move as one,
-    and the second band stands directly under the first.
+    and the second band stands directly under the first. The first slot starts at the left
+    margin, and the last slot's 140 px of name room ends exactly at the right margin.
     """
     path = RESOURCES / "templates" / "lineup_template.svg"
     root = etree.parse(str(path)).getroot()
     group = root.find(f".//{{{SVG_NS}}}g[@id='reserve_group']")
-    rname = re.search(r"\.rname\s+\{[^}]*inline-size:\s*(\d+)px", path.read_text(encoding="utf-8"))
-    name_room = float(rname.group(1))
-    right_margin = float(root.get("width")) - 48
+    left_margin = 48.0
+    name_room = 140.0
+    right_margin = float(root.get("width")) - left_margin
 
     def x_of(element_id):
         return float(group.find(f".//*[@id='{element_id}']").get("x"))
@@ -440,7 +441,8 @@ def test_the_lineup_reserve_slots_are_evenly_spaced():
     gaps = [b - a for a, b in zip(first, first[1:])]
     assert len(set(gaps)) == 1, gaps
     assert second == first[: len(second)]
-    assert first[-1] + 44 + name_room <= right_margin, first[-1]
+    assert first[0] == left_margin, first[0]
+    assert first[-1] + 44 + name_room == right_margin, first[-1]
 
 
 # --------------------------------------------------------------------------
