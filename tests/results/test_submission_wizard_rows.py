@@ -35,9 +35,6 @@ from leaguebot.results.services.submission.paste_reading import (
     _validate_race_row_wizard,
 )
 
-#: The reason every #769 expected failure in this file gives.
-_NOT_YET = "#769: a DNS, DNF or DSQ row's Fastest Lap cell is not read"
-
 DRIVER = "<@4242>"
 TEAM = "<@&5353>"
 
@@ -246,7 +243,6 @@ def _retired(outcome: str, fastest_lap: str):
     + [
         pytest.param(
             *_retired(outcome, lap), lap, id=f"{outcome.lower()}-{name}",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET),
         )
         for outcome in ("DNF", "DNS", "DSQ")
         for lap, name in (("1:23.4", "tenth"), ("abc", "abc"), ("—", "dash"))

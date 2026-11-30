@@ -253,10 +253,10 @@ def _validate_race_row_wizard(line: str, is_first: bool) -> ParsedRaceRow | str:
                 f"or DNS/DNF/DSQ, got `{total_time}`"
             )
 
-    fl_upper = fastest_lap.upper()
-    if total_upper not in _OUTCOME_LITERALS:
-        if fl_upper != "N/A" and parse_time(fastest_lap) is None:
-            return f"Fastest Lap must be a time (e.g. 1:23.456) or N/A, got `{fastest_lap}`"
+    # Every row's Fastest Lap is a time or N/A, a DNS, DNF or DSQ row's included, so scoring and
+    # the paste read a lap alike (#769).
+    if fastest_lap.upper() != "N/A" and parse_time(fastest_lap) is None:
+        return f"Fastest Lap must be a time (e.g. 1:23.456) or N/A, got `{fastest_lap}`"
 
     ip_upper = ingame_penalties.upper()
     if ip_upper != "N/A" and parse_time(ingame_penalties) is None:
