@@ -934,12 +934,15 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       📋 **Reserve Distribution Results**
         <@9000000000000000044> (Rory Reid) → **Bravo Motorsport**
         <@9000000000000000045> (Stefan Sommer) → **Charlie GP**
+      ⚠️ Still short: **Bravo Motorsport**.
       ```
       The reserves fill the empty seats: `Bravo Motorsport`, with no driver at all, takes the
       first; `Charlie GP`, a seat empty beside Aaron Abbott, the second. `Echo Racing`, whose
       Diego Duarte is tentative, is next in line, but a tentative driver ranks below an empty seat
       and there is no third reserve; every other team accepted in full. So no other team takes
-      one.
+      one. The last line names `Bravo Motorsport`, which has two empty seats and one reserve;
+      `Charlie GP`, its one empty seat filled, is not named, nor is `Echo Racing`, a tentative
+      driver being no gap.
 
 ### Division 1's clean-ups
 
@@ -1697,10 +1700,13 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
       📋 **Reserve Distribution Results**
         <@9000000000000000044> (Rory Reid) → **Bravo Motorsport**
         <@9000000000000000045> (Stefan Sommer) → **India Motorsport**
+      ⚠️ Still short: **Bravo Motorsport**, **Charlie GP**, **Hotel Racing**.
       ```
       `Bravo Motorsport`, with no driver at all, takes the first to accept; `India Motorsport`,
       whose Marco Moretti declined (tier 2), the second, ahead of `Hotel Racing` (Kai Kimura
-      silent, tier 3) and `Charlie GP` (a seat empty, tier 4), which take none.
+      silent, tier 3) and `Charlie GP` (a seat empty, tier 4), which take none. The last line names
+      the three still short, alphabetically: `Bravo Motorsport` (two empty seats, one reserve),
+      `Charlie GP` and `Hotel Racing`; `India Motorsport`, its one gap filled, is not named.
 
 ### Division 1's clean-ups
 
@@ -2010,9 +2016,9 @@ the round's reports are approved. Both reserves decline, so none is placed.
      - **Reply:** `🏁 The **RSVP deadline** for **Division 1** — **Round 3** (**Mystery**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
      - **Log:** as step 19, with `round: 3`.
      - **Posts** (`#d1-rsvp`): the call's buttons gone, and, no reserve having accepted:
-       `✅ **Reserve Distribution** — No reserves were placed; all seats are filled.`
-       `Hotel Racing`, whose Pim Prasert never answered, would have drawn a reserve had one
-       accepted.
+       `⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. Still short: **Hotel Racing**.`
+       `Hotel Racing` is named because Pim Prasert never answered and no reserve accepted; every
+       other team has all its drivers accepted.
 
      No Phase 2 or Phase 3 came between these steps: the mystery round's timers for them stand in
      the scheduler, but weather hands back no step for them and the advance passes them by.
@@ -2279,9 +2285,10 @@ its order, and its fastest lap goes to a driver outside the first fifteen, so no
      📋 **Reserve Distribution Results**
        <@9000000000000000044> (Rory Reid) → **Bravo Motorsport**
        <@9000000000000000045> (Stefan Sommer) → **Hotel Racing**
+     ⚠️ Still short: **Bravo Motorsport**, **Charlie GP**.
      ```
      `Hotel Racing`, whose Kai Kimura never answered (tier 3), comes before `Charlie GP` (a seat
-     empty, tier 4).
+     empty, tier 4), which is left short, as is `Bravo Motorsport` (two empty seats, one reserve).
 
 ### Division 1's clean-up
 

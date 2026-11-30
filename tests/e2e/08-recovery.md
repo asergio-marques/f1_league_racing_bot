@@ -320,8 +320,11 @@ change on from the first job not done. The weather and check-in posts themselves
 
     The last notice names every Division 1 racing driver but Adam Archer, who answered at step
     12. Phase 3 replaces Phase 2 in `#d1-weather`. The deadline takes the call's buttons down and
-    posts, in `#d1-rsvp`, `✅ **Reserve Distribution** — No reserves were placed; all seats are filled.`
-    (`rsvp_service.NO_RESERVE_NOTICE`): no reserve accepted, so nobody is placed.
+    posts, in `#d1-rsvp`,
+    `⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. Still short: **Alpha Racing**, **Bravo Motorsport**, **Charlie GP**, **Delta Racing**, **Echo Racing**, **Foxtrot Motorsport**, **Golf GP**, **Hotel Racing**, **India Motorsport**, **Juliett GP**, **Kilo Racing**.`
+    (`rsvp_service.no_reserve_notice`): no reserve accepted, so nobody is placed, and every team is
+    named, each having a driver who never answered (Adam Archer's team included, for its other
+    driver).
 
 15. **Do:** `/test-mode advance`
 

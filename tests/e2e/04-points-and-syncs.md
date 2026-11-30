@@ -658,8 +658,9 @@ announcement, and a reserve may still race for any team.
 
     The last notice (advance 4) names every one of Division 1's 22 racing drivers, nobody having
     answered; the deadline (advance 6) takes the call's buttons down and posts in `#d1-rsvp`
-    `✅ **Reserve Distribution** — No reserves were placed; all seats are filled.`: no reserve
-    accepted, so nobody is placed.
+    `⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. Still short: **Alpha Racing**, **Bravo Motorsport**, **Charlie GP**, **Delta Racing**, **Echo Racing**, **Foxtrot Motorsport**, **Golf GP**, **Hotel Racing**, **India Motorsport**, **Juliett GP**, **Kilo Racing**.`: no
+    reserve accepted, so nobody is placed, and every team of the division is named, each having
+    drivers who never answered.
 
 47. **Do:** `/test-mode advance`
 
