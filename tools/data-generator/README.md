@@ -71,8 +71,10 @@ lining up with the roster actually loaded into the bot.
 > **The IDs match the bot only on a clean slate.** The generator counts up from
 > `9000000000000000001`, which is what the bot hands out to the *first* test driver in a
 > season. If the division already holds test drivers, the bot continues from its own highest
-> ID and the CSVs will disagree. Clear the roster first — `/test-mode roster clear` — or treat
-> the CSVs as names-and-teams only.
+> ID and the CSVs will disagree. An ID that holds a signup is never given out, and an import
+> naming one is refused whole, so a server whose earlier fake drivers signed up keeps their IDs
+> taken until test mode ends, and a fake driver who has signed up cannot be cleared. Run the
+> generator from a server none has signed up on, or treat the CSVs as names-and-teams only.
 
 Generated output is gitignored. Only the scripts are tracked, so a roster is a local working
 file and never lands in a commit.
