@@ -45,6 +45,12 @@ _KEPT = (
     "⛔ **Mock Alpha** has raced or holds a confirmed seat. Run `/driver sack` first; a fake "
     "driver who has raced stays until test mode ends."
 )
+_SIGNED_UP = (
+    "⛔ **Mock Alpha** has signed up, and a fake driver who has signed up stays until test mode "
+    "ends."
+)
+#: Why a case of a fake driver holding a signup does not yet give the reply it will.
+_NOT_KEPT_FOR_A_SIGNUP = "#737: a fake driver who has signed up is not yet told so first"
 
 @pytest.fixture
 async def league(tmp_path):
@@ -241,6 +247,45 @@ async def _seat_confirmed(league) -> None:
     )
 
 
+async def _signup_kept(league, *, approved: bool) -> None:
+    """Signup keeps a signup record under Mock Alpha's ID, approved or not."""
+    await league.write(
+        "INSERT INTO signup_records (season_id, discord_user_id, created_at, approved) "
+        "VALUES (?, ?, '2026-01-01T00:00:00', ?)",
+        SEASON_ID, MOCK_ID, int(approved),
+    )
+
+
+async def _signed_up_and_unseated(league) -> None:
+    """Mock Alpha, unseated and at Not Signed Up, once signed up and was rejected: signup keeps
+    the rejected record."""
+    await _unseated(league)
+    await league.write(
+        "UPDATE driver_profiles SET current_state = 'NOT_SIGNED_UP' WHERE discord_user_id = ?",
+        MOCK_ID,
+    )
+    await _signup_kept(league, approved=False)
+
+
+async def _signed_up_awaiting_review(league) -> None:
+    """Mock Alpha, unseated, has signed up and awaits a league manager's review: their signup is
+    kept, not yet approved."""
+    await _signing_up("PENDING_ADMIN_APPROVAL")(league)
+    await _signup_kept(league, approved=False)
+
+
+async def _signed_up_and_seated(league) -> None:
+    """Mock Alpha's signup was approved and their McLaren seat in Am confirmed."""
+    await _seat_confirmed(league)
+    await _signup_kept(league, approved=True)
+
+
+async def _signed_up_meanwhile(league) -> None:
+    """Signup comes to keep a signup record under Mock Alpha's ID, not approved, Mock Alpha staying
+    in their unconfirmed McLaren seat."""
+    await _signup_kept(league, approved=False)
+
+
 @pytest.mark.parametrize(
     "meanwhile, user_id, refusal",
     [
@@ -265,6 +310,18 @@ async def _seat_confirmed(league) -> None:
         pytest.param(
             _seat_confirmed, MOCK_ID, _KEPT, id="a confirmed seat"
         ),
+        pytest.param(
+            _signed_up_and_unseated, MOCK_ID, _SIGNED_UP, id="signed up and unseated",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_FOR_A_SIGNUP),
+        ),
+        pytest.param(
+            _signed_up_awaiting_review, MOCK_ID, _SIGNED_UP, id="signed up awaiting review",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_FOR_A_SIGNUP),
+        ),
+        pytest.param(
+            _signed_up_and_seated, MOCK_ID, _SIGNED_UP, id="signed up and seated",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_FOR_A_SIGNUP),
+        ),
     ],
 )
 async def test_it_is_refused_at_the_ask(league, meanwhile, user_id, refusal):
@@ -278,8 +335,11 @@ async def test_it_is_refused_at_the_ask(league, meanwhile, user_id, refusal):
     signup in progress, "**Mock Alpha** has a signup in progress. Finish it — approve or reject
     it — or cancel it first."; and for a driver who has raced or holds a confirmed seat,
     "**Mock Alpha** has raced or holds a confirmed seat. Run `/driver sack` first; a fake driver
-    who has raced stays until test mode ends." Nothing is queued, every driver stands as they
-    were, any seat kept, the bot's delete hook is not called, nothing is audited, and the log
+    who has raced stays until test mode ends." A fake driver who holds a signup record, approved
+    or rejected (unseated at Not Signed Up, unseated awaiting review, or seated and confirmed), is
+    told that first, ahead of any other reason they are kept: "**Mock Alpha** has signed up, and
+    a fake driver who has signed up stays until test mode ends." Nothing is queued, every driver
+    stands as they were, any seat kept, the bot's delete hook is not called, nothing is audited, and the log
     channel takes the refusal line."""
     if meanwhile is not None:
         await meanwhile(league)
@@ -381,13 +441,17 @@ async def _removed_meanwhile(league) -> None:
         pytest.param(
             _seat_confirmed, _KEPT, id="the seat confirmed"
         ),
+        pytest.param(
+            _signed_up_meanwhile, _SIGNED_UP, id="signed up meanwhile",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_FOR_A_SIGNUP),
+        ),
     ],
 )
 async def test_it_is_judged_again_as_it_starts(league, meanwhile, refusal):
     """The season is in Placements under test mode, Mock Alpha a fake driver at McLaren in Am.
     Admin (77) runs `/test-mode roster remove` with Mock Alpha's ID and is acknowledged; before
-    the queue runs it, test mode is switched off, Mock Alpha is deleted another way, or Mock
-    Alpha's seat is confirmed. The change judges again as it starts and is refused:
+    the queue runs it, test mode is switched off, Mock Alpha is deleted another way, Mock
+    Alpha's seat is confirmed, or signup comes to keep a signup record of theirs. The change judges again as it starts and is refused:
     the bot's delete hook is not called, nothing is audited, Admin's reply becomes the refusal the command gives at the ask, word for
     word, the log channel takes that refusal as its only line, and the queue is not stopped."""
     handed = _watch_deletions(league)
