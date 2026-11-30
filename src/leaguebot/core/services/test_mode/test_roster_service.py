@@ -9,7 +9,6 @@ belong to and commit nothing:
                                    `roster clear` take
   - remove_test_driver_on:         remove one fake driver by their synthetic user ID (kept for tests)
   - clear_test_drivers_in_division_on: remove all fake drivers from a division (kept for tests)
-  - clear_all_test_drivers_on:     remove all fake drivers from every division (toggle-off)
   - list_test_drivers:             every fake driver, or those seated in a division, with its state,
                                    its signup's nationality and each seat it holds (for cheat
                                    sheet), a read on a connection of its own
@@ -477,30 +476,6 @@ async def remove_test_driver_on(
         return found
     await delete_test_drivers_on(db, [found.profile_id], profiles_deleted=profiles_deleted)
     return {"display_name": found.display_name, "team_name": found.team_name}
-
-
-async def clear_all_test_drivers_on(
-    db: aiosqlite.Connection, *, profiles_deleted: AwaitedHook
-) -> int:
-    """Remove every driver created by test mode on the server, keeping their history, on *db*.
-
-    Every one of them, seated or not and in whatever season — switching test mode off deletes
-    every fake driver on the server. Their history entries are kept, naming them by identifier,
-    so a driver created again under the same identifier holds that history.
-
-    Committing nothing: a season's end deletes them inside the save that records its end.
-    Returns the count removed.
-    """
-    from leaguebot.core.services.seasons.season_lifecycle_service import delete_driver_profiles
-
-    cursor = await db.execute(
-        "SELECT id FROM driver_profiles WHERE is_test_driver = 1",
-    )
-    profile_ids = [r["id"] for r in await cursor.fetchall()]
-    await delete_driver_profiles(
-        db, profile_ids, keep_history=True, profiles_deleted=profiles_deleted
-    )
-    return len(profile_ids)
 
 
 async def locate_division_on(
