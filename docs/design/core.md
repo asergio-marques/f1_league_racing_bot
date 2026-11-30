@@ -858,7 +858,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 | A season starts on the UTC date of the queue's clock | `season_setup_change`'s docstring | `test_the_start_date_is_the_utc_date` |
 | Every store of league state in memory is cleared by pack and factory reset, or named as holding none | `core/services/upkeep/in_memory_state.py` | `tests/core/test_in_memory_state.py` |
 | `/bot init` judges its two channels again as it claims the server, though the ask judged them | `bot_init_change`'s docstring | `test_bot_init_is_refused_as_it_claims_where_a_channel_can_no_longer_be_used` |
-| A kept fake driver is hidden from a real league by construction, with no filter of its own: after a season the driver pass leaves it Not Signed Up with no live seat, so every season-scoped and state-scoped reader passes it by, no Discord-account-keyed reader can reach it (its id is no member's), and the readers that list it are test-mode commands, refused while test mode is off | `run_driver_pass_on`'s docstring, `switch_test_mode_off_on`'s docstring | `test_every_fake_driver_is_kept_with_its_seat_and_history`, `test_a_refused_line_places_nobody`, `test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again` |
+| A kept fake driver is hidden from a real league by construction, with no filter of its own: after a season the driver pass leaves it Not Signed Up with no live seat, so every season-scoped and state-scoped reader passes it by, no Discord-account-keyed reader can reach it (its id is no member's), and the readers that list it are test-mode commands, refused while test mode is off | `switch_test_mode_off_on`'s docstring | `test_every_fake_driver_is_kept_with_its_seat_and_history`, `test_a_refused_line_places_nobody`, `test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again` |
 | The add's id is not plain highest-held plus one: it steps past an id that holds a signup, and takes the hook as a required parameter | `_next_synthetic_id_on`'s docstring | `test_each_driver_takes_the_next_synthetic_id_and_no_seat` |
 | The test-mode `/driver` group is kept off the global tree, by clearing the cog's list in place as it loads, so that the two groups never clash there | `DriverTestCog.cog_load` | `test_both_groups_load_and_the_global_tree_carries_the_member_group` |
 
@@ -1029,15 +1029,18 @@ exception, below). Removal asks whether the driver has signed up through core's 
 accounts hold any signup record (`signed_up_read`), which signup answers, whether it has raced
 through core's reader of the divisions a driver raced in (`divisions_raced_read`) and the
 former-driver flag, and whether it holds a committed seat, never the signup or results tables, so
-core reads no table another module owns.
+core reads no table another module owns. The listing, the removal and the clear judge seats and
+placements in the live season only: a kept fake driver holds no seat once its test season has
+ended, and a finished season's seat is that season's record alone, as a real driver's is.
 The order of the refusals, and the clear's sentence for the drivers who have signed up, are the
 core specification's ("Fake drivers and rosters").
 
 **The id rule is carried by the allocator and the import check.** A deleted fake driver's signups
-stay under its id (a signup is kept by account, and the roster's remove and clear delete a fake
-driver without touching them; an abort deletes the season's own signups with the season, and a
-database older than the rule may still hold orphaned ones), so a new fake driver given the same id
-would show the old one's signup. The allocator therefore steps from the highest id held to the next that no
+stay under its id (a signup is kept by account). The roster's remove and clear refuse a fake driver
+who holds a signup, and no way out of test mode deletes one, so signups are left under a deleted
+id only in a database older than the rule, where a fake driver was deleted before fake drivers were
+kept (an abort deletes the season's own signups with the season). A new fake driver given the same
+id would show the old one's signup. The allocator therefore steps from the highest id held to the next that no
 signup holds, asking `signed_up_read`, and the import refuses a row whose id holds one where no
 driver holds that id (core specification, "Fake drivers and rosters"). The hook is a required
 parameter of the writer, the judgement and the import check, not a default, since a caller that left
@@ -1066,7 +1069,15 @@ real Discord id; the signup, or with the signup module off `/driver assign` or `
 alone, then moves it through the state machine, and its docstring says why the insert bypasses
 `write_transition`. Only the roster's remove and clear delete one, through `delete_driver_profiles`,
 keeping its history; no way out of test mode does, so a fake driver outlives the test season that
-made it, at Not Signed Up with no live seat. A fake driver always has its row, so the test-mode guard of `PlacementService` reads a missing profile as a
+made it, at Not Signed Up with no live seat. A kept fake driver is hidden from a real league by
+construction: the readers of a season and of a state pass it by, it holds no seat and sits at Not
+Signed Up; a reader keyed by a Discord account cannot reach it, no member holding its id; and the
+readers that list it, the roster's and `/signup start`, are test-mode commands, refused while test
+mode is off. `switch_test_mode_off_on`'s docstring holds the whole reasoning, the toggle's case
+included. *Rejected:* a separate `is_test_driver` filter on every reader of drivers, for a filter is
+a second place to forget, and a reader that lacked it would show a fake driver in a real league's
+list, where construction leaves nothing to forget. A fake driver always has its row, so the
+test-mode guard of `PlacementService` reads a missing profile as a
 real member and refuses it (core specification, "Test mode").
 
 **Advancing reads one moment and asks the modules.** `advance_next_step` reads the next step and
