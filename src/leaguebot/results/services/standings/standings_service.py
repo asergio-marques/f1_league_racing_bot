@@ -16,7 +16,7 @@ from leaguebot.core.services.seasons import season_service
 from leaguebot.results.models.points_config import PointsConfigEntry, PointsConfigFastestLap, SessionType
 from leaguebot.results.models.session_result import DriverSessionResult, OutcomeModifier
 from leaguebot.results.models.standings_snapshot import DriverStandingsSnapshot, TeamStandingsSnapshot
-from leaguebot.results.utils.fastest_lap import fastest_lap_holder_id
+from leaguebot.results.utils.fastest_lap import fastest_lap_holder_id, has_recorded_lap
 
 log = logging.getLogger(__name__)
 
@@ -40,7 +40,8 @@ def compute_points_for_session(
     - DNS / DSQ → 0 position points, 0 FL bonus.
     - DNF → 0 position points; eligible for FL bonus if within position limit.
     - CLASSIFIED → position points from config; eligible for FL bonus.
-    FL eligibility also requires that the driver's ``fastest_lap`` field is non-null.
+    FL eligibility also requires that the driver has a recorded lap (one the paste's time
+    format reads), so an override naming a driver with none scores nobody.
 
     ``fl_override`` — when provided, designates the fastest-lap holder directly,
     bypassing automatic time-based detection.
@@ -68,7 +69,7 @@ def compute_points_for_session(
                 fl_config.fl_position_limit is None
                 or row.finishing_position <= fl_config.fl_position_limit
             )
-            if is_eligible_outcome and within_limit:
+            if is_eligible_outcome and within_limit and has_recorded_lap(row.fastest_lap):
                 row.fastest_lap_bonus = fl_config.fl_points
 
     return driver_rows

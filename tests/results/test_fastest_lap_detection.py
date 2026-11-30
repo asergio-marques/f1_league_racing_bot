@@ -38,9 +38,6 @@ from leaguebot.results.models.points_config import (
 from leaguebot.results.models.session_result import DriverSessionResult, OutcomeModifier
 from leaguebot.results.services.standings.standings_service import compute_points_for_session
 
-#: The reason every #769 expected failure in this file gives.
-_NOT_YET = "#769: a lap is still read by results' own parser, and an override's lap is not checked"
-
 DRIVER_A = 4001
 DRIVER_B = 4002
 DRIVER_C = 4003
@@ -356,12 +353,9 @@ def test_an_override_designates_the_holder_directly(first, second, quick, slow, 
 @pytest.mark.parametrize(
     ("lap", "outcome"),
     [
-        pytest.param(None, OutcomeModifier.CLASSIFIED, id="no-lap",
-                     marks=pytest.mark.xfail(strict=True, reason=_NOT_YET)),
-        pytest.param("N/A", OutcomeModifier.CLASSIFIED, id="n/a",
-                     marks=pytest.mark.xfail(strict=True, reason=_NOT_YET)),
-        pytest.param("DNF", OutcomeModifier.DNF, id="retired",
-                     marks=pytest.mark.xfail(strict=True, reason=_NOT_YET)),
+        pytest.param(None, OutcomeModifier.CLASSIFIED, id="no-lap"),
+        pytest.param("N/A", OutcomeModifier.CLASSIFIED, id="n/a"),
+        pytest.param("DNF", OutcomeModifier.DNF, id="retired"),
     ],
 )
 def test_an_override_naming_a_driver_with_no_lap_scores_nobody(lap, outcome):
