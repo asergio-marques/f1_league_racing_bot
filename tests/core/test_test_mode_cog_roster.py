@@ -576,19 +576,24 @@ class TestRosterListShowsIt:
 
         assert "—" in line
 
-    async def test_a_driver_added_after_test_mode_ended_prints_a_dash(self, cog):
-        """Mock Alpha's approved signup to the season gave British. Every fake driver is then
-        deleted, as switching test mode off deletes them, and signup keeps Mock Alpha's signup.
-        Mock Bravo is created next and has never signed up: Mock Bravo takes another ID than Mock
-        Alpha held, and its line marks the nationality with a dash, not British."""
+    async def test_a_driver_added_after_a_signed_up_fake_driver_was_deleted_prints_a_dash(
+        self, cog
+    ):
+        """Mock Alpha's approved signup to the season gave British. Mock Alpha is then deleted,
+        as a database from before fake drivers were kept may have had them deleted, and signup
+        keeps Mock Alpha's signup. Mock Bravo is created next and has never signed up: Mock Bravo
+        takes another ID than Mock Alpha held, and its line marks the nationality with a dash,
+        not British."""
         from leaguebot.core.services.test_mode.test_roster_service import (
-            clear_all_test_drivers_on,
+            delete_test_drivers_on,
         )
 
         alpha = await _add(cog, name="Mock Alpha")
         await _signed_up(cog, alpha, "British")
         async with get_connection(cog.bot.db_path) as db:
-            await clear_all_test_drivers_on(db, **delete_hooks(*DRIVER_HOOKS))
+            await delete_test_drivers_on(
+                db, [alpha["profile_id"]], **delete_hooks(*DRIVER_HOOKS)
+            )
             await db.commit()
         bravo = await _add(cog, name="Mock Bravo")
 

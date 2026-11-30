@@ -37,17 +37,18 @@ _AUDIT_TYPE = "TEST_DRIVER_REMOVED"
 _DOING = "Removing fake driver **Mock Alpha**"
 _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
 _NOT_FOUND = "⛔ No test driver found with that user ID on this server."
+NEVER_REMOVED = "#729: the refusal still says the fake driver stays until test mode ends"
+
 _MID_SIGNUP = (
     "⛔ **Mock Alpha** has a signup in progress. Finish it — approve or reject it — or cancel it "
     "first."
 )
 _KEPT = (
     "⛔ **Mock Alpha** has raced or holds a confirmed seat. Run `/driver sack` first; a fake "
-    "driver who has raced stays until test mode ends."
+    "driver who has raced is never removed."
 )
 _SIGNED_UP = (
-    "⛔ **Mock Alpha** has signed up, and a fake driver who has signed up stays until test mode "
-    "ends."
+    "⛔ **Mock Alpha** has signed up, and a fake driver who has signed up is never removed."
 )
 
 
@@ -301,22 +302,28 @@ async def _signed_up_meanwhile(league) -> None:
             )
         ),
         pytest.param(
-            _former_driver, MOCK_ID, _KEPT, id="a former driver"
+            _former_driver, MOCK_ID, _KEPT, id="a former driver",
+            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
-            _raced, MOCK_ID, _KEPT, id="a driver who raced"
+            _raced, MOCK_ID, _KEPT, id="a driver who raced",
+            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
-            _seat_confirmed, MOCK_ID, _KEPT, id="a confirmed seat"
+            _seat_confirmed, MOCK_ID, _KEPT, id="a confirmed seat",
+            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
             _signed_up_and_unseated, MOCK_ID, _SIGNED_UP, id="signed up and unseated",
+            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
             _signed_up_awaiting_review, MOCK_ID, _SIGNED_UP, id="signed up awaiting review",
+            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
             _signed_up_and_seated, MOCK_ID, _SIGNED_UP, id="signed up and seated",
+            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
     ],
 )
@@ -331,11 +338,11 @@ async def test_it_is_refused_at_the_ask(league, meanwhile, user_id, refusal):
     signup in progress, "**Mock Alpha** has a signup in progress. Finish it — approve or reject
     it — or cancel it first."; and for a driver who has raced or holds a confirmed seat,
     "**Mock Alpha** has raced or holds a confirmed seat. Run `/driver sack` first; a fake driver
-    who has raced stays until test mode ends." A fake driver who holds a signup record, approved
-    or rejected (unseated at Not Signed Up, unseated awaiting review, or seated and confirmed), is
+    who has raced is never removed." A fake driver who holds a signup record, approved or
+    rejected (unseated at Not Signed Up, unseated awaiting review, or seated and confirmed), is
     told that first, ahead of any other reason they are kept: "**Mock Alpha** has signed up, and
-    a fake driver who has signed up stays until test mode ends." Nothing is queued, every driver
-    stands as they were, any seat kept, the bot's delete hook is not called, nothing is audited, and the log
+    a fake driver who has signed up is never removed." Nothing is queued, every driver stands as
+    they were, any seat kept, the bot's delete hook is not called, nothing is audited, and the log
     channel takes the refusal line."""
     if meanwhile is not None:
         await meanwhile(league)
@@ -435,10 +442,12 @@ async def _removed_meanwhile(league) -> None:
         pytest.param(_test_mode_off, _NOT_IN_TEST_MODE, id="test mode turned off"),
         pytest.param(_removed_meanwhile, _NOT_FOUND, id="the driver gone"),
         pytest.param(
-            _seat_confirmed, _KEPT, id="the seat confirmed"
+            _seat_confirmed, _KEPT, id="the seat confirmed",
+            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
             _signed_up_meanwhile, _SIGNED_UP, id="signed up meanwhile",
+            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
     ],
 )

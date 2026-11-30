@@ -10,8 +10,8 @@ here as the builder makes them, results signed up by its wiring's own
 `sign_up_to_divisions_raced_read` and `sign_up_to_season_standing_read`, so that results' parts are
 the bot's and not a copy.
 
-A fake driver is never created under an ID that holds a signup, and one who has signed up is kept
-until test mode ends: core asks signup which accounts have signed up (`signed_up_read`), and a test
+A fake driver is never created under an ID that holds a signup, and one who has signed up is never
+removed: core asks signup which accounts have signed up (`signed_up_read`), and a test
 hands the hook made here, signup signed up by its wiring's own `sign_up_to_signed_up_read`.
 """
 from __future__ import annotations

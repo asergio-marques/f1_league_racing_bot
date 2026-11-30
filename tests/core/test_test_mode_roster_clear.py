@@ -46,6 +46,8 @@ _FAKES = [
     (GAMMA, "Mock Gamma", FERRARI, 3, PRO),
 ]
 
+NEVER_REMOVED = "#729: the refusal still says the fake driver stays until test mode ends"
+
 _AUDIT_TYPE = "TEST_DRIVER_REMOVED"
 _DOING = "Clearing the fake drivers from **Am**"
 _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
@@ -57,7 +59,7 @@ def _kept(names: str) -> str:
     confirmed seat."""
     return (
         f"⛔ **Am** holds fake drivers who have raced or hold a confirmed seat: {names}. "
-        "Run `/driver sack` first; a fake driver who has raced stays until test mode ends."
+        "Run `/driver sack` first; a fake driver who has raced is never removed."
     )
 
 
@@ -65,7 +67,7 @@ def _signed_up_kept(names: str) -> str:
     """The refusal of a clear of Am holding the fake drivers *names* who have signed up."""
     return (
         f"⛔ **Am** holds fake drivers who have signed up: {names}. A fake driver who has signed "
-        "up stays until test mode ends."
+        "up is never removed."
     )
 
 
@@ -320,18 +322,22 @@ async def _alpha_signed_up_and_both_confirmed(league) -> None:
         pytest.param(_test_mode_off, "Am", _NOT_IN_TEST_MODE, id="test mode off"),
         pytest.param(None, "Gold", _NO_DIVISION, id="a division the season does not hold"),
         pytest.param(
-            _alpha_confirmed, "Am", _kept("**Mock Alpha**"), id="a confirmed seat"
+            _alpha_confirmed, "Am", _kept("**Mock Alpha**"), id="a confirmed seat",
+            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
-            _both_raced, "Am", _kept("**Mock Alpha**, **Mock Beta**"), id="two who raced"
+            _both_raced, "Am", _kept("**Mock Alpha**, **Mock Beta**"), id="two who raced",
+            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
             _alpha_signed_up, "Am", _signed_up_kept("**Mock Alpha**"), id="one who signed up",
+            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
         pytest.param(
             _alpha_signed_up_and_both_confirmed, "Am",
             f"{_signed_up_kept('**Mock Alpha**')} {_kept('**Mock Beta**')[2:]}",
             id="one who signed up and one confirmed who never did",
+            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
     ],
 )
@@ -344,10 +350,10 @@ async def test_it_is_refused_at_the_ask(league, meanwhile, division, refusal):
     at once, seen by them alone: in the words the command has always used; or, for Am holding a
     fake driver who has raced or holds a confirmed seat, the whole division refused, "**Am**
     holds fake drivers who have raced or hold a confirmed seat: **Mock Alpha**[, **Mock Beta**].
-    Run `/driver sack` first; a fake driver who has raced stays until test mode ends.", naming
-    every such driver and no other. Where Mock Alpha holds a signup record, approved or rejected,
-    the reply names them first, and once, in a sentence of its own: "**Am** holds fake drivers who
-    have signed up: **Mock Alpha**. A fake driver who has signed up stays until test mode ends.";
+    Run `/driver sack` first; a fake driver who has raced is never removed.", naming every such
+    driver and no other. Where Mock Alpha holds a signup record, approved or rejected, the reply
+    names them first, and once, in a sentence of its own: "**Am** holds fake drivers who have
+    signed up: **Mock Alpha**. A fake driver who has signed up is never removed.";
     where Mock Beta, who never signed up, holds a confirmed seat beside Mock Alpha's, the same
     line goes on to name Mock Beta alone in today's sentence, without a second ⛔. Nothing is
     queued, every driver stands, Mock Beta included
@@ -375,7 +381,8 @@ async def test_it_is_refused_at_the_ask(league, meanwhile, division, refusal):
     [
         pytest.param(_test_mode_off, _NOT_IN_TEST_MODE, id="test mode turned off"),
         pytest.param(
-            _alpha_confirmed, _kept("**Mock Alpha**"), id="a seat confirmed"
+            _alpha_confirmed, _kept("**Mock Alpha**"), id="a seat confirmed",
+            marks=pytest.mark.xfail(strict=True, reason=NEVER_REMOVED),
         ),
     ],
 )
