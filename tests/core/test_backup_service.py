@@ -425,10 +425,15 @@ def test_the_lock_records_who_set_it(tmp_path):
 
 
 def test_a_real_database_reads_as_readable(tmp_path):
+    """And the check leaves nothing beside it: a backup is in WAL, and a read-only connection
+    to it cannot checkpoint, so it would leave a `-wal` and `-shm` behind (#716)."""
     live = tmp_path / "bot.db"
     _database(live)
 
     assert bs.is_readable_database(live)
+
+    assert not Path(f"{live}-wal").exists()
+    assert not Path(f"{live}-shm").exists()
 
 
 @pytest.mark.parametrize(
@@ -616,11 +621,17 @@ def test_the_staged_database_replaces_the_live_one(tmp_path):
     bs.save(live, jobs)
     _add_round(live, "added after the backup")
     bs.stage_restore(live, jobs)
+    side_files = [
+        Path(f"{bs.staged_path(path)}{suffix}") for path in (live, jobs) for suffix in ("-wal", "-shm")
+    ]
+    for side_file in side_files:
+        side_file.write_bytes(b"")
 
     assert bs.apply_staged_restore(live, jobs) is True
 
     assert "added after the backup" not in _rows(live)
     assert not bs.staged_path(live).exists()
+    assert [path.name for path in side_files if path.exists()] == [], "nothing removes them later"
 
 
 def test_nothing_staged_changes_nothing(tmp_path):
@@ -647,16 +658,53 @@ def test_the_replaced_database_s_wal_goes_with_it(tmp_path):
     assert not Path(f"{live}-shm").exists()
 
 
+def test_a_stray_wal_beside_the_staged_file_is_never_replayed_into_it(tmp_path):
+    """A `-wal` beside the staged file belongs to no write of its own: staging copies the main
+    file alone. It goes before the staged file is first opened read-write, or SQLite would
+    replay another database's uncheckpointed writes into the restored one."""
+    live, jobs = tmp_path / "bot.db", tmp_path / "scheduler.db"
+    _database(live, rows=1)
+    bs.save(live, jobs)
+    bs.stage_restore(live, jobs)
+    staged = bs.staged_path(live)
+
+    other = tmp_path / "other.db"
+    writer = sqlite3.connect(str(other))
+    try:
+        writer.execute("PRAGMA journal_mode=WAL")
+        writer.execute("PRAGMA wal_autocheckpoint=0")
+        writer.execute("CREATE TABLE rounds (id INTEGER PRIMARY KEY, track TEXT)")
+        writer.executemany(
+            "INSERT INTO rounds (track) VALUES (?)", [(f"stray {n}",) for n in range(50)]
+        )
+        writer.commit()
+        stray_wal = Path(f"{other}-wal").read_bytes()
+    finally:
+        writer.close()
+    assert stray_wal, "the other database's writes must still be in its -wal"
+    Path(f"{staged}-wal").write_bytes(stray_wal)
+
+    assert bs.apply_staged_restore(live, jobs) is True
+
+    tracks = _rows(live)
+    assert tracks == ["track 0"]
+    assert not any(track.startswith("stray") for track in tracks)
+
+
 def test_a_staged_file_that_is_corrupt_is_discarded_not_applied(tmp_path):
     """The last line before a corrupt file replaces a working database."""
     live, jobs = tmp_path / "bot.db", tmp_path / "scheduler.db"
     _database(live, rows=2)
     bs.staged_path(live).write_bytes(b"not a database at all")
+    side_files = [Path(f"{bs.staged_path(live)}{suffix}") for suffix in ("-wal", "-shm")]
+    for side_file in side_files:
+        side_file.write_bytes(b"")
 
     assert bs.apply_staged_restore(live, jobs) is False
 
     assert len(_rows(live)) == 2, "a corrupt staged file replaced the live database"
     assert not bs.staged_path(live).exists(), "it would be retried on every restart"
+    assert not any(side_file.exists() for side_file in side_files), "its side files go with it"
 
 
 # ── Status ────────────────────────────────────────────────────────────────
@@ -756,22 +804,36 @@ def test_discard_deletes_both_backups_and_the_lock(tmp_path):
     _database(jobs, wal=False, rows=1)
     bs.save(live, jobs)
     bs.set_lock(live, who="Manager", now=NOW)
+    side_files = [
+        Path(f"{bs.backup_path(path)}{suffix}") for path in (live, jobs) for suffix in ("-wal", "-shm")
+    ]
+    for side_file in side_files:
+        side_file.write_bytes(b"left by an earlier reader")
 
     assert bs.discard(live, jobs) is True
 
     assert not bs.backup_path(live).exists()
     assert not bs.backup_path(jobs).exists()
     assert not bs.lock_path(live).exists()
+    assert [path.name for path in side_files if path.exists()] == [], "the backups' side files go too"
     assert live.is_file(), "the live database is untouched"
 
 
-def test_discard_with_nothing_saved_says_so(tmp_path):
+@pytest.mark.parametrize("stray_side_files", [False, True], ids=["bare", "stray side files"])
+def test_discard_with_nothing_saved_says_so(tmp_path, stray_side_files):
     """Nothing was saved: the discard says there was nothing, and raises nothing, so a Retry
-    after a part-done discard finishes quietly."""
+    after a part-done discard finishes quietly. Side files a backup left behind are not a
+    saved state, so they go without the discard saying one was there."""
     live, jobs = tmp_path / "bot.db", tmp_path / "scheduler.db"
     _database(live)
+    side_files = [Path(f"{bs.backup_path(live)}{suffix}") for suffix in ("-wal", "-shm")]
+    if stray_side_files:
+        for side_file in side_files:
+            side_file.write_bytes(b"left by an earlier reader")
 
     assert bs.discard(live, jobs) is False
+
+    assert not any(side_file.exists() for side_file in side_files)
 
 
 def test_discard_leaves_a_pre_restore_copy_alone(tmp_path):

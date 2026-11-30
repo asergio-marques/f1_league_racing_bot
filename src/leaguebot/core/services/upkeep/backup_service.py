@@ -189,12 +189,29 @@ def copy_jobstore(source: str | Path, target: str | Path) -> None:
     snapshot_database(source, target)
 
 
+def _side_files(path: str | Path) -> tuple[Path, Path]:
+    """The `-wal` and `-shm` SQLite keeps beside the database at *path* while it is in WAL."""
+    return Path(f"{path}-wal"), Path(f"{path}-shm")
+
+
+def _remove_side_files(path: str | Path) -> None:
+    """Remove the `-wal` and `-shm` beside *path*, where there are any."""
+    for side_file in _side_files(path):
+        side_file.unlink(missing_ok=True)
+
+
 def is_readable_database(path: str | Path) -> bool:
     """Whether *path* is a SQLite database that passes its own integrity check.
 
     Asked of a backup before a restore is staged. A truncated or corrupt file restored
     over a working database is the one failure this module must not allow, and it is
     exactly what an interrupted copy on a Pi would leave.
+
+    **Opened immutable, so the check leaves nothing beside the file.** Every file it is asked
+    of is in WAL, and a read-only connection to one cannot checkpoint, so it would leave a
+    `-wal` and `-shm` behind for nothing to remove. Immutable is true of what is checked: a
+    backup and a staged file are each written whole and then left alone, and staging copies
+    the main file alone, so no `-wal` of their own holds a write the check would miss.
     """
     path = Path(path)
     if not path.is_file() or path.stat().st_size == 0:
@@ -203,7 +220,7 @@ def is_readable_database(path: str | Path) -> bool:
     # against the rename and the delete that follow this check on Windows.
     connection = None
     try:
-        connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        connection = sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)
         row = connection.execute("PRAGMA integrity_check").fetchone()
     except sqlite3.Error as exc:
         log.warning("backup: %s is not a readable database: %s", path.name, exc)
@@ -312,17 +329,24 @@ def discard(db_path: str | Path, jobstore_path: str | Path) -> bool:
     maintainer means to keep for the run they are in; it is not a reason to keep a state past
     the run itself. The lock file goes too, so the next test season saves freely.
 
+    **Each backup's `-wal` and `-shm` go with it,** should a reader have left them, as nothing
+    else would ever remove them. They are not a saved state, so they alone do not make the
+    discard say one was there.
+
     Every file is tried whatever becomes of the others, each fault logged; the first fault met is
-    then raised once all three have been tried, so that the change-queue job asking it stops and
-    a Retry finishes what is left.
+    then raised once all have been tried, so that the change-queue job asking it stops and a
+    Retry finishes what is left.
     """
     removed = False
     fault: OSError | None = None
-    for path in (backup_path(db_path), backup_path(jobstore_path), lock_path(db_path)):
+    backups = (backup_path(db_path), backup_path(jobstore_path))
+    saved = (*backups, lock_path(db_path))
+    side_files = tuple(side for backup in backups for side in _side_files(backup))
+    for path in (*saved, *side_files):
         try:
-            if Path(path).is_file():
-                Path(path).unlink()
-                removed = True
+            if path.is_file():
+                path.unlink()
+                removed = removed or path in saved
         except OSError as err:  # noqa: PERF203 — one file failing must not keep the others
             log.exception("backup: could not delete %s", path)
             fault = fault or err
@@ -421,6 +445,11 @@ def apply_staged_restore(db_path: str | Path, jobstore_path: str | Path) -> bool
     stale `-wal` beside a different database is not merely useless — SQLite would try to
     recover it into the file it now sits beside.
 
+    **So are the staged file's own,** whether it is swapped in or discarded: staging copies the
+    main file alone, so any beside it belong to no write of its own, and once it is renamed away
+    nothing else would ever remove them. They go before the staged file is first opened, too, as
+    the read-write work below would otherwise recover a stray `-wal` into it.
+
     **A restored state brings back no change waiting.** The league database's change queue is
     emptied in the staged file before it is swapped in: a change saved with the state would be
     carried out again against a server whose messages it no longer knows. A stop before the swap
@@ -435,6 +464,7 @@ def apply_staged_restore(db_path: str | Path, jobstore_path: str | Path) -> bool
         staged = staged_path(live)
         if not staged.is_file():
             continue
+        _remove_side_files(staged)
         if not is_readable_database(staged):
             log.error(
                 "backup: the staged %s is not a readable database — leaving the live one "
@@ -447,9 +477,9 @@ def apply_staged_restore(db_path: str | Path, jobstore_path: str | Path) -> bool
             empty_queue_in(staged)
             if live.is_file():
                 carry_job_numbering(staged, highest_job_number(live))
-        for residue in (f"{live}-wal", f"{live}-shm"):
-            Path(residue).unlink(missing_ok=True)
+        _remove_side_files(live)
         os.replace(staged, live)
+        _remove_side_files(staged)
         log.info("backup: restored %s from the saved backup", live.name)
         swapped = True
     return swapped
