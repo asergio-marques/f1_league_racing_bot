@@ -198,7 +198,10 @@ each pinned by a test in
 
 The stop notice's buttons are one persistent view, `QueueStopView`, registered as the queue
 starts. A message typed into a conversation's channel is answered through `typed_turns`. A line
-told to a channel as a change of its own is `channel.tell` (`channel_tell_change`).
+told to a channel as a change of its own is `channel.tell` (`channel_tell_change`); a line longer
+than a message holds is posted in parts, and where one part fails the retry sends what is left. It
+is also how the queue tells the interaction channel the outcome of a change that deleted its own
+reply's channel (`ChangeType.reply_taken_down`; `architecture.md`, "How a change is carried out").
 
 ### Settings
 
