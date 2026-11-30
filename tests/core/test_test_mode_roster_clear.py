@@ -26,7 +26,7 @@ import pytest
 from leaguebot.core.cogs import test_mode_cog
 from tests.support.change_queue import change_rows, member, run_queue, step_rows, stopped_job
 from tests.support.season_league import (
-    AM, CHARLES, FERRARI, LEWIS, MAX, MCLAREN, PRO, SEASON_ID, season_league,
+    AM, CHARLES, FERRARI, LEWIS, MAX, MCLAREN, PRO, SEASON_ID, SEASON_NUMBER, season_league,
 )
 from tests.support.settings_league import audit_rows, last_said, said, unruled
 from tests.support.settings_league import interaction as member_asks
@@ -45,6 +45,9 @@ _FAKES = [
     (BETA, "Mock Beta", MCLAREN, 3, AM),
     (GAMMA, "Mock Gamma", FERRARI, 3, PRO),
 ]
+
+#: An earlier test season, now completed, its Am division and its Alpha Racing team.
+_FINISHED_SEASON, _FINISHED_AM, _FINISHED_ALPHA = 91, 92, 93
 
 _AUDIT_TYPE = "TEST_DRIVER_REMOVED"
 _DOING = "Clearing the fake drivers from **Am**"
@@ -171,11 +174,61 @@ def _refused(refusal: str) -> str:
     return f"⛔ `/test-mode roster clear` refused for {_NAMED} — {refusal[2:]}"
 
 
-async def test_a_clear_and_its_audit_entries_and_line_are_one_save(league):
+async def _alpha_confirmed_in_a_finished_season(league) -> None:
+    """Mock Alpha, kept from an earlier test season, now completed, held a confirmed seat at
+    Alpha Racing in that season's own Am, placed there without signing up and never racing: a
+    seat that is that season's record and not one they hold now."""
+    await league.write(
+        "INSERT INTO seasons (id, start_date, status, season_number) "
+        "VALUES (?, '2030-01-01', 'COMPLETED', ?)",
+        _FINISHED_SEASON, SEASON_NUMBER - 1,
+    )
+    await league.write(
+        "INSERT INTO divisions (id, season_id, name, mention_role_id, tier, status) "
+        "VALUES (?, ?, 'Am', 902, 2, 'FINISHED')",
+        _FINISHED_AM, _FINISHED_SEASON,
+    )
+    await league.write(
+        "INSERT INTO team_instances (id, division_id, name, full_name) "
+        "VALUES (?, ?, 'ALP', 'Alpha Racing')",
+        _FINISHED_ALPHA, _FINISHED_AM,
+    )
+    await league.write(
+        "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
+        "VALUES (?, 1, (SELECT id FROM driver_profiles WHERE discord_user_id = ?))",
+        _FINISHED_ALPHA, ALPHA,
+    )
+    await league.write(
+        "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
+        "team_seat_id, committed) SELECT p.id, ?, ?, s.id, 1 FROM driver_profiles p "
+        "JOIN team_seats s ON s.driver_profile_id = p.id "
+        "WHERE p.discord_user_id = ? AND s.team_instance_id = ?",
+        _FINISHED_SEASON, _FINISHED_AM, ALPHA, _FINISHED_ALPHA,
+    )
+
+
+@pytest.mark.parametrize(
+    "meanwhile",
+    [
+        pytest.param(None, id="no earlier season"),
+        pytest.param(
+            _alpha_confirmed_in_a_finished_season,
+            id="a confirmed seat in a finished season",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#729: a confirmed seat in a finished season still refuses the clear",
+            ),
+        ),
+    ],
+)
+async def test_a_clear_and_its_audit_entries_and_line_are_one_save(league, meanwhile):
     """The core specification's test roster, changed by hand under test mode, and its record of
     what changed. The season is in Placements under test mode, Mock Alpha and Mock Beta
     fake drivers at McLaren in Am beside Charles, a real driver, and Mock Gamma a fake driver at
-    Ferrari in Pro. Admin (77) runs `/test-mode roster clear` of Am. They are answered at once
+    Ferrari in Pro; their Am seats are not confirmed, and neither has signed up or raced. Where
+    Mock Alpha is kept from an earlier test season, now completed, they held a confirmed seat
+    there, which is that season's record and not a seat they hold now, so the clear is not
+    refused for it. Admin (77) runs `/test-mode roster clear` of Am. They are answered at once
     with the queue's acknowledgement, "Clearing the fake drivers from **Am**", naming its first
     job, and nothing is written until the queue runs the change, of kind `core.test_roster_clear`.
     Once it has, Mock Alpha and Mock Beta are gone, and Charles, Lewis, Max and Mock Gamma, in
@@ -187,6 +240,8 @@ async def test_a_clear_and_its_audit_entries_and_line_are_one_save(league):
     called once, with Mock Alpha's and Mock Beta's profiles; the acknowledgement reads today's
     reply, "Removed **2** fake driver(s) from **Am**."; and the
     log channel holds today's success line once, naming Am and the two removed."""
+    if meanwhile is not None:
+        await meanwhile(league)
     handed = _watch_deletions(league)
     removed = await _profile_ids(league, ALPHA, BETA)
     interaction = _asks(league)
