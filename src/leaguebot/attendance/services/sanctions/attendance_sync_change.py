@@ -275,14 +275,13 @@ async def _posts(
     """The cards, the lineups and the sheets the sanctions applied owe: the sheet of the
     division, once, and a sacked driver's other divisions. A sheet carries no list of who was
     sanctioned: it marks the sanctions recorded against its drivers (`attendance_sheet`)."""
-    sanctioned: dict[int, set[int]] = {
-        division_id: {entry["driver_profile_id"] for entry in applied}
-    }
+    divisions: list[int] = [division_id]
     for entry in applied:
         for other in entry["candidate"]["other_divisions"]:
-            sanctioned.setdefault(int(other), set()).add(entry["driver_profile_id"])
+            if int(other) not in divisions:
+                divisions.append(int(other))
     names = {division_id: name}
-    for other in sanctioned:
+    for other in divisions:
         if other not in names:
             found = await season_service.division_on(db, other)
             names[other] = found.name if found is not None else str(other)
@@ -304,12 +303,12 @@ async def _posts(
         posts.extend(
             PlannedStep(lineup_posting.POST_LINEUP,
                         {"division_id": each, "division_name": names[each]})
-            for each in sanctioned
+            for each in divisions
         )
     posts.append(PlannedStep(sheet_posting.POST_SHEET, {
         "division_id": division_id, "division_name": name, "round_id": latest,
     }))
-    for other in sanctioned:
+    for other in divisions:
         if other == division_id:
             continue
         their_latest = await attendance_scoring.latest_scored_round(db, other)
