@@ -451,7 +451,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.approve.tell`, `channel.tell` | an approval, or a mid-season confirmation, refused or discarded | none | one line in the review's channel |
 | `core.driver_*` (eight) | `/driver …` | the seats or the state, and the audit entry; `core.driver_assign_bulk` seats every driver of a pasted list, an entry for each | role moves, lineups (`core.driver_assign_bulk`: none) |
 | `core.team_*` (four) | `/team add`, `modify`, `remove`, `reserve-role` | the list and the role mapping, audited | role moves |
-| `core.test_mode_toggle` | `/test-mode toggle` | the flag, the modules' part, the audit entries (its own and those the modules' part hands back); turned off, every fake driver deleted | the swap of the `/driver` and `/signup` commands, the jobs the modules hand back for what test mode posted, the backup deleted |
+| `core.test_mode_toggle` | `/test-mode toggle` | the flag, the modules' part, the audit entries (its own and those the modules' part hands back); turned off, only the flag cleared: every fake driver is kept | the swap of the `/driver` and `/signup` commands, the jobs the modules hand back for what test mode posted, the backup deleted |
 | `core.test_mode_former_driver` | `/test-mode set-former-driver` | the flag and the audit entry | — |
 | `core.test_roster_add` | `/test-mode roster add` | the fake driver at Not Signed Up, with no seat, and the audit entry | — |
 | `core.test_roster_add_bulk` | `/test-mode roster add-bulk` | every driver of the file at Not Signed Up, with no seat, and an audit entry for each | — |
@@ -858,6 +858,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 | A season starts on the UTC date of the queue's clock | `season_setup_change`'s docstring | `test_the_start_date_is_the_utc_date` |
 | Every store of league state in memory is cleared by pack and factory reset, or named as holding none | `core/services/upkeep/in_memory_state.py` | `tests/core/test_in_memory_state.py` |
 | `/bot init` judges its two channels again as it claims the server, though the ask judged them | `bot_init_change`'s docstring | `test_bot_init_is_refused_as_it_claims_where_a_channel_can_no_longer_be_used` |
+| A kept fake driver is hidden from a real league by construction, with no filter of its own: after a season the driver pass leaves it Not Signed Up with no live seat, so every season-scoped and state-scoped reader passes it by, no Discord-account-keyed reader can reach it (its id is no member's), and the readers that list it are test-mode commands, refused while test mode is off | `run_driver_pass_on`'s docstring, `switch_test_mode_off_on`'s docstring | `test_every_fake_driver_is_kept_with_its_seat_and_history`, `test_a_refused_line_places_nobody`, `test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again` |
 | The add's id is not plain highest-held plus one: it steps past an id that holds a signup, and takes the hook as a required parameter | `_next_synthetic_id_on`'s docstring | `test_each_driver_takes_the_next_synthetic_id_and_no_seat` |
 | The test-mode `/driver` group is kept off the global tree, by clearing the cog's list in place as it loads, so that the two groups never clash there | `DriverTestCog.cog_load` | `test_both_groups_load_and_the_global_tree_carries_the_member_group` |
 
@@ -993,7 +994,7 @@ the capacity refusals.
 and lets go of the profile on delete. `delete_driver_profiles` (`season_lifecycle_service`) is the
 one delete of profiles but a merge: it calls `profiles_deleted`, vacates seats, deletes placements,
 deletes the history unless asked to keep it, and deletes the profiles. `keep_history` says which;
-the core specification's "The driver pass" and "Entering and leaving it" say when.
+the core specification's "The driver pass" and "Fake drivers and rosters" say when.
 
 ---
 
@@ -1005,10 +1006,9 @@ What test mode is, and what it allows, are the core specification's ("Test mode"
 than a flip. Turning it on is one save: the flag, the modules' part through `test_mode_turned_on`,
 and the audit entries, its own first and then those the modules' part hands back in a `TestModePart`
 (the names it seeded and the audit entries of its writes, declared by core as `AmendmentPart` is).
-Turning it off is one save too (`switch_test_mode_off_on`), deleting every fake driver through
-`delete_driver_profiles`, followed by the jobs the modules hand back through `test_mode_flushed` to
-clear what test mode posted, and the deletion of the saved backup. A season's end switches it off in
-its own `end` save. After the save of the toggle and of a season's end the swap of the `/driver` and
+Turning it off is one save too (`switch_test_mode_off_on`), clearing the flag and nothing else,
+followed by the jobs the modules hand back through `test_mode_flushed` to clear what test mode
+posted, and the deletion of the saved backup. A season's end switches it off in its own `end` save. After the save of the toggle and of a season's end the swap of the `/driver` and
 `/signup` commands is the first job (`swap_test_mode_commands_step`). Whether a real driver stands
 in the way is counted by `count_live_real_drivers`. `/test-mode nationality` is a `Setting`.
 
@@ -1034,10 +1034,10 @@ The order of the refusals, and the clear's sentence for the drivers who have sig
 core specification's ("Fake drivers and rosters").
 
 **The id rule is carried by the allocator and the import check.** A deleted fake driver's signups
-stay under its id (a signup is kept by account, and the toggle, a completion and a cancellation
-delete every fake driver without touching them; an abort deletes the season's own signups with the
-season), so a new fake driver given the same id would show
-the old one's signup. The allocator therefore steps from the highest id held to the next that no
+stay under its id (a signup is kept by account, and the roster's remove and clear delete a fake
+driver without touching them; an abort deletes the season's own signups with the season, and a
+database older than the rule may still hold orphaned ones), so a new fake driver given the same id
+would show the old one's signup. The allocator therefore steps from the highest id held to the next that no
 signup holds, asking `signed_up_read`, and the import refuses a row whose id holds one where no
 driver holds that id (core specification, "Fake drivers and rosters"). The hook is a required
 parameter of the writer, the judgement and the import check, not a default, since a caller that left
@@ -1064,8 +1064,9 @@ queue's clock is passed in.
 fake driver at Not Signed Up with no seat, flagged as a test driver, with a synthetic id above any
 real Discord id; the signup, or with the signup module off `/driver assign` or `/driver assign-bulk`
 alone, then moves it through the state machine, and its docstring says why the insert bypasses
-`write_transition`. They are removed through `delete_driver_profiles`, keeping their history. A fake
-driver always has its row, so the test-mode guard of `PlacementService` reads a missing profile as a
+`write_transition`. Only the roster's remove and clear delete one, through `delete_driver_profiles`,
+keeping its history; no way out of test mode does, so a fake driver outlives the test season that
+made it, at Not Signed Up with no live seat. A fake driver always has its row, so the test-mode guard of `PlacementService` reads a missing profile as a
 real member and refuses it (core specification, "Test mode").
 
 **Advancing reads one moment and asks the modules.** `advance_next_step` reads the next step and
