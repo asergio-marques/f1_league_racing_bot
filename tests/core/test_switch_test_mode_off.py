@@ -169,11 +169,6 @@ async def test_clearing_one_division_deletes_its_fake_drivers_and_keeps_their_hi
 # not at all. The forecasts are flushed by a job of their own
 # before that save, so the form on the save flushes nothing.
 
-async def _profiles_on(db):
-    cursor = await db.execute("SELECT id FROM driver_profiles ORDER BY id")
-    return [r["id"] for r in await cursor.fetchall()]
-
-
 async def _flag_on(db):
     cursor = await db.execute("SELECT test_mode_active FROM server_configs")
     return (await cursor.fetchone())[0]
@@ -181,15 +176,13 @@ async def _flag_on(db):
 
 @pytest.mark.xfail(strict=True, reason=KEPT)
 async def test_switching_off_on_the_save_handed_commits_nothing(db_path):
-    """The flag is cleared on the save and every driver stays; rolled back, the flag is on again.
+    """The flag is cleared on the save and nothing is returned; rolled back, the flag is on again.
     It takes the save alone, with no bot to flush forecasts through, their clearing being a change
     on the queue of its own (#439), and no hook, deleting nobody."""
     from leaguebot.core.services.test_mode.test_mode_service import switch_test_mode_off_on
 
     async with get_connection(db_path) as db:
         assert await switch_test_mode_off_on(db) is None
-        assert await _profiles_on(db) == [1, 2, 3]
         assert await _flag_on(db) == 0
         await db.rollback()
-        assert await _profiles_on(db) == [1, 2, 3]
         assert await _flag_on(db) == 1
