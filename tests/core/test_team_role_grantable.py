@@ -69,7 +69,7 @@ def test_every_role_is_refused_while_the_bot_lacks_manage_roles():
         ),
     ],
 )
-def test_a_team_s_role_is_told_to_choose_one_of_the_team_s_own(fault, refusal):
+def test_a_team_s_role_is_refused_naming_why(fault, refusal):
     """`@everyone` and a role Discord or a bot manages are refused, each named as what it is,
     `@everyone` with the remedy of choosing a role of the team's own and a managed role in one
     plain sentence (#742). The default wording is a team's, for every caller that sets one."""

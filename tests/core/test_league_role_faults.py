@@ -63,7 +63,7 @@ def test_a_driver_role_the_bot_cannot_grant_is_named_with_why():
 
 
 @pytest.mark.xfail(strict=True, reason="#742: a managed role is still refused in technical words")
-def test_a_driver_role_managed_by_an_integration_names_the_driver_role_command():
+def test_a_driver_role_managed_by_discord_or_a_bot_names_the_driver_role_command():
     (fault,) = league_role_faults(
         _guild(_role(BASE), _role(DRIVER, managed=True)), BASE, DRIVER
     )
