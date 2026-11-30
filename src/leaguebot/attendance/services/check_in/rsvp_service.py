@@ -722,6 +722,37 @@ async def reserve_distribution_on(
     return assignments, standby_ids
 
 
+async def teams_still_short_on(
+    db: aiosqlite.Connection,
+    round_id: int,
+    division_id: int,
+    assignments: Sequence[tuple[int, int]],
+) -> list[str]:
+    """The full names of the teams of *division_id* still short once *assignments* (the
+    (answer, team) pairs `reserve_distribution_on` placed) stand, alphabetically. Reads on *db*,
+    writes nothing.
+
+    A team's gaps are its drivers who declined, its drivers who never answered and its empty
+    seats. A tentative driver is not one: the team is not named for them, though the placement
+    algorithm counts them a vacancy. A team is short where its gaps outnumber the reserves placed
+    in it; the reserve team never is. Worked out on the answers the placement was, and carried to
+    the post, so that what the post says is what the placement did.
+    """
+    division_teams = await TeamService.division_teams_on(db, division_id)
+    answers = await _answers_on(db, round_id, division_id)
+    placed_in: dict[int, int] = {}
+    for _answer, team_id in assignments:
+        placed_in[team_id] = placed_in.get(team_id, 0) + 1
+    short = [
+        row["team_name"]
+        for row in _team_rows(division_teams, answers, {})
+        if row["no_rsvp_count"] + row["declined_count"]
+        + max(0, row["max_seats"] - row["total_drivers"])
+        > placed_in.get(row["team_id"], 0)
+    ]
+    return sorted(short, key=lambda name: (name.lower(), name))
+
+
 async def write_distribution_on(
     db: aiosqlite.Connection,
     round_id: int,

@@ -637,7 +637,6 @@ class TestRedistribution:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#709: teams_still_short_on does not exist yet")
 @pytest.mark.parametrize("teams, reserves, expected", [
     pytest.param([("Alpha Racing", 2, [])], [], ["Alpha Racing"],
                  id="no-driver-seated-no-reserve"),
