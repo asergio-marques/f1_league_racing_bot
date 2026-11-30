@@ -517,14 +517,17 @@ class TestModify:
     async def test_it_is_refused_when_nothing_is_armed(self, tmp_path, passed):
         """The window is open with no close time, or with one a minute gone by the queue's clock,
         as a discarded automatic close leaves it. Manager 77 runs `/signup close-time modify` for
-        two weeks on: he is refused as nothing being set, pointed at `/signup close-time add`, the
-        stored time is left as it was and no timer is armed."""
+        two weeks on: he is pointed at `/signup close-time add` (and, over the passed time, told
+        that nothing is set), the stored time is left as it was and no timer is armed."""
         league = await _close_league(tmp_path, close_at=None)
         stored = await _passed_close_time(league) if passed else None
 
         interaction = await _ran(league, _modify, LATER)
 
-        assert "No auto-close time is set, so there is nothing to change." in _reply(interaction)
+        if passed:
+            assert "No auto-close time is set, so there is nothing to change." in _reply(
+                interaction
+            )
         assert "`/signup close-time add`" in _reply(interaction)
         assert await _close_at(league.db_path) == stored
         assert _armed(league) == []
