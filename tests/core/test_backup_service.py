@@ -658,6 +658,39 @@ def test_the_replaced_database_s_wal_goes_with_it(tmp_path):
     assert not Path(f"{live}-shm").exists()
 
 
+def test_a_stray_wal_beside_the_staged_file_is_never_replayed_into_it(tmp_path):
+    """A `-wal` beside the staged file belongs to no write of its own: staging copies the main
+    file alone. It goes before the staged file is first opened read-write, or SQLite would
+    replay another database's uncheckpointed writes into the restored one."""
+    live, jobs = tmp_path / "bot.db", tmp_path / "scheduler.db"
+    _database(live, rows=1)
+    bs.save(live, jobs)
+    bs.stage_restore(live, jobs)
+    staged = bs.staged_path(live)
+
+    other = tmp_path / "other.db"
+    writer = sqlite3.connect(str(other))
+    try:
+        writer.execute("PRAGMA journal_mode=WAL")
+        writer.execute("PRAGMA wal_autocheckpoint=0")
+        writer.execute("CREATE TABLE rounds (id INTEGER PRIMARY KEY, track TEXT)")
+        writer.executemany(
+            "INSERT INTO rounds (track) VALUES (?)", [(f"stray {n}",) for n in range(50)]
+        )
+        writer.commit()
+        stray_wal = Path(f"{other}-wal").read_bytes()
+    finally:
+        writer.close()
+    assert stray_wal, "the other database's writes must still be in its -wal"
+    Path(f"{staged}-wal").write_bytes(stray_wal)
+
+    assert bs.apply_staged_restore(live, jobs) is True
+
+    tracks = _rows(live)
+    assert tracks == ["track 0"]
+    assert not any(track.startswith("stray") for track in tracks)
+
+
 def test_a_staged_file_that_is_corrupt_is_discarded_not_applied(tmp_path):
     """The last line before a corrupt file replaces a working database."""
     live, jobs = tmp_path / "bot.db", tmp_path / "scheduler.db"
