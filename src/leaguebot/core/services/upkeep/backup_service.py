@@ -323,17 +323,24 @@ def discard(db_path: str | Path, jobstore_path: str | Path) -> bool:
     maintainer means to keep for the run they are in; it is not a reason to keep a state past
     the run itself. The lock file goes too, so the next test season saves freely.
 
+    **Each backup's `-wal` and `-shm` go with it,** should a reader have left them, as nothing
+    else would ever remove them. They are not a saved state, so they alone do not make the
+    discard say one was there.
+
     Every file is tried whatever becomes of the others, each fault logged; the first fault met is
-    then raised once all three have been tried, so that the change-queue job asking it stops and
-    a Retry finishes what is left.
+    then raised once all have been tried, so that the change-queue job asking it stops and a
+    Retry finishes what is left.
     """
     removed = False
     fault: OSError | None = None
-    for path in (backup_path(db_path), backup_path(jobstore_path), lock_path(db_path)):
+    backups = (backup_path(db_path), backup_path(jobstore_path))
+    saved = (*backups, lock_path(db_path))
+    side_files = tuple(side for backup in backups for side in _side_files(backup))
+    for path in (*saved, *side_files):
         try:
-            if Path(path).is_file():
-                Path(path).unlink()
-                removed = True
+            if path.is_file():
+                path.unlink()
+                removed = removed or path in saved
         except OSError as err:  # noqa: PERF203 — one file failing must not keep the others
             log.exception("backup: could not delete %s", path)
             fault = fault or err

@@ -761,22 +761,36 @@ def test_discard_deletes_both_backups_and_the_lock(tmp_path):
     _database(jobs, wal=False, rows=1)
     bs.save(live, jobs)
     bs.set_lock(live, who="Manager", now=NOW)
+    side_files = [
+        Path(f"{bs.backup_path(path)}{suffix}") for path in (live, jobs) for suffix in ("-wal", "-shm")
+    ]
+    for side_file in side_files:
+        side_file.write_bytes(b"left by an earlier reader")
 
     assert bs.discard(live, jobs) is True
 
     assert not bs.backup_path(live).exists()
     assert not bs.backup_path(jobs).exists()
     assert not bs.lock_path(live).exists()
+    assert [path.name for path in side_files if path.exists()] == [], "the backups' side files go too"
     assert live.is_file(), "the live database is untouched"
 
 
-def test_discard_with_nothing_saved_says_so(tmp_path):
+@pytest.mark.parametrize("stray_side_files", [False, True], ids=["bare", "stray side files"])
+def test_discard_with_nothing_saved_says_so(tmp_path, stray_side_files):
     """Nothing was saved: the discard says there was nothing, and raises nothing, so a Retry
-    after a part-done discard finishes quietly."""
+    after a part-done discard finishes quietly. Side files a backup left behind are not a
+    saved state, so they go without the discard saying one was there."""
     live, jobs = tmp_path / "bot.db", tmp_path / "scheduler.db"
     _database(live)
+    side_files = [Path(f"{bs.backup_path(live)}{suffix}") for suffix in ("-wal", "-shm")]
+    if stray_side_files:
+        for side_file in side_files:
+            side_file.write_bytes(b"left by an earlier reader")
 
     assert bs.discard(live, jobs) is False
+
+    assert not any(side_file.exists() for side_file in side_files)
 
 
 def test_discard_leaves_a_pre_restore_copy_alone(tmp_path):
