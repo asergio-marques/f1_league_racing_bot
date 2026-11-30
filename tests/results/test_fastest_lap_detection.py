@@ -294,6 +294,23 @@ def test_a_driver_who_did_not_race_does_not_earn_it(outcome):
     assert rows[0].fastest_lap_bonus == 0
 
 
+@pytest.mark.parametrize("fl_override", [None, DRIVER_A], ids=["no-override", "override"])
+def test_a_disqualified_drivers_lowest_lap_does_not_pass_the_bonus_on(fl_override):
+    """Scoring compares every row: a disqualified driver's lap still holds the fastest lap,
+    so the bonus is forfeit rather than passed to the next fastest. The posted results skip
+    the disqualified driver for the next fastest; scoring must not."""
+    rows = _compute(
+        [
+            _result(DRIVER_B, 1, fastest_lap="1:23.000"),
+            _result(DRIVER_A, 2, outcome=OutcomeModifier.DSQ, fastest_lap="1:22.000"),
+        ],
+        _fl_config(points=1, limit=None),
+        fl_override=fl_override,
+    )
+
+    assert [row.fastest_lap_bonus for row in rows] == [0, 0]
+
+
 def test_a_retirement_can_still_earn_the_bonus():
     """A driver may set the quickest lap and then retire, and the rule says DNF stays
     eligible — only the position points go."""
