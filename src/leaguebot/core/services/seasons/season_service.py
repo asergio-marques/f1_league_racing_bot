@@ -406,7 +406,6 @@ class SeasonService:
         rounds_deleted: AwaitedHook,
         divisions_deleted: AwaitedHook,
         season_deleted: AwaitedHook,
-        profiles_deleted: AwaitedHook,
     ) -> None:
         """Delete one season and everything under it, on the connection handed to it.
 
@@ -417,8 +416,9 @@ class SeasonService:
         deletes its own rows of the season through a hook, on that connection: *rounds_deleted*
         with the season's round ids, then *divisions_deleted* with its division ids (neither
         when there are none), then *season_deleted* with the season id. Core then deletes its
-        own rows: sessions, the season's test drivers, assignments, teams and seats, rounds,
-        review prompts, divisions and the season.
+        own rows: sessions, assignments, teams and seats, rounds, review prompts, divisions and
+        the season. No driver is deleted, a fake one included: a driver outlives the season it
+        was placed in, and the assignment is the only row of it that goes.
 
         Raises ``ValueError`` for a season not in SETUP, before anything is deleted. Its number
         is committed from the moment it leaves SETUP, and that number is how a league names
@@ -463,26 +463,6 @@ class SeasonService:
         # ── Driver/team children ────────────────────────────────────────
         if division_ids:
             ph = ",".join("?" * len(division_ids))
-
-            # The season's fake (test-mode) drivers go with it, by the deletion test mode
-            # itself takes: it lets go of every row holding them, in this season or any
-            # other, and keeps their history.
-            from leaguebot.core.services.seasons.season_lifecycle_service import delete_driver_profiles
-
-            cursor = await db.execute(
-                f"""
-                SELECT DISTINCT dp.id
-                FROM driver_profiles dp
-                JOIN driver_season_assignments dsa ON dsa.driver_profile_id = dp.id
-                WHERE dp.is_test_driver = 1
-                  AND dsa.division_id IN ({ph})
-                """,
-                division_ids,
-            )
-            test_profile_ids = [r[0] for r in await cursor.fetchall()]
-            await delete_driver_profiles(
-                db, test_profile_ids, keep_history=True, profiles_deleted=profiles_deleted
-            )
 
             await db.execute(f"DELETE FROM driver_season_assignments WHERE division_id IN ({ph})", division_ids)
 

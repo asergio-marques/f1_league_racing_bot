@@ -69,7 +69,6 @@ ABORTED = (
     "`/season setup`."
 )
 SUCCESS = "Admin (`<@77>`) | /season abort | Success"
-KEPT = "#729: aborting a test season still deletes its fake drivers"
 REFUSAL = "⛔ `/season abort` refused for Admin (`<@77>`) — "
 NOT_EVERYTHING = "⚠️ **Not everything could be done**"
 ACK = (
@@ -401,8 +400,8 @@ async def test_a_signup_window_that_cannot_be_closed_stops_the_queue(tmp_path):
 
 
 @pytest.mark.parametrize("where", [
-    pytest.param("the flush", marks=pytest.mark.xfail(strict=True, reason=KEPT)),
-    pytest.param("the switch-off", marks=pytest.mark.xfail(strict=True, reason=KEPT)),
+    pytest.param("the flush"),
+    pytest.param("the switch-off"),
 ])
 async def test_test_mode_that_cannot_be_switched_off_stops_the_queue(tmp_path, monkeypatch, where):
     failing = {"now": where == "the flush"}
@@ -475,7 +474,6 @@ async def test_a_signup_channel_the_driver_pass_cannot_close_stops_the_queue(tmp
     assert len(_success_lines(league)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=KEPT)
 async def test_the_driver_pass_test_mode_and_the_season_s_deletion_are_saved_together(tmp_path):
     league = await setup_league(tmp_path, test_mode=True)
     await _asked(league)
@@ -724,7 +722,6 @@ async def test_every_real_driver_returned_loses_the_driver_role_and_a_test_drive
     assert not await _season_stands(league)
 
 
-@pytest.mark.xfail(strict=True, reason=KEPT)
 async def test_test_mode_is_switched_off_and_its_saved_state_kept(tmp_path):
     league = await setup_league(tmp_path, test_mode=True)
     await _asked(league)

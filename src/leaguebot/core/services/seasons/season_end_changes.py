@@ -881,7 +881,6 @@ def season_abort_change(
             rounds_deleted=rounds_deleted,
             divisions_deleted=divisions_deleted,
             season_deleted=season_deleted,
-            profiles_deleted=profiles_deleted,
         )
 
         planned = list(
