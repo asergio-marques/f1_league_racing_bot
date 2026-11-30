@@ -78,11 +78,10 @@ Records are inserted, never overwritten, save that a correction updates the one 
 **A signup outlives the driver who made it, and the account it is kept under may be taken again.**
 A fake driver deleted by the toggle, a season's end or a cancellation leaves their signups under
 their fake account, and a new fake driver given that account would show them. Signup therefore
-says, on request, which accounts hold any signup record (`signed_up_on`), so that core never gives
-such an account to a new fake driver and keeps a fake driver who holds one until test mode ends
-("The hooks signup signs up to", below). Deleting the signups with the driver was rejected: a
-signup is a league's record, and the rule that a fake driver who has signed up stays needs the
-record to be there to be read.
+says, on request, which accounts hold any signup record (`signed_up_on`), which core asks so as to
+give no such account to a new fake driver and to keep a fake driver who holds one (core
+specification, "Fake drivers and rosters"; "The hooks signup signs up to", below). Deleting the
+signups with the driver was rejected.
 
 Because no table of signup's refers to `driver_profiles`, a driver deleted or merged leaves signup
 with nothing to delete or re-point, and signup signs up to neither `profiles_deleted` nor

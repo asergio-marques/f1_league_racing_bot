@@ -1029,19 +1029,17 @@ exception, below). Removal asks whether the driver has signed up through signup'
 accounts hold any signup record (`signed_up_read`), whether it has raced through core's reader of the
 divisions a driver raced in (`divisions_raced_read`) and the former-driver flag, and whether it holds
 a committed seat, never the signup or results tables, so core reads no table another module owns.
-A driver who has signed up is judged first and kept, whatever else holds of it, and a clear names
-those drivers in a sentence of their own before the others.
+The order of the refusals, and the clear's sentence for the drivers who have signed up, are the
+core specification's ("Fake drivers and rosters").
 
-**An id that holds a signup is never given to a new fake driver.** A deleted fake driver's signups
+**The id rule is carried by the allocator and the import check.** A deleted fake driver's signups
 stay under its id (a signup is kept by account, and the toggle, a season's end and a cancellation
 delete every fake driver without touching them), so a new fake driver given the same id would show
-the old one's nationality and answers. The allocator therefore steps from the highest id held to the
-next that no signup holds, asking `signed_up_read`, and the import refuses a row whose id holds one
-where no driver holds that id. The hook is a required parameter of the writer, the judgement and the
-import check, not a default, since a caller that left it out would hand a used id out without a
-sound. Deleting the signups instead was rejected: a signup is signup's record, which core may not
-delete (see "Each module deletes its own rows"), and the rule that a driver who has signed up stays
-until test mode ends needs the records to be there to be read.
+the old one's signup. The allocator therefore steps from the highest id held to the next that no
+signup holds, asking `signed_up_read`, and the import refuses a row whose id holds one where no
+driver holds that id (core specification, "Fake drivers and rosters"). The hook is a required
+parameter of the writer, the judgement and the import check, not a default, since a caller that left
+it out would hand a used id out without a sound. Deleting the signups with the driver was rejected.
 
 **`/test-mode roster sign-up-bulk` creates in core and signs up in signup.** The one roster command
 judged on the season's state: it is refused unless signups are open (core specification, "Fake
