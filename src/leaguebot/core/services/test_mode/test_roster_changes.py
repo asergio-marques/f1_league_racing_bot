@@ -64,6 +64,7 @@ from leaguebot.core.services.test_mode.test_roster_service import (
     locate_division_on,
     seat_bulk_on,
     seat_on,
+    signed_up_among,
 )
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
@@ -79,6 +80,13 @@ SAVE = "save"
 
 #: `/test-mode roster add` as the line names it.
 ADD_COMMAND = "/test-mode roster add"
+
+#: What `roster remove` answers a fake driver who has signed up, ahead of every other reason, a
+#: signup once made being kept until test mode ends.
+SIGNED_UP_REMOVAL = (
+    "⛔ **{driver_name}** has signed up, and a fake driver who has signed up stays until test mode "
+    "ends."
+)
 
 #: What `roster remove` answers a fake driver part way through a signup, and what it and `roster
 #: clear` answer one who has raced or holds a confirmed seat, which only `/driver sack` undoes.
@@ -335,18 +343,23 @@ def _removed_entry(found: FakeDriver) -> dict[str, Any]:
 
 
 def test_roster_remove_change(
-    *, profiles_deleted: AwaitedHook, divisions_raced_read: AwaitedHook
+    *,
+    profiles_deleted: AwaitedHook,
+    divisions_raced_read: AwaitedHook,
+    signed_up_read: AwaitedHook,
 ) -> ChangeType:
     """The `core.test_roster_remove` change type, for the builder to register: *profiles_deleted*
-    is the hook each module signs up to so that it deletes its own rows of the drivers deleted, and
-    *divisions_raced_read* the one results signs up to so that a driver who has raced is known.
+    is the hook each module signs up to so that it deletes its own rows of the drivers deleted,
+    *divisions_raced_read* the one results signs up to so that a driver who has raced is known, and
+    *signed_up_read* the one signup signs up to so that a driver who has signed up is known.
 
     A change type of its own on the league lane, **carrying the synthetic id typed** (`user_id`),
     which the form of the command has read as a number. The ask reads the driver's name and
     division into the payload (`fill`), for the reply of a save a league admin discarded.
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
-    not on, no fake driver holding the id (a real driver's id is one), a signup in progress
+    not on, no fake driver holding the id (a real driver's id is one), a driver who has signed up
+    (kept until test mode ends, whatever else holds of them, so said first), a signup in progress
     (finish it, or cancel it, first), and a driver who has raced or holds a confirmed seat, which
     `/driver sack` undoes first. **One SAVE** judges once more on its own connection, deletes the driver, keeping
     their history, and writes the `TEST_DRIVER_REMOVED` audit entry, on the division they were
@@ -361,6 +374,8 @@ def test_roster_remove_change(
         found = await find_test_driver_on(db, int(payload["user_id"]))
         if isinstance(found, str):
             return f"⛔ {found}"
+        if await signed_up_among(db, signed_up_read, [found.discord_user_id]):
+            return SIGNED_UP_REMOVAL.format(driver_name=found.display_name)
         if found.state in SIGNUP_IN_PROGRESS:
             return SIGNUP_UNDER_WAY.format(driver_name=found.display_name)
         if await has_raced_or_holds_a_confirmed_seat(db, found, divisions_raced_read):

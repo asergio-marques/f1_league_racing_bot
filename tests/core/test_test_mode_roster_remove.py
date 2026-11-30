@@ -49,8 +49,7 @@ _SIGNED_UP = (
     "⛔ **Mock Alpha** has signed up, and a fake driver who has signed up stays until test mode "
     "ends."
 )
-#: Why a case of a fake driver holding a signup does not yet give the reply it will.
-_NOT_KEPT_FOR_A_SIGNUP = "#737: a fake driver who has signed up is not yet told so first"
+
 
 @pytest.fixture
 async def league(tmp_path):
@@ -312,15 +311,12 @@ async def _signed_up_meanwhile(league) -> None:
         ),
         pytest.param(
             _signed_up_and_unseated, MOCK_ID, _SIGNED_UP, id="signed up and unseated",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_FOR_A_SIGNUP),
         ),
         pytest.param(
             _signed_up_awaiting_review, MOCK_ID, _SIGNED_UP, id="signed up awaiting review",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_FOR_A_SIGNUP),
         ),
         pytest.param(
             _signed_up_and_seated, MOCK_ID, _SIGNED_UP, id="signed up and seated",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_FOR_A_SIGNUP),
         ),
     ],
 )
@@ -443,7 +439,6 @@ async def _removed_meanwhile(league) -> None:
         ),
         pytest.param(
             _signed_up_meanwhile, _SIGNED_UP, id="signed up meanwhile",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_KEPT_FOR_A_SIGNUP),
         ),
     ],
 )

@@ -980,6 +980,7 @@ def register_change_types(bot: LeagueBot) -> None:
         test_roster_remove_change(
             profiles_deleted=bot.profiles_deleted,
             divisions_raced_read=bot.divisions_raced_read,
+            signed_up_read=bot.signed_up_read,
         )
     )
     bot.change_queue.register(
