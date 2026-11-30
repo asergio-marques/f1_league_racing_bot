@@ -192,8 +192,6 @@ async def test_the_channel_is_recorded_before_anything_is_waited_for(tmp_path, m
     assert row["closed_at"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="#707: the amendment's race prompt still says the FL: "
-                   "line overrides the holder, as the first line only")
 async def test_the_manager_is_pointed_at_the_channel(tmp_path, monkeypatch):
     """Once the queue opens Alex's amendment of round 3's Feature Race, his acknowledgement is
     updated to name the amendment channel, the opening there names the round, its division and

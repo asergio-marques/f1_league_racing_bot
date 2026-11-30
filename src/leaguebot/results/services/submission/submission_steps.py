@@ -56,12 +56,11 @@ async def _guild(ctx: StepContext) -> discord.Guild:
     return guild
 
 
-def session_prompt(session_type: SessionType, *, is_sprint: bool, override_fl: bool = False) -> str:
+def session_prompt(session_type: SessionType, *, is_sprint: bool) -> str:
     """The prompt asking for *session_type*'s results, with its format hint.
 
-    A first submission's hint says the optional first line designates the fastest-lap holder
-    where two drivers share the lap time; a resubmission's and an amendment's (*override_fl*)
-    says it overrides the holder.
+    A race's hint says the optional first or last line designates the fastest-lap holder where
+    two drivers share the lap time, in every dialogue alike.
     """
     label = results_formatter.format_session_label(session_type, is_sprint=is_sprint)
     if session_type.is_qualifying:
@@ -70,17 +69,11 @@ def session_prompt(session_type: SessionType, *, is_sprint: bool, override_fl: b
             "Team: its shorthand.\n"
             f"Tyre: {tyre_compound_list()} (or blank for none recorded)."
         )
-    elif override_fl:
-        hint = (
-            "Format: `Position, @Driver, Team, TotalTime, FastestLap, TimePenalties`\n"
-            "Team: its shorthand.\n"
-            "Optional first line: `FL: @Driver` to override fastest-lap holder."
-        )
     else:
         hint = (
             "Format: `Position, @Driver, Team, TotalTime, FastestLap, TimePenalties`\n"
             "Team: its shorthand.\n"
-            "Optional first line: `FL: @Driver` to designate the fastest-lap holder "
+            "Optional first or last line: `FL: @Driver` to designate the fastest-lap holder "
             "(use when two drivers share the same lap time)."
         )
     return f"📋 Submit **{label}** results (one driver per line), or type `CANCELLED`.\n{hint}"
@@ -228,8 +221,7 @@ def post_choice_step(
 def post_prompt_step() -> Step:
     """The job that posts the prompt for one session in a dialogue's channel.
 
-    The payload is ``channel_id``, ``round_id``, ``session_type`` and, optionally,
-    ``override_fl`` (the wording of a resubmission's and an amendment's hint). It returns
+    The payload is ``channel_id``, ``round_id`` and ``session_type``. It returns
     ``{"message_id": <id>}``.
     """
 
@@ -246,7 +238,6 @@ def post_prompt_step() -> Step:
         text = session_prompt(
             SessionType(payload["session_type"]),
             is_sprint=row.format is RoundFormat.SPRINT,
-            override_fl=bool(payload.get("override_fl", False)),
         )
         message_id = await _send(
             channel, text, mentions=discord.AllowedMentions.none(),

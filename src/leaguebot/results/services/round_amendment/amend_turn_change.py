@@ -435,7 +435,7 @@ def turn_steps(
         channel_id = int(payload["channel_id"])
         asking: list[PlannedStep] = [PlannedStep(POST_PROMPT, {
             "channel_id": channel_id, "round_id": int(payload["round_id"]),
-            "session_type": upcoming.value, "override_fl": True,
+            "session_type": upcoming.value,
         })]
         if payload.get("several"):
             # Which of the amendment's sessions is asked for, as the pastes follow one another.

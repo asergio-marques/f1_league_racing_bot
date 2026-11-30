@@ -621,7 +621,7 @@ def turn_steps(
                 POST_PROMPT,
                 {
                     "channel_id": channel_id, "round_id": round_id,
-                    "session_type": upcoming.value, "override_fl": True,
+                    "session_type": upcoming.value,
                 },
             ))
             return StepResult(result={"saved": True}, lines=lines, then=tuple(then))

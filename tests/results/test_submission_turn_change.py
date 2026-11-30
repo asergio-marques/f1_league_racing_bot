@@ -128,8 +128,6 @@ def _said(league: SeasonLeague) -> str:
     return "\n".join(league.texts(SUBMISSION_CHANNEL))
 
 
-@pytest.mark.xfail(strict=True, reason="#707: the race prompt still says the FL: line may be "
-                   "the first line only")
 async def test_a_paste_is_marked_at_once_and_saved_with_the_next_prompt_when_its_turn_comes(
     tmp_path, monkeypatch,
 ):

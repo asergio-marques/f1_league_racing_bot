@@ -364,7 +364,7 @@ def amend_open_change(
             }),
             PlannedStep(POST_PROMPT, {
                 "channel_id": channel_id, "round_id": int(payload["round_id"]),
-                "session_type": sessions[0].value, "override_fl": True,
+                "session_type": sessions[0].value,
             }),
             PlannedStep(ARM_LAPSE, {"channel_id": channel_id}),
         ))
