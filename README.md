@@ -427,7 +427,7 @@ If the bot has never been configured on the server, these refuse and point you a
 
 Both roles are the league's, not the signup module's. Disabling a module does not clear them. Neither is required unless the signup module is enabled; while it is, `/signup open` and confirming a season's configuration each refuse until both are set, both are still on the server, and the bot can grant the driver role.
 
-**The driver role must be one the bot can grant.** `/bot driver-role` refuses `@everyone`, a role an integration manages (a bot's own role, Server Booster, a linked role), a role at or above the bot's own highest role, and any role at all while the bot lacks **Manage Roles** — each with the reason. Every approval grants it, and with the signup module off every confirmation of placements, and a grant Discord refuses would otherwise only reach the host's log.
+**The driver role must be one the bot can grant.** `/bot driver-role` refuses `@everyone`, a role managed by Discord or a bot (a bot's own role, Server Booster, a linked role), a role at or above the bot's own highest role, and any role at all while the bot lacks **Manage Roles** — each with the reason. Every approval grants it, and with the signup module off every confirmation of placements, and a grant Discord refuses would otherwise only reach the host's log.
 
 Setting a new base role, while the signup module is enabled, moves the signup channel's permissions to it, and the role it replaces loses its access; while the module is off it touches nothing on the channel, and switching signup on gives the role its permissions. If Discord refuses the permission change, the role is still set and the channel can be fixed by hand. The driver role touches no channel.
 
@@ -1404,7 +1404,7 @@ Opens a form taking the team's shorthand, its full name and its role together. T
 
 **One role per team.** A role belongs to one team only, the Reserve team included. A role another team already holds is refused, naming that team, and the team is not added.
 
-**The role must be one the bot can grant**, since it is granted to every driver placed in the team. Each of these is refused when you choose it, saying why: `@everyone`; a role managed by an integration (a bot's own role, Server Booster, a linked role); a role at or above the bot's own highest role — move the bot's above it; and any role at all while the bot has no **Manage Roles** permission.
+**The role must be one the bot can grant**, since it is granted to every driver placed in the team. Each of these is refused when you choose it, saying why: `@everyone`; a role managed by Discord or a bot (a bot's own role, Server Booster, a linked role); a role at or above the bot's own highest role — move the bot's above it; and any role at all while the bot has no **Manage Roles** permission.
 
 #### `/team remove` — Remove a team from the server list
 *Access: League admin*
