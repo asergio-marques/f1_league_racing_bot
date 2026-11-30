@@ -273,7 +273,8 @@ async def _posts(
     applied: list[dict[str, Any]],
 ) -> list[PlannedStep]:
     """The cards, the lineups and the sheets the sanctions applied owe: the sheet of the
-    division, marking who was sanctioned, once, and a sacked driver's other divisions."""
+    division, once, and a sacked driver's other divisions. A sheet carries no list of who was
+    sanctioned: it marks the sanctions recorded against its drivers (`attendance_sheet`)."""
     sanctioned: dict[int, set[int]] = {
         division_id: {entry["driver_profile_id"] for entry in applied}
     }
@@ -307,7 +308,6 @@ async def _posts(
         )
     posts.append(PlannedStep(sheet_posting.POST_SHEET, {
         "division_id": division_id, "division_name": name, "round_id": latest,
-        "sanctioned": sorted(sanctioned[division_id]),
     }))
     for other in sanctioned:
         if other == division_id:
@@ -317,7 +317,6 @@ async def _posts(
             continue  # the division has posted no sheet yet, so there is none to correct
         posts.append(PlannedStep(sheet_posting.POST_SHEET, {
             "division_id": other, "division_name": names[other], "round_id": their_latest,
-            "sanctioned": sorted(sanctioned[other]),
         }))
     return posts
 

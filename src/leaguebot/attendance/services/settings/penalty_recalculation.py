@@ -140,7 +140,7 @@ def _with_outcome(line: str, outcome: str) -> str:
 def _merged(planned: list[PlannedStep], latest: dict[int, int]) -> list[PlannedStep]:
     """*planned*, the jobs of every division's recalculation, with a division's sheet and its
     lineup once each: a sheet two divisions' sanctions both owe is one post, against the division's
-    latest round (*latest*, by division) and marking everyone either sanctioned."""
+    latest round (*latest*, by division)."""
     merged: list[PlannedStep] = []
     sheets: dict[int, PlannedStep] = {}
     lineups: set[int] = set()
@@ -150,8 +150,6 @@ def _merged(planned: list[PlannedStep], latest: dict[int, int]) -> list[PlannedS
             payload = {**step.payload, "round_id": latest.get(division_id,
                                                               step.payload["round_id"])}
             if division_id in sheets:
-                both = {*sheets[division_id].payload["sanctioned"], *payload["sanctioned"]}
-                sheets[division_id].payload["sanctioned"] = sorted(both)
                 continue
             sheets[division_id] = PlannedStep(step.name, payload)
             merged.append(sheets[division_id])
