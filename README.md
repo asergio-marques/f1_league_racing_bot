@@ -1437,7 +1437,7 @@ Replaces `/team rename` and `/team role`. Name the team by its shorthand, and it
 
 **A role another team already holds is refused**, naming that team; nothing changes and no driver is moved. The role must also be one the bot can grant, on the same terms as `/team add`.
 
-**The reply and the log line state what the change replaced.** Each changed name reads *old → new*, a name left as it was is written as it stands, and the role reads as it was and as it became: *Old (@Old) → New (@New)*. A role the server no longer has is written as its mention alone, and a team that held none as *no role*. What counts as "old" is what the change replaced when it was saved, which an earlier change still waiting in the queue may have altered since the form was opened.
+**The reply and the log line state what the change replaced.** The log line gives the full name and the shorthand, each changed one as *old → new* and one left as it was as it stands; the reply names only what changed, each changed name as *old → new*. Where the role is changed, both give it as it was and as it became: *Old (@Old) → New (@New)*. A role the server no longer has is written as its mention alone, and a team that held none as *no role*. What counts as "old" is what the change replaced when it was saved, which an earlier change still waiting in the queue may have altered since the form was opened.
 
 **Changing the shorthand changes the artwork filename**, and the reply tells you the old name and the new one so you can rename the file in your team image directory.
 
