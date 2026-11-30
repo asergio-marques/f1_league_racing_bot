@@ -72,7 +72,7 @@ _PHASES: dict[str, tuple[str, str, str, str]] = {
     "phase_3_hours": ("phase-3-deadline", "Phase 3", "hour(s)", "h"),
 }
 
-_CONFIRMED = "❌ Phase deadline configuration cannot be changed once a season's placements are confirmed."
+_CONFIRMED = "❌ The weather phase deadlines cannot be changed once a season's placements are confirmed."
 
 
 def _shown(payload: dict[str, Any]) -> str:
