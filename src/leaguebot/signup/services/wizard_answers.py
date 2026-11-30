@@ -20,7 +20,8 @@ the queue's: the press's acknowledgement is updated and one line records it.
 the question its button sat on, and `take_answer_buttons`, right after the save, edits that
 question (addressed by its id, so the channel is not read) to carry Cancel Signup alone, so that a
 press of an answer button on a question the wizard has moved past is not offered. The edit is
-decoration: where Discord refuses it, the answer stands.
+decoration: where Discord refuses it, or finds the question gone, the answer stands, the next
+question is posted and one line in the log channel says which.
 
 **The last answer hands over.** It saves the complete draft on the lane and asks, as a follow-on
 of its own save, `signup.submit` of the league: the signup is saved, the driver moved to Pending
@@ -646,6 +647,7 @@ where its message is known. *signup* is the module service, *queue_of* the chang
         if button is not None and isinstance(answered, int):
             planned.append(PlannedStep(TAKE_ANSWER_BUTTONS, {
                 "user_id": user_id, "channel_id": channel_id, "message_id": answered,
+                "step": STEP_NAMES[wizard.wizard_state],
             }))
         if kind != "done":
             planned.append(PlannedStep(ARM_INACTIVITY, {"user_id": user_id}))
@@ -704,7 +706,16 @@ where its message is known. *signup* is the module service, *queue_of* the chang
             str(pl["user_id"]), queue_of(), signup=signup(), config=config, drivers=drivers(),
         )
         taken = await replace_view(channel, int(pl["message_id"]), only_cancel)
-        return StepResult(result={"buttons": taken})
+        if taken == "done":
+            return StepResult(result={"buttons": taken})
+        who = await mention_or_name(ctx.db_path, pl["user_id"])
+        question = f"{who}'s {str(pl['step']).lower()} question in <#{channel.id}>"
+        line = (
+            f"{ctx.named} | Signup | ⚠️ The answer buttons on {question} could not be removed; "
+            "a press of one is refused." if taken == "refused"
+            else f"{ctx.named} | Signup | {question} was already gone."
+        )
+        return StepResult(result={"buttons": taken}, lines=(line,))
 
     async def arm_inactivity(ctx: StepContext) -> StepResult:
         arm_once(INACTIVITY_TIMER, str(ctx.step_payload["user_id"]), now() + INACTIVITY)

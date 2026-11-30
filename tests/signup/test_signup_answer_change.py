@@ -479,8 +479,6 @@ PLATFORM_QUESTION = 7101
     pytest.param(http_error(discord.NotFound, status=404, text="Unknown Message"), 0, 1,
                  id="the question already gone"),
 ])
-@pytest.mark.xfail(strict=True, reason="#747: an answered question's buttons are not taken down, "
-                                       "nor a refusal noted")
 async def test_an_answered_question_discord_will_not_edit_is_noted_and_the_answer_stands(
     tmp_path, refusal, warned, gone,
 ):
