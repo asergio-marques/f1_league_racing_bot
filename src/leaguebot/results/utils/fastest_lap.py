@@ -26,6 +26,15 @@ class LapRow(Protocol):
     fastest_lap: str | None
 
 
+def has_recorded_lap(lap: str | None) -> bool:
+    """Whether *lap* is a recorded fastest lap: a time the paste's own reader reads.
+
+    The comparison below counts a row exactly where this holds. A missing cell, ``N/A``, a
+    retirement literal or anything else that reader refuses is no recorded lap.
+    """
+    return parse_time(lap) is not None
+
+
 def fastest_lap_setter(rows: Sequence[LapRow]) -> int | None:
     """Return the driver_user_id of the driver who set the fastest lap, or None.
 
