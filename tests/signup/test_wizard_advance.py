@@ -57,6 +57,8 @@ from tests.support.season_league import (
 KIMI_CHANNEL = SIGNUP_CHANNEL_BASE + SIGNING_UP
 KIMI_LANE = f"channel:{KIMI_CHANNEL}"
 INACTIVITY_TIMER = "signup_inactivity"
+#: The notes question, posted earlier in Kimi's signup channel.
+NOTES_QUESTION = 7101
 #: Every answer Kimi has given before his notes, his last question.
 ANSWERED_TO_NOTES = {
     "discord_username": "kimi",
@@ -418,11 +420,25 @@ async def test_the_last_step_commits_the_signup(tmp_path):
     assert [row["season_id"] for row in records] == [SEASON_ID]
 
 
+@pytest.mark.xfail(strict=True, reason="#747: a question answered by typing keeps its answer "
+                                       "buttons")
 async def test_the_final_answers_are_saved_before_the_commit_reads_them(tmp_path):
     """The commit reads the draft back out of the database, so an unsaved last answer would be
-    committed as though never given. Kimi types "See you there" as his notes; once the queue
-    runs his saved signup holds them."""
+    committed as though never given. The notes question stands in Kimi's signup channel with its
+    No Notes and Cancel Signup buttons, and the channel is read back as it stands. Kimi types
+    "See you there" as his notes; once the queue runs his saved signup holds them, and the notes
+    question is left carrying one button, Cancel Signup, its No Notes gone."""
+    from leaguebot.signup.services.signup_views import NoNotesButtonView
+    from tests.signup.test_closing_steps import _posted_earlier, _read_back
+    from tests.support.season_league import BOT_USER_ID
+
     league = await _league(tmp_path, "COLLECTING_NOTES", draft=ANSWERED_TO_NOTES)
+    chan = league.channel(KIMI_CHANNEL)
+    _read_back(chan)
+    question = _posted_earlier(
+        chan, NOTES_QUESTION, author=BOT_USER_ID, content="Step 9 — Additional Notes",
+        view=NoNotesButtonView(str(SIGNING_UP), league.bot.change_queue),
+    )
 
     await _type(league, "See you there")
     await run_queue(league.bot)
@@ -431,6 +447,9 @@ async def test_the_final_answers_are_saved_before_the_commit_reads_them(tmp_path
         "SELECT notes FROM signup_records WHERE discord_user_id = ?", str(SIGNING_UP)
     )
     assert record["notes"] == "See you there"
+    assert [child.label for row in question.components for child in row.children] == [
+        "Cancel Signup"
+    ]
 
 
 # ---------------------------------------------------------------------------
