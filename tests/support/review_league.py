@@ -322,9 +322,13 @@ class AttendanceDouble:
         if self.recalculate_fails is not None:
             raise self.recalculate_fails
 
-    async def post_sheet(self, round_id: int, division_id: int, *, sanctioned: Any,
-                         as_text: bool, earlier_lines: tuple[str, ...] = ()
+    async def post_sheet(self, round_id: int, division_id: int, *,
+                         as_text: bool, earlier_lines: tuple[str, ...] = (),
+                         sanctioned: Any = None,
                          ) -> dict[str, Any] | None:
+        # *sanctioned* is taken and ignored while the review still hands it (#711): the sheet
+        # marks a sanction from the record, and the tests that pin the call no longer hand it
+        # are the review's own sheet tests, whose fakes refuse it.
         if not self.league.attendance_on:
             return None
         self.calls.append(("post_sheet", division_id, as_text))

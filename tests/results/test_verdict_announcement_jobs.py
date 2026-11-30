@@ -1258,6 +1258,9 @@ def _told_once(interaction: Any, label: str, held: int) -> None:
     assert told.count(NOTICE_DETAIL) == 1, told
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#711: the review still hands attendance's sheet the drivers sanctioned upon it"
+)
 @pytest.mark.parametrize("refused", [False, True], ids=["posted", "refused_then_retried"])
 async def test_a_review_s_attendance_sheet_drawn_with_notices_is_framed_kept_and_listed_in_the_reply(
     tmp_path, refused,
@@ -1290,10 +1293,14 @@ async def test_a_review_s_attendance_sheet_drawn_with_notices_is_framed_kept_and
     block = NoticeBlock(notices_block(_SHEET_DRAWN, _GROUPED_NOTICE))
     posted = {"new": 9001, "channel_id": 4242, "takes_slot": False, "faults": []}
 
-    async def _post_sheet(_round_id: int, _division_id: int, *, sanctioned: Any, as_text: bool,
+    sheets_asked: list[bool] = []
+
+    async def _post_sheet(_round_id: int, _division_id: int, *, as_text: bool,
                           earlier_lines: tuple[str, ...] = ()) -> dict[str, Any]:
-        # The sheet before the sanctions is posted plain; the one after them is drawn.
-        if not sanctioned:
+        # The sheet before the sanctions, the first asked for, is posted plain; the one after
+        # them is drawn.
+        sheets_asked.append(as_text)
+        if len(sheets_asked) == 1:
             return posted
         if refused and not as_text:
             raise StepFailedOnDiscord(

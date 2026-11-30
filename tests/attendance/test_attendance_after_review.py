@@ -709,6 +709,7 @@ async def test_an_unexpected_value_error_is_a_failure_not_a_refusal(tmp_path):
     assert await _state(db_path, MAX) == ("ASSIGNED", 1)
 
 
+@pytest.mark.xfail(strict=True, reason="#711: attendance's post_sheet still takes the drivers sanctioned upon the posting")
 async def test_a_sheet_discord_refuses_raises_and_is_not_put_on_the_retry_queue(tmp_path):
     """Defect 4: the sheet's failure stops the queue and is retried there, so it raises
     `StepFailedOnDiscord`; nothing is put on the old retry queue, and the sheet posted earlier is
@@ -724,7 +725,7 @@ async def test_a_sheet_discord_refuses_raises_and_is_not_put_on_the_retry_queue(
     with patch("leaguebot.framework.services.posting.retry_service.enqueue", new=AsyncMock()) as enqueue:
         with pytest.raises(StepFailedOnDiscord):
             with in_a_job():
-                await hook.post_sheet(LATEST_ROUND, DIVISION_ID, sanctioned=set(), as_text=False)
+                await hook.post_sheet(LATEST_ROUND, DIVISION_ID, as_text=False)
 
     channel.send.assert_awaited_once()
     enqueue.assert_not_awaited()
@@ -736,6 +737,7 @@ async def test_a_sheet_discord_refuses_raises_and_is_not_put_on_the_retry_queue(
     assert row["attendance_message_id"] == str(OLD_SHEET)
 
 
+@pytest.mark.xfail(strict=True, reason="#711: attendance's post_sheet still takes the drivers sanctioned upon the posting")
 async def test_every_method_does_nothing_while_attendance_is_off(tmp_path):
     """Each method checks attendance's switch itself; the writers read it on the connection they
     are handed. With attendance off and Lewis over the autosack threshold: no driver is owed a
@@ -760,7 +762,7 @@ async def test_every_method_does_nothing_while_attendance_is_off(tmp_path):
     assert await hook.sanction_candidates(LATEST_ROUND, DIVISION_ID) == []
     await hook.check_sanction(LATEST_ROUND, DIVISION_ID, owed)
     await hook.announce_sanction(LATEST_ROUND, DIVISION_ID, owed, as_text=False)
-    await hook.post_sheet(LATEST_ROUND, DIVISION_ID, sanctioned={LEWIS}, as_text=False)
+    await hook.post_sheet(LATEST_ROUND, DIVISION_ID, as_text=False)
     await hook.refresh_lineup(DIVISION_ID, as_text=False)
     async with get_connection(db_path) as db:
         # A pardon of Lewis's, kept by an amendment's snapshot taken while attendance was on;
