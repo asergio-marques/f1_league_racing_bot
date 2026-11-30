@@ -351,7 +351,7 @@ SESSION_NOTICE = "Font7 was unavailable, so a substitute was drawn"
 ])
 @pytest.mark.xfail(strict=True, reason=TOLD_PENDING)
 async def test_the_approval_s_outcome_names_the_session_picture_drawn_with_notices(
-    tmp_path, refused,
+    tmp_path, refused, caplog,
 ):
     """Images on and the results picture's template sound: the league manager Alex presses
     Approve on round 3's appeals review, and the Feature Race picture republished under "Final
@@ -363,10 +363,11 @@ async def test_the_approval_s_outcome_names_the_session_picture_drawn_with_notic
     "Font substituted", naming its field. Alex pressed in the submission channel, which the approval
     deletes last. At a stop the channel still stands, so Alex's reply is updated once, to say the
     approval is stopped; after the deletion it is not edited again (and never, where the post goes
-    through at the first try), and the interaction channel is told the round is final and
-    the line ends in one "Image notices" section listing the picture under the name its log line
-    gives it, linked to the log channel's message holding it, and the notice beneath, once (owner
-    decision 2026-11-24; image spec, Errors and the rejection of input, #550; issues #635, #705)."""
+    through at the first try), no error is logged for the lost reply, and the interaction channel
+    is told the round is final and the line ends in one "Image notices" section listing the
+    picture under the name its log line gives it, linked to the log channel's message holding it,
+    and the notice beneath, once (owner decision 2026-11-24; image spec, Errors and the rejection
+    of input, #550; issues #635, #705)."""
     from leaguebot.image.models.image_module import RenderNotice
     from tests.results.test_rounds_sync_change import _results_drawn
 
@@ -379,7 +380,7 @@ async def test_the_approval_s_outcome_names_the_session_picture_drawn_with_notic
     )]
     if refused:
         results.send_fails = http_error(text="Discord is down")
-    with stack:
+    with stack, caplog.at_level(logging.INFO):
         interaction = await _approve(league, pressed_in=SUBMISSION_CHANNEL)
         if not refused:
             reply_lost(interaction)
@@ -396,6 +397,7 @@ async def test_the_approval_s_outcome_names_the_session_picture_drawn_with_notic
         assert re.fullmatch(
             r"❌ .+ is stopped at job #\d+ and will be tried again\.", updated_reply(interaction),
         ), updated_reply(interaction)
+    assert _reply_errors(caplog) == []
     told = _told(league)
     assert "✅ Round 3 (Pro) is final" in told, told
     assert told.count("⚠️ **Image notices**") == 1, told
