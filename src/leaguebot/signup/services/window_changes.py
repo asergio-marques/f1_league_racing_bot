@@ -106,7 +106,9 @@ from leaguebot.signup.services.closing_steps import (
 )
 from leaguebot.signup.services.information_post import post_information
 from leaguebot.signup.services.information_post import stamp as _stamp
-from leaguebot.signup.services.window_close import CLOSE_TIMER, CLOSE_TIMER_KEY, close_time_of
+from leaguebot.signup.services.window_close import (
+    CLOSE_TIMER, CLOSE_TIMER_KEY, close_time_ahead, close_time_of,
+)
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -148,14 +150,19 @@ __all__ = [
 ]
 
 
-def armed_close_refusal(close_at: str) -> str:
-    """Why signups may not be closed by hand while a close time is armed, without its mark.
+def armed_close_refusal(close_at: str | None, now: datetime) -> str | None:
+    """Why signups may not be closed by hand while a close time is still to come, without its
+    mark, or None where there is none: a close time already passed as of *now* (the queue's
+    clock) counts as none (`close_time_ahead`).
 
     It states the armed time and names the command that clears it, as the signup
     specification requires of ``/signup close``. ``/signup close`` and the Confirm Close it
     asks with both refuse with it, so the two cannot word it differently.
     """
-    armed = datetime.fromisoformat(close_at)
+    ahead = close_time_ahead(close_at, now)
+    if ahead is None:
+        return None
+    armed = datetime.fromisoformat(ahead)
     if armed.tzinfo is None:
         armed = armed.replace(tzinfo=timezone.utc)
     return (
@@ -737,8 +744,8 @@ def window_close_change(
                     "Run `/signup close` again."
                 )
             return Verdict.not_due("the signup window is not the one this close was asked about")
-        if command and cfg.close_at is not None:
-            return Verdict.refuse(f"⛔ {armed_close_refusal(cfg.close_at)}")
+        if command and (armed := armed_close_refusal(cfg.close_at, now())) is not None:
+            return Verdict.refuse(f"⛔ {armed}")
         if not command and await season_ending(ctx.db_path):
             return Verdict.not_due(
                 "a season's end or wind-down is in hand on the queue, and closes the window itself"

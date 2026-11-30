@@ -40,6 +40,19 @@ CLOSE_TIMER_KEY = "window"
 ARM_KIND = "signup.close_timer.arm"
 ARM_CLOSE_TIMER = "arm_close_timer"
 
+def close_time_ahead(close_at: str | None, now: datetime) -> str | None:
+    """The stored close time *close_at* only while it is still to come, as of *now*, else None.
+
+    **A close time already passed counts as none** wherever it is read for what it means to a
+    league: a manager closing by hand, the close-time commands, the Sign Up message. The close
+    timer and the restart catch-up read the stored time as it is, so that one that has passed
+    still closes the window; `/signup close-time cancel` is the one way to keep it open past it.
+    *now* is always the queue's clock, never the wall's.
+    """
+    due = parse_datetime(close_at)
+    return close_at if due is not None and due > now else None
+
+
 #: The states a close returns to Not Signed Up: a driver still filling in the wizard. One
 #: awaiting approval, awaiting a correction parameter or correcting keeps their state
 #: (FR-002/FR-003). ``signup_close`` reads this set to tell a manager which drivers the close

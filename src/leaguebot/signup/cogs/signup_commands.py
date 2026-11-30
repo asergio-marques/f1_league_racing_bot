@@ -611,12 +611,9 @@ async def signup_close(bot: LeagueBot, interaction: discord.Interaction) -> None
     # The refusal stays, so closing early remains two deliberate steps, but it names
     # `/signup close-time cancel`, which exists; it used to name `/signup cancel-timer`,
     # which never did, leaving `/module disable signup` as the only escape (issue #125).
-    if cfg.close_at is not None:
-        await refuse(
-            interaction,
-            f"❌ {armed_close_refusal(cfg.close_at)}",
-            what=describe(interaction),
-        )
+    armed = armed_close_refusal(cfg.close_at, bot.change_queue.now())
+    if armed is not None:
+        await refuse(interaction, f"❌ {armed}", what=describe(interaction))
         return
 
     # Every driver mid-signup is listed, in two groups: those the close will return to

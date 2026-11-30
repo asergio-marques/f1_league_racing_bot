@@ -271,10 +271,8 @@ class TestTheCloseRefusal:
 
     @pytest.mark.parametrize("passed, stopped", [
         pytest.param(False, False, id="close-time-ahead"),
-        pytest.param(True, False, id="close-time-passed", marks=pytest.mark.xfail(
-            strict=True, reason="#687: a close time already passed still refuses /signup close")),
-        pytest.param(True, True, id="close-time-passed-its-close-stopped", marks=pytest.mark.xfail(
-            strict=True, reason="#687: a close time already passed still refuses /signup close")),
+        pytest.param(True, False, id="close-time-passed"),
+        pytest.param(True, True, id="close-time-passed-its-close-stopped"),
     ])
     async def test_close_is_refused_only_while_its_close_time_is_still_to_come(
         self, tmp_path, passed, stopped
