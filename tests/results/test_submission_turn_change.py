@@ -363,9 +363,6 @@ RACE_PASTE_MAX_NO_LAP = (
             f"FL: <@102>\n{RACE_PASTE_MAX_NO_LAP}",
             "FL override <@102> has no recorded fastest lap",
             id="no-recorded-lap",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#769: an FL: line naming a driver with no lap is accepted"
-            ),
         ),
     ]
     + [
@@ -374,9 +371,6 @@ RACE_PASTE_MAX_NO_LAP = (
             f"2, <@102>, FER, {outcome}, N/A, N/A",
             "FL override <@102> has no recorded fastest lap",
             id=f"{outcome.lower()}-no-recorded-lap",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#769: an FL: line naming a driver with no lap is accepted"
-            ),
         )
         for outcome in ("DSQ", "DNS")
     ],

@@ -85,6 +85,7 @@ from leaguebot.results.services.submission.submission_steps import (
     post_step,
 )
 from leaguebot.results.utils import results_formatter
+from leaguebot.results.utils.fastest_lap import has_recorded_lap
 
 KIND = "results.submission.turn"
 CONFIG_KIND = "results.submission.config"
@@ -395,6 +396,22 @@ def turn_steps(
                     _say(
                         channel_id,
                         f"❌ FL override <@{fl_override}> is not in the submitted results. "
+                        "Please correct and resubmit.",
+                    ),
+                    again, *clear,
+                ),
+            )
+        if fl_override is not None and any(
+            r.driver_user_id == fl_override and not has_recorded_lap(r.fastest_lap)
+            for r in paste_reading._rows_of_kind(parsed, paste_reading.ParsedRaceRow)
+        ):
+            return StepResult(
+                result={"refused": "fastest lap"},
+                lines=(refused(f"FL override <@{fl_override}> has no recorded fastest lap"),),
+                then=(
+                    _say(
+                        channel_id,
+                        f"❌ FL override <@{fl_override}> has no recorded fastest lap. "
                         "Please correct and resubmit.",
                     ),
                     again, *clear,
