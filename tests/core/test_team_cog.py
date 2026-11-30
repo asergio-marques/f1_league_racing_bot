@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
 from tests.support.undecorate import undecorate
 
 
@@ -42,7 +44,6 @@ def _make_season(season_number: int = 3, season_id: int = 1, stage=None) -> Magi
 def _make_bot(
     *,
     setup_season=None,
-    season_team_names: set | None = None,
     teams_with_roles: list | None = None,
 ) -> MagicMock:
     from leaguebot.core.services.drivers.team_service import TeamService
@@ -50,7 +51,6 @@ def _make_bot(
     bot = MagicMock()
     # Held to the service's real methods, so a stub cannot outlive the method it stands for.
     bot.team_service = MagicMock(spec_set=TeamService)
-    bot.team_service.get_setup_season_team_names = AsyncMock(return_value=season_team_names or set())
     bot.team_service.get_teams_with_roles = AsyncMock(return_value=teams_with_roles or [])
     bot.season_service.get_setup_season = AsyncMock(return_value=setup_season)
     bot.output_router.post_log = AsyncMock()
@@ -92,59 +92,54 @@ class TestTeamList:
 
         await _unwrap(cog.team_list)(cog, interaction)
 
-        bot.team_service.get_setup_season_team_names.assert_not_awaited()
         args, kwargs = interaction.followup.send.call_args
         content = args[0] if args else kwargs["content"]
+        assert content.startswith("**Server team list:**")
         assert "Ferrari" in content
         assert "Alpine" in content
         assert "⚠️" not in content
 
-    async def test_setup_season_matching_shows_unified_header(self):
+    @pytest.mark.parametrize(
+        "stage",
+        [
+            pytest.param(
+                "CONFIGURATION",
+                id="setup_season_in_configuration",
+            ),
+            pytest.param(
+                "SIGNUPS",
+                id="setup_season_past_configuration",
+            ),
+        ],
+    )
+    async def test_the_server_list_is_shown_whatever_the_season(self, stage):
+        """A division copies the server list as it is added, so a season's list is never other
+        than the server's: while a season is in setup, at any stage, the command shows the server
+        list alone, with no warning and no caveat."""
         from leaguebot.core.cogs.team_cog import TeamCog
+        from leaguebot.core.models.season import SeasonStage
         teams = [
-            {"name": "Ferrari", "full_name": "Ferrari Racing", "max_seats": 2, "is_reserve": False, "role_id": None},
+            {"name": "Ferrari", "full_name": "Ferrari Racing", "max_seats": 2, "is_reserve": False, "role_id": 111},
             {"name": "Alpine", "full_name": "Alpine Racing", "max_seats": 2, "is_reserve": False, "role_id": None},
         ]
-        season = _make_season(season_number=3)
-        bot = _make_bot(
-            teams_with_roles=teams,
-            setup_season=season,
-            season_team_names={"Ferrari", "Alpine"},
-        )
+        season = _make_season(season_number=3, stage=SeasonStage(stage))
+        bot = _make_bot(teams_with_roles=teams, setup_season=season)
         cog = TeamCog(bot)
         interaction = _make_interaction()
 
         await _unwrap(cog.team_list)(cog, interaction)
 
-        args, kwargs = interaction.followup.send.call_args
-        content = args[0] if args else kwargs["content"]
-        assert "Season 3 will use this list" in content
-        assert "⚠️" not in content
-
-    async def test_setup_season_divergent_shows_warning(self):
-        from leaguebot.core.cogs.team_cog import TeamCog
-        teams = [
-            {"name": "Ferrari", "full_name": "Ferrari Racing", "max_seats": 2, "is_reserve": False, "role_id": None},
-            {"name": "Alpine", "full_name": "Alpine Racing", "max_seats": 2, "is_reserve": False, "role_id": None},
-        ]
-        season = _make_season(season_number=3)
-        bot = _make_bot(
-            teams_with_roles=teams,
-            setup_season=season,
-            season_team_names={"Ferrari"},  # Alpine missing from season
-        )
-        cog = TeamCog(bot)
-        interaction = _make_interaction()
-
-        await _unwrap(cog.team_list)(cog, interaction)
-
-        # May be one or more followup calls due to splitting
-        all_content = " ".join(
+        content = " ".join(
             (call.args[0] if call.args else call.kwargs.get("content", ""))
             for call in interaction.followup.send.await_args_list
         )
-        assert "⚠️" in all_content
-        assert "Season 3" in all_content
+        assert content.startswith("**Server team list:**")
+        lines = [line.strip() for line in content.splitlines()]
+        # Each team is shown by all three of its names: full name, shorthand and role.
+        assert "Ferrari Racing — `Ferrari` → <@&111>" in lines
+        assert "Alpine Racing — `Alpine` → no role" in lines
+        assert "⚠️" not in content
+        assert "will use this list" not in content
 
 
 # ---------------------------------------------------------------------------

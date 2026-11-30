@@ -557,24 +557,6 @@ class TeamService:
             text, await self.get_teams_with_roles(), scope=" in the server's list"
         )
 
-    async def get_setup_season_team_names(
-        self, season_id: int
-    ) -> set[str]:
-        """Return unique non-reserve team names across all divisions of a SETUP season."""
-        async with get_connection(self._db_path) as db:
-            cursor = await db.execute(
-                """
-                SELECT DISTINCT ti.name
-                FROM team_instances ti
-                JOIN divisions d ON d.id = ti.division_id
-                JOIN seasons s   ON s.id = d.season_id
-                WHERE s.id = ? AND ti.is_reserve = 0
-                """,
-                (season_id,),
-            )
-            rows = await cursor.fetchall()
-        return {r["name"] for r in rows}
-
     async def division_race_team_names(self, season_id: int) -> list[tuple[str, list[str]]]:
         """Each division of the season, in tier order, with the names of its race teams (the
         reserve team left out) in name order: what the season review checks the names of."""
