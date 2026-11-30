@@ -655,8 +655,9 @@ def team_reserve_role_change(
     (`was_role_id`, None where it held none), with `was_role_name` as the server named it then,
     None where the server no longer had it.
 
-    The line states the role the save replaced, not the one held at the ask: the save returns it
-    (`was_role_id`), as a change asked earlier may have moved the team to another before this ran.
+    The line and the reply state the role the save replaced, not the one held at the ask: the save
+    returns it (`was_role_id`), as a change asked earlier may have moved the team to another before
+    this ran.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -713,13 +714,14 @@ def team_reserve_role_change(
         refused = _refused(ctx)
         if refused is not None:
             return refused
-        if _saved(ctx) is None:
+        saved = _saved(ctx)
+        if saved is None:
             return NOTHING_RESERVED
-        role_id = ctx.payload["role_id"]
-        reply = (
-            "✅ Reserve team role cleared." if role_id is None
-            else f"✅ Reserve team role set to <@&{role_id}>."
-        )
+        payload = ctx.payload
+        role_id = None if payload["role_id"] is None else int(payload["role_id"])
+        reply = "✅ Reserve team role: " + _role_was_to(
+            saved["was_role_id"], payload, role_id, payload["role_name"]
+        ) + "."
         moved = _moved(ctx)
         if moved:
             reply += f" {moved} seated driver(s) moved to the new role."

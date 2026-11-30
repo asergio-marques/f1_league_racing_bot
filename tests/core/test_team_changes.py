@@ -870,8 +870,6 @@ async def _mac_added_meanwhile(league):
 
 
 _NAMED_FROM = {"shorthand": "McLaren", "full_name": "McLaren F1 Team"}
-#: The line and the reply naming the role a team's change replaced, and not only the one it set.
-_WAS_NAMED = "#748: the line and reply name the new values alone, not what the change replaced"
 #: McLaren's role as it stood, and Alpine's that `/team modify` gives it, as the reply names each.
 _MCLAREN_TO_ALPINE = _was_to(_named("McLaren", 812), _named("Alpine", ALPINE_ROLE))
 #: What `/team modify` of McLaren changes, and what each change saves, records, logs and replies.
@@ -1546,12 +1544,9 @@ async def _reserves_role_now_managed(league):
 @pytest.mark.parametrize(
     "role_id, role",
     [
-        pytest.param(RESERVES_ROLE, _RESERVE_TO_RESERVES, id="set",
-                     marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED)),
-        pytest.param(None, _RESERVE_CLEARED, id="cleared",
-                     marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED)),
-        pytest.param(RESERVE_ROLE, _RESERVE_NAMED, id="the-role-it-holds",
-                     marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED)),
+        pytest.param(RESERVES_ROLE, _RESERVE_TO_RESERVES, id="set"),
+        pytest.param(None, _RESERVE_CLEARED, id="cleared"),
+        pytest.param(RESERVE_ROLE, _RESERVE_NAMED, id="the-role-it-holds"),
     ],
 )
 async def test_a_team_reserve_role_its_mapping_audit_entry_and_line_are_one_save(
@@ -1770,7 +1765,6 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_reserve_role_and_th
     assert last_said(haas) == _added("Haas", "Haas F1 Team", HAAS_ROLE)
 
 
-@pytest.mark.xfail(strict=True, reason=_WAS_NAMED)
 async def test_a_team_reserve_role_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The season is in Configuration, and the Reserve team is mapped to 815. Admin runs
     `/team reserve-role` with 816 and is acknowledged; before the queue runs it, they run it again,
@@ -1823,10 +1817,8 @@ async def _reserve_seated_league(tmp_path, *seated: int):
 @pytest.mark.parametrize(
     "role_id, role",
     [
-        pytest.param(RESERVES_ROLE, _RESERVE_TO_RESERVES, id="set",
-                     marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED)),
-        pytest.param(None, _RESERVE_CLEARED, id="cleared",
-                     marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED)),
+        pytest.param(RESERVES_ROLE, _RESERVE_TO_RESERVES, id="set"),
+        pytest.param(None, _RESERVE_CLEARED, id="cleared"),
     ],
 )
 async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save(
@@ -1878,7 +1870,6 @@ async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save
     assert _team_lines(await log_lines(league), "/team reserve-role") == [_reserve_line(role)]
 
 
-@pytest.mark.xfail(strict=True, reason=_WAS_NAMED)
 async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queue_goes_on(
     tmp_path,
 ):
@@ -1969,16 +1960,13 @@ _RESERVES_NAMED = _named("Reserves", RESERVES_ROLE)
             _reserve_s_role_deleted, "/team reserve-role", RESERVES_ROLE,
             _was_to(_named(None, RESERVE_ROLE), _RESERVES_NAMED),
             id="reserve-role-its-role-deleted",
-            marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
         ),
         pytest.param(
             _reserves_on_the_server, "/team reserve-role", RESERVES_ROLE,
             _was_to("no role", _RESERVES_NAMED), id="reserve-role-no-role-held-set",
-            marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
         ),
         pytest.param(
             None, "/team reserve-role", None, "cleared", id="reserve-role-no-role-held-cleared",
-            marks=pytest.mark.xfail(strict=True, reason=_WAS_NAMED),
         ),
     ],
 )
