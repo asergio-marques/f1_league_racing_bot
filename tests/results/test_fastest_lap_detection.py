@@ -136,11 +136,7 @@ _READ_ONLY_BY_THE_OLD_PARSER = ["1:23.4", "83", "1:5.000", "1:75.000", "-5.000",
 
 @pytest.mark.parametrize(
     "bad",
-    ["N/A", "", "quick", "-", "1:2:3:4.5", "abc.def"]
-    + [
-        pytest.param(bad, marks=pytest.mark.xfail(strict=True, reason=_NOT_YET))
-        for bad in _READ_ONLY_BY_THE_OLD_PARSER
-    ],
+    ["N/A", "", "quick", "-", "1:2:3:4.5", "abc.def"] + _READ_ONLY_BY_THE_OLD_PARSER,
 )
 def test_an_unreadable_time_never_wins(bad):
     """A cell the paste's time reader cannot read is no lap, so it loses to any real one — a
