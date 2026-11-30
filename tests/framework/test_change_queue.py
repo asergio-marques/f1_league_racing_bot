@@ -770,6 +770,46 @@ async def test_a_stop_after_the_reply_s_channel_is_taken_down_leaves_the_reply_a
     assert _lost_reply_errors(caplog) == []
 
 
+@pytest.mark.parametrize("refused", ["a line delivered", "the stop notice"])
+@pytest.mark.xfail(strict=True, reason=(
+    "#705: the queue still hands the router the press whose reply went with its channel"
+))
+async def test_a_log_channel_failure_is_not_followed_up_on_a_reply_taken_down(
+    env, caplog, refused,
+):
+    """A member presses in channel 707 for a change whose first job takes that channel down, the
+    reply going with it, and the log channel refuses everything it is sent. The second job then
+    either carries a log line, which the log channel refuses, or fails, so that the log channel
+    refuses its stop notice. The member is not told through a follow-up to the lost reply that
+    the log channel failed, and no error is logged for a follow-up that could not be sent; the
+    refused line still waits on the retry queue, or the queue stands stopped at the second job."""
+    from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
+
+    line = "Admin (<@4242>) | /dummy | Success"
+    second = (
+        _act("close", [], lines=[line]) if refused == "a line delivered"
+        else _fails_while({"fail": RuntimeError("boom")}, "close")
+    )
+    _queue(env, _taking_down(_type(steps=[_act("take_down", []), second])), channel_tell_change())
+    env.bot.log_channel.fails = http_error(discord.Forbidden, status=403, text="Missing Access")
+    interaction = member_interaction(env.bot)
+    interaction.channel_id = TAKEN_DOWN
+    reply_lost(interaction)
+
+    with caplog.at_level(logging.INFO):
+        await _ask(env, interaction=interaction)
+        await run_queue(env.bot)
+
+    if refused == "a line delivered":
+        assert any("Admin (`<@4242>`) | /dummy | Success" in queued
+                   for queued in await queued_log_lines(env.db_path))
+    else:
+        assert (await stopped_job(env.db_path))["name"] == "close"
+    assert interaction.followup.send.await_count == 0
+    assert interaction.edit_original_response.await_count == 0
+    assert _lost_reply_errors(caplog) == []
+
+
 # ---------------------------------------------------------------------------
 # Log lines and audit records
 # ---------------------------------------------------------------------------
