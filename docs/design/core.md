@@ -440,7 +440,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.round.rearm` | a cancellation refused in its save | none | the round's timed work armed again |
 | `season.round.cancel`, `season.division.cancel` | `/round cancel`, `/division cancel` | the rounds cancelled, the division finished, the season moved on | the modules' notices, the calendar, the closing line |
 | `season.cancel` | `/season cancel` | `apply`: the divisions and rounds cancelled; then `end`: history, driver pass, season cancelled | the swap of the `/driver` and `/signup` commands, notices, calls taken down, calendars, roles |
-| `season.complete` | `/season complete` | `settle`, then `end` (history, driver pass, season completed) | the swap of the `/driver` and `/signup` commands, each division's final posts, roles |
+| `season.complete` | `/season complete` | `settle`, then `end` (history, driver pass, season completed) | each division's final posts and the roles, planned by `settle` and run before `end`; after it the swap of the `/driver` and `/signup` commands |
 | `season.abort` | `/season abort` | `end`: the driver pass and the season deleted | the swap of the `/driver` and `/signup` commands, signup channels, roles, portraits |
 | `season.wind_down` | a follow-on of what finished the last division | the season turned down to Pending completion | — |
 | `season.review.post` | `/season placements-review`, `config-review` | none: the question's row is its job's `record` | the review's posts and its expiry timer |
