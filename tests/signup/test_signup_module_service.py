@@ -690,9 +690,6 @@ async def _seed_signed_up(db_path) -> None:
         await db.commit()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#737: signup cannot yet say which accounts have signed up"
-)
 @pytest.mark.parametrize("module_on", [True, False], ids=["signup on", "signup off"])
 async def test_an_account_has_signed_up_where_it_holds_any_signup(db_path, module_on):
     """Accounts 101 to 105 as `_seed_signed_up` leaves them, with signup switched on or off. Asked
