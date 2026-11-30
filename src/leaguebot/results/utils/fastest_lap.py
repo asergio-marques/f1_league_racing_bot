@@ -46,6 +46,8 @@ def fastest_lap_setter(rows: Sequence[LapRow]) -> int | None:
     best_driver: int | None = None
 
     for row in rows:
+        if not has_recorded_lap(row.fastest_lap):
+            continue
         t = parse_time(row.fastest_lap)
         if t is not None and (best_ms is None or t < best_ms):
             best_ms = t
