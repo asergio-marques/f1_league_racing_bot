@@ -341,7 +341,8 @@ class DivisionCog(commands.Cog):
     async def division_calendar_sync(
         self, interaction: discord.Interaction, name: str
     ) -> None:
-        """Post a division's calendar anew, as a change on the change queue.
+        """Post a division's calendar anew, as a change on the change queue, once the season's
+        placements are confirmed and until every division is done.
 
         Gated on **no** module: it refreshes whichever form the server's configuration
         calls for — the graphic where the images module and the `calendar` aspect are both
@@ -365,18 +366,19 @@ class DivisionCog(commands.Cog):
         it. Pinned by `test_a_season_with_no_number_still_draws_and_is_logged`.
         """
         from leaguebot.core.services.rounds import calendar_post_service as _calendar
-        from leaguebot.core.utils.season_gate import season_for_command
 
         await interaction.response.defer(ephemeral=True)
 
-        # Refused once every division is done: the calendar describes rounds somebody will drive,
-        # and a season pending completion has none left. It is no part of the end-of-season output
-        # either — completing posts the final classification and the final attendance sheet, and
-        # neither is a calendar.
-        season = await season_for_command(
-            interaction, self.bot.season_service, "division calendar-sync"
-        )
-        if season is None:
+        # Refused until the season's placements are confirmed, which is when a division's calendar
+        # is first posted, and again once every division is done: the calendar describes rounds
+        # somebody will drive, and a season pending completion has none left. It is no part of
+        # the end-of-season output either — completing posts the final classification and the
+        # final attendance sheet, and neither is a calendar. The rule is the change's own check's
+        # (`sync_refusal`), so that the two cannot disagree.
+        season = await self.bot.season_service.get_setup_or_active_season()
+        refusal = _calendar.sync_refusal(None if season is None else season.stage)
+        if season is None or refusal is not None:
+            await refuse(interaction, str(refusal), what=f"`/{_calendar.SYNC_COMMAND}`")
             return
 
         divisions = await self.bot.season_service.get_divisions(season.id)
