@@ -460,10 +460,10 @@ def planned_by_a_member_s_close(
 ) -> tuple[PlannedStep, ...]:
     """The jobs after the return of a close the queue was asked for: the Sign Up button's
     deletion, from the channel it was posted in (*button_channel_id*, the signup channel where
-    none is recorded), and the "Signups are now closed" post in the present signup channel (whose
-    record closes the window and moves the season on), then for each driver whose wizard held a
-    channel their notice, lock and deletion's arming. The payload's ``audit_action`` is what the
-    close is audited under."""
+    none is recorded), and the "Signups are now closed" post, which names no channel and posts in the
+    signup channel as it stands when it runs (whose record closes the window and moves the season
+    on), then for each driver whose wizard held a channel their notice, lock and deletion's
+    arming. The payload's ``audit_action`` is what the close is audited under."""
     planned: list[PlannedStep] = []
     if button_id is not None and channel_id is not None:
         planned.append(PlannedStep(DELETE_BUTTON, {
@@ -471,7 +471,6 @@ def planned_by_a_member_s_close(
             "message_id": int(button_id), "what": "Sign Up button", "division_name": "signups",
         }))
     planned.append(PlannedStep(POST_CLOSED, {
-        "channel_id": None if channel_id is None else int(channel_id),
         "audit_action": str(ctx.step_payload["audit_action"]), "advance_season": True,
     }))
     told: list[PlannedStep] = []

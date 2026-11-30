@@ -197,7 +197,6 @@ SIGNUP_CHANNEL, BUTTON_POSTED_IN = 620, 621
 BUTTON = 6201
 
 
-@pytest.mark.xfail(strict=True, reason="#687: the closed notice's job still names the signup channel as planned")
 @pytest.mark.parametrize(("recorded", "deleted_from"), [
     pytest.param(BUTTON_POSTED_IN, BUTTON_POSTED_IN, id="moved since"),
     pytest.param(None, SIGNUP_CHANNEL, id="no channel recorded"),

@@ -635,9 +635,11 @@ def window_close_jobs(
     """The jobs that close the signup window once a close nobody ran has returned its drivers:
     the Sign Up button's deletion where one stands, from *button_channel_id*, the channel it was
     posted in (the signup channel where none is recorded), then the "Signups are now closed" post
-    in the signup channel, *channel_id*, whose record closes the window. *cause* is a key of
-    `CLOSE_CAUSES`, *returned* how many drivers the close returned, for the line the post's record
-    writes."""
+    in the signup channel, whose record closes the window. The post names no channel: it reads the
+    signup channel as it stands when it runs, so a retry after `/signup channel` posts in the new
+    one. *channel_id* is the signup channel as planned, the default home of the button. *cause* is
+    a key of `CLOSE_CAUSES`, *returned* how many drivers the close returned, for the line the
+    post's record writes."""
     audit_action, head = CLOSE_CAUSES[cause]
     planned: list[PlannedStep] = []
     if button_message_id is not None and channel_id is not None:
@@ -646,7 +648,7 @@ def window_close_jobs(
             "message_id": button_message_id, "what": "Sign Up button", "division_name": "signups",
         }))
     planned.append(PlannedStep(POST_CLOSED, {
-        "channel_id": channel_id, "audit_action": audit_action, "head": head, "returned": returned,
+        "audit_action": audit_action, "head": head, "returned": returned,
     }))
     return tuple(planned)
 
@@ -657,8 +659,9 @@ def window_close_steps(
     """The two jobs that close the window in its channel, for a change that ends signups.
 
     `delete_button` takes the Sign Up button down (a button already gone completes it). `post_closed`
-    posts "Signups are now closed" in the signup channel, and in the save that marks it done its
-    record closes the window with the post's id (so the next opening deletes the notice), audits
+    posts "Signups are now closed" in the signup channel as it stands when the job runs, not as it
+    stood when the close was planned (a retry after `/signup channel` posts in the new one), and
+    in the save that marks it done its record closes the window with the post's id (so the next opening deletes the notice), audits
     the close and has the queue write the "Signups closed" line, where the payload gives a
     ``head`` for it (a close a member ran writes its own line in its last job), and moves the
     season on where it says ``advance_season`` (a season's end moves its own, and a season whose
@@ -673,9 +676,9 @@ def window_close_steps(
     async def post_closed(ctx: StepContext) -> StepResult:
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
         guild = await league_guild(ctx.bot)
-        found = None if guild is None or ctx.step_payload.get("channel_id") is None else (
-            guild.get_channel(int(ctx.step_payload["channel_id"]))
-        )
+        config = await signup_module_service().get_config()
+        channel_id = None if config is None else config.signup_channel_id
+        found = None if guild is None or channel_id is None else guild.get_channel(int(channel_id))
         if not isinstance(found, discord.TextChannel):
             raise StepFailedOnDiscord("the signup channel could not be found to post in")
         message_id = await post_standing_message(

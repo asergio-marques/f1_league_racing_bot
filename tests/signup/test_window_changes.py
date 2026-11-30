@@ -699,7 +699,6 @@ async def test_a_close_takes_the_sign_up_button_down_from_the_channel_it_was_pos
     assert window["signup_closed_message_channel_id"] == LEAGUE_SIGNUP_CHANNEL
 
 
-@pytest.mark.xfail(strict=True, reason="#687: the closed notice still goes to the channel set when the close was planned")
 @pytest.mark.parametrize("close", ["/signup close", "the close time"])
 async def test_a_stopped_closed_notice_retried_after_the_channel_is_set_posts_in_the_new_channel(
     tmp_path, close,
