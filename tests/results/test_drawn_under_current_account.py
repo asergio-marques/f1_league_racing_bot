@@ -109,3 +109,18 @@ async def test_drawing_a_completed_season_again_changes_nothing_stored(tmp_path)
 
     assert await _stored(db_path) == before
     assert ("R", PAST, 1) in before
+
+
+async def test_the_fastest_lap_override_is_read_under_the_current_account(tmp_path):
+    """An `FL:` line naming the driver's old account names the one they use now."""
+    from leaguebot.results.services.publishing.results_post_service import (
+        load_fastest_lap_override,
+    )
+
+    db_path = await _completed_season(tmp_path)
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE session_results SET fl_driver_override = ? WHERE id = 1", (PAST,))
+        await db.commit()
+
+    assert await load_fastest_lap_override(db_path, 1) == NOW
+    assert await load_fastest_lap_override(db_path, 2) is None

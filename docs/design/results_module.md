@@ -237,9 +237,13 @@ each hook several modules join, which the entry point calls in their order, `reg
 start-up step stands for a function of results' services.
 
 `results/utils/` holds `results_formatter` (one rendering for the text table and the picture, its
-docstring says), `points_ordering` (the ordering rule, held once for its four callers),
+docstring says), `fastest_lap` (who set the fastest lap, held once for scoring and for the
+posted results), `points_ordering` (the ordering rule, held once for its four callers),
 `tyre_compound` (the compounds a session's rows name, which the image module's preview takes through
-`PreviewSources`) and `xml_import`. `results/models/` holds plain data: a session's result, a points
+`PreviewSources`) and `xml_import`. `fastest_lap` lives in `utils` because the table formatter
+may not import a service. Scoring compares every row and the posted holder only the rows of
+drivers who started and were not disqualified (results specification, "After submission of
+results" and "Sprint Race and Feature Race"). `results/models/` holds plain data: a session's result, a points
 configuration, a standings snapshot, the amendment mode's state, `PointsChanged` (what a points
 amendment changes: read by the review's diff, and formed by its approval, from one comparison),
 `RecoveryFailed` (below, "Errors and failures"), and `SWITCH_KEY` (`switch.py`), the key results'
@@ -819,6 +823,7 @@ Each is stated where it lives and pinned by the test named.
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|
+| Scoring compares every row for the fastest lap, the posted holder skips the disqualified and non-starters | `track_fastest_lap_holder_id`'s docstring, beside `fastest_lap`'s module docstring | `test_a_disqualified_drivers_lowest_lap_does_not_pass_the_bonus_on` (scoring), `test_the_holder_is_marked_whether_or_not_it_scored` (its disqualified-driver case, the posted holder) |
 | A replacement is posted before the message it replaces is deleted | `review_posting`'s docstring | `test_a_replacement_is_posted_before_the_old_message_is_deleted` |
 | A round's standings posting is kept on its own row, never on a snapshot | `set_standings_message_id_on`, `_drop_superseded_driver_rows` | `test_a_recomputation_that_reorders_a_round_leaves_its_standings_posting_found` |
 | A posting's chunks are the ids recorded; nothing that follows it is deleted | `_send_chunked`, `_delete_posting` | `test_nothing_that_merely_follows_the_posting_is_deleted`, `test_a_posting_that_fails_part_way_takes_its_first_chunks_down` |

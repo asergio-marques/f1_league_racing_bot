@@ -16,6 +16,7 @@ from leaguebot.core.services.seasons import season_service
 from leaguebot.results.models.points_config import PointsConfigEntry, PointsConfigFastestLap, SessionType
 from leaguebot.results.models.session_result import DriverSessionResult, OutcomeModifier
 from leaguebot.results.models.standings_snapshot import DriverStandingsSnapshot, TeamStandingsSnapshot
+from leaguebot.results.utils.fastest_lap import fastest_lap_holder_id
 
 log = logging.getLogger(__name__)
 
@@ -50,10 +51,7 @@ def compute_points_for_session(
     # Detect the fastest lap holder (race sessions only)
     fl_holder: int | None = None
     if session_type.is_race:
-        if fl_override is not None:
-            fl_holder = fl_override
-        else:
-            fl_holder = detect_fastest_lap(driver_rows, session_type)
+        fl_holder = fastest_lap_holder_id(driver_rows, fl_override)
 
     for row in driver_rows:
         # Position points
@@ -74,47 +72,6 @@ def compute_points_for_session(
                 row.fastest_lap_bonus = fl_config.fl_points
 
     return driver_rows
-
-
-def detect_fastest_lap(
-    driver_rows: list[DriverSessionResult],
-    session_type: SessionType,  # noqa: ARG001 — kept for API clarity
-) -> int | None:
-    """Return the driver_user_id of the driver who set the fastest lap, or None.
-
-    Compares the raw ``fastest_lap`` string values, which are in M:SS.mmm or
-    SS.mmm or H:MM:SS.mmm format. Lower parsed time wins.
-    """
-    def _to_ms(t: str) -> float:
-        """Parse a lap-time string to total milliseconds; return infinity on failure."""
-        try:
-            parts = t.split(":")
-            if len(parts) == 2:
-                mins = float(parts[0])
-                secs_ms = float(parts[1])
-                return mins * 60_000 + secs_ms * 1_000
-            elif len(parts) == 3:
-                # H:MM:SS.mmm
-                hours = float(parts[0])
-                mins = float(parts[1])
-                secs_ms = float(parts[2])
-                return hours * 3_600_000 + mins * 60_000 + secs_ms * 1_000
-            else:
-                return float(t) * 1_000
-        except (ValueError, IndexError):
-            return float("inf")
-
-    best_ms = float("inf")
-    best_driver: int | None = None
-
-    for row in driver_rows:
-        if row.fastest_lap and row.fastest_lap.upper() not in {"N/A", "DNS", "DNF", "DSQ"}:
-            t = _to_ms(row.fastest_lap)
-            if t < best_ms:
-                best_ms = t
-                best_driver = row.driver_user_id
-
-    return best_driver
 
 
 # ---------------------------------------------------------------------------

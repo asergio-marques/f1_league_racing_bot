@@ -33,6 +33,7 @@ from leaguebot.results.models.session_result import (
 )
 from leaguebot.results.models.standings_snapshot import DriverStandingsSnapshot, TeamStandingsSnapshot
 from leaguebot.core.utils.input_validator import parse_time, render_lap_time
+from leaguebot.results.utils.fastest_lap import track_fastest_lap_holder_id
 
 _SESSION_LABELS: dict[SessionType, str] = {
     SessionType.SPRINT_QUALIFYING: "Sprint Qualifying",
@@ -242,6 +243,7 @@ def build_race_rows(
     points_by_driver: dict[int, int],
     *,
     dsq_phase_map: dict[int, str] | None = None,
+    fastest_lap_override: int | None = None,
 ) -> list[RaceRow]:
     """Resolve every cell of a race classification, ordered by finishing position.
 
@@ -250,6 +252,10 @@ def build_race_rows(
     finished behind, singular for one and plural beyond; the total race time for the
     first-placed entry; and the interval to that entry for anyone else. Where no time is
     recorded for the first-placed entry, every entry carries its own total race time.
+
+    *fastest_lap_override* is the driver the ``FL:`` line named, who is the holder where
+    nobody scored the bonus and the driver is still in the running (a disqualified driver or a
+    non-starter falls through to the next fastest; see ``track_fastest_lap_holder_id``).
     """
     sorted_rows = sorted(driver_rows, key=lambda r: r.finishing_position)
 
@@ -258,6 +264,11 @@ def build_race_rows(
     # race time instead. This is deliberately unlike the qualifying reference lap, which does
     # fall through to the first entry of the classification that holds one.
     leader_total_ms = sorted_rows[0].total_time_ms if sorted_rows else None
+
+    # Whoever set the fastest lap is marked, whether or not it scored: the entry the bonus was
+    # conferred on if there is one, else the picture's rule (see ``track_fastest_lap_holder_id``).
+    scorer = next((r.driver_user_id for r in sorted_rows if r.fastest_lap_bonus > 0), None)
+    holder_id = scorer if scorer is not None else track_fastest_lap_holder_id(sorted_rows, fastest_lap_override)
 
     built: list[RaceRow] = []
     for row in sorted_rows:
@@ -294,14 +305,14 @@ def build_race_rows(
                     else render_time_penalty(row.appeal_time_penalties_ms)
                 ),
                 points=points_by_driver.get(row.driver_user_id, 0),
-                holds_fastest_lap=row.fastest_lap_bonus > 0,
+                holds_fastest_lap=row.driver_user_id == holder_id,
             )
         )
     return built
 
 
 def fastest_lap_holder(rows: list[RaceRow]) -> RaceRow | None:
-    """The entry the session conferred the fastest-lap bonus on, or None where none did."""
+    """The entry that set the fastest lap, scored or not, or None where no lap was set."""
     for row in rows:
         if row.holds_fastest_lap:
             return row
@@ -350,6 +361,7 @@ def format_race_table(
     member_display: dict[int, str] | None = None,
     team_display: dict[int, str] | None = None,
     dsq_phase_map: dict[int, str] | None = None,
+    fastest_lap_override: int | None = None,
 ) -> str:
     """Render a race result as a plain-text mention list.
 
@@ -360,9 +372,15 @@ def format_race_table(
     nothing of its own (Constitution XIV.7). A cell the builder returns as ``None`` is drawn as
     :data:`NOT_APPLICABLE` here and emptied on the graphic.
 
-    A fastest-lap footnote is appended when the session conferred the bonus.
+    A fastest-lap footnote naming whoever set the lap is appended whenever someone did, whether
+    or not it scored the bonus.
     """
-    rows = build_race_rows(driver_rows, points_by_driver, dsq_phase_map=dsq_phase_map)
+    rows = build_race_rows(
+        driver_rows,
+        points_by_driver,
+        dsq_phase_map=dsq_phase_map,
+        fastest_lap_override=fastest_lap_override,
+    )
 
     lines: list[str] = []
     for row in rows:

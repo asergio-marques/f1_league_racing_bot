@@ -331,6 +331,8 @@ The corrections, the recalculated points, every later standing, the round's fina
 
 **The fastest-lap bonus goes to the lowest lap time in the block you submitted**, provided that driver finished inside the position limit. Where two drivers share the identical time, put `FL: @Driver` on its own line above or below the classification to say who gets it (one such line, not one at each end) — see [Fastest-lap tie-breaking](../../README.md#fastest-lap-tie-breaking--fl-override-header). Without it, the tie falls to whichever of them finished higher. Disqualifying the holder forfeits the bonus and gives it to nobody.
 
+**The posted table and picture name who set the fastest lap, whether or not it scored.** A driver outside the points, a retirement, or the holder in a sprint that awards no bonus is still shown in the fastest-lap colour; only the points column says whether the bonus was earned. A driver who was disqualified or did not start is passed over, and the next fastest lap is named in their place, with no bonus passed on.
+
 **Both tables rank on points first**, then on a countback: most wins, then most seconds, then most thirds, and so on. If two are still level, the one who reached the higher position **first** wins the tie, and after that a driver who has raced at all ranks above one who has not.
 
 **When even that separates nobody, the order is stated rather than raced for.** Two drivers on nought at the start of a season is the ordinary case. They are ordered alphabetically by team — the reserve team after every named team, and a driver who holds no seat in the division after the reserves — then alphabetically by driver within the team, drivers being ordered on the name the table draws them under. Where two drivers carry the same name, or two teams do, the smaller Discord ID goes first, which is what stops the order coming out differently from one posting to the next.
@@ -531,6 +533,7 @@ Worth knowing so you do not go looking for the setting.
 | Results posted but no standings | Every session of the round was cancelled, so there was nothing to score, and the round has ended cancelled |
 | Points on the tables you did not expect | The session was scored against whichever configuration was chosen for it. `/results config view scope: Season` shows what the season actually scores by — read the season's copy here, not the server's |
 | A driver keeping their fastest-lap point after retiring | Intended. A retirement forfeits position points, not the bonus |
+| A driver in the fastest-lap colour with no bonus in the points column | Intended. The picture shows who set the fastest lap, scored or not: a driver outside the points, a sprint that awards no bonus, or the next fastest after a disqualification |
 | A sprint winner losing a tie-break | Intended. Only feature-race finishes are counted back |
 | Standings still showing provisional numbers | The round has not been through both review stages. The label on the post says which stage it is at |
 | Attendance charged later than expected | It is charged when the penalty stage is approved, never at provisional results |

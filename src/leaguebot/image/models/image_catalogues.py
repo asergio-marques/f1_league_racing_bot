@@ -1077,7 +1077,7 @@ RESULTS_QUALIFYING_CATALOGUE = _with_division_logo(FieldCatalogue(
 
 #: The race results catalogue. Identical to its qualifying sibling but for the columns of its
 #: rows, and for the fastest-lap block — a **block group** (XIV.2, v4.4.0) wrapping fields that
-#: stand or fall together, removed when the session conferred no bonus.
+#: stand or fall together, removed when the session has no fastest lap.
 #:
 #: ``row_<x>_fastest_lap`` is the module's only data-driven recolour. A recolour does not
 #: consume the field: it is filled as any other (XIV.2).
