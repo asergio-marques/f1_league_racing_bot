@@ -419,7 +419,6 @@ async def test_an_attendance_row_s_sanction_kinds_match_the_enum(db_path):
     assert _check_list(db_path, "driver_round_attendance", "sanction") == {k.value for k in SanctionKind}
 
 
-@pytest.mark.xfail(strict=True, reason="#711: attendance has no PardonType enum")
 async def test_a_pardon_s_types_match_the_enum(db_path):
     """A pardon's type is written twice, in the CHECK list on `attendance_pardons.pardon_type` and
     in attendance's `PardonType`, and must not drift."""
