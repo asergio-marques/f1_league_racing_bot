@@ -2740,16 +2740,7 @@ class ChangeQueue:
         interaction = self._answerable(change)
         if interaction is None:
             return None
-        change_type = self._types.get(change["kind"])
-        if change_type is None or change_type.reply_taken_down is None:
-            return interaction
-        try:
-            async with get_connection(self._db_path) as db:
-                taken_down = self._taken_down(change, await self._read_steps(db, change["id"]))
-        except Exception:  # noqa: BLE001 — the stop and the lines stand whatever its hook's fault
-            log.error("could not tell whether %s took down the reply's channel (change %s)",
-                      change["what"], change["id"], exc_info=True)
-            return interaction
+        taken_down = await self._taken_down_now(change)
         if taken_down is not None and interaction.channel_id == taken_down.channel_id:
             return None
         return interaction
@@ -2822,6 +2813,23 @@ class ChangeQueue:
         if change_type is None or change_type.reply_taken_down is None:
             return None
         return change_type.reply_taken_down(self._outcome_context(change, step_rows))
+
+    async def _taken_down_now(self, change: aiosqlite.Row) -> TakenDown | None:
+        """`_taken_down`, read from the change's steps as they stand: for a caller that holds no
+        step rows (`_update_reply`, `_answerable_in_place`). A type with no hook is answered
+        before any connection is opened. A hook or a read that raises is logged and answers None,
+        as for a change that took nothing down: the stop, the lines and the reply stand whatever
+        the hook's fault."""
+        change_type = self._types.get(change["kind"])
+        if change_type is None or change_type.reply_taken_down is None:
+            return None
+        try:
+            async with get_connection(self._db_path) as db:
+                return self._taken_down(change, await self._read_steps(db, change["id"]))
+        except Exception:  # noqa: BLE001 — the reply stands whatever its hook's fault
+            log.error("could not tell whether %s took down the reply's channel (change %s)",
+                      change["what"], change["id"], exc_info=True)
+            return None
 
     async def _told_instead(
         self, change: aiosqlite.Row, step_rows: list[aiosqlite.Row]
@@ -2901,13 +2909,7 @@ class ChangeQueue:
         held = onto if onto is not None else self._held_and_updatable(change)
         if held is None:
             return
-        try:
-            async with get_connection(self._db_path) as db:
-                taken_down = self._taken_down(change, await self._read_steps(db, change["id"]))
-        except Exception:  # noqa: BLE001 — the change is done whatever its hook's fault
-            log.error("could not tell whether %s took down the reply's channel (change %s)",
-                      change["what"], change["id"], exc_info=True)
-            taken_down = None
+        taken_down = await self._taken_down_now(change)
         if taken_down is not None and held.interaction.channel_id == taken_down.channel_id:
             return
         if onto is None:
