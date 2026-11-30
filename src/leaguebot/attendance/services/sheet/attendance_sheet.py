@@ -442,9 +442,9 @@ async def _sheet_rows(db, round_id: int, division_id: int) -> list:
 
     Issue #220: every driver currently seated full-time in the division, and every driver who
     has held a seat in it during the season — full-time, or as a Reserve placed into a seat for
-    a round — whether or not they still hold it. A driver sanctioned upon this posting, sacked
-    at an earlier round, or moved to Reserve therefore stays on the sheet, which is what lets
-    the sheet say they reached the limit.
+    a round — whether or not they still hold it. A driver sacked or moved to Reserve therefore
+    stays on the sheet, which is what lets the sheet mark the sanction that still stands by its
+    kind ("Moved to Reserve" or "Sacked").
 
     Having held a seat for a round is read from the attendance record itself: a round scores
     the full-time drivers and the Reserves placed into a seat, and nobody else, so a total

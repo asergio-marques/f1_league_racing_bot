@@ -254,10 +254,10 @@ def resolve_drawing(
     """Resolve every value an attendance sheet draws.
 
     *records* are the drivers the textual sheet composes — every non-reserve driver of the
-    division, every reserve distributed into a seat for the round, and every driver sanctioned
-    upon this posting. Composing them is the caller's, as it is the textual sheet's; a driver
-    sacked or moved to Reserve at an earlier round keeps their row (#220), their team being the
-    seat they hold now: the reserve team, or none.
+    division, every reserve distributed into a seat for the round, and every driver whose
+    sanction still stands. Composing them is the caller's, as it is the textual sheet's; a
+    driver sacked or moved to Reserve keeps their row (#220) so the sheet can mark the standing
+    sanction by its kind, their team being the seat they hold now: the reserve team, or none.
 
     The rows are drawn in the order *records* are handed, ordinals ``1..n``. That order is
     attendance's, the textual sheet's for the occasion, and the drawing never re-orders it: an
