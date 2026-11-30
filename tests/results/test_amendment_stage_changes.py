@@ -651,17 +651,18 @@ async def test_the_last_stage_s_reposts_are_retried(tmp_path):
 async def test_the_amendment_reply_names_what_was_discarded(tmp_path, caplog):
     """Round 3's amendment has its reports approved, and Alex presses Approve on its appeals stage
     in the amendment channel. Discord refuses the results channel's repost, which a league admin
-    discards; the rest of the rebuild runs and the amendment channel is deleted, and with it the
-    reply, which is never edited, no error logged for it. The interaction channel is told, with a
-    warning, that round 3 of Pro is amended by Alex's approval, and to repost the results with
-    `/results rounds sync`."""
+    discards. At the stop the amendment channel still stands, so Alex's reply is updated once, to
+    say the approval is stopped. The rest of the rebuild then runs and the amendment channel is
+    deleted, and with it the reply, which is not edited again, no error logged for it. The
+    interaction channel is told, with a warning, that round 3 of Pro is amended by Alex's approval,
+    and to repost the results with `/results rounds sync`."""
     league = await _amend_league(tmp_path, reports_approved=True)
     league.channel(RESULTS_CHANNEL).send_fails = http_error(status=403, text="Missing Access")
     interaction = await _approve_appeals(league, pressed_in=AMEND_CHANNEL)
-    _reply_lost(interaction)
     with caplog.at_level(logging.INFO):
         await run_queue(league.bot)
         assert await stopped_at(league) == "post_session_results"
+        _reply_lost(interaction)
 
         await discard_job(league.bot)
 
@@ -671,7 +672,10 @@ async def test_the_amendment_reply_names_what_was_discarded(tmp_path, caplog):
     assert "Round 3 (Pro)" in told, told
     assert f"approved by <@{MEMBER_ID}>" in told, told
     assert "/results rounds sync" in told, told
-    assert interaction.edit_original_response.await_count == 0
+    assert interaction.edit_original_response.await_count == 1
+    assert re.fullmatch(
+        r"❌ .+ is stopped at job #\d+ and will be tried again\.", updated_reply(interaction),
+    ), updated_reply(interaction)
     assert _reply_errors(caplog) == []
     assert OLD_RESULTS in league.channel(RESULTS_CHANNEL).messages
     assert "RESULT_AMENDED | Incomplete" in league.log()

@@ -334,7 +334,9 @@ async def test_the_approval_s_outcome_names_the_session_picture_drawn_with_notic
     the log channel once, in a block opening with Alex and the press ("| ✅ Approve on round 3's
     appeals review |"), then "Image render notices — <picture>:" and the notice grouped beneath
     "Font substituted", naming its field. Alex pressed in the submission channel, which the approval
-    deletes, so the reply is never edited: the interaction channel is told the round is final and
+    deletes last. At a stop the channel still stands, so Alex's reply is updated once, to say the
+    approval is stopped; after the deletion it is not edited again (and never, where the post goes
+    through at the first try), and the interaction channel is told the round is final and
     the line ends in one "Image notices" section listing the picture under the name its log line
     gives it, linked to the log channel's message holding it, and the notice beneath, once (owner
     decision 2026-11-24; image spec, Errors and the rejection of input, #550; issues #635, #705)."""
@@ -352,15 +354,21 @@ async def test_the_approval_s_outcome_names_the_session_picture_drawn_with_notic
         results.send_fails = http_error(text="Discord is down")
     with stack:
         interaction = await _approve(league, pressed_in=SUBMISSION_CHANNEL)
-        _reply_lost(interaction)
+        if not refused:
+            _reply_lost(interaction)
         await run_queue(league.bot)
         if refused:
             assert await stopped_at(league) == "post_session_results"
+            _reply_lost(interaction)
             results.send_fails = None
             await retry_job(league.bot)
 
     assert await stopped_at(league) is None
-    assert interaction.edit_original_response.await_count == 0
+    assert interaction.edit_original_response.await_count == (1 if refused else 0)
+    if refused:
+        assert re.fullmatch(
+            r"❌ .+ is stopped at job #\d+ and will be tried again\.", updated_reply(interaction),
+        ), updated_reply(interaction)
     told = _told(league)
     assert "✅ Round 3 (Pro) is final" in told, told
     assert told.count("⚠️ **Image notices**") == 1, told
