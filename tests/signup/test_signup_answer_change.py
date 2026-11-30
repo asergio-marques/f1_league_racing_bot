@@ -141,15 +141,18 @@ async def _type(league: SeasonLeague, content: str) -> Any:
     return message
 
 
-async def _press_platform(league: SeasonLeague, platform: str) -> Any:
-    """Kimi presses *platform* on the platform question; gives his press. The view is handed his
-    account and the change queue when it is built (A23)."""
+async def _press_platform(league: SeasonLeague, platform: str, *, message: Any = None) -> Any:
+    """Kimi presses *platform* on the platform question, on *message* where given, as the
+    question the buttons sit on; gives his press. The view is handed his account and the change
+    queue when it is built (A23)."""
     from leaguebot.signup.services.signup_views import PlatformButtonView
 
     press = member_interaction(league.bot, user=league._member(SIGNING_UP))
     press.guild = league.guild
     press.channel_id = KIMI_CHANNEL
     press.channel = league.channel(KIMI_CHANNEL)
+    if message is not None:
+        press.message = message
     view = PlatformButtonView(str(SIGNING_UP), league.bot.change_queue)
     [button] = [child for child in view.children if getattr(child, "label", None) == platform]
     await button.callback(press)
@@ -464,6 +467,53 @@ async def test_a_button_answer_s_line_records_the_answer(tmp_path):
     await run_queue(league.bot)
 
     assert "Platform: Steam" in league.log()
+
+
+#: The platform question Kimi answers, posted earlier in his signup channel.
+PLATFORM_QUESTION = 7101
+
+
+@pytest.mark.parametrize(("refusal", "warned", "gone"), [
+    pytest.param(http_error(discord.Forbidden, status=403, text="Missing Permissions"), 1, 0,
+                 id="the edit refused"),
+    pytest.param(http_error(discord.NotFound, status=404, text="Unknown Message"), 0, 1,
+                 id="the question already gone"),
+])
+@pytest.mark.xfail(strict=True, reason="#747: an answered question's buttons are not taken down, "
+                                       "nor a refusal noted")
+async def test_an_answered_question_discord_will_not_edit_is_noted_and_the_answer_stands(
+    tmp_path, refusal, warned, gone,
+):
+    """Kimi's wizard asks his platform, the question standing in his signup channel with its
+    buttons. He presses Steam on it, and the queue runs; Discord refuses the edit that would take
+    the question's answer buttons off (403), or finds the question already gone (404). His answer
+    stands all the same: his platform is saved as Steam, his wizard asks his platform ID (posted
+    in his channel) and the turns in his channel are not stopped. Where the edit is refused, the
+    log channel has one ⚠️ line under Signup naming his signup channel; where the question is
+    already gone, one line under Signup saying so, and no ⚠️ line."""
+    from tests.signup.test_closing_steps import _posted_earlier
+    from tests.support.season_league import BOT_USER_ID
+    from leaguebot.signup.services.signup_views import PlatformButtonView
+
+    league = await _league(tmp_path, state="COLLECTING_PLATFORM", draft={"nationality": "British"})
+    question = _posted_earlier(
+        league.channel(KIMI_CHANNEL), PLATFORM_QUESTION, author=BOT_USER_ID,
+        content="Step 2 — Platform",
+        view=PlatformButtonView(str(SIGNING_UP), league.bot.change_queue), edit_fails=refusal,
+    )
+
+    await _press_platform(league, "Steam", message=question)
+    await run_queue(league.bot)
+
+    assert (await _draft(league))["platform"] == "Steam"
+    assert (await _wizard(league))["wizard_state"] == "COLLECTING_PLATFORM_ID"
+    assert any("Step 3 — Platform ID" in text for text in _texts(league))
+    assert await stopped_job(league.db_path, KIMI_LANE) is None
+    question.edit.assert_awaited_once()
+    about = [line for line in league.log().splitlines()
+             if f"<#{KIMI_CHANNEL}>" in line and " | Signup | " in line]
+    assert (len([line for line in about if "⚠️" in line]),
+            len([line for line in about if "already gone" in line])) == (warned, gone), league.log()
 
 
 # ---------------------------------------------------------------------------
