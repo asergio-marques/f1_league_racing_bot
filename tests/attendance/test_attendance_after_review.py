@@ -707,7 +707,6 @@ async def test_an_unexpected_value_error_is_a_failure_not_a_refusal(tmp_path):
     assert await _state(db_path, MAX) == ("ASSIGNED", 1)
 
 
-@pytest.mark.xfail(strict=True, reason="#711: attendance's post_sheet still takes the drivers sanctioned upon the posting")
 async def test_a_sheet_discord_refuses_raises_and_is_not_put_on_the_retry_queue(tmp_path):
     """Defect 4: the sheet's failure stops the queue and is retried there, so it raises
     `StepFailedOnDiscord`; nothing is put on the old retry queue, and the sheet posted earlier is
@@ -735,7 +734,6 @@ async def test_a_sheet_discord_refuses_raises_and_is_not_put_on_the_retry_queue(
     assert row["attendance_message_id"] == str(OLD_SHEET)
 
 
-@pytest.mark.xfail(strict=True, reason="#711: attendance's post_sheet still takes the drivers sanctioned upon the posting")
 async def test_every_method_does_nothing_while_attendance_is_off(tmp_path):
     """Each method checks attendance's switch itself; the writers read it on the connection they
     are handed. With attendance off and Lewis over the autosack threshold: no driver is owed a

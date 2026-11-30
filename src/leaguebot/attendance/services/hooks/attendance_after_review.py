@@ -208,7 +208,7 @@ class AttendanceAfterReview:
         )
 
     async def post_sheet(
-        self, round_id: int, division_id: int, *, sanctioned: set[int], as_text: bool,
+        self, round_id: int, division_id: int, *, as_text: bool,
     ) -> dict[str, Any] | None:
         if not await self.enabled():
             return None

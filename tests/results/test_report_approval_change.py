@@ -1489,10 +1489,6 @@ async def test_a_restart_between_a_sanction_s_save_and_its_roles_changes_the_rol
 OTHER_ROUND_ID = 25
 
 
-_SHEET_STILL_HANDED_THE_SANCTIONED = "#711: the review still hands attendance's sheet the drivers sanctioned upon it"
-
-
-@pytest.mark.xfail(strict=True, reason=_SHEET_STILL_HANDED_THE_SANCTIONED)
 @pytest.mark.parametrize("case", [
     "scored",
     "discarded",
@@ -1558,7 +1554,6 @@ async def test_a_sacked_driver_s_other_division_sheet_is_posted_again_as_a_job(t
         assert divisions == [DIVISION_ID, DIVISION_ID]
 
 
-@pytest.mark.xfail(strict=True, reason=_SHEET_STILL_HANDED_THE_SANCTIONED)
 async def test_another_division_s_sheet_round_is_asked_of_attendance(tmp_path):
     """Max, over the autosack threshold, also sat in division 12 (Am), whose round 5 is final but
     holds no recorded attendance total in the database. Attendance's share of the review answers

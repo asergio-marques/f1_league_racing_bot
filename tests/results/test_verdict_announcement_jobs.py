@@ -1258,9 +1258,6 @@ def _told_once(interaction: Any, label: str, held: int) -> None:
     assert told.count(NOTICE_DETAIL) == 1, told
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#711: the review still hands attendance's sheet the drivers sanctioned upon it"
-)
 @pytest.mark.parametrize("refused", [False, True], ids=["posted", "refused_then_retried"])
 async def test_a_review_s_attendance_sheet_drawn_with_notices_is_framed_kept_and_listed_in_the_reply(
     tmp_path, refused,
