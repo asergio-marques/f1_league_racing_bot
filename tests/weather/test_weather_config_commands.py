@@ -72,7 +72,7 @@ DB_PATH = "/nonexistent/weather.db"  # the view tests' doubles never open it
 NAMED = f"Admin (`<@{MEMBER_ID}>`)"
 MODULE_OFF = "❌ The Weather module is not enabled."
 CONFIRMED = (
-    "❌ Phase deadline configuration cannot be changed once a season's placements are confirmed."
+    "❌ The weather phase deadlines cannot be changed once a season's placements are confirmed."
 )
 #: The defaults a league starts from: Phase 1 5 days, Phase 2 2 days, Phase 3 2 hours.
 DEFAULTS = {"phase_1_days": 5, "phase_2_days": 2, "phase_3_hours": 2}
