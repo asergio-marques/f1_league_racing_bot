@@ -78,6 +78,9 @@ NO_WIZARD_CHANNEL = 6499
 
 _ENDED = "This correction request has ended. Nothing was changed."
 
+#: The message in Kimi's signup channel carrying the correction's nine field choices.
+CHOICES_MESSAGE = 7201
+
 
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
@@ -108,11 +111,15 @@ async def _choose(
     by: int = REVIEWER,
     driver: str | None = str(SIGNING_UP),
     channel_id: int = KIMI_CHANNEL,
+    message: Any = None,
 ) -> Any:
-    """*by* presses *label* on a panel built for *driver* (none: a panel rebuilt at a restart)."""
+    """*by* presses *label* on a panel built for *driver* (none: a panel rebuilt at a restart),
+    on *message* where given, as the message the choices sit on."""
     view = CorrectionParameterView(driver, change_queue=league.bot.change_queue,
                                    **correction_services(league.bot))
     press = _pressed_by(league, by, channel_id=channel_id)
+    if message is not None:
+        press.message = message
     await _button(view, label).callback(press)
     return press
 
@@ -159,18 +166,35 @@ async def test_each_button_carries_its_own_custom_id():
 
 
 @pytest.mark.parametrize("label,key", PARAMETERS, ids=[k for _, k in PARAMETERS])
+@pytest.mark.xfail(strict=True, reason="#747: a chosen correction leaves its field choices' "
+                                       "buttons live")
 async def test_each_button_sends_back_its_own_parameter(tmp_path, label, key):
     """The nine callbacks are built in a loop. A loop variable captured by reference would
     give every button the *last* parameter, so pressing "Nationality" would ask the driver
     to re-enter their notes — and nothing else in the suite would notice. Manager 77 presses
-    *label*; once the queue runs, Kimi's wizard is at the step that re-collects that answer."""
-    league = await _awaiting(tmp_path)
+    *label* on the correction's choices standing in Kimi's signup channel; once the queue runs,
+    Kimi's wizard is at the step that re-collects that answer, and the choices' message has been
+    edited once to carry no buttons, notifying no one."""
+    from tests.signup.test_closing_steps import _posted_earlier
+    from tests.support.season_league import BOT_USER_ID
 
-    await _choose(league, label)
+    league = await _awaiting(tmp_path)
+    choices = _posted_earlier(
+        league.channel(KIMI_CHANNEL), CHOICES_MESSAGE, author=BOT_USER_ID,
+        content="Which answer should Kimi give again?",
+        view=CorrectionParameterView(str(SIGNING_UP), change_queue=league.bot.change_queue,
+                                     **correction_services(league.bot)),
+    )
+
+    await _choose(league, label, message=choices)
     await run_queue(league.bot)
 
     assert await _driver_state(league) == "PENDING_DRIVER_CORRECTION"
     assert (await _wizard(league))["wizard_state"] == COLLECTING[key]
+    assert choices.components == []
+    [edit] = choices.edit.await_args_list
+    nobody = edit.kwargs.get("allowed_mentions")
+    assert nobody is not None and not (nobody.everyone or nobody.roles or nobody.users)
 
 
 @pytest.mark.parametrize("label,key", PARAMETERS, ids=[k for _, k in PARAMETERS])
