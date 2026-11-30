@@ -193,8 +193,8 @@ are never judged.
 
     **Expect**, for each row, the same refusal: the confirmed season is judged before the value,
     so neither the unchanged value nor the zero is reached (`weather_settings.deadline_setting`).
-    - **Reply:** `❌ Phase deadline configuration cannot be changed once a season's placements are confirmed.`
-    - **Log:** ``⛔ `/weather config <the subcommand, e.g. phase-1-deadline>` refused for <you> — Phase deadline configuration cannot be changed once a season's placements are confirmed.``
+    - **Reply:** `❌ The weather phase deadlines cannot be changed once a season's placements are confirmed.`
+    - **Log:** ``⛔ `/weather config <the subcommand, e.g. phase-1-deadline>` refused for <you> — The weather phase deadlines cannot be changed once a season's placements are confirmed.``
 
 12. **Do:** `/weather config view`
 
