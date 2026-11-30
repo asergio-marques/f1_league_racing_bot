@@ -189,12 +189,23 @@ def copy_jobstore(source: str | Path, target: str | Path) -> None:
     snapshot_database(source, target)
 
 
+def _side_files(path: str | Path) -> tuple[Path, Path]:
+    """The `-wal` and `-shm` SQLite keeps beside the database at *path* while it is in WAL."""
+    return Path(f"{path}-wal"), Path(f"{path}-shm")
+
+
 def is_readable_database(path: str | Path) -> bool:
     """Whether *path* is a SQLite database that passes its own integrity check.
 
     Asked of a backup before a restore is staged. A truncated or corrupt file restored
     over a working database is the one failure this module must not allow, and it is
     exactly what an interrupted copy on a Pi would leave.
+
+    **Opened immutable, so the check leaves nothing beside the file.** Every file it is asked
+    of is in WAL, and a read-only connection to one cannot checkpoint, so it would leave a
+    `-wal` and `-shm` behind for nothing to remove. Immutable is true of what is checked: a
+    backup and a staged file are each written whole and then left alone, and staging copies
+    the main file alone, so no `-wal` of their own holds a write the check would miss.
     """
     path = Path(path)
     if not path.is_file() or path.stat().st_size == 0:
@@ -203,7 +214,7 @@ def is_readable_database(path: str | Path) -> bool:
     # against the rename and the delete that follow this check on Windows.
     connection = None
     try:
-        connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        connection = sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)
         row = connection.execute("PRAGMA integrity_check").fetchone()
     except sqlite3.Error as exc:
         log.warning("backup: %s is not a readable database: %s", path.name, exc)
@@ -447,8 +458,8 @@ def apply_staged_restore(db_path: str | Path, jobstore_path: str | Path) -> bool
             empty_queue_in(staged)
             if live.is_file():
                 carry_job_numbering(staged, highest_job_number(live))
-        for residue in (f"{live}-wal", f"{live}-shm"):
-            Path(residue).unlink(missing_ok=True)
+        for residue in _side_files(live):
+            residue.unlink(missing_ok=True)
         os.replace(staged, live)
         log.info("backup: restored %s from the saved backup", live.name)
         swapped = True

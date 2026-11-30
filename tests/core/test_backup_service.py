@@ -425,10 +425,15 @@ def test_the_lock_records_who_set_it(tmp_path):
 
 
 def test_a_real_database_reads_as_readable(tmp_path):
+    """And the check leaves nothing beside it: a backup is in WAL, and a read-only connection
+    to it cannot checkpoint, so it would leave a `-wal` and `-shm` behind (#716)."""
     live = tmp_path / "bot.db"
     _database(live)
 
     assert bs.is_readable_database(live)
+
+    assert not Path(f"{live}-wal").exists()
+    assert not Path(f"{live}-shm").exists()
 
 
 @pytest.mark.parametrize(
