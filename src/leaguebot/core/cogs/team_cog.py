@@ -334,32 +334,7 @@ class TeamCog(commands.Cog):
         if reserve:
             server_lines.append(_fmt_team(reserve))
 
-        setup_season = await self.bot.season_service.get_setup_season(
-
-        )
-
-        if setup_season is None:
-            header = "**Server team list:**"
-            content = header + "\n" + "\n".join(server_lines)
-            await _send_long(interaction, content)
-            return
-
-        season_names = await self.bot.team_service.get_setup_season_team_names(
-            setup_season.id
-        )
-        server_names = {t["name"] for t in non_reserve}
-
-        if server_names == season_names:
-            header = f"**Server team list (Season {setup_season.season_number} will use this list):**"
-            content = header + "\n" + "\n".join(server_lines)
-        else:
-            season_list = ", ".join(sorted(season_names)) if season_names else "*(empty)*"
-            content = (
-                f"⚠️ Season {setup_season.season_number} divisions differ from the server list.\n\n"
-                f"**Server list:**\n" + "\n".join(server_lines) +
-                f"\n\n**Season {setup_season.season_number} effective teams:**\n  {season_list}"
-            )
-
+        content = "**Server team list:**\n" + "\n".join(server_lines)
         await _send_long(interaction, content)
 
     # ------------------------------------------------------------------

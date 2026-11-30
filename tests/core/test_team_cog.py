@@ -105,18 +105,10 @@ class TestTeamList:
             pytest.param(
                 "CONFIGURATION",
                 id="setup_season_in_configuration",
-                marks=pytest.mark.xfail(
-                    strict=True,
-                    reason="#739: a season in Configuration still draws a warning that its divisions differ",
-                ),
             ),
             pytest.param(
                 "SIGNUPS",
                 id="setup_season_past_configuration",
-                marks=pytest.mark.xfail(
-                    strict=True,
-                    reason="#739: a season past Configuration still compares its divisions with the server list",
-                ),
             ),
         ],
     )
