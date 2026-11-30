@@ -957,6 +957,8 @@ It reposts in whichever form your configuration calls for: the image where the i
 
 > **Why it reposts rather than edits.** An attachment cannot be added to a message that already exists, so the bot posts the new calendar first and deletes the old one as a job after it, only once the new one is up. If generation fails, nothing is deleted and nothing is posted — you are told what is wrong and the previous calendar still stands.
 
+> **Refused until the season's placements are confirmed.** A division's calendar is first posted at that confirmation, so while the season stands at Configuration, Waiting, Signups or Placements the command is refused, saying why and naming the stage. From confirmation on it runs, a mid-season signup window or its placements included.
+
 > **Refused once every division is done.** A season pending completion has no round left to run, so its calendar describes nothing — and the calendar is no part of what completing the season posts.
 
 ---

@@ -280,6 +280,79 @@ async def test_a_calendar_sync_asked_before_the_season_is_done_is_refused_when_i
             if row["kind"] == KIND] == ["REFUSED"]
 
 
+#: The command's refusal where the season's placements are not yet confirmed (#754), by the
+#: name a league knows the stage by.
+_NOT_YET = (
+    "❌ A division's calendar is first posted when the season's placements are confirmed, so "
+    "`/division calendar-sync` is not available until then. The season stands at **{}**."
+)
+
+
+@pytest.mark.parametrize(("stage", "refusal"), [
+    pytest.param(None,
+                 "❌ `/division calendar-sync` acts on the season this server is building or "
+                 "racing, and there is none. A completed or cancelled season is an archive and "
+                 "is never changed.",
+                 id="no season"),
+    pytest.param(SeasonStage.CONFIGURATION, _NOT_YET.format("Configuration"),
+                 id="configuration"),
+    pytest.param(SeasonStage.WAITING, _NOT_YET.format("Waiting"), id="waiting"),
+    pytest.param(SeasonStage.SIGNUPS, _NOT_YET.format("Signups"), id="signups"),
+    pytest.param(SeasonStage.PLACEMENTS, _NOT_YET.format("Placements"), id="placements"),
+    pytest.param(SeasonStage.ONGOING, None, id="ongoing"),
+    pytest.param(SeasonStage.ONGOING_SIGNUPS, None, id="ongoing, signups open"),
+    pytest.param(SeasonStage.ONGOING_PLACEMENTS, None, id="ongoing, placements"),
+    pytest.param(SeasonStage.PENDING_COMPLETION,
+                 "❌ Every division of this season is done, so `/division calendar-sync` no "
+                 "longer has anything to act on. What is left is repairing a division's "
+                 "channels, amending the results of a round already final, and "
+                 "`/season complete`.",
+                 id="pending completion"),
+    pytest.param(SeasonStage.COMPLETED,
+                 "❌ `/division calendar-sync` is not available while the season stands at "
+                 "**Completed**.",
+                 id="completed"),
+    pytest.param(SeasonStage.CANCELLED,
+                 "❌ `/division calendar-sync` is not available while the season stands at "
+                 "**Cancelled**.",
+                 id="cancelled"),
+])
+def test_the_sync_is_refused_until_placements_are_confirmed(stage, refusal):
+    """The one statement of the stages the sync runs in, which the command and the change's
+    check both answer by (#754). A season standing at Configuration, Waiting, Signups or
+    Placements has had no calendar posted yet, so the sync is refused, saying why and naming the
+    stage. Once placements are confirmed — Ongoing, with or without a signup window or its
+    placements — the sync runs. A season pending completion, and a server with no live season,
+    keep the refusals they had; a completed or cancelled one gets the shared refusal naming its
+    stage."""
+    from leaguebot.core.services.rounds.calendar_post_service import sync_refusal
+
+    assert sync_refusal(stage) == refusal
+
+
+@pytest.mark.parametrize("stage", [
+    pytest.param(SeasonStage.ONGOING_SIGNUPS, id="a signup window open"),
+    pytest.param(SeasonStage.ONGOING_PLACEMENTS, id="its drivers being placed"),
+])
+async def test_a_season_being_raced_with_a_signup_window_or_placements_is_synced(
+    tmp_path, stage,
+):
+    """Season 3 is being raced and has a mid-season signup window open, or is placing the drivers
+    of one. Admin 77 syncs Pro's calendar and the queue runs: the calendar is posted, once, and the
+    admin is told so. The sync stays open for the whole of a season being raced (#754)."""
+    league = await ongoing_league(tmp_path)
+    await league.write(
+        "UPDATE seasons SET stage = ?, status = ? WHERE id = ?",
+        stage.value, status_of_stage(stage).value, SEASON_ID,
+    )
+
+    interaction = await _sync(league)
+    await run_queue(league.bot)
+
+    assert _outcome(interaction) == "✅ Calendar for **Pro** reposted as text."
+    assert len(_calendar_texts(league)) == 1
+
+
 async def test_a_second_calendar_sync_is_not_refused_as_a_repeat(tmp_path):
     """Two syncs asked while the queue is stopped: a repost reads what it posts when it runs,
     so the second is queued too."""

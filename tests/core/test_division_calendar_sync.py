@@ -39,7 +39,7 @@ import pytest
 
 from leaguebot.core.cogs.division_cog import DivisionCog
 from leaguebot.framework.db.database import run_migrations
-from leaguebot.core.models.season import Season, SeasonStage, SeasonStatus
+from leaguebot.core.models.season import Season, SeasonStage, status_of_stage
 from leaguebot.core.services.rounds.calendar_post_service import CalendarPosting
 from tests.support.change_queue import (
     http_error,
@@ -67,12 +67,13 @@ def _season(stage: SeasonStage = SeasonStage.ONGOING, *, season_number: int = 7)
 
     Nothing in production hands out a stageless season — the schema's triggers fill the
     column on every insert — so a `Season()` left at the dataclass default would be a
-    fixture the bot never produces, and would refuse for a reason no league can meet.
+    fixture the bot never produces, and would refuse for a reason no league can meet. The
+    status follows the stage for the same reason, as the schema's triggers hold it.
     """
     return Season(
         id=1,
         start_date=date(2026, 1, 1),
-        status=SeasonStatus.ACTIVE,
+        status=status_of_stage(stage),
         season_number=season_number,
         stage=stage,
     )
@@ -372,29 +373,49 @@ async def test_a_season_with_no_number_still_draws_and_is_logged(tmp_path, caplo
 # ---------------------------------------------------------------------------
 
 
+def _before_confirmation(stage: SeasonStage, label: str):
+    """The case of a season standing at *stage*, its placements not yet confirmed: refused,
+    naming the stage as *label*."""
+    return pytest.param(
+        _season(stage), None, "Pro",
+        "❌ A division's calendar is first posted when the season's placements are confirmed, "
+        "so `/division calendar-sync` is not available until then. The season stands at "
+        f"**{label}**.",
+        id=f"a_season_in_{stage.value.lower()}",
+    )
+
+
 @pytest.mark.parametrize(
-    "divisions, name, reply",
+    "season, divisions, name, reply",
     [
         pytest.param(
-            None, "Rookie",
+            _season(), None, "Rookie",
             "❌ Division **Rookie** not found in the current season.",
             id="an_unknown_division",
         ),
         pytest.param(
-            [_division(calendar=None)], "Pro",
+            _season(), [_division(calendar=None)], "Pro",
             "❌ **Pro** has no calendar channel configured. Set one with "
             "`/division calendar-channel` first.",
             id="no_calendar_channel",
         ),
+        _before_confirmation(SeasonStage.CONFIGURATION, "Configuration"),
+        _before_confirmation(SeasonStage.WAITING, "Waiting"),
+        _before_confirmation(SeasonStage.SIGNUPS, "Signups"),
+        _before_confirmation(SeasonStage.PLACEMENTS, "Placements"),
     ],
 )
-async def test_every_other_calendar_sync_refusal_is_recorded(tmp_path, divisions, name, reply):
-    """A season being raced holds division Pro, whose calendar channel is set unless the case
-    says otherwise. The manager (id 77) runs /division calendar-sync for division Rookie, which
-    does not exist, or for Pro with no calendar channel set. The manager gets today's reply word
-    for word and nothing else, no calendar is posted, and the log channel gets exactly one line,
-    "⛔ `/division calendar-sync` refused for Manager (<@77>) — " and the reply's words."""
-    cog = await _make_cog(divisions=divisions)
+async def test_every_other_calendar_sync_refusal_is_recorded(
+    tmp_path, season, divisions, name, reply,
+):
+    """A season holding division Pro, whose calendar channel is set unless the case says
+    otherwise. The manager (id 77) runs /division calendar-sync: for division Rookie, which does
+    not exist, or for Pro with no calendar channel set, while the season is being raced; or for
+    Pro while the season stands at Configuration, Waiting, Signups or Placements, its placements
+    not yet confirmed (#754). The manager gets the reply word for word and nothing else — the
+    last four naming the stage — no calendar is posted, and the log channel gets exactly one
+    line, "⛔ `/division calendar-sync` refused for Manager (<@77>) — " and the reply's words."""
+    cog = await _make_cog(season=season, divisions=divisions)
     interaction = _run_by_the_manager(cog)
 
     post = await _sync(cog, interaction, name=name)
