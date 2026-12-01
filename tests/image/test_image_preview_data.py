@@ -397,9 +397,9 @@ class TestStandingsPreviousPositions:
 
 class TestFabricatedUnseatedDriver:
     """The standings preview draws one racing driver as holding no seat: the one on the fewest
-    points above nought whom no other driver is level with, so that the row neither leads nor
-    sits in the preview's placed tie or on its placed nought. None is chosen where no driver
-    qualifies, or where fewer than three race."""
+    points above nought, other than the leader, whom no other driver is level with, so that the
+    row neither leads nor sits in the preview's placed tie or on its placed nought. None is chosen
+    where no driver qualifies, or where fewer than three race."""
 
     def test_the_lowest_scorer_above_nought_whom_no_one_is_level_with_is_chosen(self):
         """Drivers 1 to 5 on 120, 80, 80, 40 and 0 points: driver 4, on 40, is chosen; driver 5,
@@ -415,14 +415,17 @@ class TestFabricatedUnseatedDriver:
 
         assert fabricate_unseated_driver({1: 120, 2: 60, 3: 40, 4: 40, 5: 0}) == 2
 
-    def test_none_is_chosen_where_every_driver_is_level_or_pointless(self):
+    def test_none_is_chosen_where_every_driver_leads_is_level_or_is_pointless(self):
         """Three drivers level on 10 points, three on nought, and four of whom two are level on 30
-        and two on nought: no driver is chosen."""
+        and two on nought: no driver is chosen. Nor where the leader is the only driver alone on
+        points: three on 120, 40 and 40, and four on 120, 60, 60 and nought."""
         from leaguebot.image.services.preview.image_preview_data import fabricate_unseated_driver
 
         assert fabricate_unseated_driver({1: 10, 2: 10, 3: 10}) is None
         assert fabricate_unseated_driver({1: 0, 2: 0, 3: 0}) is None
         assert fabricate_unseated_driver({1: 30, 2: 30, 3: 0, 4: 0}) is None
+        assert fabricate_unseated_driver({1: 120, 2: 40, 3: 40}) is None
+        assert fabricate_unseated_driver({1: 120, 2: 60, 3: 60, 4: 0}) is None
 
     def test_none_is_chosen_where_fewer_than_three_race(self):
         """Two drivers on 120 and 60 points, one on 120, and none: no driver is chosen."""

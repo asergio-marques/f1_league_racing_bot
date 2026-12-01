@@ -485,27 +485,74 @@ class TestStandingsPreview:
         constructors_spec = constructors_spec_builder(constructors_root)
         assert constructors_spec.text["row_2_points"] == "0"
 
-    async def test_one_driver_is_drawn_unseated_beside_the_team_fallback(self, bot, league):
+    async def test_one_driver_is_drawn_unseated_beside_the_team_fallback(
+        self, bot, db_path, league
+    ):
         """`/images test standings` after round 2 of the Premier division, whose two teams seat
-        two drivers each: one driver's row reads "Unseated", and it is the driver on the fewest
-        points above nought whom no other driver is level with. Its badge is asked for with no
-        datum, which the catalogue answers with the team folder's fallback and no notice; every
-        other driver's row reads their team, and no constructor reads "Unseated"."""
+        two drivers each: no row reads "Unseated", the leader being the only driver no other is
+        level with. A third team, Greenfield, then seats two more: one driver's row reads
+        "Unseated", and it is the driver on the fewest points above nought, other than the leader,
+        whom no other driver is level with. Its badge is asked for with no datum, which the
+        catalogue answers with the team folder's fallback and no notice; every other driver's row
+        reads their team, and no constructor reads "Unseated"."""
         from leaguebot.image.utils.svg_document import load_svg
 
-        context = await _context(bot, round_number=2, require_teams=True)
-        requests = await build_standings_preview(bot, context)
-        builders = {key: spec for _label, key, spec in requests}
+        async def drivers_spec():
+            context = await _context(bot, round_number=2, require_teams=True)
+            requests = await build_standings_preview(bot, context)
+            builders = {key: spec for _label, key, spec in requests}
+            return builders, builders["standings_drivers_template"](
+                load_svg(_TEMPLATES / "standings_drivers_template.svg")
+            )
 
-        spec = builders["standings_drivers_template"](
-            load_svg(_TEMPLATES / "standings_drivers_template.svg")
-        )
+        _builders, spec = await drivers_spec()
+        rows = range(1, spec.row_count + 1)
+        assert [n for n in rows if spec.text[f"row_{n}_team_name"] == "Unseated"] == []
+
+        async with get_connection(db_path) as db:
+            season_id = (
+                await (await db.execute("SELECT season_id FROM divisions WHERE id = ?", (league,)))
+                .fetchone()
+            )[0]
+            cursor = await db.execute(
+                "INSERT INTO team_instances (division_id, name, full_name, max_seats, is_reserve) "
+                "VALUES (?, 'Greenfield', 'Greenfield', 2, 0)",
+                (league,),
+            )
+            team_id = cursor.lastrowid
+            for seat_number, user_id in ((1, 9_100_100), (2, 9_100_101)):
+                cursor = await db.execute(
+                    "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, ?)",
+                    (team_id, seat_number),
+                )
+                seat_id = cursor.lastrowid
+                cursor = await db.execute(
+                    "INSERT INTO driver_profiles (discord_user_id, current_state) "
+                    "VALUES (?, 'ACTIVE')",
+                    (user_id,),
+                )
+                profile_id = cursor.lastrowid
+                await db.execute(
+                    "INSERT INTO signup_records (created_at, discord_user_id, "
+                    "server_display_name, discord_username, nationality) "
+                    "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'd', 'British')",
+                    (str(user_id), f"Greenfield {seat_number}"),
+                )
+                await db.execute(
+                    "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                    "division_id, team_seat_id) VALUES (?, ?, ?, ?)",
+                    (profile_id, season_id, league, seat_id),
+                )
+            await db.commit()
+
+        builders, spec = await drivers_spec()
         rows = range(1, spec.row_count + 1)
         points = {n: int(spec.text[f"row_{n}_points"]) for n in rows}
         unseated = [n for n in rows if spec.text[f"row_{n}_team_name"] == "Unseated"]
+        leader = max(points.values())
         alone = [
             n for n in rows
-            if points[n] > 0 and list(points.values()).count(points[n]) == 1
+            if 0 < points[n] < leader and list(points.values()).count(points[n]) == 1
         ]
 
         assert alone, "the preview draws no driver it could draw as holding no seat"
@@ -526,7 +573,7 @@ class TestStandingsPreview:
         assert sorted(
             constructors.text[f"row_{n}_team_name"]
             for n in range(1, constructors.row_count + 1)
-        ) == ["Bluewave", "Redline"]
+        ) == ["Bluewave", "Greenfield", "Redline"]
 
     async def test_the_three_movement_markers_are_drawn_on_the_drivers_preview(
         self, bot, league
