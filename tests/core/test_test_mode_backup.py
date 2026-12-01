@@ -24,6 +24,7 @@ import pytest
 # begins with "Test", and warns that it cannot because the cog takes arguments.
 from leaguebot.core.cogs.test_mode_cog import TestModeCog as Cog
 from leaguebot.core.services.upkeep import backup_service as bs
+from tests.support.change_queue import member
 from tests.support.scheduler import PausingScheduler
 from tests.support.undecorate import undecorate
 
@@ -31,6 +32,20 @@ SERVER_ID = 4400
 #: The change queue's clock, well before the host's, so that a time read from the host shows.
 NOW = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)
 USER_ID = 99
+#: The maintainer who ran `/test-mode backup restore`, handed to its confirmation as the member
+#: it names.
+MANAGER = member(USER_ID, "Manager")
+
+NOT_YET = (
+    "#750: the restore's confirmation is not yet a one-shot panel, handed the member, the queue "
+    "and the router, that closes in place"
+)
+STAGING = "♻️ Staging the restore…"
+NOTHING_CHANGED = "Nothing has been changed."
+LAPSED = (
+    "⏱️ This confirmation lapsed. Nothing was restored. Run `/test-mode backup restore` again "
+    "to restore."
+)
 
 
 def _database(path) -> None:
@@ -66,6 +81,9 @@ def _cog(live, *, test_mode: bool = True):
     # A log channel that can be written to, as every command's success, refusal and failure
     # now writes a line there (#482).
     cog.bot.output_router.post_log = AsyncMock()
+    # The restore's confirmation notes itself open and ended on the queue, as the bot's
+    # bookkeeping (#750).
+    cog.bot.change_queue.ask = AsyncMock(return_value=1)
     return cog
 
 
@@ -84,7 +102,11 @@ def _interaction():
     interaction.response.is_done = MagicMock(side_effect=lambda: state["done"])
     interaction.response.defer = AsyncMock(side_effect=_answer)
     interaction.response.send_message = AsyncMock(side_effect=_answer)
-    interaction.followup.send = AsyncMock()
+    # A press answered by editing the message its buttons are on, as a panel closes in place.
+    interaction.response.edit_message = AsyncMock(side_effect=_answer)
+    interaction.edit_original_response = AsyncMock()
+    # The message a follow-up sends, which a panel posted with it is bound to and edits.
+    interaction.followup.send = AsyncMock(return_value=MagicMock(edit=AsyncMock()))
     return interaction
 
 
@@ -117,6 +139,42 @@ def _log_lines(cog) -> list[str]:
 def _body(command):
     """The command body, past whatever tier guard it wears."""
     return undecorate(command)
+
+
+def _view(cog):
+    """The confirmation `/test-mode backup restore` shows the maintainer who ran it, handed the
+    member, the change queue and the router as the command hands them."""
+    from leaguebot.core.cogs.test_mode_cog import _ConfirmRestoreView
+
+    return _ConfirmRestoreView(
+        cog=cog,
+        member=MANAGER,
+        change_queue=cog.bot.change_queue,
+        output_router=cog.bot.output_router,
+    )
+
+
+def _closings(*edits) -> list[str]:
+    """The texts the panel was closed with, its buttons taken away, through any of *edits*: the
+    press's own response, or the edit the panel was bound to."""
+    return [
+        call.kwargs.get("content")
+        for edit in edits
+        for call in edit.await_args_list
+        if "view" in call.kwargs and call.kwargs["view"] is None
+    ]
+
+
+async def _settle() -> None:
+    """Let the work the panel started in the background run to its end."""
+    import asyncio
+
+    from leaguebot.framework.utils import background
+
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if background._running:
+            await asyncio.gather(*list(background._running), return_exceptions=True)
 
 
 def _reply(interaction) -> str:
@@ -389,16 +447,25 @@ async def test_status_reports_an_unreadable_backup(live):
 # ── Restore ───────────────────────────────────────────────────────────────
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_restore_asks_before_it_does_anything(live):
-    """One word from `/test-mode backup save`, and it replaces everything the bot holds."""
+    """One word from `/test-mode backup save`, and it replaces everything the bot holds. The
+    confirmation is offered in a follow-up sent as a message the panel is bound to, so that, left
+    for its two minutes, the panel itself says it lapsed and nothing was restored, with no buttons
+    left (#750)."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     interaction = _interaction()
 
     await _body(Cog.backup_restore)(cog, interaction)
 
-    assert interaction.followup.send.await_args.kwargs.get("view") is not None
+    offer = interaction.followup.send.await_args
+    assert offer.kwargs.get("view") is not None
     assert not bs.staged_path(live.db).exists(), "staged before it was confirmed"
+    assert offer.kwargs.get("wait") is True
+    await offer.kwargs["view"].on_timeout()
+    await _settle()
+    assert _closings(interaction.followup.send.return_value.edit) == [LAPSED]
 
 
 async def test_restore_without_a_backup_is_refused(live):
@@ -422,16 +489,20 @@ async def test_restore_of_an_unreadable_backup_is_refused(live):
     assert not bs.staged_path(live.db).exists()
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_confirming_stages_the_restore_and_says_to_restart(live):
-    from leaguebot.core.cogs.test_mode_cog import _ConfirmRestoreView
-
+    """The panel says the restore is being staged, with no buttons left, and the staged reply
+    follows it (#750)."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
-    view = _ConfirmRestoreView(cog, USER_ID)
+    view = _view(cog)
     interaction = _interaction()
 
-    await _ConfirmRestoreView.confirm(view, interaction, MagicMock())
+    await view.confirm.callback(interaction)
+    await _settle()
 
+    assert _closings(interaction.response.edit_message) == [STAGING]
+    assert view.is_finished()
     assert bs.staged_path(live.db).is_file()
     assert "Restart the bot" in _reply(interaction)
     assert "reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands" in (
@@ -439,14 +510,13 @@ async def test_confirming_stages_the_restore_and_says_to_restart(live):
     )
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_only_the_requester_may_confirm(live):
     """Another member's press stages nothing, is refused, and the refusal is recorded (#482)."""
-    from leaguebot.core.cogs.test_mode_cog import _ConfirmRestoreView
-
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
-    view = _ConfirmRestoreView(cog, USER_ID)
+    view = _view(cog)
     interaction = _interaction()
     interaction.client = cog.bot
     interaction.user.id = USER_ID + 1
@@ -464,21 +534,25 @@ async def test_only_the_requester_may_confirm(live):
     ]
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_cancelling_changes_nothing(live):
     """Cancel stages nothing, and is recorded with "Nothing was restored." and what to do next
-    beneath it (#482)."""
-    from leaguebot.core.cogs.test_mode_cog import _ConfirmRestoreView
-
+    beneath it (#482). The panel itself says nothing has been changed, with no buttons left, and
+    no separate reply is sent (#750)."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
-    view = _ConfirmRestoreView(cog, USER_ID)
+    view = _view(cog)
     interaction = _interaction()
     interaction.client = cog.bot
 
-    await _ConfirmRestoreView.cancel(view, interaction, MagicMock())
+    await view.cancel.callback(interaction)
+    await _settle()
 
     assert not bs.staged_path(live.db).exists()
+    assert _closings(interaction.response.edit_message) == [NOTHING_CHANGED]
+    interaction.response.send_message.assert_not_awaited()
+    assert view.is_finished()
     lines = _log_lines(cog)
     assert len(lines) == 1
     first, *beneath = lines[0].splitlines()
@@ -487,18 +561,23 @@ async def test_cancelling_changes_nothing(live):
     assert any("Run `/test-mode backup restore` again" in text for text in beneath)
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_restore_confirmation_left_unanswered_is_recorded_as_lapsed(live):
-    """A lapse is recorded as started by the maintainer, with what became of it beneath (#482)."""
-    from leaguebot.core.cogs.test_mode_cog import _ConfirmRestoreView
-
+    """A lapse is recorded as started by the maintainer, with what became of it beneath (#482).
+    The panel itself says it lapsed, that nothing was restored and how to restore, with no
+    buttons left (#750)."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
-    view = _ConfirmRestoreView(cog, USER_ID)
+    view = _view(cog)
+    edit = AsyncMock()
+    view.bind(edit)
 
     await view.on_timeout()
+    await _settle()
 
     assert not bs.staged_path(live.db).exists()
+    assert _closings(edit) == [LAPSED]
     [line] = _log_lines(cog)
     first, *beneath = line.splitlines()
     assert first.startswith("⌛ `/test-mode backup restore` lapsed unconfirmed (started by ")
@@ -506,6 +585,7 @@ async def test_a_restore_confirmation_left_unanswered_is_recorded_as_lapsed(live
     assert any("Nothing was restored." in text for text in beneath)
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_staging_fault_says_nothing_was_restored(live, monkeypatch):
     """A staging stopped by a copy that failed removes what it staged, so it undid itself: the
     standard failure reply states "Nothing was restored.", never the error, and a failure line is
@@ -518,9 +598,7 @@ async def test_a_staging_fault_says_nothing_was_restored(live, monkeypatch):
         raise bs.BackupFault("scheduler.staged.db could not be written: the disk is full")
 
     monkeypatch.setattr(bs, "stage_restore", fail)
-    from leaguebot.core.cogs.test_mode_cog import _ConfirmRestoreView
-
-    view = _ConfirmRestoreView(cog, USER_ID)
+    view = _view(cog)
     interaction = _recorded(cog, "test-mode backup restore")
 
     await view.confirm.callback(interaction)
@@ -536,16 +614,15 @@ async def test_a_staging_fault_says_nothing_was_restored(live, monkeypatch):
     assert "the disk is full" not in line
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_backup_found_unreadable_at_the_confirmation_is_refused_and_recorded(live):
     """A scheduler backup that is not a readable database is something the maintainer can act
     on, so the press is refused with today's reason and the refusal recorded (#482)."""
-    from leaguebot.core.cogs.test_mode_cog import _ConfirmRestoreView
-
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
     bs.backup_path(live.jobs).write_bytes(b"not a database at all")
-    view = _ConfirmRestoreView(cog, USER_ID)
+    view = _view(cog)
     interaction = _recorded(cog, "test-mode backup restore")
 
     await view.confirm.callback(interaction)
@@ -561,12 +638,11 @@ async def test_a_backup_found_unreadable_at_the_confirmation_is_refused_and_reco
     assert line.endswith(f" refused for Manager (<@{USER_ID}>) — {reason}")
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_an_unexpected_staging_error_may_have_been_partly_done(live, monkeypatch):
     """Any error but a copy fault may have left a file staged, so the reply keeps the default
     "may have been partly done", never "Nothing has been changed", and a failure line is written
     (#482, special case 10)."""
-    from leaguebot.core.cogs.test_mode_cog import _ConfirmRestoreView
-
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
@@ -575,7 +651,7 @@ async def test_an_unexpected_staging_error_may_have_been_partly_done(live, monke
         raise RuntimeError("boom")
 
     monkeypatch.setattr(bs, "stage_restore", fail)
-    view = _ConfirmRestoreView(cog, USER_ID)
+    view = _view(cog)
     interaction = _recorded(cog, "test-mode backup restore")
 
     await view.confirm.callback(interaction)
@@ -589,14 +665,13 @@ async def test_an_unexpected_staging_error_may_have_been_partly_done(live, monke
     assert f"failed for Manager (<@{USER_ID}>) — the bot hit an internal fault." in line
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_staged_restore_is_recorded(live):
     """Staging a restore decides what the bot comes back on, so it is recorded (#482)."""
-    from leaguebot.core.cogs.test_mode_cog import _ConfirmRestoreView
-
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
-    view = _ConfirmRestoreView(cog, USER_ID)
+    view = _view(cog)
     interaction = _recorded(cog, "test-mode backup restore")
 
     await view.confirm.callback(interaction)
