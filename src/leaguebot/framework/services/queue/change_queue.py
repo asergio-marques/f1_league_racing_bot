@@ -2213,7 +2213,8 @@ class ChangeQueue:
                 admins = await self._admins_to_notify(change["lane"])
                 message = await self._router.post_notice(
                     stop_line(job_id, job, change["what"], self._named(change), fault,
-                              change["lane"], admins=admins),
+                              change["lane"], admins=admins,
+                              discard_warning=await self._discard_warning(change, job_id)),
                     QueueStopView(self),
                     interaction=await self._answerable_in_place(change),
                     mention_role=admins,
@@ -2227,6 +2228,20 @@ class ChangeQueue:
         except Exception:  # noqa: BLE001 — the stop stands; the notice, or its save, is tried again
             log.error("could not post the stop notice of job %s (change %s)", job_id,
                       change["id"], exc_info=True)
+
+    async def _discard_warning(self, change: aiosqlite.Row, job_id: int) -> str | None:
+        """The stop notice's warning of what a Discard of the job *job_id* leaves, where its step
+        has one (`Step.discard_warning`), else None."""
+        change_type = self._types.get(change["kind"])
+        if change_type is None:
+            return None
+        async with get_connection(self._db_path) as db:
+            cursor = await db.execute(
+                "SELECT name FROM queued_change_steps WHERE id = ?", (job_id,)
+            )
+            row = await cursor.fetchone()
+        step = None if row is None else change_type.steps.get(row["name"])
+        return None if step is None else step.discard_warning
 
     async def _keep_notice(self, job_id: int, channel_id: int, message_id: int) -> None:
         """Save where the stop notice of the job *job_id* landed, on the job. Raises where the save

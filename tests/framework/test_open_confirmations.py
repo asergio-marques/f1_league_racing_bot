@@ -36,9 +36,6 @@ from tests.support.change_queue import (
     stopped_job,
 )
 
-NOT_YET = ("#750: the stop notice of a confirmation's end note does not yet say that discarding it "
-           "may make the next start record that confirmation as lapsed")
-
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 WHAT = "`/round amend` of round 3"
 DETAIL = "Nothing was changed. Run `/round amend` again to start over."
@@ -206,10 +203,7 @@ async def test_a_restore_s_staged_file_loses_its_open_confirmations(tmp_path):
         db.close()
 
 
-@pytest.mark.parametrize("job", [
-    "opened",
-    pytest.param("ended", marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
-])
+@pytest.mark.parametrize("job", ["opened", "ended"])
 async def test_a_stopped_note_is_named_for_the_command_and_its_member(env, job):
     """Admin's panel for `/round amend` of round 3 is noted open, or noted ended once Go is
     pressed, while the table cannot be written: the queue stops, and its notice names the job as

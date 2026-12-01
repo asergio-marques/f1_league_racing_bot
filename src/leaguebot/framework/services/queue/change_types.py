@@ -212,6 +212,9 @@ class Step:
     *not_done*, where set, is the step's own words for what a league admin's Discard of it leaves
     undone, given the discarded job, or None where that job leaves nothing to say: the outcome of
     a change that carries the step reads it instead of naming the step.
+
+    *discard_warning*, where set, is a sentence the stop notice of the step's job adds after the
+    Discard it offers: what a Discard of this job leaves behind for the league to know.
     """
 
     name: str
@@ -224,6 +227,7 @@ class Step:
     undiscardable: Callable[[StepContext], Awaitable[str]] | None = None
     on_fault: Callable[[StepContext, BaseException], StepResult] | None = None
     not_done: Callable[[StepView], str | None] | None = None
+    discard_warning: str | None = None
 
 
 @dataclass(frozen=True)

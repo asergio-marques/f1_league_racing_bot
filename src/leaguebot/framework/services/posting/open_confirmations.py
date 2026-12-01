@@ -15,8 +15,9 @@ confirmation this run opens is asked behind the start-up sweep that asks the lap
 is kept to tell the two apart (`ask_lapsed_at_start`, signed up as a core start-up step).
 
 **Each is discardable, with no `on_fault` and no `on_check_fault`.** A fault stops the league's lane,
-as any job's does, and a Discard loses at most one line: a note that a confirmation opened or ended,
-or the lapse lines of the last stop. The stop notice names the job in plain words, "recording that a
+as any job's does, and a Discard loses at most the lapse line of one confirmation, or those of the last stop. A
+discarded end note leaves its row, which the next start records as lapsed though the confirmation
+was answered, and its stop notice says so (`DISCARD_MAY_LAPSE`). The stop notice names the job in plain words, "recording that a
 confirmation opened", "recording that a confirmation ended" or "recording the confirmations left
 open at the last stop"; the first two for the confirmation's command, the member who opened it
 being the one the queue names as asking.
@@ -54,6 +55,10 @@ LAPSED_AT_START = "confirmation.lapsed_at_start"
 
 #: Beneath the detail of a lapse recorded at the next start.
 LAPSED_WHEN_STOPPED = "It lapsed when the bot stopped."
+
+#: What the end note's stop notice says of a Discard: the row stays, so the next start records the
+#: confirmation as lapsed though it was answered. A discarded open leaves no row, so says nothing.
+DISCARD_MAY_LAPSE = "Discarding it may make the next start record this confirmation as lapsed."
 
 #: What the stop notice calls the start-up's change: it covers every confirmation left open, so it
 #: names no command and no member.
@@ -182,7 +187,8 @@ def open_confirmation_types() -> tuple[ChangeType, ChangeType, ChangeType]:
         ),
         _change(
             END,
-            Step("note_end", StepKind.SAVE, note_end, describe=describe_end),
+            Step("note_end", StepKind.SAVE, note_end, describe=describe_end,
+                 discard_warning=DISCARD_MAY_LAPSE),
             "Recording that a confirmation ended",
             keyed(END),
         ),
