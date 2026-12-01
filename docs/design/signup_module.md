@@ -76,10 +76,9 @@ Records are inserted, never overwritten, save that a correction updates the one 
 (`save_record_on`; `SignupRecord`'s docstring).
 
 **A signup outlives the driver who made it, and the account it is kept under may be taken again.**
-The roster's remove and clear refuse a fake driver who has signed up, and no way out of test mode
-deletes one, so signups are left under a fake account only in a database older than the rule, where
-a fake driver was deleted before fake drivers were kept. A new fake driver given that account would
-show them. Signup therefore says, on request, which accounts hold any signup record
+Nothing the bot now does deletes a fake driver who has signed up (the roster's remove and clear
+refuse one; no way out of test mode deletes one), but a signup may still stand under an account no
+driver holds, and a new fake driver given that account would show it. Signup therefore says, on request, which accounts hold any signup record
 (`signed_up_on`), which core asks so as to give no such account to a new fake driver and to keep a
 fake driver who holds one (core specification, "Fake drivers and rosters"; "The hooks signup signs
 up to", below). *Rejected:* deleting the signups with the driver, since the core specification keeps
