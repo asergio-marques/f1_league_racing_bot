@@ -502,7 +502,8 @@ async def test_a_list_it_cannot_sign_up_is_refused_at_the_ask_writing_nothing(
     and the log channel takes one line, the refusal's, naming Admin and the reason their reply
     gives. So too where Mock Alpha is already a fake driver under its ID at Unassigned: refused as
     having already signed up while the signup module is on, and as already placed where the module
-    is switched off; Mock Alpha is left as it stood."""
+    is switched off, that fault listed beside the module's "not enabled"; Mock Alpha is left as it
+    stood."""
     interaction = _asks(league)
     opening = _asks(league)
     await _command()(league.cog, opening)
@@ -518,6 +519,8 @@ async def test_a_list_it_cannot_sign_up_is_refused_at_the_ask_writing_nothing(
     assert interaction.followup.send.await_args.kwargs.get("ephemeral") is True
     assert await change_rows(league.db_path) == []
     _refusal_logged(league, refusal)
+    if setup is _alpha_placed:
+        assert "not enabled" in refusal
     if setup in (_alpha_unassigned, _alpha_placed):
         assert [
             (row["test_display_name"], row["current_state"]) for row in await _drivers(league)
