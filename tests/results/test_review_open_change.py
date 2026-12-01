@@ -60,6 +60,7 @@ from tests.support.change_queue import (
     tier_member,
 )
 from tests.support.review_league import (
+    APPROVAL,
     LEWIS,
     LEWIS_PROFILE,
     MAX,
@@ -1258,6 +1259,42 @@ async def test_recovery_reopens_a_report_stage_through_the_queue_replacing_the_o
         league, "delete", SUBMISSION_CHANNEL, PROMPT
     )
     assert league.sent_to(RESULTS_CHANNEL) == []
+
+
+@pytest.mark.xfail(strict=True, reason="#750: a put-back leaves the old approval message up")
+@pytest.mark.parametrize("approval_gone", [False, True], ids=["standing", "already-gone"])
+async def test_a_put_back_deletes_the_old_approval_message_and_clears_the_row(
+    tmp_path, approval_gone,
+):
+    """Round 3 was in its report stage when the bot stopped, its prompt 8900 standing and the
+    approval message of a staged list, 8901, saved on its row. The start-up's put-back opens the
+    review again as the bot, with both ids (``old_prompt_id`` and ``old_approval_id``). Once the
+    fresh prompt stands, the old prompt and the approval message are both deleted, the approval
+    message after the new prompt is posted, and the row's ``approval_message_id`` is cleared. Where
+    the approval message was already deleted by hand, its deletion completes all the same: the
+    queue does not stop."""
+    league = await _league(tmp_path, name="open_old_approval", in_review=True,
+                           results_posted=True, prompt=PROMPT,
+                           round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE round_submission_channels SET approval_message_id = ?",
+                         (APPROVAL,))
+        await db.commit()
+    if approval_gone:
+        del league.channel(SUBMISSION_CHANNEL).messages[APPROVAL]
+
+    await _open(league, by_bot=True, publish=False, old_prompt_id=PROMPT,
+                old_approval_id=APPROVAL)
+
+    assert await stopped_at(league) is None
+    [prompt] = _prompts(league)
+    standing = league.channel(SUBMISSION_CHANNEL).messages
+    assert PROMPT not in standing and APPROVAL not in standing
+    if not approval_gone:
+        assert _at(league, "send", SUBMISSION_CHANNEL, prompt) < _at(
+            league, "delete", SUBMISSION_CHANNEL, APPROVAL
+        )
+    assert (await _channel_row(league.db_path))["approval_message_id"] is None
 
 
 async def test_recovery_reopens_a_review_whose_open_was_discarded(tmp_path):

@@ -377,6 +377,39 @@ async def test_the_old_prompt_is_deleted_once_the_new_one_stands(tmp_path):
     channel._old.delete.assert_not_awaited()
 
 
+#: The approval message a staged list of penalties posted before the restart.
+APPROVAL_MESSAGE_ID = 8801
+
+
+@pytest.mark.xfail(strict=True, reason="#750: a restart does not hand the old approval message "
+                                       "to the put-back yet")
+async def test_a_report_round_s_approval_message_goes_with_its_old_prompt(tmp_path):
+    """Round 3 of Pro was in its penalty review when the bot stopped, its prompt (8800) and the
+    approval message of a staged list (8801) standing. Recovery asks `results.review.open` with
+    both ids, the old prompt's as ``old_prompt_id`` and the approval message's as
+    ``old_approval_id``, so that the change deletes both once the new prompt stands; recovery
+    itself deletes nothing."""
+    db_path = await _make_db(
+        tmp_path, name="recover_oldapproval", in_penalty_review=1,
+        prompt_message_id=PROMPT_MESSAGE_ID,
+    )
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE round_submission_channels SET approval_message_id = ? WHERE round_id = ?",
+            (APPROVAL_MESSAGE_ID, ROUND_ID),
+        )
+        await db.commit()
+    channel = _channel()
+    stub = _bot(db_path, channel=channel)
+
+    await _recover(stub)
+
+    asked = _asked_once(stub, "results.review.open")
+    assert asked["old_prompt_id"] == PROMPT_MESSAGE_ID
+    assert asked["old_approval_id"] == APPROVAL_MESSAGE_ID
+    channel._old.delete.assert_not_awaited()
+
+
 async def test_a_prompt_already_gone_does_not_stop_the_re_post(tmp_path):
     """Deleted by hand, or by a previous partial recovery — either way the new prompt is
     what matters."""
