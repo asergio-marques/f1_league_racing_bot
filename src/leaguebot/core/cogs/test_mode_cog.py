@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import functools
 import logging
+from typing import TYPE_CHECKING
 
 import discord
 from discord import app_commands
@@ -75,7 +76,8 @@ from leaguebot.core.utils.input_validator import parse_user_id
 from leaguebot.framework.utils.interaction_errors import describe, describe_form, report_failure
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.utils.messages import chunk_message, paginate_fenced
-from leaguebot.framework.utils.league_server import LeagueModal, LeagueView
+from leaguebot.framework.utils.league_server import LeagueModal
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.core.utils.roster_import import format_roster_errors as _format_roster_errors
 from leaguebot.core.utils.roster_import import (
@@ -84,12 +86,19 @@ from leaguebot.core.utils.roster_import import (
     parse_sign_up_csv,
 )
 
+#: How the restore names itself in its lines.
+_BACKUP_RESTORE = "`/test-mode backup restore`"
+
 #: What the typed text is clipped to where a refusal names it.
 _TEXT_SHOWN = 100
 
 #: Waits for the catch-up after a restart before a command answered off the change queue acts.
 _after_the_catch_up = after_the_catch_up(lambda cog: cog.bot.change_queue)
 
+
+if TYPE_CHECKING:
+    from leaguebot.framework.services.posting.output_router import OutputRouter
+    from leaguebot.framework.services.queue.change_queue import ChangeQueue
 
 log = logging.getLogger(__name__)
 
@@ -575,8 +584,13 @@ class TestModeCog(commands.Cog):
         # Confirmed rather than done: everything the bot currently holds is about to be
         # replaced by a snapshot of some earlier moment, and the command that does it is
         # one word from `/test-mode backup save`.
-        view = _ConfirmRestoreView(self, interaction.user.id)
-        await interaction.followup.send(
+        view = _ConfirmRestoreView(
+            cog=self,
+            member=interaction.user,
+            change_queue=self.bot.change_queue,
+            output_router=self.bot.output_router,
+        )
+        offer = await interaction.followup.send(
             f"⚠️ **Restore the backup taken "
             f"{discord.utils.format_dt(state.taken_at, 'R')}?**\n"
             f"Everything the bot holds now — seasons, rounds, drivers, results and every "
@@ -585,7 +599,9 @@ class TestModeCog(commands.Cog):
             f"**The bot must be restarted afterwards** to pick it up.",
             view=view,
             ephemeral=True,
+            wait=True,
         )
+        view.bind(offer.edit)
 
     # ------------------------------------------------------------------
     # /test-mode roster (subgroup)
@@ -924,13 +940,29 @@ def _passed_over_line(step: PhaseEntry) -> str:
     return f"⏭️ {what} for {where} was not due: its race has been run."
 
 
-class _ConfirmRestoreView(LeagueView):
-    """The confirmation on a restore, and the staging behind it."""
+class _ConfirmRestoreView(OneShotView):
+    """The confirmation on a restore, and the staging behind it.
 
-    def __init__(self, cog: "TestModeCog", requester_id: int) -> None:
-        super().__init__(timeout=120)
+    It closes in place, with no buttons, on a confirm, a cancel and a lapse (`OneShotView`).
+    """
+
+    def __init__(
+        self,
+        *,
+        cog: "TestModeCog",
+        member: discord.abc.User,
+        change_queue: ChangeQueue,
+        output_router: OutputRouter,
+    ) -> None:
+        super().__init__(
+            change_queue=change_queue,
+            output_router=output_router,
+            member=member,
+            what=_BACKUP_RESTORE,
+            lapse_detail=f"Nothing was restored. Run {_BACKUP_RESTORE} again to restore.",
+        )
         self._cog = cog
-        self._requester_id = requester_id
+        self._requester_id = member.id
 
     @discord.ui.button(label="♻️ Restore", style=discord.ButtonStyle.danger)
     async def confirm(
@@ -944,11 +976,12 @@ class _ConfirmRestoreView(LeagueView):
             )
             return
 
-        # Stopped as the press is accepted, so a reply that fails later cannot leave a
-        # view to lapse with "Nothing was restored." over a staged restore, nor let a
-        # second press stage it again.
-        self.stop()
-        await interaction.response.defer(ephemeral=True)
+        # Claimed and closed as the press is accepted, so a reply that fails later cannot leave
+        # a view to lapse with "Nothing was restored." over a staged restore, nor let a second
+        # press stage it again.
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, "♻️ Staging the restore…")
         bot = self._cog.bot
         try:
             backup_service.stage_restore(bot.db_path, bot.scheduler_service.jobstore_path)
@@ -990,24 +1023,13 @@ class _ConfirmRestoreView(LeagueView):
     async def cancel(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        await interaction.response.send_message(
-            "Nothing has been changed.", ephemeral=True
-        )
-        self.stop()
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, "Nothing has been changed.")
         await record_abandoned(
             interaction.client,
             interaction.user,
-            what="`/test-mode backup restore`",
+            what=_BACKUP_RESTORE,
             lapsed=False,
-            detail="Nothing was restored. Run `/test-mode backup restore` again to restore.",
-        )
-
-    async def on_timeout(self) -> None:
-        """Record that the confirmation lapsed unanswered, naming who started it."""
-        await record_abandoned(
-            self._cog.bot,
-            self._requester_id,
-            what="`/test-mode backup restore`",
-            lapsed=True,
-            detail="Nothing was restored. Run `/test-mode backup restore` again to restore.",
+            detail=self._lapse_detail,
         )

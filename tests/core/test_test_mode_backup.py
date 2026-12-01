@@ -36,10 +36,6 @@ USER_ID = 99
 #: it names.
 MANAGER = member(USER_ID, "Manager")
 
-NOT_YET = (
-    "#750: the restore's confirmation is not yet a one-shot panel, handed the member, the queue "
-    "and the router, that closes in place"
-)
 STAGING = "♻️ Staging the restore…"
 NOTHING_CHANGED = "Nothing has been changed."
 LAPSED = (
@@ -447,7 +443,6 @@ async def test_status_reports_an_unreadable_backup(live):
 # ── Restore ───────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_restore_asks_before_it_does_anything(live):
     """One word from `/test-mode backup save`, and it replaces everything the bot holds. The
     confirmation is offered in a follow-up sent as a message the panel is bound to, so that, left
@@ -489,7 +484,6 @@ async def test_restore_of_an_unreadable_backup_is_refused(live):
     assert not bs.staged_path(live.db).exists()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_confirming_stages_the_restore_and_says_to_restart(live):
     """The panel says the restore is being staged, with no buttons left, and the staged reply
     follows it (#750)."""
@@ -510,7 +504,6 @@ async def test_confirming_stages_the_restore_and_says_to_restart(live):
     )
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_only_the_requester_may_confirm(live):
     """Another member's press stages nothing, is refused, and the refusal is recorded (#482)."""
     cog = _cog(live)
@@ -534,7 +527,6 @@ async def test_only_the_requester_may_confirm(live):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_cancelling_changes_nothing(live):
     """Cancel stages nothing, and is recorded with "Nothing was restored." and what to do next
     beneath it (#482). The panel itself says nothing has been changed, with no buttons left, and
@@ -561,7 +553,6 @@ async def test_cancelling_changes_nothing(live):
     assert any("Run `/test-mode backup restore` again" in text for text in beneath)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_restore_confirmation_left_unanswered_is_recorded_as_lapsed(live):
     """A lapse is recorded as started by the maintainer, with what became of it beneath (#482).
     The panel itself says it lapsed, that nothing was restored and how to restore, with no
@@ -585,7 +576,6 @@ async def test_a_restore_confirmation_left_unanswered_is_recorded_as_lapsed(live
     assert any("Nothing was restored." in text for text in beneath)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_staging_fault_says_nothing_was_restored(live, monkeypatch):
     """A staging stopped by a copy that failed removes what it staged, so it undid itself: the
     standard failure reply states "Nothing was restored.", never the error, and a failure line is
@@ -614,7 +604,6 @@ async def test_a_staging_fault_says_nothing_was_restored(live, monkeypatch):
     assert "the disk is full" not in line
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_backup_found_unreadable_at_the_confirmation_is_refused_and_recorded(live):
     """A scheduler backup that is not a readable database is something the maintainer can act
     on, so the press is refused with today's reason and the refusal recorded (#482). The panel
@@ -646,7 +635,6 @@ async def test_a_backup_found_unreadable_at_the_confirmation_is_refused_and_reco
     assert view.is_finished()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_an_unexpected_staging_error_may_have_been_partly_done(live, monkeypatch):
     """Any error but a copy fault may have left a file staged, so the reply keeps the default
     "may have been partly done", never "Nothing has been changed", and a failure line is written
@@ -673,7 +661,6 @@ async def test_an_unexpected_staging_error_may_have_been_partly_done(live, monke
     assert f"failed for Manager (<@{USER_ID}>) — the bot hit an internal fault." in line
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_staged_restore_is_recorded(live):
     """Staging a restore decides what the bot comes back on, so it is recorded (#482)."""
     cog = _cog(live)
