@@ -247,3 +247,27 @@ async def test_a_stopped_note_is_named_for_the_command_and_its_member(env, job):
     assert f"recording that a confirmation {job}" in notice
     assert f"{WHAT}'s confirmation" in notice
     assert NAMED in notice
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
+async def test_a_stopped_start_job_is_named_for_no_command_or_member(env):
+    """At the start, the job recording the confirmations left open at the last stop runs while
+    their table cannot be read: the queue stops, and its notice names the job as "recording the
+    confirmations left open at the last stop", naming no command and no member, since the one job
+    covers every confirmation left open (D7)."""
+    from leaguebot.framework.services.posting.open_confirmations import ask_lapsed_at_start
+
+    await _seed_rows(env.db_path, _payload("t-1"))
+    _attach(env)
+    async with get_connection(env.db_path) as db:
+        await db.execute("DROP TABLE open_confirmations")
+        await db.commit()
+
+    await ask_lapsed_at_start(env.bot.change_queue)
+    await run_queue(env.bot)
+
+    assert await stopped_job(env.db_path) is not None
+    notice = next(line for line in env.bot.log_channel.sent if "is stopped at job" in line)
+    assert "recording the confirmations left open at the last stop" in notice
+    assert "'s confirmation" not in notice
+    assert NAMED not in notice
