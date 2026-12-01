@@ -640,37 +640,40 @@ job.
 | the driver's signup channel | bot-owned channel | in the signup channel's category | made by `WizardService`; deleted whole by `delete_channel` (`delete_owned_channel`) | `signup_wizard_records.signup_channel_id` |
 
 **A signup's buttons are taken down by edits, in four jobs, and none of them stops its lane where
-Discord refuses.** `signup_views` names the ids in one place: what the buttons of a question
-begin with (`WITHDRAW_ID` and `QUESTION_PREFIXES`), the review panel's three (`REVIEW_IDS`) and
-what the correction choices begin with (`CORRECTION_PREFIX`), with `is_signup_channel_button` and
-`is_review_button` saying which a closing and a fresh panel take down. `take_answer_buttons`, a job of `signup.answer` after the
-answer is saved, leaves an answered question only its Cancel Signup, by the id of the message the
-press came from (`replace_view`); a typed teammate or notes answer carries no such id, so the
-channel is read back for that question's answer button (`take_buttons_down`). `take_choices_down`,
-a job of `signup.recollect`, takes a chosen correction's field buttons off by the id the press
-carried. `post_panel`, where it replaces an earlier panel, reads the channel back and takes the
-earlier panel's buttons and any unchosen choices down before it posts the fresh one, and
-`close_signup` does the same for every signup button once it has locked the channel. Each catches
-`discord.HTTPException` by name and returns a line instead of raising: a refusal Discord gives to
-read or edit, and a message found gone, are lines under Signup in the log channel, and the answer,
-the fresh panel, the next question or the lock and deletion go ahead. The reading back is the
+Discord refuses.** `signup_views` names the ids in one place: the first question's Cancel Signup id
+(`WITHDRAW_ID`) and what every other question's buttons begin with (`QUESTION_PREFIXES`, from which
+each question builds its buttons' ids), the review panel's three (`REVIEW_IDS`) and what the
+correction choices begin with (`CORRECTION_PREFIX`), with `is_signup_channel_button` and
+`is_review_button` saying which a closing and a fresh panel take down. `take_answer_buttons`, a job
+of `signup.answer` after the answer is saved, leaves an answered question only its Cancel Signup, by
+the id of the message the press came from (`replace_view`); a typed teammate or notes answer carries
+no such id, so the channel is read back for that question's answer button (`take_buttons_down`).
+`take_choices_down`, a job of `signup.recollect`, takes a chosen correction's field buttons off by
+the id the press carried. `post_panel`, where it replaces an earlier panel, reads the channel back
+and takes the earlier panel's buttons and any unchosen choices down before it posts the fresh one,
+and `close_signup` does the same for every signup button once it has locked the channel. Each takes
+down through a helper that catches `discord.HTTPException` by name and hands back what Discord
+refused or found gone instead of raising; the job turns that into its lines under Signup in the log
+channel and goes on with the answer, the fresh panel, the next question, the prompt to re-submit or
+the lock and deletion, as the specification's "Wizard flow" has it. The reading back is the
 exception to `architecture.md`'s rule against scanning a channel, and the lane going on past a
 refusal its exception to "A job that fails stops its lane"; both, and their reasons, are there.
 
-**The latest review panel is known by an id the row keeps, not by reading the channel.** Where
-Discord refused to take an earlier panel's buttons down, a press on it must still be told from a
-press on the latest. `post_panel` records the message carrying the fresh panel's buttons in
-`signup_wizard_records.review_panel_message_id`, in the save that marks its job done, and the
-button (`AdminReviewView`) and the check of each of the three changes compare the pressed
-message's id with it (`panel_superseded`). The id belongs to the channel it was posted in: a
-signup that takes the row over in a new channel (`save_wizard_row_on`) clears it, and a press
-from a channel other than the row's `signup_channel_id` is refused on the same ground, so a
-panel left in the old, held channel can approve nothing of the new signup while the new panel
-is not yet recorded. The two tests are judged apart and each stands only where both its sides are
-known: the message test needs a recorded id and a pressed message's id, the channel test a
-recorded channel and a pressed channel. A row with no id is therefore still refused on the
-channel, which is the very case of a row just taken over; a press carrying no id for a side is
-not refused on that side.
+**The latest review panel is known by an id the row keeps, not by reading the channel.** Which
+presses on a replaced panel are refused is the specification's "Wizard flow". `post_panel` records
+the message carrying the fresh panel's buttons in `signup_wizard_records.review_panel_message_id`,
+in the save that marks its job done, and the button (`AdminReviewView`) and the check of each of the
+three changes compare the pressed message's id with it (`panel_superseded`). The kept id serves to
+tell a press apart, not to take buttons down: a fresh panel still reads the channel back for those
+(`post_panel`), because the correction choices, and earlier panels whose buttons stayed through an
+earlier refusal, keep no id. The id belongs to the channel it was posted in: a signup that takes the
+row over in a new channel (`save_wizard_row_on`) clears it, and the pressed message's channel is
+compared with the row's `signup_channel_id` as a second ground, so that a panel in the old channel
+is told apart while the new panel is not yet recorded. The two grounds are judged apart and each
+stands only where both its sides are known: the message ground needs a recorded id and a pressed
+message's id, the channel ground a recorded channel and a pressed channel. A row with no id is
+therefore still judged on the channel, which is the very case of a row just taken over; a press
+carrying no id for a side is not judged on that side.
 
 **The information message and the closed notice are the window's two standing posts**, and the
 channel always shows one or the other: an opening takes the notice down only once its message is up
