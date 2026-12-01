@@ -790,6 +790,27 @@ def member_interaction(bot: Any, *, user: Any = None, created_at: datetime | Non
     return interaction
 
 
+def panel_closings(*edits: Any) -> list[str]:
+    """The texts a one-shot panel was closed with, its buttons taken away, through any of *edits*:
+    a press's own `response.edit_message`, or the edit the panel was bound to (#750)."""
+    return [
+        call.kwargs.get("content")
+        for edit in edits
+        for call in edit.await_args_list
+        if "view" in call.kwargs and call.kwargs["view"] is None
+    ]
+
+
+async def settle_background() -> None:
+    """Let the work a panel started in the background, its open and end notes, run to its end."""
+    from leaguebot.framework.utils import background
+
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if background._running:
+            await asyncio.gather(*list(background._running), return_exceptions=True)
+
+
 def reply_lost(interaction: Any) -> None:
     """Answer an edit of *interaction*'s reply, or a follow-up to it, as Discord does once the
     channel the reply stood in is deleted (#705)."""

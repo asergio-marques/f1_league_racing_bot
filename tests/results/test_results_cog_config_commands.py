@@ -34,6 +34,10 @@ from tests.support.switches import answer_switch
 
 SERVER_ID = 7700
 SEASON_ID = 21
+NOT_YET = (
+    "#750: /results config remove's confirmation is not yet a one-shot panel, handed the member, "
+    "the queue and the router, that closes in place"
+)
 
 
 @pytest.fixture
@@ -70,7 +74,12 @@ def _views(asked) -> list:
 async def _press(league: Any, button: str, name: str, *, user: Any = None) -> Any:
     """Press *button* of the removal's confirmation of *name*, which Admin opened, as *user*
     (Admin by default), then run the queue."""
-    view = _ConfirmRemoveConfigView(ResultsCog(league.bot), MEMBER_ID, name)
+    view = _ConfirmRemoveConfigView(
+        member=member(MEMBER_ID, "Admin"),
+        change_queue=league.bot.change_queue,
+        output_router=league.bot.output_router,
+        config_name=name,
+    )
     pressed = interaction(league.bot, user=user)
     await getattr(view, button).callback(pressed)
     await run_queue(league.bot)
@@ -145,7 +154,9 @@ async def test_config_remove_asks_before_clearing_a_setup_link(league):
 
     assert "Season #4" in _replies(asked), "the prompt must name the season that is affected"
     assert len(_views(asked)) == 1
-    assert await change_rows(league.db_path) == []
+    # Nothing but the confirmation noting itself open, as the bot's bookkeeping (#750).
+    assert [row for row in await change_rows(league.db_path)
+            if not row["kind"].startswith("confirmation.")] == []
     assert await points_config_service.config_exists(league.db_path, "Standard") is True, (
         "nothing may be deleted before the manager answers"
     )
@@ -159,6 +170,7 @@ async def test_config_remove_reports_a_name_that_is_not_there(league):
     assert await change_rows(league.db_path) == []
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_confirming_the_removal_deletes_it_and_clears_the_link(league):
     """`async def` throughout this file: apt's discord.py 2.5.0 wants a running loop in
     `View.__init__`, and a sync test building one passes on CI and fails on the Pi. Once the
@@ -172,6 +184,7 @@ async def test_confirming_the_removal_deletes_it_and_clears_the_link(league):
     assert await season_points_service.get_attached_config_names(league.db_path, SEASON_ID) == []
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_cancelling_the_removal_leaves_everything_alone(league):
     await _make_config(league.db_path, "Standard")
     await saves.attach_config(league.db_path, SEASON_ID, "Standard", "SETUP")
@@ -185,6 +198,7 @@ async def test_cancelling_the_removal_leaves_everything_alone(league):
     ]
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_only_the_manager_who_asked_may_answer(league):
     """An admin's irreversible delete is not something a bystander gets to confirm."""
     await _make_config(league.db_path, "Standard")

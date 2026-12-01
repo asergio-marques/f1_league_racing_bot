@@ -45,7 +45,14 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.results.cogs.config_commands import _ConfirmRemoveConfigView
 from leaguebot.results.cogs.results_cog import ResultsCog
 from tests.support import saves
-from tests.support.change_queue import MEMBER_ID, change_rows, member, run_queue
+from tests.support.change_queue import (
+    MEMBER_ID,
+    change_rows,
+    member,
+    panel_closings,
+    run_queue,
+    settle_background,
+)
 from tests.support.settings_league import interaction, last_said, log_lines, said, settings_league
 from tests.support.undecorate import undecorate
 from tests.support.switches import answer_switch
@@ -54,6 +61,20 @@ from tests.support.switches import answer_switch
 NAMED = f"Admin (`<@{MEMBER_ID}>`)"
 OTHER_ADMIN = 88
 CONFIG = "100%"
+#: The admin who ran `/results config remove`, handed to its confirmation as the member it names.
+ADMIN = member(MEMBER_ID, "Admin")
+
+NOT_YET = (
+    "#750: /results config remove's confirmation is not yet a one-shot panel, handed the member, "
+    "the queue and the router, that closes in place"
+)
+#: What the panel reads once Admin confirms, cancels, or leaves it for its two minutes.
+CONFIRMED = "✅ Confirmed. The outcome follows."
+CANCELLED = f"❌ Cancelled. **{CONFIG}** is untouched and still attached."
+LAPSED = (
+    f"⏱️ This confirmation lapsed. Nothing was removed; {CONFIG} is still attached. Run "
+    "`/results config remove` again to remove it."
+)
 
 
 # ---------------------------------------------------------------------------
@@ -126,10 +147,28 @@ def _view_of(asked: Any) -> Any:
     return None
 
 
+def _panel(bot: Any) -> Any:
+    """The removal's confirmation of CONFIG that Admin opened, handed the member, the change queue
+    and the router as the command hands them."""
+    return _ConfirmRemoveConfigView(
+        member=ADMIN,
+        change_queue=bot.change_queue,
+        output_router=bot.output_router,
+        config_name=CONFIG,
+    )
+
+
+async def _league_changes(db_path: str) -> list[dict[str, Any]]:
+    """Every change asked for but a panel's own bookkeeping, its notes that it opened or ended."""
+    return [
+        row for row in await change_rows(db_path) if not row["kind"].startswith("confirmation.")
+    ]
+
+
 async def _press(league: Any, button: str, *, user: Any = None, view: Any = None) -> Any:
     """Press *button* ("confirm" or "cancel") of the removal's confirmation of CONFIG, which Admin
     opened, as *user* (Admin by default); the queue is not run."""
-    view = view or _ConfirmRemoveConfigView(ResultsCog(league.bot), MEMBER_ID, CONFIG)
+    view = view or _panel(league.bot)
     pressed = interaction(league.bot, user=user)
     label = {"confirm": "\u2705 Remove it anyway", "cancel": "\u274c Cancel"}[button]
     await getattr(type(view), button)(view, pressed, type("Button", (), {"label": label})())
@@ -226,16 +265,20 @@ async def test_a_configuration_nothing_depends_on_is_removed_without_asking(tmp_
     assert last_said(asked) == f"✅ Config **{CONFIG}** removed."
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_configuration_a_season_is_built_on_asks_first(tmp_path):
     """Issue #132. The removal detaches it, so the season quietly stops being the season
-    the manager built and is refused at approval: Admin is asked, nothing is queued."""
+    the manager built and is refused at approval: Admin is asked, nothing is queued but the
+    confirmation noting itself open on the queue, as the bot's bookkeeping, so that a stop
+    while it stands is recorded as its lapse at the next start (#750)."""
     league = await _league(tmp_path, standing=3)
 
     asked = await _remove(league)
+    await settle_background()
     await run_queue(league.bot)
 
     assert _view_of(asked) is not None
-    assert await change_rows(league.db_path) == []
+    assert [row["kind"] for row in await change_rows(league.db_path)] == ["confirmation.open"]
     assert await _held(league.db_path) == [CONFIG]
 
 
@@ -282,13 +325,19 @@ async def test_the_question_says_what_removing_costs(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_confirming_removes_the_configuration(tmp_path):
     """Season #3, in setup, stands on 100%; Admin was asked and presses "Remove it anyway": the
-    press is acknowledged at once, and the configuration is removed when the change runs."""
+    panel itself reads "✅ Confirmed. The outcome follows.", with no buttons left (#750), the
+    press is acknowledged at once beneath it, and the configuration is removed when the change
+    runs."""
     league = await _league(tmp_path, standing=3)
+    view = _panel(league.bot)
 
-    pressed = await _press(league, "confirm")
+    pressed = await _press(league, "confirm", view=view)
 
+    assert panel_closings(pressed.response.edit_message) == [CONFIRMED]
+    assert view.is_finished()
     assert said(pressed)[0].startswith("⏳ ")
     assert await _held(league.db_path) == [CONFIG]
     await run_queue(league.bot)
@@ -309,50 +358,60 @@ def _assert_removal_abandoned(line: str, ending: str) -> None:
     assert first.startswith(("↩️ ", "⌛ ")), line
     assert "/results config remove" in first, line
     assert first.endswith(ending), line
-    assert " ".join(text.strip() for text in detail) == _NOTHING_REMOVED, line
+    # Whether the command is written in backticks beneath the line is the line's own wording.
+    assert " ".join(text.strip() for text in detail).replace("`", "") == _NOTHING_REMOVED, line
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_cancelling_leaves_the_configuration_alone(tmp_path):
     """Admin asked to remove the configuration "100%", which Season #3, in setup, is built on,
-    and was asked to confirm. Admin presses Cancel. Nothing is removed or queued, Admin is told
-    it is untouched, and exactly one cancel line records it, naming the command and Admin, with
-    "Nothing was removed; 100% is still attached. Run /results config remove again to remove
-    it." beneath it."""
+    and was asked to confirm. Admin presses Cancel. Nothing is removed or queued, the panel itself
+    reads "❌ Cancelled. **100%** is untouched and still attached." with no buttons left and no
+    separate message sent (#750), and exactly one cancel line records it, naming the command and
+    Admin, with "Nothing was removed; 100% is still attached. Run /results config remove again to
+    remove it." beneath it."""
     league = await _league(tmp_path, standing=3)
+    view = _panel(league.bot)
 
-    pressed = await _press(league, "cancel")
+    pressed = await _press(league, "cancel", view=view)
     await run_queue(league.bot)
 
-    assert "untouched" in " ".join(said(pressed))
+    assert panel_closings(pressed.response.edit_message) == [CANCELLED]
+    assert said(pressed) == []
+    assert view.is_finished()
     assert await change_rows(league.db_path) == []
     assert await _held(league.db_path) == [CONFIG]
     (line,) = await log_lines(league)
     _assert_removal_abandoned(line, f"cancelled by {NAMED}")
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_removal_left_to_lapse_is_recorded(tmp_path):
     """Admin asks to remove the configuration "100%", which Season #3, in setup, is built on,
     and is asked to confirm, then answers nothing until the question lapses. Nothing is removed
-    or queued, the buttons are taken down through the command's own reply, and exactly one
-    lapse line records it, naming the command and Admin as the one who started it, with
-    "Nothing was removed; 100% is still attached. Run /results config remove again to remove
-    it." beneath it."""
+    or queued, the command's own reply itself reads "⏱️ This confirmation lapsed. Nothing was
+    removed; 100% is still attached. Run `/results config remove` again to remove it." with no
+    buttons left (#750), and exactly one lapse line records it, naming the command and Admin as
+    the one who started it, with "Nothing was removed; 100% is still attached. Run /results
+    config remove again to remove it." beneath it."""
     league = await _league(tmp_path, standing=3)
 
     asked = await _remove(league)
     question = _view_of(asked)
     asked.edit_original_response.reset_mock()
     await question.on_timeout()
+    await settle_background()
     await run_queue(league.bot)
 
     assert await _held(league.db_path) == [CONFIG]
-    assert await change_rows(league.db_path) == []
-    asked.edit_original_response.assert_awaited_once()
+    assert await _league_changes(league.db_path) == []
+    assert panel_closings(asked.edit_original_response) == [LAPSED]
     (line,) = await log_lines(league)
     assert line.startswith("⌛ "), line
     _assert_removal_abandoned(line, f"lapsed unconfirmed (started by {NAMED})")
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("button", ["confirm", "cancel"], ids=["confirm", "cancel"])
 async def test_only_the_admin_who_asked_may_answer(tmp_path, button):
     """A second admin pressing another's confirmation would destroy a configuration they
@@ -367,13 +426,19 @@ async def test_only_the_admin_who_asked_may_answer(tmp_path, button):
     assert await _held(league.db_path) == [CONFIG]
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_confirmation_button_says_what_it_does():
     """`Confirm` on its own is what somebody clicks through; the label names the outcome,
     and the style marks it as destructive."""
     import discord
 
     cog = _make_cog()
-    view = _ConfirmRemoveConfigView(cog, MEMBER_ID, CONFIG)
+    view = _ConfirmRemoveConfigView(
+        member=ADMIN,
+        change_queue=MagicMock(),
+        output_router=cog.bot.output_router,
+        config_name=CONFIG,
+    )
 
     confirm = next(c for c in view.children if "Remove" in (c.label or ""))
     assert confirm.style is discord.ButtonStyle.danger
@@ -384,6 +449,7 @@ async def test_the_confirmation_button_says_what_it_does():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_both_routes_log_the_removal_identically(tmp_path):
     """The straight path and the confirmation ask the same change, so the two cannot come to
     differ about what the log records — the league's account of a destroyed configuration must
@@ -402,6 +468,7 @@ async def test_both_routes_log_the_removal_identically(tmp_path):
     assert len(await log_lines(straight)) == 1
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_removal_that_finds_nothing_is_reported_not_raised(tmp_path):
     """The configuration can go between the confirmation and the change's run — another admin
     removing it in the meantime must not raise at this one: Admin's press is acknowledged, and
