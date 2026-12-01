@@ -53,7 +53,6 @@ from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review.penalty_review_views import (
     ApprovalView,
     PenaltyReviewView,
-    _ConfirmClearView,
 )
 from leaguebot.results.services.review.review_state import PenaltyReviewState
 from tests.support.change_queue import (
@@ -700,15 +699,23 @@ async def test_every_control_refuses_once_the_review_has_moved_on(monkeypatch, c
 
 
 @pytest.mark.parametrize(
-    ("view_class", "button"),
-    [(_ConfirmClearView, "confirm_btn"), (ApprovalView, "make_changes_btn")],
+    ("kind", "button"),
+    [
+        pytest.param(
+            "clear", "confirm_btn", marks=pytest.mark.xfail(strict=True, reason=CLEAR_NOT_YET)
+        ),
+        ("approval", "make_changes_btn"),
+    ],
 )
-async def test_the_steps_on_the_way_to_approval_refuse_too(monkeypatch, view_class, button):
+async def test_the_steps_on_the_way_to_approval_refuse_too(monkeypatch, kind, button):
     """Clearing the list and going back to it are reached from a review that was current when
-    they were posted, which says nothing about whether it still is."""
-    monkeypatch.setattr(pw, "_review_moved_on", AsyncMock(return_value="❌ moved on"))
+    they were posted, which says nothing about whether it still is. The clear confirmation, asked
+    for while the review was current, is closed in place with the refusal's words, its buttons
+    gone (#750)."""
     state = _state(staged=[_penalty()])
-    view = view_class(state)
+    asking = _interaction()
+    view = await _clear_asked(state, asking) if kind == "clear" else ApprovalView(state)
+    monkeypatch.setattr(pw, "_review_moved_on", AsyncMock(return_value="❌ moved on"))
     interaction = _interaction()
     # Pressed on the review's own approval message, so it is the review's stage that refuses.
     state.approval_message_id = interaction.message.id = 880401
@@ -719,7 +726,13 @@ async def test_the_steps_on_the_way_to_approval_refuse_too(monkeypatch, view_cla
     ):
         await getattr(type(view), button)(view, interaction, MagicMock())
 
-    assert _replied(interaction) == "❌ moved on"
+    if kind == "clear":
+        assert panel_closings(
+            interaction.response.edit_message, asking.edit_original_response
+        ) == ["❌ moved on"]
+        assert _replied(interaction) == ""
+    else:
+        assert _replied(interaction) == "❌ moved on"
     assert len(state.staged) == 1
     approval.assert_not_awaited()
     refresh.assert_not_awaited()
@@ -770,7 +783,6 @@ def _view(kind: str, state):
     return {
         "review": PenaltyReviewView,
         "approval": ApprovalView,
-        "clear": _ConfirmClearView,
     }[kind](state)
 
 
@@ -797,10 +809,11 @@ def _archived(monkeypatch):
 
 
 def _refusal(case_id, kind, label, reply, *, setup=None, restarted=False, on_message=True,
-             nothing_staged=False):
+             nothing_staged=False, closes=False, marks=()):
+    """A refused press; *closes* where the refusal closes the panel pressed with its words (#750)."""
     return pytest.param(
-        kind, label, reply, setup, restarted, on_message, nothing_staged,
-        id=case_id,
+        kind, label, reply, setup, restarted, on_message, nothing_staged, closes,
+        id=case_id, marks=marks,
     )
 
 
@@ -837,7 +850,8 @@ _REFUSALS = [
     ),
     _refusal("moved-on-approval-Make Changes", "approval", "✏️ Make Changes", _MOVED_ON,
              setup=_moved_on),
-    _refusal("moved-on-clear-confirm", "clear", _CLEAR_BUTTONS[0], _MOVED_ON, setup=_moved_on),
+    _refusal("moved-on-clear-confirm", "clear", _CLEAR_BUTTONS[0], _MOVED_ON, setup=_moved_on,
+             closes=True, marks=pytest.mark.xfail(strict=True, reason=CLEAR_NOT_YET)),
     *(
         _refusal(f"withdrawn-approval-{label}", "approval", label, _WITHDRAWN, on_message=False)
         for label in _APPROVAL_BUTTONS
@@ -849,10 +863,10 @@ _REFUSALS = [
 
 
 @pytest.mark.parametrize(
-    "kind, label, reply, setup, restarted, on_message, nothing_staged", _REFUSALS
+    "kind, label, reply, setup, restarted, on_message, nothing_staged, closes", _REFUSALS
 )
 async def test_every_refused_press_of_the_penalty_review_is_recorded(
-    monkeypatch, kind, label, reply, setup, restarted, on_message, nothing_staged
+    monkeypatch, kind, label, reply, setup, restarted, on_message, nothing_staged, closes
 ):
     """Alex presses a button of round 3's penalty review (Division 1) — the review itself, its
     approval question, or the clear confirmation — and is refused: after a restart, without
@@ -863,13 +877,23 @@ async def test_every_refused_press_of_the_penalty_review_is_recorded(
     The view is persistent and outlives the process; its state does not, so a press after a
     restart says so rather than leave the manager with "this interaction failed". The prompt
     refreshes itself, so the reply gives the manager something to wait for rather than a
-    failure to report."""
-    if setup is not None:
-        setup(monkeypatch)
+    failure to report.
+
+    The clear confirmation is the one Alex was answered with on pressing No Penalties / Confirm
+    while the review was current (#750). Refused because the review has moved on, it is closed in
+    place with the refusal's words, its buttons gone; refused without the tier, it is left as it
+    is."""
     state = None if restarted else _reviewed_state()
     if nothing_staged:
         state.staged = []
-    view = _view(kind, state)
+    asking = None
+    if kind == "clear":
+        asking = _interaction()
+        view = await _clear_asked(state, asking)
+    else:
+        view = _view(kind, state)
+    if setup is not None:
+        setup(monkeypatch)
     button = next(item for item in view.children if getattr(item, "label", None) == label)
     interaction = _interaction()
     interaction.message.id = _APPROVAL_MESSAGE if on_message else _APPROVAL_MESSAGE + 1
@@ -880,11 +904,21 @@ async def test_every_refused_press_of_the_penalty_review_is_recorded(
     approval.assert_not_awaited()
     interaction.client.change_queue.ask.assert_not_awaited()
     if state is not None:
-        assert not state.bot.change_queue.ask.called
+        # A panel's notes of itself, open and ended, are the bot's bookkeeping (#750).
+        assert not [
+            call for call in state.bot.change_queue.ask.call_args_list
+            if not str(call.args[0]).startswith("confirmation.")
+        ]
     interaction.response.send_modal.assert_not_awaited()
-    (replied,) = [
+    sent = [
         call.args[0] for call in interaction.response.send_message.await_args_list
     ] + [call.args[0] for call in interaction.followup.send.await_args_list]
+    closed = (
+        [] if asking is None
+        else panel_closings(interaction.response.edit_message, asking.edit_original_response)
+    )
+    (replied,) = closed if closes else sent
+    assert (sent if closes else closed) == []
     assert replied.startswith(reply)
     reason = replied.splitlines()[0].split(" ", 1)[1]
     (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
@@ -945,9 +979,13 @@ async def test_every_press_of_the_penalty_review_writes_one_line(kind, label, st
     channel.send = AsyncMock(return_value=MagicMock(id=_APPROVAL_MESSAGE))
     # The approval question Make Changes withdraws is a message the channel can fetch and delete.
     channel.fetch_message = AsyncMock(return_value=MagicMock(delete=AsyncMock()))
-    view = _view(kind, state)
-    button = next(item for item in view.children if getattr(item, "label", None) == label)
     interaction = await _pressed_by_alex(state, channel, tmp_path)
+    if kind == "clear":
+        # The confirmation Alex was answered with on pressing No Penalties / Confirm (#750).
+        view = await _clear_asked(state, member_interaction(state.bot, user=interaction.user))
+    else:
+        view = _view(kind, state)
+    button = next(item for item in view.children if getattr(item, "label", None) == label)
 
     with patch(
         "leaguebot.results.services.review.penalty_review_views._refresh_prompt", new=AsyncMock()

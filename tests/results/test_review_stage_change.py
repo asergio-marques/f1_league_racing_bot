@@ -334,7 +334,6 @@ async def test_remove_clear_and_make_changes_are_staged_and_redrawn_as_jobs(tmp_
     from leaguebot.results.services.review.penalty_review_views import (
         ApprovalView,
         PenaltyReviewView,
-        _ConfirmClearView,
     )
 
     league = await review_league(tmp_path)
@@ -360,8 +359,10 @@ async def test_remove_clear_and_make_changes_are_staged_and_redrawn_as_jobs(tmp_
     labels = _labels(league, PROMPT)
     assert "Remove #1" in labels and "Remove #2" not in labels
 
+    asking = _alex(league, message=PROMPT)
+    await _press(PenaltyReviewView(state), "No Penalties / Confirm", asking)
+    view = asking.response.send_message.await_args.kwargs["view"]
     clear = _alex(league, message=PROMPT)
-    view = _ConfirmClearView(state=state, posted=clear)
     await type(view).confirm_btn(view, clear, view.confirm_btn)
     assert "Remove #1" in _labels(league, PROMPT)
     await run_queue(league.bot)
