@@ -25,6 +25,7 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 
+from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import Verdict
 from leaguebot.core.models.round import RoundFormat
 from leaguebot.framework.utils.member_names import member_named
@@ -1303,4 +1304,50 @@ async def test_a_picker_already_gone_is_not_a_stop(tmp_path, monkeypatch):
 
     assert await stopped_job(league.db_path) is None
     assert await _configs(league) == [("FEATURE_QUALIFYING", "ACTIVE", HEAVY)]
+    assert await _choice_rows(league) == []
+
+
+async def _close_by_cancellation(db: Any) -> None:
+    """Round 3's submission is closed as a cancellation closes it (`close_submissions_on`)."""
+    await result_submission_service.close_submissions_on(db, [ROUND_3])
+
+
+async def _erase_round_results(db: Any) -> None:
+    """Round 3's result rows are deleted as a round's deletion or results' erasure deletes them
+    (`results_purge_service._delete_rows`)."""
+    from leaguebot.results.services.module import results_purge_service
+
+    await results_purge_service._delete_rows(db, [ROUND_3])
+
+
+async def _pack_the_bot(db: Any) -> None:
+    """The bot leaves the server, and results' rows tied to it are cleared (`bot_packed_on`)."""
+    from leaguebot.results.services.module import results_purge_service
+
+    await results_purge_service.bot_packed_on(db)
+
+
+@pytest.mark.xfail(strict=True, reason="#750: a picker's row is not recorded, nor dropped when "
+                                       "its submission closes")
+@pytest.mark.parametrize("close", [
+    pytest.param(_close_by_cancellation, id="closed-by-a-cancellation"),
+    pytest.param(_erase_round_results, id="results-erased"),
+    pytest.param(_pack_the_bot, id="bot-packed"),
+])
+async def test_closing_a_submission_drops_its_picker_rows(tmp_path, monkeypatch, close):
+    """The season has two points configurations attached. The admin pastes round 3's qualifying,
+    and its picker stands, recorded in `config_choices`. Round 3's submission is then closed:
+    by a cancellation, by its result rows being deleted (a round's deletion, or results switched
+    off with its data erased), or by the bot leaving the server. Once that save is committed, no
+    `config_choices` row is left, so none outlives its channel or blocks the round's deletion."""
+    league = await _league(tmp_path, monkeypatch)
+    await _two_configs(league)
+    await _type(league, QUALI_PASTE)
+    await run_queue(league.bot)
+    assert len(await _choice_rows(league)) == 1
+
+    async with get_connection(league.db_path) as db:
+        await close(db)
+        await db.commit()
+
     assert await _choice_rows(league) == []
