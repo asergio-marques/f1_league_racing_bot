@@ -76,10 +76,6 @@ ROUND_ID = 5
 DIVISION_ID = 11
 DRIVER = 4001
 
-CLEAR_NOT_YET = (
-    "#750: the penalty review's clear confirmation is not yet a one-shot panel, handed the "
-    "member, the queue and the router, that closes in place"
-)
 #: What the clear confirmation reads once Alex presses Yes, or Cancel, or leaves it to lapse.
 CLEARING = "🗑️ Clearing the staged penalties. The outcome follows."
 CLEAR_CANCELLED = "↩️ Cancelled. The staged penalties are kept."
@@ -425,7 +421,6 @@ async def test_the_confirmation_says_what_will_happen_to_the_round():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=CLEAR_NOT_YET)
 async def test_confirming_the_clear_discards_the_staged_list(tmp_path):
     """Round 3's penalty review (Division 1) has two penalties staged. Alex presses No Penalties /
     Confirm, then "Yes, clear and proceed with no penalties": the confirmation itself reads
@@ -484,7 +479,6 @@ async def test_confirming_the_clear_redraws_the_prompt_with_nothing_staged(tmp_p
     assert order == ["prompt redrawn with 0 staged", "approval question posted"]
 
 
-@pytest.mark.xfail(strict=True, reason=CLEAR_NOT_YET)
 async def test_cancelling_the_clear_keeps_every_penalty():
     """Round 3's penalty review (Division 1) has two penalties staged, and Alex is asked whether
     to clear them. Alex presses "Cancel — keep penalties". Both penalties stay staged, no
@@ -903,7 +897,7 @@ _REFUSALS = [
     _refusal("moved-on-approval-Make Changes", "approval", "✏️ Make Changes", _MOVED_ON,
              setup=_moved_on),
     _refusal("moved-on-clear-confirm", "clear", _CLEAR_BUTTONS[0], _MOVED_ON, setup=_moved_on,
-             closes=True, marks=pytest.mark.xfail(strict=True, reason=CLEAR_NOT_YET)),
+             closes=True),
     *(
         _refusal(f"withdrawn-approval-{label}", "approval", label, _WITHDRAWN, on_message=False)
         for label in _APPROVAL_BUTTONS
@@ -1136,7 +1130,6 @@ def _assert_clear_abandoned(line: str, ending: str) -> None:
     assert not detail[-1].strip().endswith(_CLEAR_KEPT), f"no next step: {line}"
 
 
-@pytest.mark.xfail(strict=True, reason=CLEAR_NOT_YET)
 async def test_a_clear_confirmation_left_to_lapse_is_recorded():
     """Round 3's penalty review (Division 1) has two penalties staged. Alex presses No
     Penalties / Confirm and is asked whether to clear them, then answers nothing until the

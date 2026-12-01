@@ -33,6 +33,7 @@ from leaguebot.results.services.review.penalty_service import validate_penalty_i
 from leaguebot.core.utils.input_validator import STEWARD_TEXT, parse_user, parse_user_id
 from leaguebot.framework.utils.interaction_errors import describe_form
 from leaguebot.framework.utils.league_server import CallbackButton, LeagueModal, LeagueView
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.results.services.review.penalty_wizard import (
     _CID_ADD,
@@ -49,7 +50,7 @@ from leaguebot.results.services.review.penalty_wizard import (
     _require_current,
     _require_lm,
     _take_down_approval,
-    _take_down_confirmation,
+    refuse_on,
 )
 from leaguebot.results.services.review.review_state import (
     PenaltyReviewState,
@@ -668,12 +669,13 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
 # Confirm-clear view (used by No Penalties / Confirm when list is non-empty)
 # ---------------------------------------------------------------------------
 
-class _ConfirmClearView(LeagueView):
+class _ConfirmClearView(OneShotView):
     """Two-button confirmation for clearing the staged penalty list.
 
-    Cancelling it and leaving it to lapse are each recorded (#482), the lapse naming the member
-    who was asked (*posted* is the press that asked, whose reply the buttons come down from)
-    and the cancel the member who pressed. Neither changes the list.
+    It closes in place, with no buttons, on a Yes, a Cancel, a refusal for the state of the review
+    and a lapse (`OneShotView`). A Cancel and a lapse are each recorded (#482), the lapse naming
+    the member who was asked and the cancel the member who pressed. Neither changes the list.
+    *member* is the member who pressed No Penalties / Confirm, to whom the panel was posted.
     """
 
     _KEPT = (
@@ -681,44 +683,35 @@ class _ConfirmClearView(LeagueView):
         "Press “No Penalties / Confirm” again to clear it."
     )
 
-    def __init__(
-        self, state: PenaltyReviewState, *, posted: discord.Interaction | None = None
-    ) -> None:
-        super().__init__(timeout=60)
-        self.state = state
-        self._posted = posted
-
-    async def on_timeout(self) -> None:
-        """Nobody answered: the buttons come down and the lapse is recorded."""
-        await _take_down_confirmation(self._posted)
-        await record_abandoned(
-            self.state.bot,
-            None if self._posted is None else self._posted.user,
-            what=_clear_confirmation(self.state, "penalty"),
-            lapsed=True,
-            detail=self._KEPT,
+    def __init__(self, state: PenaltyReviewState, *, member: discord.abc.User) -> None:
+        super().__init__(
+            change_queue=state.queue,
+            output_router=state.router,
+            member=member,
+            what=_clear_confirmation(state, "penalty"),
+            lapse_detail=self._KEPT,
+            timeout=60,
         )
+        self.state = state
 
     @discord.ui.button(label="Yes, clear and proceed with no penalties", style=discord.ButtonStyle.danger)
     async def confirm_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if not await _require_lm(
-            interaction, self.state, what=_button(button.label, self.state)
-        ):
-            return
-        if not await _require_current(
-            interaction, self.state, what=_button(button.label, self.state)
-        ):
-            return
-        # Stopped before the work, not after it: the approval that follows can run past the
-        # minute, and a view still listening then would record a lapse for a list that has gone.
-        self.stop()
         what = _button(button.label, self.state)
+        if not await _require_lm(interaction, self.state, what=what):
+            return
+        if not await self.claim(interaction):
+            return
+        if not await _require_current(interaction, self.state, what=what, panel=self):
+            return
         if approval_unreachable(self.state) is not None:
             # Refused before anything is cleared: the list stands.
-            await _approval_not_posted(interaction, self.state, what=what)
+            await _approval_not_posted(interaction, self.state, what=what, panel=self)
             return
+        # Closed before the work, not after it: the approval that follows can run past the
+        # minute, and a view still listening then would record a lapse for a list that has gone.
+        await self.close(interaction, "🗑️ Clearing the staged penalties. The outcome follows.")
         cleared = await _staged_named(self.state, self.state.staged)
         queue = self.state.queue
         # Staged before the question is posted, not after: the staging withdraws any approval
@@ -746,17 +739,16 @@ class _ConfirmClearView(LeagueView):
             interaction, self.state, what=_button(button.label, self.state)
         ):
             return
-        await interaction.response.send_message(
-            "↩️ Staged penalties kept intact.", ephemeral=True
-        )
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, "↩️ Cancelled. The staged penalties are kept.")
         await record_abandoned(
-            self.state.bot,
+            interaction.client,
             interaction.user,
             what=_clear_confirmation(self.state, "penalty"),
             lapsed=False,
             detail=self._KEPT,
         )
-        self.stop()
 
 
 # ---------------------------------------------------------------------------
@@ -840,14 +832,19 @@ def approval_unreachable(state: PenaltyReviewState) -> str | None:
 
 
 async def _approval_not_posted(
-    interaction: discord.Interaction, state: PenaltyReviewState, *, what: str
+    interaction: discord.Interaction,
+    state: PenaltyReviewState,
+    *,
+    what: str,
+    panel: OneShotView | None = None,
 ) -> None:
-    """Tell the member the approval question could not be posted, and record the refusal.
+    """Tell the member the approval question could not be posted, and record the refusal; the
+    reply is the closing text of the *panel* the press is on, where there is one (`refuse_on`).
 
     Not a fault in the bot: the submission channel is gone or out of reach, as the amend
     review's is when it cannot be posted to. The review stands as it was.
     """
-    await refuse(interaction, approval_unreachable(state) or "", what=what)
+    await refuse_on(interaction, approval_unreachable(state) or "", what=what, panel=panel)
 
 
 # ---------------------------------------------------------------------------
@@ -1142,7 +1139,7 @@ class PenaltyReviewView(LeagueView):
             )
         else:
             # Ask for explicit confirmation before clearing (T019)
-            view = _ConfirmClearView(state=self.state, posted=interaction)
+            view = _ConfirmClearView(self.state, member=interaction.user)
             await interaction.response.send_message(
                 f"⚠️ You have **{len(self.state.staged)}** staged penalty(ies). "
                 "Clicking **Yes, clear and proceed** will discard all of them and finalize "
@@ -1150,6 +1147,7 @@ class PenaltyReviewView(LeagueView):
                 view=view,
                 ephemeral=True,
             )
+            view.bind(interaction.edit_original_response)
 
     @discord.ui.button(
         label="✅ Approve",

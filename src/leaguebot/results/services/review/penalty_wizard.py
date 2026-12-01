@@ -21,7 +21,8 @@ from leaguebot.framework.services.posting.owned_channel_handler import delete_in
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.utils.channel_guard import is_league_manager
-from leaguebot.framework.utils.log_lines import refuse
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.utils.log_lines import record_refusal, refuse, reply_reason
 from leaguebot.framework.utils.member_names import interaction_member
 from leaguebot.results.services.review.review_state import (
     PenaltyReviewState,
@@ -152,19 +153,42 @@ async def _require_lm(
     return True
 
 
+async def refuse_on(
+    interaction: discord.Interaction,
+    reply: str,
+    *,
+    what: str,
+    panel: OneShotView | None = None,
+) -> None:
+    """Refuse the press for the state of what it acts on, recording it as *what* refused.
+
+    On a private panel (*panel*) the refusal is the panel's closing text, its buttons gone, and
+    the line is recorded as `refuse` records it; elsewhere it is a reply seen by the member alone.
+    """
+    if panel is None:
+        await refuse(interaction, reply, what=what)
+        return
+    await panel.close(interaction, reply)
+    await record_refusal(
+        interaction.client, interaction.user, what=what, reason=reply_reason(reply)
+    )
+
+
 async def _require_current(
     interaction: discord.Interaction,
     state: PenaltyReviewState,
     *,
     what: str,
+    panel: OneShotView | None = None,
 ) -> bool:
     """If the review has moved on, refuse, say why and return False; see :func:`_review_moved_on`.
 
-    The refusal is recorded as *what* refused, named by the caller as `_require_lm`'s is.
+    The refusal is recorded as *what* refused, named by the caller as `_require_lm`'s is. Given
+    the *panel* the press is on, the refusal closes it (`refuse_on`).
     """
     refusal = await _review_moved_on(state)
     if refusal is not None:
-        await refuse(interaction, refusal, what=what)
+        await refuse_on(interaction, refusal, what=what, panel=panel)
         return False
     return True
 
@@ -174,14 +198,16 @@ async def _require_appeals_current(
     state: PenaltyReviewState,
     *,
     what: str,
+    panel: OneShotView | None = None,
 ) -> bool:
     """If the appeals review has moved on, refuse, say why and return False (#482).
 
-    The refusal is recorded as *what* refused, named by the caller as `_require_lm`'s is.
+    The refusal is recorded as *what* refused, named by the caller as `_require_lm`'s is. Given
+    the *panel* the press is on, the refusal closes it (`refuse_on`).
     """
     refusal = await _appeals_review_moved_on(state)
     if refusal is not None:
-        await refuse(interaction, refusal, what=what)
+        await refuse_on(interaction, refusal, what=what, panel=panel)
         return False
     return True
 
