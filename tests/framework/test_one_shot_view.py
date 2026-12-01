@@ -212,28 +212,42 @@ async def test_a_lapse_after_a_claim_does_nothing():
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_YET)
-@pytest.mark.parametrize("deferred", [False, True], ids=["unanswered", "answered"])
-async def test_an_edit_discord_refuses_is_recorded_and_the_outcome_stands(deferred):
-    """Discord refuses to edit the panel, through the press's response or the bound edit alike:
-    one line in the log channel, `buttons_not_removed_line`'s, names the member and the command;
-    the press's outcome stands, the view stops and the confirmation is still noted as ended (D2)."""
+@pytest.mark.parametrize("ending", ["unanswered", "answered", "lapse"])
+async def test_an_edit_discord_refuses_is_recorded_and_the_outcome_stands(ending):
+    """Discord refuses to edit the panel, through the press's response, through the bound edit
+    after a deferral, or through the bound edit as the panel lapses: one line in the log channel,
+    `buttons_not_removed_line`'s, names the member and the command and says the confirmation's
+    buttons could not be removed and that a press of one is refused (D2). The outcome stands:
+    a press is still carried out, a lapse is still recorded; the view stops and the confirmation
+    is still noted as ended."""
     from leaguebot.framework.utils.log_lines import buttons_not_removed_line
 
     router = _router()
     queue = _queue()
-    view = _panel(queue=queue, router=router, defer_first=deferred)
+    view = _panel(queue=queue, router=router, defer_first=ending == "answered")
     edit = _bound(view)
-    press = _press(router)
     edit.side_effect = http_error()
-    press.response.edit_message.side_effect = http_error()
-
-    await view.go.callback(press)
+    if ending == "lapse":
+        await view.on_timeout()
+    else:
+        press = _press(router)
+        press.response.edit_message.side_effect = http_error()
+        await view.go.callback(press)
     await _settle()
 
     line = buttons_not_removed_line(NAMED, WHAT)
     assert NAMED in line and WHAT in line
-    assert [call.args[0] for call in router.post_log.await_args_list] == [line]
-    assert view.done == [press]
+    assert "could not be removed" in line
+    assert "a press of one is refused" in line
+    logged = [call.args[0] for call in router.post_log.await_args_list]
+    if ending == "lapse":
+        assert sorted(logged) == sorted([
+            line, abandoned_line(NAMED, WHAT, lapsed=True, detail=DETAIL)
+        ])
+        assert view.done == []
+    else:
+        assert logged == [line]
+        assert view.done == [press]
     assert view.is_finished()
     assert len(_asks(queue, "confirmation.end")) == 1
 
