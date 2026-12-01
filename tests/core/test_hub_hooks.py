@@ -46,10 +46,6 @@ def _choice(name: str) -> app_commands.Choice:
 
 
 HUB = 7930
-NOT_YET = (
-    "#750: the results disable's confirmation is not yet a one-shot panel, handed the member, "
-    "the queue and the router, that closes in place"
-)
 
 
 @pytest.fixture
@@ -214,7 +210,6 @@ async def _queued_results_off(tmp_path) -> tuple[ModuleCog, MagicMock]:
     return cog, interaction
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_confirmed_results_disable_asks_the_queue_to_refresh_the_panel(tmp_path):
     """The confirmation asks the queue; the switch-off asks the refresh, naming
     `/module disable`, once the queue runs it — never before."""

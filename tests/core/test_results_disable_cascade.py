@@ -51,10 +51,6 @@ STOPPED_AT = "❌ The queue is stopped at job #"
 #: The admin who ran `/module disable results`, handed to its confirmation as the member it names.
 ADMIN = member(ACTOR_ID, "Admin")
 
-NOT_YET = (
-    "#750: the results disable's confirmation is not yet a one-shot panel, handed the member, "
-    "the queue and the router, that closes in place"
-)
 #: What stands once the confirmation is not given, with attendance going with results or not.
 BOTH_STAND = "Both modules remain enabled."
 RESULTS_STAND = "Results & Standings remains enabled and nothing was deleted."
@@ -268,7 +264,6 @@ async def test_the_cascade_is_named_before_anything_is_written(tmp_path):
     assert await _module_flags(db_path) == (1, 1, 1), "the warning wrote something"
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_warning_carries_a_confirmation(tmp_path):
     """The warning carries the confirmation, bound to the command's own reply: left for its two
     minutes, that reply itself says it lapsed and what stands, with no buttons left."""
@@ -290,7 +285,6 @@ async def test_the_warning_carries_a_confirmation(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_cancelling_leaves_both_modules_enabled(tmp_path):
     """Cancel changes nothing, and is recorded with what stands and what to do next beneath it
     (#482). The panel itself says it was cancelled and that both modules remain enabled, with no
@@ -316,7 +310,6 @@ async def test_cancelling_leaves_both_modules_enabled(tmp_path):
     assert any("Run `/module disable` again" in text for text in beneath)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_cancelling_a_results_only_disable_is_recorded(tmp_path):
     """With attendance off, Cancel is recorded with results still enabled and nothing
     deleted beneath it, and what to do next (#482). The panel says the same in place (#750)."""
@@ -342,7 +335,6 @@ async def test_cancelling_a_results_only_disable_is_recorded(tmp_path):
     assert any("Run `/module disable` again" in text for text in beneath)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_confirmation_left_unanswered_is_recorded_as_lapsed(tmp_path):
     """Left unanswered until it times out, the confirmation changes nothing and is recorded as
     lapsed, naming the admin who started it, with what stands and to run the command again
@@ -369,7 +361,6 @@ async def test_a_confirmation_left_unanswered_is_recorded_as_lapsed(tmp_path):
     assert any("/module disable" in text for text in beneath)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_confirming_disables_both_and_names_both(tmp_path):
     """Both modules go off, attendance keeping its per-division channels for when it is switched
     back on (#449), and the reply names both. The panel itself says it was confirmed and that the
@@ -396,7 +387,6 @@ async def test_confirming_disables_both_and_names_both(tmp_path):
     assert "Attendance module disabled" in reply
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_only_the_actor_may_confirm(tmp_path):
     """Another member's press changes nothing, is refused, and the refusal is recorded (#482)."""
     db_path = await _make_db(tmp_path, attendance_enabled=True)
@@ -419,7 +409,6 @@ async def test_only_the_actor_may_confirm(tmp_path):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_disable_whose_season_cannot_be_wound_down_says_so_in_its_line(
     tmp_path, monkeypatch,
 ):

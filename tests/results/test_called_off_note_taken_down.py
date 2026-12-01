@@ -45,10 +45,6 @@ from tests.support.season_league import (
     round_id,
 )
 
-NOT_YET = (
-    "#750: the results disable's confirmation is not yet a one-shot panel, handed the member, "
-    "the queue and the router, that closes in place"
-)
 PRO_RESULTS = DIVISIONS[PRO][3].results
 ROUND_3 = round_id(PRO, 3)
 
@@ -120,7 +116,6 @@ async def _switch_results_off(league: SeasonLeague) -> Any:
     return interaction
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize(
     "call_off",
     [
@@ -144,7 +139,6 @@ async def test_turning_results_off_takes_down_the_called_off_note(tmp_path, call
     assert note not in league.channel(PRO_RESULTS).messages
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_called_off_note_discord_refuses_to_delete_stops_the_switch_off_and_is_linked(
     tmp_path,
 ):
