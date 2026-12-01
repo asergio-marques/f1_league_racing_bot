@@ -42,10 +42,6 @@ SERVER_ID = 13108
 #: The question's view, where the approval's workflow posts it from.
 _VIEW = "leaguebot.core.services.seasons.season_review_workflows.BackupBeforeApprovalView"
 
-NOT_YET = (
-    "#750: the backup question is not yet a one-shot panel, handed the queue, that closes in "
-    "place with each answer and says its expiry in the question"
-)
 #: The question's text once each of its buttons is pressed, its buttons taken away.
 SAVING = "💾 Saving the databases, then approving."
 SKIPPING = "✅ Approving without saving."
@@ -356,7 +352,6 @@ async def test_a_decided_question_lets_the_approval_go_on(answer):
     assert await _offer(cog, _interaction(), answer=answer) is True
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_cancelling_stops_the_approval():
     """Cancel stops the approval, and the question itself says it was cancelled and that
     nothing has been approved or saved, with no buttons left; no separate reply follows it
@@ -491,7 +486,6 @@ async def test_cancelling_is_distinguishable_from_declining_the_backup():
     assert cancelled.answer == "cancel"
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize(("name", "said"), [
     ("save", SAVING),
     ("skip", SKIPPING),
@@ -602,8 +596,7 @@ async def test_cancelling_the_backup_question_is_recorded():
 @pytest.mark.parametrize(
     "minutes_left,said",
     [
-        pytest.param(5, "expired while the backup question went unanswered", id="unanswered",
-                     marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
+        pytest.param(5, "expired while the backup question went unanswered", id="unanswered"),
         pytest.param(-1, "expired before the season could be approved", id="expired_before_asked"),
     ],
 )

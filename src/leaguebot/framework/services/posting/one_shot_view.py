@@ -16,7 +16,8 @@ the `edit` of a followup posted with `wait=True`.
 
 **The view is handed what it uses** and looks nothing up on the bot: the change queue, the output
 router, the member who opened it, the command as the log line names it (`what`) and the detail of
-its lapse. `on_error` is the base's.
+its lapse, and optionally the text the panel says on a lapse where "This confirmation lapsed." does
+not fit it. `on_error` is the base's.
 
 **Binding notes the confirmation open, and every ending notes it ended** (`confirmation.open`,
 `confirmation.end`; `open_confirmations.py`), so that one left open at a stop is recorded as lapsed
@@ -63,6 +64,7 @@ class OneShotView(LeagueView):
         member: discord.abc.User,
         what: str,
         lapse_detail: str,
+        lapse_text: str | None = None,
         timeout: float = 120,
     ) -> None:
         super().__init__(timeout=timeout)
@@ -72,6 +74,7 @@ class OneShotView(LeagueView):
         self._named = member_named(getattr(member, "display_name", None), member.id)
         self._what = what
         self._lapse_detail = lapse_detail
+        self._lapse_text = lapse_text or f"⏱️ This confirmation lapsed. {lapse_detail}"
         self._token = uuid.uuid4().hex
         self._edit: PanelEdit | None = None
         self._claimed = False
@@ -114,20 +117,33 @@ class OneShotView(LeagueView):
     async def close(self, interaction: discord.Interaction | None, text: str) -> None:
         """Replace the panel's text with *text*, take its buttons away and stop the view.
 
-        Through *interaction*'s response where it is given and not yet answered, through the bound
-        edit otherwise. An edit Discord refuses leaves the buttons on the panel, and one line in
-        the log channel says so (`buttons_not_removed_line`): a press of one is refused, and the
-        outcome stands. The panel is then noted ended, in the background.
+        `show`, then `end`.
         """
         self._claimed = True
         try:
-            if not await self._replace(interaction, text):
-                await self._output_router.post_log(
-                    buttons_not_removed_line(self._named, self._what)
-                )
+            await self.show(interaction, text)
         finally:
-            self.stop()
-            self._note_ended()
+            self.end()
+
+    async def show(self, interaction: discord.Interaction | None, text: str) -> None:
+        """Replace the panel's text with *text* and take its buttons away, leaving the view running.
+
+        Through *interaction*'s response where it is given and not yet answered, through the bound
+        edit otherwise. An edit Discord refuses leaves the buttons on the panel, and one line in
+        the log channel says so (`buttons_not_removed_line`): a press of one is refused, and the
+        outcome stands. A panel whose press has work still to do, which the view's waiter must
+        not outrun, shows what is being done and ends once it is done.
+        """
+        self._claimed = True
+        if not await self._replace(interaction, text):
+            await self._output_router.post_log(
+                buttons_not_removed_line(self._named, self._what)
+            )
+
+    def end(self) -> None:
+        """Stop the view and note the panel ended, in the background."""
+        self.stop()
+        self._note_ended()
 
     def _note_ended(self) -> None:
         """Note the confirmation ended, once, in the background, behind its open's ask."""
@@ -170,7 +186,7 @@ class OneShotView(LeagueView):
         if self._claimed:
             return
         self._claimed = True
-        await self.close(None, f"⏱️ This confirmation lapsed. {self._lapse_detail}")
+        await self.close(None, self._lapse_text)
         # `post_log` keeps a line it cannot post for retry, and raises nothing the panel need
         # answer: the lapse has already closed it.
         await self._output_router.post_log(

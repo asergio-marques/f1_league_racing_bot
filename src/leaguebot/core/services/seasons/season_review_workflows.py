@@ -67,7 +67,7 @@ from leaguebot.utils.messages import discord_ts
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.interaction_errors import report_failure
 from leaguebot.framework.utils.league_bot import bot_of
-from leaguebot.framework.utils.league_server import LeagueView
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.framework.utils.member_names import interaction_member
 
@@ -280,11 +280,24 @@ async def confirm_mid_season_placements(
     return change_id is not None
 
 
+#: How the approval names itself in its lines.
+_APPROVAL = "`/season placements-review`"
+#: What the question says, and the log holds beneath its lapse, where the review runs out while it
+#: goes unanswered.
+_EXPIRED_DETAIL = (
+    "This review expired while the backup question went unanswered. Run "
+    "`/season placements-review` again. Nothing has been approved."
+)
+_EXPIRED = (
+    "⏱️ This review expired while the backup question went unanswered. Run "
+    "`/season placements-review` again. **Nothing has been approved.**"
+)
+
 #: What became of a backup that a fault stopped: the approval goes on without it.
 _BACKUP_NOT_TAKEN = "The backup was not taken. The season is being approved anyway."
 
 
-class BackupBeforeApprovalView(LeagueView):
+class BackupBeforeApprovalView(OneShotView):
     """Save the databases, or don't, or stop — asked between the last gate and the commit.
 
     Its timeout is what remains of the approval window rather than a span of its own, so a
@@ -297,6 +310,11 @@ class BackupBeforeApprovalView(LeagueView):
     is a refusal with its reason; one a fault stopped (`BackupFault`, or any other error) takes
     the standard failure reply and line, its outcome saying the backup was not taken and the
     season is being approved anyway. Neither stops the approval.
+
+    **The question closes in place** (`OneShotView`): each button replaces it with what was
+    answered, with no buttons left, and the review's expiry is said in the question itself. A save
+    closes the view only once it has been taken, so the approval is never asked to go on ahead of
+    a backup it is waiting for.
     """
 
     #: The save button as the log channel names it.
@@ -308,20 +326,38 @@ class BackupBeforeApprovalView(LeagueView):
         timeout: float,
         scheduler_service: SchedulerService,
         db_path: str,
+        change_queue: ChangeQueue,
         output_router: OutputRouter,
+        member: discord.abc.User,
     ) -> None:
-        super().__init__(timeout=timeout)
+        super().__init__(
+            change_queue=change_queue,
+            output_router=output_router,
+            member=member,
+            what=_APPROVAL,
+            lapse_detail=_EXPIRED_DETAIL,
+            lapse_text=_EXPIRED,
+            timeout=timeout,
+        )
         self._scheduler_service = scheduler_service
         self._db_path = db_path
-        self._output_router = output_router
         self.answer: str | None = None
 
     @discord.ui.button(label="\U0001f4be Save, then approve", style=discord.ButtonStyle.primary)
     async def save(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        await interaction.response.defer(ephemeral=True)
+        if not await self.claim(interaction):
+            return
+        # The panel says what is under way, and the view runs on until the save is over.
+        await self.show(interaction, "\U0001f4be Saving the databases, then approving.")
+        try:
+            await self._save(interaction)
+        finally:
+            self.end()
 
+    async def _save(self, interaction: discord.Interaction) -> None:
+        """Take the backup, the approval going on whether or not it was taken."""
         scheduler = self._scheduler_service
         try:
             # Paused for the copy exactly as `/test-mode backup save` pauses it.
@@ -337,7 +373,6 @@ class BackupBeforeApprovalView(LeagueView):
                 outcome=_BACKUP_NOT_TAKEN,
             )
             self.answer = "skip"
-            self.stop()
             return
         except backup_service.BackupError as exc:
             # A backup that cannot be taken does not refuse the season. The manager asked
@@ -352,7 +387,6 @@ class BackupBeforeApprovalView(LeagueView):
                 reason=str(exc),
             )
             self.answer = "skip"
-            self.stop()
             return
         except Exception as exc:
             await report_failure(
@@ -362,7 +396,6 @@ class BackupBeforeApprovalView(LeagueView):
                 outcome=_BACKUP_NOT_TAKEN,
             )
             self.answer = "skip"
-            self.stop()
             return
 
         # Its own line, so the record holds the backup whatever the approval then does.
@@ -373,23 +406,26 @@ class BackupBeforeApprovalView(LeagueView):
             "✅ Saved. Restore it with `/test-mode backup restore`.", ephemeral=True
         )
         self.answer = "save"
-        self.stop()
 
     @discord.ui.button(label="Approve without saving", style=discord.ButtonStyle.secondary)
     async def skip(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        await interaction.response.defer(ephemeral=True)
+        if not await self.claim(interaction):
+            return
         self.answer = "skip"
-        self.stop()
+        await self.close(interaction, "✅ Approving without saving.")
 
     @discord.ui.button(label="❌ Cancel", style=discord.ButtonStyle.danger)
     async def cancel(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        await interaction.response.defer(ephemeral=True)
+        if not await self.claim(interaction):
+            return
         self.answer = "cancel"
-        self.stop()
+        await self.close(
+            interaction, "❌ Cancelled. Nothing has been approved, and nothing has been saved."
+        )
 
 
 async def offer_backup_before_approving(
@@ -418,7 +454,9 @@ async def offer_backup_before_approving(
 
     Each way the approval ends here is recorded in the log channel: a cancel as a cancel,
     and the question left unanswered, or the review expiring before it was asked, as a
-    lapse, with the reply's own words beneath.
+    lapse, with the reply's own words beneath. The question says its cancel and its expiry in
+    itself, closed in place with no buttons left (`BackupBeforeApprovalView`), and sends no reply
+    beside it.
     """
     config = await config_service.get_server_config()
     if config is None or not getattr(config, "test_mode_active", False):
@@ -449,9 +487,11 @@ async def offer_backup_before_approving(
         timeout=remaining,
         scheduler_service=scheduler_service,
         db_path=db_path,
+        change_queue=change_queue,
         output_router=output_router,
+        member=interaction.user,
     )
-    await interaction.followup.send(
+    question = await interaction.followup.send(
         f"\U0001f4be **Save the databases before approving?**\n"
         f"Approving arms the schedule, grants the roles and posts the lineups, which "
         f"is a laborious thing to build again. {standing}\n"
@@ -459,21 +499,15 @@ async def offer_backup_before_approving(
         f"before then.",
         view=view,
         ephemeral=True,
+        wait=True,
     )
+    view.bind(question.edit)
     await view.wait()
 
     if view.answer is None:
-        reply = (
-            "⏱️ This review expired while the backup question went "
-            "unanswered. Run `/season placements-review` again. **Nothing has been approved.**"
-        )
-        await interaction.followup.send(reply, ephemeral=True)
-        await _record_backup_question_ended(interaction, reply, lapsed=True)
+        # The question has said so itself, and the log holds its lapse (`OneShotView.on_timeout`).
         return False
     if view.answer == "cancel":
-        await interaction.followup.send(
-            "Nothing has been approved, and nothing has been saved.", ephemeral=True
-        )
         await _record_backup_question_ended(
             interaction,
             "Nothing has been approved, and nothing has been saved. "

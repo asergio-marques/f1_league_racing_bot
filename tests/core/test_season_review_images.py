@@ -489,13 +489,6 @@ def _gated_press(question):
     return interaction
 
 
-#: Why the backup question's tests fail until it is a one-shot panel.
-BACKUP_QUESTION_NOT_YET = (
-    "#750: the backup question is not yet a one-shot panel that says its cancel and its expiry "
-    "in the question"
-)
-
-
 def _closed_with(*edits) -> str:
     """The text a panel was closed with, its buttons taken away, through any of *edits*: a
     press's own response, or the edit the panel was bound to."""
@@ -568,7 +561,6 @@ async def test_a_press_refused_by_a_gate_leaves_the_review_standing(tmp_path, mo
     assert await _prompt_rows(cog) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=BACKUP_QUESTION_NOT_YET)
 async def test_a_press_cancelled_at_the_backup_question_leaves_the_review_standing(
     tmp_path, monkeypatch
 ):
@@ -598,7 +590,6 @@ async def test_a_press_cancelled_at_the_backup_question_leaves_the_review_standi
     assert await _prompt_rows(cog) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=BACKUP_QUESTION_NOT_YET)
 async def test_a_review_lapsed_at_the_backup_question_is_still_taken_down(
     tmp_path, monkeypatch
 ):
