@@ -756,17 +756,15 @@ async def test_every_control_refuses_once_the_review_has_moved_on(monkeypatch, c
 @pytest.mark.parametrize(
     ("kind", "button"),
     [
-        pytest.param(
-            "clear", "confirm_btn", marks=pytest.mark.xfail(strict=True, reason=CLEAR_NOT_YET)
-        ),
+        ("clear", "confirm_btn"),
         ("approval", "make_changes_btn"),
     ],
 )
 async def test_the_steps_on_the_way_to_approval_refuse_too(monkeypatch, kind, button):
     """Clearing the list and going back to it are reached from a review that was current when
-    they were posted, which says nothing about whether it still is. The clear confirmation, asked
-    for while the review was current, is closed in place with the refusal's words, its buttons
-    gone (#750)."""
+    they were posted, which says nothing about whether it still is. The clear confirmation is the
+    one asked for while the review was current; how its refusal is answered is the refusal test's
+    to pin (#750)."""
     state = _state(staged=[_penalty()])
     asking = _interaction()
     view = await _clear_asked(state, asking) if kind == "clear" else ApprovalView(state)
@@ -781,12 +779,7 @@ async def test_the_steps_on_the_way_to_approval_refuse_too(monkeypatch, kind, bu
     ):
         await getattr(type(view), button)(view, interaction, MagicMock())
 
-    if kind == "clear":
-        assert panel_closings(
-            interaction.response.edit_message, asking.edit_original_response
-        ) == ["❌ moved on"]
-        assert _replied(interaction) == ""
-    else:
+    if kind == "approval":
         assert _replied(interaction) == "❌ moved on"
     assert len(state.staged) == 1
     approval.assert_not_awaited()
