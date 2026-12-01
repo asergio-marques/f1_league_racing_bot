@@ -340,12 +340,17 @@ failed", whichever module posted it. On a message only you can see, its text bec
 longer in use. Nothing was changed." and the buttons go; on a public message you are refused
 privately in the same words and the message is left as it is, since others may hold live buttons on
 it. Either way the log channel records the press, naming you and the control. A press from another
-server, or before `/bot init` or after `/bot pack`, is refused as any button's is.
+server, or before `/bot init` or after `/bot pack`, is refused as any button's is. A press made while
+the bot is still starting, which the start-up has not ended within a couple of seconds, is told
+privately *"⏳ The bot is starting. Try again in a moment. Nothing was changed."* and recorded, and the
+message is left as it is: pressed again once the bot has started, a live button works and one no
+longer in use is refused as above.
 
 **A confirmation still open when the bot stops** is recorded when it starts again, as a lapse,
 naming who opened it and ending *"It lapsed when the bot stopped."* The record is one job on the
 queue, ahead of anything asked after the restart; should it fail, the notice names it as *"recording
-the confirmations left open at the last stop"*, and Discard loses those lines.
+the confirmations left open at the last stop"*, and Discard leaves them to be recorded at the next
+start, not lost.
 
 **When the log channel cannot take a line,** the line is kept and delivered later, and you are
 told, by a reply only you can see, *"⚠️ Failed to write to log channel … Please check bot
