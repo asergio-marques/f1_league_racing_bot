@@ -1449,11 +1449,9 @@ The exceptions, each with its reason:
 - **Its message id,** wherever the bot might later edit, delete or replace it. The owning module
   saves the id the handler hands back in the posting step, and asks the handler to delete the
   message it replaces in the step after, so each table keeps one writer. A message nobody recorded
-  can never be found again, to be edited or deleted, but for the buttons of a driver's signup
-  channel, which are read back (the exception under "How a change is carried out"). The id is kept
-  with the channel it was posted in, since the channel a post belongs to can move before the post
-  is next edited, replaced or deleted, and a message looked for in another channel is not found
-  there. The schema is held to
+  can never be found again, to be edited or deleted. The id is kept with the channel it was posted
+  in, since the channel a post belongs to can move before the post is next edited, replaced or
+  deleted, and a message looked for in another channel is not found there. The schema is held to
   it: a column keeping a posted message's id has the column keeping its channel beside it, and the
   one column that does not, the hub's message id, is named with its reason, that it is cleared when
   the hub channel moves, so it is never looked for anywhere but the present channel
@@ -1467,14 +1465,15 @@ The exceptions, each with its reason:
   (`OutputRouter.post_notice`), the one mention the log channel notifies. Who it mentions is the
   core specification's rule, and when the queue asks it is said under "How a change is carried
   out".
-- **What happens if it fails:** a post made in a job stops its lane, is tried again on the
-  queue's schedule, and is named in the log channel; a post off the queue fails as its exception
-  above says (a log line that keeps failing, in the host's log), but for the taking down of a
-  signup's buttons, which does not stop the lane (the exception under "How a change is carried
-  out"). A log line the log channel cannot take is also told to the member it records (the core
-  specification's "The record of what changed" holds who is told and when): the router finds the interaction through `framework/utils/answering.py`, which
-  records the one a task is answering, or takes the one the change queue holds, and the host's log
-  alone records the failure where none can still be answered.
+- **What happens if it fails:** a post made in a job stops its lane, is tried again on the queue's
+  schedule, and is named in the log channel; a post off the queue fails as its exception above says
+  (a log line that keeps failing, in the host's log). The edits that take a signup's buttons down
+  are not posts, and a refused one does not stop the lane (the exception under "How a change is
+  carried out"). A log line the log channel cannot take is also told to the member it records (the
+  core specification's "The record of what changed" holds who is told and when): the router finds
+  the interaction through `framework/utils/answering.py`, which records the one a task is answering,
+  or takes the one the change queue holds, and the host's log alone records the failure where none
+  can still be answered.
 
   The factory reset's closing line is not queued (the core specification's "Factory reset" section
   holds the rule for what it says and when). It is posted after the reset has wiped the database, so
