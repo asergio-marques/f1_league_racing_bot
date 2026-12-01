@@ -1073,13 +1073,13 @@ keeping its history; no way out of test mode does, so a fake driver outlives the
 made it, at Not Signed Up with no live seat. A kept fake driver is hidden from a real league by
 construction: the readers of a season and of a state pass it by, it holds no seat and sits at Not
 Signed Up; a reader keyed by a Discord account cannot reach it, no member holding its id; and the
-readers that list it, the roster's and `/signup start`, are test-mode commands, refused while test
-mode is off. `switch_test_mode_off_on`'s docstring holds the whole reasoning, the toggle's case
-included. *Rejected:* a separate `is_test_driver` filter on every reader of drivers, for a filter is
-a second place to forget, and a reader that lacked it would show a fake driver in a real league's
-list, where construction leaves nothing to forget. A fake driver always has its row, so the
-test-mode guard of `PlacementService` reads a missing profile as a real member and refuses it (core
-specification, "Test mode").
+commands that name one are test-mode commands (the roster's, the test-mode `/signup` and `/driver`),
+refused while test mode is off. `switch_test_mode_off_on`'s docstring holds the whole reasoning, the
+toggle's case included. *Rejected:* a separate `is_test_driver` filter on every reader of drivers,
+for a filter is a second place to forget, and a reader that lacked it would show a fake driver in a
+real league's list, where construction leaves nothing to forget. A fake driver always has its row,
+so the test-mode guard of `PlacementService` reads a missing profile as a real member and refuses it
+(core specification, "Test mode").
 
 **Advancing reads one moment and asks the modules.** `advance_next_step` reads the next step and
 the steps passed over at one `now`, for the reason its docstring gives. Each module hands back its
