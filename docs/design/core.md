@@ -994,7 +994,8 @@ the capacity refusals.
 and lets go of the profile on delete. `delete_driver_profiles` (`season_lifecycle_service`) is the
 one delete of profiles but a merge: it calls `profiles_deleted`, vacates seats, deletes placements,
 deletes the history unless asked to keep it, and deletes the profiles. `keep_history` says which;
-the core specification's "The driver pass" and "Fake drivers and rosters" say when.
+the core specification's "The driver pass" says when the history goes, and
+`delete_test_drivers_on`'s docstring that the roster's removal keeps it.
 
 ---
 
