@@ -654,17 +654,11 @@ would make the file's write wait on a record of it.
 
   **One exception: the buttons a driver's signup channel carries are found by reading the channel
   back.** The channel is short-lived and holds one driver's dialogue, so a read finds every
-  message the bot posted in it without a guess about which are its own: `take_buttons_down` in
-  `signup/services/signup_posting.py` takes the bot's own messages that carry a signup button, and
-  reads nothing else. It is read in three places: when the signup ends, to take every signup
-  button down; when a fresh review panel replaces an earlier one, to take down the earlier panel,
-  and with it the field choices a lapse or a restart left unchosen; and after a typed teammate or
-  notes answer, to take down that question's answer buttons and leave its Cancel Signup. A first
-  submission reads nothing. Keeping each message's id instead was *rejected*: it would add a
-  stored id for every question, panel and set of choices, for a removal that is a courtesy.
-  The other removals, of one question or one set of
-  choices already known, address the message by the id its own press carries and read nothing
-  (`replace_view`).
+  message the bot posted in it without a guess about which are its own; the read takes the bot's own
+  messages that carry a signup button, and nothing else. Which jobs read it, and which take a
+  button down by the id its own press carries and read nothing, is `signup_module.md`'s. Keeping
+  each message's id instead was *rejected*: it would add a stored id for every question, panel and
+  set of choices, for a removal that is a courtesy.
 
   A deletion that fails stops its lane like any other job (below). A deletion that follows a post
   which was discarded deletes nothing, since the post left no new message for the old one to give
@@ -748,14 +742,12 @@ stop nobody yet holds the role to clear.
   later on the lane waits on, but its step carries no `Step.on_fault`: it catches Discord's refusal
   of the permissions itself and ends with the problem in its result, so the queue goes on, and any
   other fault in it stops the lane as any job's does; what the member and the log channel are told
-  is the core specification's ("A driver's accounts"). Taking a signup's buttons down is the same
-  kind of work, whether it is a question's answer buttons, a replaced review panel, the correction
-  choices or every button at the signup's end: the signup is saved before it, and nothing later on
-  the lane waits on it. Its step catches `discord.HTTPException` by name, as the permissions' move
-  does, and carries no `Step.on_fault`; it returns the refusal as a line naming the channel, and a
-  message found gone as a line of its own, so the lane goes on and the signup's closing or the
-  next question is not held behind a button. Any other fault in it stops the lane as any job's
-  does. Every other job, and a bot's own change whose check raises, keeps the rule. *Rejected:* stopping the lane on a refused role, as other jobs do,
+  is the core specification's ("A driver's accounts"). Taking a driver's signup buttons down is the
+  same kind of work: the signup is saved before it, and nothing later on the lane waits on it. Its
+  step catches `discord.HTTPException` by name, as the permissions' move does, and carries no
+  `Step.on_fault`; it returns the refusal as a line naming the channel, and a message found gone as
+  a line of its own, so the lane goes on and nothing behind it is held for a button. Which jobs do
+  this is `signup_module.md`'s. Any other fault in it stops the lane as any job's does. Every other job, and a bot's own change whose check raises, keeps the rule. *Rejected:* stopping the lane on a refused role, as other jobs do,
   which would hold every change behind one lost permission until Retry or Discard was pressed.
 
   **A fourth exception: the settings a league repairs itself with overtake a stopped head on the
