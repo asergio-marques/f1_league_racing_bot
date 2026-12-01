@@ -449,18 +449,32 @@ async def test_a_sack_through_another_division_marks_the_driver_but_a_move_to_re
     assert await _line_of_111(sheet_db) == "<@111> — 4 attendance points" + _MARK[mark]
 
 
-@pytest.mark.parametrize("kind,seat", [
-    ("AUTORESERVE", "D1 reserve"),
-    ("AUTOSACK", "none"),
-], ids=["moved-to-reserve", "sacked"])
+_UNSEATED_NOT_DRAWN = "#713: a driver holding no confirmed seat is not yet drawn as Unseated"
+
+
+@pytest.mark.parametrize("kind,seat,team", [
+    pytest.param("AUTORESERVE", "D1 reserve", "Reserve", id="moved-to-reserve"),
+    pytest.param(
+        "AUTOSACK", "none", "Unseated", id="sacked",
+        marks=pytest.mark.xfail(strict=True, reason=_UNSEATED_NOT_DRAWN),
+    ),
+    pytest.param(
+        "AUTOSACK", "D1 unconfirmed", "Unseated", id="sacked-seated-on-an-unconfirmed-placement",
+        marks=pytest.mark.xfail(strict=True, reason=_UNSEATED_NOT_DRAWN),
+    ),
+])
 @pytest.mark.asyncio
 async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
-    sheet_db, monkeypatch, kind, seat
+    sheet_db, monkeypatch, kind, seat, team
 ):
-    """Driver 111 was moved to Reserve, or sacked, in Division 1 at round 2. Division 1's sheet
-    after round 3 is posted with the images module on: the text's mark and the picture's read the
-    same words, the image module's label for the kind (image spec, Attendance: the sheet
-    re-presents the values the textual sheet shows)."""
+    """Driver 111 was moved to Reserve, or sacked, in Division 1 at round 2, and now sits in the
+    reserve team, in no seat, or in Apex Racing on a placement not yet confirmed. Division 1's
+    sheet after round 3 is posted with the images module on: the text's mark and the picture's
+    read the same words, the image module's label for the kind (image spec, Attendance: the sheet
+    re-presents the values the textual sheet shows), and the picture's row reads the reserve team
+    for the driver in it and Unseated for a driver holding no seat, a placement not yet confirmed
+    being no seat (core spec, "a driver whose placement is not yet committed shall stand outside
+    it")."""
     from types import SimpleNamespace
 
     from leaguebot.core.services.drivers import driver_names
@@ -487,6 +501,7 @@ async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
     [entry] = sheet.entries
     assert entry.sanction == SANCTION_ANNOTATIONS[kind]
     assert line.endswith(f" *({entry.sanction})*")
+    assert entry.team_name == team
 
 
 @pytest.mark.asyncio
