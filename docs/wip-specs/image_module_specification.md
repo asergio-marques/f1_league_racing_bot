@@ -446,6 +446,7 @@ These hold for every image type of the module and are stated here rather than re
     - The silence is declared for the class as a whole, where the silence of an absent datum below is declared field by field. The two are distinct: that one governs a datum never supplied, this one a datum supplied for which the league has drawn nothing.
 - A datum whose normalized form is "fallback" resolves to the fallback file. No further provision is made against this.
 - An absent datum is not a missing file, and no asset is sought for one. A catalogue below may nonetheless state, for a named image field, that an absent datum shall draw the fallback of its class, whereupon the fallback is drawn and no error whatsoever is reported: it stands for the absence itself and not for a file that should have existed. Where the directory holds no fallback the statement is inert and the field is removed as its catalogue declares it. The statement is made field by field and never for a class as a whole, a tyre that was never recorded being worth depicting where a seat that no driver occupies is not.
+    - The standings of the drivers and the sheet of attendance state it for their team image field alone, a driver holding no seat being drawn as Unseated beside the fallback of the team class. Every other team field keeps the missing-file notice.
 
 ### The imagery of a round
 - Two classes of image stand for a round, and a graphic draws them through two distinct optional fields:
@@ -884,8 +885,8 @@ These hold for every image type of the module and are stated here rather than re
         - row_<x>_position - Mandatory - Field on which the standing position of the driver is placed as text
         - row_<x>_driver_name - Mandatory - Field on which the name of the driver is placed as text
         - row_<x>_driver_flag - Optional - Field on which an image representing the nationality of the driver will be placed, searched for in the directory configured via "images config flag-directory"
-        - row_<x>_team_name - Mandatory - Field on which the name of the team of the driver is placed as text
-        - row_<x>_team_image - Mandatory - Field on which an image representing that team (e.g. logo, badge, car) will be placed, searched for in the directory configured via "images config team-image-directory"
+        - row_<x>_team_name - Mandatory - Field on which the name of the team of the driver is placed as text, "Unseated" where the driver holds no seat in the division
+        - row_<x>_team_image - Mandatory - Field on which an image representing that team (e.g. logo, badge, car) will be placed, searched for in the directory configured via "images config team-image-directory"; for a driver holding no seat the fallback of that directory is drawn, and no error is reported of it
         - row_<x>_points - Mandatory - Field on which the total points accrued by the driver are placed as text
         - row_<x>_gap_to_leader - Optional - Field on which the points separating the driver from the first-placed driver are placed as text
         - row_<x>_previous_position - Optional - Field on which the standing position the driver held after the preceding round is placed as text
@@ -1069,7 +1070,8 @@ These hold for every image type of the module and are stated here rather than re
     - a driver who took no part in one of the rounds run;
     - a driver who did not finish a session, one who did not start one, and one disqualified from one;
     - a driver who gained positions since the preceding round, one who lost them, and one holding the position they held, so that each of the three marker images may be evaluated;
-    - a driver whom the standings of the preceding round do not hold.
+    - a driver whom the standings of the preceding round do not hold;
+    - a driver holding no seat in the division, drawn as Unseated beside the fallback of the team class, where the division races at least three drivers. It is the racing driver on the fewest points above nought whom no other driver is level with, so that the row neither leads nor stands on a tie or a nought; where no driver qualifies none is drawn.
 - The entries of the constructors image shall include, insofar as the number of rows declared allows:
     - the first-placed team, whose gap field is empty;
     - two teams level on points, separated by the countback;
@@ -1102,8 +1104,8 @@ These hold for every image type of the module and are stated here rather than re
         - row_<x>_group - Mandatory - Field acting as a container for every other field of the row, which shall be removed in its entirety when the sheet holds no driver of that ordinal
         - row_<x>_driver_name - Mandatory - Field on which the name of the driver is placed as text
         - row_<x>_driver_flag - Optional - Field on which an image representing the nationality of the driver will be placed, searched for in the directory configured via "images config flag-directory"
-        - row_<x>_team_name - Optional - Field on which the name of the team of the driver is placed as text
-        - row_<x>_team_image - Optional - Field on which an image representing that team (e.g. logo, badge, car) will be placed, searched for in the directory configured via "images config team-image-directory"
+        - row_<x>_team_name - Optional - Field on which the name of the team of the driver is placed as text, "Unseated" where the driver holds no seat in the division
+        - row_<x>_team_image - Optional - Field on which an image representing that team (e.g. logo, badge, car) will be placed, searched for in the directory configured via "images config team-image-directory"; for a driver holding no seat the fallback of that directory is drawn, and no error is reported of it
         - row_<x>_points - Mandatory - Field on which the total attendance points accrued by the driver are placed as text
         - row_<x>_points_background - Optional - Field on which the mark the driver's total earns against the point limit will be placed, drawn beneath that total and searched for in the directory configured via "images config marker-directory"
         - row_<x>_sanction - Optional - Field on which the annotation borne by a driver against whom a sanction stands is placed as text
@@ -1230,7 +1232,7 @@ These hold for every image type of the module and are stated here rather than re
 - The drivers fabricated shall include, insofar as the number of rows declared allows:
     - a driver holding no attendance points at all, every round cell of whom is empty;
     - a driver holding points conferred by more than one round;
-    - a driver holding the greatest total, standing at the point limit, carrying the annotation of a driver sacked and the mark of the limit reached;
+    - a driver holding the greatest total, standing at the point limit, carrying the annotation of a driver sacked and the mark of the limit reached, and drawn as Unseated beside the fallback of the team class, a driver sacked holding no seat;
     - a driver standing within two points of the point limit and short of it, carrying the mark of the limit approached, so that the two marks may be evaluated against one another and against a row carrying neither;
     - a driver a round of whom conferred points that a pardon waived in their entirety, so that the emptying of the cell of a pardoned round may be evaluated;
     - two drivers level on totals, so that the order the final tiebreak gives drivers level, by team and then by driver, may be evaluated;
