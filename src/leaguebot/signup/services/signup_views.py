@@ -455,7 +455,6 @@ class AdminReviewView(LeagueView):
                 "user_id": _user_id, "actor_name": interaction.user.display_name,
                 "panel_message_id": pressed_panel_id(interaction),
                 "panel_channel_id": pressed_panel_channel(interaction),
-            "panel_channel_id": pressed_panel_channel(interaction),
             },
             interaction=interaction,
             what=await _review_button(interaction, _user_id, "Approve"),
