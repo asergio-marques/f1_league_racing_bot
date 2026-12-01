@@ -703,7 +703,8 @@ docstrings say (`driver_names`, `channel_uses`, `fingerprint_areas`): a signup k
 driver, and rows and channels held are held off or on.
 
 **The helper's signup is a record and three moves, never the wizard.** `/test-mode roster
-sign-up-bulk` is core's command, and core creates its drivers. Signup's subscribers read on the
+sign-up-bulk` is core's command, and core creates the drivers it does not already hold; a kept
+fake driver at Not Signed Up is signed up where it stands. Signup's subscribers read on the
 connection the save holds (`slots_on`, `config_on`, `window_state_on`), as the save judged them,
 write the signup's own tables through `save_record_on` and `mark_approved_on`, and move the driver
 only through core's `transition_on`, so that no other path writes a driver's state. No channel,
