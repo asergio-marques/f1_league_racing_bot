@@ -1,7 +1,7 @@
 """penalty_wizard.py — The press plumbing both stages of the penalty review share.
 
-The custom IDs of the review's buttons, the league-manager gate, the line a press records in the
-log, the labels and confirmations the two stages' buttons use, the guards that refuse a press on a
+The custom IDs of the review's buttons, the league-manager gate, the labels and confirmations the
+two stages' buttons use, the guards that refuse a press on a
 review that has moved on, the asks that put a stage's change on the queue, and the take-down of
 the review's messages.  What a review holds is in *review_state.py*; stage one's views are in
 *penalty_review_views.py* and stage two's in *appeals_review_views.py*.
@@ -22,7 +22,6 @@ from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.utils.channel_guard import is_league_manager
 from leaguebot.framework.services.posting.one_shot_view import OneShotView
 from leaguebot.framework.utils.log_lines import record_refusal, refuse, reply_reason
-from leaguebot.framework.utils.member_names import interaction_member
 from leaguebot.results.services.review.review_state import (
     PenaltyReviewState,
     ReadServerConfig,
@@ -85,21 +84,6 @@ def _button(label: str | None, state: PenaltyReviewState | None, review: str = "
     if state is None:
         return named
     return f"{named} of the {review} review of round {state.round_number} ({state.division_name})"
-
-
-async def _record_press(
-    state: PenaltyReviewState, interaction: discord.Interaction, what: str, *detail: str
-) -> None:
-    """Write the one line a review press leaves in the log channel (#482), in the success form.
-
-    "Alex (<@77>) | the “Remove #2” button of the penalty review of round 3 (Division 1) |
-    Success", with what was staged, removed or cleared beneath it. Every press that changes a
-    review writes one, and only that one: the approval's own line is the record of an approval.
-    Written through the output router the review's state is handed.
-    """
-    lines = [f"{interaction_member(interaction)} | {what} | Success"]
-    lines += [f"  {line}" for line in detail]
-    await state.router.post_log("\n".join(lines))
 
 
 def _clear_confirmation(state: PenaltyReviewState, review: str) -> str:
