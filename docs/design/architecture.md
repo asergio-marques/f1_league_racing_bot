@@ -1746,8 +1746,9 @@ read.
 - The scheduler's removal of one job (`SchedulerService._remove_job`): every cancel is a clean-up,
   so a job that will not go is logged on the host and left, a teardown list going on past it.
 - The results picker's put-back after a press the bot has already answered
-  (`_ConfigSelectView._put_back`) leaves the message as the press's own edit left it, because a
-  report would answer the press twice or stand in place of the fault the press is reporting.
+  (`_ConfigSelectView._put_back`, which also closes the picker in place where its session was
+  entered meanwhile) leaves the message as the press's own edit left it, because a report would
+  answer the press twice or stand in place of the fault the press is reporting.
 
 In every case it keeps the full error details for the host's log. Beyond the first place's own
 catch-all, a command catches only the errors it expects by name, and only to turn them into a

@@ -36,8 +36,8 @@ It is now a list of jobs the queue saves and resumes:
    could leave the round in its penalty review with no prompt, never final, until the bot restarts.
    **A Discard reopens the review** ("Discard reopens the review"):
    where `open` or the prompt's post was discarded, `close` asks, in its own save, as the bot,
-   for `results.review.open` again, with the dead prompt's id as ``old_prompt_id``, so that a fresh
-   prompt replaces it. Where the interim results already stand it asks with ``publish`` unset,
+   for `results.review.open` again, with the dead prompt's id as ``old_prompt_id`` (and
+   ``old_approval_id``, where the request carried one), so that a fresh prompt replaces it. Where the interim results already stand it asks with ``publish`` unset,
    as recovery does, and records them as posted in the same save. A discarded `open` wrote
    nothing, so the request it asks for carries the return (``returning`` and
    ``cancel_message_id``) on; so does a cancel whose prompt was discarded, its line still owed.
