@@ -204,6 +204,10 @@ def resolve_drawing(
     *team_keys* holds each row's team shorthand, keyed as *team_names* is, which the team's
     artwork is found by apart from the full name drawn (#381). A row absent from it is found by
     the name drawn.
+
+    On the drivers graphic a driver absent from *team_names* holds no seat in the division, and
+    the row is drawn unseated: the picture names the state, this function only says it. The
+    constructors graphic's rows are teams, and so always seated.
     """
     drivers = template_key == DRIVERS_TEMPLATE_KEY
     reserves = reserve_user_ids or set()
@@ -238,6 +242,7 @@ def resolve_drawing(
                 ordinal=len(entries) + 1,
                 position=str(snapshot.standing_position),
                 team_name=team_names.get(key, ""),
+                seated=key in team_names if drivers else True,
                 points=str(snapshot.total_points),
                 driver_name=display_names.get(key) if drivers else None,
                 nationality=nationality_map.get(key) if drivers else None,

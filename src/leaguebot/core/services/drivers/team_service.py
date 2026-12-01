@@ -10,7 +10,9 @@ import aiosqlite
 
 from leaguebot.framework.db.database import get_connection, inserted_id
 from leaguebot.framework.models.refusal import Refused
-from leaguebot.core.models.team import DefaultTeam, PlacedDriver, SeatedDriver, SeatHolder, TeamInstance
+from leaguebot.core.models.team import (
+    UNSEATED_TEAM_NAME, DefaultTeam, PlacedDriver, SeatedDriver, SeatHolder, TeamInstance,
+)
 from leaguebot.core.utils.asset_slug import normalise
 from leaguebot.core.utils.input_validator import NAME, parse_role_mention, parse_user_mention
 
@@ -116,8 +118,10 @@ def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> s
 
     The full name is what every post and graphic shows. It is never typed to name a
     team, so it holds no rule of a reference: only the rules every name a league types is held
-    to (``NAME``), a length, and uniqueness — two teams showing the same name could not be told
-    apart in a standings table.
+    to (``NAME``), a length, uniqueness — two teams showing the same name could not be told
+    apart in a standings table — and that it is not ``UNSEATED_TEAM_NAME``, in any case, which is
+    what the standings and the attendance sheet show for a driver holding no seat. A name merely
+    containing that word is a name.
 
     *taken* maps an already-taken full name, casefolded, to the full name that holds it, the
     Reserve team's included. Omit it to check only the properties of the name itself.
@@ -137,6 +141,12 @@ def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> s
     refusal = NAME.check("full name", trimmed).refusal
     if refusal is not None:
         return refusal
+
+    if trimmed.casefold() == UNSEATED_TEAM_NAME.casefold():
+        return (
+            f'"{trimmed}" is what the standings and the attendance sheet show for a driver who '
+            f"holds no seat, so it cannot be a team's full name. Choose another name."
+        )
 
     clash = (taken or {}).get(trimmed.casefold())
     if clash is not None:
@@ -443,14 +453,15 @@ class TeamService:
 
     @staticmethod
     async def seat_holders_on(db: aiosqlite.Connection, division_id: int) -> list[SeatHolder]:
-        """`seated_drivers_on`, with each driver's profile: the drivers holding a seat of
-        *division_id*, the reserve team's included, a seat held on a placement not yet confirmed
-        counting as empty, read on *db*. It writes nothing and commits nothing."""
+        """`seated_drivers_on`, with each driver's profile and team shorthand: the drivers holding
+        a seat of *division_id*, the reserve team's included, a seat held on a placement not yet
+        confirmed counting as empty, read on *db*. It writes nothing and commits nothing."""
         from leaguebot.core.services.seasons.season_lifecycle_service import uncommitted_seat_excluded
 
         cursor = await db.execute(
             f"""
-            SELECT ts.driver_profile_id, dp.discord_user_id, ti.full_name AS team_name, ti.is_reserve
+            SELECT ts.driver_profile_id, dp.discord_user_id, ti.full_name AS team_name,
+                   ti.name AS team_key, ti.is_reserve
             FROM team_seats ts
             JOIN team_instances ti ON ti.id = ts.team_instance_id
             JOIN driver_profiles dp ON dp.id = ts.driver_profile_id
@@ -470,7 +481,7 @@ class TeamService:
             holders.append(
                 SeatHolder(
                     int(row["driver_profile_id"]), user_id, row["team_name"] or "",
-                    bool(row["is_reserve"]),
+                    row["team_key"] or "", bool(row["is_reserve"]),
                 )
             )
         return holders

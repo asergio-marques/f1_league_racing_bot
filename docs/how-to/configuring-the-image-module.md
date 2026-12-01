@@ -186,7 +186,7 @@ So a team whose shorthand is **Red Bull** needs a file called **`red_bull.svg`**
 | Folder | The filename comes from |
 |---|---|
 | Circuit maps | The track's **name** — not its short track ID |
-| Team badges | The team's **shorthand** — the short name you type, not the full name drawn beside the badge |
+| Team badges | The team's **shorthand** — the short name you type, not the full name drawn beside the badge. The `fallback.svg` beside them is also what a driver holding no seat gets on the drivers' standings and the attendance sheet, where the team reads `Unseated`: that one draws no notice |
 | Country flags | The **country** — `united_kingdom.svg`. Never the nationality: `british.svg` is not looked for. A driver who answered `other` needs `other.svg`; one with nothing recorded draws no flag and needs no file |
 | Driver photos | The driver's **Discord user ID number**. The ID never changes, where a nickname or a username can, so a photo named this way does not vanish when a driver renames themselves. **You may not have to supply these at all** — see *Letting the bot fetch driver photos* below |
 | Arrows and weather | Fixed names the bot already uses — these come complete, just replace the pictures |

@@ -343,7 +343,13 @@ def build_fill_spec(
             put(f"{stem}_driver_name", entry.driver_name)
 
         if f"{stem}_team_image" in declared:
-            image_data[f"{stem}_team_image"] = ("team", entry.team_key or entry.team_name)
+            # An unseated row asks for no team at all: the catalogue answers an absent datum
+            # with the team folder's fallback and no notice (XIV.13), where a search for a
+            # file named after the word would report one missing.
+            image_data[f"{stem}_team_image"] = (
+                "team",
+                (entry.team_key or entry.team_name) if entry.seated else "",
+            )
 
         # The flag, in its three states. A nationality the league collects but this driver
         # did not state is an ordinary emptied optional and reports as one; a league that

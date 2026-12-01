@@ -3,6 +3,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+#: What the standings and the attendance sheet show as the team of a driver who holds no seat.
+#: Core holds it because core refuses it as a team's full name, so that no team reads the same as
+#: a driver without one; the image module spells it on the graphics.
+UNSEATED_TEAM_NAME = "Unseated"
+
 
 @dataclass
 class DefaultTeam:
@@ -44,12 +49,13 @@ class SeatedDriver:
 
 @dataclass(frozen=True)
 class SeatHolder:
-    """A driver holding a seat of a division, by profile, with the team's full name and whether it
-    is the reserve team: `SeatedDriver`, for a module that reads by profile."""
+    """A driver holding a seat of a division, by profile, with the team's full name and shorthand
+    and whether it is the reserve team: `SeatedDriver`, for a module that reads by profile."""
 
     profile_id: int
     discord_user_id: int
     team_name: str
+    team_key: str
     is_reserve: bool
 
 

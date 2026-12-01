@@ -74,10 +74,10 @@ async def test_seat_holders_on_agrees_with_seated_drivers_on_and_adds_the_profil
     league, division_id,
 ):
     """Each division's seat holders are the drivers `seated_drivers_on` seats, each with the same
-    team and reserve flag, and with their profile: in Pro, driver 1 in Alpha, driver 3 in the
-    reserve team and driver 5, whose seat has no placement row, in Alpha, while driver 2's seat,
-    taken on a placement not yet confirmed, reads as empty; in Am, driver 1 in Bravo and driver 4
-    in the reserve team."""
+    team and reserve flag, and with their profile and their team's shorthand: in Pro, driver 1 in
+    Alpha, driver 3 in the reserve team and driver 5, whose seat has no placement row, in Alpha,
+    while driver 2's seat, taken on a placement not yet confirmed, reads as empty; in Am, driver 1
+    in Bravo and driver 4 in the reserve team."""
     async with get_connection(league) as db:
         holders = await TeamService.seat_holders_on(db, division_id)
         seated = await TeamService.seated_drivers_on(db, division_id)
@@ -88,6 +88,10 @@ async def test_seat_holders_on_agrees_with_seated_drivers_on_and_adds_the_profil
     assert sorted((h.profile_id, h.discord_user_id) for h in holders) == {
         PRO: [(1, 101), (3, 103), (5, 105)],
         AM: [(1, 101), (4, 104)],
+    }[division_id]
+    assert sorted((h.profile_id, h.team_key) for h in holders) == {
+        PRO: [(1, "Alpha"), (3, "Reserve"), (5, "Alpha")],
+        AM: [(1, "Bravo"), (4, "Reserve")],
     }[division_id]
 
 

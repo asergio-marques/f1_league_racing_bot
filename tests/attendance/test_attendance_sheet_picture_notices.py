@@ -106,9 +106,13 @@ def test_a_team_image_is_resolved_by_the_team_name_so_a_miss_can_report_it():
     assert spec.image_data["row_1_team_image"] == ("team", "Backmarker GP")
 
 
-def test_a_driver_with_no_team_has_the_badge_removed_rather_than_left_stale():
-    """An image field has nothing to empty: emptying one leaves the shipped picture."""
-    spec = build_fill_spec(_drawing(team_names={}), _sheet())
+def test_teams_that_could_not_be_read_remove_the_badge():
+    """Where the division's seats could not be read, no row is known to hold no seat: the row
+    names no team, and its badge is removed rather than left stale, an image field having nothing
+    to empty. A driver known to hold no seat draws the team fallback instead (#713)."""
+    drawing = _drawing(team_names=None)
+    spec = build_fill_spec(drawing, _sheet())
+    assert drawing.entries[0].team_name == ""
     assert "row_1_team_image" in spec.remove
 
 
@@ -156,21 +160,13 @@ def test_the_live_sheet_path_reads_nationalities_through_the_shared_convention()
     assert "_nationalities" in source
 
 
-@pytest.mark.asyncio
-async def test_the_seat_lookup_survives_an_unreadable_database(tmp_path):
-    """A nameless team is drawn empty; it is never a reason to fail a sheet.
+def test_the_seat_lookup_is_empty_for_no_drivers():
+    """The picture maps the seat holders the sheet's rows were read from, and reads no seats of
+    its own: driver 111 holds a seat in Ferrari (shorthand FER), but a sheet listing no drivers
+    names no team and keys no badge."""
+    from leaguebot.core.models.team import SeatHolder
 
-    The database sits in a directory that does not exist, so SQLite cannot create it and the
-    connection genuinely fails (#163). A bare filename was created on connect — in whatever
-    directory pytest ran from — so the lookup met an empty database rather than none at all.
-    """
-    absent = tmp_path / "absent" / "no-such.db"
-    result = await attendance_sheet._seat_teams(str(absent), 7, [1, 2])
-    assert result == ({}, {})
-    assert not absent.exists()
-
-
-@pytest.mark.asyncio
-async def test_the_seat_lookup_is_empty_for_no_drivers(tmp_path):
-    absent = tmp_path / "absent" / "no-such.db"
-    assert await attendance_sheet._seat_teams(str(absent), 7, []) == ({}, {})
+    holders = [SeatHolder(
+        profile_id=1, discord_user_id=111, team_name="Ferrari", team_key="FER", is_reserve=False,
+    )]
+    assert attendance_sheet._seat_teams(holders, []) == ({}, {})

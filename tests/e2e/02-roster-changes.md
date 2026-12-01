@@ -602,6 +602,7 @@ the toggle is refused; the team list is open.
     | `A,B` | `Alpha Bravo` | `@Driver` | `⛔ "A,B" holds a comma. A shorthand is typed into the comma-separated rows of a results submission, so it cannot hold one.` |
     | `???` | `Question Racing` | `@Driver` | `⛔ "???" holds no letter or digit, so it cannot name an image file. Choose a name with at least one.` |
     | `MKE` | `alpha racing` | `@Driver` | `⛔ "Alpha Racing" is already the full name of a team. A full name names one team only.` |
+    | `NOV` | `unseated` | `@Driver` | `⛔ "unseated" is what the standings and the attendance sheet show for a driver who holds no seat, so it cannot be a team's full name. Choose another name.` |
     | `NOV` | `**November**` | `@Driver` | ```⛔ The formatting `` **November** `` in the full name reads differently as text and on a graphic. Remove it, then try again.``` |
     | `NOV` | `November Racing` | `@Alpha Racing` | `⛔ <@&<Alpha Racing role id>> is already the role of "ALP". A role belongs to one team only.` |
     | `NOV` | `November Racing` | `@Lima Racing` | `⛔ <@&<Lima Racing role id>> is already the role of "LMA". A role belongs to one team only.` |

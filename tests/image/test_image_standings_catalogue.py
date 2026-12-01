@@ -447,9 +447,11 @@ def test_a_grid_cell_is_text_and_carries_no_asset():
     )
 
 
-def test_no_standings_field_draws_a_fallback_for_an_absent_datum():
-    """An absent nationality removes the flag with a notice; there is no absence to depict."""
-    assert STANDINGS_DRIVERS_CATALOGUE.rows.fallback_when_absent == frozenset()
+def test_only_the_drivers_team_image_draws_a_fallback_for_an_absent_datum():
+    """A driver holding no seat has no team, and the drivers' standings draw the team folder's
+    fallback beside "Unseated" with no notice. Nothing else depicts an absence: an absent
+    nationality removes the flag with a notice, and every constructor is a team."""
+    assert STANDINGS_DRIVERS_CATALOGUE.rows.fallback_when_absent == frozenset({"team_image"})
     assert STANDINGS_CONSTRUCTORS_CATALOGUE.rows.fallback_when_absent == frozenset()
 
 

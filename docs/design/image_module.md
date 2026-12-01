@@ -510,6 +510,17 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   whatever the output's switch holds: the step runs while the output is still text, and the drawing
   is not asked, the step's connection being held (`picture_channels`, `core.md`).
 - **`posting_origin` is required and never inferred** (`render_for_posting`).
+- **A row holding no seat is said, never spelled, by its builder.** `StandingsEntry` and
+  `SheetEntry` carry `seated`, and spell `UNSEATED_TEAM_NAME` (core's, which `/team add` and
+  `/team modify` refuse as a full name) in `__post_init__`, as `RoundHeading` spells the mystery
+  datum, so that the word has one place; `resolve_drawing` says it where the seating was read and
+  names no seat for the driver. The two aspects draw the team folder's fallback for such a row with
+  no notice (`fallback_when_absent`, declared for the team image of both catalogues; XIV.13 and the
+  image specification, "The fallback image"). The attendance sheet alone can be handed a row seated
+  under no name, its seating having not been read, and removes that row's badge instead. Each
+  preview deals one such row: the standings preview the driver `fabricate_unseated_driver` picks,
+  handed through `PreviewSources.standings_drawings`, and the attendance preview the driver
+  `fabricate_attendance_records` marks sacked (`build_attendance_preview`).
 - **The attendance picture's rows keep the order they are handed**, whichever sheet it is: image
   sorts none, so the picture cannot disagree with the text sheet, and the preview takes its order
   from attendance too (`attendance_drawing.resolve_drawing`, `PreviewSources.attendance_sheet_order`,

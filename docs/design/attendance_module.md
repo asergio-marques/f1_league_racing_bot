@@ -488,12 +488,15 @@ A graphic that cannot be drawn is not a failure of the post: the call goes out w
 sheet as text, and **the fault is returned as a line of the job**, naming the division and what was
 left out, so the league is told in the log channel, the full error going to the host's log. The
 catch holds the drawing only, never the post (`architecture.md`, "A catch-all error handler", sixth
-place), and it is in four functions: `_checkin_attachment` (the call's graphic), `_sheet_attachment`
-(the sheet's graphic), `_round_grid` (the track registry the graphic draws its flags from: a
-registry that cannot be read draws the headings without flags) and `_seat_teams` (the team names and
-badges it draws: teams that cannot be read are drawn without either). The names and the shorthands
-come from one read of the placements, so a fault reading them is told once. Pinned by
-`test_a_call_whose_graphic_cannot_be_drawn_is_told_as_a_line_of_its_job` and
+place), and it is in three functions: `_checkin_attachment` (the call's graphic), `_sheet_attachment`
+(the sheet's graphic) and `_round_grid` (the track registry the graphic draws its flags from: a
+registry that cannot be read draws the headings without flags). The team names and shorthands the
+picture draws are mapped by `_seat_teams` from the seat holders the sheet's rows were read from, so
+the seats are read once and a fault reading them is the rows' and raises with them. A driver those
+seats do not name is drawn unseated, and only a read that was not made (`seat_holders` none) draws
+no team named, so that the two are told apart; the single read is pinned by
+`test_the_sheet_reads_the_placements_once_for_names_and_shorthands`. The fault as a line of the
+job is pinned by `test_a_call_whose_graphic_cannot_be_drawn_is_told_as_a_line_of_its_job` and
 `test_a_sheet_whose_graphic_falls_back_is_told_as_a_line_of_its_job`.
 
 **A sheet whose round grid cannot be read raises**, in place of drawing with an empty grid and

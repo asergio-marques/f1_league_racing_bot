@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from typing import Mapping, Sequence
 
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
+from leaguebot.core.models.team import UNSEATED_TEAM_NAME
 from leaguebot.image.models.image_constants import MYSTERY_DATUM, MYSTERY_GRAND_PRIX
 from leaguebot.image.models.image_module import DrawingRefused
 
@@ -111,6 +112,15 @@ class SheetEntry:
     round_points: Mapping[int, str] = field(default_factory=dict)
     #: What the team's artwork is found by: its shorthand (#381). The drawn name where None.
     team_key: str | None = None
+    #: False on a row whose driver holds no seat in the division, which the builder says and
+    #: never spells: the row reads ``UNSEATED_TEAM_NAME`` in place of a team, and its badge
+    #: draws the team folder's fallback with no notice (XIV.13).
+    seated: bool = True
+
+    def __post_init__(self) -> None:
+        if not self.seated:
+            object.__setattr__(self, "team_name", UNSEATED_TEAM_NAME)
+            object.__setattr__(self, "team_key", None)
 
 
 @dataclass(frozen=True)
@@ -269,6 +279,10 @@ def resolve_drawing(
     *team_keys* holds the shorthand of each driver's team, keyed as *team_names* is, which the
     team's artwork is found by apart from the full name drawn (#381).
 
+    *team_names* is the seating the division holds, keyed by driver: a record absent from it
+    holds no seat, and its row is drawn unseated. ``None`` says the seating could not be read,
+    which names no row unseated: those rows carry no team, and their badge is removed.
+
     *mystery* says the sheet stands after a round of the mystery format, which is named as the
     module's own grand prix for it in place of *race_name*, so no builder holds the literal.
     """
@@ -279,6 +293,7 @@ def resolve_drawing(
         )
 
     team_map = team_names or {}
+    seating_read = team_names is not None
     key_map = team_keys or {}
     nationality_map = nationalities or {}
 
@@ -298,6 +313,7 @@ def resolve_drawing(
                 points=str(record.total or 0),
                 team_name=team_map.get(record.key, ""),
                 team_key=key_map.get(record.key),
+                seated=record.key in team_map or not seating_read,
                 nationality=nationality_map.get(record.key),
                 sanction=SANCTION_ANNOTATIONS[record.sanction] if record.sanction else "",
                 mark=mark_for(record.total, limit[1] if limit else None),

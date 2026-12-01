@@ -485,6 +485,96 @@ class TestStandingsPreview:
         constructors_spec = constructors_spec_builder(constructors_root)
         assert constructors_spec.text["row_2_points"] == "0"
 
+    async def test_one_driver_is_drawn_unseated_beside_the_team_fallback(
+        self, bot, db_path, league
+    ):
+        """`/images test standings` after round 2 of the Premier division, whose two teams seat
+        two drivers each: no row reads "Unseated", the leader being the only driver no other is
+        level with. A third team, Greenfield, then seats two more: one driver's row reads
+        "Unseated", and it is the driver on the fewest points above nought, other than the leader,
+        whom no other driver is level with. Its badge is asked for with no datum, which the
+        catalogue answers with the team folder's fallback and no notice; every other driver's row
+        reads their team, and no constructor reads "Unseated"."""
+        from leaguebot.image.utils.svg_document import load_svg
+
+        async def drivers_spec():
+            context = await _context(bot, round_number=2, require_teams=True)
+            requests = await build_standings_preview(bot, context)
+            builders = {key: spec for _label, key, spec in requests}
+            return builders, builders["standings_drivers_template"](
+                load_svg(_TEMPLATES / "standings_drivers_template.svg")
+            )
+
+        _builders, spec = await drivers_spec()
+        rows = range(1, spec.row_count + 1)
+        assert [n for n in rows if spec.text[f"row_{n}_team_name"] == "Unseated"] == []
+
+        async with get_connection(db_path) as db:
+            season_id = (
+                await (await db.execute("SELECT season_id FROM divisions WHERE id = ?", (league,)))
+                .fetchone()
+            )[0]
+            cursor = await db.execute(
+                "INSERT INTO team_instances (division_id, name, full_name, max_seats, is_reserve) "
+                "VALUES (?, 'Greenfield', 'Greenfield', 2, 0)",
+                (league,),
+            )
+            team_id = cursor.lastrowid
+            for seat_number, user_id in ((1, 9_100_100), (2, 9_100_101)):
+                cursor = await db.execute(
+                    "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, ?)",
+                    (team_id, seat_number),
+                )
+                seat_id = cursor.lastrowid
+                cursor = await db.execute(
+                    "INSERT INTO driver_profiles (discord_user_id, current_state) "
+                    "VALUES (?, 'ACTIVE')",
+                    (user_id,),
+                )
+                profile_id = cursor.lastrowid
+                await db.execute(
+                    "INSERT INTO signup_records (created_at, discord_user_id, "
+                    "server_display_name, discord_username, nationality) "
+                    "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'd', 'British')",
+                    (str(user_id), f"Greenfield {seat_number}"),
+                )
+                await db.execute(
+                    "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                    "division_id, team_seat_id) VALUES (?, ?, ?, ?)",
+                    (profile_id, season_id, league, seat_id),
+                )
+            await db.commit()
+
+        builders, spec = await drivers_spec()
+        rows = range(1, spec.row_count + 1)
+        points = {n: int(spec.text[f"row_{n}_points"]) for n in rows}
+        unseated = [n for n in rows if spec.text[f"row_{n}_team_name"] == "Unseated"]
+        leader = max(points.values())
+        alone = [
+            n for n in rows
+            if 0 < points[n] < leader and list(points.values()).count(points[n]) == 1
+        ]
+
+        assert alone, "the preview draws no driver it could draw as holding no seat"
+        assert unseated == [min(alone, key=lambda n: points[n])]
+        row = unseated[0]
+        assert spec.image_data[f"row_{row}_team_image"] == ("team", "")
+        assert f"row_{row}_team_image" not in spec.empty
+        assert spec.catalogue.draws_fallback_when_absent(f"row_{row}_team_image")
+        for n in rows:
+            if n != row:
+                assert spec.image_data[f"row_{n}_team_image"] == (
+                    "team", spec.text[f"row_{n}_team_name"]
+                )
+
+        constructors = builders["standings_constructors_template"](
+            load_svg(_TEMPLATES / "standings_constructors_template.svg")
+        )
+        assert sorted(
+            constructors.text[f"row_{n}_team_name"]
+            for n in range(1, constructors.row_count + 1)
+        ) == ["Bluewave", "Greenfield", "Redline"]
+
     async def test_the_three_movement_markers_are_drawn_on_the_drivers_preview(
         self, bot, league
     ):
@@ -903,12 +993,44 @@ class TestAttendancePreview:
         marked = [n for n in spec.image_data if n.endswith("_points_background")]
         assert len(marked) < len(context.drivers)
 
+    async def test_the_sacked_driver_is_drawn_unseated(self, bot, league):
+        """`/images test attendance` after round 2 of the Premier division, whose two teams seat
+        two drivers each: the one row marked Sacked reads "Unseated", and its badge is asked for
+        with no datum, which the catalogue answers with the team folder's fallback and no notice.
+        Every other row reads its driver's team, beside that team's badge."""
+        from leaguebot.image.utils.svg_document import load_svg
+
+        context = await _context(bot, round_number=2, require_teams=True)
+        requests = await build_attendance_preview(bot, context)
+        spec = requests[0][2](load_svg(_TEMPLATES / "attendance_template.svg"))
+
+        rows = range(1, len(context.drivers) + 1)
+        sacked = [n for n in rows if spec.text.get(f"row_{n}_sanction") == "Sacked"]
+        unseated = [n for n in rows if spec.text[f"row_{n}_team_name"] == "Unseated"]
+
+        assert len(sacked) == 1
+        assert unseated == sacked
+        row = sacked[0]
+        assert spec.image_data[f"row_{row}_team_image"] == ("team", "")
+        assert f"row_{row}_team_image" not in spec.empty
+        assert spec.catalogue.draws_fallback_when_absent(f"row_{row}_team_image")
+        for n in rows:
+            if n != row:
+                assert spec.text[f"row_{n}_team_name"] in {"Redline", "Bluewave"}
+                assert spec.image_data[f"row_{n}_team_image"] == (
+                    "team", spec.text[f"row_{n}_team_name"]
+                )
+
     @pytest.mark.parametrize(
         "case",
         [
             pytest.param("names-follow-teams", id="names-follow-teams"),
             pytest.param("names-against-teams", id="names-against-teams"),
-            pytest.param("reserve-against-name", id="reserve-against-name"),
+            pytest.param("named-teams-against-names", id="named-teams-against-names"),
+            pytest.param(
+                "reserve-against-name",
+                id="reserve-against-name",
+            ),
         ],
     )
     async def test_the_preview_draws_its_rows_in_the_sheet_s_order(
@@ -919,17 +1041,63 @@ class TestAttendancePreview:
         the standings' final tiebreak, by team and then by name, as the textual sheet after a
         round orders them (image spec, Attendance, Test data). Once as the division stands, each
         driver named after their team, where the two drivers level on points share Bluewave.
-        Once with Bluewave's first driver moved to a third seat in Redline and renamed Abe, and
-        Bluewave's second renamed Zed: the two level on points are then in different teams, and
-        ordered one way by team (Zed, Bluewave, first) and the other way by name (Abe first).
-        Once with Bluewave's first driver moved to the reserve team and renamed Abe, Bluewave
-        renamed Williams and its second driver Zed: the reserve team ranks after every named
-        team, so Zed of Williams is drawn first, though both 'Reserve' and Abe sort before them."""
+        The driver marked Sacked is drawn holding no seat, which ranks after the reserve team.
+        Once with Bluewave's first driver moved to a third seat in Redline and renamed Zed, and
+        Bluewave's second, the one marked Sacked, renamed Abe: the two level on points are then
+        Zed of Redline and Abe holding no seat, ordered one way by seat (Zed first) and the other
+        way by name (Abe first). Once with Bluewave given three more seated drivers, its first
+        renamed Zed and Redline's second renamed Abe: those two are level on 1 point, neither of
+        them the driver marked Sacked, and are ordered one way by team (Zed, Bluewave, first) and
+        the other way by name (Abe first). Once with Bluewave's first driver moved to the reserve
+        team and renamed Abe, Bluewave renamed Williams and its second driver Zed: the preview
+        marks Sacked a driver of a named team, so Zed is drawn holding no seat and Abe keeps the
+        reserve row, and holding no seat ranks after the reserve team, so Abe is drawn first."""
         from pathlib import Path
 
         from leaguebot.image.utils.svg_document import load_svg
 
-        if case != "names-follow-teams":
+        if case == "named-teams-against-names":
+            async with get_connection(db_path) as db:
+                cursor = await db.execute(
+                    "SELECT season_id FROM divisions WHERE id = ?", (league,)
+                )
+                season_id = (await cursor.fetchone())[0]
+                await db.execute(
+                    "UPDATE team_instances SET max_seats = 5 WHERE name = 'Bluewave'"
+                )
+                for seat_number in (3, 4, 5):
+                    user_id = 9_200_000 + seat_number
+                    cursor = await db.execute(
+                        "INSERT INTO team_seats (team_instance_id, seat_number) "
+                        "SELECT id, ? FROM team_instances WHERE name = 'Bluewave'",
+                        (seat_number,),
+                    )
+                    seat_id = cursor.lastrowid
+                    cursor = await db.execute(
+                        "INSERT INTO driver_profiles (discord_user_id, current_state) "
+                        "VALUES (?, 'ACTIVE')",
+                        (user_id,),
+                    )
+                    profile_id = cursor.lastrowid
+                    await db.execute(
+                        "INSERT INTO signup_records (created_at, discord_user_id, "
+                        "server_display_name, discord_username, nationality) "
+                        "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'd', 'British')",
+                        (str(user_id), f"Bluewave {seat_number}"),
+                    )
+                    await db.execute(
+                        "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                        "division_id, team_seat_id) VALUES (?, ?, ?, ?)",
+                        (profile_id, season_id, league, seat_id),
+                    )
+                for old_name, new_name in (("Bluewave 1", "Zed"), ("Redline 2", "Abe")):
+                    await db.execute(
+                        "UPDATE signup_records SET server_display_name = ? "
+                        "WHERE server_display_name = ?",
+                        (new_name, old_name),
+                    )
+                await db.commit()
+        elif case != "names-follow-teams":
             async with get_connection(db_path) as db:
                 if case == "names-against-teams":
                     await db.execute(
@@ -960,7 +1128,12 @@ class TestAttendancePreview:
                     "WHERE s.server_display_name = 'Bluewave 1')",
                     (cursor.lastrowid,),
                 )
-                for old_name, new_name in (("Bluewave 1", "Abe"), ("Bluewave 2", "Zed")):
+                renames = (
+                    (("Bluewave 1", "Zed"), ("Bluewave 2", "Abe"))
+                    if case == "names-against-teams"
+                    else (("Bluewave 1", "Abe"), ("Bluewave 2", "Zed"))
+                )
+                for old_name, new_name in renames:
                     await db.execute(
                         "UPDATE signup_records SET server_display_name = ? "
                         "WHERE server_display_name = ?",
@@ -979,8 +1152,9 @@ class TestAttendancePreview:
             team = spec.text[f"row_{n}_team_name"].casefold()
             rows.append((
                 int(spec.text[f"row_{n}_points"]),
-                # The reserve team ranks after every named team, whatever its name.
-                team == "reserve",
+                # The reserve team ranks after every named team, whatever its name, and a driver
+                # holding no seat after the reserve team.
+                {"reserve": 1, "unseated": 2}.get(team, 0),
                 team,
                 spec.text[f"row_{n}_driver_name"].casefold(),
             ))
@@ -990,9 +1164,13 @@ class TestAttendancePreview:
         assert level, "the preview draws no two drivers level on points"
         if case == "names-against-teams":
             assert any(a[2] != b[2] for a, b in level), "no two drivers level across teams"
+        if case == "named-teams-against-names":
+            assert (("bluewave", "zed"), ("redline", "abe")) in [
+                (a[2:], b[2:]) for a, b in level
+            ]
         if case == "reserve-against-name":
             assert [(a[2:], b[2:]) for a, b in level] == [
-                (("williams", "zed"), ("reserve", "abe"))
+                (("reserve", "abe"), ("unseated", "zed"))
             ]
         assert all(a[1:] <= b[1:] for a, b in level)
 

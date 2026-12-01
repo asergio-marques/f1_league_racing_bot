@@ -449,6 +449,31 @@ def test_the_team_of_a_row_is_the_seat_held_at_generation():
     assert spec.image_data["row_1_team_image"] == ("team", "Reserve")
 
 
+def test_a_driver_holding_no_seat_reads_unseated_beside_the_team_fallback():
+    """The division's seats were read, and A holds one in Apex Racing while B holds none: B's
+    row reads "Unseated" and is marked unseated, and its badge is asked for with no datum, which
+    the catalogue answers with the team folder's fallback and no notice."""
+    drawing = resolve_drawing(
+        division_name="D",
+        round_number=3,
+        records=_records((1, 4, {}, False), (2, 9, {}, False)),
+        display_names={1: "A", 2: "B"},
+        team_names={1: "Apex Racing"},
+        team_keys={1: "APX"},
+    )
+    spec = build_fill_spec(drawing, _sheet_svg(rows=2))
+
+    assert [(e.team_name, e.seated) for e in drawing.entries] == [
+        ("Apex Racing", True),
+        ("Unseated", False),
+    ]
+    assert spec.text["row_2_team_name"] == "Unseated"
+    assert spec.image_data["row_1_team_image"] == ("team", "APX")
+    assert spec.image_data["row_2_team_image"] == ("team", "")
+    assert "row_2_team_image" not in spec.empty
+    assert spec.catalogue.draws_fallback_when_absent("row_2_team_image")
+
+
 def test_a_recorded_nationality_resolves_a_flag():
     drawing = resolve_drawing(
         division_name="D",

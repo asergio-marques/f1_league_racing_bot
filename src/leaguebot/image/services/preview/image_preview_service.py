@@ -944,12 +944,17 @@ async def build_standings_preview(
     likewise once emptied that column on every row of both championships — both readings
     left a manager judging their template's ``PTS · GAP`` column, and the three movement
     markers, seeing less than a posting would ever show them.
+
+    **One racing driver is drawn holding no seat** (#713), as the qualifying preview deals a row
+    with no tyre: a posting draws "Unseated" beside the team folder's fallback badge for a driver
+    with points and no seat, and a template judged without one would never show it.
     """
     sources = services.preview_sources
     from leaguebot.image.services.preview.image_preview_data import (
         fabricate_standings_previous_positions,
         fabricate_standings_round_results,
         fabricate_standings_totals,
+        fabricate_unseated_driver,
     )
     from leaguebot.image.services.aspects.image_standings_service import (
         CONSTRUCTORS_TEMPLATE_KEY,
@@ -1014,6 +1019,11 @@ async def build_standings_preview(
             fabricate_standings_totals(len(racing_teams_with_keys), leader=200),
         )
     )
+    # One racing driver is drawn holding no seat, as a posting draws a driver who has points and no
+    # seat in the division (`fabricate_unseated_driver`); the reserve driver is never the one.
+    unseated = fabricate_unseated_driver(
+        {d.key: driver_points[d.key] for d in drivers if d is not reserve_driver}
+    )
     # A preview stands against no real reference round, so a fabricated one stands in — no
     # different from the current round it already invents. See `fabricate_standings_previous_
     # positions`.
@@ -1027,6 +1037,7 @@ async def build_standings_preview(
         flags=flags,
         team_key_of=team_key_of,
         reserve_driver=reserve_driver,
+        unseated=unseated,
         driver_points=driver_points,
         team_points=team_points,
         round_session_results=round_session_results,
@@ -1066,6 +1077,10 @@ async def build_attendance_preview(services: PreviewServices, context: PreviewCo
     The grid holds every round of the division's calendar; records are fabricated up to and
     including the named one, and for none after it, so the emptying of a round yet to be run
     can be judged beside those already finalised.
+
+    **The driver marked Sacked is drawn holding no seat** (#713), as a posting draws one: a sacked
+    driver holds none, and the preview deals that row as the qualifying preview deals a row with
+    no tyre, so a template is judged beside "Unseated" and the team folder's fallback badge.
     """
     from leaguebot.image.services.aspects.image_attendance_service import (
         ATTENDANCE_TEMPLATE_KEY,
@@ -1108,21 +1123,32 @@ async def build_attendance_preview(services: PreviewServices, context: PreviewCo
     # past the limit, one on it, one inside the near band and several clear of it however
     # many rounds of the calendar have been run.
     limit = fabricate_attendance_limit(run_ordinals)
-    records = fabricate_attendance_records(context.drivers, run_ordinals, limit)
-    # The drawing keeps the order it is handed, so the fabricated rows are put in the order
-    # attendance gives its sheet: most points first, drivers level on points by team, then name.
-    # A seat is ranked as the sheet ranks it: 1 for a driver of the reserve team, 0 for a named team.
     reserve_teams = {
         team.name for team in context.teams if getattr(team, "is_reserve", False)
     }
+    # The driver sanctioned is the last the records are fabricated for, and is drawn holding no
+    # seat: so the last is a driver of a named team where the division has one, and the reserve
+    # team's row, the one a sheet marks by its team, is kept.
+    named = [d for d in context.drivers if (d.team_key or d.team_name) not in reserve_teams]
+    fielded = (
+        [d for d in context.drivers if d is not named[-1]] + [named[-1]]
+        if named
+        else list(context.drivers)
+    )
+    records = fabricate_attendance_records(fielded, run_ordinals, limit)
+    # The drawing keeps the order it is handed, so the fabricated rows are put in the order
+    # attendance gives its sheet: most points first, drivers level on points by team, then name.
+    # A seat is ranked as the sheet ranks it: 1 for a driver of the reserve team, 0 for a named team.
     row_of = {record.key: record for record in records}
+    sacked = {record.key for record in records if record.sanction == "AUTOSACK"}
+    seated = [d for d in context.drivers if d.key not in sacked]
     records = [
         row_of[key]
         for key in services.preview_sources.attendance_sheet_order(
             {record.key: record.total for record in records},
             {
                 d.key: (1 if (d.team_key or d.team_name) in reserve_teams else 0, d.team_name)
-                for d in context.drivers
+                for d in seated
             },
             {record.key: names[record.key] for record in records},
         )
@@ -1133,8 +1159,8 @@ async def build_attendance_preview(services: PreviewServices, context: PreviewCo
         round_number=round_obj.round_number,
         records=records,
         display_names=names,
-        team_names={d.key: d.team_name for d in context.drivers},
-        team_keys={d.key: (d.team_key or d.team_name) for d in context.drivers},
+        team_names={d.key: d.team_name for d in seated},
+        team_keys={d.key: (d.team_key or d.team_name) for d in seated},
         nationalities=flags,
         rounds=headings,
         # One threshold, because a league can only have one: the two config commands refuse

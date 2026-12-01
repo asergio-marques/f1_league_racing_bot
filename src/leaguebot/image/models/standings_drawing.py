@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from leaguebot.core.models.team import UNSEATED_TEAM_NAME
 from leaguebot.image.models.image_constants import MYSTERY_DATUM
 from leaguebot.image.models.image_module import DrawingRefused
 
@@ -183,6 +184,16 @@ class StandingsEntry:
     cells: dict[int, RoundCells] = field(default_factory=dict)
     #: What the team's artwork is found by: its shorthand (#381). The drawn name where None.
     team_key: str | None = None
+    #: False on a drivers row whose driver holds no seat in the division, which the composer
+    #: says and never spells: the row reads ``UNSEATED_TEAM_NAME`` in place of a team, and its
+    #: badge draws the team folder's fallback with no notice (XIV.13). Always True on the
+    #: constructors graphic, whose every row is a team.
+    seated: bool = True
+
+    def __post_init__(self) -> None:
+        if not self.seated:
+            object.__setattr__(self, "team_name", UNSEATED_TEAM_NAME)
+            object.__setattr__(self, "team_key", None)
 
 
 @dataclass(frozen=True)
