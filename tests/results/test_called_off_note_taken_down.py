@@ -45,6 +45,10 @@ from tests.support.season_league import (
     round_id,
 )
 
+NOT_YET = (
+    "#750: the results disable's confirmation is not yet a one-shot panel, handed the member, "
+    "the queue and the router, that closes in place"
+)
 PRO_RESULTS = DIVISIONS[PRO][3].results
 ROUND_3 = round_id(PRO, 3)
 
@@ -102,16 +106,21 @@ async def _switch_results_off(league: SeasonLeague) -> Any:
 
     cog = ModuleCog.__new__(ModuleCog)
     cog.bot = league.bot
-    view = _ConfirmDisableResultsView(cog, ADMIN_ID, cascade_attendance=False)
-    interaction = member_interaction(
-        league.bot, user=tier_member("admin", member_id=ADMIN_ID, display_name="Admin"),
+    admin = tier_member("admin", member_id=ADMIN_ID, display_name="Admin")
+    view = _ConfirmDisableResultsView(
+        member=admin,
+        change_queue=league.bot.change_queue,
+        output_router=league.bot.output_router,
+        cascade_attendance=False,
     )
+    interaction = member_interaction(league.bot, user=admin)
     interaction.guild = league.guild
     await type(view).confirm(view, interaction, view.confirm)
     await run_queue(league.bot)
     return interaction
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize(
     "call_off",
     [
@@ -135,6 +144,7 @@ async def test_turning_results_off_takes_down_the_called_off_note(tmp_path, call
     assert note not in league.channel(PRO_RESULTS).messages
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_called_off_note_discord_refuses_to_delete_stops_the_switch_off_and_is_linked(
     tmp_path,
 ):

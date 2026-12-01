@@ -55,6 +55,7 @@ from tests.support.change_queue import (
     acknowledgement,
     change_rows,
     discard_job,
+    followup_edits,
     league_bot,
     league_queue,
     member,
@@ -68,6 +69,10 @@ from tests.support.teams import seed_team_instances
 from tests.support.switches import answer_switch
 
 SERVER_ID = 12408
+NOT_YET = (
+    "#750: the results disable's confirmation is not yet a one-shot panel, handed the member, "
+    "the queue and the router, that closes in place"
+)
 ACTOR_ID = 77
 OTHER_ADMIN = 88
 BOT_USER_ID = 7
@@ -387,9 +392,29 @@ async def _queued_cog(db_path: str) -> ModuleCog:
     return cog
 
 
+def _view(cog: ModuleCog, *, cascade: bool = False) -> _ConfirmDisableResultsView:
+    """The confirmation `/module disable results` shows the admin who ran it, handed the member,
+    the change queue and the router as the command hands them."""
+    return _ConfirmDisableResultsView(
+        member=member(ACTOR_ID),
+        change_queue=cog.bot.change_queue,
+        output_router=cog.bot.output_router,
+        cascade_attendance=cascade,
+    )
+
+
+def _changes_asked(cog: ModuleCog) -> list[str]:
+    """The kinds of change asked of the queue double, leaving out the confirmation noting itself
+    open, which is the bot's bookkeeping and changes nothing of the league's (#750)."""
+    return [
+        call.args[0] for call in cog.bot.change_queue.ask.await_args_list
+        if call.args[0] != "confirmation.open"
+    ]
+
+
 async def _turn_off(cog: ModuleCog, *, cascade: bool = False):
     """Press the confirmation, as the admin who asked, and run the queue to the end."""
-    view = _ConfirmDisableResultsView(cog, ACTOR_ID, cascade_attendance=cascade)
+    view = _view(cog, cascade=cascade)
     interaction = member_interaction(cog.bot, user=member(ACTOR_ID))
     await type(view).confirm(view, interaction, view.confirm)
     await run_queue(cog.bot)
@@ -512,18 +537,19 @@ async def test_a_running_season_is_warned_even_with_attendance_already_off(tmp_p
 
     assert _view_of(interaction) is not None
     assert await _flag(db_path) == 1  # nothing written yet
-    cog.bot.change_queue.ask.assert_not_awaited()
+    assert _changes_asked(cog) == []
 
 
 async def test_nothing_is_written_until_the_league_confirms(tmp_path):
     """The warning is shown *before* anything irreversible, so a manager who closes the
-    message loses nothing: no change is even asked for."""
+    message loses nothing: no change is even asked for, but the confirmation noting itself open
+    as the bot's bookkeeping (#750)."""
     db_path = await _make_db(tmp_path, attendance=True)
     cog = _make_cog(db_path, season=SimpleNamespace(id=3), attendance_enabled=True)
 
     await cog._disable_results(_interaction())
 
-    cog.bot.change_queue.ask.assert_not_awaited()
+    assert _changes_asked(cog) == []
     assert await _audit_types(db_path) == []
 
 
@@ -532,6 +558,7 @@ async def test_nothing_is_written_until_the_league_confirms(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_flag_goes_down_in_the_save_that_erases_the_results(tmp_path):
     """So nothing the erasure disturbs can post again on its way out — the module-output
     rule, applied to the act of switching the module off. By the time the first message is
@@ -560,6 +587,7 @@ async def test_the_flag_goes_down_in_the_save_that_erases_the_results(tmp_path):
     assert seen == [(0, 0, "FINAL")]
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_disable_between_seasons_still_takes_all_three_steps(tmp_path):
     """The erase and the closing of the rounds simply find nothing to do, which is why they
     are unconditional: the switch-off still lands, and the change finishes."""
@@ -576,6 +604,7 @@ async def test_a_disable_between_seasons_still_takes_all_three_steps(tmp_path):
     assert line.removesuffix(divider).endswith("| /module disable results | Success")
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_purged_season_is_audited_separately(tmp_path):
     """The disable and the destruction are two different facts, and a league reading its
     log needs to see what was deleted as well as that the module went."""
@@ -590,6 +619,7 @@ async def test_a_purged_season_is_audited_separately(tmp_path):
     assert "RESULTS_SEASON_PURGED" in types
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_disable_that_destroyed_nothing_writes_no_purge_entry(tmp_path):
     """Nothing was destroyed, so an entry saying so would be a record of an event that did
     not happen."""
@@ -603,6 +633,7 @@ async def test_a_disable_that_destroyed_nothing_writes_no_purge_entry(tmp_path):
     assert "RESULTS_SEASON_PURGED" not in types
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_reply_counts_what_was_destroyed(tmp_path):
     """A manager who has just confirmed needs to see the scale of what happened."""
     db_path = await _make_db(tmp_path)
@@ -616,6 +647,7 @@ async def test_the_reply_counts_what_was_destroyed(tmp_path):
     assert "8 session result(s)" in replied
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_reply_says_what_survived_the_purge(tmp_path):
     """The points configurations are kept, which a manager would otherwise go looking for. The
     verdicts are not: they go with the results (decided 2026-09-21, #189), and a reply still
@@ -631,6 +663,7 @@ async def test_the_reply_says_what_survived_the_purge(tmp_path):
     assert "Points configurations and division channels are kept" in replied
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_reply_counts_the_verdicts_removed(tmp_path):
     """Beside the results and standings messages, so the manager sees the decisions went too;
     and the closing line, written once the removals were tried, counts them as well."""
@@ -646,6 +679,7 @@ async def test_the_reply_counts_the_verdicts_removed(tmp_path):
     assert "verdicts removed: 20" in closing
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_reply_links_every_message_left_standing(tmp_path):
     """**What the bot could not remove is named, with a link** (decided 2026-09-21, #189).
 
@@ -670,6 +704,7 @@ async def test_the_reply_links_every_message_left_standing(tmp_path):
         assert link in closing
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_nothing_left_standing_says_nothing_of_it(tmp_path):
     """A warning over nothing would send a manager looking for messages that are gone."""
     db_path = await _make_db(tmp_path)
@@ -682,11 +717,13 @@ async def test_nothing_left_standing_says_nothing_of_it(tmp_path):
     assert "left standing" not in await _line_with(cog.bot, "| Messages removed")
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_long_list_is_split_across_replies(tmp_path):
     """A season's worth of links outruns Discord's 2,000 characters, and one reply that long
     would be refused outright — the manager would learn nothing at all. The update of the
-    acknowledgement carries the first part, and follow-ups the rest. Every removal is refused,
-    and each stops the queue until a league admin discards it.
+    acknowledgement carries the first part, and follow-ups the rest; the acknowledgement is a
+    follow-up of its own where the press closed its panel in place (#750). Every removal is
+    refused, and each stops the queue until a league admin discards it.
 
     Three rounds, the fewest whose links still outrun one reply: each refused removal is
     discarded in turn, and each discard reads every change before it, so the test's time grows
@@ -707,13 +744,14 @@ async def test_a_long_list_is_split_across_replies(tmp_path):
         str(call.args[0] if call.args else call.kwargs.get("content", ""))
         for call in interaction.edit_original_response.await_args_list
         + interaction.followup.send.await_args_list
-    ]
+    ] + followup_edits(interaction)
     assert len(links) == 45
     assert interaction.followup.send.await_count >= 1
     assert all(len(chunk) <= 2000 for chunk in sent)
     assert all(link in "\n".join(sent) for link in links)
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_disable_between_seasons_reports_no_destruction(tmp_path):
     """There was none, and a count of zeroes would read as something having gone wrong."""
     db_path = await _make_db(tmp_path)
@@ -731,6 +769,7 @@ async def test_a_disable_between_seasons_reports_no_destruction(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_cascade_disables_attendance_and_says_what_it_keeps(tmp_path):
     """Its settings and its channels survive (#449), so a league re-enabling it later does not
     have to configure it again, and the reply says so rather than that anything was cleared."""
@@ -747,6 +786,7 @@ async def test_the_cascade_disables_attendance_and_says_what_it_keeps(tmp_path):
     assert "cleared" not in replied
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_attendance_taken_down_with_results_comes_back_as_it_was(tmp_path):
     """The issue's reproduction (#449), through the cascade: a league whose attendance went off
     with Results & Standings, and which switches both back on, finds its check-in notice and its
@@ -791,6 +831,7 @@ async def test_attendance_taken_down_with_results_comes_back_as_it_was(tmp_path)
     assert (pro.rsvp_channel_id, pro.attendance_channel_id) == ("7101", "7102")
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_no_cascade_where_attendance_is_already_off(tmp_path):
     """Asked for, but there is nothing to cascade to — and claiming otherwise would tell a
     league a module went off that was never on."""
@@ -809,12 +850,13 @@ async def test_no_cascade_where_attendance_is_already_off(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_only_the_admin_who_asked_may_confirm(tmp_path):
     """A second admin pressing another's confirmation would destroy a season's results
     they had not been asked about."""
     db_path = await _make_db(tmp_path)
     cog = _make_cog(db_path)
-    view = _ConfirmDisableResultsView(cog, ACTOR_ID, cascade_attendance=False)
+    view = _view(cog)
     interaction = _interaction(user_id=OTHER_ADMIN)
 
     await type(view).confirm(view, interaction, MagicMock())

@@ -53,6 +53,10 @@ from tests.support.change_queue import (
 )
 
 SERVER_ID = 11408
+NOT_YET = (
+    "#750: the results disable's confirmation is not yet a one-shot panel, handed the member, "
+    "the queue and the router, that closes in place"
+)
 ACTOR_ID = 77
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
@@ -110,7 +114,12 @@ async def _turn_results_off_with_the_cascade(db_path: str):
     league_queue(bot, db_path, now=NOW)
     cog = ModuleCog.__new__(ModuleCog)
     cog.bot = bot
-    view = _ConfirmDisableResultsView(cog, ACTOR_ID, cascade_attendance=True)
+    view = _ConfirmDisableResultsView(
+        member=member(ACTOR_ID),
+        change_queue=bot.change_queue,
+        output_router=bot.output_router,
+        cascade_attendance=True,
+    )
     await type(view).confirm(
         view, member_interaction(bot, user=member(ACTOR_ID)), view.confirm
     )
@@ -374,6 +383,7 @@ async def test_an_attendance_disable_that_cannot_be_written_leaves_the_module_on
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_cascade_is_audited_as_a_cascade(tmp_path):
     """Attendance going off because Results did was nobody's decision, and a league
     reading its log needs to see that rather than a disable they cannot account for."""
@@ -386,6 +396,7 @@ async def test_a_cascade_is_audited_as_a_cascade(tmp_path):
     assert "ATTENDANCE_MODULE_DISABLED" not in types
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_cascade_is_still_logged_to_the_league(tmp_path):
     """The league must be able to see that attendance went off, even though nobody asked
     for it: the cascade's own line, beside the switch-off's."""

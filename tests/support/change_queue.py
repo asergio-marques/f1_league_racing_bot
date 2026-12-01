@@ -268,13 +268,21 @@ def _content(call: Any) -> str:
     return str(call.kwargs.get("content", ""))
 
 
+def _closed_in_place(interaction: Any) -> bool:
+    """Whether *interaction*, a press, was answered by editing the panel it was pressed on, as a
+    one-shot panel closes in place (#750)."""
+    edited = getattr(interaction.response, "edit_message", None)
+    return isinstance(edited, AsyncMock) and bool(edited.await_args_list)
+
+
 def acknowledgement(interaction: Any) -> str:
     """What the member was first answered with: the interaction's response, or, where the
-    response was a deferral, its first follow-up, which takes the deferral's place."""
+    response was a deferral or the press's panel closing in place, its first follow-up, which
+    takes the response's place."""
     calls = interaction.response.send_message.await_args_list
     if calls:
         return _content(calls[0])
-    if interaction.response.defer.await_args_list:
+    if interaction.response.defer.await_args_list or _closed_in_place(interaction):
         followed = interaction.followup.send.await_args_list
         return _content(followed[0]) if followed else ""
     return ""
@@ -293,10 +301,17 @@ def followup_edits(interaction: Any) -> list[str]:
 
 def updated_reply(interaction: Any) -> str:
     """The reply as updated: the edits of the acknowledgement, then the follow-ups, in order, and
-    the edits of a follow-up that acknowledged a deferred press."""
+    the edits of a follow-up that acknowledged a deferred press. Where the press closed its panel
+    in place and its acknowledgement follow-up was then edited, the edits stand in that
+    follow-up's place, as the member sees it, ahead of the follow-ups after it: the reply is then
+    what it was updated to, as for a press whose acknowledgement was its response."""
     parts = [_content(call) for call in interaction.edit_original_response.await_args_list]
-    parts += [_content(call) for call in interaction.followup.send.await_args_list]
-    parts += followup_edits(interaction)
+    followed = [_content(call) for call in interaction.followup.send.await_args_list]
+    edits = followup_edits(interaction)
+    if _closed_in_place(interaction) and followed and edits:
+        parts += edits + followed[1:]
+    else:
+        parts += followed + edits
     return "\n".join(part for part in parts if part)
 
 
