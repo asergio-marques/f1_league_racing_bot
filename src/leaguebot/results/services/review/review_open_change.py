@@ -20,7 +20,10 @@ It is now a list of jobs the queue saves and resumes:
    their jobs was discarded.
 5. For a restart, **`delete_message`** for the old prompt, once the new one stands; for a
    resubmission's return, **`take_down_cancel`** (an `EDIT`) taking the Cancel button off its
-   announcement, and for a cancel, **`post_cancel_line`**, no longer due where the prompt's post
+   announcement, and **`take_down_choice`** (an `EDIT`, `submission_steps`) closing each
+   points-configuration picker the resubmission left standing, as "the resubmission ended" (`open`
+   reads them from `config_choices` and returns them, and the member's return hands them to the
+   round's lane in the payload's ``pickers``); and for a cancel, **`post_cancel_line`**, no longer due where the prompt's post
    was discarded: the cancel's line follows a prompt that stands.
 6. **`close`**, one save, **an opening job** so that it runs last whatever was discarded before
    it, writing the log line: for a paste, that the review is open, `| Incomplete` where a
@@ -144,7 +147,11 @@ from leaguebot.results.services.review.review_posting import (
     posting_steps,
 )
 from leaguebot.results.services.standings.standings_service import compute_and_persist_round_on
-from leaguebot.results.services.submission.submission_steps import post_step
+from leaguebot.results.services.submission.submission_steps import (
+    TAKE_DOWN_CHOICE,
+    post_step,
+    take_down_choice_step,
+)
 
 __all__ = [
     "APPEALS_OPEN_KIND", "CLOSE_STALE_KIND", "KIND", "PROMPT_KIND", "appeals_open_change",
@@ -169,6 +176,9 @@ _ABANDON = "abandon_resubmission"
 _POST_RESTART_NOTICE = "post_restart_notice"
 _POST_CANCEL_LINE = "post_cancel_line"
 _CLOSE = "close"
+
+#: What a resubmission's points-configuration picker is edited to where the resubmission ends.
+RESUBMISSION_ENDED_LINE = "ℹ️ This choice is closed: the resubmission ended."
 
 RESTART_NOTICE = (
     "⚠️ **The bot restarted during a results resubmission**, and the sessions entered so "
@@ -374,7 +384,9 @@ def _tables_discarded(ctx: OutcomeContext) -> bool:
 def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:
     """The jobs that put the review's prompt up, in order: the prompt, the old prompt's deletion
     once the new one stands, the resubmission's Cancel button taken down, and for a cancel its
-    line."""
+    line. Beside the Cancel button come the resubmission's pickers, those the payload names in
+    ``pickers`` (each a ``message_id`` and ``channel_id``, read by the opening where a resubmission
+    ends), each edited to say the resubmission ended."""
     steps = [PlannedStep(_POST_REVIEW_PROMPT)]
     if payload.get("old_prompt_id") is not None:
         steps.append(PlannedStep(DELETE_MESSAGE, {
@@ -384,6 +396,11 @@ def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:
     if payload.get("cancel_message_id") is not None:
         steps.append(PlannedStep(_TAKE_DOWN_CANCEL, {
             "channel_id": channel_id, "message_id": int(payload["cancel_message_id"]),
+        }))
+    for picker in payload.get("pickers") or ():
+        steps.append(PlannedStep(TAKE_DOWN_CHOICE, {
+            "channel_id": int(picker["channel_id"]), "message_id": int(picker["message_id"]),
+            "text": RESUBMISSION_ENDED_LINE,
         }))
     if payload.get("returning") == "restart":
         steps.append(PlannedStep(_POST_RESTART_NOTICE, {"channel_id": channel_id}))
@@ -493,6 +510,11 @@ async def _reopening(
     )
 
 
+def _open_result(ctx: StepContext) -> dict[str, Any] | None:
+    """What the opening's ``open`` job returned, where it has run."""
+    return next((view.result for view in ctx.steps if view.name == _OPEN), None)
+
+
 def _hand_the_prompt_over(ctx: StepContext, channel_id: int) -> StepResult:
     """Ask the round's lane, in the opening's last save, to put the prompt up (C44a).
 
@@ -513,6 +535,7 @@ def _hand_the_prompt_over(ctx: StepContext, channel_id: int) -> StepResult:
         "division_name": payload.get("division_name"),
         "old_prompt_id": payload.get("old_prompt_id"),
         "cancel_message_id": payload.get("cancel_message_id"),
+        "pickers": (_open_result(ctx) or {}).get("pickers", []),
         "returning": payload.get("returning"),
         "tables_discarded": tables_discarded,
         "results_posted": bool(payload.get("publish", True)) and not tables_discarded,
@@ -637,12 +660,25 @@ def review_open_change(
         )
 
         channel_id = int(row["channel_id"])
+        pickers: list[dict[str, int]] = []
+        if returning:
+            # The pickers a resubmission leaves standing, closed once the prompt is back.
+            pickers = [
+                {"message_id": int(found["message_id"]), "channel_id": int(found["channel_id"])}
+                for found in await (
+                    await db.execute(
+                        "SELECT message_id, channel_id FROM config_choices "
+                        "WHERE round_id = ? AND resubmission = 1 ORDER BY message_id",
+                        (round_id,),
+                    )
+                ).fetchall()
+            ]
         then: list[PlannedStep] = []
         if publish:
             then.extend(await plan_posts(db, round_id, label=label))
         if ctx.actor_id is None:
-            then.extend(prompt_steps(payload, channel_id))
-        return StepResult(result={"opened": True}, then=tuple(then))
+            then.extend(prompt_steps({**payload, "pickers": pickers}, channel_id))
+        return StepResult(result={"opened": True, "pickers": pickers}, then=tuple(then))
 
     async def names_not_discarded(ctx: StepContext) -> bool:
         """The save reads the display names only where the results are published, and is due
@@ -785,6 +821,7 @@ def review_open_change(
         _TAKE_DOWN_CANCEL: Step(
             _TAKE_DOWN_CANCEL, StepKind.EDIT, _take_down_cancel_job, describe=_describe_take_down,
         ),
+        TAKE_DOWN_CHOICE: take_down_choice_step(),
         _POST_CANCEL_LINE: Step(
             _POST_CANCEL_LINE, StepKind.ACT, _post_cancel_line_job, still_due=_prompt_not_discarded,
             describe=_describe_cancel_line,
@@ -822,7 +859,8 @@ def review_prompt_change(
 
     The payload is the opening's own (``round_id``, ``label``, ``publish``, ``old_prompt_id``,
     ``cancel_message_id``, ``returning``) with ``channel_id`` (the lane), ``results_posted``,
-    ``tables_discarded`` and the lines ``left`` and ``left_reposted`` the opening worded. The
+    ``tables_discarded``, the lines ``left`` and ``left_reposted`` the opening worded, and
+    ``pickers`` (the resubmission's pickers to close, where it ends). The
     conversation still stands while the round's row names the channel and is not closed.
 
     **The same change puts the appeals stage up** (C44b), where its payload has ``stage`` set to
@@ -971,6 +1009,7 @@ def review_prompt_change(
         _TAKE_DOWN_CANCEL: Step(
             _TAKE_DOWN_CANCEL, StepKind.EDIT, _take_down_cancel_job, describe=_describe_take_down,
         ),
+        TAKE_DOWN_CHOICE: take_down_choice_step(),
         _POST_CANCEL_LINE: Step(
             _POST_CANCEL_LINE, StepKind.ACT, _post_cancel_line_job,
             still_due=_prompt_not_discarded, describe=_describe_cancel_line,
@@ -1012,7 +1051,7 @@ def review_prompt_change(
         outcome=outcome,
         lane=lambda payload: f"channel:{int(payload['channel_id'])}",
         conversation_open=conversation_open,
-        writes=("round_submission_channels",),
+        writes=("round_submission_channels", "config_choices"),
         plan=plan,
         finished_lines=finished_lines,
         tell_origin=tell_origin,

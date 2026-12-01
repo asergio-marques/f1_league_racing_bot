@@ -575,8 +575,6 @@ async def _choose(league: ReviewLeague, picker: Any, button: Any) -> Any:
     return press
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a resubmission's points-configuration picker is "
-                                       "not recorded or taken down when the resubmission ends")
 @pytest.mark.parametrize("end", ["cancel", "restart"])
 async def test_a_resubmission_s_picker_closes_when_the_resubmission_ends(
     tmp_path, monkeypatch, end,
