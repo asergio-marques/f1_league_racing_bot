@@ -50,14 +50,20 @@ log = logging.getLogger(__name__)
 
 #: The `custom_id` of the Cancel Signup button the first question carries.
 WITHDRAW_ID = "withdraw_button"
-#: What the `custom_id` of every other button of a question begins with: the platform's `plat_`,
-#: the driver type's `dtype_`, the teams' `pteam_`, the teammate's `tmmate_` and the notes'
-#: `no_notes_`, each question's Cancel Signup among them. The ids are what a restart re-registers
-#: the views by and are never changed.
-QUESTION_PREFIXES = ("plat_", "dtype_", "pteam_", "tmmate_", "no_notes_")
+#: What the `custom_id` of every other button of a question begins with, one prefix a question:
+#: the platform's, the driver type's, the teams', the teammate's and the notes'. Each question's
+#: buttons, its Cancel Signup among them, build their ids from its prefix, so a button cannot
+#: leave the set a closing takes down. The ids are what a restart re-registers the views by and
+#: are never changed.
+PLATFORM_PREFIX, DRIVER_TYPE_PREFIX, TEAMS_PREFIX = "plat_", "dtype_", "pteam_"
+TEAMMATE_PREFIX, NOTES_PREFIX = "tmmate_", "no_notes_"
+QUESTION_PREFIXES = (
+    PLATFORM_PREFIX, DRIVER_TYPE_PREFIX, TEAMS_PREFIX, TEAMMATE_PREFIX, NOTES_PREFIX,
+)
 #: The `custom_id` of the one answer button each question answered by typing carries, the
 #: teammate's No Preference and the notes' No Notes.
-TEAMMATE_NO_PREFERENCE_ID, NO_NOTES_ID = "tmmate_nopref", "no_notes_button"
+TEAMMATE_NO_PREFERENCE_ID = f"{TEAMMATE_PREFIX}nopref"
+NO_NOTES_ID = f"{NOTES_PREFIX}button"
 #: The `custom_id` of the review panel's three buttons.
 APPROVE_ID, REQUEST_CHANGES_ID, REJECT_ID = "admin_approve", "admin_request_changes", "admin_reject"
 REVIEW_IDS = frozenset({APPROVE_ID, REQUEST_CHANGES_ID, REJECT_ID})
@@ -924,7 +930,7 @@ class NoNotesButtonView(WizardStepView):
     @discord.ui.button(
         label="Cancel Signup",
         style=discord.ButtonStyle.danger,
-        custom_id="no_notes_cancel_button",
+        custom_id=f"{NOTES_PREFIX}cancel_button",
     )
     async def cancel_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
@@ -946,23 +952,43 @@ class PlatformButtonView(WizardStepView):
             return
         await _answer(interaction, self._queue, _user_id, platform, "platform", platform, self._drivers)
 
-    @discord.ui.button(label="Steam", style=discord.ButtonStyle.secondary, custom_id="plat_steam")
+    @discord.ui.button(
+        label="Steam",
+        style=discord.ButtonStyle.secondary,
+        custom_id=f"{PLATFORM_PREFIX}steam",
+    )
     async def steam(self, i: discord.Interaction, b: discord.ui.Button) -> None:
         await self._pick(i, "Steam")
 
-    @discord.ui.button(label="EA", style=discord.ButtonStyle.secondary, custom_id="plat_ea")
+    @discord.ui.button(
+        label="EA",
+        style=discord.ButtonStyle.secondary,
+        custom_id=f"{PLATFORM_PREFIX}ea",
+    )
     async def ea(self, i: discord.Interaction, b: discord.ui.Button) -> None:
         await self._pick(i, "EA")
 
-    @discord.ui.button(label="Xbox", style=discord.ButtonStyle.secondary, custom_id="plat_xbox")
+    @discord.ui.button(
+        label="Xbox",
+        style=discord.ButtonStyle.secondary,
+        custom_id=f"{PLATFORM_PREFIX}xbox",
+    )
     async def xbox(self, i: discord.Interaction, b: discord.ui.Button) -> None:
         await self._pick(i, "Xbox")
 
-    @discord.ui.button(label="PlayStation", style=discord.ButtonStyle.secondary, custom_id="plat_ps")
+    @discord.ui.button(
+        label="PlayStation",
+        style=discord.ButtonStyle.secondary,
+        custom_id=f"{PLATFORM_PREFIX}ps",
+    )
     async def playstation(self, i: discord.Interaction, b: discord.ui.Button) -> None:
         await self._pick(i, "PlayStation")
 
-    @discord.ui.button(label="Cancel Signup", style=discord.ButtonStyle.danger, custom_id="plat_cancel")
+    @discord.ui.button(
+        label="Cancel Signup",
+        style=discord.ButtonStyle.danger,
+        custom_id=f"{PLATFORM_PREFIX}cancel",
+    )
     async def cancel(self, interaction: discord.Interaction, b: discord.ui.Button) -> None:
         _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
         if _user_id is None or not await self._may_answer(interaction, _user_id):
@@ -981,15 +1007,27 @@ class DriverTypeButtonView(WizardStepView):
             return
         await _answer(interaction, self._queue, _user_id, driver_type, "driver_type", driver_type, self._drivers)
 
-    @discord.ui.button(label="Full-Time Driver", style=discord.ButtonStyle.primary, custom_id="dtype_fulltime")
+    @discord.ui.button(
+        label="Full-Time Driver",
+        style=discord.ButtonStyle.primary,
+        custom_id=f"{DRIVER_TYPE_PREFIX}fulltime",
+    )
     async def full_time(self, i: discord.Interaction, b: discord.ui.Button) -> None:
         await self._pick(i, "Full-Time Driver")
 
-    @discord.ui.button(label="Reserve Driver", style=discord.ButtonStyle.secondary, custom_id="dtype_reserve")
+    @discord.ui.button(
+        label="Reserve Driver",
+        style=discord.ButtonStyle.secondary,
+        custom_id=f"{DRIVER_TYPE_PREFIX}reserve",
+    )
     async def reserve(self, i: discord.Interaction, b: discord.ui.Button) -> None:
         await self._pick(i, "Reserve Driver")
 
-    @discord.ui.button(label="Cancel Signup", style=discord.ButtonStyle.danger, custom_id="dtype_cancel")
+    @discord.ui.button(
+        label="Cancel Signup",
+        style=discord.ButtonStyle.danger,
+        custom_id=f"{DRIVER_TYPE_PREFIX}cancel",
+    )
     async def cancel(self, interaction: discord.Interaction, b: discord.ui.Button) -> None:
         _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
         if _user_id is None or not await self._may_answer(interaction, _user_id):
@@ -1020,7 +1058,7 @@ class PreferredTeamsButtonView(WizardStepView):
                 btn = CallbackButton(
                     label=name,
                     style=discord.ButtonStyle.secondary,
-                    custom_id=f"pteam_{i}",
+                    custom_id=f"{TEAMS_PREFIX}{i}",
                     on_press=self._make_team_callback(i),
                 )
                 self.add_item(btn)
@@ -1030,7 +1068,7 @@ class PreferredTeamsButtonView(WizardStepView):
                 btn = CallbackButton(
                     label=str(i + 1),
                     style=discord.ButtonStyle.secondary,
-                    custom_id=f"pteam_{i}",
+                    custom_id=f"{TEAMS_PREFIX}{i}",
                     on_press=self._make_team_callback(i),
                 )
                 self.add_item(btn)
@@ -1038,7 +1076,7 @@ class PreferredTeamsButtonView(WizardStepView):
         no_pref = CallbackButton(
             label="No Preference",
             style=discord.ButtonStyle.secondary,
-            custom_id="pteam_nopref",
+            custom_id=f"{TEAMS_PREFIX}nopref",
             on_press=self._no_preference_callback,
         )
         self.add_item(no_pref)
@@ -1046,7 +1084,7 @@ class PreferredTeamsButtonView(WizardStepView):
         cancel_btn = CallbackButton(
             label="Cancel Signup",
             style=discord.ButtonStyle.danger,
-            custom_id="pteam_cancel",
+            custom_id=f"{TEAMS_PREFIX}cancel",
             on_press=self._cancel_callback,
         )
         self.add_item(cancel_btn)
@@ -1110,7 +1148,11 @@ class NoPreferenceTeammateView(WizardStepView):
             return
         await _answer(interaction, self._queue, _user_id, "No Preference", "teammate", None, self._drivers)
 
-    @discord.ui.button(label="Cancel Signup", style=discord.ButtonStyle.danger, custom_id="tmmate_cancel")
+    @discord.ui.button(
+        label="Cancel Signup",
+        style=discord.ButtonStyle.danger,
+        custom_id=f"{TEAMMATE_PREFIX}cancel",
+    )
     async def cancel(self, interaction: discord.Interaction, b: discord.ui.Button) -> None:
         _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
         if _user_id is None or not await self._may_answer(interaction, _user_id):
