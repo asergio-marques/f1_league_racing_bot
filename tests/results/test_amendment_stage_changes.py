@@ -60,6 +60,7 @@ from tests.support.change_queue import (
     tier_member,
     updated_reply,
 )
+from tests.support.season_league import picker_rows, plant_picker
 from tests.support.review_league import (
     attendance_after_review_of,
     AMEND_CHANNEL,
@@ -583,10 +584,19 @@ async def test_recovery_leaves_alone_an_amendment_whose_stage_is_in_hand(tmp_pat
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#750: a picker's row is not dropped when the "
+                                       "amendment's last stage closes the round's submission")
 async def test_a_stop_after_the_last_stage_is_saved_finishes_the_rebuild_on_restart(tmp_path):
+    """Round 3's amendment is at its appeals stage, a points-configuration picker of the round
+    still recorded in the amendment channel. The stage is approved and the bot stops just after
+    its save: the save has already dropped the picker's row. After the restart the rebuild is
+    finished: the standings and attendance are rebuilt once, the superseded verdict and results
+    come down, the results are posted once, and the amendment channel is deleted."""
     league = await _amend_league(tmp_path, reports_approved=True, attendance=True)
+    await plant_picker(league.db_path, ROUND_ID, AMEND_CHANNEL)
     await _approve_appeals(league)
     await _run_until_done(league, APPEALS, "apply")
+    assert await picker_rows(league.db_path) == []
 
     await restart_queue(league.bot)
     await run_queue(league.bot)

@@ -75,6 +75,7 @@ from tests.support.review_league import (
     stopped_at,
 )
 from tests.support.mentions import NOBODY, USERS_ONLY, notified
+from tests.support.season_league import picker_rows, plant_picker
 from tests.support.teams import seed_team_instances
 
 
@@ -1487,17 +1488,22 @@ async def test_an_appeals_reopening_whose_round_moved_on_is_dropped_on_retry(tmp
     assert change["state"] == "DONE"
 
 
+@pytest.mark.xfail(strict=True, reason="#750: a picker's row is not dropped when a stale "
+                                       "review's submission channel is closed")
 async def test_recovery_closes_a_final_round_left_with_an_open_channel(tmp_path):
     """Only a run from before #439 can leave a final round with its channel open. It is closed,
-    with a line, rather than its dead review posted again at every restart."""
+    with a line, rather than its dead review posted again at every restart, and the row of a
+    points-configuration picker left standing in it goes with it."""
     league = await _league(tmp_path, name="recover_final", in_review=True,
                            results_posted=True, prompt=PROMPT,
                            round_status=RoundStatus.FINAL.value)
+    await plant_picker(league.db_path, ROUND_ID, SUBMISSION_CHANNEL)
 
     await _recover(league)
 
     assert len(await changes_of(league.db_path, "results.review.close_stale")) == 1
     assert ("delete_channel", SUBMISSION_CHANNEL, SUBMISSION_CHANNEL) in league.events
+    assert await picker_rows(league.db_path) == []
     assert (await _channel_row(league.db_path))["closed"] == 1
     assert _prompts(league) == []
     assert _prompts(league, "AppealsReviewView") == []

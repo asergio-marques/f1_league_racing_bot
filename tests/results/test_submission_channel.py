@@ -48,6 +48,8 @@ from tests.support.season_league import (
     SEASON_NUMBER,
     SeasonLeague,
     ongoing_league,
+    picker_rows,
+    plant_picker,
     round_id,
 )
 
@@ -263,11 +265,14 @@ async def test_a_league_with_no_command_channel_configured_still_works(tmp_path)
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#750: a picker's row is not dropped when the round's "
+                                       "submission row gives way to a new one")
 async def test_a_previous_row_is_replaced_rather_than_colliding(tmp_path):
     """A closed submission or a row orphaned by a restart would hit the UNIQUE constraint
     — and the channel would already exist in Discord, leaving one nobody could close. Round 3
-    holds a closed row for channel 999999; its opening leaves one open row, for the channel
-    created."""
+    holds a closed row for channel 999999, with a points-configuration picker of that channel
+    still recorded; its opening leaves one open row, for the channel created, and no picker row
+    of the old channel."""
     league = await _opening_league(tmp_path)
     async with get_connection(league.db_path) as db:
         await db.execute(
@@ -276,11 +281,13 @@ async def test_a_previous_row_is_replaced_rather_than_colliding(tmp_path):
             (PRO_ROUND_3,),
         )
         await db.commit()
+    await plant_picker(league.db_path, PRO_ROUND_3, 999999)
 
     await _open(league)
 
     [made] = league.created
     assert await _pro_rows(league) == [{"channel_id": made, "closed": 0}]
+    assert await picker_rows(league.db_path) == []
 
 
 # ---------------------------------------------------------------------------

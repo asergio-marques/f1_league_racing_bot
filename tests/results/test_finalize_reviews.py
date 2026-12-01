@@ -99,6 +99,7 @@ from tests.support.review_league import (
     stopped_at,
     verdict_headings,
 )
+from tests.support.season_league import picker_rows, plant_picker
 from tests.support.teams import seed_team_instances
 
 SERVER_ID = 13008
@@ -732,12 +733,19 @@ async def test_the_divisions_status_is_reconsidered(tmp_path):
     ) == "FINISHED"
 
 
+@pytest.mark.xfail(strict=True, reason="#750: a picker's row is not dropped when the appeals "
+                                       "approval closes the submission")
 async def test_the_submission_channel_is_closed(tmp_path):
+    """Round 3's appeals are approved with a points-configuration picker still recorded in its
+    submission channel: the submission is closed, its channel deleted, and the picker's row
+    dropped in the same save."""
     league = await _appeals_league(tmp_path)
+    await plant_picker(league.db_path, ROUND_ID, SUBMISSION_CHANNEL)
 
     await _approve_appeals(league)
 
     assert await one(league.db_path, "SELECT closed FROM round_submission_channels") == 1
+    assert await picker_rows(league.db_path) == []
     assert ("delete_channel", SUBMISSION_CHANNEL) in [
         (kind, cid) for kind, cid, _ in league.events
     ]
