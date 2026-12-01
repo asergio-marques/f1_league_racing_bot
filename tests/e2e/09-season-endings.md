@@ -22,8 +22,8 @@ The order keeps something to act on at each step:
   ongoing season has short of completing it: `/season abort` is refused once placements are
   confirmed, which `02-roster-changes.md` step 30 shows, and is not shown again here.
 - **Part C** sets up a season and aborts it, twice: once in configuration, and once in placements
-  with test mode on, after a signup window in which a fake driver signed up. An abort leaves
-  nothing of the season, not even its number.
+  with test mode on, after a signup window in which two fake drivers signed up, one of them kept
+  from Season #1. An abort leaves nothing of the season, not even its number.
 - **Part D** packs the bot, which a current season refuses, and claims the same server again with
   `/bot init`. The same server is allowed: a pack frees the claim, and `/bot init` then claims
   whichever server it is given on (`BotCog.handle_bot_init`, `ConfigService.claim_on`). Nothing need
@@ -384,7 +384,7 @@ one never signed up.
         <you> | /signup close | Success
           drivers_returned_to_not_signed_up: 0
         ```
-    - The season moves from signups to placements. Neither driver is seated: the abort needs none.
+    - The season moves from signups to placements. No driver is seated: the abort needs none.
 
 24. **Do:** `/season abort confirm:Confirm`
 
