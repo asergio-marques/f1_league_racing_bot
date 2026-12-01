@@ -410,10 +410,12 @@ class TestFabricatedUnseatedDriver:
 
     def test_a_driver_level_with_another_is_passed_over(self):
         """Drivers 1 to 5 on 120, 60, 40, 40 and 0 points: drivers 3 and 4, level on 40, are
-        passed over, and driver 2, on 60, is chosen."""
+        passed over, and driver 2, on 60, is chosen. Where two share the lead on 120, they are
+        passed over as level, and driver 3, on 40, is chosen."""
         from leaguebot.image.services.preview.image_preview_data import fabricate_unseated_driver
 
         assert fabricate_unseated_driver({1: 120, 2: 60, 3: 40, 4: 40, 5: 0}) == 2
+        assert fabricate_unseated_driver({1: 120, 2: 120, 3: 40}) == 3
 
     def test_none_is_chosen_where_every_driver_leads_is_level_or_is_pointless(self):
         """Three drivers level on 10 points, three on nought, and four of whom two are level on 30
