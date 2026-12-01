@@ -276,3 +276,40 @@ async def test_a_stopped_start_job_is_named_for_no_command_or_member(env):
     assert "recording the confirmations left open at the last stop" in notice
     assert "'s confirmation" not in notice
     assert "4242" not in notice
+
+
+async def test_a_discarded_start_job_s_confirmations_are_recorded_at_the_next_start(env):
+    """Admin's `/round amend` confirmation was open when the bot stopped. At the start, the job
+    recording it as lapsed cannot save, and a league admin presses Discard. Its row stays, so at
+    the next start, with the fault gone, the job records Admin's confirmation as lapsed, "It lapsed
+    when the bot stopped." beneath, and deletes the row: a Discard puts the record off to the next
+    start and never loses it (the owner's call, "Recorded later", 2026-12-01)."""
+    from leaguebot.framework.services.posting.open_confirmations import (
+        LAPSED_AT_START,
+        ask_lapsed_at_start,
+    )
+    from tests.support.change_queue import discard_job, refuse_the_job, restart_queue
+
+    await _seed_rows(env.db_path, _payload("t-1"))
+    _attach(env)
+    await refuse_the_job(env.db_path, LAPSED_AT_START, "lapse", True)
+
+    await ask_lapsed_at_start(env.bot.change_queue)
+    await run_queue(env.bot)
+    assert await stopped_job(env.db_path) is not None
+    await discard_job(env.bot)
+
+    assert await stopped_job(env.db_path) is None
+    assert LAPSED_AT_STOP not in _log(env)
+    assert [row["token"] for row in await _rows(env.db_path)] == ["t-1"]
+
+    await refuse_the_job(env.db_path, LAPSED_AT_START, "lapse", False)
+    await restart_queue(env.bot)
+    await ask_lapsed_at_start(env.bot.change_queue)
+    await run_queue(env.bot)
+
+    log = _log(env)
+    assert abandoned_line(NAMED_IN_LOG, WHAT, lapsed=True) in log
+    assert log.count(LAPSED_AT_STOP) == 1
+    assert await _rows(env.db_path) == []
+    assert await stopped_job(env.db_path) is None
