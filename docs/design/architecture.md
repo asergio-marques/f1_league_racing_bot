@@ -1250,8 +1250,8 @@ expires or releases a conversation is never so marked, and the module's other st
 
 **A confirmation's lapse that changes nothing but the record of its own abandonment may be held in
 memory, and a restart drops it unrecorded, save for a private confirmation on `OneShotView`.**
-Where a lapse writes nothing a restart would need (signup's `ConfirmCloseView` timeout and signup's
-pending reason awaiting a typed answer), a timer in memory is enough: the lapse is not a change on
+Where a lapse writes nothing a restart would need (signup's pending reason awaiting a typed
+answer), a timer in memory is enough: the lapse is not a change on
 the queue, and what the restart drops is the abandoned request, which the member asks again. A
 `OneShotView` notes itself open on the queue, so that the next start records its lapse
 (`framework.md`, "Posting to Discord"). A lapse that changes a record a league relies on is a

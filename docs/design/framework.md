@@ -268,7 +268,7 @@ Core reads and writes them only through the framework's services (`queue_records
 | `queued_change_steps` | one job: a step of a change | `UNIQUE (change_id, position)` |
 | `audit_entries` | one recorded change | — |
 | `pending_messages` | one log line the log channel has not yet taken | — |
-| `open_confirmations` | one private confirmation open as the bot stopped | — |
+| `open_confirmations` | one private confirmation noted open and not yet ended | — |
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|
@@ -399,29 +399,33 @@ waits in `pending_messages` until the retry loop delivers it (`retry_service`).
 `ChangeQueue._admins_to_notify`.
 
 **A private panel that offers one decision is a `OneShotView`**
-(`framework/services/posting/one_shot_view.py`), the base of every confirmation a manager answers once.
+(`framework/services/posting/one_shot_view.py`), the base of a private panel offering one decision.
 Whatever ends it, a press or its lapse, closes it in place: its text becomes what became of it with
 no buttons, through the press's response where that is unanswered and through the edit it was bound
 to (`bind`) where it is not, since a press the handler has deferred can no longer edit the message
 through its response. A press claims the panel first, so a second arriving before the first has
-closed it is refused, recorded and does nothing, and a lapse after a claim does nothing. The view is
-handed the queue, the router, the member, the command's name and the lapse's detail and looks
-nothing up on the bot. An edit Discord refuses leaves the outcome standing and writes one line to the
-log channel (`buttons_not_removed_line`): a reply is not a job, so the refusal stops no lane.
-*Rejected:* deleting the panel, which loses what became of it; a message beside it, which leaves
-buttons offering a decision already made; each cog closing its own, which makes four copies of the
-claim and the close.
+closed it is refused and does nothing, and a lapse after a claim does nothing (the core specification,
+"The record of what changed"). The view is handed the queue, the router, the member, the command's
+name and the lapse's detail and looks nothing up on the bot. An edit Discord refuses leaves the
+outcome standing and writes one line to the log channel (`buttons_not_removed_line`; "How a change is
+carried out"): a reply is not a job, so the refusal stops no lane. *Rejected:* deleting the panel, and
+a message beside it, for the reasons the constitution's Principle VII, "Buttons", gives.
 
 **A confirmation is noted open on the queue, so that a stop cannot lose its lapse**
 (`open_confirmations.py`). `confirmation.open` is asked as the panel is bound and
 `confirmation.end` as it closes, each one job of the league's lane that writes or deletes a row of
 `open_confirmations`, asked in the background as the bot's own with no interaction, so that no
-acknowledgement lands on the panel. The end is asked once the open's ask has returned and the press
-is answered. At the next start `confirmation.lapsed_at_start`, asked by a core start-up step inside
-the sweep, writes one lapse line for each row in its own save and deletes the rows. Every row it
-finds is an earlier run's, because the queue's hold keeps this run's opens behind the sweep, so no
-run token is kept. All three are discardable, with no `on_fault`: a fault stops the league's lane
-like any job's, and a Discard loses at most one line. A pack clears the table in its one
+acknowledgement lands on the panel (the core specification, "How a change is carried out"). The end
+is asked once the open's ask has returned and the press is answered. At the next start
+`confirmation.lapsed_at_start`, asked by a core start-up step inside the sweep, writes one lapse
+line for each row in its own save and deletes the rows ("When the bot stops"). Every row it finds is
+an earlier run's, because the queue's hold keeps this run's opens behind the sweep, so no run token
+is kept. All three are discardable, with no `on_fault`: a fault stops the league's lane like any
+job's, and what a Discard costs differs by job. A discarded open leaves no row, so that
+confirmation's lapse at a stop goes unrecorded; a discarded end leaves the row, which the next start
+records as lapsed though the confirmation was answered, and its stop notice says so
+(`ChangeType.bookkeeping`, which also keeps these jobs out of the queue's repeat check); a discarded lapse job loses the lines of every confirmation it covered, the core
+specification's "When the bot stops" saying the same. A pack clears the table in its one
 transaction, and a restore in `empty_queue_in`'s one commit. *Rejected:* a write made off the
 queue, which would be a further exception to "every write is a change"; a timer in memory, which a
 restart drops unrecorded.
@@ -432,13 +436,17 @@ view and Discord would say "This interaction failed" with nothing recorded. `Lea
 overrides discord.py's `dispatch_view`, a private seam of the library: it calls the library's own
 dispatch, then repeats its two lookups, by message id and then by none, counting an item whose view
 has stopped as no match, and starts `answer_leftover_press` in the background where nothing
-matched. The answer admits the press as `LeagueView` does, then turns a private panel's text into
-the refusal, or refuses privately where Discord will not edit it and on a public message, whose
-buttons others may hold live. `install_leftover_press` replaces the connection state's store in
-`create_bot`, before any view is added. *Rejected:* an `on_interaction` listener, which hears the
-presses a live view answers too and cannot tell a stopped view from a live one; a stand-in view per
-module, which leaves each module its own gap. `test_leftover_press.py` runs a press through the real
-`parse_interaction_create`, so that a library whose dispatch moved fails a test, not a league.
+matched. The answer admits the press as `LeagueView` does, then answers it as the core
+specification's "The record of what changed" says: a private panel's text becomes the refusal, and
+Discord's refusal of that edit, or a public message, whose buttons others may hold live, is
+answered privately. While the change queue is held the answer waits for the start-up, which
+registers the live views as it goes, and a press still unanswered when the wait ends is left alone.
+The store is handed the queue by the entry point (`hand_the_queue`), as a service is handed what it
+uses. `install_leftover_press` replaces the connection state's store in `create_bot`, before any
+view is added. *Rejected:* an `on_interaction` listener, which hears the presses a live view
+answers too and cannot tell a stopped view from a live one. `test_leftover_press.py` runs a press
+through the real `parse_interaction_create`, so that a library whose dispatch moved fails a test,
+not a league.
 
 **The framework's posts off the queue** are `architecture.md`'s exceptions ("Every post is made in a
 job"), in `OutputRouter`, `ChangeQueue._update_reply` and `typed_turns`. A handler's post made

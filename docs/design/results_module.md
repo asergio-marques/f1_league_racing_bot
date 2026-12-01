@@ -170,8 +170,8 @@ payload, so a stop loses none of it. `clear_held_reviews` empties the store on `
 A prompt standing over a restart has its static buttons answered by views registered at start-up
 (`prompt_views_at_start`) that refuse and record, until the reopened review deletes it. Its Remove
 buttons exist only on a live prompt's own view and match no view after a restart, so the framework's
-shared fallback answers them (`framework.md`, "Posting to Discord"): the press is refused privately
-and recorded, and the public prompt keeps its buttons.
+shared fallback answers them (`framework.md`, "Posting to Discord"; the core specification's "The
+record of what changed").
 `test_every_remove_button_a_prompt_can_carry_is_answered_after_a_restart` pins that none is left
 out.
 

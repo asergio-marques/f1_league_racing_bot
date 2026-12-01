@@ -721,7 +721,7 @@ which each `_sign_up_to_*` docstring states where it matters.
 
 | Hook | Type | Subscribers | Core calls it in |
 |---|---|---|---|
-| `starting` | `StartingHook`, read rather than called | core's two steps, then signup, results, attendance, weather, image | `start_up` |
+| `starting` | `StartingHook`, read rather than called | core's three steps, then signup, results, attendance, weather, image | `start_up` |
 | `round_leads_read` | A | attendance, weather, results | `round_moments.read_round_leads`, called with no arguments: for the season's approval (its date check and its arming), the review and a clean-ups-only re-arm; results answers whatever its switch |
 | `phases_drawn_read` | A | weather | `round_moments.read_phases_drawn`, whose one caller is `/season status` |
 | `amendment_judged` | A | attendance, weather | `round_amend_change`, and `/round amend`'s confirmation (`round_cog`); handed no windows, each module reading and keeping its own |
