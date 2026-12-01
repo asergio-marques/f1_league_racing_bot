@@ -660,10 +660,12 @@ Discord refused to take an earlier panel's buttons down, a press on it must stil
 press on the latest. `post_panel` records the message carrying the fresh panel's buttons in
 `signup_wizard_records.review_panel_message_id`, in the save that marks its job done, and the
 button (`AdminReviewView`) and the check of each of the three changes compare the pressed
-message's id with it (`panel_superseded`). A row with no id, or a press carrying none, is never
-refused on this ground. The id belongs to the channel it was posted in: a signup that takes the
-row over in a new channel (`save_wizard_row_on`) clears it, so a panel left in the old, held
-channel is never taken for the new signup's latest.
+message's id with it (`panel_superseded`). The id belongs to the channel it was posted in: a
+signup that takes the row over in a new channel (`save_wizard_row_on`) clears it, and a press
+from a channel other than the row's `signup_channel_id` is refused on the same ground, so a
+panel left in the old, held channel can approve nothing of the new signup while the new panel
+is not yet recorded. A row with no id or no channel, or a press carrying none, is never refused
+on that ground.
 
 **The information message and the closed notice are the window's two standing posts**, and the
 channel always shows one or the other: an opening takes the notice down only once its message is up
