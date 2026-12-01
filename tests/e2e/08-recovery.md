@@ -694,6 +694,7 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
     **Expect:**
     - **Reply** at the command: the panel of step 37. **Log:**
       `<you> | /results amend review | Review posted`
+    - **Panel** at the press, replaced in place with no buttons: `✅ Approval asked for. The outcome follows.`
     - **Ack** at the press: `Approving season 1's points amendment`
     - **Then:** `✅ Amendment approved. All standings recomputed and reposted.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts**, each new message posted before the one it replaces is deleted, the attendance

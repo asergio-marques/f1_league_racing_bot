@@ -985,7 +985,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
 
     **Expect:**
     - **Reply** at the command: the panel of step 69. **Log:** `<you> | /results amend review | Review posted`
-    - **Reply** at the press: `ℹ️ Amendment rejected. Modification store and amendment mode remain active.`
+    - **Panel** at the press, replaced in place with no buttons: `ℹ️ Amendment rejected. Modification store and amendment mode remain active.`
     - **Log** at the press:
       ```
       ↩️ `/results amend review` cancelled by <you>
@@ -1020,6 +1020,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
 74. **Do:** within five minutes, press **✅ Approve** on the panel.
 
     **Expect:**
+    - **Panel**, replaced in place with no buttons: `✅ Approval asked for. The outcome follows.`
     - **Ack:** `Approving season 1's points amendment`
     - **Then:** `✅ Amendment approved. All standings recomputed and reposted.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts**, each new message posted before the one it replaces is deleted, every division's
