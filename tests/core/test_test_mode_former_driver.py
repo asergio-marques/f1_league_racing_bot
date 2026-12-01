@@ -290,10 +290,16 @@ async def test_the_driver_field_offers_drivers_only_in_test_mode(league, test_mo
     if not test_mode:
         await _test_mode_off(league)
 
+    [group] = [c for c in test_mode_cog.TestModeCog(league.bot).get_app_commands()
+               if c.name == "test-mode"]
+    command = group.get_command("set-former-driver")
+    assert command.get_parameter("user").autocomplete
     for typed in ("", "gH"):
-        offered = await test_mode_cog.TestModeCog._driver_autocomplete(
-            league.cog, _asks(league), typed
-        )
+        asked = _asks(league)
+        asked.response.is_done = MagicMock(return_value=False)
+        asked.response.autocomplete = AsyncMock()
+        await command._invoke_autocomplete(asked, "user", SimpleNamespace(user=typed))
+        [offered] = asked.response.autocomplete.await_args.args
         if not test_mode:
             assert offered == []
             continue
