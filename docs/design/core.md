@@ -454,8 +454,8 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `core.test_mode_toggle` | `/test-mode toggle` | the flag, the modules' part, the audit entries (its own and those the modules' part hands back); turned off, only the flag cleared: every fake driver is kept | the swap of the `/driver` and `/signup` commands, the jobs the modules hand back for what test mode posted, the backup deleted |
 | `core.test_mode_former_driver` | `/test-mode set-former-driver` | the flag and the audit entry | — |
 | `core.test_roster_add` | `/test-mode roster add` | the fake driver at Not Signed Up, with no seat, and the audit entry | — |
-| `core.test_roster_add_bulk` | `/test-mode roster add-bulk` | every driver of the file at Not Signed Up, with no seat, and an audit entry for each | — |
-| `core.test_roster_sign_up_bulk` | `/test-mode roster sign-up-bulk` | every driver of the list created as `add-bulk` creates one, signed up and approved by signup's hook, and left Unassigned with no seat; an audit entry for its addition, and signup's for its start and approval | — |
+| `core.test_roster_add_bulk` | `/test-mode roster add-bulk` | every driver of the file the server does not already hold at Not Signed Up, with no seat, and an audit entry for each created; a held driver is left as it stands | — |
+| `core.test_roster_sign_up_bulk` | `/test-mode roster sign-up-bulk` | every driver of the list created as `add-bulk` creates one, a held driver at Not Signed Up taken as it stands, signed up and approved by signup's hook, and left Unassigned with no seat; an audit entry for each addition made, and signup's for each start and approval | — |
 | `core.test_roster_remove` | `/test-mode roster remove` | the fake driver deleted, their history kept, and the audit entry | — |
 | `core.test_roster_clear` | `/test-mode roster clear` | every fake driver of the division deleted, their history kept, and an audit entry for each | — |
 | `hub.refresh` | the bot, wherever what the panel offers may change | none: the panel's id is its job's `record` | the old panel deleted where the hub moved |
@@ -1043,14 +1043,19 @@ way out of test mode deletes a fake driver. A database the bot did not write und
 may still carry a signup under an id no driver holds, though, and a new fake driver given that id
 would show it. The allocator therefore steps from the highest id held to the next that no signup
 holds, asking `signed_up_read`, and the import refuses a row whose id holds one where no driver
-holds that id (core specification, "Fake drivers and rosters"). The hook is a required parameter of
+holds that id (core specification, "Fake drivers and rosters"). A row whose id a fake driver holds
+is not an id to give out but a driver to find: the judgement takes it as held where the driver is at
+Not Signed Up under the row's name, so that a roster pasted again is not refused and the driver is
+neither created nor changed, and refuses it under another name or past Not Signed Up. Where it is
+past, the signup switch says whether the refusal reads signed up or placed, asked of
+`ModuleService` on the judging connection, never of signup's tables. The hook is a required parameter of
 the writer, the judgement and the import check, not a default, since a caller that left it out would
 hand a used id out without a sound. *Rejected:* deleting the signups with the driver, since the core
 specification keeps a deleted driver's signups with the season.
 
 **`/test-mode roster sign-up-bulk` creates in core and signs up in signup.** The one roster command
 judged on the season's state: it is refused unless signups are open (core specification, "Fake
-drivers and rosters"). Core creates the drivers as `add-bulk` does (`seat_bulk_on`), but what a
+drivers and rosters"). Core creates the drivers as `add-bulk` does (`seat_bulk_on`, which creates only those the server does not hold and signs a held one up where it stands), but what a
 signup is and what moves a driver through it are signup's, so the change reaches signup only through
 two hooks core declares and hands the connection it holds, the check's at the ask and as the change
 starts and the save's in the save: `fake_signups_ready_read`, whose subscriber hands its faults back
