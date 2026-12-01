@@ -1207,8 +1207,6 @@ async def test_entering_a_session_takes_down_its_other_pickers(tmp_path, monkeyp
     assert await _choice_rows(league) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#750: the choice's check does not refuse a session "
-                                       "already entered yet")
 async def test_a_press_on_a_picker_whose_session_is_entered_is_refused(tmp_path, monkeypatch):
     """Two pickers stand for round 3's qualifying; the admin chooses "Heavy" on the second, and
     the qualifying is saved. A second league manager (78) then presses "Standard" on the first.

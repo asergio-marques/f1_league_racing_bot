@@ -614,8 +614,6 @@ async def test_a_resubmission_s_picker_closes_when_the_resubmission_ends(
     assert await _rows(league, "SELECT message_id FROM config_choices") == []
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a resubmission's points-configuration picker is "
-                                       "not taken down once its session is entered")
 async def test_entering_a_resubmitted_session_takes_down_its_other_pickers(tmp_path, monkeypatch):
     """The season has two points configurations attached. Alex resubmits round 3 and pastes its
     Qualifying twice before choosing, so two pickers stand for it, and presses "Heavy" on the

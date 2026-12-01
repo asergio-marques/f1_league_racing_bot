@@ -184,6 +184,37 @@ def entered_line(payload: dict[str, Any]) -> str:
     )
 
 
+def already_entered_line(payload: dict[str, Any]) -> str:
+    """What a press on a picker whose session is entered is told, privately."""
+    return (
+        f"ℹ️ The {payload['label']} of round {payload['round_number']} "
+        f"({payload['division_name']}) has already been entered. Nothing was changed."
+    )
+
+
+async def _session_entered(
+    db: aiosqlite.Connection, payload: dict[str, Any], *, resubmission: bool
+) -> bool:
+    """Whether the session in *payload* is entered on *db*: a first submission's saved session, or
+    a resubmission's draft that holds a configuration or is cancelled (`save_draft`'s own test)."""
+    if resubmission:
+        found = await (
+            await db.execute(
+                "SELECT 1 FROM resubmission_drafts WHERE round_id = ? AND session_type = ? "
+                "AND (config_name IS NOT NULL OR status = 'CANCELLED')",
+                (int(payload["round_id"]), str(payload["session_type"])),
+            )
+        ).fetchone()
+    else:
+        found = await (
+            await db.execute(
+                "SELECT 1 FROM session_results WHERE round_id = ? AND session_type = ?",
+                (int(payload["round_id"]), str(payload["session_type"])),
+            )
+        ).fetchone()
+    return found is not None
+
+
 async def _take_down_other_pickers(
     db: aiosqlite.Connection, payload: dict[str, Any], *, resubmission: bool
 ) -> tuple[PlannedStep, ...]:
@@ -578,7 +609,8 @@ def turn_steps(
         ).fetchone()
         if already is not None:
             # A backstop: two pickers for one session reach the queue, and the first saved
-            # it. A second press of one picker never gets here, the view refusing it.
+            # it. A second press of one picker never gets here, the view refusing it, and a press on
+            # another picker of the session is refused by the change's check.
             return StepResult(result={"saved": False})
         saved_id = await submissions._save_session_result_in_tx(
             db, round_id, int(payload["division_id"]), session, str(payload["status"]),
@@ -664,7 +696,8 @@ def turn_steps(
         ).fetchone()
         if already is not None:
             # A backstop: two pickers for one session reach the queue, and the first held
-            # it. A second press of one picker never gets here, the view refusing it.
+            # it. A second press of one picker never gets here, the view refusing it, and a press on
+            # another picker of the session is refused by the change's check.
             return StepResult(result={"saved": False})
         await db.execute(
             "INSERT OR REPLACE INTO resubmission_drafts "
@@ -829,6 +862,11 @@ def _checking(
     A resubmission's *turn* is due while the submission stands: its judge finds a round no longer
     resubmitting and clears the paste's mark, which a check that dropped the change would leave
     on the message with no one to answer it.
+
+    A configuration's choice is also refused where its session is already entered (a saved session
+    of the round, or a draft that has a configuration or is cancelled): the member is told so, and
+    nothing is asked. A picker for it should have been closed (see `entered_line`); this stands
+    for the press that reached a button before it was.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -839,10 +877,12 @@ def _checking(
                     (int(ctx.payload["channel_id"]),),
                 )
             ).fetchone()
-        if row is None:
-            return Verdict.not_due("the round's submission is gone")
-        if resubmission and not turn and not row["resubmitting"]:
-            return Verdict.not_due("the resubmission has ended")
+            if row is None:
+                return Verdict.not_due("the round's submission is gone")
+            if resubmission and not turn and not row["resubmitting"]:
+                return Verdict.not_due("the resubmission has ended")
+            if not turn and await _session_entered(db, ctx.payload, resubmission=resubmission):
+                return Verdict.refuse(already_entered_line(ctx.payload))
         return Verdict.go()
 
     return check
