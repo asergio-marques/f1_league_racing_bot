@@ -307,3 +307,86 @@ async def test_a_press_a_registered_view_answers_never_reaches_the_fallback(
     await _settle()
 
     fallback.assert_not_awaited()
+
+
+# ── A press made while the bot is starting ────────────────────────────────────
+#
+# The owner's answer of 2026-12-01 ("Try again"): the start-up registers views as it goes, so a
+# press made before it is over may be of a live button whose view is not there yet. The press waits
+# for the start-up; once it ends the press goes to the view that now answers it. One the start-up
+# still leaves unanswered when the wait is over is told privately to try again, and recorded; the
+# message and its buttons are left as they are.
+
+
+STARTING = "⏳ The bot is starting. Try again in a moment. Nothing was changed."
+
+
+def _starting(bot: Any) -> tuple[Any, Any]:
+    """*bot*'s view store, the fallback's, handed a change queue held as the entry point holds it
+    until the start-up sweep is over. Returns the store and the queue."""
+    from leaguebot.framework.services.queue.change_queue import ChangeQueue
+    from leaguebot.framework.utils.leftover_press import LeagueViewStore, hand_the_queue
+
+    store = LeagueViewStore(MagicMock())
+    bot._connection._view_store = store
+    queue = ChangeQueue("not-read.db", bot, bot.output_router, MagicMock(), tiers=MagicMock())
+    queue.hold()
+    hand_the_queue(bot, queue)
+    return store, queue
+
+
+def _private_replies(press: Any) -> list[str]:
+    """What the member alone was told, by the press's response or a follow-up."""
+    return [
+        str(call.args[0] if call.args else call.kwargs.get("content"))
+        for sent in (press.response.send_message, press.followup.send)
+        for call in sent.await_args_list
+        if call.kwargs.get("ephemeral")
+    ]
+
+
+async def test_a_press_made_while_the_bot_starts_goes_to_the_view_the_start_up_registers():
+    """Admin presses Confirm on a live panel while the bot is still starting, before the start-up
+    has registered the panel's view. The start-up then registers it and ends within the wait: the
+    press goes to that view, and Admin is never told the button is no longer in use, nor that the
+    bot is starting, and nothing is recorded as refused."""
+    bot = _bot()
+    store, queue = _starting(bot)
+    press = _leftover(bot)
+
+    store.dispatch_view(2, BUTTON["custom_id"], press)
+    for _ in range(5):
+        await asyncio.sleep(0)
+    view = _Answering(BUTTON["custom_id"])
+    store.add_view(view, message_id=PANEL_ID)
+    queue.release()
+    await asyncio.wait_for(view.pressed.wait(), timeout=5)
+    await _settle()
+
+    press.response.edit_message.assert_not_awaited()
+    assert _private_replies(press) == []
+    bot.output_router.post_log.assert_not_awaited()
+
+
+@pytest.mark.xfail(strict=True, reason="#750: a press still unanswered while the bot is starting "
+                   "is left unanswered, not told to try again and recorded")
+async def test_a_press_the_bot_is_still_starting_for_is_told_to_try_again(monkeypatch):
+    """Admin presses Confirm on their private panel while the bot is starting, and the start-up is
+    still going on when the press's wait is over. They are told privately that the bot is starting
+    and to try again, the log channel records the press, naming them and the button, and the panel
+    is left as it is: its text and buttons stay, since the button may be live once the start-up
+    is over."""
+    from leaguebot.framework.utils import leftover_press
+
+    monkeypatch.setattr(leftover_press, "START_UP_WAIT", 0.05)
+    bot = _bot()
+    store, _queue = _starting(bot)
+    press = _leftover(bot)
+
+    store.dispatch_view(2, BUTTON["custom_id"], press)
+    await _settle()
+
+    assert _private_replies(press) == [STARTING]
+    press.response.edit_message.assert_not_awaited()
+    [line] = _lines(bot)
+    assert NAMED in line and "Confirm" in line
