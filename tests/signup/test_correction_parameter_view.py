@@ -176,11 +176,11 @@ async def test_each_button_sends_back_its_own_parameter(tmp_path, label, key):
     *label* on the correction's choices standing in Kimi's signup channel; once the queue runs,
     Kimi's wizard is at the step that re-collects that answer, and the choices' message has been
     edited once to carry no buttons, notifying no one."""
-    from tests.signup.test_closing_steps import _posted_earlier
+    from tests.support.change_queue import posted_earlier
     from tests.support.season_league import BOT_USER_ID
 
     league = await _awaiting(tmp_path)
-    choices = _posted_earlier(
+    choices = posted_earlier(
         league.channel(KIMI_CHANNEL), CHOICES_MESSAGE, author=BOT_USER_ID,
         content="Which answer should Kimi give again?",
         view=CorrectionParameterView(str(SIGNING_UP), change_queue=league.bot.change_queue,
@@ -215,11 +215,11 @@ async def test_choices_discord_will_not_remove_are_noted_and_the_driver_is_still
     channel are not stopped. Where the edit is refused, the log channel has one ⚠️ line under
     Signup naming his signup channel; where the choices are already gone, one line under Signup
     saying so, and no ⚠️ line."""
-    from tests.signup.test_closing_steps import _posted_earlier
+    from tests.support.change_queue import posted_earlier
     from tests.support.season_league import BOT_USER_ID
 
     league = await _awaiting(tmp_path)
-    choices = _posted_earlier(
+    choices = posted_earlier(
         league.channel(KIMI_CHANNEL), CHOICES_MESSAGE, author=BOT_USER_ID,
         content="Which answer should Kimi give again?",
         view=CorrectionParameterView(str(SIGNING_UP), change_queue=league.bot.change_queue,

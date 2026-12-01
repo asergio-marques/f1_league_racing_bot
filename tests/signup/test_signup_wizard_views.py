@@ -513,7 +513,7 @@ def _question_posted(league: SeasonLeague, view_name: str) -> Any:
     """The question *view_name*'s buttons sit on, standing in Kimi's signup channel as the bot
     posted it, built for him as `build_step_view` builds it."""
     from leaguebot.signup.services import signup_views
-    from tests.signup.test_closing_steps import _posted_earlier
+    from tests.support.change_queue import posted_earlier
     from tests.signup.test_preferred_teams_view import KIMI_CHANNEL, TEAMS
     from tests.support.season_league import BOT_USER_ID
 
@@ -521,7 +521,7 @@ def _question_posted(league: SeasonLeague, view_name: str) -> Any:
     view = (signup_views.PreferredTeamsButtonView(str(SIGNING_UP), queue, list(TEAMS))
             if view_name == "PreferredTeamsButtonView"
             else getattr(signup_views, view_name)(str(SIGNING_UP), queue))
-    return _posted_earlier(league.channel(KIMI_CHANNEL), ANSWERED_QUESTION, author=BOT_USER_ID,
+    return posted_earlier(league.channel(KIMI_CHANNEL), ANSWERED_QUESTION, author=BOT_USER_ID,
                            content="the question", view=view)
 
 

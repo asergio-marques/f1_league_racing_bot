@@ -126,11 +126,11 @@ def _standing_earlier(league: SeasonLeague) -> dict[int, Any]:
         CorrectionParameterView,
         WithdrawButtonView,
     )
-    from tests.signup.test_closing_steps import _posted_earlier, _read_back
+    from tests.support.change_queue import posted_earlier, read_back
     from tests.support.season_league import BOT_USER_ID
 
     chan = league.channel(KIMI_CHANNEL)
-    _read_back(chan)
+    read_back(chan)
     driver = str(SIGNING_UP)
     services = {"signup": MagicMock(), "drivers": MagicMock(), "config": MagicMock()}
     views = {
@@ -139,7 +139,7 @@ def _standing_earlier(league: SeasonLeague) -> dict[int, Any]:
                                                  config=services["config"]),
         CANCEL_ONLY_QUESTION: WithdrawButtonView(driver, league.bot.change_queue),
     }
-    return {message_id: _posted_earlier(chan, message_id, author=BOT_USER_ID,
+    return {message_id: posted_earlier(chan, message_id, author=BOT_USER_ID,
                                         content=f"posting {message_id}", view=view)
             for message_id, view in views.items()}
 

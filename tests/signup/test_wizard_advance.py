@@ -427,13 +427,13 @@ async def test_the_final_answers_are_saved_before_the_commit_reads_them(tmp_path
     "See you there" as his notes; once the queue runs his saved signup holds them, and the notes
     question is left carrying one button, Cancel Signup, its No Notes gone."""
     from leaguebot.signup.services.signup_views import NoNotesButtonView
-    from tests.signup.test_closing_steps import _posted_earlier, _read_back
+    from tests.support.change_queue import posted_earlier, read_back
     from tests.support.season_league import BOT_USER_ID
 
     league = await _league(tmp_path, "COLLECTING_NOTES", draft=ANSWERED_TO_NOTES)
     chan = league.channel(KIMI_CHANNEL)
-    _read_back(chan)
-    question = _posted_earlier(
+    read_back(chan)
+    question = posted_earlier(
         chan, NOTES_QUESTION, author=BOT_USER_ID, content="Step 9 — Additional Notes",
         view=NoNotesButtonView(str(SIGNING_UP), league.bot.change_queue),
     )
@@ -458,21 +458,21 @@ def _posting_as_the_bot(chan: Any) -> None:
     """Make each message posted in *chan* from now on stand there as the bot's own, carrying the
     buttons of the view it was posted with, as Discord gives a message back; an edit of it gives
     it the buttons of the view it is handed."""
-    from tests.signup.test_closing_steps import _Account, _rows
+    from tests.support.change_queue import Account, button_rows
     from tests.support.season_league import BOT_USER_ID
 
     sending = chan.send.side_effect
 
     async def _send(content: str = "", **kwargs: Any) -> Any:
         message = await sending(content, **kwargs)
-        message.author = _Account(BOT_USER_ID)
-        message.components = _rows(kwargs.get("view"))
+        message.author = Account(BOT_USER_ID)
+        message.components = button_rows(kwargs.get("view"))
         editing = message.edit.side_effect
 
         async def _edit(**changes: Any) -> Any:
             edited = await editing(**changes)
             if "view" in changes:
-                message.components = _rows(changes["view"])
+                message.components = button_rows(changes["view"])
             return edited
 
         message.edit = AsyncMock(side_effect=_edit)
@@ -508,15 +508,15 @@ async def test_a_typed_teammate_leaves_its_question_only_cancel_signup_and_the_n
     import discord
 
     from leaguebot.signup.services.signup_views import NoNotesButtonView, NoPreferenceTeammateView
-    from tests.signup.test_closing_steps import _posted_earlier, _read_back
+    from tests.support.change_queue import posted_earlier, read_back
     from tests.support.change_queue import http_error
     from tests.support.season_league import BOT_USER_ID
 
     league = await _league(tmp_path, "COLLECTING_PREFERRED_TEAMMATE", tracks=())
     chan = league.channel(KIMI_CHANNEL)
-    _read_back(chan, fails=http_error(discord.Forbidden, status=403, text="Missing Access")
+    read_back(chan, fails=http_error(discord.Forbidden, status=403, text="Missing Access")
                if read_refused else None)
-    question = _posted_earlier(
+    question = posted_earlier(
         chan, TEAMMATE_QUESTION, author=BOT_USER_ID, content="Step 8 — Preferred Teammate",
         view=NoPreferenceTeammateView(str(SIGNING_UP), league.bot.change_queue),
     )

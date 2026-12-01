@@ -498,12 +498,12 @@ async def test_an_answered_question_discord_will_not_edit_is_noted_and_the_answe
     in his channel) and the turns in his channel are not stopped. Where the edit is refused, the
     log channel has one ⚠️ line under Signup naming his signup channel; where the question is
     already gone, one line under Signup saying so, and no ⚠️ line."""
-    from tests.signup.test_closing_steps import _posted_earlier
+    from tests.support.change_queue import posted_earlier
     from tests.support.season_league import BOT_USER_ID
     from leaguebot.signup.services.signup_views import PlatformButtonView
 
     league = await _league(tmp_path, state="COLLECTING_PLATFORM", draft={"nationality": "British"})
-    question = _posted_earlier(
+    question = posted_earlier(
         league.channel(KIMI_CHANNEL), PLATFORM_QUESTION, author=BOT_USER_ID,
         content="Step 2 — Platform",
         view=PlatformButtonView(str(SIGNING_UP), league.bot.change_queue), edit_fails=refusal,
@@ -539,14 +539,14 @@ async def test_the_last_answer_commits_the_record_and_posts_the_review_panel_as_
     back as it stands, holds a review panel with its three buttons, which a first submission never
     has: it is there to show whether one is looked for. It is left as it was, and the log channel
     has no ⚠️ line and no "already gone" line about his channel."""
-    from tests.signup.test_closing_steps import _posted_earlier, _read_back
+    from tests.support.change_queue import posted_earlier, read_back
     from tests.support.season_league import BOT_USER_ID
     from leaguebot.signup.services.signup_views import AdminReviewView
 
     league = await _league(tmp_path, state="COLLECTING_NOTES", draft=ANSWERED_TO_NOTES)
     chan = league.channel(KIMI_CHANNEL)
-    _read_back(chan)
-    probe = _posted_earlier(
+    read_back(chan)
+    probe = posted_earlier(
         chan, EARLIER_PANEL, author=BOT_USER_ID, content="**📋 Signup Review**",
         view=AdminReviewView(str(SIGNING_UP), router=MagicMock(), signup=MagicMock(),
                              drivers=MagicMock(), config=MagicMock()),
@@ -617,7 +617,7 @@ async def _corrected(
     *panel_fails* where given) and a question carrying only Cancel Signup, and is read back as it
     stands (the read raising *read_fails* where given). Gives the league and those two messages
     by id."""
-    from tests.signup.test_closing_steps import _posted_earlier, _read_back
+    from tests.support.change_queue import posted_earlier, read_back
     from tests.support.season_league import BOT_USER_ID
     from leaguebot.signup.services.signup_views import AdminReviewView, WithdrawButtonView
 
@@ -632,15 +632,15 @@ async def _corrected(
         SEASON_ID, str(SIGNING_UP),
     )
     chan = league.channel(KIMI_CHANNEL)
-    _read_back(chan, fails=read_fails)
+    read_back(chan, fails=read_fails)
     services = {"signup": MagicMock(), "drivers": MagicMock(), "config": MagicMock()}
     earlier = {
-        EARLIER_PANEL: _posted_earlier(
+        EARLIER_PANEL: posted_earlier(
             chan, EARLIER_PANEL, author=BOT_USER_ID, content="**📋 Signup Review**",
             view=AdminReviewView(str(SIGNING_UP), router=MagicMock(), **services),
             edit_fails=panel_fails,
         ),
-        CANCEL_ONLY_QUESTION: _posted_earlier(
+        CANCEL_ONLY_QUESTION: posted_earlier(
             chan, CANCEL_ONLY_QUESTION, author=BOT_USER_ID, content="Step 1 — Nationality",
             view=WithdrawButtonView(str(SIGNING_UP), league.bot.change_queue),
         ),

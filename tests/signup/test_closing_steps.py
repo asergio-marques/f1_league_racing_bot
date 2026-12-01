@@ -26,6 +26,8 @@ import pytest
 from tests.support.change_queue import (
     change_rows,
     http_error,
+    posted_earlier,
+    read_back,
     retry_job,
     run_queue,
     step_rows,
@@ -62,66 +64,6 @@ QUESTION, PLATFORM_QUESTION, PANEL, CHOICES, PLAIN_LINE, TYPED = range(7001, 700
 WITH_BUTTONS = (QUESTION, PLATFORM_QUESTION, PANEL, CHOICES)
 
 
-class _Account:
-    """An account, equal to any other of the same id, as discord.py's users and members are."""
-
-    def __init__(self, account_id: int) -> None:
-        self.id = account_id
-
-    def __eq__(self, other: object) -> bool:
-        return getattr(other, "id", None) == self.id
-
-    def __hash__(self) -> int:
-        return hash(self.id)
-
-
-def _rows(view: discord.ui.View | None) -> list[discord.ActionRow]:
-    """*view*'s buttons as Discord gives a message's back, row by row."""
-    return [] if view is None else [discord.ActionRow(row) for row in view.to_components()]
-
-
-def _read_back(chan: Any, *, fails: BaseException | None = None) -> None:
-    """Give *chan* a history: what stands in it as it is read, newest first, or *fails* raised
-    as the read begins."""
-
-    async def _history(*, limit: int | None = 100, **_kwargs: Any) -> Any:
-        if fails is not None:
-            raise fails
-        standing = sorted(chan.messages.values(), key=lambda message: message.id, reverse=True)
-        for message in standing if limit is None else standing[:limit]:
-            yield message
-
-    chan.history = _history
-
-
-def _posted_earlier(
-    chan: Any, message_id: int, *, author: int, content: str = "",
-    view: discord.ui.View | None = None, edit_fails: BaseException | None = None,
-) -> Any:
-    """A message *author* posted in *chan* earlier, standing there with *view*'s buttons. An edit
-    gives it the buttons of the view it is handed (none for ``view=None``), raising *edit_fails*
-    where given."""
-    message = MagicMock(spec=discord.Message)
-    message.id = message_id
-    message.author = _Account(author)
-    message.content = content
-    message.channel = chan
-    message.components = _rows(view)
-
-    async def _edit(**changes: Any) -> Any:
-        if edit_fails is not None:
-            raise edit_fails
-        if "view" in changes:
-            message.components = _rows(changes["view"])
-        if "content" in changes:
-            message.content = changes["content"]
-        return message
-
-    message.edit = AsyncMock(side_effect=_edit)
-    chan.messages[message_id] = message
-    return message
-
-
 async def _signup_so_far(
     league: SeasonLeague, *, edit_fails: dict[int, BaseException] | None = None,
 ) -> dict[int, Any]:
@@ -148,7 +90,7 @@ async def _signup_so_far(
     chan = league.channel(KIMI_CHANNEL)
     fails = edit_fails or {}
     return {
-        message_id: _posted_earlier(
+        message_id: posted_earlier(
             chan, message_id, author=SIGNING_UP if message_id == TYPED else BOT_USER_ID,
             content="Finnish" if message_id == TYPED else f"posting {message_id}",
             view=view, edit_fails=fails.get(message_id),
@@ -168,7 +110,7 @@ async def _league(tmp_path: Any) -> SeasonLeague:
         held = league._recording(channel(cid, league.events))
         held.guild = league.guild
         held.set_permissions = AsyncMock()
-        _read_back(held)
+        read_back(held)
         league.channels[cid] = held
     return league
 
@@ -321,7 +263,7 @@ async def test_buttons_discord_will_not_remove_are_noted_and_the_closing_goes_on
     league = await _league(tmp_path)
     earlier = await _signup_so_far(league, edit_fails=edit_fails)
     if history_fails is not None:
-        _read_back(league.channel(KIMI_CHANNEL), fails=history_fails)
+        read_back(league.channel(KIMI_CHANNEL), fails=history_fails)
 
     await _ask_closing(league)
     await run_queue(league.bot)
