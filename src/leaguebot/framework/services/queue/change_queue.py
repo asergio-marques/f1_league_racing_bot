@@ -836,6 +836,11 @@ class ChangeQueue:
         is acknowledged. *ahead* is dropped, and *kind* asked alone, where *ahead* repeats a
         change not yet started or is no longer due.
 
+        *ahead* names no member where it is the bot's (`ChangeOrigin.BOT`), as that take-down is,
+        and names the member who asked *kind* where it is a member's (`ChangeOrigin.MEMBER`): the
+        appeals review's clear, saved ahead of the approval it is pressed with, is the member's
+        own, as that approval is.
+
         Where the queue is held (`hold`), it waits first, before its check.
         """
         async with self._out_the_hold(kind, payload, interaction):
@@ -880,7 +885,8 @@ class ChangeQueue:
                 if not await self._repeats(db, change_type, payload):
                     if ahead_due:
                         first = await self._insert(
-                            db, ahead_type, ahead.payload, origin=ahead.origin, member=None,
+                            db, ahead_type, ahead.payload, origin=ahead.origin,
+                            member=member if ahead.origin is ChangeOrigin.MEMBER else None,
                             what=ahead.what,
                         )
                     saved = await self._insert(

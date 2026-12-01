@@ -94,9 +94,6 @@ async def test_the_two_are_saved_together_the_one_ahead_first_and_run_in_that_or
     assert ran == [AHEAD, MAIN]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#750: ask_after does not yet carry the member onto a member's change ahead"
-)
 async def test_a_member_s_change_ahead_is_saved_naming_the_member(tmp_path):
     """A member asks for a change with another of their own, asked as a member's, ahead of it, as
     the appeals review's clear is saved ahead of the approval it is pressed with (#750): both are
