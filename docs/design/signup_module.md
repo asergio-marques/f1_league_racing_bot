@@ -623,12 +623,14 @@ docstring). Pinned by `test_a_close_time_missed_while_down_closes_on_start`,
 ## Posting to Discord
 
 Answers to `architecture.md`, "Posting to Discord". Every message signup posts as a job, every
-button it takes off a message it posted, and every driver's channel it deletes, goes through
-`signup_posting.py`, the one place it does so, which hands
-it to the framework's handler for its kind and turns Discord's refusal into `StepFailedOnDiscord`
-with the reason its caller gives. A message taken down (the Sign Up button, the closed notice, a
-manager's reason) is taken down by the framework's `standing_posts.delete_replaced_step`; a driver's
-channel is created by `WizardService._create_wizard_channel`, in the `create_channel` job.
+button it takes off a message it posted in a driver's signup channel, and every driver's channel it
+deletes, goes through `signup_posting.py`, the one place it does so, which hands it to the
+framework's handler for its kind and turns Discord's refusal of a post or a deletion into
+`StepFailedOnDiscord` with the reason its caller gives; a refusal to read the channel or take
+buttons down is handed back to the job (below). A message taken down (the Sign Up button, the closed
+notice, a manager's reason) is taken down by the framework's `standing_posts.delete_replaced_step`;
+a driver's channel is created by `WizardService._create_wizard_channel`, in the `create_channel`
+job.
 
 | Post | Kind | Channel | Handler | Found again by |
 |---|---|---|---|---|
