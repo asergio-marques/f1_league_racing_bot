@@ -32,7 +32,7 @@ service by its file, not its folder.
 |---|---|---|
 | `queue/` | `change_queue` (`ChangeQueue`), `change_types`, `queue_records`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`; `audit_entries` (`audit_service`, the record of what changed) |
 | `jobs/` | `scheduler` (`SchedulerService`), `start_up` | the job store, a file of its own |
-| `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `standing_posts`, `retry_service`, `channel_tell_change`, `league_settings` | `pending_messages` |
+| `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `standing_posts`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations` | `pending_messages`; `open_confirmations` |
 | `switches/` | `module_service` (`ModuleService`) | nothing: each switch is read through the reader its module signs up |
 
 **What the framework asks of the league it does not decide.** `authority` declares the authority
@@ -57,7 +57,7 @@ pictures its work drew, the heading and body a job puts round those notices and 
 on every line it writes (`notices_block`, `job_notice_lines`, `framed_picture_lines` and its
 `PictureLines`, all in `log_lines.py`), a member as the log channel names them (`member_names.py`),
 the log filters, `bounded_autocomplete` (`autocomplete.py`), the guard that refuses a post made
-outside a job (`in_a_job.py`), the wait for the catch-up after a restart (`catch_up_gate.py`), the
+outside a job (`in_a_job.py`), the answer to a press no view answers (`leftover_press.py`), the wait for the catch-up after a restart (`catch_up_gate.py`), the
 channel cast (`channels.py`) and the path resolution that keeps a path inside the project
 (`paths.py`).
 
@@ -256,9 +256,9 @@ the helpers `sole_row` and `inserted_id`. The schema's one baseline is
 `framework/db/migrations/001_baseline.sql`; `run_migrations`' docstring says how a migration is
 applied and when one is refused.
 
-The framework owns four tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`).
+The framework owns five tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`).
 Core reads and writes them only through the framework's services (`queue_records`, `audit_service`,
-`retry_service`), as `architecture.md`'s rules on table owners have it; how it does so is
+`retry_service`, `open_confirmations`), as `architecture.md`'s rules on table owners have it; how it does so is
 `core.md`'s ("Core's tables"). `schema_migrations` is the migrations' own record, written by
 `run_migrations` alone.
 
@@ -268,6 +268,7 @@ Core reads and writes them only through the framework's services (`queue_records
 | `queued_change_steps` | one job: a step of a change | `UNIQUE (change_id, position)` |
 | `audit_entries` | one recorded change | — |
 | `pending_messages` | one log line the log channel has not yet taken | — |
+| `open_confirmations` | one private confirmation open as the bot stopped | — |
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|
@@ -396,6 +397,48 @@ waits in `pending_messages` until the retry loop delivers it (`retry_service`).
 **A log line's mentions are wrapped by the router**
 (`test_every_mention_in_a_log_line_is_written_as_code`). The stop notice's mention is decided by
 `ChangeQueue._admins_to_notify`.
+
+**A private panel that offers one decision is a `OneShotView`**
+(`framework/services/posting/one_shot_view.py`), the base of every confirmation a manager answers once.
+Whatever ends it, a press or its lapse, closes it in place: its text becomes what became of it with
+no buttons, through the press's response where that is unanswered and through the edit it was bound
+to (`bind`) where it is not, since a press the handler has deferred can no longer edit the message
+through its response. A press claims the panel first, so a second arriving before the first has
+closed it is refused, recorded and does nothing, and a lapse after a claim does nothing. The view is
+handed the queue, the router, the member, the command's name and the lapse's detail and looks
+nothing up on the bot. An edit Discord refuses leaves the outcome standing and writes one line to the
+log channel (`buttons_not_removed_line`): a reply is not a job, so the refusal stops no lane.
+*Rejected:* deleting the panel, which loses what became of it; a message beside it, which leaves
+buttons offering a decision already made; each cog closing its own, which makes four copies of the
+claim and the close.
+
+**A confirmation is noted open on the queue, so that a stop cannot lose its lapse**
+(`open_confirmations.py`). `confirmation.open` is asked as the panel is bound and
+`confirmation.end` as it closes, each one job of the league's lane that writes or deletes a row of
+`open_confirmations`, asked in the background as the bot's own with no interaction, so that no
+acknowledgement lands on the panel. The end is asked once the open's ask has returned and the press
+is answered. At the next start `confirmation.lapsed_at_start`, asked by a core start-up step inside
+the sweep, writes one lapse line for each row in its own save and deletes the rows. Every row it
+finds is an earlier run's, because the queue's hold keeps this run's opens behind the sweep, so no
+run token is kept. All three are discardable, with no `on_fault`: a fault stops the league's lane
+like any job's, and a Discard loses at most one line. A pack clears the table in its one
+transaction, and a restore in `empty_queue_in`'s one commit. *Rejected:* a write made off the
+queue, which would be a further exception to "every write is a change"; a timer in memory, which a
+restart drops unrecorded.
+
+**A press no view answers is answered by the view store** (`framework/utils/leftover_press.py`). A
+one-shot panel stops once answered and every view is lost at a restart, so a button outlives its
+view and Discord would say "This interaction failed" with nothing recorded. `LeagueViewStore`
+overrides discord.py's `dispatch_view`, a private seam of the library: it calls the library's own
+dispatch, then repeats its two lookups, by message id and then by none, counting an item whose view
+has stopped as no match, and starts `answer_leftover_press` in the background where nothing
+matched. The answer admits the press as `LeagueView` does, then turns a private panel's text into
+the refusal, or refuses privately where Discord will not edit it and on a public message, whose
+buttons others may hold live. `install_leftover_press` replaces the connection state's store in
+`create_bot`, before any view is added. *Rejected:* an `on_interaction` listener, which hears the
+presses a live view answers too and cannot tell a stopped view from a live one; a stand-in view per
+module, which leaves each module its own gap. `test_leftover_press.py` runs a press through the real
+`parse_interaction_create`, so that a library whose dispatch moved fails a test, not a league.
 
 **The framework's posts off the queue** are `architecture.md`'s exceptions ("Every post is made in a
 job"), in `OutputRouter`, `ChangeQueue._update_reply` and `typed_turns`. A handler's post made

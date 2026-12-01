@@ -21,9 +21,9 @@ Answers to `architecture.md`, "The database".
 ### Core's tables
 
 Core owns sixteen tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
-declared in `framework/db/migrations/001_baseline.sql`. The framework's four, the queue's, the
-record's and the log lines', and the migrations' own record are `framework.md`'s ("The database");
-core asks of them as below.
+declared in `framework/db/migrations/001_baseline.sql`. The framework's five, the queue's, the
+record's, the log lines', the open confirmations' and the migrations' own record are
+`framework.md`'s ("The database"); core asks of them as below.
 
 | Table | One row is | Held to it by |
 |---|---|---|
@@ -44,12 +44,14 @@ core asks of them as below.
 | `driver_division_memberships` | a driver having held a committed placement in a division | written by triggers on the placements |
 | `season_review_prompts` | one standing season-review question | keyed by its message id |
 
-**Core writes the audit log and reaches the queue through the framework.** The framework's four
-tables are not written or read by core's own SQL. A change's audit entry is written by the
+**Core writes the audit log and reaches the queue through the framework.** The framework's tables
+are not written or read by core's own SQL. A change's audit entry is written by the
 framework's writers (`record_change_on`, `record_system_change_on`), each handed the raw old and new
 values, which the writer encodes as JSON with sorted keys, so no core site chooses an encoding of its
 own; core asks the change queue through `queue_records` and the retry queue through `retry_service`
-(reading, and clearing it in a pack), each on the connection it is handed where it has one.
+(reading, and clearing it in a pack), and the open confirmations through `open_confirmations`
+(clearing them in a pack), each on the connection it is handed where it has one. A restore clears them
+in the staged file, inside `empty_queue_in`'s one commit (`backup_service`).
 
 **A season keeps two states.** `status` is the coarse one, `stage` the lifecycle's, and the
 database keeps them in step: the `seasons_stage_*` triggers fill `stage` from `status`, carry it
@@ -190,6 +192,12 @@ none, is core_specification.md's "Rounds" and is written once, in it. *Rejected:
 its own inline check, which lets a rule written once per path drift, and a path left to its own
 check come to judge none. `renumber_rounds_on` breaks a tie of moments as that section asks, then
 by id, so the order is the same however the rows are read.
+
+**Core's four private confirmations are `OneShotView`s** (`framework.md`, "Posting to Discord"):
+`/round amend`'s (`_ConfirmView`), the results disable's (`_ConfirmDisableResultsView`), a restore's
+(`_ConfirmRestoreView`) and the approval's backup question (`BackupBeforeApprovalView`). Each is
+handed the queue and the router by its maker, bound to the message it was posted in, and closes in
+place on a confirm, a cancel and a lapse.
 
 The services core runs on, the change queue, the scheduler, posting, the record of what changed
 and the module switches, are the framework's (`framework.md`, "Services, and what each owns").
@@ -593,7 +601,7 @@ that came due while the bot was stopped.
 Its design is the framework's (`framework.md`, "Start-up"); what follows is which steps it runs, and
 in what order.
 
-The steps are signed up to `StartingHook` by the builder (`_sign_up_to_starting`): core's two, by
+The steps are signed up to `StartingHook` by the builder (`_sign_up_to_starting`): core's three, by
 name, then each module's, by the module's own `start_up_steps` function in its wiring bound to the
 bot, under the module's switch key, the modules in the order the core specification lists them
 (`test_the_builder_orders_the_start_up_steps`). A module's function names its steps in its own order,
@@ -605,6 +613,7 @@ own design pass.
 |---|---|---|
 | core | expired review prompts | asks each standing review's take-down, and routes its Approve view again |
 | core | hub | routes the hub's buttons again and asks the panel's refresh |
+| core | confirmations left open | asks `confirmation.lapsed_at_start`, which records each private confirmation the last run left open as lapsed; inside the sweep, so ahead of any this run opens (`framework.md`, "Posting to Discord") |
 | signup | signup close timer | asks the close of a signup window whose close passed, or the arming of the timer of one still ahead |
 | signup | wizards | asks the ending of each signup whose channel is gone, the release of each driver awaiting a correction parameter, and the expiry of each signup left unanswered for 24 hours; arms nothing |
 | signup | held signup channels | asks the deletion of each hold past its `held_until`, whatever signup's switch says (`runs_while_off`); arms nothing |
@@ -1100,5 +1109,5 @@ through `review_marks_read`.
 **A saved state is a copy of the whole database, restored at start-up.** `backup_service` copies
 through SQLite's backup API, and a restore is staged, then swapped in by `main()` before any service
 is built, for the reasons its module docstring gives; a restore brings back an empty queue and
-carries the job numbering on. The backups are a testing convenience, not disaster recovery (the
+no open confirmation, and carries the job numbering on. The backups are a testing convenience, not disaster recovery (the
 same docstring).

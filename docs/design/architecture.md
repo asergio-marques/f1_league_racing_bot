@@ -1249,12 +1249,13 @@ announced while on, as signup's catch-up of the holds past `held_until` does; a 
 expires or releases a conversation is never so marked, and the module's other steps are passed over.
 
 **A confirmation's lapse that changes nothing but the record of its own abandonment may be held in
-memory, and a restart drops it unrecorded.** Where a lapse writes nothing a restart would need (a
-confirmation's buttons that time out, signup's pending reason awaiting a typed answer:
-`ConfirmCloseView`'s timeout and signup's pending reason), a timer in memory is enough: the lapse
-is not a change on the queue, and what the restart drops is the abandoned request, which the member
-asks again. A lapse that changes a record a league relies on is a one-off timer that asks a change,
-as above.
+memory, and a restart drops it unrecorded, save for a private confirmation on `OneShotView`.**
+Where a lapse writes nothing a restart would need (signup's `ConfirmCloseView` timeout and signup's
+pending reason awaiting a typed answer), a timer in memory is enough: the lapse is not a change on
+the queue, and what the restart drops is the abandoned request, which the member asks again. A
+`OneShotView` notes itself open on the queue, so that the next start records its lapse
+(`framework.md`, "Posting to Discord"). A lapse that changes a record a league relies on is a
+one-off timer that asks a change, as above.
 
 **Start-up runs once, in one function.** discord.py can report the bot as "ready" more than once in
 a single run, after a network drop, so start-up work does not belong in the handler for that event.
@@ -1813,6 +1814,10 @@ they cannot drift apart. The paths are today's, and move with the code:
 - **The base classes** for commands, buttons and forms: `LeagueCommandTree`, `LeagueView` and
   `LeagueModal`, in `framework/utils/league_server.py`. `tests/repository/test_one_league_server.py`
   checks that no view or form derives from discord.py's own classes directly.
+- **The base of a private panel offering one decision**: `OneShotView`, in
+  `framework/services/posting/one_shot_view.py`, which closes the panel in place whatever ends it.
+- **The answer to a press no view answers**: `LeagueViewStore` and `answer_leftover_press`, in
+  `framework/utils/leftover_press.py`, installed by the builder before any view is added.
 - **The failure path for commands, buttons and forms**: `report_failure`, in
   `framework/utils/interaction_errors.py`.
 - **The coverage floor for each module, and the single schema baseline until go-live**: CLAUDE.md,
