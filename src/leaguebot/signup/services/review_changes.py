@@ -245,13 +245,12 @@ def approve_change(
 
     The payload is ``user_id`` (the driver's account, as text), ``actor_name`` (the manager's
     display name, which the driver's notice gives), ``panel_message_id`` and ``panel_channel_id``
-    (the review panel message pressed and its channel, None where unknown): an approval asked
-    from a panel that a fresh one has replaced, or from one in a channel the signup has left, is
-    refused as such by the time it comes up to run (`panel_superseded`). *cancel_timers* takes
-    away a driver's inactivity
-    and correction timers, in a job after the save that approves, so that a save that fails keeps
-    them. It leaves the channel's deletion timer alone: the closing the save asks, on the driver's
-    own lane, arms it, and this job may run after it.
+    (the review panel message pressed and its channel, None where unknown): an approval asked from a
+    panel that a fresh one has replaced, or from one in a channel the signup has left, is refused as
+    such by the time it comes up to run (`panel_superseded`). *cancel_timers* takes away a driver's
+    inactivity and correction timers, in a job after the save that approves, so that a save that
+    fails keeps them. It leaves the channel's deletion timer alone: the closing the save asks, on
+    the driver's own lane, arms it, and this job may run after it.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -889,15 +888,15 @@ def recollect_change(
     where they are a fake driver, which the in-progress text names them by) and
     ``choices_message_id`` (the correction choices the manager pressed, where known). The choices
     come down first, in `take_choices_down`, which edits that message, addressed by its id and not
-    read, to carry no buttons: a refusal of Discord, or the message found gone, is a line in the
-    log channel and never stops the lane, and the prompt is posted all the same. `post_recollect` sets the
-    driver's typing for the step they return to (taken away for a button step, given back for a
-    typed one: a driver returned to a typed question with typing revoked could not answer) and
-    posts the prompt. *config* and *drivers* are handed to the step's buttons, with which they
-    judge who may answer. A channel gone from the server is nothing to post in: the driver's state is
-    the league's record and the prompt only how they learn of it. *queue_of* gives the change
-    queue the step's buttons are handed. A change whose driver is no longer part-way through a
-    correction is dropped.
+    read, to carry no buttons: a refusal of Discord, or the message found gone, is a line in the log
+    channel and never stops the lane, and the prompt is posted all the same. `post_recollect` sets
+    the driver's typing for the step they return to (taken away for a button step, given back for a
+    typed one: a driver returned to a typed question with typing revoked could not answer) and posts
+    the prompt. *config* and *drivers* are handed to the step's buttons, with which they judge who
+    may answer. A channel gone from the server is nothing to post in: the driver's state is the
+    league's record and the prompt only how they learn of it. *queue_of* gives the change queue the
+    step's buttons are handed. A change whose driver is no longer part-way through a correction is
+    dropped.
     """
 
     def plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
@@ -905,7 +904,8 @@ def recollect_change(
         planned = []
         if payload.get("choices_message_id") is not None:
             planned.append(PlannedStep(
-                TAKE_CHOICES_DOWN, {**shared, "choices_message_id": int(payload["choices_message_id"])},
+                TAKE_CHOICES_DOWN,
+                {**shared, "choices_message_id": int(payload["choices_message_id"])},
             ))
         planned.append(PlannedStep(POST_RECOLLECT, {
             **shared, "parameter": payload["parameter"], "reason": payload.get("reason") or "",

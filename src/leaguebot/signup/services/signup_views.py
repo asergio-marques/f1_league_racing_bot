@@ -408,8 +408,9 @@ class AdminReviewView(LeagueView):
         """Check permissions and race-condition guard.  Returns (True, user_id) to proceed.
 
         A press on a panel the driver's wizard row does not record as the latest, or in a
-        channel it does not record as the signup's, is refused as replaced, where both are known (`panel_superseded`). Each refusal is answered to the presser and recorded in the log channel (`refuse`), as
-        the button *label* of the signup review it sits on.
+        channel it does not record as the signup's, is refused as replaced, where both are known
+        (`panel_superseded`). Each refusal is answered to the presser and recorded in the log
+        channel (`refuse`), as the button *label* of the signup review it sits on.
         """
         if not await _may_review_signup(interaction, self._config):
             await _refuse_review_button(
@@ -500,7 +501,9 @@ class AdminReviewView(LeagueView):
                 report=self._router.post_log,
             )
 
-    @discord.ui.button(label="Request Changes", style=discord.ButtonStyle.secondary, custom_id=REQUEST_CHANGES_ID)
+    @discord.ui.button(
+        label="Request Changes", style=discord.ButtonStyle.secondary, custom_id=REQUEST_CHANGES_ID,
+    )
     async def request_changes_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
@@ -1139,7 +1142,11 @@ class PreferredTeamsButtonView(WizardStepView):
 class NoPreferenceTeammateView(WizardStepView):
     """Step 7 — No Preference shortcut plus Cancel Signup."""
 
-    @discord.ui.button(label="No Preference", style=discord.ButtonStyle.secondary, custom_id=TEAMMATE_NO_PREFERENCE_ID)
+    @discord.ui.button(
+        label="No Preference",
+        style=discord.ButtonStyle.secondary,
+        custom_id=TEAMMATE_NO_PREFERENCE_ID,
+    )
     async def no_preference(self, interaction: discord.Interaction, b: discord.ui.Button) -> None:
         _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
         if _user_id is None or not await self._may_answer(interaction, _user_id):

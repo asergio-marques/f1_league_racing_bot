@@ -308,10 +308,10 @@ def closing_steps(
     nothing to do.
 
     `close_signup`, once it has locked a channel that stands, reads the channel back and takes the
-    buttons off the bot's own messages in it (`take_buttons_down`). A refusal by Discord to read
-    or edit, or a message found gone, is a line in the log channel under Signup, never a stop of
-    the driver's lane: the lock and the deletion do not wait on it. Any other fault stops the lane. *now* and *arm_once* are the queue's clock and the scheduler service's one-off
-    timer.
+    buttons off the bot's own messages in it (`take_buttons_down`). A refusal by Discord to read or
+    edit, or a message found gone, is a line in the log channel under Signup, never a stop of the
+    driver's lane: the lock and the deletion do not wait on it. Any other fault stops the lane.
+    *now* and *arm_once* are the queue's clock and the scheduler service's one-off timer.
 
     A season's end closes a driver in two jobs, not three: its `close_signup` carries ``hold``,
     and after the lock takes the driver's timers away (*cancel_timers*) and arms the channel's

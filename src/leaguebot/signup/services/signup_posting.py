@@ -122,9 +122,9 @@ async def take_buttons_down(
     each such message to carry *leaving*'s view, made afresh for each message, or no view at all
     where *leaving* is None, notifying no one.
 
-    Without *leaving*, every button of such a message goes with it, whole row and all. A message found gone is
-    counted in `ButtonsTaken.gone`; a refusal by Discord to read the channel or to edit a
-    message, in `ButtonsTaken.refused`, the rest of the messages still being tried after a
+    Without *leaving*, every button of such a message goes with it, whole row and all. A message
+    found gone is counted in `ButtonsTaken.gone`; a refusal by Discord to read the channel or to
+    edit a message, in `ButtonsTaken.refused`, the rest of the messages still being tried after a
     refused edit. Only `discord.HTTPException` is caught, by name: any other fault raises and
     stops the job's lane as it should.
     """
@@ -134,7 +134,10 @@ async def take_buttons_down(
             if message.author != me or not _carries(message, matches):
                 continue
             try:
-                await edit_in_owned_channel(message, mentions=discord.AllowedMentions.none(), view=None if leaving is None else leaving())
+                await edit_in_owned_channel(
+                    message, mentions=discord.AllowedMentions.none(),
+                    view=None if leaving is None else leaving(),
+                )
             except discord.NotFound:
                 gone += 1
             except discord.HTTPException:

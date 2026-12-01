@@ -886,14 +886,14 @@ def submit_change(
     answer's hand-over (decision 22, Q-A, "every change of a driver's status is the league's").
     *now* is the queue's clock, which stamps the signup the save stores.
 
-    The payload is ``user_id``, ``channel_id`` and the ⏳ ``mark`` of the last typed answer, if
-    any. `name_driver` reads the driver's name and state before anything is written (a save waits
-    on no second connection, and a correction is told from a first submission by the state they
-    stood in); `commit` is one save: the signup record, the driver at Pending Admin Approval, the
-    wizard parked with its draft cleared, and the line ("Submitted", or "Correction submitted"
-    naming what was corrected); `disarm_timers` takes the 24 hours away. It asks back
-    `signup.panel` on the driver's lane, saying that a correction's panel replaces the earlier. Behind a close of the window, or any end of the signup,
-    it is no longer due and nothing is saved.
+    The payload is ``user_id``, ``channel_id`` and the ⏳ ``mark`` of the last typed answer, if any.
+    `name_driver` reads the driver's name and state before anything is written (a save waits on no
+    second connection, and a correction is told from a first submission by the state they stood in);
+    `commit` is one save: the signup record, the driver at Pending Admin Approval, the wizard parked
+    with its draft cleared, and the line ("Submitted", or "Correction submitted" naming what was
+    corrected); `disarm_timers` takes the 24 hours away. It asks back `signup.panel` on the driver's
+    lane, saying that a correction's panel replaces the earlier. Behind a close of the window, or
+    any end of the signup, it is no longer due and nothing is saved.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -1028,12 +1028,12 @@ async def post_review_panel(
     drivers: "DriverService", view: Callable[[], discord.ui.View],
 ) -> int | None:
     """Post the review panel of *user_id*'s signup in *channel*, and give the id of its last
-    message, the one carrying the buttons, or None where there was no signup to post. The panel runs as long as the driver's answers do, so it is divided through
-    `chunk_message` into messages Discord takes, each posted whole, the Approve / Request Changes
-    / Reject buttons *view* gives on the last (#459). Raises `StepFailedOnDiscord` where Discord
-    refuses a part, its `result` holding the ids of the parts already sent (as `new`, in
-    `channel_id`) for the job to keep, so that its next try removes them before it posts the panel
-    again (`standing_posts.remove_kept`)."""
+    message, the one carrying the buttons, or None where there was no signup to post. The panel runs
+    as long as the driver's answers do, so it is divided through `chunk_message` into messages
+    Discord takes, each posted whole, the Approve / Request Changes / Reject buttons *view* gives on
+    the last (#459). Raises `StepFailedOnDiscord` where Discord refuses a part, its `result` holding
+    the ids of the parts already sent (as `new`, in `channel_id`) for the job to keep, so that its
+    next try removes them before it posts the panel again (`standing_posts.remove_kept`)."""
     record = await signup.get_record(user_id)
     if record is None:
         return None
@@ -1125,27 +1125,26 @@ def panel_change(
     router: "OutputRouter",
     queue_of: Callable[[], "ChangeQueue"],
 ) -> ChangeType:
-    """The `signup.panel` change type, for the builder to register, on the driver's lane: the
-    league asked it back once the signup was saved. Its one job `post_panel` takes the driver's
-    typing away, now that the channel holds a review rather than a question, and posts the
-    review panel (users may be notified, never a group, #362), divided into messages Discord takes
-    where it is long, and only while the driver still awaits their review (a panel carrying a
-    correction's lapse still writes the lapse's record where the driver has gone, posting
-    nothing, and the parts of a divided panel a refused try sent are removed); then `clear_mark` takes
-    the ⏳ off the last answer, the mark outliving the whole hand-over. The payload is ``user_id``,
-    ``channel_id``, the ``mark``, ``replaces`` where the panel replaces an earlier one (a correction's
-    submission, or a lapse) and, where a correction's lapse asked it, the ``lapse`` whose
-    record the job writes once the panel stands. The save that marks the job done also records on
-    the driver's wizard row the message carrying the panel's buttons (``review_panel_message_id``),
-    by which a press on a replaced panel is told apart. A panel that replaces one reads the driver's
-    channel back first and takes the buttons off the earlier review panel and any correction
-    choices still standing, so that a press of one is not offered beside the fresh panel's; a first
-    submission reads nothing. A refusal of Discord, or a message found gone, is a line in the log
-    channel (`_earlier_review_lines`) and never stops the lane: the fresh panel is posted all the
-    same. A channel gone from the server is nothing to post in: the signup ends instead
-    (`channel_gone_ending`). *queue_of*
-    gives the change queue the panel's buttons are handed, and *drivers*, *config* and *router* the
-    services they read."""
+    """The `signup.panel` change type, for the builder to register, on the driver's lane: the league
+    asked it back once the signup was saved. Its one job `post_panel` takes the driver's typing
+    away, now that the channel holds a review rather than a question, and posts the review panel
+    (users may be notified, never a group, #362), divided into messages Discord takes where it is
+    long, and only while the driver still awaits their review (a panel carrying a correction's lapse
+    still writes the lapse's record where the driver has gone, posting nothing, and the parts of a
+    divided panel a refused try sent are removed); then `clear_mark` takes the ⏳ off the last
+    answer, the mark outliving the whole hand-over. The payload is ``user_id``, ``channel_id``, the
+    ``mark``, ``replaces`` where the panel replaces an earlier one (a correction's submission, or a
+    lapse) and, where a correction's lapse asked it, the ``lapse`` whose record the job writes once
+    the panel stands. The save that marks the job done also records on the driver's wizard row the
+    message carrying the panel's buttons (``review_panel_message_id``), by which a press on a
+    replaced panel is told apart. A panel that replaces one reads the driver's channel back first
+    and takes the buttons off the earlier review panel and any correction choices still standing, so
+    that a press of one is not offered beside the fresh panel's; a first submission reads nothing. A
+    refusal of Discord, or a message found gone, is a line in the log channel
+    (`_earlier_review_lines`) and never stops the lane: the fresh panel is posted all the same. A
+    channel gone from the server is nothing to post in: the signup ends instead
+    (`channel_gone_ending`). *queue_of* gives the change queue the panel's buttons are handed, and
+    *drivers*, *config* and *router* the services they read."""
 
     def plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
         shared = {"user_id": str(payload["user_id"]), "channel_id": _channel_of(payload)}
