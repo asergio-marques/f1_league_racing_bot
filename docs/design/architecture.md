@@ -653,12 +653,13 @@ would make the file's write wait on a record of it.
   rejects scanning a channel as guesswork, and that reasoning carries over.
 
   **One exception: the buttons a driver's signup channel carries are found by reading the channel
-  back.** The channel is short-lived and holds one driver's dialogue, so a read finds every
-  message the bot posted in it without a guess about which are its own; the read takes the bot's own
-  messages that carry a signup button, and nothing else. Which jobs read it, and which take a
-  button down by the id its own press carries and read nothing, is `signup_module.md`'s. Keeping
-  each message's id instead was *rejected*: it would add a stored id for every question, panel and
-  set of choices, for a removal that is a courtesy.
+  back.** The channel is short-lived and holds one driver's dialogue, so a read finds every message
+  the bot posted in it without a guess about which are its own; the read edits only the bot's own
+  messages that carry a signup button, and nothing else. Which jobs read it, and which take a button
+  down by the id its own press carries and read nothing, is `signup_module.md`'s. The review panel's
+  id is kept, but to tell a press on a replaced panel apart, not to find its buttons. *Rejected:*
+  keeping each message's id to find its buttons by, which would add a stored id for every question
+  and set of choices.
 
   A deletion that fails stops its lane like any other job (below). A deletion that follows a post
   which was discarded deletes nothing, since the post left no new message for the old one to give
