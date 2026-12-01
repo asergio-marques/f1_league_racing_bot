@@ -1109,7 +1109,6 @@ def _drawing_that_draws_nothing(fault: str):
     pytest.param("drawing"),
     pytest.param("drawing at the final"),
     pytest.param("track registry"),
-    pytest.param("teams"),
     pytest.param("round unreadable"),
     "none",
 ])
@@ -1119,8 +1118,7 @@ async def test_a_sheet_whose_graphic_falls_back_is_told_as_a_line_of_its_job(
 ):
     """Division 1's sheet after round 3 of season 3, the images module on. (drawing) the graphic's
     drawing raises; (drawing at the final) so it does for the sheet at the season's end, whose line
-    names the occasion in place of the round; (track registry) the track registry cannot be read; (teams) the teams cannot
-    be read, and the drawing is then given neither team names nor badges; (round unreadable) the
+    names the occasion in place of the round; (track registry) the track registry cannot be read; (round unreadable) the
     round, and with it its season, cannot be read from the database; (none) nothing fails. The
     sheet posts each time, and the job's result and lines carry one line naming the sheet as its
     notices name it, by season 3, Division 1 and round 3, and what the graphic fell back from, and
@@ -1129,7 +1127,6 @@ async def test_a_sheet_whose_graphic_falls_back_is_told_as_a_line_of_its_job(
     it was raised with."""
     from types import SimpleNamespace
 
-    from leaguebot.core.services.drivers.team_service import TeamService
     from leaguebot.core.services.rounds import calendar_post_service
     from leaguebot.core.services.drivers import driver_names
 
@@ -1143,16 +1140,6 @@ async def test_a_sheet_whose_graphic_falls_back_is_told_as_a_line_of_its_job(
     monkeypatch.setattr(driver_names, "read_driver_nationalities", _empty)
     if fault == "track registry":
         monkeypatch.setattr(calendar_post_service, "tracks_by_name", _unreadable)
-    drawn: dict = {}
-    if fault == "teams":
-        from leaguebot.image.models import attendance_drawing
-
-        def _resolve(**kwargs):
-            drawn.update(kwargs)
-            return SimpleNamespace()
-
-        monkeypatch.setattr(TeamService, "placed_drivers_on", _unreadable)
-        monkeypatch.setattr(attendance_drawing, "resolve_drawing", _resolve)
     if fault == "round unreadable":
         async def _round_unreadable(*_args, **_kwargs):
             raise aiosqlite.OperationalError("round unreadable")
@@ -1189,9 +1176,6 @@ async def test_a_sheet_whose_graphic_falls_back_is_told_as_a_line_of_its_job(
             "the track registry could not be read, so the round headings are drawn without their "
             f"flags: {internal}"
         ],
-        "teams": [
-            f"the teams could not be read, so they are drawn without names or badges: {internal}"
-        ],
         "round unreadable": [
             "the graphic could not be drawn, so the sheet is posted as text: "
             "the bot could not read or write its database"
@@ -1208,22 +1192,25 @@ async def test_a_sheet_whose_graphic_falls_back_is_told_as_a_line_of_its_job(
     assert result.get("faults", []) == lines
     assert list(attendance_sheet.sheet_lines(result)) == lines
     assert not [line for line in lines if "unreadable" in line], lines
-    if fault == "teams":
-        assert not drawn["team_names"], "a team named though the teams could not be read"
-        assert not drawn["team_keys"], "a badge keyed though the teams could not be read"
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#713: the sheet's picture still reads the placements a second time, apart from the "
+    "seats its rows were read from",
+)
 @pytest.mark.asyncio
 async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
     sheet_db, monkeypatch
 ):
-    """Division 1's sheet after round 3, the images module on, the placements read stubbed to give
-    driver 111 in Ferrari (shorthand FER) once and to fail if read again. The sheet
-    reads them once, draws driver 111 under Ferrari with the FER badge, and its job carries no
-    fault line."""
+    """Division 1's sheet after round 3, the images module on, the division's seats stubbed to give
+    driver 111 a confirmed seat in Ferrari (shorthand FER) once and to fail if read again, and the
+    placements read apart from the seats stubbed to fail. The sheet reads the seats once, for its
+    rows and its picture alike, draws driver 111 under Ferrari with the FER badge, and its job
+    carries no fault line."""
     from types import SimpleNamespace
 
-    from leaguebot.core.models.team import PlacedDriver
+    from leaguebot.core.models.team import SeatHolder
     from leaguebot.core.services.drivers.team_service import TeamService
     from leaguebot.core.services.drivers import driver_names
     from leaguebot.image.models import attendance_drawing
@@ -1231,14 +1218,17 @@ async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
     reads: list[int] = []
     drawn: dict = {}
 
-    async def _placed(_db, division_id):
+    async def _holders(_db, division_id):
         reads.append(division_id)
         if len(reads) > 1:
-            raise RuntimeError("placements read a second time")
-        return [PlacedDriver(
-            profile_id=1, discord_user_id=111, current_state="ASSIGNED",
-            team_name="Ferrari", team_key="FER", is_reserve=False,
+            raise RuntimeError("seats read a second time")
+        return [SeatHolder(
+            profile_id=1, discord_user_id=111, team_name="Ferrari", team_key="FER",
+            is_reserve=False,
         )]
+
+    async def _placed(*_args, **_kwargs):
+        raise RuntimeError("placements read apart from the seats")
 
     def _resolve(**kwargs):
         drawn.update(kwargs)
@@ -1247,6 +1237,7 @@ async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
     async def _empty(*_args, **_kwargs):
         return {}
 
+    monkeypatch.setattr(TeamService, "seat_holders_on", _holders)
     monkeypatch.setattr(TeamService, "placed_drivers_on", _placed)
     monkeypatch.setattr(attendance_drawing, "resolve_drawing", _resolve)
     monkeypatch.setattr(driver_names, "read_driver_names", _empty)

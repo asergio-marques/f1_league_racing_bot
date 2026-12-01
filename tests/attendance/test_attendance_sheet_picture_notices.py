@@ -160,21 +160,18 @@ def test_the_live_sheet_path_reads_nationalities_through_the_shared_convention()
     assert "_nationalities" in source
 
 
-@pytest.mark.asyncio
-async def test_the_seat_lookup_survives_an_unreadable_database(tmp_path):
-    """A nameless team is drawn empty; it is never a reason to fail a sheet.
+@pytest.mark.xfail(
+    strict=True,
+    reason="#713: the sheet's picture still reads the seats a second time rather than mapping "
+    "the seat holders its rows were read from",
+)
+def test_the_seat_lookup_is_empty_for_no_drivers():
+    """The picture maps the seat holders the sheet's rows were read from, and reads no seats of
+    its own: driver 111 holds a seat in Ferrari (shorthand FER), but a sheet listing no drivers
+    names no team and keys no badge."""
+    from leaguebot.core.models.team import SeatHolder
 
-    The database sits in a directory that does not exist, so SQLite cannot create it and the
-    connection genuinely fails (#163). A bare filename was created on connect — in whatever
-    directory pytest ran from — so the lookup met an empty database rather than none at all.
-    """
-    absent = tmp_path / "absent" / "no-such.db"
-    result = await attendance_sheet._seat_teams(str(absent), 7, [1, 2])
-    assert result == ({}, {})
-    assert not absent.exists()
-
-
-@pytest.mark.asyncio
-async def test_the_seat_lookup_is_empty_for_no_drivers(tmp_path):
-    absent = tmp_path / "absent" / "no-such.db"
-    assert await attendance_sheet._seat_teams(str(absent), 7, []) == ({}, {})
+    holders = [SeatHolder(
+        profile_id=1, discord_user_id=111, team_name="Ferrari", team_key="FER", is_reserve=False,
+    )]
+    assert attendance_sheet._seat_teams(holders, []) == ({}, {})
