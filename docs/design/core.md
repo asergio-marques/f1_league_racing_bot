@@ -1036,16 +1036,17 @@ placements in the live season only (core specification, "Test mode" and "Fake dr
 The order of the refusals, and the clear's sentence for the drivers who have signed up, are the core
 specification's ("Fake drivers and rosters").
 
-**The id rule is carried by the allocator and the import check.** A deleted fake driver's signups
-stay under its id (a signup is kept by account). Nothing the bot now does deletes a fake driver who
-holds a signup (the roster's remove and clear refuse one; no way out of test mode deletes one), but
-a signup may still stand under an id no driver holds, and a new fake driver given that id would show
-it (an abort deletes the season's own signups with the season). The allocator therefore steps from the highest id held to the
-next that no signup holds, asking `signed_up_read`, and the import refuses a row whose id holds one
-where no driver holds that id (core specification, "Fake drivers and rosters"). The hook is a
-required parameter of the writer, the judgement and the import check, not a default, since a caller
-that left it out would hand a used id out without a sound. *Rejected:* deleting the signups with the
-driver, since the core specification keeps a deleted driver's signups with the season.
+**The id rule is carried by the allocator and the import check.** A signup is kept by account and is
+never deleted with its driver, only when its season is deleted, an abort included. No path in the
+bot deletes a fake driver who holds one: the roster's remove and clear refuse such a driver, and no
+way out of test mode deletes a fake driver. A database the bot did not write under those refusals
+may still carry a signup under an id no driver holds, though, and a new fake driver given that id
+would show it. The allocator therefore steps from the highest id held to the next that no signup
+holds, asking `signed_up_read`, and the import refuses a row whose id holds one where no driver
+holds that id (core specification, "Fake drivers and rosters"). The hook is a required parameter of
+the writer, the judgement and the import check, not a default, since a caller that left it out would
+hand a used id out without a sound. *Rejected:* deleting the signups with the driver, since the core
+specification keeps a deleted driver's signups with the season.
 
 **`/test-mode roster sign-up-bulk` creates in core and signs up in signup.** The one roster command
 judged on the season's state: it is refused unless signups are open (core specification, "Fake
