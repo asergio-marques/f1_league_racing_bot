@@ -330,7 +330,9 @@ take the buttons off, the outcome stands all the same and the log channel gets o
 and the command, saying the confirmation's buttons could not be removed and that a press of one is
 refused. Noting that a confirmation is open, and that it ended, is the bot's own bookkeeping on the
 change queue: it adds no message and no line, unless its job fails and stops the queue, which then
-shows the usual notice naming it as *"recording that a confirmation opened"* or *"…ended"*.
+shows the usual notice naming it as *"recording that a confirmation opened"* or *"…ended"*. The
+notice of the second adds *"Discarding it may make the next start record this confirmation as
+lapsed."*, since the confirmation's note is then left behind though it was answered.
 
 **A button the bot no longer answers is refused, and says so.** A press on a button or menu whose
 panel has closed, or that a restart has left behind, no longer ends in Discord's "This interaction
@@ -343,7 +345,7 @@ server, or before `/bot init` or after `/bot pack`, is refused as any button's i
 **A confirmation still open when the bot stops** is recorded when it starts again, as a lapse,
 naming who opened it and ending *"It lapsed when the bot stopped."* The record is one job on the
 queue, ahead of anything asked after the restart; should it fail, the notice names it as *"recording
-the confirmations left open at the last stop"*, and Discard loses at most those lines.
+the confirmations left open at the last stop"*, and Discard loses those lines.
 
 **When the log channel cannot take a line,** the line is kept and delivered later, and you are
 told, by a reply only you can see, *"⚠️ Failed to write to log channel … Please check bot
