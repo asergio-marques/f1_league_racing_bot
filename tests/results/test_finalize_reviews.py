@@ -1082,6 +1082,63 @@ async def test_an_approval_goes_ahead_with_its_clear_still_in_hand(tmp_path):
     assert await stopped_at(league) is None
 
 
+async def test_an_amendment_s_appeals_clear_is_saved_with_its_approval(tmp_path):
+    """**S2-4, S2-6.** Round 3's amendment (Pro) is at its appeals stage in the amendment channel,
+    Lewis's correction staged, and that channel's lane is stopped at a fault. Alex adds a
+    correction for Max, which waits on the stopped lane to be shown, then presses No Changes /
+    Confirm and "Yes, clear and proceed with no corrections": the amendment's approval is refused
+    as it is asked, for a change to the review still being shown, and neither it nor the clear is
+    queued. The stopping job is discarded and Max's correction is shown. Alex presses the two
+    again, and Discord refuses the appeals prompt's redraw: the clear runs, empties the staged
+    list and stops at its redraw, still in hand, as the approval starts. The approval is not
+    refused for it: it goes ahead, and the amendment is committed with no correction."""
+    from leaguebot.results.services.review.review_state import PenaltyReviewState
+    from tests.results.test_review_stage_change import _add_penalty
+
+    lane = f"channel:{AMENDMENT_CHANNEL}"
+    league = await amend_league(tmp_path, reports_approved=True)
+    state = PenaltyReviewState(
+        round_id=ROUND_ID, division_id=DIVISION_ID, submission_channel_id=AMENDMENT_CHANNEL,
+        session_types_present=[SessionType.FEATURE_RACE], db_path=league.db_path,
+        bot=league.bot, queue=league.bot.change_queue,
+        server_config=league.bot.config_service.get_server_config,
+        router=league.bot.output_router, attendance=attendance_after_review_of(league.db_path),
+        staged_appeals=[league_penalty(LEWIS)], appeals_prompt_message_id=AMEND_APPEALS_PROMPT,
+        round_number=3, division_name="Pro", is_amendment=True,
+    )
+    await block_queue(league, lane=lane)
+    adding = member_interaction(league.bot, user=_alex())
+    adding.channel_id = AMENDMENT_CHANNEL
+    with _pressed_by_a_manager():
+        await _add_penalty(state, adding, driver=MAX, appeals=True)
+
+    refused = await _clear_and_proceed(league, state)
+    await run_queue(league.bot)
+
+    assert await changes_of(league.db_path, AMEND_APPEALS) == []
+    [staging] = await changes_of(league.db_path, STAGE)
+    assert json.loads(staging["payload"])["item"]["op"] == "penalty"
+    assert "still being shown" in acknowledgement(refused)
+    assert [p.driver_user_id for p in state.staged_appeals] == [LEWIS]
+
+    await discard_job(league.bot, lane=lane)
+    assert [p.driver_user_id for p in state.staged_appeals] == [LEWIS, MAX]
+
+    prompt = league.channel(AMENDMENT_CHANNEL).messages[AMEND_APPEALS_PROMPT]
+    prompt.edit = AsyncMock(side_effect=http_error(status=403, text="Missing Access"))
+    await _clear_and_proceed(league, state)
+    await run_queue(league.bot)
+
+    clear = (await changes_of(league.db_path, STAGE))[-1]
+    assert json.loads(clear["payload"])["item"]["op"] == "clear"
+    assert clear["state"] != "DONE"
+    assert await stopped_at(league) == "redraw"
+    assert state.staged_appeals == []
+    assert [row["state"] for row in await changes_of(league.db_path, AMEND_APPEALS)] == ["DONE"]
+    assert "RESULT_AMENDED | Success" in league.log()
+    assert await one(league.db_path, "SELECT COUNT(*) FROM appeal_records") == 0
+
+
 async def test_a_failing_appeals_audit_does_not_stop_the_close(tmp_path):
     league = await _appeals_league(tmp_path)
     league.bot.log_channel.send = AsyncMock(side_effect=RuntimeError("no log"))
