@@ -1071,7 +1071,7 @@ These hold for every image type of the module and are stated here rather than re
     - a driver who did not finish a session, one who did not start one, and one disqualified from one;
     - a driver who gained positions since the preceding round, one who lost them, and one holding the position they held, so that each of the three marker images may be evaluated;
     - a driver whom the standings of the preceding round do not hold;
-    - a driver holding no seat in the division, drawn as Unseated beside the fallback of the team class, where the division races at least three drivers. It is the racing driver on the fewest points above nought whom no other driver is level with, so that the row neither leads nor stands on a tie or a nought; where no driver qualifies none is drawn.
+    - a driver holding no seat in the division, drawn as Unseated beside the fallback of the team class, where the division races at least three drivers. It is the racing driver on the fewest points above nought, other than the leader, whom no other driver is level with, so that the row neither leads nor stands on a tie or a nought; where no driver qualifies none is drawn, so a small division whose only such driver is the leader shows no unseated row.
 - The entries of the constructors image shall include, insofar as the number of rows declared allows:
     - the first-placed team, whose gap field is empty;
     - two teams level on points, separated by the countback;
