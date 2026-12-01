@@ -198,9 +198,14 @@ def build_fill_spec(
             image_data[mark_id] = (MARK_ASSET_CLASS, entry.mark)
 
         if f"{stem}_team_image" in declared:
-            if entry.team_name:
+            if not entry.seated:
+                # No seat, so no team to ask for: the catalogue answers the absent datum with
+                # the team folder's fallback and no notice (XIV.13).
+                image_data[f"{stem}_team_image"] = ("team", "")
+            elif entry.team_name:
                 image_data[f"{stem}_team_image"] = ("team", entry.team_key or entry.team_name)
             else:
+                # The seating could not be read: the badge is removed rather than left stale.
                 remove.append(f"{stem}_team_image")
 
         # The flag, in its three states. A nationality the league collects but this driver did

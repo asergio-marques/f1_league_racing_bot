@@ -454,10 +454,7 @@ _UNSEATED_NOT_DRAWN = "#713: a driver holding no confirmed seat is not yet drawn
 
 @pytest.mark.parametrize("kind,seat,team", [
     pytest.param("AUTORESERVE", "D1 reserve", "Reserve", id="moved-to-reserve"),
-    pytest.param(
-        "AUTOSACK", "none", "Unseated", id="sacked",
-        marks=pytest.mark.xfail(strict=True, reason=_UNSEATED_NOT_DRAWN),
-    ),
+    pytest.param("AUTOSACK", "none", "Unseated", id="sacked"),
     pytest.param(
         "AUTOSACK", "D1 unconfirmed", "Unseated", id="sacked-seated-on-an-unconfirmed-placement",
         marks=pytest.mark.xfail(strict=True, reason=_UNSEATED_NOT_DRAWN),

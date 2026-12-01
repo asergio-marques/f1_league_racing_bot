@@ -449,7 +449,6 @@ def test_the_team_of_a_row_is_the_seat_held_at_generation():
     assert spec.image_data["row_1_team_image"] == ("team", "Reserve")
 
 
-@pytest.mark.xfail(strict=True, reason="#713: a driver holding no seat is not yet drawn as Unseated")
 def test_a_driver_holding_no_seat_reads_unseated_beside_the_team_fallback():
     """The division's seats were read, and A holds one in Apex Racing while B holds none: B's
     row reads "Unseated" and is marked unseated, and its badge is asked for with no datum, which
