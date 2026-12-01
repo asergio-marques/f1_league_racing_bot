@@ -162,14 +162,13 @@ def test_roster_sign_up_bulk_change(
             )
         await seat_bulk_on(db, judged)
         audits = []
-        fakes = []
-        for driver in judged.drivers:
-            if driver not in judged.held:
-                new = {"driver": driver.driver_name, "user_id": str(driver.discord_user_id)}
-                audits.append(AuditRecord("TEST_DRIVER_ADDED", dict.fromkeys(new), new))
-            fakes.append(
-                FakeSignUp(str(driver.discord_user_id), driver.driver_name, driver.nationality)
-            )
+        for driver in judged.created:
+            new = {"driver": driver.driver_name, "user_id": str(driver.discord_user_id)}
+            audits.append(AuditRecord("TEST_DRIVER_ADDED", dict.fromkeys(new), new))
+        fakes = [
+            FakeSignUp(str(driver.discord_user_id), driver.driver_name, driver.nationality)
+            for driver in judged.drivers
+        ]
         signed_up = await fake_signups_approved.call(db, fakes, now())
         if not signed_up:
             # The readiness read was answered, so a subscriber stood; a save that found none to

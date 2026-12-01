@@ -320,9 +320,7 @@ def test_roster_add_bulk_change(
                 lines=(f"{ctx.named} | {ADD_BULK_COMMAND} | Nothing changed",),
             )
         audits = []
-        for driver in judged.drivers:
-            if driver in judged.held:
-                continue
+        for driver in judged.created:
             new = {"driver": driver.driver_name, "user_id": str(driver.discord_user_id)}
             audits.append(AuditRecord("TEST_DRIVER_ADDED", dict.fromkeys(new), new))
         line = (

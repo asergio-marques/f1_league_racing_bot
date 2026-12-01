@@ -247,6 +247,14 @@ class BulkPlan:
     drivers: list[Any]
     held: list[Any]
 
+    @property
+    def created(self) -> list[Any]:
+        """The drivers the write creates: those of *drivers* the server does not hold, in the
+        file's order. The one list both the write and each save's audit entries read, so that
+        the drivers created and the entries written for them cannot differ."""
+        held = {driver.discord_user_id for driver in self.held}
+        return [driver for driver in self.drivers if driver.discord_user_id not in held]
+
 
 async def _held_fault(
     db: aiosqlite.Connection, modules: ModuleService, driver: Any, held: aiosqlite.Row
@@ -337,8 +345,7 @@ async def seat_bulk_on(db: aiosqlite.Connection, plan: BulkPlan) -> int:
     """Write the roster *plan* describes, on *db*, committing nothing: the save it belongs to
     does, so that the drivers and their audit entries are one. Creates each driver the plan does
     not hold and leaves the held ones as they stand; returns the number created."""
-    held = {driver.discord_user_id for driver in plan.held}
-    created = [driver for driver in plan.drivers if driver.discord_user_id not in held]
+    created = plan.created
     for driver in created:
         await _insert_driver_on(db, driver.discord_user_id, driver.driver_name)
     log.info("roster import: created %d test drivers", len(created))
