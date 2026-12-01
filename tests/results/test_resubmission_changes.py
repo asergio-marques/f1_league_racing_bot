@@ -653,3 +653,39 @@ async def test_entering_a_resubmitted_session_takes_down_its_other_pickers(tmp_p
     assert len([line for line in lines if "has already been entered" in line]) == 1, lines
     assert await _rows(league, "SELECT config_name FROM resubmission_drafts "
                                "WHERE round_id = ?", ROUND_ID) == [{"config_name": "Heavy"}]
+
+
+async def test_a_resubmission_s_picker_is_not_posted_once_cancel_has_ended_the_resubmission(
+    tmp_path, monkeypatch,
+):
+    """The season has two points configurations attached, "Standard" and "Heavy". Alex resubmits
+    round 3 and pastes its Qualifying, but Discord refuses the post of the picker asking which
+    configuration scores it, so the round's lane stops at that post. Alex then presses Cancel on
+    the announcement, which opens the review and ends the resubmission. Once the fault has
+    passed, the stopped post is retried: no picker is posted, no `config_choices` row is left,
+    and no picker stands with buttons after the resubmission has ended."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _two_configs(league)
+    await _press_resubmit(league)
+    sub = league.channel(SUBMISSION_CHANNEL)
+    sub.fail_when = lambda content, _kwargs: "Select the points configuration" in str(content)
+    await _type(league, QUALI_PASTE)
+    stopped = await stopped_job(league.db_path, LANE)
+    assert stopped is not None and stopped["name"] == "post_config_choice"
+
+    view = _announcement(league).view
+    press = member_interaction(league.bot, user=_manager())
+    press.channel_id = SUBMISSION_CHANNEL
+    cancel = next(item for item in view.children if getattr(item, "label", None) == "Cancel")
+    await cancel.callback(press)
+    await run_queue(league.bot)
+    assert (await _row(league))["resubmitting"] == 0
+
+    sub.fail_when = None
+    await retry_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert not [message for message in sub.messages.values()
+                if "Select the points configuration" in str(message.content)]
+    assert _pickers(league) == []
+    assert await _rows(league, "SELECT message_id FROM config_choices") == []
