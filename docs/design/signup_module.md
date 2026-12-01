@@ -32,7 +32,7 @@ runs, on a connection the change queue or a core hook hands in.
 | `signup_module_settings` | the three question settings (nationality, time type, time image) | `CHECK (id = 1)`; the settings are `NOT NULL` with column defaults |
 | `signup_availability_slots` | one time slot a driver may give as available, by day and time | `UNIQUE (day_of_week, time_hhmm)` |
 | `signup_windows` | one opening of the window for a season: its tracks, its close time, when it opened and when it closed | `idx_signup_windows_one_open`, a partial unique index on the season where `closed_at IS NULL`: a season has one open window at a time |
-| `signup_wizard_records` | one account's wizard: its state, its signup channel, the configuration it started against (`config_snapshot_json`), its draft answers, its last activity, when correction choices were offered (`correction_offered_at`) and when the hold on its channel runs out (`held_until`) | `discord_user_id UNIQUE` |
+| `signup_wizard_records` | one account's wizard: its state, its signup channel, the configuration it started against (`config_snapshot_json`), its draft answers, its last activity, when correction choices were offered (`correction_offered_at`), the message carrying its latest review panel's buttons (`review_panel_message_id`) and when the hold on its channel runs out (`held_until`) | `discord_user_id UNIQUE` |
 | `signup_records` | one completed signup: its season, the window it came through, the account it was made from, its answers, its lap sum (`total_lap_ms`) and whether it is approved | keyed by its id; indexed by account and by season |
 | `season_signup_config` | the signup configuration a season was confirmed with: the three settings and its slots (`slots_json`), stamped `captured_at` | keyed by the season |
 
@@ -139,7 +139,7 @@ never stored (`_snapshot_to_dict`'s docstring; `AvailabilitySlot`'s docstring, p
 | `signup_availability_slots` | `signup_settings` | a slot added or removed |
 | `signup_windows` | `signup_module_service` | a window opened, its close time, its closing; a season's windows deleted |
 | | `signup_off_change` (`switch_off`) | the open window stamped closed |
-| `signup_wizard_records` | `signup_module_service`, for `wizard_changes`, `wizard_answers` and `review_changes` | the row created and saved, ended, deleted, `correction_offered_at` |
+| `signup_wizard_records` | `signup_module_service`, for `wizard_changes`, `wizard_answers` and `review_changes` | the row created and saved, ended, deleted, `correction_offered_at`, `review_panel_message_id` (written by `post_panel` in its job's own save) |
 | | `closing_steps` (`hold_until_on`) | `held_until`, in the record of the job that arms the deletion |
 | | `signup_module_service` (`driver_account_changed_on`, `bot_packed_on`), `closing_steps.drivers_returned_on` and `window_changes`' `return_drivers` | the row re-keyed to a new account and the new account's abandoned draft deleted; every row deleted by a pack; a returned driver's wizard ended |
 | | `held_channel_moves` (`DELETE_REPLACED_CHANNEL`) | the replaced account's row, deleted with its channel |
@@ -634,7 +634,7 @@ channel is created by `WizardService._create_wizard_channel`, in the `create_cha
 |---|---|---|---|---|
 | the information message with its Sign Up button | standing post | the signup channel | `post_standing_message`, pinging the base role | `signup_module_config.signup_button_message_id` and its channel, which also name the window a close was asked about |
 | the "signups are closed" notice | standing post | the signup channel | `post_standing_message`, no mentions, by a close and by `/signup channel` (`CARRY_CLOSED`) | `signup_module_config.signup_closed_message_id` and its channel, which a switch-off keeps |
-| the welcome, the questions, the refusals, the review panel, the choices, the closing notice | bot-owned channel | the driver's signup channel | `post` (`post_in_owned_channel`), naming who each may mention | the channel itself; a divided panel's parts are kept by the job for a retry |
+| the welcome, the questions, the refusals, the review panel, the choices, the closing notice | bot-owned channel | the driver's signup channel | `post` (`post_in_owned_channel`), naming who each may mention | the channel itself; a divided panel's parts are kept by the job for a retry, and the message carrying the latest panel's buttons by `signup_wizard_records.review_panel_message_id` |
 | the driver's signup channel | bot-owned channel | in the signup channel's category | made by `WizardService`; deleted whole by `delete_channel` (`delete_owned_channel`) | `signup_wizard_records.signup_channel_id` |
 
 **A signup's buttons are taken down by edits, in four jobs, and none of them stops its lane where
@@ -654,6 +654,15 @@ read or edit, and a message found gone, are lines under Signup in the log channe
 the fresh panel, the next question or the lock and deletion go ahead. The reading back is the
 exception to `architecture.md`'s rule against scanning a channel, and the lane going on past a
 refusal its exception to "A job that fails stops its lane"; both, and their reasons, are there.
+
+**The latest review panel is known by an id the row keeps, not by reading the channel.** Where
+Discord refused to take an earlier panel's buttons down, a press on it must still be told from a
+press on the latest. `post_panel` records the message carrying the fresh panel's buttons in
+`signup_wizard_records.review_panel_message_id`, in the save that marks its job done, and the
+button (`AdminReviewView`) and the check of each of the three changes compare the pressed
+message's id with it (`panel_superseded`). Reading the channel on every press would cost a read
+each time and would choose "the newest panel" from a scan, the guesswork `architecture.md` rules
+out; a row with no id, or a press carrying none, is never refused on this ground.
 
 **The information message and the closed notice are the window's two standing posts**, and the
 channel always shows one or the other: an opening takes the notice down only once its message is up
@@ -846,6 +855,7 @@ Each is stated where it lives and pinned by the test named.
 | The review panel is divided, and a retry posts its parts once | `post_review_panel`'s docstring | `test_the_worst_case_panel_is_posted_in_parts`, `test_a_divided_panel_retried_posts_its_earlier_parts_once` |
 | A correction's choice is judged at the press | `review_changes`' docstring | `test_a_choice_pressed_in_time_counts_though_it_runs_after` |
 | A restart releases every driver awaiting a correction choice | `recover_correction_timeouts`' docstring | `test_a_restart_reverts_even_within_the_five_minutes` |
+| Only the review panel last posted acts: a press, or a change asked, from another is refused where Discord left it its buttons, and nothing is refused where either id is unknown | `panel_superseded`'s docstring | `test_a_signup_already_actioned_or_its_panel_replaced_is_refused`, `test_a_reason_typed_after_the_signup_moved_on_is_refused_and_recorded`, `test_an_approval_asked_from_a_replaced_panel_is_refused_as_it_comes_up_to_run` |
 | A refusal to take a signup's buttons down is a line and never a stop of the lane | `close_signup`'s, `take_buttons_down`'s and `replace_view`'s docstrings | `test_buttons_discord_will_not_remove_are_noted_and_the_closing_goes_on`, `test_an_answered_question_discord_will_not_edit_is_noted_and_the_answer_stands`, `test_an_earlier_panel_discord_will_not_strip_is_noted_and_the_fresh_panel_stands`, `test_choices_discord_will_not_remove_are_noted_and_the_driver_is_still_asked_again` |
 | Every button a signup channel carries is one its closing takes down | `is_signup_channel_button`'s docstring | `test_every_button_a_signup_channel_carries_is_one_its_closing_takes_down` |
 | A close time already passed counts as none to a league, though the close timer and the restart still act on it | `close_time_ahead`'s and `close_time_settings`' docstrings | `test_close_is_refused_only_while_its_close_time_is_still_to_come`, `test_it_replaces_a_close_time_already_passed`, `TestModify::test_it_is_refused_when_nothing_is_armed`, `test_the_close_timer_and_a_restart_past_the_close_time_ask_the_close`, `test_a_close_time_missed_while_down_closes_on_start` |
