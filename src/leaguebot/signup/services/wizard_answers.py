@@ -1111,7 +1111,8 @@ def _earlier_review_lines(
     if taken.gone:
         lines.append(
             f"{named} | Signup | {taken.gone} of the earlier review panel or correction choices "
-            f"in {who}'s signup channel <#{channel_id}> were already gone."
+            f"in {who}'s signup channel <#{channel_id}> "
+            f"{'was' if taken.gone == 1 else 'were'} already gone."
         )
     return tuple(lines)
 

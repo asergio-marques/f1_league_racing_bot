@@ -403,7 +403,7 @@ def closing_steps(
         if taken.gone:
             lines.append(
                 f"{ctx.named} | Signup | {taken.gone} of {who}'s signup messages in "
-                f"<#{channel.id}> were already gone."
+                f"<#{channel.id}> {'was' if taken.gone == 1 else 'were'} already gone."
             )
         return tuple(lines)
 
