@@ -661,8 +661,8 @@ async def test_confirming_the_clear_discards_and_finalises(tmp_path):
     """Round 3's appeals review has one correction staged; Alex presses No Changes / Confirm and
     then "Yes, clear and proceed with no corrections". The confirmation itself reads "🗑️ Clearing
     the staged corrections. The outcome follows.", its buttons gone (#750), and the queue is asked
-    for `results.appeals.approve` of round 3 with no corrections. The list is still staged at the
-    press, and emptied once the queue runs the clear as a job of the round's lane."""
+    for `results.appeals.approve` of round 3. What becomes of the staged list, and that the
+    approval carries no corrections, `test_finalize_reviews.py` pins through a real round."""
     db_path = await _make_db(tmp_path, name="appeals_clear")
     state = _state(db_path, appeals=[_penalty()])
     view, asking = await _clear_asked(state, _staging_press(state))
@@ -671,17 +671,13 @@ async def test_confirming_the_clear_discards_and_finalises(tmp_path):
 
     with _manager(), p1, p2:
         await _press(view, "confirm_btn", press)
-        assert len(state.staged_appeals) == 1, "cleared at the press"
-        await run_queue(state.bot)
     await settle_background()
 
-    assert state.staged_appeals == []
     (payload,) = [
         json.loads(row["payload"]) for row in await change_rows(db_path)
         if row["kind"] == "results.appeals.approve"
     ]
     assert payload["round_id"] == ROUND_ID
-    assert payload["staged"] == []
     assert panel_closings(press.response.edit_message, asking.edit_original_response) == [
         CLEARING
     ]
