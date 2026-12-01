@@ -230,6 +230,7 @@ class _SessionSelectView(OneShotView):
             what=_session_choice(state, "appeals" if use_appeals_staging else "penalty"),
             lapse_detail=detail,
             lapse_text=f"⏱️ {detail}",
+            named_as_panel=True,
             timeout=120,
         )
         self.state = state
@@ -697,6 +698,7 @@ class _ConfirmClearView(OneShotView):
             member=member,
             what=_clear_confirmation(state, "penalty"),
             lapse_detail=self._KEPT,
+            named_as_panel=True,
             timeout=60,
         )
         self.state = state

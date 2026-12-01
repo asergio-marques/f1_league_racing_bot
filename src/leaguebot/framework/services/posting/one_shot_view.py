@@ -17,7 +17,8 @@ the `edit` of a followup posted with `wait=True`.
 **The view is handed what it uses** and looks nothing up on the bot: the change queue, the output
 router, the member who opened it, the command as the log line names it (`what`) and the detail of
 its lapse, and optionally the text the panel says on a lapse where "This confirmation lapsed." does
-not fit it. `on_error` is the base's.
+not fit it. A panel that no command opened is `named_as_panel`: its `what` is its name, and the
+queue's notes call it that, not "<name>'s confirmation". `on_error` is the base's.
 
 **Binding notes the confirmation open, and every ending notes it ended** (`confirmation.open`,
 `confirmation.end`; `open_confirmations.py`), so that one left open at a stop is recorded as lapsed
@@ -65,6 +66,7 @@ class OneShotView(LeagueView):
         what: str,
         lapse_detail: str,
         lapse_text: str | None = None,
+        named_as_panel: bool = False,
         timeout: float = 120,
     ) -> None:
         super().__init__(timeout=timeout)
@@ -75,6 +77,9 @@ class OneShotView(LeagueView):
         self._what = what
         self._lapse_detail = lapse_detail
         self._lapse_text = lapse_text or f"⏱️ This confirmation lapsed. {lapse_detail}"
+        # A panel a command opened is noted as "<command>'s confirmation"; one no command opened
+        # is noted as it is named, so that a stop notice never reads "…'s confirmation's confirmation".
+        self._note_name = what if named_as_panel else f"{what}'s confirmation"
         self._token = uuid.uuid4().hex
         self._edit: PanelEdit | None = None
         self._claimed = False
@@ -95,7 +100,7 @@ class OneShotView(LeagueView):
                         "what": self._what,
                         "detail": self._lapse_detail,
                     },
-                    what=f"{self._what}'s confirmation",
+                    what=self._note_name,
                     actor=self._member,
                     origin=ChangeOrigin.BOT,
                 ),
@@ -158,7 +163,7 @@ class OneShotView(LeagueView):
         await self._change_queue.ask(
             END,
             {"token": self._token},
-            what=f"{self._what}'s confirmation",
+            what=self._note_name,
             actor=self._member,
             origin=ChangeOrigin.BOT,
         )

@@ -365,6 +365,7 @@ class _AppealsConfirmClearView(OneShotView):
             member=member,
             what=_clear_confirmation(state, "appeals"),
             lapse_detail=self._KEPT,
+            named_as_panel=True,
             timeout=60,
         )
         self.state = state
