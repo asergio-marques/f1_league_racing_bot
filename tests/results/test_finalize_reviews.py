@@ -1074,9 +1074,12 @@ async def test_an_approval_goes_ahead_with_its_clear_still_in_hand(tmp_path):
     correction staged on round 3's appeals review (Pro) and presses "Yes, clear and proceed with no
     corrections": the clear waits on the stopped lane, still in hand, as the approval comes up on
     the league's. The approval is not refused for it: it goes ahead, and the round is final with no
-    correction applied."""
+    correction applied. The job stopping round 3's lane is then discarded: the clear, its round
+    final and its review ended, is dropped as no longer due, neither refused naming Alex nor
+    stopping the lane."""
+    lane = f"channel:{SUBMISSION_CHANNEL}"
     league = await _appeals_league(tmp_path)
-    await block_queue(league, lane=f"channel:{SUBMISSION_CHANNEL}")
+    await block_queue(league, lane=lane)
     state = _appeals_review(league)
 
     await _clear_and_proceed(league, state)
@@ -1086,6 +1089,13 @@ async def test_an_approval_goes_ahead_with_its_clear_still_in_hand(tmp_path):
     assert [row["state"] for row in await changes_of(league.db_path, APPEALS)] == ["DONE"]
     assert await round_status(league.db_path) == "FINAL"
     assert await one(league.db_path, "SELECT COUNT(*) FROM appeal_records") == 0
+
+    await discard_job(league.bot, lane=lane)
+
+    assert [row["state"] for row in await changes_of(league.db_path, STAGE)] == ["DROPPED"]
+    assert "is no longer due: its conversation was ended" in league.log()
+    assert f"refused for Alex (`<@{STEWARD}>`)" not in league.log()
+    assert await stopped_at(league) is None
 
 
 async def test_a_failing_appeals_audit_does_not_stop_the_close(tmp_path):
