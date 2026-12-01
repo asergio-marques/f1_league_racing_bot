@@ -28,8 +28,6 @@ from leaguebot.framework.utils.log_lines import abandoned_line
 from leaguebot.framework.utils.member_names import member_named
 from tests.support.change_queue import http_error, member, member_interaction
 
-NOT_YET = "#750: no private panel closes in place yet (OneShotView is unbuilt)"
-
 WHAT = "`/thing do`"
 DETAIL = "Nothing was changed. Run `/thing do` again to start over."
 DONE = "✅ Done."
@@ -207,7 +205,6 @@ async def test_a_lapse_after_a_claim_does_nothing():
     assert not router.post_log.await_args_list
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("ending", ["unanswered", "answered", "lapse"])
 async def test_an_edit_discord_refuses_is_recorded_and_the_outcome_stands(ending):
     """Discord refuses to edit the panel, through the press's response, through the bound edit
@@ -248,7 +245,6 @@ async def test_an_edit_discord_refuses_is_recorded_and_the_outcome_stands(ending
     assert len(_asks(queue, "confirmation.end")) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_binding_asks_for_the_confirmation_to_be_noted_open_as_the_bots_own():
     """Binding the panel asks the queue, in the background, to note the confirmation open: once,
     with no interaction, so no acknowledgement lands on the panel, and as the bot's own change.
@@ -273,7 +269,6 @@ async def test_binding_asks_for_the_confirmation_to_be_noted_open_as_the_bots_ow
     assert not _asks(queue, "confirmation.end")
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("ending", ["press", "lapse"])
 async def test_each_ending_is_noted_once_after_the_open_and_after_the_press_is_answered(ending):
     """However the panel ends, the queue is asked once to note it ended, for the same token as

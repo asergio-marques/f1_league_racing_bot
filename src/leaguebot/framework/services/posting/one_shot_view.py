@@ -17,18 +17,29 @@ the `edit` of a followup posted with `wait=True`.
 **The view is handed what it uses** and looks nothing up on the bot: the change queue, the output
 router, the member who opened it, the command as the log line names it (`what`) and the detail of
 its lapse. `on_error` is the base's.
+
+**Binding notes the confirmation open, and every ending notes it ended** (`confirmation.open`,
+`confirmation.end`; `open_confirmations.py`), so that one left open at a stop is recorded as lapsed
+at the next start. Both are asked in the background, as the bot's own change and with no
+interaction, so that no acknowledgement lands on the panel; an ask that fails costs the panel
+nothing. The end is asked only after the open's ask has returned, and only after the panel has been
+closed, which answers the press: a note never delays the answer, and never overtakes its open.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
 
 import discord
 
+from leaguebot.framework.models.change import ChangeOrigin
+from leaguebot.framework.services.posting.open_confirmations import END, OPEN
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
+from leaguebot.framework.utils.background import start_background
 from leaguebot.framework.utils.league_server import LeagueView
 from leaguebot.framework.utils.log_lines import abandoned_line, buttons_not_removed_line, refuse
 from leaguebot.framework.utils.member_names import member_named
@@ -64,10 +75,29 @@ class OneShotView(LeagueView):
         self._token = uuid.uuid4().hex
         self._edit: PanelEdit | None = None
         self._claimed = False
+        self._open_noted: asyncio.Task[None] | None = None
+        self._end_noted = False
 
     def bind(self, edit: PanelEdit) -> None:
-        """Bind the panel, once posted, to *edit*, the call that edits it."""
+        """Bind the panel, once posted, to *edit*, the call that edits it, and note it open."""
         self._edit = edit
+        if self._open_noted is None:
+            self._open_noted = start_background(
+                self._change_queue.ask(
+                    OPEN,
+                    {
+                        "token": self._token,
+                        "member_named": self._named,
+                        "member_id": self._member.id,
+                        "what": self._what,
+                        "detail": self._lapse_detail,
+                    },
+                    what=f"{self._what}'s confirmation",
+                    actor=self._member,
+                    origin=ChangeOrigin.BOT,
+                ),
+                name="note a confirmation open",
+            )
 
     async def claim(self, interaction: discord.Interaction) -> bool:
         """Claim the panel for the press *interaction*, True where it is the first.
@@ -87,7 +117,7 @@ class OneShotView(LeagueView):
         Through *interaction*'s response where it is given and not yet answered, through the bound
         edit otherwise. An edit Discord refuses leaves the buttons on the panel, and one line in
         the log channel says so (`buttons_not_removed_line`): a press of one is refused, and the
-        outcome stands.
+        outcome stands. The panel is then noted ended, in the background.
         """
         self._claimed = True
         try:
@@ -97,6 +127,25 @@ class OneShotView(LeagueView):
                 )
         finally:
             self.stop()
+            self._note_ended()
+
+    def _note_ended(self) -> None:
+        """Note the confirmation ended, once, in the background, behind its open's ask."""
+        if self._open_noted is None or self._end_noted:
+            return
+        self._end_noted = True
+        start_background(self._ask_ended(self._open_noted), name="note a confirmation ended")
+
+    async def _ask_ended(self, opened: asyncio.Task[None]) -> None:
+        """Ask for the end to be noted once *opened*'s ask has returned, whatever became of it."""
+        await asyncio.wait([opened])
+        await self._change_queue.ask(
+            END,
+            {"token": self._token},
+            what=f"{self._what}'s confirmation",
+            actor=self._member,
+            origin=ChangeOrigin.BOT,
+        )
 
     async def _replace(self, interaction: discord.Interaction | None, text: str) -> bool:
         """Edit the panel to say *text*, with no buttons; whether Discord took the edit."""
