@@ -28,11 +28,6 @@ from tests.support.scheduler import PausingScheduler
 
 SERVER_ID = 9100
 
-NOT_YET = (
-    "#750: the backup question is not yet a one-shot panel that says its cancel and its expiry "
-    "in the question"
-)
-
 
 def _view_class():
     """The question's view, `season_review_workflows.BackupBeforeApprovalView`."""
@@ -86,17 +81,6 @@ def _interaction():
     return interaction
 
 
-def _closed_with(*edits) -> str:
-    """The text the question was closed with, its buttons taken away, through any of *edits*:
-    a press's own response, or the edit the question was bound to."""
-    return "\n".join(
-        str(call.kwargs.get("content"))
-        for edit in edits
-        for call in edit.await_args_list
-        if "view" in call.kwargs and call.kwargs["view"] is None
-    )
-
-
 def _reply(interaction) -> str:
     return "\n".join(
         str(call.args[0]) for call in interaction.followup.send.await_args_list if call.args
@@ -139,53 +123,6 @@ async def test_an_already_expired_window_approves_nothing():
 
     assert await _offer(cog, interaction, _later(-1)) is False
     assert "Nothing has been approved" in _reply(interaction)
-
-
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
-async def test_silence_expires_the_approval(monkeypatch):
-    """`answer` stays None on a timeout, which is how silence is told from a spoken no. The
-    question itself says the review expired and nothing has been approved (#750)."""
-    cog = _cog()
-    interaction = _interaction()
-
-    async def _lapses(self):
-        # As Discord times a view out: its time is up, and nobody pressed.
-        await self.on_timeout()
-        self.stop()
-
-    monkeypatch.setattr(_view_class(), "wait", _lapses)
-
-    assert await _offer(cog, interaction, _later(300)) is False
-    said = _closed_with(interaction.followup.send.return_value.edit)
-    assert "expired" in said
-    assert "Nothing has been approved" in said
-
-
-# ── The answers ───────────────────────────────────────────────────────────
-
-
-async def _cancelled(cog, monkeypatch):
-    """Put the question, and press its Cancel as it waits. Returns whether the approval goes on,
-    the approval's interaction and the press."""
-    interaction = _interaction()
-    press = _interaction()
-
-    async def _pressed(self):
-        await type(self).cancel(self, press, MagicMock())
-
-    monkeypatch.setattr(_view_class(), "wait", _pressed)
-    result = await _offer(cog, interaction, _later(300))
-    return result, interaction, press
-
-
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
-async def test_cancelling_approves_nothing(monkeypatch):
-    """The question itself says nothing has been approved (#750)."""
-    result, interaction, press = await _cancelled(_cog(), monkeypatch)
-
-    assert result is False
-    said = _closed_with(press.response.edit_message, interaction.followup.send.return_value.edit)
-    assert "Nothing has been approved" in said
 
 
 # ── The view itself ───────────────────────────────────────────────────────

@@ -360,7 +360,9 @@ async def test_a_decided_question_lets_the_approval_go_on(answer):
 async def test_cancelling_stops_the_approval():
     """Cancel stops the approval, and the question itself says it was cancelled and that
     nothing has been approved or saved, with no buttons left; no separate reply follows it
-    (#750)."""
+    (#750). Silence is said differently, as an expiry naming the way back
+    (`test_a_backup_question_that_lapses_is_recorded`): one is a decision, the other a review
+    that expired while nobody was looking, and a maintainer needs to know which happened."""
     cog = _make_cog()
     interaction = _interaction()
     press = _button_interaction()
@@ -372,56 +374,6 @@ async def test_cancelling_stops_the_approval():
         CANCELLED
     ]
     assert "Nothing has been approved" not in _replied(interaction)
-
-
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
-async def test_silence_and_cancelling_are_reported_differently():
-    """One is a decision, the other is a review that expired while nobody was looking —
-    and a maintainer needs to know which happened before they re-run the review. Each is said
-    in the question itself (#750)."""
-    cog = _make_cog()
-    cancelled = _interaction()
-    press = _button_interaction()
-    lapsed = _interaction()
-
-    await _asked(cog, cancelled, "cancel", press=press)
-    await _asked(cog, lapsed, None)
-
-    said_cancelled = _closings(
-        press.response.edit_message, cancelled.followup.send.return_value.edit
-    )
-    said_lapsed = _closings(lapsed.followup.send.return_value.edit)
-    assert said_cancelled and said_lapsed
-    assert said_cancelled != said_lapsed
-
-
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
-@pytest.mark.parametrize("answer", [None, "cancel"])
-async def test_every_refusal_says_nothing_was_approved(answer):
-    """A maintainer who has just watched a question time out needs to know the season is
-    untouched rather than half-armed. The question itself says so (#750)."""
-    cog = _make_cog()
-    interaction = _interaction()
-    press = _button_interaction()
-
-    await _asked(cog, interaction, answer, press=press)
-
-    [said] = _closings(press.response.edit_message, interaction.followup.send.return_value.edit)
-    assert "Nothing has been approved" in said
-
-
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
-@pytest.mark.parametrize("answer", [None, "cancel"])
-async def test_a_refusal_names_the_way_back(answer):
-    """The question itself says how to start again, or that nothing was saved (#750)."""
-    cog = _make_cog()
-    interaction = _interaction()
-    press = _button_interaction()
-
-    await _asked(cog, interaction, answer, press=press)
-
-    [said] = _closings(press.response.edit_message, interaction.followup.send.return_value.edit)
-    assert "/season placements-review" in said or "nothing has been saved" in said
 
 
 # ---------------------------------------------------------------------------
