@@ -985,13 +985,14 @@ class TestAttendancePreview:
         [
             pytest.param("names-follow-teams", id="names-follow-teams"),
             pytest.param("names-against-teams", id="names-against-teams"),
+            pytest.param("named-teams-against-names", id="named-teams-against-names"),
             pytest.param(
                 "reserve-against-name",
                 id="reserve-against-name",
                 marks=pytest.mark.xfail(
                     strict=True,
-                    reason="#713: the attendance preview does not yet draw the sacked driver "
-                    "as holding no seat",
+                    reason="#713: the attendance preview does not yet mark Sacked a driver of "
+                    "a named team and draw them holding no seat",
                 ),
             ),
         ],
@@ -1008,15 +1009,59 @@ class TestAttendancePreview:
         Once with Bluewave's first driver moved to a third seat in Redline and renamed Zed, and
         Bluewave's second, the one marked Sacked, renamed Abe: the two level on points are then
         Zed of Redline and Abe holding no seat, ordered one way by seat (Zed first) and the other
-        way by name (Abe first). Once with Bluewave's first driver moved to the reserve team and
-        renamed Abe, the one marked Sacked, Bluewave renamed Williams and its second driver Zed:
-        holding no seat ranks after every named team, so Zed of Williams is drawn first, though
-        both 'Unseated' and Abe sort before them."""
+        way by name (Abe first). Once with Bluewave given three more seated drivers, its first
+        renamed Zed and Redline's second renamed Abe: those two are level on 1 point, neither of
+        them the driver marked Sacked, and are ordered one way by team (Zed, Bluewave, first) and
+        the other way by name (Abe first). Once with Bluewave's first driver moved to the reserve
+        team and renamed Abe, Bluewave renamed Williams and its second driver Zed: the preview
+        marks Sacked a driver of a named team, so Zed is drawn holding no seat and Abe keeps the
+        reserve row, and holding no seat ranks after the reserve team, so Abe is drawn first."""
         from pathlib import Path
 
         from leaguebot.image.utils.svg_document import load_svg
 
-        if case != "names-follow-teams":
+        if case == "named-teams-against-names":
+            async with get_connection(db_path) as db:
+                cursor = await db.execute(
+                    "SELECT season_id FROM divisions WHERE id = ?", (league,)
+                )
+                season_id = (await cursor.fetchone())[0]
+                await db.execute(
+                    "UPDATE team_instances SET max_seats = 5 WHERE name = 'Bluewave'"
+                )
+                for seat_number in (3, 4, 5):
+                    user_id = 9_200_000 + seat_number
+                    cursor = await db.execute(
+                        "INSERT INTO team_seats (team_instance_id, seat_number) "
+                        "SELECT id, ? FROM team_instances WHERE name = 'Bluewave'",
+                        (seat_number,),
+                    )
+                    seat_id = cursor.lastrowid
+                    cursor = await db.execute(
+                        "INSERT INTO driver_profiles (discord_user_id, current_state) "
+                        "VALUES (?, 'ACTIVE')",
+                        (user_id,),
+                    )
+                    profile_id = cursor.lastrowid
+                    await db.execute(
+                        "INSERT INTO signup_records (created_at, discord_user_id, "
+                        "server_display_name, discord_username, nationality) "
+                        "VALUES ('2026-01-01T00:00:00+00:00', ?, ?, 'd', 'British')",
+                        (str(user_id), f"Bluewave {seat_number}"),
+                    )
+                    await db.execute(
+                        "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                        "division_id, team_seat_id) VALUES (?, ?, ?, ?)",
+                        (profile_id, season_id, league, seat_id),
+                    )
+                for old_name, new_name in (("Bluewave 1", "Zed"), ("Redline 2", "Abe")):
+                    await db.execute(
+                        "UPDATE signup_records SET server_display_name = ? "
+                        "WHERE server_display_name = ?",
+                        (new_name, old_name),
+                    )
+                await db.commit()
+        elif case != "names-follow-teams":
             async with get_connection(db_path) as db:
                 if case == "names-against-teams":
                     await db.execute(
@@ -1083,9 +1128,13 @@ class TestAttendancePreview:
         assert level, "the preview draws no two drivers level on points"
         if case == "names-against-teams":
             assert any(a[2] != b[2] for a, b in level), "no two drivers level across teams"
+        if case == "named-teams-against-names":
+            assert (("bluewave", "zed"), ("redline", "abe")) in [
+                (a[2:], b[2:]) for a, b in level
+            ]
         if case == "reserve-against-name":
             assert [(a[2:], b[2:]) for a, b in level] == [
-                (("williams", "zed"), ("unseated", "abe"))
+                (("reserve", "abe"), ("unseated", "zed"))
             ]
         assert all(a[1:] <= b[1:] for a, b in level)
 
