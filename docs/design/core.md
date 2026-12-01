@@ -1008,9 +1008,10 @@ and the audit entries, its own first and then those the modules' part hands back
 (the names it seeded and the audit entries of its writes, declared by core as `AmendmentPart` is).
 Turning it off is one save too (`switch_test_mode_off_on`), clearing the flag and nothing else,
 followed by the jobs the modules hand back through `test_mode_flushed` to clear what test mode
-posted, and the deletion of the saved backup. A season's end switches it off in its own `end` save. After the save of the toggle and of a season's end the swap of the `/driver` and
-`/signup` commands is the first job (`swap_test_mode_commands_step`). Whether a real driver stands
-in the way is counted by `count_live_real_drivers`. `/test-mode nationality` is a `Setting`.
+posted, and the deletion of the saved backup. A season's end switches it off in its own `end` save.
+After the save of the toggle and of a season's end the swap of the `/driver` and `/signup` commands
+is the first job (`swap_test_mode_commands_step`). Whether a real driver stands in the way is
+counted by `count_live_real_drivers`. `/test-mode nationality` is a `Setting`.
 
 **Six more test-mode commands are each a change of their own, in one shape:**
 `/test-mode set-former-driver` (`core.test_mode_former_driver`), the four roster commands of
@@ -1030,22 +1031,21 @@ accounts hold any signup record (`signed_up_read`), which signup answers, whethe
 through core's reader of the divisions a driver raced in (`divisions_raced_read`) and the
 former-driver flag, and whether it holds a committed seat, never the signup or results tables, so
 core reads no table another module owns. The listing, the removal and the clear judge seats and
-placements in the live season only (core specification, "Test mode" and "Fake drivers and
-rosters"). The order of the
-refusals, and the clear's sentence for the drivers who have signed up, are the core
+placements in the live season only (core specification, "Test mode" and "Fake drivers and rosters").
+The order of the refusals, and the clear's sentence for the drivers who have signed up, are the core
 specification's ("Fake drivers and rosters").
 
 **The id rule is carried by the allocator and the import check.** A deleted fake driver's signups
 stay under its id (a signup is kept by account). The roster's remove and clear refuse a fake driver
-who holds a signup, and no way out of test mode deletes one, so signups are left under a deleted
-id only in a database older than the rule, where a fake driver was deleted before fake drivers were
+who holds a signup, and no way out of test mode deletes one, so signups are left under a deleted id
+only in a database older than the rule, where a fake driver was deleted before fake drivers were
 kept (an abort deletes the season's own signups with the season). A new fake driver given the same
-id would show the old one's signup. The allocator therefore steps from the highest id held to the next that no
-signup holds, asking `signed_up_read`, and the import refuses a row whose id holds one where no
-driver holds that id (core specification, "Fake drivers and rosters"). The hook is a required
-parameter of the writer, the judgement and the import check, not a default, since a caller that left
-it out would hand a used id out without a sound. *Rejected:* deleting the signups with the driver,
-since the core specification keeps a deleted driver's signups with the season.
+id would show the old one's signup. The allocator therefore steps from the highest id held to the
+next that no signup holds, asking `signed_up_read`, and the import refuses a row whose id holds one
+where no driver holds that id (core specification, "Fake drivers and rosters"). The hook is a
+required parameter of the writer, the judgement and the import check, not a default, since a caller
+that left it out would hand a used id out without a sound. *Rejected:* deleting the signups with the
+driver, since the core specification keeps a deleted driver's signups with the season.
 
 **`/test-mode roster sign-up-bulk` creates in core and signs up in signup.** The one roster command
 judged on the season's state: it is refused unless signups are open (core specification, "Fake
@@ -1077,8 +1077,8 @@ mode is off. `switch_test_mode_off_on`'s docstring holds the whole reasoning, th
 included. *Rejected:* a separate `is_test_driver` filter on every reader of drivers, for a filter is
 a second place to forget, and a reader that lacked it would show a fake driver in a real league's
 list, where construction leaves nothing to forget. A fake driver always has its row, so the
-test-mode guard of `PlacementService` reads a missing profile as a
-real member and refuses it (core specification, "Test mode").
+test-mode guard of `PlacementService` reads a missing profile as a real member and refuses it (core
+specification, "Test mode").
 
 **Advancing reads one moment and asks the modules.** `advance_next_step` reads the next step and
 the steps passed over at one `now`, for the reason its docstring gives. Each module hands back its
