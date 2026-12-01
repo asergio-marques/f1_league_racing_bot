@@ -664,8 +664,11 @@ message's id with it (`panel_superseded`). The id belongs to the channel it was 
 signup that takes the row over in a new channel (`save_wizard_row_on`) clears it, and a press
 from a channel other than the row's `signup_channel_id` is refused on the same ground, so a
 panel left in the old, held channel can approve nothing of the new signup while the new panel
-is not yet recorded. A row with no id or no channel, or a press carrying none, is never refused
-on that ground.
+is not yet recorded. The two tests are judged apart and each stands only where both its sides are
+known: the message test needs a recorded id and a pressed message's id, the channel test a
+recorded channel and a pressed channel. A row with no id is therefore still refused on the
+channel, which is the very case of a row just taken over; a press carrying no id for a side is
+not refused on that side.
 
 **The information message and the closed notice are the window's two standing posts**, and the
 channel always shows one or the other: an opening takes the notice down only once its message is up
