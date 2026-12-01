@@ -127,7 +127,6 @@ def _closed_with(call: Any, text: str) -> bool:
     )
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("deferred", [False, True], ids=["unanswered", "answered"])
 async def test_a_press_closes_the_panel_with_its_text_and_no_buttons(deferred):
     """A press the panel's handler has not yet answered closes it through the press's own
@@ -152,7 +151,6 @@ async def test_a_press_closes_the_panel_with_its_text_and_no_buttons(deferred):
     assert view.done == [press]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_second_press_is_refused_recorded_and_does_nothing():
     """A second press, arriving after the first has claimed the panel but before it has closed
     it, is told the confirmation has already been answered, seen by them alone; the refusal is
@@ -175,7 +173,6 @@ async def test_a_second_press_is_refused_recorded_and_does_nothing():
     assert lines[0].startswith(f"⛔ {WHAT} refused for {member_named('Other', 4343)}")
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_lapse_closes_the_panel_and_records_it_once():
     """Left unanswered until it times out, the panel is closed with its lapse, no buttons left,
     and the lapse is recorded once, naming the member who opened it, with the detail beneath."""
@@ -195,7 +192,6 @@ async def test_a_lapse_closes_the_panel_and_records_it_once():
     assert lines == [abandoned_line(NAMED, WHAT, lapsed=True, detail=DETAIL)]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_lapse_after_a_claim_does_nothing():
     """A panel a press has claimed is the press's to close: timing out after the claim neither
     edits the panel nor records a lapse."""
@@ -311,7 +307,6 @@ async def test_each_ending_is_noted_once_after_the_open_and_after_the_press_is_a
     assert order.index("confirmation.end asked") > order.index("panel closed")
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_an_ask_that_fails_leaves_the_panel_working():
     """The queue raising on the open and on the end costs the panel nothing: a press still closes
     it with its text, and nothing raises to the press."""
