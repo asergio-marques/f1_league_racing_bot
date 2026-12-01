@@ -521,3 +521,50 @@ async def test_an_amended_resubmission_replaces_the_earlier_tables(tmp_path, mon
         assert message_id not in league.channel(RESULTS_CHANNEL).messages
         assert (league.events.index(("delete", RESULTS_CHANNEL, message_id))
                 > league.events.index(("send", RESULTS_CHANNEL, amended)))
+
+
+@pytest.mark.xfail(strict=True, reason="#750: a resubmission's points-configuration picker is "
+                                       "not recorded or taken down when the resubmission ends")
+@pytest.mark.parametrize("end", ["cancel", "restart"])
+async def test_a_resubmission_s_picker_closes_when_the_resubmission_ends(
+    tmp_path, monkeypatch, end,
+):
+    """The season has two points configurations attached, "Standard" and "Heavy". Alex resubmits
+    round 3 and pastes its Qualifying, and the picker asking which configuration scores it stands
+    in channel 702. The resubmission then ends: Alex presses Cancel on the announcement, or the
+    bot restarts and its start-up abandons the resubmission. Once the review is back, the picker
+    reads "ℹ️ This choice is closed: the resubmission ended.", its buttons taken off, no
+    `config_choices` row is left, and the queue is not stopped."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    async with get_connection(league.db_path) as db:
+        for name in ("Standard", "Heavy"):
+            await db.execute(
+                "INSERT OR IGNORE INTO points_config_store (config_name) VALUES (?)", (name,)
+            )
+            await db.execute(
+                "INSERT INTO season_points_links (season_id, config_name) VALUES (?, ?)",
+                (1, name),
+            )
+        await db.commit()
+    await _press_resubmit(league)
+    await _type(league, "1, <@102>, FER, Soft, 1:19.000, N/A\n"
+                        "2, <@101>, FER, Soft, 1:19.500, +0.500")
+    [picker] = [message for message in league.channel(SUBMISSION_CHANNEL).messages.values()
+                if message.view is not None
+                and "Select the points configuration" in str(message.content)]
+
+    if end == "cancel":
+        view = _announcement(league).view
+        press = member_interaction(league.bot, user=_manager())
+        press.channel_id = SUBMISSION_CHANNEL
+        cancel = next(item for item in view.children if getattr(item, "label", None) == "Cancel")
+        await cancel.callback(press)
+        await run_queue(league.bot)
+    else:
+        await _recover(league)
+
+    assert await stopped_job(league.db_path) is None
+    assert (await _row(league))["resubmitting"] == 0
+    assert picker.content == "ℹ️ This choice is closed: the resubmission ended."
+    assert picker.view is None
+    assert await _rows(league, "SELECT message_id FROM config_choices") == []
