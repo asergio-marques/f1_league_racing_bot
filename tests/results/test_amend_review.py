@@ -50,11 +50,19 @@ import pytest
 
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.results.cogs.results_cog import ResultsCog
+from tests.support.change_queue import panel_closings
 from tests.support.undecorate import undecorate
 from tests.support.switches import answer_switch
 
 SERVER_ID = 12108
 SEASON_ID = 1
+NOT_YET = (
+    "#750: /results amend review's panel is not yet a one-shot panel, handed the member, the "
+    "queue and the router, that closes in place"
+)
+#: What the panel reads once Admin presses Approve, or Reject.
+APPROVAL_ASKED = "✅ Approval asked for. The outcome follows."
+REJECTED = "ℹ️ Amendment rejected. Modification store and amendment mode remain active."
 
 
 # ---------------------------------------------------------------------------
@@ -79,8 +87,17 @@ def _make_cog(
     bot.output_router = MagicMock()
     bot.output_router.post_log = AsyncMock(return_value=None)
     # The change queue the Approve button asks (#439, slice 3); what it then does is the queue's.
+    # `approval_asks` records every change asked but the panel's own bookkeeping, its notes that
+    # it opened and ended (#750), which the queue is asked for too.
     bot.change_queue = MagicMock()
-    bot.change_queue.ask = AsyncMock(return_value=None)
+    bot.approval_asks = AsyncMock(return_value=None)
+
+    async def _ask(kind, *args, **kwargs):
+        if str(kind).startswith("confirmation."):
+            return 1
+        return await bot.approval_asks(kind, *args, **kwargs)
+
+    bot.change_queue.ask = AsyncMock(side_effect=_ask)
     # The league's server, on which the admin who ran the review (id 77) is Admin: a lapse
     # names who started it from their id alone.
     admin = SimpleNamespace(id=77, display_name="Admin")
@@ -116,7 +133,8 @@ def _interaction(cog: ResultsCog | None = None):
     interaction.response.send_message = AsyncMock(side_effect=_answer)
     interaction.response.defer = AsyncMock(side_effect=_answer)
     interaction.followup = MagicMock()
-    interaction.followup.send = AsyncMock()
+    # A follow-up sent with `wait=True` is a message the panel is bound to and closed through.
+    interaction.followup.send = AsyncMock(return_value=MagicMock(edit=AsyncMock()))
     interaction.edit_original_response = AsyncMock()
     interaction.pressed_by = None
     return interaction
@@ -197,7 +215,8 @@ async def _review(
 
     *held* is the open round amendment the panel finds, if any (#345).
 
-    Returns the stubs, "approve" being the queue's `ask`, which the press awaits (#439).
+    Returns the stubs, "approve" being the queue's `ask` of every change but the panel's own
+    bookkeeping, which the press awaits (#439).
     """
     interaction.client.output_router = cog.bot.output_router
     pressing = _press_interaction(cog)
@@ -265,7 +284,7 @@ async def _review(
                 await _answer_panel(panel)
     finally:
         discord.ui.View.wait = original  # type: ignore[assignment]
-    return {"approve": cog.bot.change_queue.ask, "validate": validate, "faults": faults}
+    return {"approve": cog.bot.approval_asks, "validate": validate, "faults": faults}
 
 
 def _logged_lines(cog) -> list[str]:
@@ -445,9 +464,11 @@ async def test_the_panel_does_not_refuse_the_button():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_approving_asks_the_queue_for_the_season_s_approval():
     """One ask, of the points approval's kind, naming the season by id and number, through
-    the press and under the command's name."""
+    the press and under the command's name. The panel itself reads "✅ Approval asked for. The
+    outcome follows.", with no buttons left (#750)."""
     from leaguebot.results.services.points.points_amendment_change import KIND
 
     cog = _make_cog()
@@ -460,6 +481,7 @@ async def test_approving_asks_the_queue_for_the_season_s_approval():
     assert call.args == (KIND, {"season_id": SEASON_ID, "season_number": 1})
     assert call.kwargs["interaction"] is interaction.pressed_by
     assert call.kwargs["what"] == "`/results amend review`"
+    assert panel_closings(interaction.pressed_by.response.edit_message) == [APPROVAL_ASKED]
 
 
 # ---------------------------------------------------------------------------
@@ -467,17 +489,19 @@ async def test_approving_asks_the_queue_for_the_season_s_approval():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_rejecting_leaves_amendment_mode_active():
     """Rejection is "not these changes", not "abandon the amendment" — conflating the two
-    would throw away an evening's staging on a misread button."""
+    would throw away an evening's staging on a misread button. The panel itself reads "ℹ️
+    Amendment rejected. Modification store and amendment mode remain active.", with no buttons
+    left and no separate message sent (#750)."""
     cog = _make_cog()
     interaction = _interaction()
 
     await _review(cog, interaction, press="reject")
 
-    replied = _replied(interaction)
-    assert "Modification store and amendment mode remain active" in replied
-    assert "Amendment rejected" in replied
+    assert panel_closings(interaction.pressed_by.response.edit_message) == [REJECTED]
+    assert "Amendment rejected" not in _replied(interaction)
 
 
 _NOTHING_APPROVED = (
@@ -500,10 +524,15 @@ async def test_a_rejection_is_recorded_as_a_cancel():
     assert not any(line.startswith(("⛔", "⌛")) for line in lines)
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_panel_nobody_answers_changes_nothing():
-    """The panel lapses after five minutes (#482): its buttons come down through the
-    command's own interaction, the admin is told nothing was approved, and one lapse line
-    names who ran it — neither approved nor rejected, the amendment left as it was."""
+    """The panel lapses after five minutes (#482): the panel itself, a follow-up sent as a
+    message it is bound to, reads "⌛ This review lapsed after five minutes. Nothing has been
+    approved. The staged changes and amendment mode remain. Run `/results amend review` again.",
+    with no buttons left (#750), and one lapse line names who ran it — neither approved nor
+    rejected, the amendment left as it was."""
+    from leaguebot.results.cogs.points_amend_commands import _AMEND_REVIEW_LAPSED
+
     cog = _make_cog()
     interaction = _interaction()
 
@@ -513,18 +542,12 @@ async def test_a_panel_nobody_answers_changes_nothing():
         call for call in interaction.followup.send.await_args_list if "view" in call.kwargs
     )
     assert panel_call.kwargs["view"].timeout == 300
+    assert panel_call.kwargs.get("wait") is True
     stubs["approve"].assert_not_awaited()
     assert "rejected" not in _replied(interaction)
-    edits = interaction.edit_original_response.await_args_list
-    assert edits, "the panel's buttons were not taken down"
-    left = edits[-1].kwargs.get("view")
-    assert left is None or all(getattr(item, "disabled", True) for item in left.children)
-    followups = interaction.followup.send.await_args_list
-    told = [
-        str(call.args[0] if call.args else call.kwargs.get("content", ""))
-        for call in followups[followups.index(panel_call) + 1:]
-    ] + [str(call.kwargs.get("content", "")) for call in edits]
-    assert any("nothing" in text.lower() and "approved" in text.lower() for text in told)
+    message = interaction.followup.send.return_value
+    assert panel_closings(message.edit) == [_AMEND_REVIEW_LAPSED]
+    assert panel_closings(interaction.edit_original_response) == []
     lines = _logged_lines(cog)
     assert [line for line in lines if line.startswith("⌛")] == [
         f"⌛ `/results amend review` lapsed unconfirmed (started by Admin (<@77>))"
@@ -548,16 +571,18 @@ async def test_posting_the_panel_writes_one_line_naming_who_ran_it():
     assert "Success" not in posted[0]
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_press_is_answered_through_its_own_interaction():
     """The command's token can run out long before the approval finishes (D1): the queue is
-    handed the press, not yet answered, so its acknowledgement is the press's own response,
-    and the command's spent token is never used after the panel."""
+    handed the press, its response already spent closing the panel in place (#750), so its
+    acknowledgement follows the press, and the command's spent token is never used after the
+    panel."""
     cog = _make_cog()
     interaction = _interaction()
 
     async def _spent_after_the_panel(*_args, **kwargs):
         if "view" in kwargs:
-            return MagicMock()
+            return MagicMock(edit=AsyncMock())
         raise discord.NotFound(MagicMock(status=404, reason="Not Found"), "Unknown Webhook")
 
     interaction.followup.send = AsyncMock(side_effect=_spent_after_the_panel)
@@ -566,13 +591,13 @@ async def test_a_press_is_answered_through_its_own_interaction():
     async def _ask(*_args, **kwargs):
         answered_when_asked.append(kwargs["interaction"].response.is_done())
 
-    cog.bot.change_queue.ask = AsyncMock(side_effect=_ask)
+    cog.bot.approval_asks = AsyncMock(side_effect=_ask)
 
     stubs = await _review(cog, interaction, press="approve")
 
     stubs["approve"].assert_awaited_once()
     assert stubs["approve"].await_args.kwargs["interaction"] is interaction.pressed_by
-    assert answered_when_asked == [False]
+    assert answered_when_asked == [True]
     assert interaction.followup.send.await_count == 1, "the spent token was used again"
 
 
