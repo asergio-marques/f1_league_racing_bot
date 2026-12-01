@@ -1728,6 +1728,7 @@ TABLE_OWNER: dict[str, str] = {
     "round_standings_posts": "results", "called_off_notes": "results",
     "classification_posts": "results",
     "team_standings_snapshots": "results", "round_submission_channels": "results",
+    "config_choices": "results",
     "round_amend_channels": "results", "resubmission_drafts": "results",
     "amend_drafts": "results", "review_lock_warnings": "results", "penalty_records": "results", "appeal_records": "results",
     "verdict_banner_messages": "results", "division_results_config": "results",

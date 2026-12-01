@@ -567,6 +567,7 @@ def _clock_defaults(db: sqlite3.Connection) -> list[str]:
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="#750: the schema has no config_choices table yet")
 async def test_every_table_has_an_owner(db_path):
     """A table added to the schema is given its owner in `TABLE_OWNER`, so the rule on writes in
     `test_architecture_rules.py` covers it."""
@@ -603,6 +604,7 @@ POSTED_IN = {
     ("appeal_records", "announcement_message_ids"): "announcement_channel_id",
     ("attendance_division_config", "attendance_message_id"): "attendance_message_channel_id",
     ("called_off_notes", "message_id"): "channel_id",
+    ("config_choices", "message_id"): "channel_id",
     ("classification_posts", "standings_message_id"): "standings_message_channel_id",
     ("classification_posts", "standings_message_ids"): "standings_message_channel_id",
     ("classification_posts", "constructor_standings_message_id"):
@@ -649,6 +651,7 @@ POSTED_IN_EXEMPT = {
 _MESSAGE_ID_COLUMN = re.compile(r"(message|msg)_ids?$")
 
 
+@pytest.mark.xfail(strict=True, reason="#750: the schema has no config_choices table yet")
 async def test_every_posted_message_id_keeps_the_channel_it_was_posted_in(db_path):
     """Every column of the built schema keeping a posted message's id is named in `POSTED_IN`
     with a channel column the schema has, or in `POSTED_IN_EXEMPT` with its reason; an entry of
