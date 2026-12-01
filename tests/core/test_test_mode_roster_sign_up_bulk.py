@@ -63,9 +63,6 @@ _ALPHA_SIGNED_UP = "Line 2: **Mock Alpha** has already signed up."
 _ALPHA_PLACED = "Line 2: **Mock Alpha** is already placed."
 
 #: Why a test naming a held ID fails until #729 is built.
-_NAME_CLASH = "#729: a held ID named under another name is not yet refused as another driver's"
-_SIGNED_UP_HELD = "#729: a held driver who has signed up is not yet refused as signed up"
-_PLACED_HELD = "#729: a held driver placed with no signup is not yet refused as placed"
 _HELD = "#729: sign-up-bulk does not yet sign up a held driver of the same name where it stands"
 _ALPHA_HOLDS_A_SIGNUP = (
     f"Line 2: the ID {ALPHA} still holds the signup of a deleted fake driver."
@@ -463,15 +460,12 @@ _REFUSALS = [
     pytest.param(_signup_unwired, SIGN_UPS, "⛔", id="the signup module signed up to no hook"),
     pytest.param(
         _alpha_taken, SIGN_UPS, _ALPHA_TAKEN, id="an ID held under another name",
-        marks=pytest.mark.xfail(strict=True, reason=_NAME_CLASH),
     ),
     pytest.param(
         _alpha_unassigned, SIGN_UPS, _ALPHA_SIGNED_UP, id="a driver already signed up",
-        marks=pytest.mark.xfail(strict=True, reason=_SIGNED_UP_HELD),
     ),
     pytest.param(
         _alpha_placed, SIGN_UPS, _ALPHA_PLACED, id="a driver already placed",
-        marks=pytest.mark.xfail(strict=True, reason=_PLACED_HELD),
     ),
     pytest.param(
         _alpha_holds_a_signup, SIGN_UPS, _ALPHA_HOLDS_A_SIGNUP, id="an ID that holds a signup",

@@ -59,8 +59,6 @@ _ALPHA_SIGNED_UP = (
 )
 
 #: Why a test naming a held ID fails until #729 is built.
-_NAME_CLASH = "#729: a held ID named under another name is not yet refused as another driver's"
-_SIGNED_UP_HELD = "#729: a held driver who has signed up is not yet refused as signed up"
 _HELD = "#729: add-bulk does not yet leave a held driver of the same name alone"
 _ALPHA_HOLDS_A_SIGNUP = (
     "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
@@ -310,7 +308,6 @@ async def _alpha_holds_a_signup(league) -> None:
         ),
         pytest.param(
             _alpha_taken, ROSTER, _ALPHA_TAKEN, id="a fault the database must answer",
-            marks=pytest.mark.xfail(strict=True, reason=_NAME_CLASH),
         ),
         pytest.param(
             _alpha_a_real_driver, ROSTER, _ALPHA_A_REAL_DRIVER, id="an ID a real driver holds",
@@ -320,7 +317,6 @@ async def _alpha_holds_a_signup(league) -> None:
         ),
         pytest.param(
             _alpha_signing_up, ROSTER, _ALPHA_SIGNED_UP, id="a driver already signed up",
-            marks=pytest.mark.xfail(strict=True, reason=_SIGNED_UP_HELD),
         ),
     ],
 )
@@ -360,7 +356,6 @@ async def _test_mode_off(league) -> None:
         pytest.param(_test_mode_off, _NOT_IN_TEST_MODE, id="test mode turned off"),
         pytest.param(
             _alpha_taken, _ALPHA_TAKEN, id="Mock Alpha's ID taken",
-            marks=pytest.mark.xfail(strict=True, reason=_NAME_CLASH),
         ),
     ],
 )

@@ -69,6 +69,7 @@ from leaguebot.core.services.test_mode.test_roster_service import (
     seat_on,
     signed_up_among,
 )
+from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
 from leaguebot.core.utils.roster_import import ParsedDriver, format_roster_errors
@@ -267,9 +268,13 @@ def _drivers_of(payload: dict[str, Any]) -> list[ParsedDriver]:
     return [ParsedDriver(**driver) for driver in payload["drivers"]]
 
 
-def test_roster_add_bulk_change(*, signed_up_read: AwaitedHook) -> ChangeType:
+def test_roster_add_bulk_change(
+    *, signed_up_read: AwaitedHook, modules: ModuleService
+) -> ChangeType:
     """The `core.test_roster_add_bulk` change type, for the builder to register: *signed_up_read* is
-    the hook signup signs up to so that an ID holding a signup is refused.
+    the hook signup signs up to so that an ID holding a signup is refused, and *modules* the
+    league's modules, asked whether signup is on to word the refusal of a held driver past Not
+    Signed Up.
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
     not on, and every fault the database shows in the roster
@@ -285,7 +290,7 @@ def test_roster_add_bulk_change(*, signed_up_read: AwaitedHook) -> ChangeType:
         refusal = await standing_refusal_on(db)
         if refusal is not None:
             return refusal
-        judged = await judge_bulk_on(db, _drivers_of(payload), signed_up_read)
+        judged = await judge_bulk_on(db, _drivers_of(payload), signed_up_read, modules)
         return format_roster_errors(judged) if isinstance(judged, list) else judged
 
     async def check(ctx: CheckContext) -> Verdict:

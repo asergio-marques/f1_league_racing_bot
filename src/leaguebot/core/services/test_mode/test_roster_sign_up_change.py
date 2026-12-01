@@ -60,6 +60,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
+from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
 
@@ -119,11 +120,13 @@ def test_roster_sign_up_bulk_change(
     fake_signups_ready_read: AwaitedHook,
     fake_signups_approved: AwaitedHook,
     signed_up_read: AwaitedHook,
+    modules: ModuleService,
     now: Callable[[], datetime],
 ) -> ChangeType:
     """The `core.test_roster_sign_up_bulk` change type, for the builder to register:
     *fake_signups_ready_read*, *fake_signups_approved* and *signed_up_read* are the hooks signup
-    signs up to, and *now* the queue's clock, read when the save runs."""
+    signs up to, *modules* the league's modules, asked whether signup is on to word the refusal of a
+    held driver past Not Signed Up, and *now* the queue's clock, read when the save runs."""
 
     async def judge(db: aiosqlite.Connection, payload: dict[str, Any]) -> BulkPlan | str:
         """The plan to create and sign up the list, or the reply refusing it, every fault named."""
@@ -134,7 +137,7 @@ def test_roster_sign_up_bulk_change(
         faults: list[str] = []
         answers = await fake_signups_ready_read.call(db)
         faults += [fault for answer in answers for fault in answer] if answers else [NO_SIGNUP]
-        judged = await judge_bulk_on(db, drivers, signed_up_read)
+        judged = await judge_bulk_on(db, drivers, signed_up_read, modules)
         plan = None if isinstance(judged, list) else judged
         faults += judged if isinstance(judged, list) else []
         faults += await _nationality_faults_on(db, drivers)

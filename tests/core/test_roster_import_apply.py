@@ -25,14 +25,6 @@ SERVER_ID = 7700
 
 HEADER = "ID,Driver name"
 
-#: Why a test calling the roster's writer fails until #729 is built: the writer does not yet take
-#: the module service it asks the signup switch of.
-_SWITCH = "#729: the roster's writer does not take the module service yet"
-
-#: Why the every-fault test fails until #729 is built: a held ID is still named as already on
-#: the server, not as another driver's.
-_NAME_CLASH = "#729: a held ID named under another name is not yet refused as another driver's"
-
 
 @pytest.fixture
 async def season(tmp_path):
@@ -115,7 +107,6 @@ async def _created(path) -> list[tuple[str, str]]:
 # ── The happy path ────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=_SWITCH)
 async def test_a_roster_is_created_at_not_signed_up_and_unseated(season):
     """The core specification's fake drivers, created at Not Signed Up: a roster of Quicksilver
     and Badger is imported into a season holding free seats in both divisions. Both are fake
@@ -137,7 +128,6 @@ async def test_a_roster_is_created_at_not_signed_up_and_unseated(season):
         assert (await cursor.fetchone())[0] == 0
 
 
-@pytest.mark.xfail(strict=True, reason=_SWITCH)
 @pytest.mark.parametrize("first, second", [(7, 9), (40, 41)],
                          ids=["7 and 9", "40 and 41, not consecutive with 1"])
 async def test_the_ids_written_are_the_ids_the_file_named(season, first, second):
@@ -151,7 +141,6 @@ async def test_the_ids_written_are_the_ids_the_file_named(season, first, second)
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=_NAME_CLASH)
 async def test_every_fault_is_reported_at_once(season):
     """Quicksilver and Badger are imported, and Quicksilver signs up; signup also keeps a signup
     under the next two IDs, one rejected and one approved, as deleted fake drivers leave them. Then
@@ -185,7 +174,6 @@ async def test_every_fault_is_reported_at_once(season):
     assert [name for _uid, name in await _created(season)] == ["Quicksilver", "Badger"]
 
 
-@pytest.mark.xfail(strict=True, reason=_SWITCH)
 async def test_no_season_is_reported(tmp_path):
     path = str(tmp_path / "empty.db")
     await run_migrations(path)
@@ -200,7 +188,6 @@ async def test_no_season_is_reported(tmp_path):
 # ── The real file ─────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=_SWITCH)
 async def test_the_import_is_what_roster_add_would_have_produced(season):
     """Created drivers must be indistinguishable from ones added one at a time, or the
     rest of test mode — listing, signup, placement — would treat them differently: a fake driver

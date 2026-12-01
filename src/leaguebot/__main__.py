@@ -966,12 +966,15 @@ def register_change_types(bot: LeagueBot) -> None:
     )
     bot.change_queue.register(test_mode_former_driver_change())
     bot.change_queue.register(test_roster_add_change(signed_up_read=bot.signed_up_read))
-    bot.change_queue.register(test_roster_add_bulk_change(signed_up_read=bot.signed_up_read))
+    bot.change_queue.register(
+        test_roster_add_bulk_change(signed_up_read=bot.signed_up_read, modules=bot.module_service)
+    )
     bot.change_queue.register(
         test_roster_sign_up_bulk_change(
             fake_signups_ready_read=bot.fake_signups_ready_read,
             fake_signups_approved=bot.fake_signups_approved,
             signed_up_read=bot.signed_up_read,
+            modules=bot.module_service,
             now=lambda: bot.change_queue.now(),
         )
     )
