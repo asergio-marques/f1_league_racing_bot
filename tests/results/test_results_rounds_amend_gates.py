@@ -69,10 +69,6 @@ OPEN = "results.amend.open"
 SEASON_ID = 1
 DIVISION_ID = 11
 ROUND_ID = 21
-NOT_YET = (
-    "#750: the /results rounds amend session picker is not yet a one-shot panel that closes in "
-    "place and records its own lapse"
-)
 #: What the session picker reads once Manager presses its Cancel, or leaves it five minutes.
 CANCELLED = "ℹ️ Amendment cancelled."
 LAPSED = (
@@ -488,7 +484,6 @@ async def _at_the_picker(cog, interaction, *, act: str, ticked=()):
     return pressed.get("press")
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_cancelling_the_choice_amends_nothing(tmp_path):
     """And creates no channel: the channel is the expensive, visible part, so nothing is
     made until the choice is made. Manager presses Cancel on the session picker: the picker itself
@@ -516,7 +511,6 @@ async def test_a_choice_that_times_out_amends_nothing(tmp_path):
     interaction.guild.create_text_channel.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_continuing_closes_the_picker_naming_the_sessions_in_racing_order(tmp_path):
     """Round 3 of Pro has a Feature Qualifying and a Feature Race. Manager runs
     `/results rounds amend` naming no session, ticks the Feature Race, then the Feature Qualifying,

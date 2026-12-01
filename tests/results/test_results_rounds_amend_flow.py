@@ -83,7 +83,6 @@ from tests.support.change_queue import (
 )
 from tests.results.test_results_rounds_amend_gates import (
     LAPSED,
-    NOT_YET,
     OPEN,
     _amend as _command,
     _at_the_picker,
@@ -899,7 +898,6 @@ async def test_cancelling_the_session_picker_is_recorded(tmp_path):
     assert await _nothing_opened(db_path)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_session_picker_left_to_lapse_is_recorded_and_answered_as_a_lapse(tmp_path):
     """Manager runs `/results rounds amend` of round 3 of Pro without naming a session and leaves
     the session picker five minutes: the picker itself reads "⌛ The choice of sessions lapsed, so

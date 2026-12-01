@@ -4,7 +4,6 @@ The session picker the amendment posts (`_AmendSessionsView`) is here with it.
 """
 from __future__ import annotations
 
-
 import discord
 from discord import app_commands
 
@@ -12,11 +11,13 @@ from leaguebot.results.models.switch import SWITCH_KEY
 from leaguebot.results.cogs.results_group import ROUNDS_GROUP, ResultsSubgroup
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.services.posting.output_router import OutputRouter
+from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.interaction_errors import describe
 from leaguebot.framework.utils.league_server import (
     CallbackButton,
     CallbackSelect,
-    LeagueView,
     guild_of,
 )
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
@@ -25,13 +26,18 @@ from leaguebot.core.utils.season_gate import season_for_command
 
 #: What a `/results rounds amend` left at its session picker leaves beneath its line.
 _PICKER_ENDED = "Nothing was amended. Run `/results rounds amend` again to amend a round."
+#: What the session picker reads once it lapses.
+_PICKER_LAPSED = (
+    "\u231b The choice of sessions lapsed, so nothing was amended. Run "
+    "`/results rounds amend` again to amend a round."
+)
 
 # ---------------------------------------------------------------------------
 # /results rounds amend — what one amendment has opened, and the choice of its sessions
 # ---------------------------------------------------------------------------
 
 
-class _AmendSessionsView(LeagueView):
+class _AmendSessionsView(OneShotView):
     """Choose which of a round's sessions an amendment re-enters (#345, decided 2026-09-21).
 
     Several at once, because a round's reports and appeals are reviewed together: amending the
@@ -40,22 +46,35 @@ class _AmendSessionsView(LeagueView):
     Posted ephemerally to the member who ran the command, so nobody else can answer it. Times
     out with the paste, rather than holding the command open for ever.
 
-    *what* is the amendment as the log names it; a refused Continue is recorded against it. The
-    command records the Cancel and the lapse, where it reads how the picker ended, and
-    *cancelled_by* is who pressed Cancel.
+    It closes in place, with no buttons, on a Continue, a Cancel and a lapse (`OneShotView`), and
+    the Cancel and the lapse are recorded by the view, so that a lapse is recorded wherever the
+    command is. *what* is the amendment as the log names it; a refused Continue is recorded
+    against it. The command waits for the view, and asks the amendment once it is continued.
     """
 
     def __init__(
         self,
         sessions: list[tuple[str, str]],
-        what: str = "`/results rounds amend`",
+        *,
+        member: discord.abc.User,
+        change_queue: ChangeQueue,
+        output_router: OutputRouter,
+        what: str,
     ) -> None:
-        super().__init__(timeout=300)
-        self._what = what
+        super().__init__(
+            change_queue=change_queue,
+            output_router=output_router,
+            member=member,
+            what=what,
+            lapse_detail=_PICKER_ENDED,
+            lapse_text=_PICKER_LAPSED,
+            timeout=300,
+        )
+        #: Each session's value and label, in the racing order the round runs them in.
+        self._sessions = sessions
         #: The session-type values chosen, in the order the select reports them.
         self.selected: list[str] = []
         self.cancelled = False
-        self.cancelled_by: discord.abc.User | None = None
         self._select = CallbackSelect(
             placeholder="Sessions to amend",
             min_values=1,
@@ -92,14 +111,25 @@ class _AmendSessionsView(LeagueView):
                 what=f"the \u201cContinue\u201d button of {self._what}",
             )
             return
-        self.stop()
-        await interaction.response.defer()
+        if not await self.claim(interaction):
+            return
+        labels = [label for value, label in self._sessions if value in self.selected]
+        await self.close(
+            interaction, f"\U0001f4cb Amending {', '.join(labels)}. The outcome follows."
+        )
 
     async def _cancel(self, interaction: discord.Interaction) -> None:
+        if not await self.claim(interaction):
+            return
         self.cancelled = True
-        self.cancelled_by = interaction.user
-        self.stop()
-        await interaction.response.defer()
+        await self.close(interaction, "\u2139\ufe0f Amendment cancelled.")
+        await record_abandoned(
+            interaction.client,
+            interaction.user,
+            what=self._what,
+            lapsed=False,
+            detail=_PICKER_ENDED,
+        )
 
 
 class RoundsCommands(ResultsSubgroup):
@@ -275,31 +305,22 @@ class RoundsCommands(ResultsSubgroup):
             # re-entered one after another and their decisions reviewed in one pass, with the
             # division rebuilt once at the end.
             sv = _AmendSessionsView(
-                [(each.value, label_of(each)) for each in present], what=what_amended
+                [(each.value, label_of(each)) for each in present],
+                member=interaction.user,
+                change_queue=queue,
+                output_router=self.bot.output_router,
+                what=what_amended,
             )
-            await interaction.followup.send(
+            posted = await interaction.followup.send(
                 "\U0001f4cb Select the sessions to amend. Each is re-entered in turn, and their "
                 "reports and appeals are then reviewed together.",
                 view=sv,
                 ephemeral=True,
+                wait=True,
             )
-            if await sv.wait():
-                await record_abandoned(
-                    self.bot, interaction.user, what=what_amended, lapsed=True,
-                    detail=_PICKER_ENDED,
-                )
-                await interaction.followup.send(
-                    "\u231b The choice of sessions lapsed, so nothing was amended. Run "
-                    "`/results rounds amend` again to amend a round.",
-                    ephemeral=True,
-                )
-                return
-            if sv.cancelled or not sv.selected:
-                await record_abandoned(
-                    self.bot, sv.cancelled_by or interaction.user, what=what_amended,
-                    lapsed=False, detail=_PICKER_ENDED,
-                )
-                await interaction.followup.send("ℹ️ Amendment cancelled.", ephemeral=True)
+            sv.bind(posted.edit)
+            # A lapse and a cancel are the view's: it has closed itself and recorded them.
+            if await sv.wait() or sv.cancelled or not sv.selected:
                 return
             chosen = [
                 each.value
