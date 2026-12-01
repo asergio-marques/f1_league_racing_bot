@@ -484,8 +484,10 @@ review has no timer: it does not expire.
       - **Log**, for **➕ Add Penalty** (each fixed button by its own label):
         ``⛔ the “➕ Add Penalty” button refused for <you> — The bot was restarted. Please wait for the penalty prompt to refresh.``
 
-      Its **Remove #1** button is not routed at all after a restart: Discord itself says the
-      interaction failed, and nothing reaches `#bot-log`.
+      Its **Remove #1** button reaches no view after a restart, so the bot's fallback answers it
+      (the message is public, so it keeps its buttons):
+      - **Reply**, to you alone: `⛔ This is no longer in use. Nothing was changed.`
+      - **Log:** ``⛔ a press of `Remove #1` refused for <you> — this is no longer in use``
 
 24. **The new review answers.** **Do:** step 22 again, on the new review.
 

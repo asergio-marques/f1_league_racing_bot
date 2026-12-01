@@ -320,6 +320,31 @@ fails, whole or for some of the lines, is reported by one such line; if the log 
 that line it is not kept, and the host's log alone records it. One line failing never stops the
 others being retried.
 
+**A confirmation closes where it stands.** `/round amend`, disabling results with `/module disable`,
+`/test-mode backup restore` and the backup question put to a season's approval under test mode each
+ask in a message only you can see, with buttons. However it ends — a button pressed, Cancel, or the
+time running out — that message is changed in place to say what became of it, with the buttons gone,
+and nothing is sent beside it. A second press made before the first has taken effect is refused,
+saying the confirmation has already been answered, and recorded. Where Discord will not let the bot
+take the buttons off, the outcome stands all the same and the log channel gets one line naming you
+and the command, saying the confirmation's buttons could not be removed and that a press of one is
+refused. Noting that a confirmation is open, and that it ended, is the bot's own bookkeeping on the
+change queue: it adds no message and no line, unless its job fails and stops the queue, which then
+shows the usual notice naming it as *"recording that a confirmation opened"* or *"…ended"*.
+
+**A button the bot no longer answers is refused, and says so.** A press on a button or menu whose
+panel has closed, or that a restart has left behind, no longer ends in Discord's "This interaction
+failed", whichever module posted it. On a message only you can see, its text becomes "⛔ This is no
+longer in use. Nothing was changed." and the buttons go; on a public message you are refused
+privately in the same words and the message is left as it is, since others may hold live buttons on
+it. Either way the log channel records the press, naming you and the control. A press from another
+server, or before `/bot init` or after `/bot pack`, is refused as any button's is.
+
+**A confirmation still open when the bot stops** is recorded when it starts again, as a lapse,
+naming who opened it and ending *"It lapsed when the bot stopped."* The record is one job on the
+queue, ahead of anything asked after the restart; should it fail, the notice names it as *"recording
+the confirmations left open at the last stop"*, and Discard loses at most those lines.
+
 **When the log channel cannot take a line,** the line is kept and delivered later, and you are
 told, by a reply only you can see, *"⚠️ Failed to write to log channel … Please check bot
 permissions."* It is not posted in the channel where you gave the command. You are told once,
@@ -490,7 +515,7 @@ Frees the bot from this server so that `/bot init` on another can claim it. What
 |---|---|
 | Every driver profile, with its accounts, history and portrait — test drivers too | The four bot settings, which frees the claim |
 | Every completed and cancelled season | The base role and the driver role, every team's role, the hub channel, and the signup channel |
-| The team list and the points configurations | Open signup wizards, undelivered log lines waiting to be retried, and the season review prompt |
+| The team list and the points configurations | Open signup wizards, undelivered log lines waiting to be retried, the confirmations noted as open, and the season review prompt |
 | Test mode, and every module setting that is not a channel or a role | The bot's record of which messages it posted, and all scheduled work (the daily portrait refresh aside) |
 
 **Refused while there is a current season** — one at any stage short of completed or cancelled. Complete it, or cancel or abort it, first. **Refused while any lane of the change queue holds a job**, one waiting, running or stopped on a failure. The refusal names the job, and its lane, it would wait on: let the queue finish, or press Retry (a league manager or admin) or Discard (a league admin) on a stopped job's notice in the log channel, then pack again. It is allowed in test mode.
@@ -762,7 +787,7 @@ The same list is added to the approval's line in the log channel. A driver who h
 >
 > That is what the report is for: **what you read is what you approve.** It is also why the button needs no drawing of its own before it approves: the review already drew your calendars and lineups, and a season provably the same will draw the same. The pictures the approval posts — lineups, calendars and the opening classification and sheet — are drawn afresh as they are posted.
 
-**Under test mode, it offers to save first.** With test mode on, pressing Approve pauses just before committing anything and asks whether to back the databases up — after every check has passed, and before the schedule is armed or anything is posted. Answer it, decline it, or cancel the approval outright, which leaves the review standing to press again. The question inherits what is left of the review's five minutes, so leaving it unanswered expires the review and approves nothing. See [Testing with test mode](docs/how-to/test-mode.md).
+**Under test mode, it offers to save first.** With test mode on, pressing Approve pauses just before committing anything and asks whether to back the databases up — after every check has passed, and before the schedule is armed or anything is posted. Answer it, decline it, or cancel the approval outright, which leaves the review standing to press again. The question inherits what is left of the review's five minutes, so leaving it unanswered expires the review and approves nothing. Each answer changes the question in place, with no buttons left: "💾 Saving the databases, then approving.", "✅ Approving without saving." or "❌ Cancelled. Nothing has been approved, and nothing has been saved."; and the expiry is said in the question itself, "⏱️ This review expired while the backup question went unanswered. Run `/season placements-review` again. **Nothing has been approved.**", not in a message beside it. See [Testing with test mode](docs/how-to/test-mode.md).
 
 ---
 
@@ -861,6 +886,8 @@ At least one optional field must be provided. Amending `scheduled_at` automatica
 **Giving the values a round already holds changes nothing.** You are told nothing was changed, no confirmation is offered, and the log channel records that nothing changed. A round that cannot be amended at all — cancelled, or with its results entered — is refused as such, whatever you gave. So is every amendment of any round of a division, of its track or format as much as of its time, while a cancellation of that division or of any of its rounds is waiting, being carried out or stopped on the change queue, chiefly because an amended time renumbers the rounds under it, or while its season's completion, cancellation or abort is: the refusal names the job.
 
 **Confirm is acknowledged at once**, naming its first job, and the amendment is carried out on the change queue: the round's scheduled work is removed, the round saved and the division renumbered together, its work armed again, then the check-in call, the withdrawn forecasts, the notice and any forecast due at once, each a job of its own. The reply is updated with the round list when it is done. Whatever fell due while it stood stopped on the queue is caught up when it goes through, whatever became of its save: a forecast is drawn, a check-in call posted, a check-in deadline run and the clean-up a day after the round done, as a restart catches them up, and a round still Not run whose time has passed has its result submission opened at once, which a restart does not do — except under test mode, where `/test-mode advance` opens it. A check-in call whose deadline passed meanwhile is not posted, though: the log channel says so, and any answers left for the round are cleared, so it counts nothing against anyone. A check-in call whose channel is not set stops the queue, the notice naming the command that sets it. It is judged again when it comes to run, so one that waited behind a stopped queue and can no longer be made is refused in the same words. If a league admin discards a job, the reply names what was not done and what puts it right. The job that arms the round's work again cannot be discarded: without it the round would never run, so Discard on it is refused, and the only way on is to put right what stopped it and press Retry.
+
+**The confirmation closes where it stands.** **✅ Confirm** turns it into "✅ Confirmed. The amendment's outcome follows.", with the acknowledgement and the reply as above; **❌ Cancel** into "❌ Cancelled. Nothing was changed."; and two minutes unanswered into "⏱️ This confirmation lapsed. Nothing was changed. Run `/round amend` again to start over." — no buttons left, and no separate message. A press on someone else's confirmation is refused as ever.
 
 **It tells you what it will cost before it does it.** The confirmation names the forecasts drawn for the round that will be withdrawn, promising the redraw only while weather is on, or says the ones already posted will stand, and says nothing about forecasts where none is drawn, and, where the check-in call's moment has already passed under the new moment, what happens to the call: that it will be posted at once where none has gone out, or that the call already posted will be posted again at once, carrying what changed and keeping every answer. The rules are checked again when you press Confirm, so an amendment that was fine when offered but is not any more is abandoned rather than applied.
 
@@ -1104,7 +1131,7 @@ Save the whole database and return to it later, so a state reached once while te
 
 > **Test mode is required, not just recommended.** These copy and replace the whole database file — which holds the whole league — so they are refused outright unless the server is in test mode. Test mode itself will not switch on while a real driver sits in a live season, so a server that can run these has no real league to lose.
 
-> **A restore needs a restart.** The bot holds both databases open while it runs, so nothing can be swapped underneath it. `/test-mode backup restore` checks the backup, keeps a copy of what is live as `bot.prerestore.db`, and stages the swap — which happens the next time the bot starts. Under a service that is automatic; from a terminal, stop it and run it again. A restored state brings back no change that was waiting.
+> **A restore needs a restart.** The bot holds both databases open while it runs, so nothing can be swapped underneath it. `/test-mode backup restore` checks the backup, keeps a copy of what is live as `bot.prerestore.db`, and stages the swap — which happens the next time the bot starts. Under a service that is automatic; from a terminal, stop it and run it again. A restored state brings back no change that was waiting and no open confirmation. Pressing **♻️ Restore** turns the question into "♻️ Staging the restore…", the reply that says it is staged, refused or failed following as before; **Cancel** turns it into "Nothing has been changed.", and one left unanswered for two minutes into "⏱️ This confirmation lapsed. Nothing was restored. Run `/test-mode backup restore` again to restore.", each with no buttons left.
 
 > **The saved backup does not outlive its test season.** It is deleted when you toggle test mode off, and when the season it was taken for is **completed** — a lock does not protect it, the lock being there to refuse a save rather than to keep a state past the run it belongs to. A season **cancelled or aborted** leaves the saved state alone, so that is the one to go back to. Restore before completing, or you will be starting again.
 

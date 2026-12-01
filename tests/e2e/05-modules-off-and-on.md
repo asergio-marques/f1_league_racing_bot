@@ -109,6 +109,7 @@ channel, so nothing is posted for it.
 3. **Do:** within two minutes, press **♻️ Restore**.
 
    **Expect:**
+   - **The question** is replaced by `♻️ Staging the restore…`, with no buttons left.
    - **Reply:**
      ```
      ✅ The backup is staged. **Restart the bot** and it will come back on the restored database — under a service it will restart itself; from a terminal, stop it and run it again. Once it is back, reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which the restart may change.
@@ -595,7 +596,7 @@ is named, and attendance's cascade is shown in Part J instead.
 39. **Do:** within two minutes, press **❌ Cancel**.
 
     **Expect:**
-    - **Reply:** `Cancelled. Results & Standings remains enabled and nothing was deleted.`
+    - **The question** is replaced by `❌ Cancelled. Results & Standings remains enabled and nothing was deleted.`, with no buttons left, and nothing is sent beside it.
     - **Log:**
       ```
       ↩️ `/module disable` cancelled by <you>
@@ -607,6 +608,7 @@ is named, and attendance's cascade is shown in Part J instead.
     **✅ Disable and delete the results**.
 
     **Expect:**
+    - **The question** is replaced by `✅ Confirmed. The outcome follows.`, with no buttons left.
     - **Ack** (a new message beneath the question): `Turning Results & Standings off`
     - **Then:**
       ```
@@ -847,6 +849,7 @@ while it was off is then read back against Part B.
 58. **Do:** within two minutes, press **✅ Disable both**.
 
     **Expect:**
+    - **The question** is replaced by `✅ Confirmed. The outcome follows.`, with no buttons left.
     - **Ack:** `Turning Results & Standings off`
     - **Then:**
       ```

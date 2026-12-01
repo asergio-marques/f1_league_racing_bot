@@ -866,6 +866,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 37. **Do:** press **Approve without saving**.
 
     **Expect:**
+    - **The question** is replaced by `✅ Approving without saving.`, with no buttons left.
     - **Ack** (a new message beneath the question): `Approving season 1`
     - **Then:**
       ```

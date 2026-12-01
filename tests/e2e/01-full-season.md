@@ -98,6 +98,7 @@ session is in.
 3. **Do:** within two minutes, press **♻️ Restore**.
 
    **Expect:**
+   - **The question** is replaced by `♻️ Staging the restore…`, with no buttons left.
    - **Reply:**
      ```
      ✅ The backup is staged. **Restart the bot** and it will come back on the restored database — under a service it will restart itself; from a terminal, stop it and run it again. Once it is back, reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which the restart may change.
