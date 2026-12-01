@@ -56,10 +56,6 @@ from tests.support.switches import answer_switch
 
 SERVER_ID = 12108
 SEASON_ID = 1
-NOT_YET = (
-    "#750: /results amend review's panel is not yet a one-shot panel, handed the member, the "
-    "queue and the router, that closes in place"
-)
 #: What the panel reads once Admin presses Approve, or Reject.
 APPROVAL_ASKED = "✅ Approval asked for. The outcome follows."
 REJECTED = "ℹ️ Amendment rejected. Modification store and amendment mode remain active."
@@ -464,7 +460,6 @@ async def test_the_panel_does_not_refuse_the_button():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_approving_asks_the_queue_for_the_season_s_approval():
     """One ask, of the points approval's kind, naming the season by id and number, through
     the press and under the command's name. The panel itself reads "✅ Approval asked for. The
@@ -489,7 +484,6 @@ async def test_approving_asks_the_queue_for_the_season_s_approval():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_rejecting_leaves_amendment_mode_active():
     """Rejection is "not these changes", not "abandon the amendment" — conflating the two
     would throw away an evening's staging on a misread button. The panel itself reads "ℹ️
@@ -524,7 +518,6 @@ async def test_a_rejection_is_recorded_as_a_cancel():
     assert not any(line.startswith(("⛔", "⌛")) for line in lines)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_panel_nobody_answers_changes_nothing():
     """The panel lapses after five minutes (#482): the panel itself, a follow-up sent as a
     message it is bound to, reads "⌛ This review lapsed after five minutes. Nothing has been
@@ -579,7 +572,6 @@ async def test_posting_the_panel_writes_one_line_naming_who_ran_it():
     assert "Success" not in posted[0]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_press_is_answered_through_its_own_interaction():
     """The command's token can run out long before the approval finishes (D1): the queue is
     handed the press, its response already spent closing the panel in place (#750), so its
