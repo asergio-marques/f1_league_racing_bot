@@ -34,10 +34,6 @@ from tests.support.switches import answer_switch
 
 SERVER_ID = 7700
 SEASON_ID = 21
-NOT_YET = (
-    "#750: /results config remove's confirmation is not yet a one-shot panel, handed the member, "
-    "the queue and the router, that closes in place"
-)
 
 
 @pytest.fixture
@@ -170,7 +166,6 @@ async def test_config_remove_reports_a_name_that_is_not_there(league):
     assert await change_rows(league.db_path) == []
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_confirming_the_removal_deletes_it_and_clears_the_link(league):
     """`async def` throughout this file: apt's discord.py 2.5.0 wants a running loop in
     `View.__init__`, and a sync test building one passes on CI and fails on the Pi. Once the
@@ -184,7 +179,6 @@ async def test_confirming_the_removal_deletes_it_and_clears_the_link(league):
     assert await season_points_service.get_attached_config_names(league.db_path, SEASON_ID) == []
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_cancelling_the_removal_leaves_everything_alone(league):
     await _make_config(league.db_path, "Standard")
     await saves.attach_config(league.db_path, SEASON_ID, "Standard", "SETUP")
@@ -198,7 +192,6 @@ async def test_cancelling_the_removal_leaves_everything_alone(league):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_only_the_manager_who_asked_may_answer(league):
     """An admin's irreversible delete is not something a bystander gets to confirm."""
     await _make_config(league.db_path, "Standard")

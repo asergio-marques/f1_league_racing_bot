@@ -6,8 +6,6 @@ configuration, with the forms and the confirmation they post (`BulkConfigSession
 """
 from __future__ import annotations
 
-import logging
-
 import discord
 from discord import app_commands
 
@@ -41,10 +39,13 @@ from leaguebot.core.utils.channel_guard import (
 from leaguebot.core.utils.input_validator import NAME
 from leaguebot.framework.utils.interaction_errors import describe
 from leaguebot.framework.utils.league_bot import bot_of
-from leaguebot.framework.utils.league_server import LeagueModal, LeagueView
+from leaguebot.framework.utils.league_server import LeagueModal
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.services.posting.output_router import OutputRouter
+from leaguebot.framework.services.queue.change_queue import ChangeQueue
 
-log = logging.getLogger(__name__)
+_CONFIG_REMOVE = "`/results config remove`"
 
 # The two points stores a league can read, and the reason the choice is made explicit.
 #
@@ -156,27 +157,12 @@ class XmlImportModal(LeagueModal, title="XML Points Config Import"):
         )
 
 
-async def _take_down(posted: discord.Interaction | None) -> None:
-    """Take a lapsed confirmation's buttons down, through the interaction that posted it (#482).
-
-    Never through a message object's ``edit``: the confirmation is an ephemeral reply, which
-    only the interaction that sent it can edit. Left as it is where the interaction is not to
-    hand or Discord will not have it; the lapse is recorded either way.
-    """
-    if posted is None:
-        return
-    try:
-        await posted.edit_original_response(view=None)
-    except discord.HTTPException:
-        log.warning("could not take down a lapsed confirmation", exc_info=True)
-
-
 # ---------------------------------------------------------------------------
 # Confirmation — removing a points config a season in setup stands on
 # ---------------------------------------------------------------------------
 
 
-class _ConfirmRemoveConfigView(LeagueView):
+class _ConfirmRemoveConfigView(OneShotView):
     """Confirm removing a points configuration before anything is deleted.
 
     Shown only where the removal costs the league something beyond the configuration
@@ -187,62 +173,53 @@ class _ConfirmRemoveConfigView(LeagueView):
     The removal is irreversible either way, so the button is a danger button and says what
     it does rather than "Confirm".
 
-    Cancelling it and leaving it to lapse are each recorded (#482): the change was not made, and
-    the line says what stands and to run the command again. *posted* is the command's own
-    interaction, whose reply the buttons come down from at a lapse (`_take_down`); a view built
-    without it leaves them as they are.
+    It closes in place, with no buttons, on a confirm, a cancel and a lapse (`OneShotView`), and
+    a cancel and a lapse are each recorded (#482): the change was not made, and the line says
+    what stands and to run the command again.
     """
 
     def __init__(
         self,
-        cog: ResultsSubgroup,
-        actor_id: int,
-        config_name: str,
         *,
-        posted: discord.Interaction | None = None,
+        member: discord.abc.User,
+        change_queue: ChangeQueue,
+        output_router: OutputRouter,
+        config_name: str,
     ) -> None:
-        super().__init__(timeout=120)
-        self._cog = cog
-        self._actor_id = actor_id
         self._config_name = config_name
-        self._posted = posted
-
-    @property
-    def _kept(self) -> str:
-        """What stands once the removal is not confirmed, and what to do next."""
-        return (
-            f"Nothing was removed; {self._config_name} is still attached. "
-            "Run /results config remove again to remove it."
+        super().__init__(
+            change_queue=change_queue,
+            output_router=output_router,
+            member=member,
+            what=_CONFIG_REMOVE,
+            lapse_detail=(
+                f"Nothing was removed; {config_name} is still attached. "
+                "Run `/results config remove` again to remove it."
+            ),
         )
+        self._actor_id = member.id
 
-    def _what(self, interaction: discord.Interaction, button: discord.ui.Button) -> str:
+    def _refusal_what(self, interaction: discord.Interaction, button: discord.ui.Button) -> str:
         return f"{describe(interaction, button)} of `/results config remove` of {self._config_name}"
-
-    async def on_timeout(self) -> None:
-        """Nobody answered: the buttons come down and the lapse is recorded."""
-        await _take_down(self._posted)
-        await record_abandoned(
-            self._cog.bot,
-            self._actor_id if self._posted is None else self._posted.user,
-            what="`/results config remove`",
-            lapsed=True,
-            detail=self._kept,
-        )
 
     @discord.ui.button(label="\u2705 Remove it anyway", style=discord.ButtonStyle.danger)
     async def confirm(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
         if interaction.user.id != self._actor_id:
-            await refuse(interaction, "\u26d4 Not your action.", what=self._what(interaction, button))
+            await refuse(
+                interaction, "\u26d4 Not your action.", what=self._refusal_what(interaction, button)
+            )
             return
-        self.stop()
-        await self._cog.bot.change_queue.ask(
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, "\u2705 Confirmed. The outcome follows.")
+        await self._change_queue.ask(
             CONFIG_REMOVE,
             {"config": self._config_name, "confirmed": True},
             interaction=interaction,
-            what="`/results config remove`",
-            refusal_what=self._what(interaction, button),
+            what=_CONFIG_REMOVE,
+            refusal_what=self._refusal_what(interaction, button),
         )
 
     @discord.ui.button(label="\u274c Cancel", style=discord.ButtonStyle.secondary)
@@ -250,21 +227,22 @@ class _ConfirmRemoveConfigView(LeagueView):
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
         if interaction.user.id != self._actor_id:
-            await refuse(interaction, "\u26d4 Not your action.", what=self._what(interaction, button))
+            await refuse(
+                interaction, "\u26d4 Not your action.", what=self._refusal_what(interaction, button)
+            )
             return
-        self.stop()
-        await interaction.response.send_message(
-            f"Cancelled. **{self._config_name}** is untouched and still attached.",
-            ephemeral=True,
+        if not await self.claim(interaction):
+            return
+        await self.close(
+            interaction, f"\u274c Cancelled. **{self._config_name}** is untouched and still attached."
         )
         await record_abandoned(
             interaction.client,
             interaction.user,
-            what="`/results config remove`",
+            what=_CONFIG_REMOVE,
             lapsed=False,
-            detail=self._kept,
+            detail=self._lapse_detail,
         )
-
 
 
 class ConfigCommands(ResultsSubgroup):
@@ -327,15 +305,22 @@ class ConfigCommands(ResultsSubgroup):
             return
 
         seasons = ", ".join(f"**Season #{number}**" for _, number in standing)
+        view = _ConfirmRemoveConfigView(
+            member=interaction.user,
+            change_queue=self.bot.change_queue,
+            output_router=self.bot.output_router,
+            config_name=name,
+        )
         await interaction.response.send_message(
             f"\u26a0\ufe0f **{name}** is attached to {seasons}, which is still being set up.\n"
             f"Removing it deletes the configuration outright — every position of every "
             f"session type, with no undo — and detaches it from that season, which will then "
             f"be refused for approval until another is attached.\n"
             f"Remove it anyway?",
-            view=_ConfirmRemoveConfigView(self, interaction.user.id, name, posted=interaction),
+            view=view,
             ephemeral=True,
         )
+        view.bind(interaction.edit_original_response)
 
     @config_group.command(name="session", description="Set points for a finishing position in a session type.")
     @app_commands.describe(

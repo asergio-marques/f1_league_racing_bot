@@ -38,10 +38,6 @@ from tests.support.undecorate import undecorate
 OTHER_ADMIN = 5151
 CONFIG = "100%"
 MISSING = "75%"
-NOT_YET = (
-    "#750: /results config remove's confirmation is not yet a one-shot panel, handed the member, "
-    "the queue and the router, that closes in place"
-)
 
 
 async def _league(tmp_path, *, season_status: str | None = "SETUP") -> Any:
@@ -205,7 +201,6 @@ async def test_every_config_refusal_is_recorded(tmp_path, command, run, reply, s
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("button", ["confirm", "cancel"])
 async def test_a_confirmation_pressed_by_another_admin_is_recorded(tmp_path, button):
     """Admin asked to remove 100% from a season in setup; another admin, Sam, presses one of

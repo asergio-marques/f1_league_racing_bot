@@ -64,10 +64,6 @@ CONFIG = "100%"
 #: The admin who ran `/results config remove`, handed to its confirmation as the member it names.
 ADMIN = member(MEMBER_ID, "Admin")
 
-NOT_YET = (
-    "#750: /results config remove's confirmation is not yet a one-shot panel, handed the member, "
-    "the queue and the router, that closes in place"
-)
 #: What the panel reads once Admin confirms, cancels, or leaves it for its two minutes.
 CONFIRMED = "✅ Confirmed. The outcome follows."
 CANCELLED = f"❌ Cancelled. **{CONFIG}** is untouched and still attached."
@@ -265,7 +261,6 @@ async def test_a_configuration_nothing_depends_on_is_removed_without_asking(tmp_
     assert last_said(asked) == f"✅ Config **{CONFIG}** removed."
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_configuration_a_season_is_built_on_asks_first(tmp_path):
     """Issue #132. The removal detaches it, so the season quietly stops being the season
     the manager built and is refused at approval: Admin is asked, nothing is queued but the
@@ -325,7 +320,6 @@ async def test_the_question_says_what_removing_costs(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_confirming_removes_the_configuration(tmp_path):
     """Season #3, in setup, stands on 100%; Admin was asked and presses "Remove it anyway": the
     panel itself reads "✅ Confirmed. The outcome follows.", with no buttons left (#750), the
@@ -362,7 +356,6 @@ def _assert_removal_abandoned(line: str, ending: str) -> None:
     assert " ".join(text.strip() for text in detail).replace("`", "") == _NOTHING_REMOVED, line
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_cancelling_leaves_the_configuration_alone(tmp_path):
     """Admin asked to remove the configuration "100%", which Season #3, in setup, is built on,
     and was asked to confirm. Admin presses Cancel. Nothing is removed or queued, the panel itself
@@ -385,7 +378,6 @@ async def test_cancelling_leaves_the_configuration_alone(tmp_path):
     _assert_removal_abandoned(line, f"cancelled by {NAMED}")
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_removal_left_to_lapse_is_recorded(tmp_path):
     """Admin asks to remove the configuration "100%", which Season #3, in setup, is built on,
     and is asked to confirm, then answers nothing until the question lapses. Nothing is removed
@@ -411,7 +403,6 @@ async def test_a_removal_left_to_lapse_is_recorded(tmp_path):
     _assert_removal_abandoned(line, f"lapsed unconfirmed (started by {NAMED})")
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("button", ["confirm", "cancel"], ids=["confirm", "cancel"])
 async def test_only_the_admin_who_asked_may_answer(tmp_path, button):
     """A second admin pressing another's confirmation would destroy a configuration they
@@ -426,7 +417,6 @@ async def test_only_the_admin_who_asked_may_answer(tmp_path, button):
     assert await _held(league.db_path) == [CONFIG]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_confirmation_button_says_what_it_does():
     """`Confirm` on its own is what somebody clicks through; the label names the outcome,
     and the style marks it as destructive."""
@@ -449,7 +439,6 @@ async def test_the_confirmation_button_says_what_it_does():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_both_routes_log_the_removal_identically(tmp_path):
     """The straight path and the confirmation ask the same change, so the two cannot come to
     differ about what the log records — the league's account of a destroyed configuration must
@@ -468,7 +457,6 @@ async def test_both_routes_log_the_removal_identically(tmp_path):
     assert len(await log_lines(straight)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_removal_that_finds_nothing_is_reported_not_raised(tmp_path):
     """The configuration can go between the confirmation and the change's run — another admin
     removing it in the meantime must not raise at this one: Admin's press is acknowledged, and
