@@ -1231,7 +1231,6 @@ async def test_recovery_leaves_alone_a_round_whose_paste_is_queued_or_stopped(tm
     assert len(await changes_of(league.db_path, KIND)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a put-back leaves the old approval message up")
 async def test_recovery_reopens_a_report_stage_through_the_queue_replacing_the_old_prompt(
     tmp_path,
 ):
@@ -1271,7 +1270,6 @@ async def test_recovery_reopens_a_report_stage_through_the_queue_replacing_the_o
     assert league.sent_to(RESULTS_CHANNEL) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a put-back leaves the old approval message up")
 @pytest.mark.parametrize("case", ["standing", "already-gone", "prompt-discarded"])
 async def test_a_put_back_deletes_the_old_approval_message_and_clears_the_row(tmp_path, case):
     """Round 3 was in its report stage when the bot stopped, its prompt 8900 standing and the

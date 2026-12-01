@@ -381,8 +381,6 @@ async def test_the_old_prompt_is_deleted_once_the_new_one_stands(tmp_path):
 APPROVAL_MESSAGE_ID = 8801
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a restart does not hand the old approval message "
-                                       "to the put-back yet")
 async def test_a_report_round_s_approval_message_goes_with_its_old_prompt(tmp_path):
     """Round 3 of Pro was in its penalty review when the bot stopped, its prompt (8800) and the
     approval message of a staged list (8801) standing. Recovery asks `results.review.open` with
@@ -452,8 +450,9 @@ async def test_a_review_put_back_asks_the_queue_it_was_handed(tmp_path):
     async with get_connection(db_path) as db:
         cursor = await db.execute(
             "SELECT rsc.round_id, rsc.channel_id, rsc.in_penalty_review, rsc.results_posted, "
-            "rsc.prompt_message_id, rsc.appeals_prompt_message_id, rsc.resubmitting, "
-            "rsc.resubmit_prompt_message_id, rsc.resubmit_started_by, r.division_id, r.status, "
+            "rsc.prompt_message_id, rsc.appeals_prompt_message_id, rsc.approval_message_id, "
+            "rsc.resubmitting, rsc.resubmit_prompt_message_id, rsc.resubmit_started_by, "
+            "r.division_id, r.status, "
             "r.round_number, d.name AS division_name FROM round_submission_channels rsc "
             "JOIN rounds r ON r.id = rsc.round_id JOIN divisions d ON d.id = r.division_id"
         )

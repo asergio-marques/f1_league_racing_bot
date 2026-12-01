@@ -74,7 +74,7 @@ __all__ = ["KIND", "review_stage_change"]
 KIND = "results.review.stage"
 
 STAGE = "stage"
-WITHDRAW_APPROVAL = "withdraw_approval"
+WITHDRAW_APPROVAL = review_posting.WITHDRAW_APPROVAL
 REDRAW = "redraw"
 
 #: What an item staged is, as the payload names it.
@@ -194,17 +194,6 @@ async def _redraw(ctx: StepContext) -> StepResult:
     return StepResult(result={"drawn": True})
 
 
-async def _clear_approval_on_the_row(
-    db: aiosqlite.Connection, ctx: StepContext, result: StepResult
-) -> None:
-    """The record of the withdrawal: the row no longer names the message taken down."""
-    await db.execute(
-        "UPDATE round_submission_channels SET approval_message_id = NULL "
-        "WHERE round_id = ? AND approval_message_id = ?",
-        (int(ctx.step_payload["round_id"]), int(ctx.step_payload["message_id"])),
-    )
-
-
 async def _describe_stage(ctx: StepContext) -> str:
     return "staging the item in the penalty review"
 
@@ -256,7 +245,7 @@ def review_stage_change() -> ChangeType:
     steps: dict[str, Step] = {
         STAGE: Step(STAGE, StepKind.ACT, _stage, describe=_describe_stage),
         WITHDRAW_APPROVAL: review_posting.delete_message_step(
-            WITHDRAW_APPROVAL, record=_clear_approval_on_the_row,
+            WITHDRAW_APPROVAL, record=review_posting.clear_approval_on_the_row,
         ),
         REDRAW: Step(REDRAW, StepKind.EDIT, _redraw, describe=_describe_redraw),
     }

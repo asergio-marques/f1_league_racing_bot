@@ -63,7 +63,9 @@ The payload is ``round_id``, ``label``, ``publish`` (whether the interim results
 ``returning`` (``"cancelled"`` or ``"failed"`` for a resubmission's return, ``"restart"`` for
 one a restart cut short), ``while_resubmitting`` (set on those first requests: the check finds
 the request no longer due, or refuses it, where the round is no longer resubmitting, as its swap
-may have replaced the results while it waited), ``cancel_message_id`` and ``old_prompt_id``.
+may have replaced the results while it waited), ``cancel_message_id``, ``old_prompt_id`` and
+``old_approval_id`` (the approval message a restart left on the row, deleted once the new prompt
+stands, after the old prompt, and the row cleared).
 
 **A restart that cut a resubmission short is ended in the opening's own jobs** (``returning`` =
 ``"restart"``, the bot's request). The collection lived in memory, so before anything else
@@ -354,6 +356,18 @@ async def _prompt_not_discarded(ctx: StepContext) -> bool:
     )
 
 
+def _withdraw_approval_step() -> Step:
+    """The deletion of the approval message a restart left, its row cleared with it. Like the
+    cancel's line it follows the prompt: where the prompt's post was discarded, the review asked
+    for again carries the id on and deletes the message once its own prompt stands."""
+    return replace(
+        review_posting.delete_message_step(
+            review_posting.WITHDRAW_APPROVAL, record=review_posting.clear_approval_on_the_row,
+        ),
+        still_due=_prompt_not_discarded,
+    )
+
+
 async def _post_cancel_line_job(ctx: StepContext) -> StepResult:
     guild = await _league_guild(ctx.bot)
     channel = _channel(guild, int(ctx.step_payload["channel_id"]), "submission")
@@ -384,8 +398,8 @@ def _tables_discarded(ctx: OutcomeContext) -> bool:
 
 def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:
     """The jobs that put the review's prompt up, in order: the prompt, the old prompt's deletion
-    once the new one stands, the resubmission's Cancel button taken down, and for a cancel its
-    line. Beside the Cancel button come the resubmission's pickers, those the payload names in
+    once the new one stands, the old approval message's, the resubmission's Cancel button taken
+    down, and for a cancel its line. Beside the Cancel button come the resubmission's pickers, those the payload names in
     ``pickers`` (each a ``message_id`` and ``channel_id``, read by the opening where a resubmission
     ends), each edited to say the resubmission ended."""
     steps = [PlannedStep(_POST_REVIEW_PROMPT)]
@@ -393,6 +407,13 @@ def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:
         steps.append(PlannedStep(DELETE_MESSAGE, {
             "channel_id": channel_id, "message_id": int(payload["old_prompt_id"]),
             "what": "penalty review prompt", "kind": "owned",
+        }))
+    if payload.get("old_approval_id") is not None:
+        # The staged list the approval message confirmed was lost with the restart.
+        steps.append(PlannedStep(review_posting.WITHDRAW_APPROVAL, {
+            "round_id": int(payload["round_id"]), "channel_id": channel_id,
+            "message_id": int(payload["old_approval_id"]),
+            "what": "penalty approval message", "kind": "owned",
         }))
     if payload.get("cancel_message_id") is not None:
         steps.append(PlannedStep(_TAKE_DOWN_CANCEL, {
@@ -496,6 +517,7 @@ async def _reopening(
         "label": payload.get("label") or "Provisional Results",
         "publish": not (stored is not None and stored["results_posted"]),
         "old_prompt_id": payload.get("old_prompt_id"),
+        "old_approval_id": payload.get("old_approval_id"),
         "round_number": payload.get("round_number"),
         "division_name": payload.get("division_name"),
     }
@@ -535,6 +557,7 @@ def _hand_the_prompt_over(ctx: StepContext, channel_id: int) -> StepResult:
         "round_number": payload.get("round_number"),
         "division_name": payload.get("division_name"),
         "old_prompt_id": payload.get("old_prompt_id"),
+        "old_approval_id": payload.get("old_approval_id"),
         "cancel_message_id": payload.get("cancel_message_id"),
         "pickers": (_open_result(ctx) or {}).get("pickers", []),
         "returning": payload.get("returning"),
@@ -823,6 +846,7 @@ def review_open_change(
             _TAKE_DOWN_CANCEL, StepKind.EDIT, _take_down_cancel_job, describe=_describe_take_down,
         ),
         TAKE_DOWN_CHOICE: take_down_choice_step(),
+        review_posting.WITHDRAW_APPROVAL: _withdraw_approval_step(),
         _POST_CANCEL_LINE: Step(
             _POST_CANCEL_LINE, StepKind.ACT, _post_cancel_line_job, still_due=_prompt_not_discarded,
             describe=_describe_cancel_line,
@@ -1011,6 +1035,7 @@ def review_prompt_change(
             _TAKE_DOWN_CANCEL, StepKind.EDIT, _take_down_cancel_job, describe=_describe_take_down,
         ),
         TAKE_DOWN_CHOICE: take_down_choice_step(),
+        review_posting.WITHDRAW_APPROVAL: _withdraw_approval_step(),
         _POST_CANCEL_LINE: Step(
             _POST_CANCEL_LINE, StepKind.ACT, _post_cancel_line_job,
             still_due=_prompt_not_discarded, describe=_describe_cancel_line,
