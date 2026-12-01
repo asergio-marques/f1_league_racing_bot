@@ -631,9 +631,10 @@ def end_change(
     The payload is ``user_id`` (the driver's account, as text) and ``reason``: `WITHDRAWN` (the
     driver pressed Cancel Signup), `REJECTED` (a manager pressed Reject and typed the reason: the
     payload then carries ``actor_id`` and ``actor_name`` (the manager), ``text`` (the reason) and
-    ``reason_message_id`` (the message it was typed in) and ``panel_message_id`` (the review panel
-    message pressed, None where unknown), by which the check refuses a rejection whose panel a
-    fresh one has since replaced (`panel_superseded`)), `CANCELLED` (a league manager ran
+    ``reason_message_id`` (the message it was typed in) and ``panel_message_id`` with
+    ``panel_channel_id`` (the review panel message pressed and its channel, None where unknown),
+    by which the check refuses a rejection whose panel a fresh one has since replaced
+    (`panel_superseded`)), `CANCELLED` (a league manager ran
     `/signup cancel` and gave the form's optional reason: the payload carries ``actor_id`` and
     ``actor_name`` (the manager) and ``text`` (the reason, None where none was given)), `EXPIRED` (their 24 hours ran out,
     asked by the timer or at a restart, with the signup channel's id as ``channel_id``), or
@@ -766,8 +767,8 @@ def end_change(
                 return Verdict.refuse(REJECT_MOVED_ON)
             # A fresh review panel has replaced the one pressed, since the press.
             if panel_superseded(
-                ctx.payload.get("panel_message_id"),
-                await signup().get_review_panel_message_id(user_id),
+                ctx.payload.get("panel_message_id"), ctx.payload.get("panel_channel_id"),
+                await signup().get_review_panel(user_id),
             ):
                 return Verdict.refuse(f"⛔ {SUPERSEDED}", SUPERSEDED)
             return Verdict.go()

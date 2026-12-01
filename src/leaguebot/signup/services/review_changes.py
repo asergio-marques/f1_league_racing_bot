@@ -244,9 +244,11 @@ def approve_change(
     """The `signup.approve` change type, for the builder to register.
 
     The payload is ``user_id`` (the driver's account, as text), ``actor_name`` (the manager's
-    display name, which the driver's notice gives) and ``panel_message_id`` (the review panel
-    message pressed, None where unknown): an approval asked from a panel that a fresh one has
-    replaced by the time it comes up to run is refused as such (`panel_superseded`). *cancel_timers* takes away a driver's inactivity
+    display name, which the driver's notice gives), ``panel_message_id`` and ``panel_channel_id``
+    (the review panel message pressed and its channel, None where unknown): an approval asked
+    from a panel that a fresh one has replaced, or from one in a channel the signup has left, is
+    refused as such by the time it comes up to run (`panel_superseded`). *cancel_timers* takes
+    away a driver's inactivity
     and correction timers, in a job after the save that approves, so that a save that fails keeps
     them. It leaves the channel's deletion timer alone: the closing the save asks, on the driver's
     own lane, arms it, and this job may run after it.
@@ -257,8 +259,8 @@ def approve_change(
         if profile is None or profile.current_state != DriverState.PENDING_ADMIN_APPROVAL:
             return Verdict.refuse(f"⛔ {ACTIONED}", ACTIONED)
         if panel_superseded(
-            ctx.payload.get("panel_message_id"),
-            await signup().get_review_panel_message_id(str(ctx.payload["user_id"])),
+            ctx.payload.get("panel_message_id"), ctx.payload.get("panel_channel_id"),
+            await signup().get_review_panel(str(ctx.payload["user_id"])),
         ):
             return Verdict.refuse(f"⛔ {SUPERSEDED}", SUPERSEDED)
         if await signup().get_config() is None:
@@ -421,8 +423,9 @@ def request_changes_change(
     The payload is ``user_id`` (the driver's account, as text), ``actor_id`` and ``actor_name``
     (the manager), ``text`` (the reason they typed) and ``reason_message_id`` (the message it was
     typed in, which the driver's lane takes down) with ``reason_channel_id`` (its channel) and
-    ``panel_message_id`` (the review panel message pressed, None where unknown), the check
-    refusing a reason whose panel a fresh one has replaced since (`panel_superseded`); a press
+    ``panel_message_id`` with ``panel_channel_id`` (the review panel message pressed and its
+    channel, None where unknown), the check refusing a reason whose panel a fresh one has
+    replaced since (`panel_superseded`); a press
     the check refuses as it comes up to run, or an admin discards at the check, has the reason taken
     down all the same (`take_reason_down`).
     """
@@ -440,8 +443,8 @@ def request_changes_change(
                 f"{_NOTHING_DONE['request_changes']}."
             )
         if panel_superseded(
-            ctx.payload.get("panel_message_id"),
-            await signup().get_review_panel_message_id(str(ctx.payload["user_id"])),
+            ctx.payload.get("panel_message_id"), ctx.payload.get("panel_channel_id"),
+            await signup().get_review_panel(str(ctx.payload["user_id"])),
         ):
             return Verdict.refuse(f"⛔ {SUPERSEDED}", SUPERSEDED)
         return Verdict.go()

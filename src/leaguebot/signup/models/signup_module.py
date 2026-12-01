@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 TimeType = Literal["TIME_TRIAL", "SHORT_QUALIFICATION"]
 
@@ -135,6 +135,13 @@ class SignupRecord:
     total_lap_ms: int | None = None  # computed once at approval; NULL = no times
     season_id: int | None = None
     window_id: int | None = None
+
+
+class ReviewPanelRecord(NamedTuple):
+    """Where a driver's latest review panel stands, as their wizard row records it: the signup's
+    channel and the message carrying the panel's buttons, each None where none is recorded."""
+    signup_channel_id: int | None
+    review_panel_message_id: int | None
 
 
 @dataclass

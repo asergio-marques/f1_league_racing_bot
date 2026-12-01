@@ -43,6 +43,7 @@ if TYPE_CHECKING:
     from leaguebot.core.services.drivers.driver_service import DriverService
     from leaguebot.framework.services.posting.output_router import OutputRouter
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
+    from leaguebot.signup.models.signup_module import ReviewPanelRecord
     from leaguebot.signup.services.signup_module_service import SignupModuleService
 
 log = logging.getLogger(__name__)
@@ -91,14 +92,24 @@ def is_signup_channel_button(custom_id: str | None) -> bool:
 SUPERSEDED = "This review panel has been replaced by a newer one below. Nothing was changed."
 
 
-def panel_superseded(pressed_message_id: object, latest_message_id: int | None) -> bool:
-    """Whether a press on the message *pressed_message_id* is a press on a review panel that the
-    one recorded as *latest_message_id* (the driver's wizard row) has replaced. Judged only where
-    both are known: a press whose message carries no id, or a row that records none, is not
-    refused."""
+def panel_superseded(
+    pressed_message_id: object, pressed_channel_id: object, panel: ReviewPanelRecord
+) -> bool:
+    """Whether a press on the message *pressed_message_id*, in the channel *pressed_channel_id*,
+    is a press on a review panel that the driver's wizard row, as *panel*, has replaced: the
+    message is not the one the row records as the latest panel's, or the channel is not the one
+    it records as the signup's (a new signup has taken the row over, and the panel left in the
+    old channel is of a signup that has ended). Each is judged only where both sides are known:
+    a press whose message or channel carries no id, or a row that records none, is not refused
+    on that ground."""
+    if (
+        isinstance(pressed_channel_id, int) and panel.signup_channel_id is not None
+        and pressed_channel_id != panel.signup_channel_id
+    ):
+        return True
     return (
-        isinstance(pressed_message_id, int) and latest_message_id is not None
-        and pressed_message_id != latest_message_id
+        isinstance(pressed_message_id, int) and panel.review_panel_message_id is not None
+        and pressed_message_id != panel.review_panel_message_id
     )
 
 
@@ -107,6 +118,13 @@ def pressed_panel_id(interaction: discord.Interaction) -> int | None:
     what an asked change keeps, so that its check can judge the panel as it comes up to run."""
     pressed = getattr(interaction.message, "id", None)
     return pressed if isinstance(pressed, int) else None
+
+
+def pressed_panel_channel(interaction: discord.Interaction) -> int | None:
+    """The id of the channel whose message *interaction* pressed a button on, or None where it
+    carries none: kept beside `pressed_panel_id` for the same reason."""
+    channel_id = getattr(interaction, "channel_id", None)
+    return channel_id if isinstance(channel_id, int) else None
 
 # Maps (channel_id, admin_user_id) → pending action context.
 # Used to capture the admin's reason message before executing the action.
@@ -273,6 +291,7 @@ async def take_reason(
             "text": reason, "reason_message_id": message.id,
             "reason_channel_id": message.channel.id,
             "panel_message_id": pressed_panel_id(interaction),
+            "panel_channel_id": pressed_panel_channel(interaction),
         }
     elif action == "request_changes":
         kind = REQUEST
@@ -282,6 +301,7 @@ async def take_reason(
             "text": reason, "reason_message_id": message.id,
             "reason_channel_id": message.channel.id,
             "panel_message_id": pressed_panel_id(interaction),
+            "panel_channel_id": pressed_panel_channel(interaction),
         }
     else:
         return
@@ -381,8 +401,8 @@ class AdminReviewView(LeagueView):
     async def _guard(self, interaction: discord.Interaction, label: str):
         """Check permissions and race-condition guard.  Returns (True, user_id) to proceed.
 
-        A press on a panel the driver's wizard row does not record as the latest is refused as
-        replaced, where both are known (`panel_superseded`). Each refusal is answered to the presser and recorded in the log channel (`refuse`), as
+        A press on a panel the driver's wizard row does not record as the latest, or in a
+        channel it does not record as the signup's, is refused as replaced, where both are known (`panel_superseded`). Each refusal is answered to the presser and recorded in the log channel (`refuse`), as
         the button *label* of the signup review it sits on.
         """
         if not await _may_review_signup(interaction, self._config):
@@ -405,8 +425,8 @@ class AdminReviewView(LeagueView):
             return False, None
         # A fresh panel replaced the one pressed, whose buttons Discord would not take off.
         if panel_superseded(
-            pressed_panel_id(interaction),
-            await self._signup.get_review_panel_message_id(_user_id),
+            pressed_panel_id(interaction), pressed_panel_channel(interaction),
+            await self._signup.get_review_panel(_user_id),
         ):
             await _refuse_review_button(interaction, _user_id, label, f"⛔ {SUPERSEDED}")
             return False, None
@@ -428,6 +448,8 @@ class AdminReviewView(LeagueView):
             {
                 "user_id": _user_id, "actor_name": interaction.user.display_name,
                 "panel_message_id": pressed_panel_id(interaction),
+                "panel_channel_id": pressed_panel_channel(interaction),
+            "panel_channel_id": pressed_panel_channel(interaction),
             },
             interaction=interaction,
             what=await _review_button(interaction, _user_id, "Approve"),

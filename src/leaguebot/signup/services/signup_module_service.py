@@ -33,6 +33,7 @@ from leaguebot.signup.models.signup_module import (
     SignupModuleConfig,
     SignupModuleSettings,
     SignupRecord,
+    ReviewPanelRecord,
     SignupWizardRecord,
     WizardState,
 )
@@ -821,6 +822,22 @@ class SignupModuleService:
             )
             row = await cursor.fetchone()
         return None if row is None else row["review_panel_message_id"]
+
+    async def get_review_panel(self, discord_user_id: str) -> ReviewPanelRecord:
+        """Where the driver's latest review panel stands: the channel and the message their
+        wizard row records, each None where it records none or the driver has no row. Reads those
+        two columns only, so a row whose state is not the wizard's own (a signup under review) is
+        read all the same."""
+        async with get_connection(self._db_path) as db:
+            cursor = await db.execute(
+                "SELECT signup_channel_id, review_panel_message_id FROM signup_wizard_records "
+                "WHERE discord_user_id = ?",
+                (discord_user_id,),
+            )
+            row = await cursor.fetchone()
+        if row is None:
+            return ReviewPanelRecord(None, None)
+        return ReviewPanelRecord(row["signup_channel_id"], row["review_panel_message_id"])
 
     async def set_review_panel_on(
         self, db: aiosqlite.Connection, discord_user_id: str, message_id: int
