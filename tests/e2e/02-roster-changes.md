@@ -272,7 +272,7 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
       ```
       ⛔ The list was not signed up — 2 problem(s). **No drivers were added.**
       • Signups are not open: fake drivers are signed up only while the window is open.
-      • Line 2: a driver with ID 9000000000000000001 is already on this server.
+      • Line 2: **Adam Archer** has already signed up.
       ```
     - **Log:** `⛔ the “Sign up fake drivers” form refused for <you> — The list was not signed up — 2 problem(s). **No drivers were added.**`
 
