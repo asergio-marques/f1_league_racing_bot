@@ -1307,6 +1307,37 @@ async def test_a_picker_already_gone_is_not_a_stop(tmp_path, monkeypatch):
     assert await _choice_rows(league) == []
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_RECORDED)
+async def test_a_refused_picker_take_down_stops_the_lane(tmp_path, monkeypatch):
+    """Two pickers stand for round 3's qualifying, and Discord refuses to edit the first (Missing
+    Permissions). The admin chooses "Heavy" on the second. The qualifying is saved scored by
+    Heavy, but round 3's lane stops at the take-down of the first picker, whose row is kept and
+    whose buttons stand. Once the edit is allowed, Retry closes the first picker with "ℹ️ This
+    choice is closed: the Qualifying of round 3 (Pro) has been entered." and drops its row."""
+    league = await _league(tmp_path, monkeypatch)
+    first, second = await _two_pickers(league)
+    edit = first.edit
+    first.edit = AsyncMock(
+        side_effect=http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    )
+
+    await _press_on(league, second, HEAVY)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path, LANE) is not None
+    assert await _configs(league) == [("FEATURE_QUALIFYING", "ACTIVE", HEAVY)]
+    assert [row["message_id"] for row in await _choice_rows(league)] == [first.id]
+    assert first.view is not None
+
+    first.edit = edit
+    await retry_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert first.content == ENTERED_LINE
+    assert first.view is None
+    assert await _choice_rows(league) == []
+
+
 async def _close_by_cancellation(db: Any) -> None:
     """Round 3's submission is closed as a cancellation closes it (`close_submissions_on`)."""
     await result_submission_service.close_submissions_on(db, [ROUND_3])
