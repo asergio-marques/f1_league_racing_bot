@@ -489,6 +489,33 @@ async def test_a_team_is_refused_a_full_name_another_team_shows(tmp_path, full_n
     assert [t.name for t in await TeamService(db_path).get_default_teams()] == ["RBR", RESERVE]
 
 
+@pytest.mark.xfail(strict=True, reason="#713: Unseated is not yet refused as a full name")
+async def test_unseated_is_refused_as_a_full_name_on_add_and_on_modify(tmp_path):
+    """"Unseated" is what a driver holding no seat reads in the standings and on the attendance
+    sheet, so neither `/team add` nor `/team modify` may give a team that full name, and nothing
+    is written. A team already showing it, named before the rule, may still change its
+    shorthand: only the new names are validated."""
+    from leaguebot.framework.models.refusal import Refused
+    db_path = await _make_db(tmp_path)
+    await _add_team(db_path, "Alpha", full_name="Alpha Racing")
+
+    with pytest.raises(Refused, match="holds no seat"):
+        await _write(db_path, lambda s, db: s.add_default_team_on(db, "Beta", full_name="Unseated"))
+    with pytest.raises(Refused, match="holds no seat"):
+        await _write(db_path, lambda s, db: s.modify_default_team_on(
+            db, "Alpha", full_name="unseated"
+        ))
+
+    teams = {t.name: t.full_name for t in await TeamService(db_path).get_default_teams()}
+    assert "Beta" not in teams
+    assert teams["Alpha"] == "Alpha Racing"
+
+    await _add_team(db_path, "Old", full_name="Unseated")
+    await _write(db_path, lambda s, db: s.modify_default_team_on(db, "Old", shorthand="New"))
+
+    assert "New" in await _names(db_path)
+
+
 async def test_seeding_a_division_copies_each_team_s_full_name(tmp_path):
     """A division keeps the names its season ran under, whatever becomes of the server's
     list afterwards, so the full name is copied with the shorthand (#381)."""
