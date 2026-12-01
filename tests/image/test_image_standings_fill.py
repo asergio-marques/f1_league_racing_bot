@@ -363,7 +363,6 @@ def test_the_team_image_resolves_from_the_team_name():
     assert spec.image_data["row_1_team_image"] == ("team", "Team 1")
 
 
-@pytest.mark.xfail(strict=True, reason="#713: an unseated row does not yet draw the team fallback")
 def test_an_unseated_driver_draws_the_team_fallback_with_no_datum():
     """A driver holding no seat reaches the picture with no team: the row reads "Unseated", and
     the badge is asked for with no datum, which the catalogue answers with the team folder's
