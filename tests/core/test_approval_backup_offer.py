@@ -29,6 +29,7 @@ be undone; a real league approving a real season is not going to restore a datab
 from __future__ import annotations
 
 import asyncio
+import time
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -657,6 +658,55 @@ async def test_a_backup_saved_before_approving_writes_its_own_line():
     head = lines[0].splitlines()[0]
     assert head.startswith("Alex (<@77>) | "), head
     assert head.endswith("/season placements-review backup | Success"), head
+
+
+async def test_a_save_that_outlasts_the_question_s_window_still_approves():
+    """Alex presses 💾 Save, then approve with half a second of the review left, and the copy runs
+    on past it. The save was his answer, so the window running out mid-copy neither stops the
+    question nor records it as lapsed: once the copy is over, the approval goes on (#750)."""
+    from discord.ui.view import ViewStore
+
+    cog = _recording_cog()
+    interaction = _alex_approving(cog)
+    press = _alex_pressing(cog)
+    window = 0.5
+    posted = interaction.followup.send.return_value
+
+    async def _send(*_args, **kwargs):
+        # Registered as discord.py registers a view sent with its message, which starts its timer.
+        if "view" in kwargs:
+            ViewStore(MagicMock()).add_view(kwargs["view"], message_id=1)
+        return posted
+
+    async def _post_log(*_args, **_kwargs):
+        await asyncio.sleep(0.05)  # a real log channel waits on Discord
+
+    def _copy(*_args, **_kwargs):
+        time.sleep(window * 2)  # the copy holds the bot until the window is over
+
+    interaction.followup.send.side_effect = _send
+    cog.bot.output_router.post_log.side_effect = _post_log
+    deadline = datetime.now(timezone.utc) + timedelta(seconds=window)
+    with patch(
+        "leaguebot.core.services.upkeep.backup_service.state", return_value=_backup_state()
+    ), patch("leaguebot.core.services.upkeep.backup_service.save", side_effect=_copy):
+        offered = asyncio.ensure_future(run_workflow(
+            "offer_backup_before_approving", cog.bot, interaction, deadline=deadline
+        ))
+        for _ in range(50):
+            await asyncio.sleep(0)
+            if _view_of(interaction) is not None:
+                break
+        view = _view_of(interaction)
+        assert view is not None, "the question was never asked"
+        await _press(view, "save", press)
+        proceed = await asyncio.wait_for(offered, 5)
+    await _settle()
+
+    assert proceed is True
+    assert view.answer == "save"
+    assert not any("lapsed" in line for line in _logged(cog))
+    assert EXPIRED not in _closings(press.response.edit_message, posted.edit)
 
 
 async def test_a_backup_refused_is_recorded_with_its_reason():
