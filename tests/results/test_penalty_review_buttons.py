@@ -3,13 +3,11 @@
 Issue #208. `penalty_wizard.py`'s rendering and permission gate are covered elsewhere; this file
 takes the buttons themselves, which are the only way a round leaves the penalty pass.
 
-**Every button carries a restart guard.** The view is persistent and outlives the process, but
-its `state` — the staged penalties, the round context — is in memory and does not. A button
-pressed after a restart therefore finds `state is None`, and must say so rather than raise
-inside Discord's interaction handler where the manager would see only "this interaction failed".
-The guard is written out in each of the five rather than shared, which is exactly the shape
-where one gets missed, so the `restarted-review-` cases of
-`test_every_refused_press_of_the_penalty_review_is_recorded` drive all five.
+**A button left over a restart is answered by no view of the review's.** The view's `state` —
+the staged penalties, the round context — is in memory and does not outlive the process, so no
+view is registered at start-up for an old prompt: every one of its buttons reaches the bot's
+shared answer to a press no view answers, which refuses and records it (#750,
+`test_penalty_wizard.py`), and the reopened review deletes the old prompt.
 
 **Every button re-checks the permission** for the same reason the panel does: a review channel
 is visible to both league tiers, and the buttons never disappear.
@@ -783,11 +781,10 @@ async def test_the_steps_on_the_way_to_approval_refuse_too(monkeypatch, kind, bu
 #
 # The core specification's "The record of what changed": a refusal replies as today and writes
 # one line naming the member, what was refused and why. A button names itself and the review it
-# belongs to; one pressed after a restart has no review to name.
+# belongs to.
 # ---------------------------------------------------------------------------
 
 _OF_THE_REVIEW = "of the penalty review of round 3 (Division 1)"
-_RESTARTED = "⚠️ The bot was restarted. Please wait for the penalty prompt to refresh."
 _NOT_A_MANAGER = "⛔ Only league managers can interact with the penalty review."
 _MOVED_ON = "⏳ This round's reports are being approved."
 _WITHDRAWN = (
@@ -848,24 +845,16 @@ def _archived(monkeypatch):
     )
 
 
-def _refusal(case_id, kind, label, reply, *, setup=None, restarted=False, on_message=True,
+def _refusal(case_id, kind, label, reply, *, setup=None, on_message=True,
              nothing_staged=False, closes=False, marks=()):
     """A refused press; *closes* where the refusal closes the panel pressed with its words (#750)."""
     return pytest.param(
-        kind, label, reply, setup, restarted, on_message, nothing_staged, closes,
+        kind, label, reply, setup, on_message, nothing_staged, closes,
         id=case_id, marks=marks,
     )
 
 
 _REFUSALS = [
-    *(
-        _refusal(f"restarted-review-{label}", "review", label, _RESTARTED, restarted=True)
-        for label in _REVIEW_BUTTONS
-    ),
-    *(
-        _refusal(f"restarted-approval-{label}", "approval", label, _RESTARTED, restarted=True)
-        for label in _APPROVAL_BUTTONS
-    ),
     *(
         _refusal(f"not-a-manager-review-{label}", "review", label, _NOT_A_MANAGER,
                  setup=_not_a_manager)
@@ -903,27 +892,22 @@ _REFUSALS = [
 
 
 @pytest.mark.parametrize(
-    "kind, label, reply, setup, restarted, on_message, nothing_staged, closes", _REFUSALS
+    "kind, label, reply, setup, on_message, nothing_staged, closes", _REFUSALS
 )
 async def test_every_refused_press_of_the_penalty_review_is_recorded(
-    monkeypatch, kind, label, reply, setup, restarted, on_message, nothing_staged, closes
+    monkeypatch, kind, label, reply, setup, on_message, nothing_staged, closes
 ):
     """Alex presses a button of round 3's penalty review (Division 1) — the review itself, its
-    approval question, or the clear confirmation — and is refused: after a restart, without
-    the tier, once the review has moved on, on a withdrawn approval message, in an archived
-    season, or approving with nothing staged. The reply is today's, and exactly one line
-    records the refusal, naming the button, the review, Alex and the reason.
-
-    The view is persistent and outlives the process; its state does not, so a press after a
-    restart says so rather than leave the manager with "this interaction failed". The prompt
-    refreshes itself, so the reply gives the manager something to wait for rather than a
-    failure to report.
+    approval question, or the clear confirmation — and is refused: without the tier, once the
+    review has moved on, on a withdrawn approval message, in an archived season, or approving
+    with nothing staged. The reply is today's, and exactly one line records the refusal, naming
+    the button, the review, Alex and the reason.
 
     The clear confirmation is the one Alex was answered with on pressing No Penalties / Confirm
     while the review was current (#750). Refused because the review has moved on, it is closed in
     place with the refusal's words, its buttons gone; refused without the tier, it is left as it
     is."""
-    state = None if restarted else _reviewed_state()
+    state = _reviewed_state()
     if nothing_staged:
         state.staged = []
     asking = None
@@ -943,12 +927,11 @@ async def test_every_refused_press_of_the_penalty_review_is_recorded(
 
     approval.assert_not_awaited()
     interaction.client.change_queue.ask.assert_not_awaited()
-    if state is not None:
-        # A panel's notes of itself, open and ended, are the bot's bookkeeping (#750).
-        assert not [
-            call for call in state.bot.change_queue.ask.call_args_list
-            if not str(call.args[0]).startswith("confirmation.")
-        ]
+    # A panel's notes of itself, open and ended, are the bot's bookkeeping (#750).
+    assert not [
+        call for call in state.bot.change_queue.ask.call_args_list
+        if not str(call.args[0]).startswith("confirmation.")
+    ]
     interaction.response.send_modal.assert_not_awaited()
     sent = [
         call.args[0] for call in interaction.response.send_message.await_args_list
@@ -962,11 +945,7 @@ async def test_every_refused_press_of_the_penalty_review_is_recorded(
     assert replied.startswith(reply)
     reason = replied.splitlines()[0].split(" ", 1)[1]
     (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
-    if restarted:
-        assert line.startswith(f"⛔ the “{label}” button"), line
-        assert line.endswith(f" refused for Alex (<@77>) — {reason}"), line
-    else:
-        assert line == f"⛔ the “{label}” button {_OF_THE_REVIEW} refused for Alex (<@77>) — {reason}"
+    assert line == f"⛔ the “{label}” button {_OF_THE_REVIEW} refused for Alex (<@77>) — {reason}"
 
 
 # ---------------------------------------------------------------------------

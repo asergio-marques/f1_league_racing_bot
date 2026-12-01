@@ -4,14 +4,11 @@ Issue #208. `ApprovalView` and `AppealsReviewView` were uncovered. Between them 
 round from "the stewards have staged their penalties" to FINAL, which is the point after which
 nothing about the round can be corrected except by amending it destructively.
 
-**A view whose state did not survive a restart says so rather than acting.** These are
-persistent views: Discord re-attaches the buttons after a restart but the wizard state is
-in-memory and is rebuilt asynchronously, so for a few seconds a button exists with `state is
-None`. Pressing one then must not raise — an unhandled exception in a component callback shows
-a league "This interaction failed" and leaves them guessing — and it must not finalise anything
-either. Every button is tested for it, by the `restarted-` cases of the refusal tests here and in
-`test_penalty_review_buttons.py`, because the guard is one `if` and it is the sort of thing a
-reader deletes as defensive clutter.
+**A button left over a restart is answered by no view of the review's.** The wizard state is
+in memory and does not outlive the process, so no view is registered at start-up for an old
+approval message or appeals prompt: every one of its buttons reaches the bot's shared answer to a
+press no view answers, which refuses and records it and finalises nothing (#750,
+`test_penalty_wizard.py`).
 
 **Only a league manager may press any of them.** The review happens in the submission channel,
 which drivers can see; a driver confirming the appeals step would finalise a round over the
@@ -315,8 +312,7 @@ def _refreshers():
 
 
 #: (view class, button attribute) for every button of the approval step and the appeals prompt
-#: that only a league manager may press. Each is guarded against a lost state too, which the
-#: refusal tests' `restarted-` cases pin, here and in `test_penalty_review_buttons.py`.
+#: that only a league manager may press.
 MANAGER_ONLY = [
     (ApprovalView, "make_changes_btn"),
     (ApprovalView, "approve_btn"),
@@ -712,11 +708,10 @@ async def test_going_back_keeps_the_corrections(tmp_path):
 #
 # The core specification's "The record of what changed": a refusal replies as today and writes
 # one line naming the member, what was refused and why. A button names itself and the review it
-# belongs to; one pressed after a restart has no review to name.
+# belongs to.
 # ---------------------------------------------------------------------------
 
 _OF_THE_APPEALS_REVIEW = "of the appeals review of round 3 (Pro)"
-_APPEALS_RESTARTED = "⚠️ The bot was restarted. Please wait for the appeals prompt to refresh."
 _APPEALS_NOT_A_MANAGER = "⛔ Only league managers can interact with the penalty review."
 _ENTRY_GONE = "⚠️ That entry no longer exists (the list may have changed)."
 _NOTHING_TO_APPROVE = (
@@ -726,20 +721,14 @@ _APPEALS_BUTTONS = ["➕ Add Correction", "No Changes / Confirm", "✅ Approve"]
 _APPEALS_CLEAR = "Yes, clear and proceed with no corrections"
 
 
-def _appeals_refusal(case_id, kind, label, reply, *, restarted=False, manager=True,
-                     staged=1, remaining=None):
+def _appeals_refusal(case_id, kind, label, reply, *, manager=True, staged=1, remaining=None):
     return pytest.param(
-        kind, label, reply, restarted, manager, staged, remaining,
+        kind, label, reply, manager, staged, remaining,
         id=case_id,
     )
 
 
 _APPEALS_REFUSALS = [
-    *(
-        _appeals_refusal(f"restarted-{label}", "review", label, _APPEALS_RESTARTED,
-                         restarted=True)
-        for label in _APPEALS_BUTTONS
-    ),
     *(
         _appeals_refusal(f"not-a-manager-{label}", "review", label, _APPEALS_NOT_A_MANAGER,
                          manager=False)
@@ -754,25 +743,21 @@ _APPEALS_REFUSALS = [
 
 
 @pytest.mark.parametrize(
-    "kind, label, reply, restarted, manager, staged, remaining", _APPEALS_REFUSALS
+    "kind, label, reply, manager, staged, remaining", _APPEALS_REFUSALS
 )
 async def test_every_refused_press_of_the_appeals_review_is_recorded(
-    tmp_path, kind, label, reply, restarted, manager, staged, remaining
+    tmp_path, kind, label, reply, manager, staged, remaining
 ):
     """Alex presses a button of round 3's appeals review (division Pro, awaiting appeal
     verdicts, one correction staged) — the review itself or the clear confirmation — and is
-    refused: after a restart, without the tier, on a Remove whose correction has already gone,
-    or approving with nothing staged. The reply is today's, nothing is staged, removed or
-    approved, and exactly one line records the refusal, naming the button, the review, Alex and
-    the reason.
+    refused: without the tier, on a Remove whose correction has already gone, or approving with
+    nothing staged. The reply is today's, nothing is staged, removed or approved, and exactly one
+    line records the refusal, naming the button, the review, Alex and the reason.
 
-    After a restart the button exists with no state behind it, and the press must neither raise,
-    which shows a league "This interaction failed" and nothing else, nor finalise: a round
-    finalised from a half-recovered view would publish whatever the empty state contained. A
-    Remove button left over a restart is answered by no view of the review's: the bot's shared
-    answer to a press no view answers refuses it (#750, `tests/framework/test_leftover_press.py`)."""
+    A button left over a restart is answered by no view of the review's: the bot's shared answer
+    to a press no view answers refuses it (#750, `test_penalty_wizard.py`)."""
     db_path = await _make_db(tmp_path, name="appeals_refusals")
-    state = None if restarted else _state(db_path, appeals=[_penalty()] * staged)
+    state = _state(db_path, appeals=[_penalty()] * staged)
     asking = None
     if kind == "clear":
         view, asking = await _clear_asked(state)
@@ -793,8 +778,7 @@ async def test_every_refused_press_of_the_appeals_review_is_recorded(
     refresh.assert_not_awaited()
     refresh_appeals.assert_not_awaited()
     interaction.response.send_modal.assert_not_awaited()
-    if state is not None:
-        assert len(state.staged_appeals) == (staged if remaining is None else remaining)
+    assert len(state.staged_appeals) == (staged if remaining is None else remaining)
     (replied,) = [
         call.args[0] for call in interaction.response.send_message.await_args_list
     ] + [call.args[0] for call in interaction.followup.send.await_args_list]
@@ -806,13 +790,9 @@ async def test_every_refused_press_of_the_appeals_review_is_recorded(
         ) == []
     reason = reply.split(" ", 1)[1]
     (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
-    if restarted:
-        assert line.startswith(f"⛔ the “{label}” button"), line
-        assert line.endswith(f" refused for Alex (<@77>) — {reason}"), line
-    else:
-        assert line == (
-            f"⛔ the “{label}” button {_OF_THE_APPEALS_REVIEW} refused for Alex (<@77>) — {reason}"
-        )
+    assert line == (
+        f"⛔ the “{label}” button {_OF_THE_APPEALS_REVIEW} refused for Alex (<@77>) — {reason}"
+    )
 
 
 @pytest.mark.parametrize(
