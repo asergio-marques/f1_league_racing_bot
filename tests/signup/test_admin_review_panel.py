@@ -54,15 +54,20 @@ from leaguebot.signup.services.signup_views import (
 from tests.signup.test_review_changes import (
     APPROVE_KIND,
     CLOSING_KIND,
+    EARLIER_PANEL,
+    FRESH_PANEL,
     KIMI_CHANNEL,
     KIMI_LANE,
     REQUEST_KIND,
     REVIEWER,
+    SUPERSEDED,
     _answered,
     _changes_of,
     _driver_state,
     _league,
     _manager,
+    _on_panel,
+    _panel_recorded,
     _texts,
 )
 from tests.signup.test_wizard_changes import (
@@ -142,12 +147,16 @@ async def _press(
     by: int = REVIEWER,
     driver: str | None = str(SIGNING_UP),
     channel_id: int = KIMI_CHANNEL,
+    on_panel: int | None = None,
 ) -> Any:
     """*by* presses *button* on a review panel built for *driver* (none: a panel rebuilt at a
-    restart), handed the change queue (A23) and the services it reads (#286) when it is built."""
+    restart), handed the change queue (A23) and the services it reads (#286) when it is built;
+    where *on_panel* is given, the panel pressed is the message posted as that id."""
     view = AdminReviewView(driver, change_queue=league.bot.change_queue,
                            **review_services(league.bot))
     press = _pressed_by(league, by, channel_id=channel_id)
+    if on_panel is not None:
+        _on_panel(press, on_panel)
     await getattr(view, button).callback(press)
     return press
 
@@ -216,22 +225,43 @@ async def test_a_driver_cannot_action_their_own_signup(tmp_path, button):
 
 
 @pytest.mark.parametrize("button", BUTTONS, ids=["approve", "request-changes", "reject"])
-async def test_a_signup_already_actioned_is_refused(tmp_path, button):
-    """Three managers can be looking at one panel and the buttons never disappear. Without
-    this, Approve and Reject a second apart would both succeed and the outcome would turn
-    on which callback finished first. Kimi is already Unassigned; manager 77 presses *button*:
-    he is told the signup has already been actioned, one refusal line records it, nothing is
-    asked of the queue, and Kimi stays Unassigned."""
-    league = await _league(tmp_path, state="UNASSIGNED")
+@pytest.mark.parametrize(
+    "case",
+    [
+        "actioned",
+        pytest.param("replaced", marks=pytest.mark.xfail(
+            strict=True, reason="#747: a press on a replaced review panel is not refused")),
+    ],
+)
+async def test_a_signup_already_actioned_or_its_panel_replaced_is_refused(tmp_path, button, case):
+    """Three managers can be looking at one panel. Without this, Approve and Reject a second
+    apart would both succeed and the outcome would turn on which callback finished first.
+    *actioned*: Kimi is already Unassigned; manager 77 presses *button*: he is told the signup
+    has already been actioned. *replaced*: Kimi awaits approval, his row recording a fresh panel
+    posted after a correction; 77 presses *button* on the earlier panel, whose buttons Discord
+    would not take off: he is told the panel has been replaced by a newer one below and nothing
+    was changed. Either way one refusal line records it with that reason, nothing is asked of
+    the queue, no reason is waited for, and Kimi stays as he was."""
+    state = "UNASSIGNED" if case == "actioned" else "PENDING_ADMIN_APPROVAL"
+    league = await _league(tmp_path, state=state)
+    on_panel = None
+    if case == "replaced":
+        await _panel_recorded(league, FRESH_PANEL)
+        on_panel = EARLIER_PANEL
 
-    press = await _press(league, button)
+    press = await _press(league, button, on_panel=on_panel)
     await run_queue(league.bot)
 
-    assert "already been actioned" in _answered(press)
-    _assert_refusal_recorded(league, button, REVIEWER, "This signup has already been actioned.")
+    if case == "actioned":
+        assert "already been actioned" in _answered(press)
+        reason = "This signup has already been actioned."
+    else:
+        assert f"⛔ {SUPERSEDED}" in _answered(press)
+        reason = SUPERSEDED
+    _assert_refusal_recorded(league, button, REVIEWER, reason)
     await _nothing_asked(league)
     assert _PENDING_REASONS == {}
-    assert await _driver_state(league) == "UNASSIGNED"
+    assert await _driver_state(league) == state
 
 
 @pytest.mark.parametrize("button", BUTTONS, ids=["approve", "request-changes", "reject"])
