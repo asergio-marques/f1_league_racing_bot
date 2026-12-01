@@ -11,7 +11,6 @@ the interaction role, or the league admin role, which carries it).
 """
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 import discord
@@ -31,8 +30,6 @@ from leaguebot.results.services.review.review_state import (
     _review_moved_on,
     hold_review,
 )
-
-log = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -125,21 +122,6 @@ def _session_choice(state: PenaltyReviewState, review: str) -> str:
         f"the session choice of the {review} review of round {state.round_number} "
         f"({state.division_name})"
     )
-
-
-async def _take_down_confirmation(posted: discord.Interaction | None) -> None:
-    """Take a lapsed confirmation's buttons down, through the interaction that posted it (#482).
-
-    Never through a message object's ``edit``: the confirmation is an ephemeral reply, which
-    only the interaction that sent it can edit. Left as it is where the interaction is not to
-    hand or Discord will not have it; the lapse is recorded either way.
-    """
-    if posted is None:
-        return
-    try:
-        await posted.edit_original_response(view=None)
-    except discord.HTTPException:
-        log.warning("could not take down a lapsed clear confirmation", exc_info=True)
 
 
 async def _require_lm(
