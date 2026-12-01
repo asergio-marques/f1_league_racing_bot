@@ -678,7 +678,8 @@ class SignupModuleService:
             cursor = await db.execute(
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-                "       last_activity_at, correction_offered_at, held_until, review_panel_message_id "
+                "       last_activity_at, correction_offered_at, held_until, "
+                "       review_panel_message_id "
                 "FROM signup_wizard_records WHERE discord_user_id = ?",
                 (discord_user_id,),
             )
@@ -694,7 +695,8 @@ class SignupModuleService:
         cursor = await db.execute(
             "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
             "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-            "       last_activity_at, correction_offered_at, held_until, review_panel_message_id "
+            "       last_activity_at, correction_offered_at, held_until, "
+            "       review_panel_message_id "
             "FROM signup_wizard_records WHERE discord_user_id = ?",
             (discord_user_id,),
         )
@@ -708,7 +710,8 @@ class SignupModuleService:
             cursor = await db.execute(
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-                "       last_activity_at, correction_offered_at, held_until, review_panel_message_id "
+                "       last_activity_at, correction_offered_at, held_until, "
+                "       review_panel_message_id "
                 "FROM signup_wizard_records "
                 "WHERE signup_channel_id = ?",
                 (channel_id,),
@@ -895,7 +898,8 @@ class SignupModuleService:
             cursor = await db.execute(
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-                "       last_activity_at, correction_offered_at, held_until, review_panel_message_id "
+                "       last_activity_at, correction_offered_at, held_until, "
+                "       review_panel_message_id "
                 "FROM signup_wizard_records "
                 "WHERE wizard_state != 'UNENGAGED'",
             )
@@ -908,7 +912,8 @@ class SignupModuleService:
             cursor = await db.execute(
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-                "       last_activity_at, correction_offered_at, held_until, review_panel_message_id "
+                "       last_activity_at, correction_offered_at, held_until, "
+                "       review_panel_message_id "
                 "FROM signup_wizard_records WHERE wizard_state != 'UNENGAGED'"
             )
             rows = await cursor.fetchall()
