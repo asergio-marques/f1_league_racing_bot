@@ -130,8 +130,9 @@ while signups are open, and paste `sign_up.csv` whole: it creates every driver a
 does and signs each up and approves it with default answers, leaving it Unassigned. It is
 refused while the test-mode nationality switch (`/test-mode nationality`) is off, because the
 file names a nationality for every driver; turn the switch on, or blank the column. Seating
-stays `/driver assign`, one driver at a time, from `seating.csv`. Use either `roster.csv` or
-`sign_up.csv` for a roster, not both: the second would find the IDs already held.
+stays `/driver assign`, one driver at a time, from `seating.csv`. `sign_up.csv`
+signs up a driver `roster.csv` created where it stands, and `roster.csv` pasted again leaves the
+drivers it holds as they are, but either refuses a driver already signed up.
 
 **How each file is used.**
 
