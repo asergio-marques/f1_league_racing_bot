@@ -290,9 +290,9 @@ async def switch_test_mode_off_on(db: aiosqlite.Connection) -> None:
     (`PLACEMENT_STAGES` is Placements and Ongoing, placements only). A reader keyed by a Discord
     account never reaches one, no member holding its id. The commands that do name one are
     test-mode commands (the roster's, the test-mode `/signup` and `/driver`, `/test-mode
-    set-former-driver` and `/attendance test rsvp`), each refused while test mode is off, its
-    driver autocomplete offering none, so turning it on again finds the drivers usable as before
-    (pinned by
+    set-former-driver` and `/attendance test rsvp`), each refused while test mode is off, and any
+    driver autocomplete among them offering none, so turning it on again finds the drivers usable
+    as before (pinned by
     `test_a_fake_driver_kept_by_a_completed_season_is_listed_and_started_with_test_mode_on_again`).
     The forecasts posted under test mode are not flushed here: that is a job of its own, before the
     save at a season's end and after it at the toggle, and the saved backup's deletion one after
