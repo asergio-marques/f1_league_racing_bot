@@ -727,20 +727,20 @@ where its message is known. *signup* is the module service, *queue_of* the chang
         channel = await _text_channel(ctx, int(pl["channel_id"]))
         if channel is None:
             return StepResult(result={"no_channel": True})
-        only_cancel = WithdrawButtonView(
-            str(pl["user_id"]), queue_of(), signup=signup(), config=config, drivers=drivers(),
-        )
+        def only_cancel() -> WithdrawButtonView:
+            return WithdrawButtonView(
+                str(pl["user_id"]), queue_of(), signup=signup(), config=config,
+                drivers=drivers(),
+            )
+
         if pl["message_id"] is not None:
-            outcome = await replace_view(channel, int(pl["message_id"]), only_cancel)
+            outcome = await replace_view(channel, int(pl["message_id"]), only_cancel())
             refused, gone = outcome == "refused", outcome == "gone"
         else:
             answer_button = str(pl["answer_button"])
             found = await take_buttons_down(
                 channel, me=ctx.bot.user, matches=lambda custom_id: custom_id == answer_button,
-                leaving=lambda: WithdrawButtonView(
-                    str(pl["user_id"]), queue_of(), signup=signup(), config=config,
-                    drivers=drivers(),
-                ),
+                leaving=only_cancel,
             )
             refused, gone = bool(found.refused), bool(found.gone)
         if not (refused or gone):
