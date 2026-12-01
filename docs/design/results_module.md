@@ -413,7 +413,7 @@ approved on the league lane:
   the appeals approval** (the results specification, "Penalties and appeals are settled in the
   submission channel", stage two). The appeals clear's Yes asks the approval through `ask_after`
   with the clear saved ahead of it. Each check then lets the other through, and nothing else in
-  hand: both approval checks (`appeals_approval_change`, `amendment_stage_changes.check_appeals`)
+  hand (an amendment's clear excepted, below): both approval checks (`appeals_approval_change`, `amendment_stage_changes.check_appeals`)
   the clear saved with that approval, and the clear's start check (`review_stage_change`) the
   approval saved with it. The two are tied by a token: the clear's payload carries it as
   `with_approval` and the approval's as `with_clear`, so each check matches its own partner:
