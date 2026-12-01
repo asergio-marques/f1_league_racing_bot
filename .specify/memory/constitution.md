@@ -1,6 +1,27 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-01 — v14.20.0 → v14.21.0: MINOR — a button is withdrawn once what it offers is decided or over (issue #750)]
+  Version change    : 14.20.0 → 14.21.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-12-01 on
+                      #750 adds a rule within Principle VII — a message carrying buttons for one
+                      decision has them withdrawn once it is decided or over and says in place what
+                      became of it; one whose buttons many may press keeps them only while what they
+                      act on stands; no restart leaves a button the bot cannot answer; a press on a
+                      withdrawn button is refused with a reply and recorded. No principle is added
+                      or removed.
+
+  Modified sections :
+    - Principle VII, Output Channel Discipline: a new paragraph, "Buttons", holding the rule, in
+      the wording the issue decided.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Templates checked : .specify/templates/*.md cite principles by number only — no change needed.
+  Documents to follow: the core specification, the README and the guides, which follow in this
+                      change.
+  Deferred / TODO   : none.
+
 [2026-12-01 — v14.19.0 → v14.20.0: MINOR — leaving test mode keeps every test driver (issue #729)]
   Version change    : 14.19.0 → 14.20.0
   Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-11-26
@@ -6000,6 +6021,14 @@ source module posts, not a message of its own. It MUST be posted to the channel 
 already registered for that information. The image generation module registers no channel
 category and MUST NOT post independently of a source module.
 
+**Buttons (v14.21.0)**: A message carrying buttons for one decision MUST have them withdrawn
+once that decision is taken, refused or cancelled, once its time runs out, or once what it acts
+on is over, and MUST say in place what became of it. A message whose buttons many may press, or
+one member may press again, MUST keep them only while what they act on stands, and MUST have
+them withdrawn when its time runs out or it is over. No restart may leave a button live that the
+bot cannot answer. A press on a button that has been withdrawn, but that Discord still shows,
+MUST be refused with a reply and recorded.
+
 The bot MUST NOT post to any other channel, including the interaction channel where commands
 are issued. Unsolicited messages in unregistered channels are not permitted.
 
@@ -9230,4 +9259,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.20.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-01
+**Version**: 14.21.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-01
