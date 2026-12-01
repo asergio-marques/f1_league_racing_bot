@@ -305,30 +305,20 @@ def _crowded_state(*, penalties=0, pardons=0, corrections=0) -> PenaltyReviewSta
     return state
 
 
-_STATIC_VIEWS_GO = (
-    "#750: the bot still registers results' static review views at start-up, which answer an "
-    "old message's fixed buttons with 'The bot was restarted' rather than the shared fallback"
-)
-
-
 @pytest.mark.parametrize(
     "view_type, state",
     [
         pytest.param(
             PenaltyReviewView, _crowded_state(penalties=20), id="penalty-prompt-penalties",
-            marks=pytest.mark.xfail(strict=True, reason=_STATIC_VIEWS_GO),
         ),
         pytest.param(
             PenaltyReviewView, _crowded_state(pardons=20), id="penalty-prompt-pardons",
-            marks=pytest.mark.xfail(strict=True, reason=_STATIC_VIEWS_GO),
         ),
         pytest.param(
             ApprovalView, _crowded_state(penalties=1), id="approval-message",
-            marks=pytest.mark.xfail(strict=True, reason=_STATIC_VIEWS_GO),
         ),
         pytest.param(
             AppealsReviewView, _crowded_state(corrections=20), id="appeals-prompt",
-            marks=pytest.mark.xfail(strict=True, reason=_STATIC_VIEWS_GO),
         ),
     ],
 )

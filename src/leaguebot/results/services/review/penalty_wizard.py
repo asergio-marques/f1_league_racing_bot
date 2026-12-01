@@ -73,16 +73,13 @@ async def _is_league_manager(
     return is_league_manager(config, interaction.user)
 
 
-def _button(label: str | None, state: PenaltyReviewState | None, review: str = "penalty") -> str:
+def _button(label: str | None, state: PenaltyReviewState, review: str = "penalty") -> str:
     """Name a button of a review as the log channel should read it (#482).
 
-    "the “Remove #2” button of the penalty review of round 3 (Division 1)". A press made after a
-    restart has no state, so no review to name: the button alone. A button without a label,
-    which none of the review's has, is "a button".
+    "the “Remove #2” button of the penalty review of round 3 (Division 1)". A button without a
+    label, which none of the review's has, is "a button".
     """
     named = "a button" if label is None else f"the “{label}” button"
-    if state is None:
-        return named
     return f"{named} of the {review} review of round {state.round_number} ({state.division_name})"
 
 

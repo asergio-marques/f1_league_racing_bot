@@ -24,27 +24,6 @@ if TYPE_CHECKING:
     from leaguebot.results.services.review.review_state import PenaltyReviewState, ReadServerConfig
 
 
-def prompt_views_at_start() -> list[discord.ui.View]:
-    """The views the bot registers at start-up for the review prompts that outlive it.
-
-    The three static views catch the buttons every prompt carries. The Remove buttons, which a
-    live prompt's own view carries only while its state is in memory, match no view after a
-    restart and reach the shared leftover-press fallback, which refuses and records them. The
-    reopened review deletes the old prompt.
-    """
-    from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
-    from leaguebot.results.services.review.penalty_review_views import (
-        ApprovalView,
-        PenaltyReviewView,
-    )
-
-    return [
-        PenaltyReviewView(),
-        ApprovalView(),
-        AppealsReviewView(),
-    ]
-
-
 async def channel_in_penalty_review_on(db: aiosqlite.Connection, channel_id: int) -> bool:
     """Whether *channel_id* is an open submission channel in penalty review, on a handed
     connection: not closed, not being resubmitted, and a round not yet final (the one reading

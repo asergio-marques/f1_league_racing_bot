@@ -171,12 +171,13 @@ class AppealsReviewView(LeagueView):
     - No Changes / Confirm — finalises without corrections (with confirmation when staged)
     - ✅ Approve — applies staged corrections and asks the queue for ``results.appeals.approve``
 
-    Dynamic Remove buttons are added per staged_appeals entry at construction time.
-    After a restart a Remove button of an old prompt matches no registered view, so the shared
+    Dynamic Remove buttons are added per staged_appeals entry at construction time. The view
+    needs its state and nothing registers it at start-up: after a restart every button of an old
+    prompt, the fixed ones as the Remove buttons, matches no registered view, so the shared
     leftover-press fallback (`leftover_press`) refuses it privately and records the refusal.
     """
 
-    def __init__(self, state: PenaltyReviewState | None = None) -> None:
+    def __init__(self, state: PenaltyReviewState) -> None:
         super().__init__(timeout=None)
         self.state = state
 
@@ -184,19 +185,18 @@ class AppealsReviewView(LeagueView):
             if not isinstance(item, discord.ui.Button):
                 continue
             if item.custom_id == _CID_AR_ADD:
-                item.disabled = state is None or len(state.session_types_present) == 0
+                item.disabled = len(state.session_types_present) == 0
             elif item.custom_id == _CID_AR_APPROVE:
-                item.disabled = state is None or len(state.staged_appeals) == 0
+                item.disabled = len(state.staged_appeals) == 0
 
         # Dynamic Remove buttons — one per staged correction
-        if state is not None:
-            _add_remove_buttons(
-                self,
-                [
-                    (f"Remove #{idx + 1}", f"ar_remove_{idx}", self._make_remove_cb(idx, state))
-                    for idx in range(len(state.staged_appeals))
-                ],
-            )
+        _add_remove_buttons(
+            self,
+            [
+                (f"Remove #{idx + 1}", f"ar_remove_{idx}", self._make_remove_cb(idx, state))
+                for idx in range(len(state.staged_appeals))
+            ],
+        )
 
     def _make_remove_cb(self, idx: int, state: PenaltyReviewState):
         async def cb(interaction: discord.Interaction) -> None:
@@ -242,13 +242,6 @@ class AppealsReviewView(LeagueView):
     async def add_correction_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if self.state is None:
-            await refuse(
-                interaction,
-                "⚠️ The bot was restarted. Please wait for the appeals prompt to refresh.",
-                what=_button(button.label, None, "appeals"),
-            )
-            return
         if not await _require_lm(
             interaction, self.state, what=_button(button.label, self.state, "appeals")
         ):
@@ -272,13 +265,6 @@ class AppealsReviewView(LeagueView):
     async def no_changes_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if self.state is None:
-            await refuse(
-                interaction,
-                "⚠️ The bot was restarted. Please wait for the appeals prompt to refresh.",
-                what=_button(button.label, None, "appeals"),
-            )
-            return
         if not await _require_lm(
             interaction, self.state, what=_button(button.label, self.state, "appeals")
         ):
@@ -316,13 +302,6 @@ class AppealsReviewView(LeagueView):
     async def approve_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if self.state is None:
-            await refuse(
-                interaction,
-                "⚠️ The bot was restarted. Please wait for the appeals prompt to refresh.",
-                what=_button(button.label, None, "appeals"),
-            )
-            return
         if not await _require_lm(
             interaction, self.state, what=_button(button.label, self.state, "appeals")
         ):
