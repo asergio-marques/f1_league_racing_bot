@@ -1132,7 +1132,6 @@ ALREADY_ENTERED = (
     f"ℹ️ {QUALIFYING_OF_ROUND_3[0].upper()}{QUALIFYING_OF_ROUND_3[1:]} has already been entered. "
     "Nothing was changed."
 )
-_NOT_RECORDED = "#750: a points-configuration picker is not recorded or taken down yet"
 
 
 def _pickers(league: SeasonLeague) -> list[Any]:
@@ -1188,7 +1187,6 @@ async def test_a_picker_is_recorded_with_its_post(tmp_path, monkeypatch):
     }]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_RECORDED)
 async def test_entering_a_session_takes_down_its_other_pickers(tmp_path, monkeypatch):
     """The admin pastes round 3's qualifying twice before choosing, so two pickers stand for it,
     and presses "Heavy" on the second. When the choice runs the qualifying is saved once, scored
@@ -1269,7 +1267,6 @@ async def test_a_press_caught_by_the_entry_closes_its_picker(tmp_path, monkeypat
     assert await _configs(league) == [("FEATURE_QUALIFYING", "ACTIVE", HEAVY)]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_RECORDED)
 async def test_a_cancelled_paste_takes_down_the_session_s_pickers(tmp_path, monkeypatch):
     """The season has two points configurations attached. The admin pastes round 3's qualifying,
     and its picker stands; he then types `CANCELLED` for it. When its turn comes the qualifying is
@@ -1292,7 +1289,6 @@ async def test_a_cancelled_paste_takes_down_the_session_s_pickers(tmp_path, monk
     assert await _choice_rows(league) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_RECORDED)
 async def test_a_picker_already_gone_is_not_a_stop(tmp_path, monkeypatch):
     """Two pickers stand for round 3's qualifying, and the first has been deleted from the
     channel. The admin chooses "Heavy" on the second. The take-down of the first finds it gone
@@ -1310,7 +1306,6 @@ async def test_a_picker_already_gone_is_not_a_stop(tmp_path, monkeypatch):
     assert await _choice_rows(league) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_RECORDED)
 async def test_a_refused_picker_take_down_stops_the_lane(tmp_path, monkeypatch):
     """Two pickers stand for round 3's qualifying, and Discord refuses to edit the first (Missing
     Permissions). The admin chooses "Heavy" on the second. The qualifying is saved scored by

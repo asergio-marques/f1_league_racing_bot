@@ -588,6 +588,13 @@ class _ConfigSelectView(LeagueView):
     A put-back that fails is logged on the host and changes nothing else (`_put_back`): a refusal
     stays the presser's one reply, and a fault in the ask is still the one the press raises.
 
+    **A picker is recorded, and taken down once its session is entered.** Each paste of a session
+    posts a picker of its own, recorded in `config_choices` with its post. Whichever choice enters
+    the session (or a pasted `CANCELLED`) closes every other picker for it in place, saying so, in
+    the save that enters it (`submission_turn_change`); the press carries its own picker's message
+    id in the payload (``choice_message_id``) so that the entry leaves that one to the press's own
+    edit.
+
     *ask* is the queue, the change's kind and its payload, the queue being the one its builder was
     handed, which the view never looks up on the bot.
 
@@ -664,6 +671,11 @@ class _ConfigSelectView(LeagueView):
                             f"  configuration: {_name}"
                         ),
                     }
+                    picker = interaction.message
+                    if picker is not None and isinstance(picker.id, int):
+                        # The picker's own message, which the entry of its session deletes the
+                        # row of and takes every other picker of that session down beside.
+                        payload["choice_message_id"] = picker.id
                     # Whether the choice was made. Until it is, the claim is released on every
                     # way out, a fault included: the buttons are still up, or put back, and
                     # nothing was asked, so another press may choose.

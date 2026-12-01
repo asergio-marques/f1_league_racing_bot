@@ -23,12 +23,21 @@ while a turn waits in the channel is turned away at once, with a note and a line
 **The points configuration is a second change.** Where the season has several attached, the turn
 posts the picker (`post_config_choice`) and ends, saving nothing; the press asks
 `results.submission.config` on the same lane, carrying everything the paste was judged to be, and
-that change settles and saves it. The picker lives in memory, as it did when a coroutine waited on
-it: a restart leaves it dead, and the restart's own recovery clears a first paste cut short.
+that change settles and saves it. The picker's buttons live in memory: a restart leaves them
+dead, and the restart's own recovery clears a first paste cut short. What the picker stands for is
+kept in the database (below), not in the view.
 
 **The last paste hands the review to the league** (`results.review.open`, a follow-on of the save),
 the channel told with the number of its first job (results spec :382). Its ⏳ stays: the review's
 prompt change clears it once the prompt appears, the member seeing nothing else meanwhile.
+
+**Every picker is recorded, and closed once its session is entered.** The picker's post saves a
+`config_choices` row (`post_config_choice`'s record). The save that enters the session
+(`save_session`, `save_draft`, a pasted `CANCELLED` included) deletes the row of the picker whose
+press entered it and plans `take_down_choice` for every other picker of that session, each a job
+of this lane: the picker edited to "ℹ️ This choice is closed: the … has been entered.", its
+buttons off, its row deleted; one already gone completes the job, and an edit Discord refuses
+stops the lane (see `submission_steps.take_down_choice_step`).
 
 **Every session cancelled** hands `results.submission.all_cancelled` to the league (a follow-on of
 the save), which posts each session's cancelled line in the results channel and asks the channel's
@@ -163,6 +172,42 @@ ServerConfig = Callable[[], Awaitable[Any]]
 def _label(session: SessionType, row: _Held) -> str:
     return results_formatter.format_session_label(
         session, is_sprint=row.format is RoundFormat.SPRINT
+    )
+
+
+def entered_line(payload: dict[str, Any]) -> str:
+    """The line a picker is closed with once its session is entered, naming the session as the
+    pickers' lines do ("the Feature Race of round 3 (Pro)")."""
+    return (
+        f"ℹ️ This choice is closed: the {payload['label']} of round {payload['round_number']} "
+        f"({payload['division_name']}) has been entered."
+    )
+
+
+async def _take_down_other_pickers(
+    db: aiosqlite.Connection, payload: dict[str, Any], *, resubmission: bool
+) -> tuple[PlannedStep, ...]:
+    """Once the session in *payload* is entered, on *db*: delete the row of the picker whose press
+    entered it (``choice_message_id``, none for a pasted `CANCELLED`) and plan the closing of every
+    other picker standing for that session of the round, first submission or resubmission as
+    asked, each a job of this lane."""
+    pressed = payload.get("choice_message_id")
+    if pressed is not None:
+        await db.execute("DELETE FROM config_choices WHERE message_id = ?", (int(pressed),))
+    others = await (
+        await db.execute(
+            "SELECT message_id, channel_id FROM config_choices "
+            "WHERE round_id = ? AND session_type = ? AND resubmission = ? ORDER BY message_id",
+            (int(payload["round_id"]), str(payload["session_type"]), int(resubmission)),
+        )
+    ).fetchall()
+    text = entered_line(payload)
+    return tuple(
+        PlannedStep(TAKE_DOWN_CHOICE, {
+            "channel_id": int(other["channel_id"]), "message_id": int(other["message_id"]),
+            "text": text,
+        })
+        for other in others
     )
 
 
@@ -547,6 +592,7 @@ def turn_steps(
         lines = tuple(
             line for line in (payload.get("accepted_line"), payload.get("choice_line")) if line
         )
+        taken = await _take_down_other_pickers(db, payload, resubmission=False)
         then: list[PlannedStep] = [_say(channel_id, str(payload["saved_text"]))]
         upcoming = await submissions.expected_session_on(db, round_id)
         if upcoming is not None:
@@ -554,7 +600,7 @@ def turn_steps(
                 POST_PROMPT,
                 {"channel_id": channel_id, "round_id": round_id, "session_type": upcoming.value},
             ))
-            return StepResult(result={"saved": True}, lines=lines, then=tuple(then))
+            return StepResult(result={"saved": True}, lines=lines, then=(*then, *taken))
         entered = await (
             await db.execute(
                 "SELECT id, session_type, status FROM session_results WHERE round_id = ?",
@@ -570,7 +616,7 @@ def turn_steps(
                 key=lambda pair: order.index(SessionType(pair[0])),
             )
             return StepResult(
-                result={"saved": True, "all_cancelled": True}, lines=lines, then=tuple(then),
+                result={"saved": True, "all_cancelled": True}, lines=lines, then=(*then, *taken),
                 follow_ons=(FollowOn(
                     ALL_CANCELLED_KIND,
                     {
@@ -595,7 +641,7 @@ def turn_steps(
         if payload.get("mark") is not None:
             asked["mark"] = payload["mark"]
         return StepResult(
-            result={"saved": True, "review_asked": True}, lines=lines, then=tuple(then),
+            result={"saved": True, "review_asked": True}, lines=lines, then=(*then, *taken),
             follow_ons=(FollowOn(
                 review_open_change.KIND, asked,
                 f"the penalty review of round {payload['round_number']}",
@@ -633,6 +679,7 @@ def turn_steps(
         lines = tuple(
             line for line in (payload.get("accepted_line"), payload.get("choice_line")) if line
         )
+        taken = await _take_down_other_pickers(db, payload, resubmission=True)
         then: list[PlannedStep] = [_say(channel_id, str(payload["saved_text"]))]
         upcoming = await submissions.expected_resubmitted_session_on(db, round_id)
         if upcoming is not None:
@@ -643,7 +690,7 @@ def turn_steps(
                     "session_type": upcoming.value,
                 },
             ))
-            return StepResult(result={"saved": True}, lines=lines, then=tuple(then))
+            return StepResult(result={"saved": True}, lines=lines, then=(*then, *taken))
         drafted = await submissions.resubmission_drafts_on(db, round_id)
         announcement = await (
             await db.execute(
@@ -669,7 +716,7 @@ def turn_steps(
             asked["mark"] = payload["mark"]
         return StepResult(
             result={"saved": True, "review_asked": not everything_cancelled}, lines=lines,
-            then=tuple(then),
+            then=(*then, *taken),
             follow_ons=(FollowOn(
                 SWAP_KIND, asked,
                 f"replacing round {payload['round_number']}'s results with the resubmission",
