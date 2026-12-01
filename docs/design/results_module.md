@@ -33,6 +33,7 @@ connection the change queue or a core hook hands in: nothing in `results/` commi
 | `resubmission_drafts` | one session's paste in a resubmission, held until the swap | keyed by round and session |
 | `amend_drafts` | one session's paste in an amendment | keyed by amendment and session; goes with its amendment by cascade |
 | `review_lock_warnings` | one "channel locked" warning waiting to be taken down | keyed by the warning's message id |
+| `config_choices` | one points-configuration picker standing in a first submission or a resubmission, waiting for its session to be entered or its resubmission to end | keyed by the picker's message id; `round_id` references `rounds` with no cascade, results deleting the rows itself |
 
 **Session results and the driver rows**
 
@@ -308,7 +309,8 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 | `results.appeals.approve` | Approve, stage two | `names`; **`apply`**: corrections and appeal records, points, snapshots, the round final with its former drivers, the division's status, the submission and amendment rows closed; the posts; the verdicts; `delete_channel`; `close`† |
 | `results.resubmission.start` | 🔄 Resubmit Initial Results | **`mark`**†; the prompt and approval question deleted; the announcement posted; `first_prompt`; on the round's lane |
 | `results.review.open` (returning cancelled) | the resubmission's Cancel | as under "A follow-on" |
-| `results.submission.config`, `results.resubmission.config`, `results.amend.config` | the configuration picker | the check, refusing a session already entered; **the session saved** (or held as a draft) under the configuration chosen, the other pickers of the session closed in the same save (`take_down_choice`, below) |
+| `results.submission.config`, `results.resubmission.config` | the configuration picker | the check, refusing a session already entered; **the session saved** (or held as a draft) under the configuration chosen, the other pickers of the session closed in the same save (`take_down_choice`, below) |
+| `results.amend.config` | an amendment's configuration picker | the amendment's standing check; the draft saved under the configuration chosen. Its picker is not recorded: its channel and its five-minute lapse end it |
 | `results.amend.cancel` | Cancel Amendment | `names`; **`revert`**: the round put back from its snapshot, the standings recomputed, the drafts dropped, the row closed; `delete_channel` |
 | `results.amendment.reports.approve` | Approve, an amendment's report stage | **`apply`**: the superseded announcements noted, the amended sessions' verdicts written back with the points; `close`, which asks the amendment's lane for `results.amend.prompt` |
 | `results.amendment.appeals.approve` | Approve, an amendment's appeals stage | `names`; **`apply`**: the appeals, pardons, former drivers, snapshots, attendance recalculated, the snapshot and deadline released, the row closed; the division's rebuild: its verdicts, then the sheet and the sanctions, then the posts; the superseded verdicts and banners taken down; `delete_channel`; `close` |
@@ -861,14 +863,17 @@ results specification's "Penalties and appeals are settled in the submission cha
   (`withdraw_approval`, planned after the old prompt's deletion, from `old_approval_id`), since it
   confirms a staged list the restart has lost.
 
-**A points-configuration picker is a recorded post, and closes once what it offers is gone.** Each
-picker is recorded in `config_choices` with its post (`POST_CONFIG_CHOICE`'s `record`), so that the
-jobs which end its purpose can find it. The entry of a session (`save_session`, `save_draft`, a
+**A points-configuration picker is a recorded post, and closes once what it offers is gone.** What a
+league sees is the results specification's ("Submitting round results", and "Penalties and appeals
+are settled in the submission channel"); this is the mechanism. A first submission's and a
+resubmission's picker is recorded in `config_choices` with its post (`POST_CONFIG_CHOICE`'s
+`record`), so that the jobs which end its purpose can find it; an amendment's is not, its channel
+and its five-minute lapse ending it. The entry of a session (`save_session`, `save_draft`, a
 `CANCELLED` paste included) closes every other picker of that session with `take_down_choice`, an
 `EDIT` job of the round's lane; the pressed picker's row is dropped and its message left to the
 press's own edit. A resubmission's end (Cancel, a failure, a restart; the swap has none standing)
 comes back through `results.review.open`, whose opening plans `take_down_choice` for each of the
-round's resubmission pickers beside `take_down_cancel`. Each job is due only while its row stands, so
+round's resubmission pickers beside `take_down_cancel`. A resubmission's picker is not posted once the resubmission has ended (its post's `still_due`), since that opening reads the rows once. Each job is due only while its row stands, so
 no picker is edited twice, a picker or channel already gone completes it, and an edit Discord refuses
 stops the lane. A press on a picker whose session is entered is refused by the choice's check, before
 the picker's edit, so the picker is never edited to "Config selected" for a choice that cannot be
@@ -904,5 +909,5 @@ Each is stated where it lives and pinned by the test named.
 | An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; results specification, "Penalties and appeals are settled in the submission channel", "Amending a submitted session" and "Changing points system mid-season" | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
 | A sanction card marks the banner over it, which is then never taken down | the baseline's comment on `verdict_banner_messages` | `test_a_sanction_card_marks_exactly_its_banner`, `test_a_banner_heading_a_sanction_card_is_kept`, `test_a_banner_over_a_sanction_card_stays` |
 | The picker claims a choice before its edit and releases it once the message is put back | `_ConfigSelectView`'s docstring | `test_the_picker_s_claim_is_held_until_it_is_put_back` |
-| A press caught by the entry of its session closes its picker in place instead of putting its buttons back | `_ConfigSelectView`'s docstring | `test_a_press_caught_by_the_entry_closes_its_picker` |
+| A press caught by the entry of its session closes its picker in place instead of putting its buttons back | `_ConfigSelectView`'s docstring; results specification, "Submitting round results" | `test_a_press_caught_by_the_entry_closes_its_picker` |
 | `/results`' subgroups are imported in the order a league sees them | the comment in `results_cog.py` | `test_the_results_subgroups_are_sent_in_their_listed_order` |
