@@ -35,10 +35,6 @@ ROUND_AMEND_KIND = "season.round.amend"
 #: The manager who ran `/round amend`, handed to its confirmation as the member it names.
 MANAGER = member(USER_ID, "Manager", "Manager#0001")
 
-NOT_YET = (
-    "#750: /round amend's confirmation is not yet a one-shot panel, handed the queue, the "
-    "router and the member, that closes in place"
-)
 CONFIRMED = "\u2705 Confirmed. The amendment's outcome follows."
 CANCELLED = "\u274c Cancelled. Nothing was changed."
 LAPSED = (
@@ -268,7 +264,6 @@ async def test_the_deadline_is_not_judged_while_attendance_is_disabled(tmp_path)
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
     """Round 1 of Div A, a month out, given a new track: the confirmation is offered in a
     follow-up sent as a message the panel is bound to, so that, left for its two minutes, the
@@ -549,7 +544,6 @@ def _view(cog, amendments):
     )
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_window_passing_while_the_confirmation_stands_refuses_it(tmp_path):
     """Offered while the check-in deadline was ahead, pressed once it is behind.
 
@@ -566,7 +560,6 @@ async def test_a_window_passing_while_the_confirmation_stands_refuses_it(tmp_pat
     assert await _amendments(path) == []
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_last_notice_posted_while_the_confirmation_stands_refuses_the_move(tmp_path):
     """Round 1 of Div A races in twenty hours, attendance on (call 5 days, last notice 24 hours,
     deadline 2 hours), its check-in call posted. A manager is offered a move to two days out,
@@ -586,7 +579,6 @@ async def test_a_last_notice_posted_while_the_confirmation_stands_refuses_the_mo
     assert await _amendments(path) == []
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_results_entered_while_the_confirmation_stands_refuses_it(tmp_path):
     """The other way the world moves: the round's results come in before the button is pressed."""
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
@@ -604,7 +596,6 @@ async def test_results_entered_while_the_confirmation_stands_refuses_it(tmp_path
     assert await _amendments(path) == []
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_confirmation_the_rules_still_allow_goes_through(tmp_path):
     """The gate must not cost a manager an amendment that is still perfectly good: Confirm asks
     the change queue for one amendment of round 1 of Div A, carrying the whole change set. The
@@ -665,7 +656,6 @@ def _all_replies(interaction) -> str:
     return "\n".join(str(call.args[0]) for call in calls if call.args)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_failed_round_amend_confirmation_goes_to_report_failure(tmp_path):
     """A fault while the amendment is asked of the change queue is the bot's: the standard
     failure reply naming `/round amend` and the round, one line in the log channel, and the
@@ -718,13 +708,10 @@ ROUND_AMEND_REFUSALS = [
     pytest.param("last notice posted", {},
                  "last notice for this round has already been posted",
                  id="the-last-notice-is-posted"),
-    pytest.param("confirm by another", {}, "Not your action", id="confirm-not-your-action",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
-    pytest.param("confirm round gone", {}, "no longer exists", id="confirm-round-gone",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
+    pytest.param("confirm by another", {}, "Not your action", id="confirm-not-your-action"),
+    pytest.param("confirm round gone", {}, "no longer exists", id="confirm-round-gone"),
     pytest.param("confirm window passed", {}, "can no longer be amended",
-                 id="confirm-no-longer-allowed",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
+                 id="confirm-no-longer-allowed"),
 ]
 
 
@@ -806,7 +793,6 @@ async def test_every_round_amend_refusal_reaches_the_log_channel(tmp_path, case,
         assert view.is_finished()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("how", ["cancelled", "lapsed"])
 async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path, how):
     """`/round amend`'s confirmation, cancelled with its button or left for its two minutes:
@@ -844,7 +830,6 @@ async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path, 
         assert f"lapsed unconfirmed (started by Manager (<@{USER_ID}>))" in head
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_round_amend_logs_the_values_it_set(tmp_path):
     """A confirmed amendment, run on the change queue with weather and attendance off, writes one
     line, saved with the amendment: it names the member, `/round amend` and the round, and states
@@ -871,7 +856,6 @@ async def test_a_round_amend_logs_the_values_it_set(tmp_path):
     assert "track_name" not in values
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_confirmed_round_amend_whose_reply_fails_still_records_what_changed(tmp_path):
     """The manager confirms moving round 1 of Div A from Bahrain International Circuit to
     Silverstone Circuit, but the acknowledgement cannot be sent. The amendment is already asked
@@ -895,7 +879,6 @@ async def test_a_confirmed_round_amend_whose_reply_fails_still_records_what_chan
     assert f"  track: Bahrain International Circuit \u2192 {NEW_TRACK}" in success.splitlines()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize(
     "where, kind, error, message",
     [
@@ -1119,7 +1102,7 @@ async def _seed_cancellation(
 
 @pytest.mark.parametrize("at", [
     "offer",
-    pytest.param("confirm", marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
+    "confirm",
 ])
 @pytest.mark.parametrize(("kind", "payload"), _CANCELLATIONS_IN_HAND)
 async def test_a_round_being_cancelled_is_not_amended_naming_the_job(tmp_path, kind, payload, at):
@@ -1152,7 +1135,7 @@ async def test_a_round_being_cancelled_is_not_amended_naming_the_job(tmp_path, k
 
 @pytest.mark.parametrize("at", [
     "offer",
-    pytest.param("confirm", marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
+    "confirm",
 ])
 async def test_a_round_is_not_amended_while_another_round_of_its_division_is_being_cancelled(
     tmp_path, at
@@ -1192,7 +1175,7 @@ async def test_a_round_is_not_amended_while_another_round_of_its_division_is_bei
 @pytest.mark.parametrize(
     "at",
     ["offer",
-     pytest.param("confirm", marks=pytest.mark.xfail(strict=True, reason=NOT_YET))],
+     "confirm"],
 )
 @pytest.mark.parametrize(
     ("division_id", "state"),
@@ -1263,7 +1246,7 @@ _SEASON_ENDS_IN_HAND = [
 
 @pytest.mark.parametrize("at", [
     "offer",
-    pytest.param("confirm", marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
+    "confirm",
 ])
 @pytest.mark.parametrize(("kind", "payload", "said"), _SEASON_ENDS_IN_HAND)
 async def test_a_round_of_a_season_whose_end_is_in_hand_is_not_amended_naming_the_job(

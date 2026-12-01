@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import datetime, timezone
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import discord
 from discord import app_commands
@@ -47,7 +47,8 @@ from leaguebot.core.utils.input_validator import parse_datetime
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
 from leaguebot.framework.utils.league_bot import LeagueBot, bot_of
 from leaguebot.framework.utils.interaction_errors import describe, describe_form, report_failure
-from leaguebot.framework.utils.league_server import LeagueModal, LeagueView
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.utils.league_server import LeagueModal
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.core.utils.round_import import (
     ParsedDivisionRounds,
@@ -55,6 +56,10 @@ from leaguebot.core.utils.round_import import (
     parse_bulk_round_lines,
     parse_round_xml,
 )
+
+if TYPE_CHECKING:
+    from leaguebot.framework.services.posting.output_router import OutputRouter
+    from leaguebot.framework.services.queue.change_queue import ChangeQueue
 
 
 # ---------------------------------------------------------------------------
@@ -471,12 +476,17 @@ class RoundCog(commands.Cog):
 
         view = _ConfirmView(
             cog=self,
-            interaction_user_id=interaction.user.id,
+            member=interaction.user,
             round_id=rnd.id,
             amendments=amendments,
             round_number=rnd.round_number,
+            change_queue=self.bot.change_queue,
+            output_router=self.bot.output_router,
         )
-        await interaction.followup.send("\n".join(summary_lines), view=view, ephemeral=True)
+        offer = await interaction.followup.send(
+            "\n".join(summary_lines), view=view, ephemeral=True, wait=True
+        )
+        view.bind(offer.edit)
 
     # One callback, both parameters. Registered here rather than by decorator because
     # `round_amend` is only defined further up the class body than `_track_autocomplete`.
@@ -645,9 +655,13 @@ def _round_amend_named(round_number: int | None, division_name: str | None = Non
     return f"`/round amend` of round {round_number}{where}"
 
 
-class _ConfirmView(LeagueView):
+_AMEND_LAPSE_DETAIL = "Nothing was changed. Run `/round amend` again to start over."
+
+
+class _ConfirmView(OneShotView):
     """The confirmation `/round amend` offers, for two minutes, before it amends anything.
 
+    It closes in place, with no buttons, on a confirm, a cancel and a lapse (`OneShotView`).
     Every outcome is recorded in the log channel: a confirmation the rules or the round refuse,
     a Cancel, a confirmation left to lapse, a failure, and the success with each field it
     changed from its old value to its new one.
@@ -656,27 +670,25 @@ class _ConfirmView(LeagueView):
     def __init__(
         self,
         cog: RoundCog,
-        interaction_user_id: int,
+        member: discord.abc.User,
         round_id: int,
         amendments: list[tuple[str, object]],
+        change_queue: ChangeQueue,
+        output_router: OutputRouter,
         round_number: int | None = None,
     ) -> None:
-        super().__init__(timeout=120)
+        super().__init__(
+            change_queue=change_queue,
+            output_router=output_router,
+            member=member,
+            what=_round_amend_named(round_number),
+            lapse_detail=_AMEND_LAPSE_DETAIL,
+        )
         self._cog = cog
-        self._user_id = interaction_user_id
+        self._user_id = member.id
         self._round_id = round_id
         self._amendments = amendments
         self._round_number = round_number
-
-    async def on_timeout(self) -> None:
-        """Nobody confirmed within the two minutes: nothing was amended, and that is recorded."""
-        await record_abandoned(
-            self._cog.bot,
-            self._user_id,
-            what=_round_amend_named(self._round_number),
-            lapsed=True,
-            detail="Nothing was changed. Run `/round amend` again to start over.",
-        )
 
     @discord.ui.button(label="\u2705 Confirm", style=discord.ButtonStyle.danger)
     async def confirm(
@@ -686,6 +698,8 @@ class _ConfirmView(LeagueView):
         if interaction.user.id != self._user_id:
             await refuse(interaction, "\u26d4 Not your action.", what=what)
             return
+        if not await self.claim(interaction):
+            return
 
         # A fault anywhere in the press, the defer included, is reported here rather than left to
         # the view's failure path, so that the reply and the line name the round (see
@@ -694,7 +708,7 @@ class _ConfirmView(LeagueView):
         # failure already recorded for the same press, even where the round had been amended
         # before the fault.
         try:
-            await interaction.response.defer(ephemeral=True)
+            await self.close(interaction, "\u2705 Confirmed. The amendment's outcome follows.")
             # The round is read for its number and its division, and the rest is the change
             # type's: the amendment is judged as it is asked for, and again as it comes up to
             # run, since this view stands for two minutes and the queue may hold it longer, and a
@@ -734,13 +748,15 @@ class _ConfirmView(LeagueView):
     async def cancel(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        # Stopped first, so that a reply that cannot be sent is not followed by a lapse too.
-        self.stop()
-        await interaction.response.send_message("Amendment cancelled.", ephemeral=True)
+        if not await self.claim(interaction):
+            return
+        # Closed first, which stops the view, so that a reply that cannot be sent is not followed
+        # by a lapse too.
+        await self.close(interaction, "\u274c Cancelled. Nothing was changed.")
         await record_abandoned(
             self._cog.bot,
             interaction.user,
             what=_round_amend_named(self._round_number),
             lapsed=False,
-            detail="Nothing was changed. Run `/round amend` again to start over.",
+            detail=_AMEND_LAPSE_DETAIL,
         )
