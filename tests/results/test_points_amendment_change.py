@@ -754,7 +754,8 @@ async def test_the_admin_is_told_at_once_and_the_reply_is_updated_when_every_rou
     first = (await _jobs(league))[0]["id"]
 
     assert acknowledgement(press) == ACKNOWLEDGED.format(job=first)
-    assert updated_reply(press) == ""
+    # The press closed its panel in place, so the acknowledgement is a follow-up, not yet updated.
+    assert updated_reply(press) == acknowledgement(press)
 
     await run_queue(league.bot)
 
