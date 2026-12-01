@@ -57,7 +57,9 @@ from tests.support.change_queue import (
     league_double,
     member,
     member_interaction,
+    panel_closings,
     seed_server,
+    settle_background,
 )
 from tests.support.undecorate import undecorate
 from tests.support.switches import answer_switch
@@ -67,6 +69,16 @@ OPEN = "results.amend.open"
 SEASON_ID = 1
 DIVISION_ID = 11
 ROUND_ID = 21
+NOT_YET = (
+    "#750: the /results rounds amend session picker is not yet a one-shot panel that closes in "
+    "place and records its own lapse"
+)
+#: What the session picker reads once Manager presses its Cancel, or leaves it five minutes.
+CANCELLED = "ℹ️ Amendment cancelled."
+LAPSED = (
+    "⌛ The choice of sessions lapsed, so nothing was amended. Run `/results rounds amend` again "
+    "to amend a round."
+)
 
 
 # ---------------------------------------------------------------------------
@@ -435,30 +447,101 @@ async def test_the_sessions_are_offered_in_racing_order(tmp_path):
     ]
 
 
+async def _at_the_picker(cog, interaction, *, act: str, ticked=()):
+    """Run the command with no session given, and at the session picker, once it is posted:
+    press its Cancel (*act* "cancel"), tick *ticked* in that order and press Continue
+    ("continue"), or leave it five minutes ("lapse"). The press is Manager's (member 77); the
+    picker is posted as a follow-up its panel is bound to. Gives the press, None for a lapse."""
+    from leaguebot.results.cogs.rounds_commands import _AmendSessionsView
+
+    message = interaction.followup.send.return_value
+    pressed: dict = {}
+
+    def _act(view):
+        async def _answered() -> bool:
+            if act == "lapse":
+                await view.on_timeout()  # the five minutes pass
+                return True
+            press = member_interaction(cog.bot, user=member(77, "Manager", "Manager#0001"))
+            label = "Continue" if act == "continue" else "Cancel"
+            if act == "continue":
+                view.selected = [each.value for each in ticked]
+            [button] = [
+                item for item in view.children if label in str(getattr(item, "label", ""))
+            ]
+            await button.callback(press)
+            pressed["press"] = press
+            return False
+
+        return _answered
+
+    async def _send(*_args, **kwargs):
+        view = kwargs.get("view")
+        if isinstance(view, _AmendSessionsView):
+            view.wait = _act(view)
+        return message
+
+    # The picker's message stays the follow-up's return value, where a test reads its edits.
+    interaction.followup.send = AsyncMock(side_effect=_send, return_value=message)
+    await _amend(cog, interaction, session=None)
+    await settle_background()
+    return pressed.get("press")
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_cancelling_the_choice_amends_nothing(tmp_path):
     """And creates no channel: the channel is the expensive, visible part, so nothing is
-    made until the choice is made."""
+    made until the choice is made. Manager presses Cancel on the session picker: the picker itself
+    reads "ℹ️ Amendment cancelled.", its buttons gone, and no separate message is sent (#750)."""
     db_path = await _make_db(tmp_path, name="amend_cancel")
     cog = await _make_cog(db_path)
     interaction = _interaction(cog)
 
-    await _choose(cog, interaction, answer=None, cancel=True)
+    press = await _at_the_picker(cog, interaction, act="cancel")
 
-    assert "Amendment cancelled" in _replied(interaction)
+    assert panel_closings(press.response.edit_message) == [CANCELLED]
+    assert "Amendment cancelled" not in _replied(interaction)
     interaction.guild.create_text_channel.assert_not_awaited()
 
 
 async def test_a_choice_that_times_out_amends_nothing(tmp_path):
-    """A manager who closes the ephemeral message or lets it lapse chooses nothing, and an
-    empty choice must not be read as a session."""
+    """A manager who lets the session picker lapse chooses nothing, and an empty choice must not
+    be read as a session: no channel is created and no amendment is asked of the queue."""
     db_path = await _make_db(tmp_path, name="amend_timeout")
     cog = await _make_cog(db_path)
     interaction = _interaction(cog)
 
-    await _choose(cog, interaction, answer=None, cancel=False)
+    await _at_the_picker(cog, interaction, act="lapse")
 
-    assert "Amendment cancelled" in _replied(interaction)
     interaction.guild.create_text_channel.assert_not_awaited()
+    assert [row for row in await change_rows(db_path) if row["kind"] == OPEN] == []
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
+async def test_continuing_closes_the_picker_naming_the_sessions_in_racing_order(tmp_path):
+    """Round 3 of Pro has a Feature Qualifying and a Feature Race. Manager runs
+    `/results rounds amend` naming no session, ticks the Feature Race, then the Feature Qualifying,
+    and presses Continue: the picker itself reads "📋 Amending …. The outcome follows.", naming the
+    Feature Qualifying before the Feature Race, its buttons gone (#750); and the amendment is asked
+    of the queue for both sessions, in racing order."""
+    db_path = await _make_db(
+        tmp_path,
+        name="amend_continue",
+        sessions=(("FEATURE_RACE", "ACTIVE"), ("FEATURE_QUALIFYING", "ACTIVE")),
+    )
+    cog = await _make_cog(db_path)
+    interaction = _interaction(cog)
+
+    press = await _at_the_picker(
+        cog, interaction, act="continue",
+        ticked=(SessionType.FEATURE_RACE, SessionType.FEATURE_QUALIFYING),
+    )
+
+    [closed] = panel_closings(press.response.edit_message)
+    assert closed.startswith("📋 Amending ") and closed.endswith(". The outcome follows."), closed
+    assert closed.index("Feature Qualifying") < closed.index("Feature Race"), closed
+    [asked] = [row for row in await change_rows(db_path) if row["kind"] == OPEN]
+    assert json.loads(asked["payload"])["session_types"] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
 
 
 async def test_several_sessions_can_be_chosen_at_once(tmp_path):
