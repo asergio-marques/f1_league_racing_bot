@@ -743,15 +743,18 @@ stop nobody yet holds the role to clear.
   later on the lane waits on, but its step carries no `Step.on_fault`: it catches Discord's refusal
   of the permissions itself and ends with the problem in its result, so the queue goes on, and any
   other fault in it stops the lane as any job's does; what the member and the log channel are told
-  is the core specification's ("A driver's accounts"). Taking a driver's signup buttons down is the
-  same kind of work: the signup is saved before it, and nothing later on the lane waits on it. Its
-  step catches `discord.HTTPException` by name, as the permissions' move does, and carries no
-  `Step.on_fault`; it returns the refusal as a line naming the channel, and a message found gone as
-  a line of its own, so the lane goes on and nothing behind it is held for a button. Which jobs do
-  this is `signup_module.md`'s. Any other fault in it stops the lane as any job's does. Every other
-  job, and a bot's own change whose check raises, keeps the rule. *Rejected:* stopping the lane on a
-  refused role, as other jobs do, which would hold every change behind one lost permission until
-  Retry or Discard was pressed.
+  is the core specification's ("A driver's accounts"). *Rejected:* stopping the lane on a refused
+  role, as other jobs do, which would hold every change behind one lost permission until Retry or
+  Discard was pressed.
+
+  Taking a driver's signup buttons down is the same kind of work: the signup is saved before it, and
+  nothing later on the lane waits on it. Its step catches `discord.HTTPException` by name, as the
+  permissions' move does, and carries no `Step.on_fault`; it returns the refusal as a line naming
+  the channel, and a message found gone as a line of its own, so the lane goes on and nothing behind
+  it is held for a button. Which jobs do this is `signup_module.md`'s. Any other fault in it stops
+  the lane as any job's does.
+
+  Every other job, and a bot's own change whose check raises, keeps the rule.
 
   **A fourth exception: the settings a league repairs itself with overtake a stopped head on the
   league lane.** They are of two kinds. The first is the four that let a league back into the bot:
