@@ -86,6 +86,8 @@ EARLIER_PANEL = 880_001
 FRESH_PANEL = 880_002
 #: What a press on a review panel a fresh one has replaced is told, and what its line gives.
 SUPERSEDED = "This review panel has been replaced by a newer one below. Nothing was changed."
+#: The channel a later signup of Kimi's takes his wizard row over in, his earlier one left behind.
+LATER_CHANNEL = KIMI_CHANNEL + 1000
 
 
 async def _league(tmp_path: Any, *, state: str = "PENDING_ADMIN_APPROVAL",
@@ -394,6 +396,70 @@ async def test_an_approval_asked_from_a_replaced_panel_is_refused_as_it_comes_up
     assert league.granted.get(SIGNING_UP) is None
     assert await _changes_of(league, CLOSING_KIND) == []
     assert _texts(league) == []
+
+
+async def _signup_taken_over(league: SeasonLeague, channel_id: int | None) -> None:
+    """Kimi's wizard row saved over for a later signup in *channel_id* (None: a row recording no
+    signup channel), as a new signup's save does: the review panel it recorded is cleared. A
+    channel given stands, recording what is posted in it."""
+    await league.write(
+        "UPDATE signup_wizard_records SET signup_channel_id = ?, review_panel_message_id = NULL "
+        "WHERE discord_user_id = ?",
+        channel_id, str(SIGNING_UP),
+    )
+    if channel_id is not None and channel_id not in league.channels:
+        made = league._recording(channel(channel_id, league.events))
+        made.guild = league.guild
+        made.posted = []
+        made.set_permissions = AsyncMock()
+        league.channels[channel_id] = made
+
+
+@pytest.mark.parametrize("action", ["approve", "reject", "request_changes"],
+                         ids=["approve", "reject", "request-changes"])
+async def test_an_approval_asked_from_a_panel_in_another_channel_is_refused_as_it_comes_up_to_run(
+    tmp_path, action
+):
+    """Kimi awaits approval in his signup channel. Manager 77 presses *action* on the review
+    panel there (for Reject or Request Changes, typing the reason in that channel), and the
+    queue accepts it; before the queue reaches it, Kimi's wizard row is saved over for a later
+    signup in another channel. The queue runs: the approval, rejection or change request is
+    refused, 77 told the panel has been replaced by a newer one below and nothing was changed,
+    one line in the log says so, and Kimi still awaits approval, holds no role, is sent nothing
+    in either channel and no closing is asked."""
+    from leaguebot.signup.cogs.admin_review_cog import AdminReviewCog
+    from leaguebot.signup.services.signup_views import AdminReviewView, _PENDING_REASONS
+
+    league = await _league(tmp_path)
+    press = _on_panel(_press(league), EARLIER_PANEL)
+    view = AdminReviewView(str(SIGNING_UP), change_queue=league.bot.change_queue,
+                           **review_services(league.bot))
+    try:
+        await getattr(view, f"{action}_button").callback(press)
+        if action != "approve":
+            reason = typed_message(league.channel(KIMI_CHANNEL), _manager(league), REASON,
+                                   created_at=league.clock.now)
+            reason.guild = league.guild
+            await AdminReviewCog(league.bot).on_message(reason)
+    finally:
+        for entry in _PENDING_REASONS.values():
+            if entry.get("lapse") is not None:
+                entry["lapse"].cancel()
+        _PENDING_REASONS.clear()
+    kind = {"approve": APPROVE_KIND, "reject": "signup.end", "request_changes": REQUEST_KIND}
+    assert len(await _changes_of(league, kind[action])) == 1
+
+    await _signup_taken_over(league, LATER_CHANNEL)
+    await run_queue(league.bot)
+
+    assert f"⛔ {SUPERSEDED}" in _answered(press), _answered(press)
+    assert "✅" not in _answered(press)
+    assert [line for line in league.log().splitlines() if SUPERSEDED in line], league.log()
+    assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
+    assert league.granted.get(SIGNING_UP) is None
+    assert await _changes_of(league, CLOSING_KIND) == []
+    assert _texts(league) == []
+    assert list(league.channel(LATER_CHANNEL).texts) == []
 
 
 def _standing_timers(league: SeasonLeague, *standing: tuple[str, str]) -> set[tuple[str, str]]:
