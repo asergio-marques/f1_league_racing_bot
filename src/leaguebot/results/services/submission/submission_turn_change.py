@@ -819,8 +819,14 @@ def turn_steps(
 
     async def still_resubmitting(ctx: StepContext) -> bool:
         """A resubmission's picker is posted only while the round is still being resubmitted: one
-        that Cancel or a failure ended while this job waited would stand with live buttons, after
-        the opening that closes a resubmission's pickers had read its rows."""
+        that Cancel or a restart ended while this job waited would stand with live buttons, after
+        the opening that closes a resubmission's pickers had read its rows.
+
+        A post already under way when that opening reads the rows is not caught: its picker is
+        recorded after the read and stands, a press on it refused by the choice's check as the
+        resubmission has ended. The race is left, as holding the post against the opening would
+        cost more than so narrow a window repays. Pinned, for the waiting post, by
+        `test_a_resubmission_s_picker_is_not_posted_once_cancel_has_ended_the_resubmission`."""
         async with get_connection(ctx.db_path) as db:
             row = await (
                 await db.execute(

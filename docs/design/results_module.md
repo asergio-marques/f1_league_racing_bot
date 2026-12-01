@@ -871,9 +871,14 @@ resubmission's picker is recorded in `config_choices` with its post (`POST_CONFI
 and its five-minute lapse ending it. The entry of a session (`save_session`, `save_draft`, a
 `CANCELLED` paste included) closes every other picker of that session with `take_down_choice`, an
 `EDIT` job of the round's lane; the pressed picker's row is dropped and its message left to the
-press's own edit. A resubmission's end (Cancel, a failure, a restart; the swap has none standing)
-comes back through `results.review.open`, whose opening plans `take_down_choice` for each of the
-round's resubmission pickers beside `take_down_cancel`. A resubmission's picker is not posted once the resubmission has ended (its post's `still_due`), since that opening reads the rows once. Each job is due only while its row stands, so
+press's own edit. A resubmission's end (Cancel or a restart; the swap has none standing) comes back
+through `results.review.open`, whose opening plans `take_down_choice` for each of the round's
+resubmission pickers beside `take_down_cancel`. That opening reads the rows once, so a
+resubmission's picker is not posted once the resubmission has ended (its post's `still_due`). One
+narrow race is left, by choice: a picker whose post is already under way when the opening reads the
+rows is recorded after it, and stands with live buttons, a press on it refused by the choice's check
+as the resubmission has ended. Closing it would mean holding the post against the opening, which a
+race this narrow does not repay. Each job is due only while its row stands, so
 no picker is edited twice, a picker or channel already gone completes it, and an edit Discord refuses
 stops the lane. A press on a picker whose session is entered is refused by the choice's check, before
 the picker's edit, so the picker is never edited to "Config selected" for a choice that cannot be
