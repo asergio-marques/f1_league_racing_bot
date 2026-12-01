@@ -663,3 +663,24 @@ def test_a_drivers_row_carries_the_shorthand_of_the_team_seating_the_driver():
         ("Oracle Red Bull Racing", "RBR"),
         ("Meridian GP", "MER"),
     ]
+
+
+# ── A driver holding no seat (#713) ───────────────────────────────────────
+
+
+@pytest.mark.xfail(strict=True, reason="#713: a driver holding no seat is not yet drawn as Unseated")
+def test_a_driver_holding_no_seat_reads_unseated():
+    """Hamilton holds points but no seat of the division, so no team is named for him: his row
+    reads "Unseated" and is marked unseated, with no shorthand, while Verstappen's keeps his
+    team; on the constructors graphic every row is a team, and so seated."""
+    from leaguebot.core.models.team import UNSEATED_TEAM_NAME
+
+    drawing = _drivers_drawing(team_names={1: "Apex Racing"}, team_keys={1: "APX"})
+    constructors = _constructors_drawing()
+
+    assert UNSEATED_TEAM_NAME == "Unseated"
+    assert [(e.team_name, e.team_key, e.seated) for e in drawing.entries] == [
+        ("Apex Racing", "APX", True),
+        ("Unseated", None, False),
+    ]
+    assert [e.seated for e in constructors.entries] == [True]

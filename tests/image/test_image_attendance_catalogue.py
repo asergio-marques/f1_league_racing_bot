@@ -63,7 +63,10 @@ def test_the_sheets_top_level_fields_are_exactly_the_wip_specs():
     }
 
 
+@pytest.mark.xfail(strict=True, reason="#713: the sheet's team badge does not yet draw its fallback")
 def test_the_sheets_row_fields_are_exactly_the_wip_specs():
+    """The row's fields, which are mandatory and which artwork each draws. The team badge alone
+    draws its folder's fallback for an absent datum: a driver holding no seat."""
     rows = ATTENDANCE_CATALOGUE.rows
     assert rows.prefix == "row"
     assert rows.fields == {
@@ -89,6 +92,7 @@ def test_the_sheets_row_fields_are_exactly_the_wip_specs():
         # the standings result chips also draw, so a league keeps one folder of marks.
         "points_background": "marker",
     }
+    assert rows.fallback_when_absent == frozenset({"team_image"})
 
 
 def test_the_sheet_draws_no_position_on_any_row():

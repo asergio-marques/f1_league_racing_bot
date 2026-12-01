@@ -106,9 +106,13 @@ def test_a_team_image_is_resolved_by_the_team_name_so_a_miss_can_report_it():
     assert spec.image_data["row_1_team_image"] == ("team", "Backmarker GP")
 
 
-def test_a_driver_with_no_team_has_the_badge_removed_rather_than_left_stale():
-    """An image field has nothing to empty: emptying one leaves the shipped picture."""
-    spec = build_fill_spec(_drawing(team_names={}), _sheet())
+def test_teams_that_could_not_be_read_remove_the_badge():
+    """Where the division's seats could not be read, no row is known to hold no seat: the row
+    names no team, and its badge is removed rather than left stale, an image field having nothing
+    to empty. A driver known to hold no seat draws the team fallback instead (#713)."""
+    drawing = _drawing(team_names=None)
+    spec = build_fill_spec(drawing, _sheet())
+    assert drawing.entries[0].team_name == ""
     assert "row_1_team_image" in spec.remove
 
 
