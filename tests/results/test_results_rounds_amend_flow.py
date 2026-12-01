@@ -905,10 +905,10 @@ async def test_a_session_picker_left_to_lapse_is_recorded_and_answered_as_a_laps
     the session picker five minutes: the picker itself reads "⌛ The choice of sessions lapsed, so
     nothing was amended. Run `/results rounds amend` again to amend a round.", its buttons gone and
     no separate message sent (#750), and one lapse line names them as its starter, with what became
-    of it and the next step beneath; no cancel line; nothing is asked of the queue or recorded
-    but the picker's note of itself open, naming Manager and the picker as its lapse line does, so
-    that a stop while it stood would have the next start record the same lapse, "It lapsed when
-    the bot stopped." beneath (#750)."""
+    of it and the next step beneath; no cancel line; no amendment is asked of the queue or recorded
+    and no channel row made; and the picker noted itself open on the queue once, naming Manager
+    and the picker as its lapse line does, so that a stop while it stood would have the next start
+    record the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
     db_path, cog, interaction = await _left_at_the_picker(tmp_path, lapse=True)
 
     head, below = _one_line(cog.bot, "⌛ ")
