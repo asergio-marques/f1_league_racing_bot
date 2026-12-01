@@ -711,8 +711,11 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
 38. **The first panel.** **Do:** look at step 28's panel, the one posted before the correction.
 
-    **Expect:** it carries no button since step 36, so there is none to press; a press on one a
-    client still shows is refused as in step 30.
+    **Expect:** it carries no button since step 36, so there is none to press. A press on one a
+    client still shows is refused, and this spec cannot provoke either refusal: made before step
+    37's approval, as
+    `⛔ This review panel has been replaced by a newer one below. Nothing was changed.`
+    (`signup_views`); made after it, as in step 30, the signup having been actioned.
 
     Wade Walsh and Yuri Yashin are approved and Unassigned; Xavi Ximenez is Not Signed Up.
 
