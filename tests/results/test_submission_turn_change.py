@@ -1234,8 +1234,6 @@ async def test_a_press_on_a_picker_whose_session_is_entered_is_refused(tmp_path,
     assert len(refused) == 1, lines
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a press caught by the entry puts its picker's "
-                                       "buttons back")
 async def test_a_press_caught_by_the_entry_closes_its_picker(tmp_path, monkeypatch):
     """Two pickers stand for round 3's qualifying; the admin chooses "Heavy" on the second, and
     the qualifying is saved. A press of "Standard" on the first had already passed the queue's

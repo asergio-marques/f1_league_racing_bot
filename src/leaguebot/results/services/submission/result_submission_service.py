@@ -54,6 +54,7 @@ from leaguebot.results.services.review.review_posting import DELETE_CHANNEL
 from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.submission.paste_reading import ParsedQualifyingRow, ParsedRaceRow, _parse_time_to_ms
 from leaguebot.results.services.points.scoring import _apply_points_in_tx
+from leaguebot.results.utils.results_formatter import already_entered_line, entered_line
 
 log = logging.getLogger(__name__)
 
@@ -580,7 +581,11 @@ class _ConfigSelectView(LeagueView):
     still being made, and that it has been chosen once it is (`_chosen`): the edit landed and the
     queue took the choice. The message the press edits names the press's choice, and is put back
     to the picker — its text, kept when the view is built, and its buttons — where the queue then
-    refuses the choice or fails on it.
+    refuses the choice or fails on it. **One refusal is not put back:** a press that passed the
+    first check but was caught by the entry of its session (another picker's choice, or a paste,
+    saved first) finds the session entered when the queue's ask checks again, and the message it
+    edited is closed in place with "ℹ️ This choice is closed: …" and no buttons
+    (`_entry_that_caught`), where the buttons would offer a choice that can only be refused.
 
     The claim is released wherever the choice is not made, a fault included: where the queue's
     check fails or refuses the choice, where the edit fails, and where the queue's ask, after the
@@ -702,7 +707,11 @@ class _ConfigSelectView(LeagueView):
                             await self._put_back(interaction)
                             raise
                         if not chosen:
-                            await self._put_back(interaction)
+                            await self._put_back(
+                                interaction, closed_by=await self._entry_that_caught(
+                                    queue, kind, payload
+                                ),
+                            )
                         return
                     finally:
                         # Released only once the message is put back, so that no press chooses
@@ -724,9 +733,37 @@ class _ConfigSelectView(LeagueView):
             )
             self.add_item(button)
 
-    async def _put_back(self, interaction: discord.Interaction) -> None:
+    async def _entry_that_caught(
+        self, queue: ChangeQueue, kind: str, payload: dict[str, Any]
+    ) -> str | None:
+        """The line this picker is closed with, where the queue's ask refused the press because
+        another choice entered its session first; otherwise ``None``.
+
+        The queue's own check is asked again, the refusal being the one that says which it was.
+        A check that cannot be made is no entry found: the picker is then put back, as for any
+        other refusal.
+        """
+        if not {"label", "round_number", "division_name"} <= payload.keys():
+            return None
+        try:
+            verdict = await queue.check(kind, payload)
+        except Exception:  # noqa: BLE001 — the press is answered already; this must not answer it
+            log.error("could not tell why the queue refused a points-configuration choice",
+                      exc_info=True)
+            return None
+        if verdict.kind is VerdictKind.REFUSE and verdict.reply == already_entered_line(payload):
+            return entered_line(payload)
+        return None
+
+    async def _put_back(
+        self, interaction: discord.Interaction, *, closed_by: str | None = None
+    ) -> None:
         """Edit the message pressed back to the picker, its text and its buttons, where the
         press's edit took them down but the queue did not take the choice.
+
+        Where the refusal was that another choice entered the session first, *closed_by* is the
+        line the picker is closed with instead, and it gets no buttons back: its session is
+        entered, and nothing is left to choose.
 
         Never raises: the press has already been answered, by a refusal, or is failing on the
         fault of its ask, and a failed put-back must neither give the presser a second reply nor
@@ -736,7 +773,10 @@ class _ConfigSelectView(LeagueView):
         `test_a_put_back_that_fails_after_a_refusal_gives_no_second_reply`.
         """
         try:
-            await interaction.edit_original_response(content=self._text, view=self)
+            if closed_by is not None:
+                await interaction.edit_original_response(content=closed_by, view=None)
+            else:
+                await interaction.edit_original_response(content=self._text, view=self)
         except Exception:  # noqa: BLE001 — the press is answered already; this must not answer it
             message = getattr(interaction, "message", None)
             log.error(

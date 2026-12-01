@@ -37,7 +37,9 @@ prompt change clears it once the prompt appears, the member seeing nothing else 
 press entered it and plans `take_down_choice` for every other picker of that session, each a job
 of this lane: the picker edited to "ℹ️ This choice is closed: the … has been entered.", its
 buttons off, its row deleted; one already gone completes the job, and an edit Discord refuses
-stops the lane (see `submission_steps.take_down_choice_step`).
+stops the lane (see `submission_steps.take_down_choice_step`). A press that had passed the
+queue's first check when the entry came is closed in place by the press itself, not put back
+(see `result_submission_service._ConfigSelectView`).
 
 **Every session cancelled** hands `results.submission.all_cancelled` to the league (a follow-on of
 the save), which posts each session's cancelled line in the results channel and asks the channel's
@@ -96,6 +98,7 @@ from leaguebot.results.services.submission.submission_steps import (
     take_down_choice_step,
 )
 from leaguebot.results.utils import results_formatter
+from leaguebot.results.utils.results_formatter import already_entered_line, entered_line
 from leaguebot.results.utils.fastest_lap import has_recorded_lap
 
 KIND = "results.submission.turn"
@@ -172,23 +175,6 @@ ServerConfig = Callable[[], Awaitable[Any]]
 def _label(session: SessionType, row: _Held) -> str:
     return results_formatter.format_session_label(
         session, is_sprint=row.format is RoundFormat.SPRINT
-    )
-
-
-def entered_line(payload: dict[str, Any]) -> str:
-    """The line a picker is closed with once its session is entered, naming the session as the
-    pickers' lines do ("the Feature Race of round 3 (Pro)")."""
-    return (
-        f"ℹ️ This choice is closed: the {payload['label']} of round {payload['round_number']} "
-        f"({payload['division_name']}) has been entered."
-    )
-
-
-def already_entered_line(payload: dict[str, Any]) -> str:
-    """What a press on a picker whose session is entered is told, privately."""
-    return (
-        f"ℹ️ The {payload['label']} of round {payload['round_number']} "
-        f"({payload['division_name']}) has already been entered. Nothing was changed."
     )
 
 
