@@ -937,10 +937,6 @@ async def test_every_appeals_control_refuses_while_the_appeals_are_being_approve
 # ---------------------------------------------------------------------------
 
 STAGE = "results.review.stage"
-CLEAR_WITH_APPROVAL = (
-    "#750: the appeals clear is not yet saved with its approval through ask_after, cleared as a "
-    "job of the round's lane and let through by the approval's checks"
-)
 
 
 def _appeals_review(league: ReviewLeague) -> Any:
@@ -997,7 +993,6 @@ async def _clear_and_proceed(league: ReviewLeague, state: Any) -> Any:
     return press
 
 
-@pytest.mark.xfail(strict=True, reason=CLEAR_WITH_APPROVAL)
 async def test_an_approval_refused_as_it_is_asked_leaves_the_corrections_staged(tmp_path):
     """**S2-4.** Round 2 of Pro is being amended, so round 3's appeals cannot be approved. Alex has
     Lewis's correction staged on round 3's appeals review and presses "Yes, clear and proceed with
@@ -1018,7 +1013,6 @@ async def test_an_approval_refused_as_it_is_asked_leaves_the_corrections_staged(
     assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
 
 
-@pytest.mark.xfail(strict=True, reason=CLEAR_WITH_APPROVAL)
 async def test_an_accepted_clear_runs_as_a_job_and_the_round_is_final_with_no_corrections(
     tmp_path,
 ):
@@ -1048,7 +1042,6 @@ async def test_an_accepted_clear_runs_as_a_job_and_the_round_is_final_with_no_co
     assert await one(league.db_path, "SELECT COUNT(*) FROM appeal_records") == 0
 
 
-@pytest.mark.xfail(strict=True, reason=CLEAR_WITH_APPROVAL)
 async def test_an_accepted_clear_empties_the_list_while_its_approval_waits(tmp_path):
     """**S2-6.** The league's lane is stopped at a fault. Alex has Lewis's correction staged on
     round 3's appeals review (Pro) and presses "Yes, clear and proceed with no corrections": the
@@ -1068,7 +1061,6 @@ async def test_an_accepted_clear_empties_the_list_while_its_approval_waits(tmp_p
     assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
 
 
-@pytest.mark.xfail(strict=True, reason=CLEAR_WITH_APPROVAL)
 async def test_an_approval_goes_ahead_with_its_clear_still_in_hand(tmp_path):
     """**S2-4.** Round 3's lane (its submission channel's) is stopped at a fault. Alex has Lewis's
     correction staged on round 3's appeals review (Pro) and presses "Yes, clear and proceed with no

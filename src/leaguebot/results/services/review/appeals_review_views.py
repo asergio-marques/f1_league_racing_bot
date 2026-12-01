@@ -14,8 +14,9 @@ import discord
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.services.posting.owned_channel_handler import edit_in_owned_channel
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.models.change import StepFailedOnDiscord
+from leaguebot.framework.models.change import ChangeOrigin, StepFailedOnDiscord
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
+from leaguebot.framework.services.queue.change_types import Ahead
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.services.drivers.driver_service import current_account_map_for_division
 from leaguebot.framework.utils.league_server import LeagueView
@@ -27,10 +28,10 @@ from leaguebot.results.services.review.penalty_wizard import (
     _ask_stage,
     _button,
     _clear_confirmation,
-    _record_press,
     _require_appeals_current,
     _require_lm,
     _take_down_confirmation,
+    stage_payload,
 )
 from leaguebot.results.services.review.penalty_review_views import _SessionSelectView, _add_remove_buttons
 from leaguebot.results.services.review.review_state import (
@@ -106,6 +107,7 @@ async def _ask_appeals_approved(
     *,
     queue: ChangeQueue,
     what: str,
+    clearing: Ahead | None = None,
 ) -> None:
     """Ask the change queue to approve the review's appeals as it stands (#439).
 
@@ -113,44 +115,45 @@ async def _ask_appeals_approved(
     survives a stop once it has been asked for. An amendment's appeals stage shares the screens
     and is a change of its own kind (`results.amendment.appeals.approve`).
 
+    Given *clearing*, the clear of the staged corrections, the approval carries none and is asked
+    with the clear saved ahead of it, in one save (`ChangeQueue.ask_after`, #750): a request the
+    queue refuses leaves the corrections staged.
+
     The queue checks the review is current, that no approval of it is in hand and that no
     amendment holds the division, and refuses in the manager's reply where one fails, naming
     *what* in the log.
     """
+    staged = [] if clearing is not None else [c.to_payload() for c in state.staged_appeals]
     if state.is_amendment:
         from leaguebot.results.services.round_amendment.amendment_stage_changes import APPEALS_KIND
 
-        await queue.ask(
-            APPEALS_KIND,
-            {
-                "round_id": state.round_id,
-                "division_id": state.division_id,
-                "round_number": state.round_number,
-                "division_name": state.division_name,
-                "session_types": [st.value for st in state.session_types_present],
-                "staged": [correction.to_payload() for correction in state.staged_appeals],
-                "pardons": [pardon.to_payload() for pardon in state.staged_pardons],
-                "appeals_prompt_message_id": state.appeals_prompt_message_id,
-            },
-            interaction=interaction,
-            what=what,
-        )
-        return
-    from leaguebot.results.services.review.appeals_approval_change import KIND
-
-    await queue.ask(
-        KIND,
-        {
+        kind = APPEALS_KIND
+        payload = {
             "round_id": state.round_id,
             "division_id": state.division_id,
             "round_number": state.round_number,
             "division_name": state.division_name,
-            "staged": [correction.to_payload() for correction in state.staged_appeals],
+            "session_types": [st.value for st in state.session_types_present],
+            "staged": staged,
+            "pardons": [pardon.to_payload() for pardon in state.staged_pardons],
             "appeals_prompt_message_id": state.appeals_prompt_message_id,
-        },
-        interaction=interaction,
-        what=what,
-    )
+        }
+    else:
+        from leaguebot.results.services.review.appeals_approval_change import KIND
+
+        kind = KIND
+        payload = {
+            "round_id": state.round_id,
+            "division_id": state.division_id,
+            "round_number": state.round_number,
+            "division_name": state.division_name,
+            "staged": staged,
+            "appeals_prompt_message_id": state.appeals_prompt_message_id,
+        }
+    if clearing is None:
+        await queue.ask(kind, payload, interaction=interaction, what=what)
+    else:
+        await queue.ask_after(clearing, kind, payload, interaction=interaction, what=what)
 
 
 # ---------------------------------------------------------------------------
@@ -387,21 +390,34 @@ class _AppealsConfirmClearView(LeagueView):
             interaction, self.state, what=_button(button.label, self.state, "appeals")
         ):
             return
+        from leaguebot.results.services.review.review_stage_change import CLEAR, KIND as STAGE_KIND
+
         # Stopped before the approval, which can run past the minute (see the penalty clear).
         self.stop()
+        what = _button(button.label, self.state, "appeals")
         cleared = await _staged_named(self.state, self.state.staged_appeals)
-        self.state.staged_appeals.clear()
-        await _record_press(
-            self.state,
-            interaction,
-            _button(button.label, self.state, "appeals"),
-            f"cleared: {cleared}",
+        # The clear is saved with the approval and carried out on the round's lane: a request the
+        # queue refuses leaves the corrections staged, and one it accepts clears them whatever
+        # then becomes of the approval (#750).
+        clear = Ahead(
+            STAGE_KIND,
+            {
+                **stage_payload(
+                    self.state,
+                    {"op": CLEAR},
+                    appeals=True,
+                    doing="Clearing the staged corrections of the appeals review",
+                    reply="🗑️ Cleared the staged corrections.",
+                    log_what=what,
+                    log_detail=[f"cleared: {cleared}"],
+                ),
+                "with_approval": True,
+            },
+            what,
+            origin=ChangeOrigin.MEMBER,
         )
         await _ask_appeals_approved(
-            interaction,
-            self.state,
-            queue=self.state.queue,
-            what=_button(button.label, self.state, "appeals"),
+            interaction, self.state, queue=self.state.queue, what=what, clearing=clear
         )
 
     @discord.ui.button(

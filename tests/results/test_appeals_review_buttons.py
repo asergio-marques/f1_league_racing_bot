@@ -904,10 +904,7 @@ def _all_lines(interaction, state) -> list[str]:
     "kind, label",
     [
         pytest.param("review", "Remove #1", id="remove-correction"),
-        pytest.param(
-            "clear", _APPEALS_CLEAR, id="clear",
-            marks=pytest.mark.xfail(strict=True, reason=CLEAR_NOT_YET),
-        ),
+        pytest.param("clear", _APPEALS_CLEAR, id="clear"),
     ],
 )
 async def test_every_press_of_the_appeals_review_writes_one_line(tmp_path, kind, label):

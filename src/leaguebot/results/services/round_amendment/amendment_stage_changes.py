@@ -440,7 +440,9 @@ def amendment_stage_changes(
         refusal = await _open_refusal(ctx.db_path, round_id, now(), reports_stage=False)
         if refusal is None and await _in_hand(ctx, APPEALS_KIND, round_id):
             refusal = _AMENDMENT_NOT_OPEN
-        if refusal is None and await staging_in_hand(ctx.db_path, round_id, amendment=True):
+        if refusal is None and await staging_in_hand(
+            ctx.db_path, round_id, amendment=True, except_clear_with_approval=True
+        ):
             refusal = STAGING_IN_HAND
         return Verdict.go() if refusal is None else Verdict.refuse(refusal)
 

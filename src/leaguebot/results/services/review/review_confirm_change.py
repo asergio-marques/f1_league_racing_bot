@@ -72,17 +72,26 @@ APPROVAL_REPLACED = (
 )
 
 
-async def staging_in_hand(db_path: str, round_id: int, *, amendment: bool = False) -> bool:
+async def staging_in_hand(
+    db_path: str, round_id: int, *, amendment: bool = False, except_clear_with_approval: bool = False
+) -> bool:
     """Whether the review's lane holds a staging or a confirmation in hand, a stopped one included.
 
     Both are asked with the press that made them and shown on the lane in their turn; an Approve
     pressed before they are shown would approve a review the manager has not yet seen as it stands
     (C56a). The review is the round's own, or the amendment's where *amendment* is set: the two
     keep their lanes apart, as their channels are.
+
+    *except_clear_with_approval* is set by an appeals approval's check: the appeals clear saved
+    together with it (``with_approval``, #750) is in hand by design, ahead of it, and is no reason
+    to wait. Anything else in hand is.
     """
     held = await unfinished(db_path, [STAGE_KIND, KIND])
     return any(
-        int(p["round_id"]) == round_id and bool(p.get("amendment")) == amendment for p in held
+        int(p["round_id"]) == round_id
+        and bool(p.get("amendment")) == amendment
+        and not (except_clear_with_approval and p.get("with_approval"))
+        for p in held
     )
 
 

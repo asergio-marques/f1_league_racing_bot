@@ -35,6 +35,13 @@ held in its amend channel), ``appeals`` (whether the
 item is staged for the appeals stage), ``prompt_message_id`` (the prompt it was staged against),
 ``item`` (what was staged, as plain data), ``reply`` (what the manager is told once it is staged),
 and ``log`` (the line its staging leaves in the log channel: ``what`` and ``detail``).
+
+**The appeals clear is saved with its approval** (#750). "Yes, clear and proceed" asks the appeals
+approval with the clear saved ahead of it, in one save (`ChangeQueue.ask_after`), the clear
+carrying ``with_approval``. The clear then empties the appeals list as a job of the round's lane,
+whatever becomes of the approval, and the approval, which carries no corrections, goes ahead with
+the clear still in hand: each change lets the other through its check. The clear's lets through
+the approval of its own round, as the review is moved on only once the round is final.
 """
 from __future__ import annotations
 
@@ -125,7 +132,7 @@ def _apply(state: PenaltyReviewState, payload: dict[str, Any]) -> None:
         if place is not None:
             _list_of(state, item["list"]).pop(place)
     elif item["op"] == CLEAR:
-        state.staged.clear()
+        (state.staged_appeals if payload.get("appeals") else state.staged).clear()
     elif item["op"] != MAKE_CHANGES:
         raise ValueError(f"unknown item staged: {item['op']!r}")
 
@@ -229,7 +236,10 @@ def review_stage_change() -> ChangeType:
         if state is None:
             return Verdict.not_due("The review this was staged in is no longer held.")
         refusal = await (
-            review_state._appeals_review_moved_on(state) if ctx.payload.get("appeals")
+            review_state._appeals_review_moved_on(
+                state, approval_saved_with_it=bool(ctx.payload.get("with_approval"))
+            )
+            if ctx.payload.get("appeals")
             else review_state._review_moved_on(state)
         )
         if refusal is not None:

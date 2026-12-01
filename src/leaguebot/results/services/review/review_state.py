@@ -280,7 +280,9 @@ async def review_stage_refusal(
     return None
 
 
-async def _appeals_review_moved_on(state: PenaltyReviewState) -> str | None:
+async def _appeals_review_moved_on(
+    state: PenaltyReviewState, *, approval_saved_with_it: bool = False
+) -> str | None:
     """Why the appeals review can no longer be acted on, or None while it can (#482).
 
     The appeals prompt and its clear confirmation outlive the stage they were built for, as the
@@ -294,13 +296,19 @@ async def _appeals_review_moved_on(state: PenaltyReviewState) -> str | None:
     the change queue, **a stopped one included** (#439): the approval is a change, and the queue,
     not this review's memory, says it is closing. The rest is :func:`appeals_stage_refusal`,
     which the approval's own check asks as well.
+
+    *approval_saved_with_it* is set by the appeals clear, which is saved together with the approval
+    it is pressed with (#750): that approval is in hand, as it is meant to be, and does not move
+    the review on. Once it is done the round is final, and the rest refuses.
     """
     if state.is_amendment:
         return None
     from leaguebot.framework.services.queue.queue_records import unfinished
     from leaguebot.results.services.review.appeals_approval_change import KIND
 
-    if any(p.get("round_id") == state.round_id for p in await unfinished(state.db_path, [KIND])):
+    if not approval_saved_with_it and any(
+        p.get("round_id") == state.round_id for p in await unfinished(state.db_path, [KIND])
+    ):
         return _APPEALS_BEING_APPROVED
     return await appeals_stage_refusal(
         state.db_path, state.round_id, state.appeals_prompt_message_id

@@ -212,6 +212,36 @@ async def _require_appeals_current(
     return True
 
 
+def stage_payload(
+    state: "PenaltyReviewState",
+    item: dict[str, Any],
+    *,
+    appeals: bool,
+    doing: str,
+    reply: str,
+    log_what: str,
+    log_detail: list[str],
+) -> dict[str, Any]:
+    """The payload of a change staging *item* in the review (`review_stage_change`), held by
+    `hold_review` for the change to find. *log_what* and *log_detail* are the line the staging
+    leaves in the log channel, written when it has happened."""
+    hold_review(state, appeals=appeals)
+    return {
+        "round_id": state.round_id,
+        "division_id": state.division_id,
+        "channel_id": state.submission_channel_id,
+        "amendment": state.is_amendment,
+        "appeals": appeals,
+        "prompt_message_id": (
+            state.appeals_prompt_message_id if appeals else state.prompt_message_id
+        ),
+        "item": item,
+        "doing": doing,
+        "reply": reply,
+        "log": {"what": log_what, "detail": log_detail},
+    }
+
+
 async def _ask_stage(
     queue: ChangeQueue,
     interaction: discord.Interaction,
@@ -231,23 +261,12 @@ async def _ask_stage(
     leaves in the log channel, written when it has happened."""
     from leaguebot.results.services.review.review_stage_change import KIND
 
-    hold_review(state, appeals=appeals)
     await queue.ask(
         KIND,
-        {
-            "round_id": state.round_id,
-            "division_id": state.division_id,
-            "channel_id": state.submission_channel_id,
-            "amendment": state.is_amendment,
-            "appeals": appeals,
-            "prompt_message_id": (
-                state.appeals_prompt_message_id if appeals else state.prompt_message_id
-            ),
-            "item": item,
-            "doing": doing,
-            "reply": reply,
-            "log": {"what": log_what, "detail": log_detail},
-        },
+        stage_payload(
+            state, item, appeals=appeals, doing=doing, reply=reply,
+            log_what=log_what, log_detail=log_detail,
+        ),
         interaction=interaction,
         what=what,
     )
