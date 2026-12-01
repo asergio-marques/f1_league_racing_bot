@@ -273,15 +273,15 @@ async def _posts(
     applied: list[dict[str, Any]],
 ) -> list[PlannedStep]:
     """The cards, the lineups and the sheets the sanctions applied owe: the sheet of the
-    division, marking who was sanctioned, once, and a sacked driver's other divisions."""
-    sanctioned: dict[int, set[int]] = {
-        division_id: {entry["driver_profile_id"] for entry in applied}
-    }
+    division, once, and a sacked driver's other divisions. A sheet carries no list of who was
+    sanctioned: it marks the sanctions recorded against its drivers (`attendance_sheet`)."""
+    divisions: list[int] = [division_id]
     for entry in applied:
         for other in entry["candidate"]["other_divisions"]:
-            sanctioned.setdefault(int(other), set()).add(entry["driver_profile_id"])
+            if int(other) not in divisions:
+                divisions.append(int(other))
     names = {division_id: name}
-    for other in sanctioned:
+    for other in divisions:
         if other not in names:
             found = await season_service.division_on(db, other)
             names[other] = found.name if found is not None else str(other)
@@ -303,13 +303,12 @@ async def _posts(
         posts.extend(
             PlannedStep(lineup_posting.POST_LINEUP,
                         {"division_id": each, "division_name": names[each]})
-            for each in sanctioned
+            for each in divisions
         )
     posts.append(PlannedStep(sheet_posting.POST_SHEET, {
         "division_id": division_id, "division_name": name, "round_id": latest,
-        "sanctioned": sorted(sanctioned[division_id]),
     }))
-    for other in sanctioned:
+    for other in divisions:
         if other == division_id:
             continue
         their_latest = await attendance_scoring.latest_scored_round(db, other)
@@ -317,7 +316,6 @@ async def _posts(
             continue  # the division has posted no sheet yet, so there is none to correct
         posts.append(PlannedStep(sheet_posting.POST_SHEET, {
             "division_id": other, "division_name": names[other], "round_id": their_latest,
-            "sanctioned": sorted(sanctioned[other]),
         }))
     return posts
 

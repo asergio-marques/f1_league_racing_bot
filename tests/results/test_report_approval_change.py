@@ -1501,8 +1501,7 @@ async def test_a_sacked_driver_s_other_division_sheet_is_posted_again_as_a_job(t
     (round 5), not at the round the sack was decided at, whose number means nothing there.
 
     Where Max's sack is discarded, Am's sheet is not posted: its only change was his, though
-    Lewis's sanction applied and Pro's sheet is posted again, marking Lewis alone as having
-    reached the point limit, not Max, whose sack never happened. Where Am has no scored round of its
+    Lewis's sanction applied and Pro's sheet is posted again. Where Am has no scored round of its
     own, it has no sheet yet, so none is planned: two sheets, not three (owner, 2026-10-06)."""
     league = await review_league(tmp_path, attendance=True)
     if case != "unscored":
@@ -1526,15 +1525,12 @@ async def test_a_sacked_driver_s_other_division_sheet_is_posted_again_as_a_job(t
     if case == "discarded":
         league.attendance.apply_fails = {MAX_PROFILE: ValueError("Discord refused the sack")}
     drawn: list[tuple[int, int]] = []
-    marked: list[tuple[int, set[int]]] = []
     recorded = league.attendance.post_sheet
 
-    async def _post_sheet(round_id: int, division_id: int, *, sanctioned: Any,
+    async def _post_sheet(round_id: int, division_id: int, *,
                           as_text: bool, earlier_lines: tuple[str, ...] = ()) -> None:
         drawn.append((division_id, round_id))
-        marked.append((division_id, set(sanctioned)))
-        await recorded(round_id, division_id, sanctioned=sanctioned, as_text=as_text,
-                       earlier_lines=earlier_lines)
+        await recorded(round_id, division_id, as_text=as_text, earlier_lines=earlier_lines)
 
     league.attendance.post_sheet = _post_sheet
     await _approve(league)
@@ -1547,17 +1543,12 @@ async def test_a_sacked_driver_s_other_division_sheet_is_posted_again_as_a_job(t
     sheets = [row for row in await step_rows(league.db_path) if row["name"] == "attendance_sheet"]
     divisions = [division for division, _round in drawn]
     assert divisions[0] == DIVISION_ID
-    assert marked[0] == (DIVISION_ID, set()), "the sheet before the sanctions marks nobody"
     if case == "scored":
         assert len(sheets) == 3
         assert sorted(divisions[1:]) == sorted([DIVISION_ID, OTHER_DIVISION_ID])
         assert (OTHER_DIVISION_ID, OTHER_ROUND_ID) in drawn
-        assert (OTHER_DIVISION_ID, {MAX_PROFILE}) in marked[1:], "Am's sheet marks Max's sack"
     elif case == "discarded":
         assert divisions == [DIVISION_ID, DIVISION_ID]
-        assert marked[1] == (DIVISION_ID, {LEWIS_PROFILE}), (
-            "Pro's sheet after the sanctions marks only the sanction that applied"
-        )
     else:
         assert len(sheets) == 2
         assert divisions == [DIVISION_ID, DIVISION_ID]
@@ -1567,7 +1558,7 @@ async def test_another_division_s_sheet_round_is_asked_of_attendance(tmp_path):
     """Max, over the autosack threshold, also sat in division 12 (Am), whose round 5 is final but
     holds no recorded attendance total in the database. Attendance's share of the review answers
     that Am's latest scored round is round 5. Approving the reports asks attendance once, for
-    Am, and Am's sheet is posted again as at round 5, marking Max's sack."""
+    Am, and Am's sheet is posted again as at round 5."""
     league = await review_league(tmp_path, attendance=True)
     async with get_connection(league.db_path) as db:
         await db.execute(
@@ -1581,14 +1572,13 @@ async def test_another_division_s_sheet_round_is_asked_of_attendance(tmp_path):
         candidate(MAX_PROFILE, MAX, "AUTOSACK", other_divisions=(OTHER_DIVISION_ID,)),
     ]
     league.attendance.latest_scored_round = AsyncMock(return_value=OTHER_ROUND_ID)
-    drawn: list[tuple[int, int, set[int]]] = []
+    drawn: list[tuple[int, int]] = []
     recorded = league.attendance.post_sheet
 
-    async def _post_sheet(round_id: int, division_id: int, *, sanctioned: Any,
+    async def _post_sheet(round_id: int, division_id: int, *,
                           as_text: bool, earlier_lines: tuple[str, ...] = ()) -> None:
-        drawn.append((division_id, round_id, set(sanctioned)))
-        await recorded(round_id, division_id, sanctioned=sanctioned, as_text=as_text,
-                       earlier_lines=earlier_lines)
+        drawn.append((division_id, round_id))
+        await recorded(round_id, division_id, as_text=as_text, earlier_lines=earlier_lines)
 
     league.attendance.post_sheet = _post_sheet
     await _approve(league)
@@ -1596,7 +1586,7 @@ async def test_another_division_s_sheet_round_is_asked_of_attendance(tmp_path):
 
     assert await stopped_at(league) is None
     league.attendance.latest_scored_round.assert_awaited_once_with(OTHER_DIVISION_ID)
-    assert (OTHER_DIVISION_ID, OTHER_ROUND_ID, {MAX_PROFILE}) in drawn
+    assert (OTHER_DIVISION_ID, OTHER_ROUND_ID) in drawn
 
 
 async def test_a_discarded_sanction_announcement_names_the_driver_as_applied_but_not_announced(

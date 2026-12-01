@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 
 #: The kinds of attendance's four check-in changes. Core names none of them: attendance asks for
 #: each itself and reads what is still unfinished of each for its own steps of `/test-mode
@@ -10,6 +11,29 @@ CHECK_IN_CALL = "attendance.check_in.call"
 CHECK_IN_LAST_NOTICE = "attendance.check_in.last_notice"
 CHECK_IN_DEADLINE = "attendance.check_in.deadline"
 CHECK_IN_CLEAN_UP = "attendance.check_in.clean_up"
+
+
+class SanctionKind(str, Enum):
+    """The two sanctions the points limits apply, as `driver_round_attendance.sanction` records them.
+
+    Written twice, in the column's CHECK list and here; a test ties the two. The value is what
+    the row keeps, and the sheet marks a driver by it (`attendance_sheet`).
+    """
+
+    AUTORESERVE = "AUTORESERVE"
+    AUTOSACK = "AUTOSACK"
+
+
+class PardonType(str, Enum):
+    """The three penalties a pardon can waive, as `attendance_pardons.pardon_type` records them.
+
+    Written twice, in the column's CHECK list and here; a test ties the two. Results keeps its
+    own copy of the three words (it may not import attendance's models).
+    """
+
+    NO_RSVP = "NO_RSVP"
+    ABSENT = "ABSENT"
+    NO_SHOW = "NO_SHOW"
 
 
 @dataclass(frozen=True)

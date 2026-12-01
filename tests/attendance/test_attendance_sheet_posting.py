@@ -298,19 +298,195 @@ async def test_the_composed_sheet_text_is_unchanged_by_the_reorder(sheet_db):
     assert channel.sent_file is None
 
 
-@pytest.mark.asyncio
-async def test_the_sanction_annotation_is_unchanged_by_the_reorder(sheet_db):
-    await _config(sheet_db, prior=None)
+_MARK = {"AUTORESERVE": " *(Moved to Reserve)*", "AUTOSACK": " *(Sacked)*", None: ""}
+
+
+async def _standing(db_path, *, sanctions, seat: str) -> None:
+    """Driver 111's season so far, for the sheet after round 3 of Division 1.
+
+    *sanctions* are the ``(kind, where)`` pairs recorded against the driver: ``where`` is round 2
+    of Division 1 (``"D1"``), round 2 of Division 2 of the same season (``"D2"``), or round 2 of
+    a division of the season before (``"earlier season"``). *seat* is the seat the driver holds
+    now: ``"D1 full-time"`` (Apex Racing, as the fixture seats them), ``"D1 reserve"``,
+    ``"D1 unconfirmed"`` (Apex Racing, on a placement not yet confirmed), ``"D2 full-time"`` or
+    ``"none"``.
+    """
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO seasons (id, start_date, status) VALUES (2, '2025-01-01', 'FINISHED')"
+        )
+        await db.executemany(
+            "INSERT INTO divisions (id, season_id, name, mention_role_id) VALUES (?, ?, ?, ?)",
+            [(8, 1, "Division 2", 3002), (90, 2, "Division 1", 3090)],
+        )
+        await db.executemany(
+            "INSERT INTO rounds (id, division_id, round_number, format, track_name, "
+            "scheduled_at, status) VALUES (?, ?, 2, 'NORMAL', 'Imola', ?, 'FINAL')",
+            [
+                (2, 7, "2026-05-24T18:00:00+00:00"),
+                (22, 8, "2026-05-25T18:00:00+00:00"),
+                (92, 90, "2025-05-24T18:00:00+00:00"),
+            ],
+        )
+        await db.executemany(
+            "INSERT INTO team_instances (id, division_id, name, full_name, is_reserve) "
+            "VALUES (?, ?, ?, ?, ?)",
+            [(101, 7, "Reserve", "Reserve", 1), (110, 8, "Bolt", "Bolt Racing", 0)],
+        )
+        await db.executemany(
+            "INSERT INTO team_seats (id, team_instance_id, seat_number) VALUES (?, ?, 1)",
+            [(201, 101), (210, 110)],
+        )
+        await db.execute("UPDATE team_seats SET driver_profile_id = NULL WHERE id = 200")
+        await db.execute("DELETE FROM driver_season_assignments WHERE driver_profile_id = 1")
+        placed = {
+            "D1 full-time": (7, 200, 1),
+            "D1 reserve": (7, 201, 1),
+            "D1 unconfirmed": (7, 200, 0),
+            "D2 full-time": (8, 210, 1),
+            "none": None,
+        }[seat]
+        if placed is not None:
+            division_id, seat_id, committed = placed
+            await db.execute(
+                "UPDATE team_seats SET driver_profile_id = 1 WHERE id = ?", (seat_id,)
+            )
+            await db.execute(
+                "INSERT INTO driver_season_assignments "
+                "(driver_profile_id, season_id, division_id, team_seat_id, committed) "
+                "VALUES (1, 1, ?, ?, ?)",
+                (division_id, seat_id, committed),
+            )
+        round_of = {"D1": (2, 7), "D2": (22, 8), "earlier season": (92, 90)}
+        for kind, where in sanctions:
+            round_id, division_id = round_of[where]
+            await db.execute(
+                "INSERT INTO driver_round_attendance "
+                "(round_id, division_id, driver_profile_id, total_points_after, sanction) "
+                "VALUES (?, ?, 1, 3, ?)",
+                (round_id, division_id, kind),
+            )
+        await db.commit()
+
+
+async def _line_of_111(db_path, occasion_name: str = "AFTER_ROUND") -> str:
+    """Post Division 1's sheet after round 3, with no sanction handed to it, and give back the
+    line it carries for driver 111."""
+    await _config(db_path, prior=None)
     channel = _FakeChannel([])
     guild = _FakeGuild(channel, {111: "Ayrton"})
 
     with in_a_job():
         await post_attendance_sheet(
-            None, guild, sheet_db, round_id=3, division_id=7,
-            sanctioned_profile_ids={1},
+            None, guild, db_path, round_id=3, division_id=7, occasion=_occasion(occasion_name),
         )
 
-    assert "*(reached point limit)*" in channel.sent_content
+    return next(line for line in channel.sent_content.splitlines() if line.startswith("<@111>"))
+
+
+@pytest.mark.parametrize("occasion_name", ["AFTER_ROUND", "SEASON_FINAL"])
+@pytest.mark.parametrize("kind,seat", [
+    ("AUTORESERVE", "D1 reserve"),
+    ("AUTOSACK", "none"),
+], ids=["moved-to-reserve", "sacked"])
+@pytest.mark.asyncio
+async def test_a_recorded_sanction_is_marked_by_its_kind_on_a_later_sheet(
+    sheet_db, kind, seat, occasion_name
+):
+    """Driver 111 was moved to Reserve (now in Division 1's reserve team), or sacked (now in no
+    seat), at round 2. Division 1's sheet after round 3, and its final sheet, are handed no
+    sanction and still mark the driver by the kind of sanction, in the text the reorder left
+    unchanged."""
+    await _standing(sheet_db, sanctions=[(kind, "D1")], seat=seat)
+
+    assert await _line_of_111(sheet_db, occasion_name) == (
+        "<@111> — 4 attendance points" + _MARK[kind]
+    )
+
+
+@pytest.mark.parametrize("kind,seat,mark", [
+    ("AUTORESERVE", "D1 full-time", None),
+    ("AUTOSACK", "D1 reserve", None),
+    ("AUTORESERVE", "D2 full-time", "AUTORESERVE"),
+    ("AUTOSACK", "D2 full-time", "AUTOSACK"),
+    ("AUTOSACK", "D1 unconfirmed", "AUTOSACK"),
+], ids=[
+    "moved-to-reserve-now-full-time",
+    "sacked-now-in-the-reserve-team",
+    "moved-to-reserve-seated-only-in-another-division",
+    "sacked-seated-only-in-another-division",
+    "sacked-seated-on-an-unconfirmed-placement",
+])
+@pytest.mark.asyncio
+async def test_a_mark_drops_once_the_driver_is_reseated_in_the_division(sheet_db, kind, seat, mark):
+    """Driver 111 was sanctioned in Division 1 at round 2 and holds *seat* now. A full-time seat
+    in Division 1 clears "Moved to Reserve"; any seat in Division 1, its reserve team's included,
+    clears "Sacked"; a seat in another division, or one held on a placement not yet confirmed,
+    clears nothing."""
+    await _standing(sheet_db, sanctions=[(kind, "D1")], seat=seat)
+
+    assert await _line_of_111(sheet_db) == "<@111> — 4 attendance points" + _MARK[mark]
+
+
+@pytest.mark.parametrize("sanctions,seat,mark", [
+    ([("AUTORESERVE", "D1"), ("AUTOSACK", "D2")], "none", "AUTOSACK"),
+    ([("AUTORESERVE", "D2")], "D1 reserve", None),
+    ([("AUTOSACK", "earlier season")], "none", None),
+], ids=[
+    "moved-to-reserve-here-then-sacked-through-another-division",
+    "moved-to-reserve-in-another-division",
+    "sacked-in-an-earlier-season",
+])
+@pytest.mark.asyncio
+async def test_a_sack_through_another_division_marks_the_driver_but_a_move_to_reserve_there_does_not(
+    sheet_db, sanctions, seat, mark
+):
+    """Division 1's sheet after round 3 marks a sack recorded in any division of its season,
+    and Sacked wins over Moved to Reserve; a move to Reserve in another division, or a sack in
+    another season, marks nothing here."""
+    await _standing(sheet_db, sanctions=sanctions, seat=seat)
+
+    assert await _line_of_111(sheet_db) == "<@111> — 4 attendance points" + _MARK[mark]
+
+
+@pytest.mark.parametrize("kind,seat", [
+    ("AUTORESERVE", "D1 reserve"),
+    ("AUTOSACK", "none"),
+], ids=["moved-to-reserve", "sacked"])
+@pytest.mark.asyncio
+async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
+    sheet_db, monkeypatch, kind, seat
+):
+    """Driver 111 was moved to Reserve, or sacked, in Division 1 at round 2. Division 1's sheet
+    after round 3 is posted with the images module on: the text's mark and the picture's read the
+    same words, the image module's label for the kind (image spec, Attendance: the sheet
+    re-presents the values the textual sheet shows)."""
+    from types import SimpleNamespace
+
+    from leaguebot.core.services.drivers import driver_names
+    from leaguebot.image.models.attendance_drawing import SANCTION_ANNOTATIONS
+
+    async def _empty(*_args, **_kwargs):
+        return {}
+
+    monkeypatch.setattr(driver_names, "read_driver_nationalities", _empty)
+    await _standing(sheet_db, sanctions=[(kind, "D1")], seat=seat)
+    await _config(sheet_db, prior=None)
+    channel = _FakeChannel([])
+    guild = _FakeGuild(channel, {111: "Ayrton"})
+    drawing = _drawing_that_draws_nothing("none")
+
+    with in_a_job():
+        await post_attendance_sheet(
+            SimpleNamespace(db_path=sheet_db), guild, sheet_db, round_id=3, division_id=7,
+            drawing=drawing,
+        )
+
+    line = next(line for line in channel.sent_content.splitlines() if line.startswith("<@111>"))
+    [sheet], _asked = drawing.draw_attendance_sheet.await_args
+    [entry] = sheet.entries
+    assert entry.sanction == SANCTION_ANNOTATIONS[kind]
+    assert line.endswith(f" *({entry.sanction})*")
 
 
 @pytest.mark.asyncio

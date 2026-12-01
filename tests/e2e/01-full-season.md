@@ -2126,8 +2126,8 @@ the round's reports are approved. Both reserves decline, so none is placed.
        - `#d1-lineup`: the lineup posted again, the earlier one deleted: `Hotel Racing` with Olivier
          Orsini and a blank seat, and Pim Prasert in the reserve block beside Willem Wouters and
          Xavier Xu. No role changes: a fake driver has no account;
-       - `#d1-attendance`: the sheet posted again, Pim Prasert marked as having reached the limit;
-         its plate reads `RESERVE AT 6`. Dirk Dekker (4) carries the approaching mark;
+       - `#d1-attendance`: the sheet posted again, Pim Prasert marked `Moved to Reserve` beneath
+         his total; its plate reads `RESERVE AT 6`. Dirk Dekker (4) carries the approaching mark;
        - `#d1-results` and `#d1-standings`: the results and standings again, `Post-Race Penalty
          Results`, after the sanction, so that they show the seats as it leaves them;
        - the appeals review `⚖️ **Appeals Review — Round 3 | Division 1**`.
@@ -2200,7 +2200,8 @@ the auto-sack. The two thresholds cannot both be active, so the auto-reserve goe
        section naming it with a *see them in the log* link and its notices beneath.
      - **Posts** (`#d1-attendance`): the attendance sheet posted again, the previous one deleted,
        its totals as step 108 left them, its plate now `SACKED AT 6`, Pim Prasert (7) drawing the
-       limit-reached mark.
+       limit-reached mark and still marked `Moved to Reserve`: a sanction stands on every later
+       sheet of the division until the driver is seated again in it.
      - **Log:**
        ```
        <you> | /attendance sync | Success
@@ -2463,8 +2464,8 @@ of phase 0: the notice of step 99 is the one message in `#d1-weather`.
        - `#d2-lineup`: the lineup posted again, the earlier one deleted: `Hotel Racing` with Jonas
          Janssen and a blank seat; Kai Kimura nowhere, a sacked driver holding no seat in any
          division. No role changes: a fake driver has no account;
-       - `#d2-attendance`: the sheet posted again, the first deleted, Kai Kimura marked as having
-         reached the limit, its plate `SACKED AT 6`. He keeps his row at his last total;
+       - `#d2-attendance`: the sheet posted again, the first deleted, Kai Kimura marked `Sacked`
+         beneath his total, its plate `SACKED AT 6`. He keeps his row at his last total;
          > UNVERIFIED: whether the picture draws a sacked driver's row, which the sheet's rows
          > keep (`attendance_sheet._sheet_rows`) but the drawing's notes say never reaches it.
        - `#d2-results` and `#d2-standings`: `Post-Race Penalty Results`, unchanged, after the
@@ -2503,7 +2504,8 @@ of phase 0: the notice of step 99 is the one message in `#d1-weather`.
        Motorsport 66, Echo Racing 65, Golf GP 48, Hotel Racing 36, Juliett GP 29, Kilo Racing 22,
        **Bravo Motorsport 0**.
      - `#d1-attendance`: Pim Prasert 7, Dirk Dekker 4, Adam Archer 3, Ian Irwin 3, Victor Vance 2,
-       every other row on 0. `#d2-attendance`: Kai Kimura 8, every other row on 0.
+       every other row on 0; Pim Prasert marked `Moved to Reserve`. `#d2-attendance`: Kai Kimura 8,
+       every other row on 0; Kai Kimura marked `Sacked`.
 
 ### Division 2's clean-ups
 
@@ -2681,8 +2683,9 @@ paste of step 137 ready before step 136.
          Round 3's sanction card and its heading stand;
        - `#d1-attendance`: the attendance sheet again, a new picture, the old one deleted; its
          totals unchanged (Pim Prasert 7, Dirk Dekker 4, Adam Archer 3, Ian Irwin 3, Victor Vance
-         2), a swap of places moving nobody's attendance. The sanctions are judged at Round 3
-         against the auto-sack of 6: nobody is owed one, Pim Prasert being in Reserve;
+         2), a swap of places moving nobody's attendance, and Pim Prasert still marked `Moved to
+         Reserve`. The sanctions are judged at Round 3 against the auto-sack of 6: nobody is owed
+         one, Pim Prasert being in Reserve;
        - `#d1-results`: **every round of Division 1**, in round order, each session a new picture
          at the bottom of the channel, the old one deleted once its replacement stands: Round 1's
          two, Round 2's four and Round 3's two, each `Final Results`. In Round 1's Race, Hiro
@@ -2958,8 +2961,8 @@ backup is gone.
        - `#d1-attendance`, `#d2-attendance`: the **final attendance sheet**, one picture, with no
          text: each as step 132 gives it, its plate `SACKED AT 6`, the auto-sack being
          the threshold then live. Pim Prasert (7) and Kai Kimura (8) each carry the limit-reached
-         mark; the final sheet carries no sanction annotation, so nothing tells the driver moved to
-         reserve from the driver sacked;
+         mark, Pim `Moved to Reserve` and Kai `Sacked`: the final sheet is drawn before the driver
+         pass, so each sanction still stands;
        - nothing in `#signup`, `#dN-rsvp` or `#dN-results`.
        > UNVERIFIED: what the final pictures hold beside the classification (the rounds' grid, the
        > reserves). Look at each as a PNG and record it.

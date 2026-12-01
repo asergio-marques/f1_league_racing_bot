@@ -568,7 +568,7 @@ def build_attendance_drawing(root, teams, *, limits: bool = True):
                 key=key,
                 total=total,
                 round_points=points_for(index),
-                sanctioned=(index == 3 and limits),
+                sanction=("AUTOSACK" if index == 3 and limits else None),
             )
         )
 

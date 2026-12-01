@@ -299,11 +299,13 @@ contract that holds its side is `image-uses-no-other-module`. On image's side, t
 declares in `image/models/` are `ResultsDrawing` and `StandingsDrawing`, which results composes
 (`results_drawing_composer`, `standings_drawing_composer`); `ForecastValues`, which weather composes;
 the attendance sheet's `DriverRecord` and `RoundHeading`, which attendance resolves into the sheet's
-drawing through the same file's `resolve_drawing` (`attendance_drawing`); the verdicts' banner, which
-results builds and words through `verdict_banner_drawing`; and `VerdictKind`, which names a verdict
-results asks to be drawn. The aspect a results or a standings picture is switched by is declared
-beside its model, for results to ask the gate about. Results reads a verdict's team name and key
-from core's team readers itself. Attendance hands in a check-in call's deadline. The attendance
+drawing through the same file's `resolve_drawing` (`attendance_drawing`), a record carrying the kind
+of sanction that stands against its driver, which the picture words through `SANCTION_ANNOTATIONS`
+and the textual sheet reads from the same map; the verdicts' banner, which results builds and words
+through `verdict_banner_drawing`; and `VerdictKind`, which names a verdict results asks to be drawn.
+The aspect a results or a standings picture is switched by is declared beside its model, for results
+to ask the gate about. Results reads a verdict's team name and key from core's team readers itself.
+Attendance hands in a check-in call's deadline. The attendance
 sheet's rows are drawn in the order attendance hands them: the sheet's own order is attendance's
 (the attendance specification, "Updating attendance sheets"), and the picture adds none of its own
 (`attendance_drawing.resolve_drawing`). A resolution kept

@@ -714,7 +714,7 @@ class TestAttendanceFabrication:
 
         records, limit = self._sheet(20, 12)
 
-        sanctioned = [record for record in records if record.sanctioned]
+        sanctioned = [record for record in records if record.sanction is not None]
         assert sanctioned
         assert all(mark_for(r.total, limit) == MARK_REACHED for r in sanctioned)
 

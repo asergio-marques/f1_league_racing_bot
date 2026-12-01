@@ -105,10 +105,11 @@ class AttendanceAfterReview(Protocol):
         Does nothing while attendance is off."""
 
     async def post_sheet(
-        self, round_id: int, division_id: int, *, sanctioned: set[int], as_text: bool,
+        self, round_id: int, division_id: int, *, as_text: bool,
     ) -> dict[str, Any] | None:
-        """Post the division's attendance sheet as at *round_id*, annotating *sanctioned*
-        profiles. Raises where it could not post; *as_text* leaves the graphic out.
+        """Post the division's attendance sheet as at *round_id*, which marks the sanctions
+        standing against its drivers by what attendance has recorded (#711). Raises where it
+        could not post; *as_text* leaves the graphic out.
 
         Saves and deletes nothing (#439). Gives the sheet posted and the one it replaces (`new`,
         `old`, `old_channel_id`, `channel_id`, `takes_slot`) for the job to save and to plan the

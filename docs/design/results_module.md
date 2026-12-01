@@ -61,7 +61,7 @@ there is one).
 | `driver_standings_snapshots` | one driver's place in a division's championship as at one round | `UNIQUE (round_id, division_id, driver_user_id)` |
 | `team_standings_snapshots` | one team's, likewise | `UNIQUE (round_id, division_id, team_instance_id)` |
 | `round_standings_posts` | the standings a round posted: each championship's anchor and chunk list | keyed by the round |
-| `classification_posts` | a division's opening or final classification as posted, each championship's anchor and chunk list | `PRIMARY KEY (division_id, occasion)` |
+| `classification_posts` | a division's opening or final classification as posted, each championship's anchor and chunk list | `PRIMARY KEY (division_id, occasion)`; `CHECK` on the occasion, `ClassificationOccasion`, tied to it by `test_a_classification_post_s_occasions_match_the_enum` |
 
 Each posting keeps the channel it was posted in beside its ids
 (`session_results.results_message_channel_id`, and `standings_message_channel_id` and

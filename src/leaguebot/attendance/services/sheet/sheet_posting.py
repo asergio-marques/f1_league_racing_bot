@@ -92,8 +92,9 @@ def sheet_step(
 ) -> Step:
     """The job that posts a division's attendance sheet for a round.
 
-    The payload is `{"division_id", "division_name", "round_id", "sanctioned"}`, `sanctioned`
-    being the ids of the driver profiles the sheet marks as having reached the limit. The first
+    The payload is `{"division_id", "division_name", "round_id"}`; the sheet marks the sanctions
+    standing against its drivers by what is recorded (`post_attendance_sheet`), not by anything
+    the payload carries. The first
     try posts as configured (the picture where the image module has one); a try again posts the
     text. The job returns the sheet posted, saves its id as the division's live sheet with its
     mark (`record_sheet_on`) and plans, where the sheet takes the slot, the deletion of the one it
@@ -111,11 +112,10 @@ def sheet_step(
         if guild is None:
             raise GuildUnavailable("the league's server is not in the cache")
         payload = ctx.step_payload or ctx.payload
-        sanctioned = {int(each) for each in payload.get("sanctioned") or []}
         try:
             posted = await attendance_sheet.post_attendance_sheet(
                 ctx.bot, guild, ctx.db_path, int(payload["round_id"]),
-                int(payload["division_id"]), sanctioned_profile_ids=sanctioned or None,
+                int(payload["division_id"]),
                 as_text=ctx.tries > 0, drawing=drawing, driver_names_read=driver_names_read,
             )
         except StepFailedOnDiscord as stop:

@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+from leaguebot.attendance.models.attendance import SanctionKind
 from leaguebot.attendance.services.scoring import attendance_scoring
 from leaguebot.attendance.services.sheet import attendance_sheet
 from leaguebot.framework.db.database import get_connection
@@ -193,6 +194,17 @@ async def check_sanction(
     await placement.guard_move(division_id, season_id, reserve_team_name)
 
 
+async def _record_kind_on(
+    db, round_id: int, division_id: int, driver_profile_id: int, kind: SanctionKind
+) -> None:
+    """Write *kind* on the driver's attendance row for the round and division, on *db*."""
+    await db.execute(
+        "UPDATE driver_round_attendance SET sanction = ? "
+        "WHERE round_id = ? AND division_id = ? AND driver_profile_id = ?",
+        (kind.value, round_id, division_id, driver_profile_id),
+    )
+
+
 async def apply_sanction_on(
     db,
     placement,
@@ -211,7 +223,9 @@ async def apply_sanction_on(
     guarded (`check_sanction`'s). The result holds the log line and ``roles``: ``None`` for a
     test driver, who holds none, else the driver's ``user_id`` and ``profile_id`` with the
     role ids to ``revoke`` and to ``grant``, which a job of its own changes (#439).
-    The audit entry is stamped with *now* (UTC), the queue's clock. **Raises**
+    The kind (`SanctionKind`) is recorded on the driver's attendance row for the round and
+    division, on the same connection and so on the same save: every later sheet of the
+    division marks the driver by it while it stands (`attendance_sheet`). The audit entry is stamped with *now* (UTC), the queue's clock. **Raises**
     `SanctionNotApplicable` for a division with no Reserve team, and what the
     placement service raises where the driver can no longer be sanctioned.
     """
@@ -222,11 +236,12 @@ async def apply_sanction_on(
     autoreserve_threshold, autosack_threshold = await _thresholds_on(db)
     user_id = int(candidate["driver_user_id"])
 
-    if candidate["sanction"] == "AUTOSACK":
+    if candidate["sanction"] == SanctionKind.AUTOSACK:
         saved = await placement.sack_on(
             db, driver_profile_id=profile_id, season_id=season_id,
             acting_user_id=actor_id, acting_user_name=actor_name, now=now,
         )
+        await _record_kind_on(db, round_id, division_id, profile_id, SanctionKind.AUTOSACK)
         roles = None if saved.is_test_driver else {
             "user_id": user_id, "profile_id": profile_id,
             "revoke": list(saved.revoke_role_ids), "grant": [],
@@ -244,6 +259,7 @@ async def apply_sanction_on(
         team_name=reserve_team_name, acting_user_id=actor_id, acting_user_name=actor_name,
         now=now,
     )
+    await _record_kind_on(db, round_id, division_id, profile_id, SanctionKind.AUTORESERVE)
     roles = None if moved["is_test_driver"] else {
         "user_id": user_id, "profile_id": profile_id,
         "revoke": list(moved["revoke"]), "grant": list(moved["grant"]),

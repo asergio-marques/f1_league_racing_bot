@@ -16,6 +16,7 @@ from typing import Any
 
 import aiosqlite
 
+from leaguebot.attendance.models.attendance import PardonType
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.round import RoundStatus
 from leaguebot.core.services.drivers.team_service import TeamService
@@ -296,11 +297,11 @@ async def distribute_attendance_points(
 
         # Apply pardons — each waives its matching component.
         net = base
-        if "NO_RSVP" in pardons:
+        if PardonType.NO_RSVP in pardons:
             net -= no_rsvp_pen
-        if "ABSENT" in pardons:
+        if PardonType.ABSENT in pardons:
             net -= absent_pen
-        if "NO_SHOW" in pardons:
+        if PardonType.NO_SHOW in pardons:
             net -= no_show_pen
         net = max(0, net)  # never negative
 
@@ -341,7 +342,7 @@ async def distribute_attendance_points(
         pardons = {r["pardon_type"] for r in await c2.fetchall()}
 
         net = base
-        if "NO_SHOW" in pardons:
+        if PardonType.NO_SHOW in pardons:
             net -= no_show_pen
         net = max(0, net)
 

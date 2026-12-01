@@ -743,10 +743,6 @@ async def _describe_sheet(ctx: StepContext) -> str:
 
 async def _attendance_sheet(ctx: StepContext, hook: AttendanceAfterReview) -> StepResult:
     payload = ctx.step_payload
-    sanctioned = {int(p) for p in payload.get("sanctioned", [])}
-    if payload.get("after_sanctions"):
-        # Only a driver whose sanction applied is marked: one discarded or dropped is not.
-        sanctioned &= {int(candidate["driver_profile_id"]) for candidate in _applied(ctx)}
     # What the sheet's picture said when it was drawn, on the first try, is kept with every stop
     # that follows, so that the try which posts hands it back with its own: each notice block is
     # opened with the member and the change here, before the stop keeps it (`framed_picture_lines`).
@@ -757,7 +753,7 @@ async def _attendance_sheet(ctx: StepContext, hook: AttendanceAfterReview) -> St
     try:
         result = await hook.post_sheet(
             int(payload["round_id"]), int(payload["division_id"]),
-            sanctioned=sanctioned, as_text=ctx.tries > 0,
+            as_text=ctx.tries > 0,
         )
     except Exception as error:
         if isinstance(error, StepFailedOnDiscord):

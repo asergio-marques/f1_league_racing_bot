@@ -21,7 +21,6 @@ from leaguebot.image.services.aspects.image_attendance_service import (
     MARK_NEAR,
     MARK_NEAR_BAND,
     MARK_REACHED,
-    SANCTION_ANNOTATION,
     AttendanceDataError,
     DriverRecord,
     RoundHeading,
@@ -70,9 +69,15 @@ def _sheet_svg(rows=3, rounds=0, extras=()):
 
 
 def _records(*specs):
+    """One record per ``(key, total, cells, kind)``: *kind* is the sanction standing against the
+    driver, AUTORESERVE or AUTOSACK, and a falsy one is none, which the record is left to
+    default to."""
     return [
-        DriverRecord(key=key, total=total, round_points=cells or {}, sanctioned=sanc)
-        for key, total, cells, sanc in specs
+        DriverRecord(
+            key=key, total=total, round_points=cells or {},
+            **({"sanction": kind} if kind else {}),
+        )
+        for key, total, cells, kind in specs
     ]
 
 
@@ -201,30 +206,33 @@ def test_an_empty_cell_is_never_drawn_as_a_dash_or_a_zero():
 # ── The sanction annotation ───────────────────────────────────────────────
 
 
+_WORDS = {"AUTORESERVE": "Moved to Reserve", "AUTOSACK": "Sacked"}
+
+
 def test_a_sanctioned_driver_carries_the_annotation():
+    """One driver per kind of sanction attendance records, in the order its enum lists them, each
+    on the limit: each row draws the words for its kind, the plain literal the message emphasises.
+    A kind with no words fails here, as does one image holds no label for."""
+    from leaguebot.attendance.models.attendance import SanctionKind
+    from leaguebot.image.services.aspects.image_attendance_service import SANCTION_ANNOTATIONS
+
+    kinds = [kind.value for kind in SanctionKind]
     drawing = resolve_drawing(
         division_name="D",
         round_number=1,
-        records=_records((1, 10, {}, True)),
-        display_names={1: "A"},
+        records=_records(*((ordinal, 10, {}, kind) for ordinal, kind in enumerate(kinds, 1))),
+        display_names={ordinal: "A" for ordinal in range(1, len(kinds) + 1)},
     )
-    spec = build_fill_spec(drawing, _sheet_svg(rows=1))
-    assert spec.text["row_1_sanction"] == SANCTION_ANNOTATION
-
-
-def test_the_annotation_reads_the_same_for_both_sanctions():
-    """The sheet is not where autoreserve and autosack are told apart (FR-017).
-
-    The graphic draws the plain literal; the message applies the emphasis.
-    """
-    assert SANCTION_ANNOTATION == "Reached point limit"
+    spec = build_fill_spec(drawing, _sheet_svg(rows=len(kinds)))
+    for ordinal, kind in enumerate(kinds, 1):
+        assert spec.text[f"row_{ordinal}_sanction"] == _WORDS[kind] == SANCTION_ANNOTATIONS[kind]
 
 
 def test_every_other_driver_has_the_sanction_field_emptied_quietly():
     drawing = resolve_drawing(
         division_name="D",
         round_number=1,
-        records=_records((1, 4, {}, False)),
+        records=_records((1, 4, {}, None)),
         display_names={1: "A"},
         nationalities={1: "British"},
     )
@@ -365,7 +373,7 @@ def test_the_mark_is_projected_beneath_the_total_it_answers_to():
     drawing = resolve_drawing(
         division_name="D",
         round_number=1,
-        records=_records((1, 10, {}, True), (2, 8, {}, False), (3, 1, {}, False)),
+        records=_records((1, 10, {}, "AUTOSACK"), (2, 8, {}, False), (3, 1, {}, False)),
         display_names={1: "A", 2: "B", 3: "C"},
         autosack_threshold=10,
     )
