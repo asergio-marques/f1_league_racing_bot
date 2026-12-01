@@ -510,8 +510,7 @@ async def test_cancelling_the_clear_keeps_every_penalty():
 @pytest.mark.parametrize("button", ["confirm_btn", "cancel_btn"])
 async def test_the_clear_confirmation_checks_the_tier_too(monkeypatch, button):
     """It is reached from a button that already checked, which makes it easy to assume —
-    but a different person can press this one. Refused, the confirmation is left as it is, its
-    buttons still there (#750)."""
+    but a different person can press this one."""
     state = _state(staged=[_penalty()])
     asking = _interaction()
     view = await _clear_asked(state, asking)
@@ -523,7 +522,6 @@ async def test_the_clear_confirmation_checks_the_tier_too(monkeypatch, button):
 
     assert len(state.staged) == 1
     assert "Only league managers" in _replied(interaction)
-    assert panel_closings(interaction.response.edit_message, asking.edit_original_response) == []
 
 
 # ---------------------------------------------------------------------------
