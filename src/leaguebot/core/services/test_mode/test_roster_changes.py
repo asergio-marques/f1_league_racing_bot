@@ -280,14 +280,14 @@ def test_roster_add_bulk_change(
     Signed Up.
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
-    not on, and every fault the database shows in the roster
-    (`judge_bulk_on`), listed together as the form has always listed them. A fault the file shows
-    on its own is refused by the form, before the ask. **One SAVE** judges once more on its own
-    connection, creates every driver the server does not already hold (`seat_bulk_on`) and writes a
-    `TEST_DRIVER_ADDED` audit entry for each created, in the file's order, and the line, which
-    counts the drivers already held beside those added where there are any. A roster whose every
-    driver is held writes nothing and no audit entry, and is answered "Nothing changed". A fault in the save stops the lane, as
-    in `/test-mode roster add`.
+    not on, and every fault the database shows in the roster (`judge_bulk_on`), listed together as
+    the form has always listed them. A fault the file shows on its own is refused by the form,
+    before the ask. **One SAVE** judges once more on its own connection, creates every driver the
+    server does not already hold (`seat_bulk_on`) and writes a `TEST_DRIVER_ADDED` audit entry for
+    each created, in the file's order, and the line, which counts the drivers already held beside
+    those added where there are any. A roster whose every driver is held writes nothing and no audit
+    entry, and is answered "Nothing changed". A fault in the save stops the lane, as in
+    `/test-mode roster add`.
     """
 
     async def judge(db: aiosqlite.Connection, payload: dict[str, Any]) -> BulkPlan | str:

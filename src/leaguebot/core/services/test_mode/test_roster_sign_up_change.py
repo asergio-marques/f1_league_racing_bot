@@ -6,13 +6,13 @@ signs each up, the held ones where they stand, and approves it, and leaves it Un
 seat, which `/driver assign` gives it as it does any approved driver's.
 It obeys the flow: it is refused unless signups are open.
 
-**Core creates the drivers it does not hold; signup signs them all up.** What a signup is, and what moves a driver
-through it, is signup's, so the change reaches it only through the two hooks the builder hands it:
-*fake_signups_ready_read*, asked for the faults that stand in the way of signing a driver up, and
-*fake_signups_approved*, asked in the save for the signup and the driver's passage to Unassigned,
-which hands back the audit records of what it did. With no subscriber to the first, core refuses:
-nothing can sign a driver up. With none to the second the save raises and rolls back, the lane
-stopping, rather than leaving drivers created at Not Signed Up under a success line.
+**Core creates the drivers it does not hold; signup signs them all up.** What a signup is, and what
+moves a driver through it, is signup's, so the change reaches it only through the two hooks the
+builder hands it: *fake_signups_ready_read*, asked for the faults that stand in the way of signing a
+driver up, and *fake_signups_approved*, asked in the save for the signup and the driver's passage to
+Unassigned, which hands back the audit records of what it did. With no subscriber to the first, core
+refuses: nothing can sign a driver up. With none to the second the save raises and rolls back, the
+lane stopping, rather than leaving drivers created at Not Signed Up under a success line.
 
 **The refusals are the check's**, judged at the ask and again as the change starts, and once more
 in the save before the first write, on the connection the save holds, so that each is judged
@@ -182,7 +182,9 @@ def test_roster_sign_up_bulk_change(
             f"  drivers_signed_up: {len(judged.drivers)}"
         )
         return StepResult(
-            result={"saved": True, "signed_up": len(judged.drivers)}, audits=tuple(audits), lines=(line,)
+            result={"saved": True, "signed_up": len(judged.drivers)},
+            audits=tuple(audits),
+            lines=(line,),
         )
 
     def doing(payload: dict[str, Any]) -> str:
