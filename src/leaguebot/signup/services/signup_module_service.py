@@ -677,7 +677,7 @@ class SignupModuleService:
             cursor = await db.execute(
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-                "       last_activity_at, correction_offered_at, held_until "
+                "       last_activity_at, correction_offered_at, held_until, review_panel_message_id "
                 "FROM signup_wizard_records WHERE discord_user_id = ?",
                 (discord_user_id,),
             )
@@ -693,7 +693,7 @@ class SignupModuleService:
         cursor = await db.execute(
             "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
             "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-            "       last_activity_at, correction_offered_at, held_until "
+            "       last_activity_at, correction_offered_at, held_until, review_panel_message_id "
             "FROM signup_wizard_records WHERE discord_user_id = ?",
             (discord_user_id,),
         )
@@ -707,7 +707,7 @@ class SignupModuleService:
             cursor = await db.execute(
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-                "       last_activity_at, correction_offered_at, held_until "
+                "       last_activity_at, correction_offered_at, held_until, review_panel_message_id "
                 "FROM signup_wizard_records "
                 "WHERE signup_channel_id = ?",
                 (channel_id,),
@@ -804,6 +804,19 @@ class SignupModuleService:
             (offered_at, discord_user_id),
         )
 
+    async def set_review_panel_on(
+        self, db: aiosqlite.Connection, discord_user_id: str, message_id: int
+    ) -> None:
+        """Record the message that carries a driver's latest review panel's buttons, on the
+        connection handed; commits nothing: the save that marks the panel's posting done does.
+        A press on any other review panel of the driver's is the press of a replaced one. The
+        wizard's own saves leave it, so it outlives the wizard's end at submission."""
+        await db.execute(
+            "UPDATE signup_wizard_records SET review_panel_message_id = ? "
+            "WHERE discord_user_id = ?",
+            (message_id, discord_user_id),
+        )
+
     async def set_total_lap_ms_on(
         self, db: aiosqlite.Connection, discord_user_id: str, total_ms: int | None
     ) -> None:
@@ -846,7 +859,7 @@ class SignupModuleService:
             cursor = await db.execute(
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-                "       last_activity_at, correction_offered_at, held_until "
+                "       last_activity_at, correction_offered_at, held_until, review_panel_message_id "
                 "FROM signup_wizard_records "
                 "WHERE wizard_state != 'UNENGAGED'",
             )
@@ -859,7 +872,7 @@ class SignupModuleService:
             cursor = await db.execute(
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-                "       last_activity_at, correction_offered_at, held_until "
+                "       last_activity_at, correction_offered_at, held_until, review_panel_message_id "
                 "FROM signup_wizard_records WHERE wizard_state != 'UNENGAGED'"
             )
             rows = await cursor.fetchall()
@@ -913,6 +926,7 @@ class SignupModuleService:
             last_activity_at=row["last_activity_at"],
             correction_offered_at=row["correction_offered_at"],
             held_until=row["held_until"],
+            review_panel_message_id=row["review_panel_message_id"],
         )
 
     # ── Config snapshot ───────────────────────────────────────────────

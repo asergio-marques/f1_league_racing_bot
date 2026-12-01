@@ -513,21 +513,14 @@ async def test_a_rejection_reason_is_logged(tmp_path):
     assert "Duplicate entry" in league.log()
 
 
-#: The latest review panel is not yet recorded on the wizard row.
-_LATEST_UNRECORDED = "#747: the wizard row keeps no review panel id"
-
-
 @pytest.mark.parametrize(
     "outcome, on_latest",
     [
         ("reject", False),
         ("request_changes", False),
-        pytest.param("reject", True,
-                     marks=pytest.mark.xfail(strict=True, reason=_LATEST_UNRECORDED)),
-        pytest.param("request_changes", True,
-                     marks=pytest.mark.xfail(strict=True, reason=_LATEST_UNRECORDED)),
-        pytest.param("approve", True,
-                     marks=pytest.mark.xfail(strict=True, reason=_LATEST_UNRECORDED)),
+        ("reject", True),
+        ("request_changes", True),
+        ("approve", True),
     ],
     ids=["reject", "request-changes", "reject-on-latest-panel",
          "request-changes-on-latest-panel", "approve-on-latest-panel"],

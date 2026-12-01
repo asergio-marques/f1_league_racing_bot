@@ -528,9 +528,6 @@ async def test_an_answered_question_discord_will_not_edit_is_noted_and_the_answe
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#747: the wizard row does not record the review panel's message id"
-)
 async def test_the_last_answer_commits_the_record_and_posts_the_review_panel_as_jobs(tmp_path):
     """Kimi has answered every question but his notes, and types "Happy to race anywhere". At
     once nothing is saved and no panel posted. When the queue runs his signup is saved with
@@ -651,9 +648,6 @@ async def _corrected(
     return league, earlier
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#747: the wizard row does not record the fresh review panel's message id"
-)
 async def test_a_corrected_answer_commits_the_correction_and_posts_a_fresh_panel(tmp_path):
     """A league manager asked Kimi to correct his platform ID: he is Pending Driver Correction,
     his signup already saved with "kimi7", his wizard asking the platform ID again, and the

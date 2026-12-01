@@ -1026,9 +1026,9 @@ def submit_change(
 async def post_review_panel(
     channel: discord.TextChannel, user_id: str, *, signup: "SignupModuleService", db_path: str,
     drivers: "DriverService", view: Callable[[], discord.ui.View],
-) -> bool:
-    """Post the review panel of *user_id*'s signup in *channel*, and say whether there was a
-    signup to post. The panel runs as long as the driver's answers do, so it is divided through
+) -> int | None:
+    """Post the review panel of *user_id*'s signup in *channel*, and give the id of its last
+    message, the one carrying the buttons, or None where there was no signup to post. The panel runs as long as the driver's answers do, so it is divided through
     `chunk_message` into messages Discord takes, each posted whole, the Approve / Request Changes
     / Reject buttons *view* gives on the last (#459). Raises `StepFailedOnDiscord` where Discord
     refuses a part, its `result` holding the ids of the parts already sent (as `new`, in
@@ -1036,7 +1036,7 @@ async def post_review_panel(
     again (`standing_posts.remove_kept`)."""
     record = await signup.get_record(user_id)
     if record is None:
-        return False
+        return None
     wizard = await signup.get_wizard(user_id)
     slot_labels = {
         slot.slot_id: slot.display_label
@@ -1064,7 +1064,7 @@ async def post_review_panel(
                     refusal.reason, result={"new": sent, "channel_id": channel.id},
                 ) from refusal.__cause__
             raise
-    return True
+    return sent[-1]
 
 
 def correction_lapse_line(
@@ -1134,7 +1134,9 @@ def panel_change(
     the ⏳ off the last answer, the mark outliving the whole hand-over. The payload is ``user_id``,
     ``channel_id``, the ``mark``, ``replaces`` where the panel replaces an earlier one (a correction's
     submission, or a lapse) and, where a correction's lapse asked it, the ``lapse`` whose
-    record the job writes once the panel stands. A panel that replaces one reads the driver's
+    record the job writes once the panel stands. The save that marks the job done also records on
+    the driver's wizard row the message carrying the panel's buttons (``review_panel_message_id``),
+    by which a press on a replaced panel is told apart. A panel that replaces one reads the driver's
     channel back first and takes the buttons off the earlier review panel and any correction
     choices still standing, so that a press of one is not offered beside the fresh panel's; a first
     submission reads nothing. A refusal of Discord, or a message found gone, is a line in the log
@@ -1232,12 +1234,26 @@ def panel_change(
             taken = await take_buttons_down(channel, me=ctx.bot.user, matches=is_review_button)
             who = await mention_or_name(ctx.db_path, user_id)
             earlier = _earlier_review_lines(ctx.named, who, channel.id, taken)
-        posted = await post_review_panel(
+        panel_message_id = await post_review_panel(
             channel, user_id, signup=signup(), db_path=ctx.db_path, drivers=drivers(),
             view=lambda: _review_view(user_id),
         )
+        posted = panel_message_id is not None
         lines = () if lapse is None else (correction_lapse_line(lapse, panel=posted),)
-        return StepResult(result={} if posted else {"no_record": True}, lines=earlier + lines)
+        return StepResult(
+            result={"panel_message_id": panel_message_id} if posted else {"no_record": True},
+            lines=earlier + lines,
+        )
+
+    async def record_panel(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
+        """In the save that marks the posting done, the message carrying the panel's buttons on
+        the driver's wizard row, so that a press on any other review panel is known for a
+        replaced one."""
+        panel_message_id = (result.result or {}).get("panel_message_id")
+        if panel_message_id is not None:
+            await signup().set_review_panel_on(
+                db, str(ctx.step_payload["user_id"]), int(panel_message_id)
+            )
 
     async def describe_panel(ctx: StepContext) -> str:
         return f"posting the review panel in <#{ctx.step_payload['channel_id']}>"
@@ -1256,7 +1272,7 @@ def panel_change(
         steps={
             POST_PANEL: Step(
                 POST_PANEL, StepKind.ACT, post_panel, describe=describe_panel,
-                undiscardable=would_wait_unreviewed,
+                undiscardable=would_wait_unreviewed, record=record_panel,
             ),
             typed_turns.CLEAR_MARK: typed_turns.clear_mark_step(),
         },
@@ -1266,7 +1282,7 @@ def panel_change(
         outcome=lambda _ctx: "",
         lane=lambda p: f"channel:{_channel_of(p)}",
         conversation_open=open_,
-        writes=(),
+        writes=("signup_wizard_records",),
         turn_channel=_channel_of,
     )
 

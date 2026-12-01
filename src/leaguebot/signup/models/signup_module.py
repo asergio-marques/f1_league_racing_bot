@@ -154,3 +154,6 @@ class SignupWizardRecord:
     #: When the hold on the driver's signup channel runs out, from which its deletion is due
     #: (ISO-8601 UTC); None while the channel is not held.
     held_until: str | None = None
+    #: The message carrying the buttons of the driver's latest review panel; None while none is
+    #: recorded. A press on a review panel of any other message is of a replaced one.
+    review_panel_message_id: int | None = None
