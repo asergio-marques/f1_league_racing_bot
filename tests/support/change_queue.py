@@ -51,6 +51,8 @@ import discord
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.services.settings.config_service import ConfigService
+from leaguebot.framework.services.posting.open_confirmations import LAPSED_WHEN_STOPPED, OPEN
+from leaguebot.framework.utils.log_lines import abandoned_line
 from tests.support.connections import close_lent_connections
 
 SERVER_ID = 12408
@@ -798,6 +800,33 @@ def panel_closings(*edits: Any) -> list[str]:
         for edit in edits
         for call in edit.await_args_list
         if "view" in call.kwargs and call.kwargs["view"] is None
+    ]
+
+
+def lapses_at_next_start(asked: Any) -> list[str]:
+    """The line the next start would record for each one-shot panel noted open, were the bot to
+    stop while it stood (#750): its lapse line, built from the `confirmation.open` note as the
+    start job builds it, "It lapsed when the bot stopped." beneath. *asked* is a stand-in queue's
+    `ask`, or the rows of a real queue (`change_rows`).
+
+    Compared with the lapse line a panel records itself, it pins that the panel notes itself open
+    through the queue, naming the member who opened it and the panel as its own lapse does."""
+    if isinstance(asked, list):
+        notes = [json.loads(row["payload"]) for row in asked if row["kind"] == OPEN]
+    else:
+        notes = [
+            call.args[1]
+            for call in asked.await_args_list
+            if call.args and call.args[0] == OPEN
+        ]
+    return [
+        abandoned_line(
+            note["member_named"],
+            note["what"],
+            lapsed=True,
+            detail=f"{note['detail']}\n{LAPSED_WHEN_STOPPED}",
+        )
+        for note in notes
     ]
 
 

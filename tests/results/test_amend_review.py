@@ -50,7 +50,7 @@ import pytest
 
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.results.cogs.results_cog import ResultsCog
-from tests.support.change_queue import panel_closings
+from tests.support.change_queue import lapses_at_next_start, panel_closings, settle_background
 from tests.support.undecorate import undecorate
 from tests.support.switches import answer_switch
 
@@ -530,13 +530,17 @@ async def test_a_panel_nobody_answers_changes_nothing():
     message it is bound to, reads "⌛ This review lapsed after five minutes. Nothing has been
     approved. The staged changes and amendment mode remain. Run `/results amend review` again.",
     with no buttons left (#750), and one lapse line names who ran it — neither approved nor
-    rejected, the amendment left as it was."""
+    rejected, the amendment left as it was. The panel noted itself open on the queue as it was
+    posted, naming Admin and the review as its lapse line does, so that a stop while it stood
+    would have the next start record the same lapse, "It lapsed when the bot stopped." beneath
+    (#750)."""
     from leaguebot.results.cogs.points_amend_commands import _AMEND_REVIEW_LAPSED
 
     cog = _make_cog()
     interaction = _interaction()
 
     stubs = await _review(cog, interaction, press=None)
+    await settle_background()
 
     panel_call = next(
         call for call in interaction.followup.send.await_args_list if "view" in call.kwargs
@@ -549,11 +553,15 @@ async def test_a_panel_nobody_answers_changes_nothing():
     assert panel_closings(message.edit) == [_AMEND_REVIEW_LAPSED]
     assert panel_closings(interaction.edit_original_response) == []
     lines = _logged_lines(cog)
-    assert [line for line in lines if line.startswith("⌛")] == [
+    (lapse,) = [line for line in lines if line.startswith("⌛")]
+    assert lapse == (
         f"⌛ `/results amend review` lapsed unconfirmed (started by Admin (<@77>))"
         f"\n  {_NOTHING_APPROVED}"
-    ]
+    )
     assert not any(line.startswith(("⛔", "↩️")) for line in lines)
+    assert lapses_at_next_start(cog.bot.change_queue.ask) == [
+        f"{lapse}\n  It lapsed when the bot stopped."
+    ]
 
 
 async def test_posting_the_panel_writes_one_line_naming_who_ran_it():

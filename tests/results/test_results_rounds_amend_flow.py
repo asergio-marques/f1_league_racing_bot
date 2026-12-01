@@ -71,6 +71,7 @@ from tests.support.change_queue import (
     acknowledgement,
     change_rows,
     http_error,
+    lapses_at_next_start,
     member,
     member_interaction,
     panel_closings,
@@ -904,7 +905,10 @@ async def test_a_session_picker_left_to_lapse_is_recorded_and_answered_as_a_laps
     the session picker five minutes: the picker itself reads "⌛ The choice of sessions lapsed, so
     nothing was amended. Run `/results rounds amend` again to amend a round.", its buttons gone and
     no separate message sent (#750), and one lapse line names them as its starter, with what became
-    of it and the next step beneath; no cancel line; nothing is asked of the queue or recorded."""
+    of it and the next step beneath; no cancel line; nothing is asked of the queue or recorded
+    but the picker's note of itself open, naming Manager and the picker as its lapse line does, so
+    that a stop while it stood would have the next start record the same lapse, "It lapsed when
+    the bot stopped." beneath (#750)."""
     db_path, cog, interaction = await _left_at_the_picker(tmp_path, lapse=True)
 
     head, below = _one_line(cog.bot, "⌛ ")
@@ -917,6 +921,13 @@ async def test_a_session_picker_left_to_lapse_is_recorded_and_answered_as_a_laps
     assert interaction.followup.send.await_count == 1, "a separate message was sent"
     assert not any(text.startswith("↩️ ") for text in _log_lines(cog.bot))
     assert await _nothing_opened(db_path)
+    # The line as the router writes it, its mention wrapped in backticks and a rule beneath.
+    lapse = "\n".join(
+        part for part in f"{head}\n{below}".splitlines() if part.strip("―")
+    ).replace("`<@77>`", "<@77>")
+    assert lapses_at_next_start(await change_rows(db_path)) == [
+        f"{lapse}\n  It lapsed when the bot stopped."
+    ]
 
 
 async def _continue_with_nothing_ticked(tmp_path: Any) -> tuple[Any, Any]:

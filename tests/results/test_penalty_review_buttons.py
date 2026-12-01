@@ -63,6 +63,7 @@ from tests.support.change_queue import (
     panel_closings,
     run_queue,
     in_a_job,
+    lapses_at_next_start,
     seed_server,
     settle_background,
     updated_reply,
@@ -350,7 +351,9 @@ async def test_a_session_picker_left_to_lapse_is_recorded():
     reads "⏱️ No session was chosen, so nothing was added. Press “➕ Add Penalty” again to add
     one.", its buttons gone, rather than being deleted, and exactly one lapse line records it,
     naming the session choice of the review and Alex as the one who started it, with what became
-    of it beneath (#750)."""
+    of it beneath (#750). The picker noted itself open on the queue as it was posted, naming Alex
+    and the session choice as its lapse line does, so that a stop while it stood would have the
+    next start record the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
     state = _state()
     interaction = _interaction()
     state.bot.output_router = state.router = interaction.client.output_router
@@ -369,6 +372,7 @@ async def test_a_session_picker_left_to_lapse_is_recorded():
         "(started by Alex (<@77>))"
     ), line
     assert "nothing was added" in "\n".join(detail).lower(), line
+    assert lapses_at_next_start(state.queue.ask) == [f"{line}\n  It lapsed when the bot stopped."]
 
 
 # ---------------------------------------------------------------------------
@@ -1140,7 +1144,9 @@ async def test_a_clear_confirmation_left_to_lapse_is_recorded():
     confirmation lapsed. Nothing was cleared; the staged list stands. Press “No Penalties /
     Confirm” again to clear it.", its buttons gone (#750), and exactly one lapse line records it,
     naming the review and Alex as the one who started it, with what became of the list and what
-    to do next beneath it."""
+    to do next beneath it. The confirmation noted itself open on the queue as it was posted,
+    naming Alex and the confirmation as its lapse line does, so that a stop while it stood would
+    have the next start record the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
     state = _state(staged=[_penalty(), _penalty(10)])
     interaction = _interaction()
     state.bot.output_router = state.router = interaction.client.output_router
@@ -1156,3 +1162,4 @@ async def test_a_clear_confirmation_left_to_lapse_is_recorded():
     (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
     assert line.startswith("⌛ "), line
     _assert_clear_abandoned(line, "lapsed unconfirmed (started by Alex (<@77>))")
+    assert lapses_at_next_start(state.queue.ask) == [f"{line}\n  It lapsed when the bot stopped."]
