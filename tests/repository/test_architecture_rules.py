@@ -1721,6 +1721,7 @@ TABLE_OWNER: dict[str, str] = {
     "driver_season_assignments": "core", "driver_division_memberships": "core",
     "audit_entries": "framework", "pending_messages": "framework", "season_review_prompts": "core",
     "queued_changes": "framework", "queued_change_steps": "framework",
+    "open_confirmations": "framework",
     # results
     "session_results": "results", "qualifying_session_results": "results",
     "race_session_results": "results", "driver_standings_snapshots": "results",
@@ -2061,7 +2062,8 @@ SAVES_ALLOWED = {
     ("framework/db/database.py", "_enable_wal"): "the journal mode, set on the database file itself",
     ("framework/services/queue/change_queue.py", "*"): "the queue's own records of the changes it carries out",
     ("framework/services/queue/queue_records.py", "empty_queue_in"):
-        "the queue's own records, emptied in a restored database before it is put in place",
+        "the queue's own records and the confirmations left open, emptied in a restored database "
+        "before it is put in place",
     ("framework/services/queue/queue_records.py", "carry_job_numbering"):
         "the queue's own records, numbering a database put in place after the jobs already named",
     ("framework/services/posting/retry_service.py", "enqueue"): "the retry queue for log lines",
