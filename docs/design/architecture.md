@@ -652,6 +652,15 @@ would make the file's write wait on a record of it.
   keeps the ids already sent the same way. Scanning the channel to spot such a copy is not done: `steward_module.md` §7
   rejects scanning a channel as guesswork, and that reasoning carries over.
 
+  **One exception: the buttons a driver's signup channel carries are found by reading the channel
+  back.** The channel is short-lived and holds one driver's dialogue, so a read finds every message
+  the bot posted in it without a guess about which are its own; the read edits only the bot's own
+  messages that carry a signup button, and nothing else. Which jobs read it, and which take a button
+  down by the id its own press carries and read nothing, is `signup_module.md`'s. The review panel's
+  id is kept, but to tell a press on a replaced panel apart, not to find its buttons. *Rejected:*
+  keeping each message's id to find its buttons by, which would add a stored id for every question
+  and set of choices.
+
   A deletion that fails stops its lane like any other job (below). A deletion that follows a post
   which was discarded deletes nothing, since the post left no new message for the old one to give
   way to. A deletion that is discarded leaves both messages standing.
@@ -734,9 +743,18 @@ stop nobody yet holds the role to clear.
   later on the lane waits on, but its step carries no `Step.on_fault`: it catches Discord's refusal
   of the permissions itself and ends with the problem in its result, so the queue goes on, and any
   other fault in it stops the lane as any job's does; what the member and the log channel are told
-  is the core specification's ("A driver's accounts"). Every other job, and a bot's own change
-  whose check raises, keeps the rule. *Rejected:* stopping the lane on a refused role, as other jobs do,
-  which would hold every change behind one lost permission until Retry or Discard was pressed.
+  is the core specification's ("A driver's accounts"). *Rejected:* stopping the lane on a refused
+  role, as other jobs do, which would hold every change behind one lost permission until Retry or
+  Discard was pressed.
+
+  Taking a driver's signup buttons down is the same kind of work: the signup is saved before it, and
+  nothing later on the lane waits on it. Its step catches `discord.HTTPException` by name, as the
+  permissions' move does, and carries no `Step.on_fault`; it returns the refusal as a line naming
+  the channel, and a message found gone as a line of its own, so the lane goes on and nothing behind
+  it is held for a button. Which jobs do this is `signup_module.md`'s. Any other fault in it stops
+  the lane as any job's does.
+
+  Every other job, and a bot's own change whose check raises, keeps the rule.
 
   **A fourth exception: the settings a league repairs itself with overtake a stopped head on the
   league lane.** They are of two kinds. The first is the four that let a league back into the bot:
@@ -1334,7 +1352,7 @@ kind has its own rules for failures and for later changes:
 | **Log line** | configuration changes, outcomes, failures | sent to the log channel and retried by its own handler, not by the change queue; what a log line may hold is the core specification's "The record of what changed". The queue's stop notice is a log line with buttons, which the router posts without putting it on that retry |
 | **Standing post** | calendar, lineup, standings, results table, attendance sheet, forecast | each new one replaces the last, and the old message is deleted after the new one is up |
 | **Notice** | a cancellation notice, a verdict, a round's check-in call (edited in place as drivers answer) | its id is kept wherever it might later be edited or deleted |
-| **Bot-owned channel** | a results submission channel, a driver's own signup channel | deleted whole with its channel; only a post the bot must find again, such as a prompt it replaces, has its id kept |
+| **Bot-owned channel** | a results submission channel, a driver's own signup channel | deleted whole with its channel; only a post the bot must find again, such as a prompt it replaces, has its id kept; some of a driver's signup channel's buttons are found by reading it back, the exception stated under "How a change is carried out" |
 
 The code that makes a post still builds its own text, pictures and buttons, and saves the message id
 it is handed back. The notice, standing-post and bot-owned channel handlers do the sending and
@@ -1447,13 +1465,15 @@ The exceptions, each with its reason:
   (`OutputRouter.post_notice`), the one mention the log channel notifies. Who it mentions is the
   core specification's rule, and when the queue asks it is said under "How a change is carried
   out".
-- **What happens if it fails:** a post made in a job stops its lane, is tried again on the
-  queue's schedule, and is named in the log channel; a post off the queue fails as its exception
-  above says (a log line that keeps failing, in the host's log). A log line the log channel cannot take is also
-  told to the member it records (the core specification's "The record of what changed" holds who
-  is told and when): the router finds the interaction through `framework/utils/answering.py`, which
-  records the one a task is answering, or takes the one the change queue holds, and the host's log
-  alone records the failure where none can still be answered.
+- **What happens if it fails:** a post made in a job stops its lane, is tried again on the queue's
+  schedule, and is named in the log channel; a post off the queue fails as its exception above says
+  (a log line that keeps failing, in the host's log). The edits that take a signup's buttons down
+  are not posts, and a refused one does not stop the lane (the exception under "How a change is
+  carried out"). A log line the log channel cannot take is also told to the member it records (the
+  core specification's "The record of what changed" holds who is told and when): the router finds
+  the interaction through `framework/utils/answering.py`, which records the one a task is answering,
+  or takes the one the change queue holds, and the host's log alone records the failure where none
+  can still be answered.
 
   The factory reset's closing line is not queued (the core specification's "Factory reset" section
   holds the rule for what it says and when). It is posted after the reset has wiped the database, so

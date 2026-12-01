@@ -13,6 +13,9 @@ change where it stood for `restart_queue` to carry on.
 log channel records what it is sent, and a member's interaction recording its reply and the updates
 to it.
 
+`posted_earlier` stands a message the bot posted earlier in a channel, with the buttons it carries,
+and `read_back` gives the channel a history to read it back by.
+
 A job that fails stops the queue until it is cleared (owner, 2026-10-02): `stopped_job` reads the
 job the queue is stopped at, and `retry_job` and `discard_job` press Retry and Discard on its stop
 notice, as a member holding the tier `tier_member` gives them.
@@ -405,6 +408,66 @@ def history_channel(channel_id: int) -> Any:
     channel.get_partial_message = MagicMock(side_effect=_find)
     channel.fetch_message = AsyncMock(side_effect=_fetch)
     return channel
+
+
+class Account:
+    """An account, equal to any other of the same id, as discord.py's users and members are."""
+
+    def __init__(self, account_id: int) -> None:
+        self.id = account_id
+
+    def __eq__(self, other: object) -> bool:
+        return getattr(other, "id", None) == self.id
+
+    def __hash__(self) -> int:
+        return hash(self.id)
+
+
+def button_rows(view: discord.ui.View | None) -> list[discord.ActionRow]:
+    """*view*'s buttons as Discord gives a message's back, row by row."""
+    return [] if view is None else [discord.ActionRow(row) for row in view.to_components()]
+
+
+def read_back(chan: Any, *, fails: BaseException | None = None) -> None:
+    """Give *chan* a history: what stands in it as it is read, newest first, or *fails* raised
+    as the read begins."""
+
+    async def _history(*, limit: int | None = 100, **_kwargs: Any) -> Any:
+        if fails is not None:
+            raise fails
+        standing = sorted(chan.messages.values(), key=lambda message: message.id, reverse=True)
+        for message in standing if limit is None else standing[:limit]:
+            yield message
+
+    chan.history = _history
+
+
+def posted_earlier(
+    chan: Any, message_id: int, *, author: int, content: str = "",
+    view: discord.ui.View | None = None, edit_fails: BaseException | None = None,
+) -> Any:
+    """A message *author* posted in *chan* earlier, standing there with *view*'s buttons. An edit
+    gives it the buttons of the view it is handed (none for ``view=None``), raising *edit_fails*
+    where given."""
+    message = MagicMock(spec=discord.Message)
+    message.id = message_id
+    message.author = Account(author)
+    message.content = content
+    message.channel = chan
+    message.components = button_rows(view)
+
+    async def _edit(**changes: Any) -> Any:
+        if edit_fails is not None:
+            raise edit_fails
+        if "view" in changes:
+            message.components = button_rows(changes["view"])
+        if "content" in changes:
+            message.content = changes["content"]
+        return message
+
+    message.edit = AsyncMock(side_effect=_edit)
+    chan.messages[message_id] = message
+    return message
 
 
 #: The ids `post_in` gives the messages it posts.

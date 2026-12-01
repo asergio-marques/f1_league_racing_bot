@@ -387,10 +387,11 @@ async def _kimi_at(tmp_path: Any, state: str, **kwargs: Any) -> SeasonLeague:
 
 
 async def _press_on(league: SeasonLeague, view_name: str, button: str, *,
-                    registered: bool = False) -> Any:
+                    registered: bool = False, message: Any = None) -> Any:
     """Kimi presses *button* on *view_name*, built for him and handed the change queue (A23),
     or re-registered at start with the queue and the signup service it finds his wizard
-    through (#286); gives his press."""
+    through (#286), on *message* where given, as the question the buttons sit on; gives his
+    press. A *button* ``pteam_<n>`` is the team step's *n*-th team."""
     from leaguebot.signup.services import signup_views
     from tests.signup.test_preferred_teams_view import KIMI_CHANNEL, TEAMS
 
@@ -399,12 +400,22 @@ async def _press_on(league: SeasonLeague, view_name: str, button: str, *,
     press.guild = league.guild
     press.channel_id = KIMI_CHANNEL
     press.channel = league.channel(KIMI_CHANNEL)
+    if message is not None:
+        press.message = message
     account = None if registered else str(SIGNING_UP)
     handed = {"signup": league.bot.signup_module_service} if registered else {}
     if view_name == "PreferredTeamsButtonView":
+        team = button.startswith("pteam_") and button[len("pteam_"):].isdigit()
+        if team:
+            # A team button finds the wizard's teams through the signup service it is handed.
+            handed = {"signup": league.bot.signup_module_service}
         view = signup_views.PreferredTeamsButtonView(
             account, league.bot.change_queue, list(TEAMS), **handed
         )
+        if team:
+            press.data = {"custom_id": button, "component_type": 2}
+            await view._make_team_callback(int(button[len("pteam_"):]))(press)
+            return press
         await getattr(view, button)(press)
         return press
     view = getattr(signup_views, view_name)(account, league.bot.change_queue, **handed)
@@ -492,6 +503,69 @@ async def test_no_preference_answers_the_teammate_question(tmp_path):
     await run_queue(league.bot)
     assert await _state(league) != "COLLECTING_PREFERRED_TEAMMATE"
     assert (await _draft(league)).get("preferred_teammate") is None
+
+
+#: The question Kimi answers by a button, posted earlier in his signup channel.
+ANSWERED_QUESTION = 7101
+
+
+def _question_posted(league: SeasonLeague, view_name: str) -> Any:
+    """The question *view_name*'s buttons sit on, standing in Kimi's signup channel as the bot
+    posted it, built for him as `build_step_view` builds it."""
+    from leaguebot.signup.services import signup_views
+    from tests.support.change_queue import posted_earlier
+    from tests.signup.test_preferred_teams_view import KIMI_CHANNEL, TEAMS
+    from tests.support.season_league import BOT_USER_ID
+
+    queue = league.bot.change_queue
+    view = (signup_views.PreferredTeamsButtonView(str(SIGNING_UP), queue, list(TEAMS))
+            if view_name == "PreferredTeamsButtonView"
+            else getattr(signup_views, view_name)(str(SIGNING_UP), queue))
+    return posted_earlier(league.channel(KIMI_CHANNEL), ANSWERED_QUESTION, author=BOT_USER_ID,
+                           content="the question", view=view)
+
+
+def _button_ids(message: Any) -> list[str]:
+    """The `custom_id` of each button *message* carries, row by row."""
+    return [child.custom_id for row in message.components for child in row.children]
+
+
+@pytest.mark.parametrize("state, view_name, button, saved", [
+    pytest.param("COLLECTING_PLATFORM", "PlatformButtonView", "steam",
+                 lambda draft, state: draft.get("platform") == "Steam", id="Steam"),
+    pytest.param("COLLECTING_DRIVER_TYPE", "DriverTypeButtonView", "full_time",
+                 lambda draft, state: draft.get("driver_type") == "Full-Time Driver",
+                 id="Full-Time"),
+    pytest.param("COLLECTING_PREFERRED_TEAMS", "PreferredTeamsButtonView", "pteam_0",
+                 lambda draft, state: draft.get("preferred_teams") == ["Ferrari"],
+                 id="a team pick"),
+    pytest.param("COLLECTING_PREFERRED_TEAMS", "PreferredTeamsButtonView",
+                 "_no_preference_callback",
+                 lambda draft, state: state != "COLLECTING_PREFERRED_TEAMS",
+                 id="team No Preference"),
+    pytest.param("COLLECTING_PREFERRED_TEAMMATE", "NoPreferenceTeammateView", "no_preference",
+                 lambda draft, state: state != "COLLECTING_PREFERRED_TEAMMATE",
+                 id="teammate No Preference"),
+    pytest.param("COLLECTING_NOTES", "NoNotesButtonView", "no_notes_button",
+                 lambda draft, state: state != "COLLECTING_NOTES", id="No Notes"),
+])
+async def test_an_accepted_button_answer_leaves_its_question_only_cancel_signup(
+    tmp_path, state, view_name, button, saved,
+):
+    """Kimi's wizard asks a question answered by a button, posted in his signup channel with
+    its buttons: his platform (Steam), his driver type (Full-Time Driver), his teams (Ferrari,
+    or No Preference), his teammate (No Preference) or his notes (No Notes). He presses the
+    answer on that question (one league each) and the queue runs. His answer is saved, and the
+    question he answered is left carrying one button, Cancel Signup (`withdraw_button`), its
+    answer buttons gone."""
+    league = await _kimi_at(tmp_path, state)
+    question = _question_posted(league, view_name)
+
+    await _press_on(league, view_name, button, message=question)
+    await run_queue(league.bot)
+
+    assert saved(await _draft(league), await _state(league))
+    assert _button_ids(question) == ["withdraw_button"]
 
 
 @pytest.mark.parametrize("view_name, button", CANCELS)

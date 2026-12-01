@@ -43,6 +43,13 @@ from tests.support.change_queue import (
     typed_message,
     updated_reply,
 )
+from tests.signup.test_review_changes import (
+    EARLIER_PANEL,
+    FRESH_PANEL,
+    SUPERSEDED,
+    _on_panel,
+    _panel_recorded,
+)
 from tests.support.review_league import channel
 from tests.support.season_league import (
     DRIVER_ROLE,
@@ -108,12 +115,16 @@ def _press(league: SeasonLeague) -> Any:
     return press
 
 
-async def _approve(league: SeasonLeague, *, run: bool = True) -> Any:
+async def _approve(league: SeasonLeague, *, run: bool = True, on_latest: bool = False) -> Any:
     """Manager 77 presses Approve on Kimi's review panel, handed the change queue (A23) and the
-    services it reads (#286) when built, and the queue runs unless *run* is false."""
+    services it reads (#286) when built, and the queue runs unless *run* is false. Where
+    *on_latest* holds, Kimi's row records the fresh panel and 77 presses on that one."""
     from leaguebot.signup.services.signup_views import AdminReviewView
 
     press = _press(league)
+    if on_latest:
+        await _panel_recorded(league, FRESH_PANEL)
+        _on_panel(press, FRESH_PANEL)
     view = AdminReviewView(str(SIGNING_UP), change_queue=league.bot.change_queue,
                            **review_services(league.bot))
     await view.approve_button.callback(press)
@@ -124,17 +135,27 @@ async def _approve(league: SeasonLeague, *, run: bool = True) -> Any:
 
 async def _type_reason(league: SeasonLeague, action: str, reason: str,
                        *, moved_to: str | None = None,
-                       moved_after_ask: str | None = None) -> Any:
+                       moved_after_ask: str | None = None,
+                       replaced: bool = False,
+                       on_latest: bool = False) -> Any:
     """Manager 77 has pressed *action* ("reject" or "request_changes") on Kimi's review panel,
     the press deferred and parked as the button parks it; where *moved_to* is given Kimi's
     signup moves on to that state meanwhile, and where *moved_after_ask* is given it moves on to
-    that state only once the queue has accepted the press, before the queue runs. 77 types *reason* in Kimi's channel, the review cog
-    hears it, and the queue runs. Gives the stored press."""
+    that state only once the queue has accepted the press, before the queue runs. Where
+    *replaced* holds, 77 pressed the earlier panel and a fresh one is recorded on Kimi's row
+    meanwhile; where *on_latest* holds, Kimi's row records the fresh panel and 77 pressed that
+    one. 77 types *reason* in Kimi's channel, the review cog hears it, and the queue runs.
+    Gives the stored press."""
     from leaguebot.signup.cogs.admin_review_cog import AdminReviewCog
     from leaguebot.signup.services.signup_views import _PENDING_REASONS
 
     manager = _manager(league)
     press = _press(league)
+    if replaced:
+        _on_panel(press, EARLIER_PANEL)
+    if on_latest:
+        await _panel_recorded(league, FRESH_PANEL)
+        _on_panel(press, FRESH_PANEL)
     await press.response.defer(ephemeral=True)
     _PENDING_REASONS[(KIMI_CHANNEL, REVIEWER)] = {
         "action": action,
@@ -149,6 +170,8 @@ async def _type_reason(league: SeasonLeague, action: str, reason: str,
             "UPDATE driver_profiles SET current_state = ? WHERE discord_user_id = ?",
             moved_to, str(SIGNING_UP),
         )
+    if replaced:
+        await _panel_recorded(league, FRESH_PANEL)
     message = typed_message(league.channel(KIMI_CHANNEL), manager, reason,
                             created_at=league.clock.now)
     message.guild = league.guild
@@ -490,20 +513,41 @@ async def test_a_rejection_reason_is_logged(tmp_path):
     assert "Duplicate entry" in league.log()
 
 
-@pytest.mark.parametrize("outcome", ["reject", "request_changes"])
+@pytest.mark.parametrize(
+    "outcome, on_latest",
+    [
+        ("reject", False),
+        ("request_changes", False),
+        ("reject", True),
+        ("request_changes", True),
+        ("approve", True),
+    ],
+    ids=["reject", "request-changes", "reject-on-latest-panel",
+         "request-changes-on-latest-panel", "approve-on-latest-panel"],
+)
 async def test_a_signup_still_awaiting_review_is_acted_on_and_nothing_is_refused(
-    tmp_path, outcome
+    tmp_path, outcome, on_latest
 ):
-    """Kimi's signup still awaits review when manager 77's reason arrives: the queue acts on it
-    (Kimi Not Signed Up after Reject, awaiting a correction parameter after Request Changes),
-    and the manager is told of no refusal."""
+    """Kimi's signup still awaits review when manager 77's Approve, or the reason 77 types after
+    Reject or Request Changes, reaches the queue: the queue acts on it (Kimi Unassigned after
+    Approve, Not Signed Up after Reject, awaiting a correction parameter after Request Changes),
+    and the manager is told of no refusal. *on-latest-panel*: Kimi's row records the fresh panel
+    a correction posted, and 77 pressed on that panel, the latest: it acts all the same, and 77
+    is told ✅."""
     league = await _league(tmp_path)
 
-    press = await _type_reason(league, outcome, "Lap times look mistyped")
+    if outcome == "approve":
+        press = await _approve(league, on_latest=on_latest)
+    else:
+        press = await _type_reason(league, outcome, "Lap times look mistyped",
+                                   on_latest=on_latest)
 
-    wanted = "NOT_SIGNED_UP" if outcome == "reject" else "AWAITING_CORRECTION_PARAMETER"
+    wanted = {"approve": "UNASSIGNED", "reject": "NOT_SIGNED_UP",
+              "request_changes": "AWAITING_CORRECTION_PARAMETER"}[outcome]
     assert await _state(league) == wanted
     assert "⛔" not in _answered(press)
+    if on_latest:
+        assert "✅" in _answered(press)
 
 
 # ---------------------------------------------------------------------------
@@ -578,8 +622,14 @@ async def test_a_driver_with_no_wizard_is_left_alone(tmp_path):
     ids=["reject", "request-changes"],
 )
 @pytest.mark.parametrize(
-    "state", ["UNASSIGNED", "NOT_SIGNED_UP", "AWAITING_CORRECTION_PARAMETER"],
-    ids=["after-approve", "after-withdrawal", "changes-already-requested"],
+    "state",
+    [
+        "UNASSIGNED",
+        "NOT_SIGNED_UP",
+        "AWAITING_CORRECTION_PARAMETER",
+        None,
+    ],
+    ids=["after-approve", "after-withdrawal", "changes-already-requested", "panel-replaced"],
 )
 async def test_a_reason_typed_after_the_signup_moved_on_is_refused_and_recorded(
     tmp_path, action, state
@@ -588,24 +638,29 @@ async def test_a_reason_typed_after_the_signup_moved_on_is_refused_and_recorded(
     another manager approves Kimi, Kimi withdraws, or a correction was already asked for. 77
     types the reason and the queue runs. 77 is told the signup has moved on since they pressed
     the button, one refusal line names the button and 77, and Kimi is left as he is: his state
-    unchanged, nothing posted in his channel, no closing notice asked."""
+    unchanged, nothing posted in his channel, no closing notice asked. *panel-replaced*: Kimi
+    still awaits approval, but a fresh panel has replaced the one 77 pressed; 77 is told the
+    panel has been replaced by a newer one below and nothing was changed, and the line says so."""
     label = LABELS[action]
     league = await _league(tmp_path)
 
     press = await _type_reason(league, action, "Lap time could not be verified.",
-                               moved_to=state)
+                               moved_to=state, replaced=state is None)
 
     told = _answered(press)
-    assert f"⛔ This signup has moved on since you pressed {label}." in told, told
+    if state is None:
+        assert f"⛔ {SUPERSEDED}" in told, told
+    else:
+        assert f"⛔ This signup has moved on since you pressed {label}." in told, told
     assert "✅" not in told
-    assert await _state(league) == state
+    assert await _state(league) == (state or "PENDING_ADMIN_APPROVAL")
     assert _texts(league) == []
     assert await _closings(league) == []
     refusals = [line for line in _lines(league) if line.startswith("⛔")]
     assert len(refusals) == 1, league.log()
     assert refusals[0].startswith(f"⛔ the “{label}” button of"), refusals[0]
     assert f"refused for {_manager(league).display_name} (<@{REVIEWER}>)" in refusals[0]
-    assert "has moved on" in refusals[0]
+    assert (SUPERSEDED if state is None else "has moved on") in refusals[0]
 
 
 @pytest.mark.parametrize(

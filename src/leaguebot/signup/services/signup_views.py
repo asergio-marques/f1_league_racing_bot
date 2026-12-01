@@ -43,9 +43,94 @@ if TYPE_CHECKING:
     from leaguebot.core.services.drivers.driver_service import DriverService
     from leaguebot.framework.services.posting.output_router import OutputRouter
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
+    from leaguebot.signup.models.signup_module import ReviewPanelRecord
     from leaguebot.signup.services.signup_module_service import SignupModuleService
 
 log = logging.getLogger(__name__)
+
+#: The `custom_id` of the Cancel Signup button the first question carries.
+WITHDRAW_ID = "withdraw_button"
+#: What the `custom_id` of every other button of a question begins with, one prefix a question:
+#: the platform's, the driver type's, the teams', the teammate's and the notes'. Each question's
+#: buttons, its Cancel Signup among them, build their ids from its prefix, so a button cannot
+#: leave the set a closing takes down. The ids are what a restart re-registers the views by and
+#: are never changed.
+PLATFORM_PREFIX, DRIVER_TYPE_PREFIX, TEAMS_PREFIX = "plat_", "dtype_", "pteam_"
+TEAMMATE_PREFIX, NOTES_PREFIX = "tmmate_", "no_notes_"
+QUESTION_PREFIXES = (
+    PLATFORM_PREFIX, DRIVER_TYPE_PREFIX, TEAMS_PREFIX, TEAMMATE_PREFIX, NOTES_PREFIX,
+)
+#: The `custom_id` of the one answer button each question answered by typing carries, the
+#: teammate's No Preference and the notes' No Notes.
+TEAMMATE_NO_PREFERENCE_ID = f"{TEAMMATE_PREFIX}nopref"
+NO_NOTES_ID = f"{NOTES_PREFIX}button"
+#: The `custom_id` of the review panel's three buttons.
+APPROVE_ID, REQUEST_CHANGES_ID, REJECT_ID = "admin_approve", "admin_request_changes", "admin_reject"
+REVIEW_IDS = frozenset({APPROVE_ID, REQUEST_CHANGES_ID, REJECT_ID})
+#: What the `custom_id` of each field a correction offers begins with, the field's key following.
+CORRECTION_PREFIX = "correct_"
+
+
+def is_review_button(custom_id: str | None) -> bool:
+    """Whether *custom_id* is that of a button of a review: the review panel's, or one of a
+    correction's field choices. Both are replaced when a fresh panel is posted, and the one
+    place they are told apart from a question's buttons."""
+    return custom_id is not None and (
+        custom_id in REVIEW_IDS or custom_id.startswith(CORRECTION_PREFIX)
+    )
+
+
+def is_signup_channel_button(custom_id: str | None) -> bool:
+    """Whether *custom_id* is that of a button the bot posts in a driver's signup channel to
+    collect, review or correct a signup: any button of a question, the review panel's, or one of
+    a correction's field choices. The Sign Up button, which stands in the signup channel proper,
+    is not one. This is the one place those ids are told apart from the rest: a signup's closing
+    takes down every button it names."""
+    return custom_id is not None and (
+        custom_id == WITHDRAW_ID or custom_id.startswith(QUESTION_PREFIXES)
+        or is_review_button(custom_id)
+    )
+
+
+#: What a press on a review panel that a fresh one has replaced is told, and the log channel's
+#: line gives as its reason. A replaced panel normally has no buttons left; this is for the one
+#: whose buttons Discord would not take off.
+SUPERSEDED = "This review panel has been replaced by a newer one below. Nothing was changed."
+
+
+def panel_superseded(
+    pressed_message_id: object, pressed_channel_id: object, panel: ReviewPanelRecord
+) -> bool:
+    """Whether a press on the message *pressed_message_id*, in the channel *pressed_channel_id*,
+    is a press on a review panel that the driver's wizard row, as *panel*, has replaced: the
+    message is not the one the row records as the latest panel's, or the channel is not the one
+    it records as the signup's (a new signup has taken the row over, and the panel left in the
+    old channel is of a signup that has ended). Each is judged only where both sides are known:
+    a press whose message or channel carries no id, or a row that records none, is not refused
+    on that ground."""
+    if (
+        isinstance(pressed_channel_id, int) and panel.signup_channel_id is not None
+        and pressed_channel_id != panel.signup_channel_id
+    ):
+        return True
+    return (
+        isinstance(pressed_message_id, int) and panel.review_panel_message_id is not None
+        and pressed_message_id != panel.review_panel_message_id
+    )
+
+
+def pressed_panel_id(interaction: discord.Interaction) -> int | None:
+    """The id of the message whose button *interaction* pressed, or None where it carries none:
+    what an asked change keeps, so that its check can judge the panel as it comes up to run."""
+    pressed = getattr(interaction.message, "id", None)
+    return pressed if isinstance(pressed, int) else None
+
+
+def pressed_panel_channel(interaction: discord.Interaction) -> int | None:
+    """The id of the channel whose message *interaction* pressed a button on, or None where it
+    carries none: kept beside `pressed_panel_id` for the same reason."""
+    channel_id = getattr(interaction, "channel_id", None)
+    return channel_id if isinstance(channel_id, int) else None
 
 # Maps (channel_id, admin_user_id) → pending action context.
 # Used to capture the admin's reason message before executing the action.
@@ -211,6 +296,8 @@ async def take_reason(
             "actor_id": actor.id, "actor_name": actor.display_name,
             "text": reason, "reason_message_id": message.id,
             "reason_channel_id": message.channel.id,
+            "panel_message_id": pressed_panel_id(interaction),
+            "panel_channel_id": pressed_panel_channel(interaction),
         }
     elif action == "request_changes":
         kind = REQUEST
@@ -219,6 +306,8 @@ async def take_reason(
             "actor_id": actor.id, "actor_name": actor.display_name,
             "text": reason, "reason_message_id": message.id,
             "reason_channel_id": message.channel.id,
+            "panel_message_id": pressed_panel_id(interaction),
+            "panel_channel_id": pressed_panel_channel(interaction),
         }
     else:
         return
@@ -318,8 +407,10 @@ class AdminReviewView(LeagueView):
     async def _guard(self, interaction: discord.Interaction, label: str):
         """Check permissions and race-condition guard.  Returns (True, user_id) to proceed.
 
-        Each refusal is answered to the presser and recorded in the log channel (`refuse`), as
-        the button *label* of the signup review it sits on.
+        A press on a panel the driver's wizard row does not record as the latest, or in a
+        channel it does not record as the signup's, is refused as replaced, where both are known
+        (`panel_superseded`). Each refusal is answered to the presser and recorded in the log
+        channel (`refuse`), as the button *label* of the signup review it sits on.
         """
         if not await _may_review_signup(interaction, self._config):
             await _refuse_review_button(
@@ -339,9 +430,16 @@ class AdminReviewView(LeagueView):
                 interaction, _user_id, label, "⛔ This signup has already been actioned."
             )
             return False, None
+        # A fresh panel replaced the one pressed, whose buttons Discord would not take off.
+        if panel_superseded(
+            pressed_panel_id(interaction), pressed_panel_channel(interaction),
+            await self._signup.get_review_panel(_user_id),
+        ):
+            await _refuse_review_button(interaction, _user_id, label, f"⛔ {SUPERSEDED}")
+            return False, None
         return True, _user_id
 
-    @discord.ui.button(label="Approve", style=discord.ButtonStyle.success, custom_id="admin_approve")
+    @discord.ui.button(label="Approve", style=discord.ButtonStyle.success, custom_id=APPROVE_ID)
     async def approve_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
@@ -354,7 +452,11 @@ class AdminReviewView(LeagueView):
         # is judged again, by the change's check, when the queue reaches it.
         await self._queue.ask(
             "signup.approve",
-            {"user_id": _user_id, "actor_name": interaction.user.display_name},
+            {
+                "user_id": _user_id, "actor_name": interaction.user.display_name,
+                "panel_message_id": pressed_panel_id(interaction),
+                "panel_channel_id": pressed_panel_channel(interaction),
+            },
             interaction=interaction,
             what=await _review_button(interaction, _user_id, "Approve"),
         )
@@ -399,7 +501,9 @@ class AdminReviewView(LeagueView):
                 report=self._router.post_log,
             )
 
-    @discord.ui.button(label="Request Changes", style=discord.ButtonStyle.secondary, custom_id="admin_request_changes")
+    @discord.ui.button(
+        label="Request Changes", style=discord.ButtonStyle.secondary, custom_id=REQUEST_CHANGES_ID,
+    )
     async def request_changes_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
@@ -412,7 +516,7 @@ class AdminReviewView(LeagueView):
             "Your message will be automatically deleted.",
         )
 
-    @discord.ui.button(label="Reject", style=discord.ButtonStyle.danger, custom_id="admin_reject")
+    @discord.ui.button(label="Reject", style=discord.ButtonStyle.danger, custom_id=REJECT_ID)
     async def reject_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
@@ -488,11 +592,15 @@ class CorrectionParameterView(LeagueView):
                         )
                     # The request's being open, and the five minutes, are judged by the change's
                     # check at the time of the press and again as the queue reaches it.
+                    # The choices' own message, which comes down once a choice is taken.
+                    choices_id = getattr(inter.message, "id", None)
                     await self._queue.ask(
                         "signup.correction.choose",
                         {
                             "user_id": _user_id, "parameter": p, "label": label,
                             "pressed_at": inter.created_at.isoformat(),
+                            **({"choices_message_id": choices_id}
+                               if isinstance(choices_id, int) else {}),
                         },
                         interaction=inter,
                         what=await _review_button(inter, _user_id, label),
@@ -502,7 +610,7 @@ class CorrectionParameterView(LeagueView):
             btn = CallbackButton(
                 label=label,
                 style=discord.ButtonStyle.secondary,
-                custom_id=f"correct_{param_key}",
+                custom_id=f"{CORRECTION_PREFIX}{param_key}",
                 on_press=make_callback(param_key, label),
             )
             self.add_item(btn)
@@ -697,10 +805,13 @@ async def _answer(
     already picked, and a wizard gone are refused then, the line naming the button and the
     driver's signup wizard. *queue* is the change queue the view was handed when it was built;
     *button* is the kind `wizard_answers.judge_button` knows, *value* what the button names and
-    *drivers* names a fake driver whose wizard it is."""
+    *drivers* names a fake driver whose wizard it is. The payload carries the id of the question
+    the button sits on (``answered_message_id``), for the answer's job to take its answer buttons
+    off, leaving Cancel Signup."""
     if queue is None:
         raise RuntimeError("a signup view was built with no change queue to ask")
     named = f"the “{label}” button of {await _wizard_owner(interaction, owner_id, drivers)} signup wizard"
+    question = getattr(interaction.message, "id", None)
     await queue.ask(
         "signup.answer",
         {
@@ -708,6 +819,7 @@ async def _answer(
             "channel_id": channel_id_of(interaction),
             "button": button,
             "value": value,
+            "answered_message_id": question if isinstance(question, int) else None,
         },
         interaction=interaction,
         what=named,
@@ -786,7 +898,7 @@ class WithdrawButtonView(WizardStepView):
     @discord.ui.button(
         label="Cancel Signup",
         style=discord.ButtonStyle.danger,
-        custom_id="withdraw_button",
+        custom_id=WITHDRAW_ID,
     )
     async def withdraw_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
@@ -806,7 +918,7 @@ class NoNotesButtonView(WizardStepView):
     @discord.ui.button(
         label="No Notes",
         style=discord.ButtonStyle.secondary,
-        custom_id="no_notes_button",
+        custom_id=NO_NOTES_ID,
     )
     async def no_notes_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
@@ -820,7 +932,7 @@ class NoNotesButtonView(WizardStepView):
     @discord.ui.button(
         label="Cancel Signup",
         style=discord.ButtonStyle.danger,
-        custom_id="no_notes_cancel_button",
+        custom_id=f"{NOTES_PREFIX}cancel_button",
     )
     async def cancel_button(
         self, interaction: discord.Interaction, button: discord.ui.Button
@@ -842,23 +954,43 @@ class PlatformButtonView(WizardStepView):
             return
         await _answer(interaction, self._queue, _user_id, platform, "platform", platform, self._drivers)
 
-    @discord.ui.button(label="Steam", style=discord.ButtonStyle.secondary, custom_id="plat_steam")
+    @discord.ui.button(
+        label="Steam",
+        style=discord.ButtonStyle.secondary,
+        custom_id=f"{PLATFORM_PREFIX}steam",
+    )
     async def steam(self, i: discord.Interaction, b: discord.ui.Button) -> None:
         await self._pick(i, "Steam")
 
-    @discord.ui.button(label="EA", style=discord.ButtonStyle.secondary, custom_id="plat_ea")
+    @discord.ui.button(
+        label="EA",
+        style=discord.ButtonStyle.secondary,
+        custom_id=f"{PLATFORM_PREFIX}ea",
+    )
     async def ea(self, i: discord.Interaction, b: discord.ui.Button) -> None:
         await self._pick(i, "EA")
 
-    @discord.ui.button(label="Xbox", style=discord.ButtonStyle.secondary, custom_id="plat_xbox")
+    @discord.ui.button(
+        label="Xbox",
+        style=discord.ButtonStyle.secondary,
+        custom_id=f"{PLATFORM_PREFIX}xbox",
+    )
     async def xbox(self, i: discord.Interaction, b: discord.ui.Button) -> None:
         await self._pick(i, "Xbox")
 
-    @discord.ui.button(label="PlayStation", style=discord.ButtonStyle.secondary, custom_id="plat_ps")
+    @discord.ui.button(
+        label="PlayStation",
+        style=discord.ButtonStyle.secondary,
+        custom_id=f"{PLATFORM_PREFIX}ps",
+    )
     async def playstation(self, i: discord.Interaction, b: discord.ui.Button) -> None:
         await self._pick(i, "PlayStation")
 
-    @discord.ui.button(label="Cancel Signup", style=discord.ButtonStyle.danger, custom_id="plat_cancel")
+    @discord.ui.button(
+        label="Cancel Signup",
+        style=discord.ButtonStyle.danger,
+        custom_id=f"{PLATFORM_PREFIX}cancel",
+    )
     async def cancel(self, interaction: discord.Interaction, b: discord.ui.Button) -> None:
         _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
         if _user_id is None or not await self._may_answer(interaction, _user_id):
@@ -877,15 +1009,27 @@ class DriverTypeButtonView(WizardStepView):
             return
         await _answer(interaction, self._queue, _user_id, driver_type, "driver_type", driver_type, self._drivers)
 
-    @discord.ui.button(label="Full-Time Driver", style=discord.ButtonStyle.primary, custom_id="dtype_fulltime")
+    @discord.ui.button(
+        label="Full-Time Driver",
+        style=discord.ButtonStyle.primary,
+        custom_id=f"{DRIVER_TYPE_PREFIX}fulltime",
+    )
     async def full_time(self, i: discord.Interaction, b: discord.ui.Button) -> None:
         await self._pick(i, "Full-Time Driver")
 
-    @discord.ui.button(label="Reserve Driver", style=discord.ButtonStyle.secondary, custom_id="dtype_reserve")
+    @discord.ui.button(
+        label="Reserve Driver",
+        style=discord.ButtonStyle.secondary,
+        custom_id=f"{DRIVER_TYPE_PREFIX}reserve",
+    )
     async def reserve(self, i: discord.Interaction, b: discord.ui.Button) -> None:
         await self._pick(i, "Reserve Driver")
 
-    @discord.ui.button(label="Cancel Signup", style=discord.ButtonStyle.danger, custom_id="dtype_cancel")
+    @discord.ui.button(
+        label="Cancel Signup",
+        style=discord.ButtonStyle.danger,
+        custom_id=f"{DRIVER_TYPE_PREFIX}cancel",
+    )
     async def cancel(self, interaction: discord.Interaction, b: discord.ui.Button) -> None:
         _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
         if _user_id is None or not await self._may_answer(interaction, _user_id):
@@ -916,7 +1060,7 @@ class PreferredTeamsButtonView(WizardStepView):
                 btn = CallbackButton(
                     label=name,
                     style=discord.ButtonStyle.secondary,
-                    custom_id=f"pteam_{i}",
+                    custom_id=f"{TEAMS_PREFIX}{i}",
                     on_press=self._make_team_callback(i),
                 )
                 self.add_item(btn)
@@ -926,7 +1070,7 @@ class PreferredTeamsButtonView(WizardStepView):
                 btn = CallbackButton(
                     label=str(i + 1),
                     style=discord.ButtonStyle.secondary,
-                    custom_id=f"pteam_{i}",
+                    custom_id=f"{TEAMS_PREFIX}{i}",
                     on_press=self._make_team_callback(i),
                 )
                 self.add_item(btn)
@@ -934,7 +1078,7 @@ class PreferredTeamsButtonView(WizardStepView):
         no_pref = CallbackButton(
             label="No Preference",
             style=discord.ButtonStyle.secondary,
-            custom_id="pteam_nopref",
+            custom_id=f"{TEAMS_PREFIX}nopref",
             on_press=self._no_preference_callback,
         )
         self.add_item(no_pref)
@@ -942,7 +1086,7 @@ class PreferredTeamsButtonView(WizardStepView):
         cancel_btn = CallbackButton(
             label="Cancel Signup",
             style=discord.ButtonStyle.danger,
-            custom_id="pteam_cancel",
+            custom_id=f"{TEAMS_PREFIX}cancel",
             on_press=self._cancel_callback,
         )
         self.add_item(cancel_btn)
@@ -998,7 +1142,11 @@ class PreferredTeamsButtonView(WizardStepView):
 class NoPreferenceTeammateView(WizardStepView):
     """Step 7 — No Preference shortcut plus Cancel Signup."""
 
-    @discord.ui.button(label="No Preference", style=discord.ButtonStyle.secondary, custom_id="tmmate_nopref")
+    @discord.ui.button(
+        label="No Preference",
+        style=discord.ButtonStyle.secondary,
+        custom_id=TEAMMATE_NO_PREFERENCE_ID,
+    )
     async def no_preference(self, interaction: discord.Interaction, b: discord.ui.Button) -> None:
         _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
         if _user_id is None or not await self._may_answer(interaction, _user_id):
@@ -1006,7 +1154,11 @@ class NoPreferenceTeammateView(WizardStepView):
             return
         await _answer(interaction, self._queue, _user_id, "No Preference", "teammate", None, self._drivers)
 
-    @discord.ui.button(label="Cancel Signup", style=discord.ButtonStyle.danger, custom_id="tmmate_cancel")
+    @discord.ui.button(
+        label="Cancel Signup",
+        style=discord.ButtonStyle.danger,
+        custom_id=f"{TEAMMATE_PREFIX}cancel",
+    )
     async def cancel(self, interaction: discord.Interaction, b: discord.ui.Button) -> None:
         _user_id = await _resolve_view_context(interaction, self._discord_user_id, self._signup)
         if _user_id is None or not await self._may_answer(interaction, _user_id):

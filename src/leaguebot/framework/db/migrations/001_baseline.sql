@@ -808,7 +808,10 @@ CREATE TABLE "signup_wizard_records" (
     correction_offered_at       TEXT,
     -- When the hold on the driver's signup channel runs out: its deletion is due from then and
     -- not before. NULL while the channel is not held.
-    held_until                  TEXT
+    held_until                  TEXT,
+    -- The message carrying the buttons of the driver's latest review panel, so that a press on a
+    -- panel a fresh one replaced is told apart. NULL while none is recorded.
+    review_panel_message_id     INTEGER
 );
 CREATE INDEX idx_signup_wizard_channel
     ON signup_wizard_records(signup_channel_id);

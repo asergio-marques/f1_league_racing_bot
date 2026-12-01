@@ -30,6 +30,7 @@ from leaguebot.core.services.seasons.season_lifecycle_service import (
 from leaguebot.signup.models.signup_module import (
     AvailabilitySlot,
     ConfigSnapshot,
+    ReviewPanelRecord,
     SignupModuleConfig,
     SignupModuleSettings,
     SignupRecord,
@@ -677,7 +678,8 @@ class SignupModuleService:
             cursor = await db.execute(
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-                "       last_activity_at, correction_offered_at, held_until "
+                "       last_activity_at, correction_offered_at, held_until, "
+                "       review_panel_message_id "
                 "FROM signup_wizard_records WHERE discord_user_id = ?",
                 (discord_user_id,),
             )
@@ -693,7 +695,8 @@ class SignupModuleService:
         cursor = await db.execute(
             "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
             "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-            "       last_activity_at, correction_offered_at, held_until "
+            "       last_activity_at, correction_offered_at, held_until, "
+            "       review_panel_message_id "
             "FROM signup_wizard_records WHERE discord_user_id = ?",
             (discord_user_id,),
         )
@@ -707,7 +710,8 @@ class SignupModuleService:
             cursor = await db.execute(
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-                "       last_activity_at, correction_offered_at, held_until "
+                "       last_activity_at, correction_offered_at, held_until, "
+                "       review_panel_message_id "
                 "FROM signup_wizard_records "
                 "WHERE signup_channel_id = ?",
                 (channel_id,),
@@ -748,7 +752,10 @@ class SignupModuleService:
     ) -> None:
         """Insert or update a driver's wizard row on the connection handed; commits nothing.
 
-        A signup that begins or goes on is not held, so the row's ``held_until`` is cleared. A row
+        A signup that begins or goes on is not held, so the row's ``held_until`` is cleared. The
+        row's ``review_panel_message_id`` is kept only where the channel is the one it was posted
+        in: a signup that takes the row over in a new channel, while the old one is still held,
+        leaves no panel of the old channel to be pressed as the new signup's latest. A row
         is created at the moment of its first activity, so *last_activity_at* stamps both.
         What `save_wizard_on` writes, for a change that saves the row in the same save as a job's
         mark. *snapshot_json* is the configuration as `_snapshot_to_dict` freezes it, already
@@ -768,7 +775,10 @@ class SignupModuleService:
                 draft_answers_json       = excluded.draft_answers_json,
                 current_lap_track_index  = excluded.current_lap_track_index,
                 last_activity_at         = excluded.last_activity_at,
-                held_until               = NULL
+                held_until               = NULL,
+                review_panel_message_id  = CASE
+                    WHEN signup_channel_id IS excluded.signup_channel_id
+                    THEN review_panel_message_id END
             """,
             (
                 discord_user_id,
@@ -802,6 +812,48 @@ class SignupModuleService:
             "UPDATE signup_wizard_records SET correction_offered_at = ? "
             "WHERE discord_user_id = ?",
             (offered_at, discord_user_id),
+        )
+
+    async def get_review_panel_message_id(self, discord_user_id: str) -> int | None:
+        """The message carrying the buttons of the driver's latest review panel, or None where
+        the driver has no wizard row or it records none (`set_review_panel_on`)."""
+        async with get_connection(self._db_path) as db:
+            cursor = await db.execute(
+                "SELECT review_panel_message_id FROM signup_wizard_records "
+                "WHERE discord_user_id = ?",
+                (discord_user_id,),
+            )
+            row = await cursor.fetchone()
+        return None if row is None else row["review_panel_message_id"]
+
+    async def get_review_panel(self, discord_user_id: str) -> ReviewPanelRecord:
+        """Where the driver's latest review panel stands: the channel and the message their
+        wizard row records, each None where it records none or the driver has no row. Reads those
+        two columns only, so a row whose state is not the wizard's own (a signup under review) is
+        read all the same."""
+        async with get_connection(self._db_path) as db:
+            cursor = await db.execute(
+                "SELECT signup_channel_id, review_panel_message_id FROM signup_wizard_records "
+                "WHERE discord_user_id = ?",
+                (discord_user_id,),
+            )
+            row = await cursor.fetchone()
+        if row is None:
+            return ReviewPanelRecord(None, None)
+        return ReviewPanelRecord(row["signup_channel_id"], row["review_panel_message_id"])
+
+    async def set_review_panel_on(
+        self, db: aiosqlite.Connection, discord_user_id: str, message_id: int
+    ) -> None:
+        """Record the message that carries a driver's latest review panel's buttons, on the
+        connection handed; commits nothing: the save that marks the panel's posting done does.
+        A press on any other review panel of the driver's is the press of a replaced one. The
+        wizard's own saves in the same channel leave it, so it outlives the wizard's end at
+        submission; a save in a new channel clears it (`save_wizard_row_on`)."""
+        await db.execute(
+            "UPDATE signup_wizard_records SET review_panel_message_id = ? "
+            "WHERE discord_user_id = ?",
+            (message_id, discord_user_id),
         )
 
     async def set_total_lap_ms_on(
@@ -846,7 +898,8 @@ class SignupModuleService:
             cursor = await db.execute(
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-                "       last_activity_at, correction_offered_at, held_until "
+                "       last_activity_at, correction_offered_at, held_until, "
+                "       review_panel_message_id "
                 "FROM signup_wizard_records "
                 "WHERE wizard_state != 'UNENGAGED'",
             )
@@ -859,7 +912,8 @@ class SignupModuleService:
             cursor = await db.execute(
                 "SELECT id, discord_user_id, wizard_state, signup_channel_id, "
                 "       config_snapshot_json, draft_answers_json, current_lap_track_index, "
-                "       last_activity_at, correction_offered_at, held_until "
+                "       last_activity_at, correction_offered_at, held_until, "
+                "       review_panel_message_id "
                 "FROM signup_wizard_records WHERE wizard_state != 'UNENGAGED'"
             )
             rows = await cursor.fetchall()
@@ -913,6 +967,7 @@ class SignupModuleService:
             last_activity_at=row["last_activity_at"],
             correction_offered_at=row["correction_offered_at"],
             held_until=row["held_until"],
+            review_panel_message_id=row["review_panel_message_id"],
         )
 
     # ── Config snapshot ───────────────────────────────────────────────

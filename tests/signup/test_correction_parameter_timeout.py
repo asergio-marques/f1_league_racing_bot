@@ -73,6 +73,10 @@ CORRECTION_LAPSE = (
     "  Kimi is back in the approval queue; a fresh review panel is in their channel."
 )
 
+#: Kimi's earlier review panel, the correction's field choices, and a question carrying only
+#: Cancel Signup, standing in his signup channel from earlier.
+EARLIER_PANEL, CHOICES_MESSAGE, CANCEL_ONLY_QUESTION = 7102, 7201, 7103
+
 
 # ── Harness ───────────────────────────────────────────────────────────────
 
@@ -111,6 +115,41 @@ async def _league(tmp_path: Any, *, state: str = AWAITING,
     made.set_permissions = AsyncMock()
     league.channels[KIMI_CHANNEL] = made
     return league
+
+
+def _standing_earlier(league: SeasonLeague) -> dict[int, Any]:
+    """Kimi's signup channel holds, from earlier, the review panel with its three buttons, the
+    correction's nine field choices and a question carrying only Cancel Signup, and is read back
+    as it stands. Gives those three messages by id."""
+    from leaguebot.signup.services.signup_views import (
+        AdminReviewView,
+        CorrectionParameterView,
+        WithdrawButtonView,
+    )
+    from tests.support.change_queue import posted_earlier, read_back
+    from tests.support.season_league import BOT_USER_ID
+
+    chan = league.channel(KIMI_CHANNEL)
+    read_back(chan)
+    driver = str(SIGNING_UP)
+    services = {"signup": MagicMock(), "drivers": MagicMock(), "config": MagicMock()}
+    views = {
+        EARLIER_PANEL: AdminReviewView(driver, router=MagicMock(), **services),
+        CHOICES_MESSAGE: CorrectionParameterView(driver, signup=services["signup"],
+                                                 config=services["config"]),
+        CANCEL_ONLY_QUESTION: WithdrawButtonView(driver, league.bot.change_queue),
+    }
+    return {message_id: posted_earlier(chan, message_id, author=BOT_USER_ID,
+                                        content=f"posting {message_id}", view=view)
+            for message_id, view in views.items()}
+
+
+def _stripped_once_quietly(message: Any) -> bool:
+    """*message* was edited once, to carry no buttons, notifying no one."""
+    [edit] = message.edit.await_args_list
+    nobody = edit.kwargs.get("allowed_mentions")
+    return (message.components == [] and nobody is not None
+            and not (nobody.everyone or nobody.roles or nobody.users))
 
 
 async def _fire_the_timer(league: SeasonLeague) -> None:
@@ -279,11 +318,18 @@ async def test_a_driver_not_awaiting_a_parameter_is_left_alone(tmp_path):
     assert _posted(league) == ""
 
 
-async def test_the_reposted_review_panel_notifies_no_group(tmp_path):
+async def test_the_reposted_review_panel_notifies_no_group_and_takes_the_earlier_panel_and_choices_down(
+    tmp_path,
+):
     """Without the panel the manager has the driver back but no buttons to act on: the
     restart's lapse posts one fresh review panel in Kimi's channel. The reposted panel quotes
-    the same answers the first did (#362): it may notify neither everyone nor any role."""
+    the same answers the first did (#362): it may notify neither everyone nor any role. Kimi's
+    channel holds, from earlier, the review panel, the correction's field choices and a question
+    carrying only Cancel Signup: the earlier panel and the choices are each edited once to carry
+    no buttons, notifying no one, and the question carrying only Cancel Signup is left as it
+    was."""
     league = await _league(tmp_path)
+    earlier = _standing_earlier(league)
 
     await _restart(league)
     await run_queue(league.bot)
@@ -292,6 +338,9 @@ async def test_the_reposted_review_panel_notifies_no_group(tmp_path):
     [panel] = _panels(league)
     assert panel.kwargs["allowed_mentions"].everyone is False
     assert panel.kwargs["allowed_mentions"].roles is False
+    assert _stripped_once_quietly(earlier[EARLIER_PANEL])
+    assert _stripped_once_quietly(earlier[CHOICES_MESSAGE])
+    earlier[CANCEL_ONLY_QUESTION].edit.assert_not_awaited()
 
 
 # ── The ordinary five-minute lapse ────────────────────────────────────────
@@ -300,8 +349,11 @@ async def test_the_reposted_review_panel_notifies_no_group(tmp_path):
 async def test_the_five_minute_timeout_mentions_the_admin(tmp_path):
     """Manager 77 asked for a correction of Kimi's signup and chose no parameter within five
     minutes of the choices appearing. When the timer's lapse runs Kimi is back awaiting review,
-    77 is mentioned in Kimi's channel, and the lapse naming 77 is recorded in the log channel."""
+    77 is mentioned in Kimi's channel, the lapse naming 77 is recorded in the log channel, and
+    the choices standing in Kimi's channel are edited once to carry no buttons, notifying no
+    one."""
     league = await _league(tmp_path)
+    earlier = _standing_earlier(league)
 
     await _fire_the_timer(league)
     await run_queue(league.bot)
@@ -309,6 +361,7 @@ async def test_the_five_minute_timeout_mentions_the_admin(tmp_path):
     assert f"<@{REVIEWER}>" in _posted(league)
     assert await _state(league) == "PENDING_ADMIN_APPROVAL"
     assert CORRECTION_LAPSE in league.log()
+    assert _stripped_once_quietly(earlier[CHOICES_MESSAGE])
 
 
 async def test_a_lapse_whose_driver_has_already_moved_on_records_nothing(tmp_path):

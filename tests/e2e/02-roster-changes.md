@@ -1071,6 +1071,8 @@ one would show the old one's nationality and answers.
       **Emil Engel** ❌ Your signup has been cancelled by **<your display name>**.
       This channel will be automatically deleted in 24 hours.
       ```
+    - **Edits** (Emil Engel's signup channel): the welcome question loses its **Cancel Signup**
+      button, as the signup ends (`closing_steps._buttons_down`); no line.
     - **Log:**
       ```
       <you> | Signup | Cancelled

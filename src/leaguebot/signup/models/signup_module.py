@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 TimeType = Literal["TIME_TRIAL", "SHORT_QUALIFICATION"]
 
@@ -137,6 +137,13 @@ class SignupRecord:
     window_id: int | None = None
 
 
+class ReviewPanelRecord(NamedTuple):
+    """Where a driver's latest review panel stands, as their wizard row records it: the signup's
+    channel and the message carrying the panel's buttons, each None where none is recorded."""
+    signup_channel_id: int | None
+    review_panel_message_id: int | None
+
+
 @dataclass
 class SignupWizardRecord:
     """In-progress wizard state for a driver on a server."""
@@ -154,3 +161,6 @@ class SignupWizardRecord:
     #: When the hold on the driver's signup channel runs out, from which its deletion is due
     #: (ISO-8601 UTC); None while the channel is not held.
     held_until: str | None = None
+    #: The message carrying the buttons of the driver's latest review panel; None while none is
+    #: recorded. A press on a review panel of any other message is of a replaced one.
+    review_panel_message_id: int | None = None

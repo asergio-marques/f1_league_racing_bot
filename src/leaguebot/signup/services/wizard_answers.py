@@ -16,6 +16,15 @@ takes the ⏳ off. An answer to a question the wizard has moved past is refused 
 comes, naming the step it was typed at. A button is judged by the change's check, so a refusal is
 the queue's: the press's acknowledgement is updated and one line records it.
 
+**An answered question keeps only Cancel Signup.** A button answer the wizard took sends the id of
+the question its button sat on, and `take_answer_buttons`, right after the save, edits that
+question (addressed by its id, so the channel is not read) to carry Cancel Signup alone, so that a
+press of an answer button on a question the wizard has moved past is not offered. The edit is
+decoration: where Discord refuses it, or finds the question gone, the answer stands, the next
+question is posted and one line in the log channel says which. A question answered by typing
+(the teammate, the notes) is not known by its message: once its answer is taken, the job reads
+the channel back for the message carrying that question's answer button and edits it the same.
+
 **The last answer hands over.** It saves the complete draft on the lane and asks, as a follow-on
 of its own save, `signup.submit` of the league: the signup is saved, the driver moved to Pending
 Admin Approval and the wizard parked in one save, the driver's name read first by a job of its
@@ -79,7 +88,17 @@ from leaguebot.framework.utils.member_names import member_named
 from leaguebot.signup.services.driver_naming import mention_or_name, name_of_driver
 from leaguebot.signup.models.signup_module import SignupRecord, SignupWizardRecord, WizardState
 from leaguebot.signup.services.closing_steps import CHANNEL_GONE, END, INACTIVITY_TIMER
-from leaguebot.signup.services.signup_posting import post
+from leaguebot.signup.services.signup_posting import (
+    ButtonsTaken,
+    post,
+    replace_view,
+    take_buttons_down,
+)
+from leaguebot.signup.services.signup_views import (
+    NO_NOTES_ID,
+    TEAMMATE_NO_PREFERENCE_ID,
+    is_review_button,
+)
 from leaguebot.signup.services.wizard_service import (
     _CORRECTION_LABELS,
     _CORRECTION_PARAMETER_STATES,
@@ -104,6 +123,7 @@ PANEL = "signup.panel"
 JUDGE = "judge"
 REFUSE = "refuse"
 SAVE_ANSWER = "save_answer"
+TAKE_ANSWER_BUTTONS = "take_answer_buttons"
 ARM_INACTIVITY = "arm_inactivity"
 SHOW_NEXT = "show_next"
 NAME_DRIVER = "name_driver"
@@ -128,6 +148,12 @@ STEP_NAMES: dict[WizardState, str] = {
 }
 
 _SEQUENCE = list(STEP_NAMES)
+#: The questions answered by typing that also carry a button of their own, and the `custom_id` of
+#: that button (the teammate's No Preference, the notes' No Notes): a typed answer takes it off.
+_TYPED_WITH_BUTTONS = {
+    WizardState.COLLECTING_PREFERRED_TEAMMATE: TEAMMATE_NO_PREFERENCE_ID,
+    WizardState.COLLECTING_NOTES: NO_NOTES_ID,
+}
 #: The states a button answers alone, so that typing is taken away while they stand.
 _BUTTON_ONLY = WizardService._BUTTON_ONLY_STATES
 #: The platforms and driver types a typed or pressed answer may name.
@@ -564,7 +590,8 @@ def answer_change(
     The payload is ``user_id`` (the driver's account, as text), ``channel_id`` and, of a typed
     answer, ``state`` (the question it answers), ``message_id``, ``content``, ``attachments`` (the
     urls), ``typed_at`` and ``owner`` (whose wizard, for the line), or, of a button's, ``button``
-    and ``value`` (`judge_button`). *signup* is the module service, *queue_of* the change queue
+    and ``value`` (`judge_button`), with ``answered_message_id``, the question the button sat on
+where its message is known. *signup* is the module service, *queue_of* the change queue
     the questions' buttons are handed, *now* the queue's clock and *arm_once* the scheduler
     service's one-off timer, handed so that no job looks the scheduler up on the bot.
 
@@ -634,6 +661,19 @@ def answer_change(
             "line": line, "mark": mark,
         }
         planned = [PlannedStep(SAVE_ANSWER, saving)]
+        answered = payload.get("answered_message_id")
+        if button is not None and isinstance(answered, int):
+            planned.append(PlannedStep(TAKE_ANSWER_BUTTONS, {
+                "user_id": user_id, "channel_id": channel_id, "message_id": answered,
+                "step": STEP_NAMES[wizard.wizard_state],
+            }))
+        elif button is None and wizard.wizard_state in _TYPED_WITH_BUTTONS:
+            # The question's message is not known to a typed answer: its channel is read back.
+            planned.append(PlannedStep(TAKE_ANSWER_BUTTONS, {
+                "user_id": user_id, "channel_id": channel_id, "message_id": None,
+                "step": STEP_NAMES[wizard.wizard_state],
+                "answer_button": _TYPED_WITH_BUTTONS[wizard.wizard_state],
+            }))
         if kind != "done":
             planned.append(PlannedStep(ARM_INACTIVITY, {"user_id": user_id}))
             planned.append(PlannedStep(SHOW_NEXT, {
@@ -679,6 +719,43 @@ def answer_change(
                 "submitting a signup",
             ),),
         )
+
+    async def take_answer_buttons(ctx: StepContext) -> StepResult:
+        from leaguebot.signup.services.signup_views import WithdrawButtonView
+
+        pl = ctx.step_payload
+        channel = await _text_channel(ctx, int(pl["channel_id"]))
+        if channel is None:
+            return StepResult(result={"no_channel": True})
+        def only_cancel() -> WithdrawButtonView:
+            return WithdrawButtonView(
+                str(pl["user_id"]), queue_of(), signup=signup(), config=config,
+                drivers=drivers(),
+            )
+
+        if pl["message_id"] is not None:
+            outcome = await replace_view(channel, int(pl["message_id"]), only_cancel())
+            refused, gone = outcome == "refused", outcome == "gone"
+        else:
+            answer_button = str(pl["answer_button"])
+            found = await take_buttons_down(
+                channel, me=ctx.bot.user, matches=lambda custom_id: custom_id == answer_button,
+                leaving=only_cancel,
+            )
+            refused, gone = bool(found.refused), bool(found.gone)
+        if not (refused or gone):
+            return StepResult(result={})
+        who = await mention_or_name(ctx.db_path, pl["user_id"])
+        question = f"{who}'s {str(pl['step']).lower()} question in <#{channel.id}>"
+        lines = []
+        if refused:
+            lines.append(
+                f"{ctx.named} | Signup | ⚠️ The answer buttons on {question} could not be removed; "
+                "a press of one is refused."
+            )
+        if gone:
+            lines.append(f"{ctx.named} | Signup | {question} was already gone.")
+        return StepResult(result={"refused": refused, "gone": gone}, lines=tuple(lines))
 
     async def arm_inactivity(ctx: StepContext) -> StepResult:
         arm_once(INACTIVITY_TIMER, str(ctx.step_payload["user_id"]), now() + INACTIVITY)
@@ -736,6 +813,9 @@ def answer_change(
     async def describe_save(_ctx: StepContext) -> str:
         return "keeping a signup answer"
 
+    async def describe_take(ctx: StepContext) -> str:
+        return f"taking the answer buttons off a question in <#{ctx.step_payload['channel_id']}>"
+
     async def describe_arm(_ctx: StepContext) -> str:
         return "arming the signup's 24 hours again"
 
@@ -760,6 +840,10 @@ def answer_change(
         JUDGE: Step(JUDGE, StepKind.ACT, judge, describe=describe_judge),
         REFUSE: Step(REFUSE, StepKind.ACT, refuse, describe=describe_refuse),
         SAVE_ANSWER: Step(SAVE_ANSWER, StepKind.SAVE, save_answer, describe=describe_save),
+        TAKE_ANSWER_BUTTONS: Step(
+            TAKE_ANSWER_BUTTONS, StepKind.ACT, take_answer_buttons, still_due=_saved_due,
+            describe=describe_take,
+        ),
         ARM_INACTIVITY: Step(
             ARM_INACTIVITY, StepKind.ACT, arm_inactivity, still_due=_saved_due,
             describe=describe_arm, undiscardable=would_never_time_out,
@@ -802,14 +886,14 @@ def submit_change(
     answer's hand-over (decision 22, Q-A, "every change of a driver's status is the league's").
     *now* is the queue's clock, which stamps the signup the save stores.
 
-    The payload is ``user_id``, ``channel_id`` and the ⏳ ``mark`` of the last typed answer, if
-    any. `name_driver` reads the driver's name and state before anything is written (a save waits
-    on no second connection, and a correction is told from a first submission by the state they
-    stood in); `commit` is one save: the signup record, the driver at Pending Admin Approval, the
-    wizard parked with its draft cleared, and the line ("Submitted", or "Correction submitted"
-    naming what was corrected); `disarm_timers` takes the 24 hours away. It asks back
-    `signup.panel` on the driver's lane. Behind a close of the window, or any end of the signup,
-    it is no longer due and nothing is saved.
+    The payload is ``user_id``, ``channel_id`` and the ⏳ ``mark`` of the last typed answer, if any.
+    `name_driver` reads the driver's name and state before anything is written (a save waits on no
+    second connection, and a correction is told from a first submission by the state they stood in);
+    `commit` is one save: the signup record, the driver at Pending Admin Approval, the wizard parked
+    with its draft cleared, and the line ("Submitted", or "Correction submitted" naming what was
+    corrected); `disarm_timers` takes the 24 hours away. It asks back `signup.panel` on the driver's
+    lane, saying that a correction's panel replaces the earlier. Behind a close of the window, or
+    any end of the signup, it is no longer due and nothing is saved.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -895,7 +979,7 @@ def submit_change(
             follow_ons=(FollowOn(
                 PANEL,
                 {"user_id": user_id, "channel_id": _channel_of(ctx.payload),
-                 "mark": ctx.payload.get("mark")},
+                 "mark": ctx.payload.get("mark"), **({"replaces": True} if correcting else {})},
                 "posting a signup's review panel",
             ),),
         )
@@ -942,17 +1026,17 @@ def submit_change(
 async def post_review_panel(
     channel: discord.TextChannel, user_id: str, *, signup: "SignupModuleService", db_path: str,
     drivers: "DriverService", view: Callable[[], discord.ui.View],
-) -> bool:
-    """Post the review panel of *user_id*'s signup in *channel*, and say whether there was a
-    signup to post. The panel runs as long as the driver's answers do, so it is divided through
-    `chunk_message` into messages Discord takes, each posted whole, the Approve / Request Changes
-    / Reject buttons *view* gives on the last (#459). Raises `StepFailedOnDiscord` where Discord
-    refuses a part, its `result` holding the ids of the parts already sent (as `new`, in
-    `channel_id`) for the job to keep, so that its next try removes them before it posts the panel
-    again (`standing_posts.remove_kept`)."""
+) -> int | None:
+    """Post the review panel of *user_id*'s signup in *channel*, and give the id of its last
+    message, the one carrying the buttons, or None where there was no signup to post. The panel runs
+    as long as the driver's answers do, so it is divided through `chunk_message` into messages
+    Discord takes, each posted whole, the Approve / Request Changes / Reject buttons *view* gives on
+    the last (#459). Raises `StepFailedOnDiscord` where Discord refuses a part, its `result` holding
+    the ids of the parts already sent (as `new`, in `channel_id`) for the job to keep, so that its
+    next try removes them before it posts the panel again (`standing_posts.remove_kept`)."""
     record = await signup.get_record(user_id)
     if record is None:
-        return False
+        return None
     wizard = await signup.get_wizard(user_id)
     slot_labels = {
         slot.slot_id: slot.display_label
@@ -980,7 +1064,7 @@ async def post_review_panel(
                     refusal.reason, result={"new": sent, "channel_id": channel.id},
                 ) from refusal.__cause__
             raise
-    return True
+    return sent[-1]
 
 
 def correction_lapse_line(
@@ -1011,6 +1095,28 @@ def correction_lapse_line(
     )
 
 
+def _earlier_review_lines(
+    named: str, who: str, channel_id: int, taken: ButtonsTaken,
+) -> tuple[str, ...]:
+    """The log channel's lines for what Discord would not let the bot do taking the buttons off
+    the earlier review panel and correction choices in *who*'s signup channel: one where it
+    refused, one where it found messages gone. Neither stops the fresh panel being posted."""
+    lines = []
+    if taken.refused:
+        lines.append(
+            f"{named} | Signup | ⚠️ The buttons of the earlier review panel or correction choices "
+            f"in {who}'s signup channel <#{channel_id}> could not all be removed; a press of "
+            "one is refused."
+        )
+    if taken.gone:
+        lines.append(
+            f"{named} | Signup | {taken.gone} of the earlier review panel or correction choices "
+            f"in {who}'s signup channel <#{channel_id}> "
+            f"{'was' if taken.gone == 1 else 'were'} already gone."
+        )
+    return tuple(lines)
+
+
 def panel_change(
     *,
     signup: Callable[[], "SignupModuleService"],
@@ -1019,24 +1125,32 @@ def panel_change(
     router: "OutputRouter",
     queue_of: Callable[[], "ChangeQueue"],
 ) -> ChangeType:
-    """The `signup.panel` change type, for the builder to register, on the driver's lane: the
-    league asked it back once the signup was saved. Its one job `post_panel` takes the driver's
-    typing away, now that the channel holds a review rather than a question, and posts the
-    review panel (users may be notified, never a group, #362), divided into messages Discord takes
-    where it is long, and only while the driver still awaits their review (a panel carrying a
-    correction's lapse still writes the lapse's record where the driver has gone, posting
-    nothing, and the parts of a divided panel a refused try sent are removed); then `clear_mark` takes
-    the ⏳ off the last answer, the mark outliving the whole hand-over. The payload is ``user_id``,
-    ``channel_id``, the ``mark`` and, where a correction's lapse asked it, the ``lapse`` whose
-    record the job writes once the panel stands. A channel gone from the server is nothing to post in: the signup ends instead
-    (`channel_gone_ending`). *queue_of*
-    gives the change queue the panel's buttons are handed, and *drivers*, *config* and *router* the
-    services they read."""
+    """The `signup.panel` change type, for the builder to register, on the driver's lane: the league
+    asked it back once the signup was saved. Its one job `post_panel` takes the driver's typing
+    away, now that the channel holds a review rather than a question, and posts the review panel
+    (users may be notified, never a group, #362), divided into messages Discord takes where it is
+    long, and only while the driver still awaits their review (a panel carrying a correction's lapse
+    still writes the lapse's record where the driver has gone, posting nothing, and the parts of a
+    divided panel a refused try sent are removed); then `clear_mark` takes the ⏳ off the last
+    answer, the mark outliving the whole hand-over. The payload is ``user_id``, ``channel_id``, the
+    ``mark``, ``replaces`` where the panel replaces an earlier one (a correction's submission, or a
+    lapse) and, where a correction's lapse asked it, the ``lapse`` whose record the job writes once
+    the panel stands. The save that marks the job done also records on the driver's wizard row the
+    message carrying the panel's buttons (``review_panel_message_id``), by which a press on a
+    replaced panel is told apart. A panel that replaces one reads the driver's channel back first
+    and takes the buttons off the earlier review panel and any correction choices still standing, so
+    that a press of one is not offered beside the fresh panel's; a first submission reads nothing. A
+    refusal of Discord, or a message found gone, is a line in the log channel
+    (`_earlier_review_lines`) and never stops the lane: the fresh panel is posted all the same. A
+    channel gone from the server is nothing to post in: the signup ends instead
+    (`channel_gone_ending`). *queue_of* gives the change queue the panel's buttons are handed, and
+    *drivers*, *config* and *router* the services they read."""
 
     def plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
         shared = {"user_id": str(payload["user_id"]), "channel_id": _channel_of(payload)}
         if payload.get("lapse") is not None:
             shared["lapse"] = payload["lapse"]
+        shared["replaces"] = bool(payload.get("replaces") or payload.get("lapse") is not None)
         planned = [PlannedStep(POST_PANEL, shared)]
         if payload.get("mark") is not None:
             planned.append(PlannedStep(typed_turns.CLEAR_MARK, dict(payload["mark"])))
@@ -1115,12 +1229,31 @@ def panel_change(
         if member is not None:
             await _set_typing(channel, member, allowed=False, reason="Signup wizard channel hold")
         await standing_posts.remove_kept(ctx.bot, ctx.kept)
-        posted = await post_review_panel(
+        earlier: tuple[str, ...] = ()
+        if ctx.step_payload.get("replaces"):
+            taken = await take_buttons_down(channel, me=ctx.bot.user, matches=is_review_button)
+            who = await mention_or_name(ctx.db_path, user_id)
+            earlier = _earlier_review_lines(ctx.named, who, channel.id, taken)
+        panel_message_id = await post_review_panel(
             channel, user_id, signup=signup(), db_path=ctx.db_path, drivers=drivers(),
             view=lambda: _review_view(user_id),
         )
+        posted = panel_message_id is not None
         lines = () if lapse is None else (correction_lapse_line(lapse, panel=posted),)
-        return StepResult(result={} if posted else {"no_record": True}, lines=lines)
+        return StepResult(
+            result={"panel_message_id": panel_message_id} if posted else {"no_record": True},
+            lines=earlier + lines,
+        )
+
+    async def record_panel(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
+        """In the save that marks the posting done, the message carrying the panel's buttons on
+        the driver's wizard row, so that a press on any other review panel is known for a
+        replaced one."""
+        panel_message_id = (result.result or {}).get("panel_message_id")
+        if panel_message_id is not None:
+            await signup().set_review_panel_on(
+                db, str(ctx.step_payload["user_id"]), int(panel_message_id)
+            )
 
     async def describe_panel(ctx: StepContext) -> str:
         return f"posting the review panel in <#{ctx.step_payload['channel_id']}>"
@@ -1139,7 +1272,7 @@ def panel_change(
         steps={
             POST_PANEL: Step(
                 POST_PANEL, StepKind.ACT, post_panel, describe=describe_panel,
-                undiscardable=would_wait_unreviewed,
+                undiscardable=would_wait_unreviewed, record=record_panel,
             ),
             typed_turns.CLEAR_MARK: typed_turns.clear_mark_step(),
         },
@@ -1149,7 +1282,7 @@ def panel_change(
         outcome=lambda _ctx: "",
         lane=lambda p: f"channel:{_channel_of(p)}",
         conversation_open=open_,
-        writes=(),
+        writes=("signup_wizard_records",),
         turn_channel=_channel_of,
     )
 

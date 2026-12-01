@@ -38,12 +38,14 @@ from datetime import timedelta
 from typing import Any
 from unittest.mock import MagicMock
 
+import discord
 import pytest
 
 from leaguebot.signup.services.signup_views import CorrectionParameterView
 from tests.signup.test_review_changes import (
     CHOOSE_KIND,
     KIMI_CHANNEL,
+    KIMI_LANE,
     RECOLLECT_KIND,
     REVIEWER,
     _answered,
@@ -51,9 +53,10 @@ from tests.signup.test_review_changes import (
     _driver_state,
     _league,
     _manager,
+    _texts,
     _wizard,
 )
-from tests.support.change_queue import member_interaction, run_queue
+from tests.support.change_queue import http_error, member_interaction, run_queue, stopped_job
 from tests.support.season_league import SIGNING_UP, SeasonLeague, correction_services
 
 #: Every question the wizard asks, as label and stored key.
@@ -77,6 +80,9 @@ COLLECTING["lap_times"] = "COLLECTING_LAP_TIME"
 NO_WIZARD_CHANNEL = 6499
 
 _ENDED = "This correction request has ended. Nothing was changed."
+
+#: The message in Kimi's signup channel carrying the correction's nine field choices.
+CHOICES_MESSAGE = 7201
 
 
 # ---------------------------------------------------------------------------
@@ -108,11 +114,15 @@ async def _choose(
     by: int = REVIEWER,
     driver: str | None = str(SIGNING_UP),
     channel_id: int = KIMI_CHANNEL,
+    message: Any = None,
 ) -> Any:
-    """*by* presses *label* on a panel built for *driver* (none: a panel rebuilt at a restart)."""
+    """*by* presses *label* on a panel built for *driver* (none: a panel rebuilt at a restart),
+    on *message* where given, as the message the choices sit on."""
     view = CorrectionParameterView(driver, change_queue=league.bot.change_queue,
                                    **correction_services(league.bot))
     press = _pressed_by(league, by, channel_id=channel_id)
+    if message is not None:
+        press.message = message
     await _button(view, label).callback(press)
     return press
 
@@ -163,14 +173,72 @@ async def test_each_button_sends_back_its_own_parameter(tmp_path, label, key):
     """The nine callbacks are built in a loop. A loop variable captured by reference would
     give every button the *last* parameter, so pressing "Nationality" would ask the driver
     to re-enter their notes — and nothing else in the suite would notice. Manager 77 presses
-    *label*; once the queue runs, Kimi's wizard is at the step that re-collects that answer."""
-    league = await _awaiting(tmp_path)
+    *label* on the correction's choices standing in Kimi's signup channel; once the queue runs,
+    Kimi's wizard is at the step that re-collects that answer, and the choices' message has been
+    edited once to carry no buttons, notifying no one."""
+    from tests.support.change_queue import posted_earlier
+    from tests.support.season_league import BOT_USER_ID
 
-    await _choose(league, label)
+    league = await _awaiting(tmp_path)
+    choices = posted_earlier(
+        league.channel(KIMI_CHANNEL), CHOICES_MESSAGE, author=BOT_USER_ID,
+        content="Which answer should Kimi give again?",
+        view=CorrectionParameterView(str(SIGNING_UP), change_queue=league.bot.change_queue,
+                                     **correction_services(league.bot)),
+    )
+
+    await _choose(league, label, message=choices)
     await run_queue(league.bot)
 
     assert await _driver_state(league) == "PENDING_DRIVER_CORRECTION"
     assert (await _wizard(league))["wizard_state"] == COLLECTING[key]
+    assert choices.components == []
+    [edit] = choices.edit.await_args_list
+    nobody = edit.kwargs.get("allowed_mentions")
+    assert nobody is not None and not (nobody.everyone or nobody.roles or nobody.users)
+
+
+@pytest.mark.parametrize(("refusal", "warned", "gone"), [
+    pytest.param(http_error(discord.Forbidden, status=403, text="Missing Permissions"), 1, 0,
+                 id="the edit refused"),
+    pytest.param(http_error(discord.NotFound, status=404, text="Unknown Message"), 0, 1,
+                 id="the choices already gone"),
+])
+async def test_choices_discord_will_not_remove_are_noted_and_the_driver_is_still_asked_again(
+    tmp_path, refusal, warned, gone,
+):
+    """Kimi awaits a correction parameter, the nine field choices standing in his signup channel
+    with their buttons. Manager 77 presses "Platform" on them and the queue runs; Discord refuses
+    the edit that would take the choices' buttons off (403), or finds the choices already gone
+    (404). The choice stands all the same: Kimi is Pending Driver Correction, his wizard asks his
+    platform again, the prompt to re-submit it is posted in his channel, and the turns in his
+    channel are not stopped. Where the edit is refused, the log channel has one ⚠️ line under
+    Signup naming his signup channel; where the choices are already gone, one line under Signup
+    saying so, and no ⚠️ line."""
+    from tests.support.change_queue import posted_earlier
+    from tests.support.season_league import BOT_USER_ID
+
+    league = await _awaiting(tmp_path)
+    choices = posted_earlier(
+        league.channel(KIMI_CHANNEL), CHOICES_MESSAGE, author=BOT_USER_ID,
+        content="Which answer should Kimi give again?",
+        view=CorrectionParameterView(str(SIGNING_UP), change_queue=league.bot.change_queue,
+                                     **correction_services(league.bot)),
+        edit_fails=refusal,
+    )
+
+    await _choose(league, "Platform", message=choices)
+    await run_queue(league.bot)
+
+    assert await _driver_state(league) == "PENDING_DRIVER_CORRECTION"
+    assert (await _wizard(league))["wizard_state"] == "COLLECTING_PLATFORM"
+    assert any("re-submit" in text.lower() for text in _texts(league))
+    assert await stopped_job(league.db_path, KIMI_LANE) is None
+    choices.edit.assert_awaited_once()
+    about = [line for line in league.log().splitlines()
+             if f"<#{KIMI_CHANNEL}>" in line and " | Signup | " in line]
+    assert (len([line for line in about if "⚠️" in line]),
+            len([line for line in about if "already gone" in line])) == (warned, gone), league.log()
 
 
 @pytest.mark.parametrize("label,key", PARAMETERS, ids=[k for _, k in PARAMETERS])

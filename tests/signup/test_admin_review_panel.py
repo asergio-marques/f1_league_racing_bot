@@ -54,15 +54,22 @@ from leaguebot.signup.services.signup_views import (
 from tests.signup.test_review_changes import (
     APPROVE_KIND,
     CLOSING_KIND,
+    EARLIER_PANEL,
+    FRESH_PANEL,
     KIMI_CHANNEL,
     KIMI_LANE,
+    LATER_CHANNEL,
     REQUEST_KIND,
     REVIEWER,
+    SUPERSEDED,
     _answered,
     _changes_of,
     _driver_state,
     _league,
     _manager,
+    _on_panel,
+    _panel_recorded,
+    _signup_taken_over,
     _texts,
 )
 from tests.signup.test_wizard_changes import (
@@ -124,8 +131,10 @@ LABELS = {
 }
 
 
-def _pressed_by(league: SeasonLeague, user_id: int, *, channel_id: int = KIMI_CHANNEL) -> Any:
-    """A press by *user_id* in *channel_id*, now."""
+def _pressed_by(
+    league: SeasonLeague, user_id: int, *, channel_id: int | None = KIMI_CHANNEL
+) -> Any:
+    """A press by *user_id* in *channel_id* (None: a press carrying no channel id), now."""
     who = _manager(league) if user_id == REVIEWER else league._member(user_id)
     who.bot = False
     press = member_interaction(league.bot, user=who, created_at=league.clock.now)
@@ -141,13 +150,17 @@ async def _press(
     *,
     by: int = REVIEWER,
     driver: str | None = str(SIGNING_UP),
-    channel_id: int = KIMI_CHANNEL,
+    channel_id: int | None = KIMI_CHANNEL,
+    on_panel: int | None = None,
 ) -> Any:
     """*by* presses *button* on a review panel built for *driver* (none: a panel rebuilt at a
-    restart), handed the change queue (A23) and the services it reads (#286) when it is built."""
+    restart), handed the change queue (A23) and the services it reads (#286) when it is built;
+    where *on_panel* is given, the panel pressed is the message posted as that id."""
     view = AdminReviewView(driver, change_queue=league.bot.change_queue,
                            **review_services(league.bot))
     press = _pressed_by(league, by, channel_id=channel_id)
+    if on_panel is not None:
+        _on_panel(press, on_panel)
     await getattr(view, button).callback(press)
     return press
 
@@ -215,23 +228,81 @@ async def test_a_driver_cannot_action_their_own_signup(tmp_path, button):
     assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
 
 
-@pytest.mark.parametrize("button", BUTTONS, ids=["approve", "request-changes", "reject"])
-async def test_a_signup_already_actioned_is_refused(tmp_path, button):
-    """Three managers can be looking at one panel and the buttons never disappear. Without
-    this, Approve and Reject a second apart would both succeed and the outcome would turn
-    on which callback finished first. Kimi is already Unassigned; manager 77 presses *button*:
-    he is told the signup has already been actioned, one refusal line records it, nothing is
-    asked of the queue, and Kimi stays Unassigned."""
-    league = await _league(tmp_path, state="UNASSIGNED")
+#: The cases of `test_a_signup_already_actioned_or_its_panel_replaced_is_refused`, each with each
+#: button, the case first in its id: a press carrying no channel id is tried with Approve alone,
+#: since Request Changes and Reject park the press by its channel.
+PANEL_CASES = [
+    pytest.param(button, case, id=f"{case}-{short}")
+    for case in ("actioned", "replaced", "unrecorded",
+                 "other-channel", "current-channel", "unrecorded-channel")
+    for button, short in zip(BUTTONS, ["approve", "request-changes", "reject"])
+] + [pytest.param("approve_button", "no-channel-id", id="no-channel-id-approve")]
 
-    press = await _press(league, button)
+#: The cases in which nothing is refused.
+GOES_THROUGH = {"unrecorded", "current-channel", "unrecorded-channel", "no-channel-id"}
+
+
+@pytest.mark.parametrize("button,case", PANEL_CASES)
+async def test_a_signup_already_actioned_or_its_panel_replaced_is_refused(tmp_path, button, case):
+    """Three managers can be looking at one panel. Without this, Approve and Reject a second
+    apart would both succeed and the outcome would turn on which callback finished first.
+    *actioned*: Kimi is already Unassigned; manager 77 presses *button*: he is told the signup
+    has already been actioned. *replaced*: Kimi awaits approval, his row recording a fresh panel
+    posted after a correction; 77 presses *button* on the earlier panel, whose buttons Discord
+    would not take off: he is told the panel has been replaced by a newer one below and nothing
+    was changed. Either way one refusal line records it with that reason, nothing is asked of
+    the queue, no reason is waited for, and Kimi stays as he was. *unrecorded*: Kimi awaits
+    approval and his row records no panel, as one posted before the row kept it; 77 presses
+    *button* on a panel with a message id of its own: nothing is refused and no line says so,
+    Approve is carried out (Kimi Unassigned) and Request Changes or Reject waits for its reason.
+    *other-channel*: Kimi awaits approval, his row saved over for a later signup in another
+    channel, recording no panel there yet; 77 presses *button* on the panel left in Kimi's
+    earlier channel: refused as replaced, as above. The controls, each going through as
+    *unrecorded* does: *current-channel*, the same press made from the later channel;
+    *no-channel-id*, the same press carrying no channel id (Approve); *unrecorded-channel*, a
+    row recording no signup channel, pressed from the earlier channel."""
+    state = "UNASSIGNED" if case == "actioned" else "PENDING_ADMIN_APPROVAL"
+    league = await _league(tmp_path, state=state)
+    on_panel = None
+    channel_id: int | None = KIMI_CHANNEL
+    if case == "replaced":
+        await _panel_recorded(league, FRESH_PANEL)
+        on_panel = EARLIER_PANEL
+    elif case != "actioned":
+        on_panel = EARLIER_PANEL
+    if case in ("other-channel", "current-channel", "no-channel-id"):
+        await _signup_taken_over(league, LATER_CHANNEL)
+    elif case == "unrecorded-channel":
+        await _signup_taken_over(league, None)
+    if case == "current-channel":
+        channel_id = LATER_CHANNEL
+    elif case == "no-channel-id":
+        channel_id = None
+
+    press = await _press(league, button, on_panel=on_panel, channel_id=channel_id)
     await run_queue(league.bot)
 
-    assert "already been actioned" in _answered(press)
-    _assert_refusal_recorded(league, button, REVIEWER, "This signup has already been actioned.")
+    if case in GOES_THROUGH:
+        assert SUPERSEDED not in _answered(press)
+        assert _refusals(league) == []
+        if button == "approve_button":
+            assert len(await _changes_of(league, APPROVE_KIND)) == 1
+            assert _PENDING_REASONS == {}
+            assert await _driver_state(league) == "UNASSIGNED"
+        else:
+            assert len(_PENDING_REASONS) == 1
+            assert await _driver_state(league) == state
+        return
+    if case == "actioned":
+        assert "already been actioned" in _answered(press)
+        reason = "This signup has already been actioned."
+    else:
+        assert f"⛔ {SUPERSEDED}" in _answered(press)
+        reason = SUPERSEDED
+    _assert_refusal_recorded(league, button, REVIEWER, reason)
     await _nothing_asked(league)
     assert _PENDING_REASONS == {}
-    assert await _driver_state(league) == "UNASSIGNED"
+    assert await _driver_state(league) == state
 
 
 @pytest.mark.parametrize("button", BUTTONS, ids=["approve", "request-changes", "reject"])
