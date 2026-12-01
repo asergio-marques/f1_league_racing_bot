@@ -424,9 +424,10 @@ is kept. All three are discardable, with no `on_fault`: a fault stops the league
 job's, and what a Discard costs differs by job. A discarded open leaves no row, so that
 confirmation's lapse at a stop goes unrecorded; a discarded end leaves the row, which the next start
 records as lapsed though the confirmation was answered, and its stop notice says so
-(`ChangeType.bookkeeping`, which also keeps these jobs out of the queue's repeat check); a discarded lapse job loses the lines of every confirmation it covered, the core
-specification's "When the bot stops" saying the same. A pack clears the table in its one
-transaction, and a restore in `empty_queue_in`'s one commit. *Rejected:* a write made off the
+(`Step.discard_warning`); a discarded lapse job leaves its rows, since the Discard does not run its
+save, and the next start records them, the core specification's "When the bot stops" saying the
+same. `ChangeType.bookkeeping` keeps the three notes out of the queue's repeat check. A pack
+clears the table in its one transaction, and a restore in `empty_queue_in`'s one commit. *Rejected:* a write made off the
 queue, which would be a further exception to "every write is a change"; a timer in memory, which a
 restart drops unrecorded.
 
@@ -440,7 +441,8 @@ matched. The answer admits the press as `LeagueView` does, then answers it as th
 specification's "The record of what changed" says: a private panel's text becomes the refusal, and
 Discord's refusal of that edit, or a public message, whose buttons others may hold live, is
 answered privately. While the change queue is held the answer waits for the start-up, which
-registers the live views as it goes, and a press still unanswered when the wait ends is left alone.
+registers the live views as it goes, and a press still unanswered when the wait ends is told privately
+to try again and recorded, the message left as it stands.
 The store is handed the queue by the entry point (`hand_the_queue`), as a service is handed what it
 uses. `install_leftover_press` replaces the connection state's store in `create_bot`, before any
 view is added. *Rejected:* an `on_interaction` listener, which hears the presses a live view

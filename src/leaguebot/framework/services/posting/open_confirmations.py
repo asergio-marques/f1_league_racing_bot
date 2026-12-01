@@ -19,10 +19,11 @@ repeat check passes over: a note landing between two identical requests of a mem
 request, and the second is refused as a repeat.
 
 **Each is discardable, with no `on_fault` and no `on_check_fault`.** A fault stops the league's lane,
-as any job's does, and a Discard loses at most the lapse line of one confirmation, or those of the last stop. A
+as any job's does. A Discard of an open note loses at most the lapse line of one confirmation. A
 discarded end note leaves its row, which the next start records as lapsed though the confirmation
-was answered, and its stop notice says so (`DISCARD_MAY_LAPSE`). The stop notice names the job in plain words, "recording that a
-confirmation opened", "recording that a confirmation ended" or "recording the confirmations left
+was answered, and its stop notice says so (`DISCARD_MAY_LAPSE`). A discarded lapse job leaves its
+rows, since a Discard does not run its save, and the next start records them. The stop notice names
+the job in plain words, "recording that a confirmation opened", "recording that a confirmation ended" or "recording the confirmations left
 open at the last stop"; the first two for the confirmation's command, the member who opened it
 being the one the queue names as asking.
 

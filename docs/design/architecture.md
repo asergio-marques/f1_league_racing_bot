@@ -603,9 +603,11 @@ would make the file's write wait on a record of it.
 - **The same change is not queued twice in a row.** A change is named by what it does, what it acts
   on and the values it sets (approving a round's appeals, reposting a division's calendar, setting a
   division's channel to a given one), and that name is its key. A request's key is compared with the
-  last change saved on its own lane, whatever became of it, and the request is turned away as a repeat where they
-  match and that change is still waiting to be taken up: a member's request is refused, a bot's
-  dropped (the core specification's "How a change is carried out" holds what a member is told, and
+  last change saved on its own lane, whatever became of it, and the request is turned away as a repeat
+  where they match and that change is still waiting to be taken up. The bot's own bookkeeping notes
+  (`ChangeType.bookkeeping`, such as a confirmation's) are passed over in finding that change, so a
+  note landing between two identical requests leaves them one request. A member's request is
+  refused, a bot's dropped (the core specification's "How a change is carried out" holds what a member is told, and
   when a request is queued again). A change of a kind that may be repeated, such as a repost, is
   never turned away as a repeat, since it reads what it posts when it runs. A change that can only
   be done once, such as approving a round's appeals, is refused by the checks once it has been done,
