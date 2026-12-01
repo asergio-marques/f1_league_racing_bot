@@ -58,7 +58,15 @@ _DISCARDED = (
     "Nothing was added: no fake driver was created. Run `/test-mode roster sign-up-bulk` again."
 )
 _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
-_ALPHA_TAKEN = f"Line 2: a driver with ID {ALPHA} is already on this server."
+_ALPHA_TAKEN = f"Line 2: the ID {ALPHA} is **Mock Zero** on this server, not **Mock Alpha**."
+_ALPHA_SIGNED_UP = "Line 2: **Mock Alpha** has already signed up."
+_ALPHA_PLACED = "Line 2: **Mock Alpha** is already placed."
+
+#: Why a test naming a held ID fails until #729 is built.
+_NAME_CLASH = "#729: a held ID named under another name is not yet refused as another driver's"
+_SIGNED_UP_HELD = "#729: a held driver who has signed up is not yet refused as signed up"
+_PLACED_HELD = "#729: a held driver placed with no signup is not yet refused as placed"
+_HELD = "#729: sign-up-bulk does not yet sign up a held driver of the same name where it stands"
 _ALPHA_HOLDS_A_SIGNUP = (
     f"Line 2: the ID {ALPHA} still holds the signup of a deleted fake driver."
 )
@@ -391,6 +399,22 @@ async def _alpha_taken(league) -> None:
     )
 
 
+async def _alpha_unassigned(league) -> None:
+    """Mock Alpha is already a fake driver under its ID, at Unassigned."""
+    await league.write(
+        "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
+        "test_display_name) VALUES (?, 'UNASSIGNED', 1, 'Mock Alpha')",
+        ALPHA,
+    )
+
+
+async def _alpha_placed(league) -> None:
+    """The signup module is switched off, and Mock Alpha is already a fake driver under its ID at
+    Unassigned, as a driver placed while there is no signup stands."""
+    await _signup_module_off(league)
+    await _alpha_unassigned(league)
+
+
 async def _alpha_holds_a_signup(league) -> None:
     """Signup keeps a rejected signup under Mock Alpha's ID, as a deleted fake driver leaves it,
     and no driver holds the ID."""
@@ -437,7 +461,18 @@ _REFUSALS = [
     ),
     pytest.param(_no_slot, SIGN_UPS, "slot", id="no availability slot"),
     pytest.param(_signup_unwired, SIGN_UPS, "⛔", id="the signup module signed up to no hook"),
-    pytest.param(_alpha_taken, SIGN_UPS, _ALPHA_TAKEN, id="an ID already held"),
+    pytest.param(
+        _alpha_taken, SIGN_UPS, _ALPHA_TAKEN, id="an ID held under another name",
+        marks=pytest.mark.xfail(strict=True, reason=_NAME_CLASH),
+    ),
+    pytest.param(
+        _alpha_unassigned, SIGN_UPS, _ALPHA_SIGNED_UP, id="a driver already signed up",
+        marks=pytest.mark.xfail(strict=True, reason=_SIGNED_UP_HELD),
+    ),
+    pytest.param(
+        _alpha_placed, SIGN_UPS, _ALPHA_PLACED, id="a driver already placed",
+        marks=pytest.mark.xfail(strict=True, reason=_PLACED_HELD),
+    ),
     pytest.param(
         _alpha_holds_a_signup, SIGN_UPS, _ALPHA_HOLDS_A_SIGNUP, id="an ID that holds a signup",
     ),
@@ -461,10 +496,13 @@ async def test_a_list_it_cannot_sign_up_is_refused_at_the_ask_writing_nothing(
     holding it; or the test-mode nationality switch is turned off, Mock Alpha's line
     naming British. Admin submits Mock Alpha and Mock Beta. They are refused at once, seen by them
     alone, the fault named ("Signups" for the window, "not enabled" for the module off, "not
-    configured", "slot", Mock Alpha's ID as held or as still holding the signup of a deleted fake
-    driver, `/test-mode nationality`); nothing is queued, no driver, signup or audit entry is
-    written, the signup kept under Mock Alpha's ID staying the only one, and the log channel takes
-    one line, the refusal's, naming Admin and the reason their reply gives."""
+    configured", "slot", Mock Alpha's ID as Mock Zero's and not Mock Alpha's or as still holding the
+    signup of a deleted fake driver, `/test-mode nationality`); nothing is queued, no driver,
+    signup or audit entry is written, the signup kept under Mock Alpha's ID staying the only one,
+    and the log channel takes one line, the refusal's, naming Admin and the reason their reply
+    gives. So too where Mock Alpha is already a fake driver under its ID at Unassigned: refused as
+    having already signed up while the signup module is on, and as already placed where the module
+    is switched off; Mock Alpha is left as it stood."""
     interaction = _asks(league)
     opening = _asks(league)
     await _command()(league.cog, opening)
@@ -480,7 +518,13 @@ async def test_a_list_it_cannot_sign_up_is_refused_at_the_ask_writing_nothing(
     assert interaction.followup.send.await_args.kwargs.get("ephemeral") is True
     assert await change_rows(league.db_path) == []
     _refusal_logged(league, refusal)
-    if setup is _alpha_taken:
+    if setup in (_alpha_unassigned, _alpha_placed):
+        assert [
+            (row["test_display_name"], row["current_state"]) for row in await _drivers(league)
+        ] == [("Mock Alpha", "UNASSIGNED")]
+        assert await _signups(league) == []
+        assert await audit_rows(league.db_path) == []
+    elif setup is _alpha_taken:
         assert [row["test_display_name"] for row in await _drivers(league)] == ["Mock Zero"]
         assert await _signups(league) == []
         assert await audit_rows(league.db_path) == []
@@ -507,6 +551,104 @@ async def test_a_list_without_nationalities_is_taken_while_the_switch_is_off(lea
         (1, None), (1, None),
     ]
     assert last_said(interaction) == _SIGNED_UP
+
+
+#: The completed season before season 3, by id.
+_EARLIER_SEASON = SEASON_ID - 1
+
+
+async def _alpha_kept(league) -> int:
+    """Mock Alpha is a fake driver kept from season 2, a completed season: at Not Signed Up under
+    its ID, holding a history entry of season 2 (third in Am) and its approved signup to season 2,
+    French. Returns its profile's id."""
+    from leaguebot.core.utils.input_validator import parse_nationality
+
+    await league.write(
+        "INSERT INTO seasons (id, season_number, start_date, status) "
+        "VALUES (?, 2, '2025-09-01', 'COMPLETED')",
+        _EARLIER_SEASON,
+    )
+    await league.write(
+        "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
+        "test_display_name) VALUES (?, 'NOT_SIGNED_UP', 1, 'Mock Alpha')",
+        ALPHA,
+    )
+    [profile] = await league.rows("SELECT id FROM driver_profiles WHERE discord_user_id = ?", ALPHA)
+    await league.write(
+        "INSERT INTO driver_history_entries (discord_user_id, driver_profile_id, season_number, "
+        "division_name, final_position) VALUES (?, ?, 2, 'Am', 3)",
+        ALPHA, profile["id"],
+    )
+    await league.write(
+        "INSERT INTO signup_records (season_id, discord_user_id, nationality, created_at, "
+        "approved) VALUES (?, ?, ?, '2025-09-01T12:00:00+00:00', 1)",
+        _EARLIER_SEASON, ALPHA, parse_nationality("French"),
+    )
+    return int(profile["id"])
+
+
+@pytest.mark.xfail(strict=True, reason=_HELD)
+async def test_a_driver_already_on_the_server_is_signed_up_where_it_stands(league):
+    """The core specification's fake drivers and rosters: a fake driver kept from an earlier test
+    season is signed up for the next by the same list. Signups to season 3 are open, and Mock Alpha
+    is a fake driver kept from season 2: at Not Signed Up, with a history entry of season 2 and an
+    approved signup to season 2, French. Admin (77) submits Mock Alpha, British, and Mock Beta to
+    `/test-mode roster sign-up-bulk`, and the queue runs it. Mock Alpha is not created again: it is
+    the same driver, by its profile, ID and name, now Unassigned and seated nowhere, still holding
+    its history entry and its season 2 signup as they were, and holding beside it a new approved
+    signup to season 3 and the open window, British. Mock Beta is created and signed up as before.
+    Mock Alpha's audit entries are its signup's start and approval alone, with no
+    `TEST_DRIVER_ADDED`; Mock Beta's are its addition, its signup's start and its approval. The
+    reply counts both drivers signed up ("✅ Signed up and approved **2** fake driver(s). ..."), and
+    so does the log line (`drivers_signed_up: 2`)."""
+    from leaguebot.core.utils.input_validator import parse_nationality
+
+    profile = await _alpha_kept(league)
+    interaction = _asks(league)
+
+    await _submit(league, interaction)
+    await run_queue(league.bot)
+
+    assert await _drivers(league) == [
+        {"discord_user_id": uid, "test_display_name": name, "current_state": "UNASSIGNED",
+         "team_instance_id": None}
+        for uid, name in ((ALPHA, "Mock Alpha"), (BETA, "Mock Beta"))
+    ]
+    assert [row["id"] for row in await league.rows(
+        "SELECT id FROM driver_profiles WHERE discord_user_id = ?", ALPHA
+    )] == [profile]
+    assert [
+        (row["driver_profile_id"], row["season_number"], row["division_name"],
+         row["final_position"])
+        for row in await league.rows(
+            "SELECT * FROM driver_history_entries WHERE discord_user_id = ?", ALPHA
+        )
+    ] == [(profile, 2, "Am", 3)]
+    assert [
+        (row["discord_user_id"], row["season_id"], row["window_id"], row["approved"],
+         row["nationality"])
+        for row in await _signups(league)
+    ] == [
+        (ALPHA, _EARLIER_SEASON, None, 1, parse_nationality("French")),
+        (ALPHA, SEASON_ID, league.window, 1, parse_nationality("British")),
+        (BETA, SEASON_ID, league.window, 1, None),
+    ]
+    entries = await audit_rows(league.db_path)
+    for uid, kinds in (
+        (ALPHA, ["SIGNUP_START", "SIGNUP_APPROVE"]),
+        (BETA, ["TEST_DRIVER_ADDED", "SIGNUP_START", "SIGNUP_APPROVE"]),
+    ):
+        assert [
+            row["change_type"] for row in entries
+            if uid in (str((row["old_value"] or {}).get("discord_user_id")),
+                       str((row["new_value"] or {}).get("user_id")))
+        ] == kinds
+    assert len(entries) == 5
+    assert last_said(interaction) == _SIGNED_UP
+    assert _lines(league) == [
+        f"{_NAMED} | /test-mode roster sign-up-bulk | Success\n"
+        "  drivers_signed_up: 2"
+    ]
 
 
 @pytest.mark.parametrize(

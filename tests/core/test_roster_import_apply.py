@@ -17,12 +17,21 @@ import pytest
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.utils.roster_import import SYNTHETIC_ID_BASE, parse_roster_csv
 from tests.support.driver_records_hooks import signed_up_read
+from tests.support.switches import switches
 
 
 SERVER_ID = 7700
 
 
 HEADER = "ID,Driver name"
+
+#: Why a test calling the roster's writer fails until #729 is built: the writer does not yet take
+#: the module service it asks the signup switch of.
+_SWITCH = "#729: the roster's writer does not take the module service yet"
+
+#: Why the every-fault test fails until #729 is built: a held ID is still named as already on
+#: the server, not as another driver's.
+_NAME_CLASH = "#729: a held ID named under another name is not yet refused as another driver's"
 
 
 @pytest.fixture
@@ -75,11 +84,14 @@ def _row(offset, name):
 
 async def _bulk(path, drivers):
     """Create *drivers* through the roster's writer, on a connection of the test's own, committed
-    as a change's save commits it, signup asked who has signed up as the builder asks it."""
+    as a change's save commits it, signup asked who has signed up as the builder asks it, and the
+    signup module on."""
     from leaguebot.core.services.test_mode.test_roster_service import add_test_drivers_in_bulk_on
 
     async with get_connection(path) as db:
-        result = await add_test_drivers_in_bulk_on(db, drivers, signed_up_read=signed_up_read())
+        result = await add_test_drivers_in_bulk_on(
+            db, drivers, signed_up_read=signed_up_read(), modules=switches(signup=True)
+        )
         await db.commit()
     return result
 
@@ -103,6 +115,7 @@ async def _created(path) -> list[tuple[str, str]]:
 # ── The happy path ────────────────────────────────────────────────────────
 
 
+@pytest.mark.xfail(strict=True, reason=_SWITCH)
 async def test_a_roster_is_created_at_not_signed_up_and_unseated(season):
     """The core specification's fake drivers, created at Not Signed Up: a roster of Quicksilver
     and Badger is imported into a season holding free seats in both divisions. Both are fake
@@ -124,6 +137,7 @@ async def test_a_roster_is_created_at_not_signed_up_and_unseated(season):
         assert (await cursor.fetchone())[0] == 0
 
 
+@pytest.mark.xfail(strict=True, reason=_SWITCH)
 @pytest.mark.parametrize("first, second", [(7, 9), (40, 41)],
                          ids=["7 and 9", "40 and 41, not consecutive with 1"])
 async def test_the_ids_written_are_the_ids_the_file_named(season, first, second):
@@ -137,14 +151,15 @@ async def test_the_ids_written_are_the_ids_the_file_named(season, first, second)
     ]
 
 
+@pytest.mark.xfail(strict=True, reason=_NAME_CLASH)
 async def test_every_fault_is_reported_at_once(season):
-    """Which is what importing the same file twice looks like. Quicksilver and Badger are
-    imported, and Quicksilver signs up; signup also keeps a signup under the next two IDs, one
-    rejected and one approved, as deleted fake drivers leave them. Then a file is imported naming
-    Quicksilver's and Badger's IDs again under other names, the two IDs holding a signup, and one
-    free ID: the import creates nobody, not even the free ID's driver. It names Quicksilver's and
-    Badger's IDs as already on this server, Quicksilver's only so though it holds a signup too, and
-    each of the next two as still holding the signup of a deleted fake driver, line by line."""
+    """Quicksilver and Badger are imported, and Quicksilver signs up; signup also keeps a signup
+    under the next two IDs, one rejected and one approved, as deleted fake drivers leave them. Then
+    a file is imported naming Quicksilver's and Badger's IDs again under other names, Kestrel and
+    Wolf, the two IDs holding a signup, and one free ID: the import creates nobody, not even the
+    free ID's driver. It names Quicksilver's and Badger's IDs as theirs on this server and not
+    Kestrel's or Wolf's, Quicksilver's only so though it holds a signup too, and each of the next
+    two as still holding the signup of a deleted fake driver, line by line."""
     await _apply(season, _csv(_row(1, "Quicksilver"), _row(2, "Badger")))
     async with get_connection(season) as db:
         for offset, approved in ((1, 1), (3, 0), (4, 1)):
@@ -161,14 +176,16 @@ async def test_every_fault_is_reported_at_once(season):
 
     assert created == 0
     assert errors == [
-        f"Line 2: a driver with ID {SYNTHETIC_ID_BASE + 1} is already on this server.",
-        f"Line 3: a driver with ID {SYNTHETIC_ID_BASE + 2} is already on this server.",
+        f"Line 2: the ID {SYNTHETIC_ID_BASE + 1} is **Quicksilver** on this server, "
+        "not **Kestrel**.",
+        f"Line 3: the ID {SYNTHETIC_ID_BASE + 2} is **Badger** on this server, not **Wolf**.",
         f"Line 4: the ID {SYNTHETIC_ID_BASE + 3} still holds the signup of a deleted fake driver.",
         f"Line 5: the ID {SYNTHETIC_ID_BASE + 4} still holds the signup of a deleted fake driver.",
     ]
     assert [name for _uid, name in await _created(season)] == ["Quicksilver", "Badger"]
 
 
+@pytest.mark.xfail(strict=True, reason=_SWITCH)
 async def test_no_season_is_reported(tmp_path):
     path = str(tmp_path / "empty.db")
     await run_migrations(path)
@@ -183,6 +200,7 @@ async def test_no_season_is_reported(tmp_path):
 # ── The real file ─────────────────────────────────────────────────────────
 
 
+@pytest.mark.xfail(strict=True, reason=_SWITCH)
 async def test_the_import_is_what_roster_add_would_have_produced(season):
     """Created drivers must be indistinguishable from ones added one at a time, or the
     rest of test mode — listing, signup, placement — would treat them differently: a fake driver
