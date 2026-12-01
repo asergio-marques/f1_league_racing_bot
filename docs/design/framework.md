@@ -415,7 +415,8 @@ to (`bind`) where it is not, since a press the handler has deferred can no longe
 through its response. A press claims the panel first, so a second arriving before the first has
 closed it is refused and does nothing, and a lapse after a claim does nothing (the core specification,
 "The record of what changed"). The view is handed the queue, the router, the member, the command's
-name and the lapse's detail and looks nothing up on the bot. An edit Discord refuses leaves the
+name and the lapse's detail and looks nothing up on the bot. A panel no command opened takes
+`named_as_panel`, so that the notes name it as it is and not as "<name>'s confirmation". An edit Discord refuses leaves the
 outcome standing and writes one line to the log channel (`buttons_not_removed_line`; "How a change is
 carried out"): a reply is not a job, so the refusal stops no lane. *Rejected:* deleting the panel, and
 a message beside it, for the reasons the constitution's Principle VII, "Buttons", gives.
