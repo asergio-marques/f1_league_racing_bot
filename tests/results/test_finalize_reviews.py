@@ -1082,6 +1082,54 @@ async def test_an_approval_goes_ahead_with_its_clear_still_in_hand(tmp_path):
     assert await stopped_at(league) is None
 
 
+async def test_each_check_lets_through_only_the_partner_saved_with_it(tmp_path):
+    """**#750, Gate 3 of slice 2.** Alex presses "Yes, clear and proceed with no corrections" on
+    round 3's appeals review (Pro), so the clear and the approval are saved together, tied by one
+    token. Each check lets its own partner through and no other:
+
+    - with round 3's lane stopped, the clear waits in hand. A staging check of the review made for
+      an approval carrying that token finds nothing in its way; one made for an approval carrying
+      another token, or none, finds the clear in its way;
+    - with the league's lane stopped instead, the approval waits in hand. The clear's own check,
+      made with that token, does not find the appeals being approved; made with another token, or
+      none, it finds them being approved and refuses.
+
+    The amendment's approval check asks the same staging check, with its own payload's token."""
+    from leaguebot.results.services.review.review_confirm_change import staging_in_hand
+    from leaguebot.results.services.review.review_state import _appeals_review_moved_on
+
+    being_approved = "⏳ This round's appeals are being approved."
+    for each in ("clear_waits", "approval_waits"):
+        (tmp_path / each).mkdir()
+
+    clear_waits = await _appeals_league(tmp_path / "clear_waits")
+    await block_queue(clear_waits, lane=f"channel:{SUBMISSION_CHANNEL}")
+    await _clear_and_proceed(clear_waits, _appeals_review(clear_waits))
+    await run_queue(clear_waits.bot)
+
+    [clear] = await changes_of(clear_waits.db_path, STAGE)
+    assert clear["state"] == "QUEUED"
+    token = json.loads(clear["payload"])["with_approval"]
+    assert token
+    for other, in_the_way in ((token, False), ("another", True), (None, True)):
+        assert await staging_in_hand(
+            clear_waits.db_path, ROUND_ID, except_clear_saved_with=other
+        ) is in_the_way, other
+
+    approval_waits = await _appeals_league(tmp_path / "approval_waits")
+    await block_queue(approval_waits)
+    state = _appeals_review(approval_waits)
+    await _clear_and_proceed(approval_waits, state)
+
+    [approval] = await changes_of(approval_waits.db_path, APPEALS)
+    assert approval["state"] == "QUEUED"
+    token = json.loads(approval["payload"])["with_clear"]
+    assert token
+    assert await _appeals_review_moved_on(state, saved_with=token) != being_approved
+    for other in ("another", None):
+        assert await _appeals_review_moved_on(state, saved_with=other) == being_approved, other
+
+
 async def test_an_amendment_s_appeals_clear_is_saved_with_its_approval(tmp_path):
     """**S2-4, S2-6.** Round 3's amendment (Pro) is at its appeals stage in the amendment channel,
     Lewis's correction staged, and that channel's lane is stopped at a fault. Alex adds a
