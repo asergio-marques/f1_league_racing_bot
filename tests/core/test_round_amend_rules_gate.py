@@ -773,7 +773,11 @@ async def test_every_round_amend_refusal_reaches_the_log_channel(tmp_path, case,
             interaction.user.id = USER_ID + 1
         if case == "confirm round gone":
             cog.bot.season_service.get_round = AsyncMock(return_value=None)
-        await _view(cog, [("track_name", NEW_TRACK)]).confirm.callback(interaction)
+        view = _view(cog, [("track_name", NEW_TRACK)])
+        edit = AsyncMock()
+        view.bind(edit)
+        await view.confirm.callback(interaction)
+        await _settle()
     else:
         if case == "no season":
             cog.bot.season_service.get_confirmed_season = AsyncMock(return_value=None)
@@ -794,6 +798,12 @@ async def test_every_round_amend_refusal_reaches_the_log_channel(tmp_path, case,
     assert line.startswith("⛔ ")
     assert "/round amend" in line
     assert f"refused for Manager (<@{refused}>)" in line
+    if case == "confirm round gone":
+        # The panel refused the press itself, so it says in place what became of it, with no
+        # buttons left, and stops.
+        [closed] = _closings(interaction, edit)
+        assert closed
+        assert view.is_finished()
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_YET)

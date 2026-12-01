@@ -617,15 +617,20 @@ async def test_a_staging_fault_says_nothing_was_restored(live, monkeypatch):
 @pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_backup_found_unreadable_at_the_confirmation_is_refused_and_recorded(live):
     """A scheduler backup that is not a readable database is something the maintainer can act
-    on, so the press is refused with today's reason and the refusal recorded (#482)."""
+    on, so the press is refused with today's reason and the refusal recorded (#482). The panel
+    refused the press itself, so it says in place what became of it, with no buttons left, and
+    stops (#750)."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
     bs.backup_path(live.jobs).write_bytes(b"not a database at all")
     view = _view(cog)
+    edit = AsyncMock()
+    view.bind(edit)
     interaction = _recorded(cog, "test-mode backup restore")
 
     await view.confirm.callback(interaction)
+    await _settle()
 
     reason = (
         "the saved scheduler backup (scheduler.bkup.db) is not a readable database, so it "
@@ -636,6 +641,9 @@ async def test_a_backup_found_unreadable_at_the_confirmation_is_refused_and_reco
     [line] = _log_lines(cog)
     assert line.startswith("⛔ ")
     assert line.endswith(f" refused for Manager (<@{USER_ID}>) — {reason}")
+    [closed] = _closings(interaction.response.edit_message, edit)
+    assert closed
+    assert view.is_finished()
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_YET)
