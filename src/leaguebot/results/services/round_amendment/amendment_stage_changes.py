@@ -130,6 +130,7 @@ from leaguebot.results.services.review.review_posting import (
     posting_steps,
 )
 from leaguebot.results.services.review.review_confirm_change import STAGING_IN_HAND, staging_in_hand
+from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.standings.standings_service import cascade_recompute_from_round_on
 from leaguebot.results.services.review.verdict_announcement_service import (
     _banners_heading_sanctions_on,
@@ -476,6 +477,7 @@ def amendment_stage_changes(
         await db.execute(
             "UPDATE round_submission_channels SET closed = 1 WHERE round_id = ?", (round_id,)
         )
+        await drop_choices_on(db, round_id)
         await db.execute(
             "UPDATE round_amend_channels SET closed_at = ? WHERE round_id = ? AND channel_id = ?",
             (when.isoformat(), round_id, channel_id),

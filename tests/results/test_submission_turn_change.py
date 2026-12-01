@@ -1354,8 +1354,6 @@ async def _pack_the_bot(db: Any) -> None:
     await results_purge_service.bot_packed_on(db)
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a picker's row is not recorded, nor dropped when "
-                                       "its submission closes")
 @pytest.mark.parametrize("close", [
     pytest.param(_close_by_cancellation, id="closed-by-a-cancellation"),
     pytest.param(_erase_round_results, id="results-erased"),

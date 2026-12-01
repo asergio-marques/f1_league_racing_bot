@@ -94,6 +94,7 @@ from leaguebot.results.models.standings_snapshot import (
     TeamStandingsSnapshot,
 )
 from leaguebot.results.services.standings import standings_service
+from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.publishing.results_post_service import (
     DRAWN_LINES_ATTRIBUTE,
     PICTURE_FAULTS_ATTRIBUTE,
@@ -1339,6 +1340,7 @@ async def _record_submission_channel_gone(
         "DELETE FROM round_submission_channels WHERE round_id = ? AND channel_id = ?",
         (int(payload["round_id"]), int(payload["channel_id"])),
     )
+    await drop_choices_on(db, int(payload["round_id"]))
 
 
 def cancellation_delete_step() -> Step:

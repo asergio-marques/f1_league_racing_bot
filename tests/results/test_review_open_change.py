@@ -1512,8 +1512,6 @@ async def test_an_appeals_reopening_whose_round_moved_on_is_dropped_on_retry(tmp
     assert change["state"] == "DONE"
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a picker's row is not dropped when a stale "
-                                       "review's submission channel is closed")
 async def test_recovery_closes_a_final_round_left_with_an_open_channel(tmp_path):
     """Only a run from before #439 can leave a final round with its channel open. It is closed,
     with a line, rather than its dead review posted again at every restart, and the row of a

@@ -265,8 +265,6 @@ async def test_a_league_with_no_command_channel_configured_still_works(tmp_path)
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a picker's row is not dropped when the round's "
-                                       "submission row gives way to a new one")
 async def test_a_previous_row_is_replaced_rather_than_colliding(tmp_path):
     """A closed submission or a row orphaned by a restart would hit the UNIQUE constraint
     — and the channel would already exist in Discord, leaving one nobody could close. Round 3

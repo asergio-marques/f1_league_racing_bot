@@ -584,8 +584,6 @@ async def test_recovery_leaves_alone_an_amendment_whose_stage_is_in_hand(tmp_pat
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a picker's row is not dropped when the "
-                                       "amendment's last stage closes the round's submission")
 async def test_a_stop_after_the_last_stage_is_saved_finishes_the_rebuild_on_restart(tmp_path):
     """Round 3's amendment is at its appeals stage, a points-configuration picker of the round
     still recorded in the amendment channel. The stage is approved and the bot stops just after

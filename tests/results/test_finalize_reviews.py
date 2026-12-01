@@ -733,8 +733,6 @@ async def test_the_divisions_status_is_reconsidered(tmp_path):
     ) == "FINISHED"
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a picker's row is not dropped when the appeals "
-                                       "approval closes the submission")
 async def test_the_submission_channel_is_closed(tmp_path):
     """Round 3's appeals are approved with a points-configuration picker still recorded in its
     submission channel: the submission is closed, its channel deleted, and the picker's row

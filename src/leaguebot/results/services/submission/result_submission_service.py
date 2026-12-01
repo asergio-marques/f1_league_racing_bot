@@ -51,6 +51,7 @@ from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.framework.utils.member_names import interaction_member
 from leaguebot.results.services.publishing.results_post_service import _parse_ids
 from leaguebot.results.services.review.review_posting import DELETE_CHANNEL
+from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.submission.paste_reading import ParsedQualifyingRow, ParsedRaceRow, _parse_time_to_ms
 from leaguebot.results.services.points.scoring import _apply_points_in_tx
 
@@ -251,13 +252,15 @@ async def close_submissions_on(
     nothing, and give ``(round_id, channel_id)`` for each so that its channel can be deleted.
 
     The channel's deletion is a job of its own after the save (`delete_channel`); this is the
-    save's half of a submission's closing.
+    save's half of a submission's closing, and it drops the round's picker rows (`config_choices`)
+    with it, so that none outlives its channel.
     """
     closed = [(each.round_id, each.channel_id) for each in await open_submissions_on(db, round_ids)]
     for round_id, _channel_id in closed:
         await db.execute(
             "UPDATE round_submission_channels SET closed = 1 WHERE round_id = ?", (round_id,)
         )
+        await drop_choices_on(db, round_id)
     return closed
 
 

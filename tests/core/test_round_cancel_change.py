@@ -1419,8 +1419,6 @@ def _channel_deleted(league: Any) -> bool:
     return ("delete_channel", SUBMISSION_CHANNEL, SUBMISSION_CHANNEL) in league.events
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a picker's row is not dropped when a cancellation "
-                                       "deletes its submission channel")
 async def test_a_round_whose_open_submission_has_accepted_nothing_is_cancelled_and_its_channel_deleted(
     tmp_path,
 ):

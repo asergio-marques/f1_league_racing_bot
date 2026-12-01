@@ -123,6 +123,7 @@ from leaguebot.results.services.submission.submission_steps import (
     POST,
     POST_PROMPT,
     create_channel_step,
+    drop_choices_on,
     post_prompt_step,
     post_step,
 )
@@ -263,6 +264,7 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
         the UNIQUE constraint) with the channel just made, in the save that marks the job done."""
         round_id = int(ctx.payload["round_id"])
         await db.execute("DELETE FROM round_submission_channels WHERE round_id = ?", (round_id,))
+        await drop_choices_on(db, round_id)
         await db.execute(
             "INSERT INTO round_submission_channels (round_id, channel_id, created_at, closed) "
             "VALUES (?, ?, ?, 0)",
@@ -493,6 +495,7 @@ def submission_restart_change() -> ChangeType:
             return StepResult(result={"cleared": False})
         await db.execute("DELETE FROM session_results WHERE round_id = ?", (round_id,))
         await db.execute("DELETE FROM round_submission_channels WHERE round_id = ?", (round_id,))
+        await drop_choices_on(db, round_id)
         line = (
             "System | Bot restarted mid-result-submission | Notice\n"
             f"  round: R{facts.round_number}\n"
@@ -851,6 +854,7 @@ def submission_close_change() -> ChangeType:
             "UPDATE round_submission_channels SET closed = 1 WHERE round_id = ?",
             (int(ctx.step_payload["round_id"]),),
         )
+        await drop_choices_on(db, int(ctx.step_payload["round_id"]))
 
     return ChangeType(
         kind=CLOSE_KIND,
@@ -868,5 +872,5 @@ def submission_close_change() -> ChangeType:
         outcome=lambda _ctx: "",
         lane=lane,
         conversation_open=conversation_open,
-        writes=("round_submission_channels",),
+        writes=("round_submission_channels", "config_choices"),
     )

@@ -149,6 +149,7 @@ from leaguebot.results.services.review.review_posting import (
 from leaguebot.results.services.standings.standings_service import compute_and_persist_round_on
 from leaguebot.results.services.submission.submission_steps import (
     TAKE_DOWN_CHOICE,
+    drop_choices_on,
     post_step,
     take_down_choice_step,
 )
@@ -1241,6 +1242,7 @@ def close_stale_change() -> ChangeType:
             "UPDATE round_submission_channels SET closed = 1 WHERE round_id = ?",
             (int(ctx.step_payload["round_id"]),),
         )
+        await drop_choices_on(db, int(ctx.step_payload["round_id"]))
         await _record_channel_deleted(db, ctx, result)
 
     async def close(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:

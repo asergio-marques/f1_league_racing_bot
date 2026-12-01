@@ -248,6 +248,13 @@ async def _forget_choice(db: aiosqlite.Connection, ctx: StepContext, _result: St
     )
 
 
+async def drop_choices_on(db: aiosqlite.Connection, round_id: int) -> None:
+    """Delete every `config_choices` row of *round_id* on *db*, committing nothing: the picker
+    rows of a submission that is closed or deleted in the save that calls it, so that none
+    outlives its channel. Every save that closes a round's submission calls it."""
+    await db.execute("DELETE FROM config_choices WHERE round_id = ?", (round_id,))
+
+
 async def _choice_still_recorded(ctx: StepContext) -> bool:
     """Whether the picker's row stands: one taken down already, by an earlier job, is not edited
     twice."""
@@ -338,6 +345,7 @@ __all__ = [
     "POST_PROMPT",
     "TAKE_DOWN_CHOICE",
     "create_channel_step",
+    "drop_choices_on",
     "post_choice_step",
     "post_prompt_step",
     "post_step",

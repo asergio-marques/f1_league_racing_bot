@@ -132,8 +132,6 @@ async def _kinds(league: SeasonLeague) -> list[str]:
             if row["kind"] in (KIND, OPEN_KIND, TURN_KIND)]
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a picker's row is not dropped when a restart "
-                                       "clears the submission it was posted in")
 async def test_a_first_paste_cut_short_is_cleared_and_reopened_as_jobs(tmp_path):
     """Round 3's submission was open in channel 690, one session accepted and a
     points-configuration picker standing in it, when the bot stopped. At the restart the recovery
@@ -455,8 +453,6 @@ async def _kinds_asked(league: SeasonLeague) -> list[str]:
     return [row["kind"] for row in await change_rows(league.db_path)]
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a picker's row is not dropped when its "
-                                       "submission channel is closed")
 @pytest.mark.parametrize(
     "in_review", [False, True], ids=["review flag clear", "review flag stands"],
 )
