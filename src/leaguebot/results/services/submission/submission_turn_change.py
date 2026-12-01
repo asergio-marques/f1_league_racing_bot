@@ -80,9 +80,11 @@ from leaguebot.results.services.submission.submission_changes import ALL_CANCELL
 from leaguebot.results.services.submission.submission_steps import (
     POST,
     POST_PROMPT,
+    TAKE_DOWN_CHOICE,
     post_choice_step,
     post_prompt_step,
     post_step,
+    take_down_choice_step,
 )
 from leaguebot.results.utils import results_formatter
 from leaguebot.results.utils.fastest_lap import has_recorded_lap
@@ -760,6 +762,7 @@ def turn_steps(
             POST_CONFIG_CHOICE, choice_view, describing="posting the points configuration choice",
             record=record_choice,
         ),
+        TAKE_DOWN_CHOICE: take_down_choice_step(),
         POST_OPENING_REVIEW: Step(
             POST_OPENING_REVIEW, StepKind.ACT, post_opening_review,
             describe=describe_opening_review,

@@ -15,6 +15,9 @@ queue saves and resumes them.
 - **`post_step(name)`** is an `ACT`: it posts one line in the dialogue's channel, mentioning the
   roles its payload names and nobody else; a refusal stops the queue. A dialogue's opening, its
   acknowledgements and its refusals are posted through it.
+- **`take_down_choice_step()`** is an `EDIT`: it edits a points-configuration picker to a closing
+  line with no buttons, and its record deletes the picker's row in `config_choices`. A picker or
+  channel already gone completes it; an edit Discord refuses stops the lane.
 - **`post_prompt_step()`** is an `ACT`: it posts the prompt asking for one session's results, with
   its format hint, in the dialogue's channel; a refusal stops the queue.
 
@@ -34,7 +37,10 @@ from leaguebot.framework.models.change import GuildUnavailable, StepFailedOnDisc
 from leaguebot.core.models.round import RoundFormat
 from leaguebot.framework.services.queue.change_types import Step, StepContext
 from leaguebot.core.services.seasons import season_service
-from leaguebot.framework.services.posting.owned_channel_handler import post_in_owned_channel
+from leaguebot.framework.services.posting.owned_channel_handler import (
+    edit_in_owned_channel,
+    post_in_owned_channel,
+)
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.results.utils.tyre_compound import tyre_compound_list
@@ -45,6 +51,7 @@ from leaguebot.results.utils import results_formatter
 CREATE_CHANNEL = "create_channel"
 POST = "post"
 POST_PROMPT = "post_prompt"
+TAKE_DOWN_CHOICE = "take_down_choice"
 
 Record = Callable[[aiosqlite.Connection, StepContext, StepResult], Awaitable[None]]
 
@@ -220,6 +227,78 @@ def post_choice_step(
     return Step(name, StepKind.ACT, post, describe=describe, record=record)
 
 
+@posts_in_a_job
+async def _close_choice(message: discord.PartialMessage, text: str) -> None:
+    """The one place a picker is closed: *message* edited to *text* with no buttons. A message
+    already gone raises `discord.NotFound` untouched, for the queue to complete the job on; any
+    other refusal raises `StepFailedOnDiscord`."""
+    try:
+        await edit_in_owned_channel(
+            message, mentions=discord.AllowedMentions.none(), content=text, view=None
+        )
+    except discord.NotFound:
+        raise
+    except discord.HTTPException as error:
+        raise StepFailedOnDiscord("the points-configuration choice could not be closed") from error
+
+
+async def _forget_choice(db: aiosqlite.Connection, ctx: StepContext, _result: StepResult) -> None:
+    await db.execute(
+        "DELETE FROM config_choices WHERE message_id = ?", (int(ctx.step_payload["message_id"]),)
+    )
+
+
+async def _choice_still_recorded(ctx: StepContext) -> bool:
+    """Whether the picker's row stands: one taken down already, by an earlier job, is not edited
+    twice."""
+    async with get_connection(ctx.db_path) as db:
+        row = await (
+            await db.execute(
+                "SELECT 1 FROM config_choices WHERE message_id = ?",
+                (int(ctx.step_payload["message_id"]),),
+            )
+        ).fetchone()
+    return row is not None
+
+
+def _choice_gone_line(ctx: StepContext) -> str:
+    return (
+        "RESULTS | points-configuration choice | CHOICE GONE\n"
+        f"  channel: <#{ctx.step_payload['channel_id']}>\n"
+        "  note: the choice was deleted before it could be closed; nothing is left to close."
+    )
+
+
+def take_down_choice_step() -> Step:
+    """The job that closes a points-configuration picker: its message edited to a closing line
+    with its buttons taken off, and its `config_choices` row deleted in the save that marks the
+    job done.
+
+    The payload is ``channel_id``, ``message_id`` and ``text``, the line the picker is closed
+    with. It is due only while the row stands, so no picker is edited twice. A picker or channel
+    already gone completes it, the record run; an edit Discord refuses stops the lane.
+    """
+
+    async def run(ctx: StepContext) -> StepResult:
+        payload = ctx.step_payload
+        guild = await _guild(ctx)
+        channel = guild.get_channel(int(payload["channel_id"]))
+        if not isinstance(channel, discord.TextChannel):
+            return StepResult(result={"gone": True}, lines=(_choice_gone_line(ctx),))
+        await _close_choice(
+            channel.get_partial_message(int(payload["message_id"])), str(payload["text"])
+        )
+        return StepResult(result={"closed": True})
+
+    async def describe(ctx: StepContext) -> str:
+        return f"closing a points-configuration choice in <#{ctx.step_payload['channel_id']}>"
+
+    return Step(
+        TAKE_DOWN_CHOICE, StepKind.EDIT, run, still_due=_choice_still_recorded,
+        describe=describe, gone_line=_choice_gone_line, record=_forget_choice,
+    )
+
+
 def post_prompt_step() -> Step:
     """The job that posts the prompt for one session in a dialogue's channel.
 
@@ -257,9 +336,11 @@ __all__ = [
     "CREATE_CHANNEL",
     "POST",
     "POST_PROMPT",
+    "TAKE_DOWN_CHOICE",
     "create_channel_step",
     "post_choice_step",
     "post_prompt_step",
     "post_step",
     "session_prompt",
+    "take_down_choice_step",
 ]
