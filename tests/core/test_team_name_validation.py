@@ -336,7 +336,6 @@ def test_full_name_must_be_unique_ignoring_case():
     assert validate_full_name("Red Bull Racing", taken) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#713: Unseated is not yet refused as a full name")
 @pytest.mark.parametrize("full_name", ["Unseated", "UNSEATED", "  unseated "])
 def test_the_word_drawn_for_a_driver_with_no_seat_is_refused_as_a_full_name(full_name):
     """A driver holding no seat reads "Unseated" in the standings and on the attendance sheet,

@@ -3,6 +3,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+#: What the standings and the attendance sheet show as the team of a driver who holds no seat.
+#: Core holds it because core refuses it as a team's full name, so that no team reads the same as
+#: a driver without one; the image module spells it on the graphics.
+UNSEATED_TEAM_NAME = "Unseated"
+
 
 @dataclass
 class DefaultTeam:

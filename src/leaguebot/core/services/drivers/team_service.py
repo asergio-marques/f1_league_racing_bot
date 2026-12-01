@@ -10,7 +10,9 @@ import aiosqlite
 
 from leaguebot.framework.db.database import get_connection, inserted_id
 from leaguebot.framework.models.refusal import Refused
-from leaguebot.core.models.team import DefaultTeam, PlacedDriver, SeatedDriver, SeatHolder, TeamInstance
+from leaguebot.core.models.team import (
+    UNSEATED_TEAM_NAME, DefaultTeam, PlacedDriver, SeatedDriver, SeatHolder, TeamInstance,
+)
 from leaguebot.core.utils.asset_slug import normalise
 from leaguebot.core.utils.input_validator import NAME, parse_role_mention, parse_user_mention
 
@@ -116,8 +118,10 @@ def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> s
 
     The full name is what every post and graphic shows. It is never typed to name a
     team, so it holds no rule of a reference: only the rules every name a league types is held
-    to (``NAME``), a length, and uniqueness — two teams showing the same name could not be told
-    apart in a standings table.
+    to (``NAME``), a length, uniqueness — two teams showing the same name could not be told
+    apart in a standings table — and that it is not ``UNSEATED_TEAM_NAME``, in any case, which is
+    what the standings and the attendance sheet show for a driver holding no seat. A name merely
+    containing that word is a name.
 
     *taken* maps an already-taken full name, casefolded, to the full name that holds it, the
     Reserve team's included. Omit it to check only the properties of the name itself.
@@ -137,6 +141,12 @@ def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> s
     refusal = NAME.check("full name", trimmed).refusal
     if refusal is not None:
         return refusal
+
+    if trimmed.casefold() == UNSEATED_TEAM_NAME.casefold():
+        return (
+            f'"{trimmed}" is what the standings and the attendance sheet show for a driver who '
+            f"holds no seat, so it cannot be a team's full name. Choose another name."
+        )
 
     clash = (taken or {}).get(trimmed.casefold())
     if clash is not None:

@@ -489,7 +489,6 @@ async def test_a_team_is_refused_a_full_name_another_team_shows(tmp_path, full_n
     assert [t.name for t in await TeamService(db_path).get_default_teams()] == ["RBR", RESERVE]
 
 
-@pytest.mark.xfail(strict=True, reason="#713: Unseated is not yet refused as a full name")
 async def test_unseated_is_refused_as_a_full_name_on_add_and_on_modify(tmp_path):
     """"Unseated" is what a driver holding no seat reads in the standings and on the attendance
     sheet, so neither `/team add` nor `/team modify` may give a team that full name, and nothing
