@@ -28,6 +28,11 @@ from tests.support.scheduler import PausingScheduler
 
 SERVER_ID = 9100
 
+NOT_YET = (
+    "#750: the backup question is not yet a one-shot panel that says its cancel and its expiry "
+    "in the question"
+)
+
 
 def _view_class():
     """The question's view, `season_review_workflows.BackupBeforeApprovalView`."""
@@ -55,16 +60,41 @@ def _cog(*, test_mode: bool = True, db_path: str = ":memory:"):
     # The log channel takes a line, as a real one does, so a save that records itself is not
     # stopped by the test's own stand-in.
     cog.bot.output_router.post_log = AsyncMock()
+    # The question notes itself open and ended on the queue, as the bot's bookkeeping (#750).
+    cog.bot.change_queue.ask = AsyncMock(return_value=1)
     return cog
 
 
 def _interaction():
+    """A press or an approval nothing has answered yet: deferring it, replying to it or editing
+    the message its buttons are on answers it, as Discord's does."""
     interaction = MagicMock()
     interaction.guild_id = SERVER_ID
-    interaction.response.defer = AsyncMock()
-    interaction.followup.send = AsyncMock()
+    answered = {"done": False}
+
+    async def _answer(*_args, **_kwargs):
+        answered["done"] = True
+
+    interaction.response.defer = AsyncMock(side_effect=_answer)
+    interaction.response.send_message = AsyncMock(side_effect=_answer)
+    # A press answered by editing the message its buttons are on, as a panel closes in place.
+    interaction.response.edit_message = AsyncMock(side_effect=_answer)
+    interaction.response.is_done = MagicMock(side_effect=lambda: answered["done"])
+    # The message a follow-up sends, which the question posted with it is bound to and edits.
+    interaction.followup.send = AsyncMock(return_value=MagicMock(edit=AsyncMock()))
     interaction.client.output_router.post_log = AsyncMock()
     return interaction
+
+
+def _closed_with(*edits) -> str:
+    """The text the question was closed with, its buttons taken away, through any of *edits*:
+    a press's own response, or the edit the question was bound to."""
+    return "\n".join(
+        str(call.kwargs.get("content"))
+        for edit in edits
+        for call in edit.await_args_list
+        if "view" in call.kwargs and call.kwargs["view"] is None
+    )
 
 
 def _reply(interaction) -> str:
@@ -111,40 +141,51 @@ async def test_an_already_expired_window_approves_nothing():
     assert "Nothing has been approved" in _reply(interaction)
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_silence_expires_the_approval(monkeypatch):
-    """`answer` stays None on a timeout, which is how silence is told from a spoken no."""
+    """`answer` stays None on a timeout, which is how silence is told from a spoken no. The
+    question itself says the review expired and nothing has been approved (#750)."""
     cog = _cog()
     interaction = _interaction()
-    monkeypatch.setattr(_view_class(), "wait", AsyncMock())
+
+    async def _lapses(self):
+        # As Discord times a view out: its time is up, and nobody pressed.
+        await self.on_timeout()
+        self.stop()
+
+    monkeypatch.setattr(_view_class(), "wait", _lapses)
 
     assert await _offer(cog, interaction, _later(300)) is False
-    assert "expired" in _reply(interaction)
-    assert "Nothing has been approved" in _reply(interaction)
+    said = _closed_with(interaction.followup.send.return_value.edit)
+    assert "expired" in said
+    assert "Nothing has been approved" in said
 
 
 # ── The answers ───────────────────────────────────────────────────────────
 
 
-async def _answered(cog, monkeypatch, answer: str):
+async def _cancelled(cog, monkeypatch):
+    """Put the question, and press its Cancel as it waits. Returns whether the approval goes on,
+    the approval's interaction and the press."""
     interaction = _interaction()
-    view_class = _view_class()
-    original_init = view_class.__init__
+    press = _interaction()
 
-    def _set(self, *args, **kwargs):
-        original_init(self, *args, **kwargs)
-        self.answer = answer
+    async def _pressed(self):
+        await type(self).cancel(self, press, MagicMock())
 
-    monkeypatch.setattr(view_class, "__init__", _set)
-    monkeypatch.setattr(view_class, "wait", AsyncMock())
+    monkeypatch.setattr(_view_class(), "wait", _pressed)
     result = await _offer(cog, interaction, _later(300))
-    return result, interaction
+    return result, interaction, press
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_cancelling_approves_nothing(monkeypatch):
-    result, interaction = await _answered(_cog(), monkeypatch, "cancel")
+    """The question itself says nothing has been approved (#750)."""
+    result, interaction, press = await _cancelled(_cog(), monkeypatch)
 
     assert result is False
-    assert "Nothing has been approved" in _reply(interaction)
+    said = _closed_with(press.response.edit_message, interaction.followup.send.return_value.edit)
+    assert "Nothing has been approved" in said
 
 
 # ── The view itself ───────────────────────────────────────────────────────
