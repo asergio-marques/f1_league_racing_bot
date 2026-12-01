@@ -160,11 +160,6 @@ def test_the_live_sheet_path_reads_nationalities_through_the_shared_convention()
     assert "_nationalities" in source
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#713: the sheet's picture still reads the seats a second time rather than mapping "
-    "the seat holders its rows were read from",
-)
 def test_the_seat_lookup_is_empty_for_no_drivers():
     """The picture maps the seat holders the sheet's rows were read from, and reads no seats of
     its own: driver 111 holds a seat in Ferrari (shorthand FER), but a sheet listing no drivers

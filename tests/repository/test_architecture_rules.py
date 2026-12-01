@@ -3152,9 +3152,6 @@ CATCH_ALLS_ALLOWED = {
     ("attendance/services/sheet/attendance_sheet.py", "_round_grid"):
         "place 6, the track registry the sheet's graphic draws its flags from: a registry that "
         "cannot be read draws the headings without flags, its fault a line of the job",
-    ("attendance/services/sheet/attendance_sheet.py", "_seat_teams"):
-        "place 6, the team names and shorthands the sheet's graphic draws, read once: teams that "
-        "cannot be read are drawn without names or badges, the fault a line of the job",
     ("attendance/services/check_in/rsvp_service.py", "_checkin_attachment"):
         "place 6, the drawing of the check-in call's graphic, which then posts without it, its "
         "fault a line of the job",

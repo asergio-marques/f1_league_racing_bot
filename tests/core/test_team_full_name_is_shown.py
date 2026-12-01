@@ -7,8 +7,6 @@ name; what keys artwork, a seat or a role mapping is the shorthand.
 """
 from __future__ import annotations
 
-import pytest
-
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.services.standings.standings_service import opening_team_standings
 from leaguebot.core.services.drivers.team_service import (
@@ -91,11 +89,6 @@ async def test_the_opening_constructors_are_ordered_by_their_full_names(tmp_path
     assert [s.team_instance_id for s in standings] == [ids["ZEN"], ids["RBR"]]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#713: a seat holder does not yet carry its team's shorthand, and the sheet's picture "
-    "still reads the seats itself rather than mapping the seat holders it is handed",
-)
 async def test_the_attendance_sheet_names_the_full_name_and_keys_the_badge_by_the_shorthand(
     tmp_path,
 ):

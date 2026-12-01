@@ -9,7 +9,7 @@ a sheet is in `sheet_posting`.
 from __future__ import annotations
 
 import logging
-from collections.abc import Collection, Mapping, Set
+from collections.abc import Collection, Mapping, Sequence, Set
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -23,6 +23,7 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import StepFailedOnDiscord
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
 from leaguebot.core.models.round import RoundFormat, RoundStatus
+from leaguebot.core.models.team import SeatHolder
 from leaguebot.core.services.drivers.driver_service import driver_identities_on
 from leaguebot.core.services.drivers.team_service import TeamService
 from leaguebot.core.services.modules.image_drawing import with_host_remedy
@@ -180,13 +181,16 @@ async def post_attendance_sheet(
 
     # Build sheet content.
     async with get_connection(db_path) as db:
-        driver_rows = await _sheet_rows(db, round_id, division_id)
+        # The division's seats, read once: they choose the rows below and name the teams the
+        # picture draws (`_seat_teams`), so the text and the picture agree about who holds a seat.
+        seat_holders = await TeamService.seat_holders_on(db, division_id)
+        driver_rows = await _sheet_rows(db, round_id, division_id, seat_holders)
 
         # The opening sheet stands before any round has been attended, so
         # `driver_round_attendance` holds nothing to read and the query above returns
         # nothing. The division's seated drivers, all on zero, are the sheet.
         if occasion is ClassificationOccasion.SEASON_OPENING:
-            driver_rows = await _opening_attendance_rows(db, division_id)
+            driver_rows = await _opening_attendance_rows(db, division_id, seat_holders)
 
         cursor2 = await db.execute(
             """
@@ -278,6 +282,7 @@ async def post_attendance_sheet(
             round_id=round_id,
             division_id=division_id,
             sorted_drivers=sorted_drivers,
+            seat_holders=seat_holders,
             cfg_row=cfg_row,
             occasion=occasion,
             faults=faults,
@@ -437,7 +442,9 @@ async def record_sheet_on(db: aiosqlite.Connection, division_id: int, posted: Ma
     )
 
 
-async def _sheet_rows(db, round_id: int, division_id: int) -> list:
+async def _sheet_rows(
+    db, round_id: int, division_id: int, holders: Sequence[SeatHolder] | None = None
+) -> list:
     """The drivers a division's attendance sheet after *round_id* lists, with their totals.
 
     Issue #220: every driver currently seated full-time in the division, and every driver who
@@ -456,6 +463,9 @@ async def _sheet_rows(db, round_id: int, division_id: int) -> list:
     **Each row carries ``sanction`` too** (#711): the kind of sanction that still stands against
     the driver in this division, or None (`_standing_sanctions`), which the sheet marks them by
     on this posting and on every later one.
+
+    *holders* are the division's seats as `seat_holders_on` reads them, handed by a caller that
+    reads them once for the sheet's rows and its picture; none reads them here.
     """
     current = await round_facts_on(db, round_id)
     number_of = {
@@ -477,7 +487,8 @@ async def _sheet_rows(db, round_id: int, division_id: int) -> list:
         profile_id = int(row["driver_profile_id"])
         if profile_id not in latest or number > latest[profile_id][0]:
             latest[profile_id] = (number, row["total_points_after"])
-    holders = await TeamService.seat_holders_on(db, division_id)
+    if holders is None:
+        holders = await TeamService.seat_holders_on(db, division_id)
     seated = {driver.profile_id for driver in holders if not driver.is_reserve}
     seat_of = {
         driver.profile_id: (1 if driver.is_reserve else 0, driver.team_name)
@@ -548,18 +559,18 @@ async def _standing_sanctions(
     return standing
 
 
-async def _opening_attendance_rows(db, division_id: int) -> list[dict]:
+async def _opening_attendance_rows(
+    db, division_id: int, holders: Sequence[SeatHolder] | None = None
+) -> list[dict]:
     """The division's seated drivers, all on zero, shaped like the ordinary sheet's rows.
 
     Posted once, when the season is approved. Selects the same drivers the sheet after a
     round does — seated, non-reserve — and carries each driver's seat besides, which is what the
-    opening order is taken on.
+    opening order is taken on. *holders* are the division's seats, as `_sheet_rows` takes them.
     """
-    seated = [
-        driver
-        for driver in await TeamService.seat_holders_on(db, division_id)
-        if not driver.is_reserve
-    ]
+    if holders is None:
+        holders = await TeamService.seat_holders_on(db, division_id)
+    seated = [driver for driver in holders if not driver.is_reserve]
     identities = await driver_identities_on(db, [driver.profile_id for driver in seated])
     return [
         {
@@ -596,6 +607,7 @@ async def _sheet_attachment(
     division_id: int,
     sorted_drivers,
     cfg_row,
+    seat_holders: Sequence[SeatHolder] | None = None,
     occasion: ClassificationOccasion = ClassificationOccasion.AFTER_ROUND,
     faults: list[str] | None = None,
     drawing: ImageDrawing | None = None,
@@ -627,7 +639,9 @@ async def _sheet_attachment(
     *drawing* is the image module's: none draws no picture. *driver_names_read* is the hook signup
     answers how a driver is named, which the flags are read through. *display_names* is the name
     each driver is drawn under, read by the caller, which ordered *sorted_drivers* by it; none, or a
-    driver it lacks, names the driver by their account alone.
+    driver it lacks, names the driver by their account alone. *seat_holders* are the division's seats,
+    as the sheet's rows were read from them; none, they not having been read, draws no team named
+    and none keyed.
     """
     if bot is None or guild is None or drawing is None:
         return None
@@ -674,8 +688,11 @@ async def _sheet_attachment(
         # The team of a row is the team of the division seating the driver **at the moment of
         # generation** — the reserve team for a reserve — and never the team whose car they
         # drove in any one round (FR-020).
-        # The shorthands come from the same read as the names, so one fault covers both.
-        team_names, team_keys = await _seat_teams(db_path, division_id, user_ids, faults=faults)
+        # The shorthands come from the same seats as the names. A driver the seats do not name holds
+        # none, and is drawn unseated; seats that were not read draw no row so.
+        team_names, team_keys = (
+            _seat_teams(seat_holders, user_ids) if seat_holders is not None else (None, None)
+        )
 
         for row in sorted_drivers:
             key = int(row["discord_user_id"])
@@ -854,43 +871,25 @@ async def _round_grid(
     return headings, cells, tracks
 
 
-async def _seat_teams(
-    db_path: str, division_id: int, user_ids: list[int], faults: list[str] | None = None
+def _seat_teams(
+    holders: Sequence[SeatHolder], user_ids: list[int]
 ) -> tuple[dict[int, str], dict[int, str]]:
     """The team of the division seating each driver **now**, as ``(names, shorthands)``, each keyed
-    by Discord user id, from one read of the division's placements.
+    by Discord user id, mapped from the seat holders the sheet's rows were read from.
 
     A reserve driver's team is the reserve team, which is what the sheet draws for them — not the
     team whose car they drove in some round (FR-020). The name is what is drawn; the badge is
-    looked up by the team's shorthand (#381).
-
-    Teams that cannot be read are drawn without names or badges: the full error goes to the host's
-    log and one clause naming both is added to *faults*."""
-    if not user_ids:
-        return {}, {}
-    try:
-        async with get_connection(db_path) as db:
-            placed = await TeamService.placed_drivers_on(db, division_id)
-    except Exception as exc:  # noqa: BLE001 — a nameless team is drawn empty, never fatal
-        log.warning(
-            "post_attendance_sheet: the teams of division %s could not be read, so they are "
-            "drawn without names or badges", division_id, exc_info=True,
-        )
-        _note(
-            faults,
-            "the teams could not be read, so they are drawn without names or badges: "
-            f"{describe_fault(exc)}",
-        )
-        return {}, {}
+    looked up by the team's shorthand (#381). A driver the holders do not name holds no confirmed
+    seat, and appears in neither."""
     wanted = set(user_ids)
     names = {
         driver.discord_user_id: driver.team_name
-        for driver in placed
+        for driver in holders
         if driver.discord_user_id in wanted and driver.team_name
     }
     keys = {
         driver.discord_user_id: driver.team_key
-        for driver in placed
+        for driver in holders
         if driver.discord_user_id in wanted and driver.team_key
     }
     return names, keys

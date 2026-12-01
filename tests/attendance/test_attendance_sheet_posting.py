@@ -449,15 +449,11 @@ async def test_a_sack_through_another_division_marks_the_driver_but_a_move_to_re
     assert await _line_of_111(sheet_db) == "<@111> — 4 attendance points" + _MARK[mark]
 
 
-_UNSEATED_NOT_DRAWN = "#713: a driver holding no confirmed seat is not yet drawn as Unseated"
-
-
 @pytest.mark.parametrize("kind,seat,team", [
     pytest.param("AUTORESERVE", "D1 reserve", "Reserve", id="moved-to-reserve"),
     pytest.param("AUTOSACK", "none", "Unseated", id="sacked"),
     pytest.param(
         "AUTOSACK", "D1 unconfirmed", "Unseated", id="sacked-seated-on-an-unconfirmed-placement",
-        marks=pytest.mark.xfail(strict=True, reason=_UNSEATED_NOT_DRAWN),
     ),
 ])
 @pytest.mark.asyncio
@@ -1206,11 +1202,6 @@ async def test_a_sheet_whose_graphic_falls_back_is_told_as_a_line_of_its_job(
     assert not [line for line in lines if "unreadable" in line], lines
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#713: the sheet's picture still reads the placements a second time, apart from the "
-    "seats its rows were read from",
-)
 @pytest.mark.asyncio
 async def test_the_sheet_reads_the_placements_once_for_names_and_shorthands(
     sheet_db, monkeypatch
