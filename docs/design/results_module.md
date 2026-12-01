@@ -409,7 +409,24 @@ approved on the league lane:
   refuses stops that round alone.
 - **An Approve waits for the review's lane:** it is refused while a staging or a confirmation is in
   hand there, and where the approval question it is pressed on is no longer the one the submission
-  row names (`report_approval_change`'s docstring).
+  row names (`report_approval_change`'s docstring). **The one exception is the clear saved with
+  the appeals approval.** The appeals clear's Yes asks the approval through `ask_after` with the
+  clear saved ahead of it, so that the two are accepted or refused together and the corrections stay
+  staged where the approval is refused. Each check then lets the other through, and nothing else in
+  hand: both approval checks (`appeals_approval_change`, `amendment_stage_changes.check_appeals`) the
+  clear saved with that approval, and the clear's start check (`review_stage_change`) the approval
+  saved with it, by a flag in the clear's payload. Once both are saved the clear runs on the round's
+  lane and empties `staged_appeals` whatever becomes of the approval, which carries no corrections in
+  its payload. *Rejected:* emptying the list at the press, which lost corrections for an approval the
+  queue then refused.
+- **A private panel of the review's is a `OneShotView`** (`framework.md`, "A private panel that offers
+  one decision"): config remove's confirmation, the points amendment's review, the rounds amend
+  session picker, the penalty and appeals clear confirmations and the Add Penalty and Add Correction
+  session picker. Each is handed the queue and router it needs (the cog's, or the review state's
+  `queue` and `router`) and looks nothing up on the bot. A subclass holds what it needs under names
+  of its own and never reads or shadows the base's private ones. A cancel and a lapse are recorded by
+  the panel, so a lapse is recorded wherever the command that opened it is, and none keeps a take-down
+  of its own for a lapsed message.
 
 An amendment's review is the same review, held in the amendment's channel, with its stages
 approved by `amendment_stage_changes`.

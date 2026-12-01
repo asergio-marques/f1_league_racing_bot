@@ -164,6 +164,15 @@ each pinned by a test in
   (`framework/utils/catch_up_gate.py`), worn below the tier guard, which hands the command a
   response that follows up in the place of the one the deferral used; each cog gives it the way to
   its own queue, a helper never reading the queue off the bot.
+- **A change saved ahead of another is the asker's, or the bot's** (`ChangeQueue.ask_after`). Asked
+  with another change to be carried out before it, a request is checked as `ask` checks it and, where
+  it passes, the two are saved in one transaction, so that a request the queue refuses leaves the
+  other unsaved. The change ahead names no member where it is the bot's (an approval's take-down of
+  its review) and names the member who asked where it is a member's (the appeals review's clear,
+  saved ahead of the approval it is pressed with), so that its own audit and refusal name them.
+  *Rejected:* asking the change ahead first and taking it back on a refusal, which a stop between
+  the two would leave queued and carried out (`ask_after`'s docstring;
+  `tests/framework/test_change_queue_ask_after.py`).
 - **A kept reply is the same entry held in memory**, let go once it can no longer be updated.
   *Rejected:* a second table of replies (`ChangeQueue.keep_reply`'s docstring;
   `test_a_kept_reply_no_later_change_takes_over_is_let_go_once_it_cannot_be_updated`).
