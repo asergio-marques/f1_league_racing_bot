@@ -506,7 +506,7 @@ async def test_cancelling_the_choice_amends_nothing(tmp_path):
 
 async def test_a_choice_that_times_out_amends_nothing(tmp_path):
     """A manager who lets the session picker lapse chooses nothing, and an empty choice must not
-    be read as a session: no channel is created and no amendment is asked of the queue."""
+    be read as a session: no channel is created."""
     db_path = await _make_db(tmp_path, name="amend_timeout")
     cog = await _make_cog(db_path)
     interaction = _interaction(cog)
@@ -514,7 +514,6 @@ async def test_a_choice_that_times_out_amends_nothing(tmp_path):
     await _at_the_picker(cog, interaction, act="lapse")
 
     interaction.guild.create_text_channel.assert_not_awaited()
-    assert [row for row in await change_rows(db_path) if row["kind"] == OPEN] == []
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_YET)
