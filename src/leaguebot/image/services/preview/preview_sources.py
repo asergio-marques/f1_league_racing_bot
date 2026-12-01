@@ -132,10 +132,11 @@ class PreviewSources(Protocol):
     ) -> tuple[StandingsDrawing, StandingsDrawing]:
         """Both championships' graphics as they would stand over the sample totals and grid,
         ordered, gapped and moved by the module's own rules: the drivers', then the
-        constructors'. *unseated* is the driver key drawn holding no seat, or none. *rounds* heads the grid and *shared* carries what both drawings
-        share: the division's and the round's names, the status, the tier and season, the race
-        and whether nationality is collected. *previous_positions* names a fictitious reference round for the
-        movements, given the keys in standing order and the keys new to the classification."""
+        constructors'. *unseated* is the driver key drawn holding no seat, or none. *rounds*
+        heads the grid and *shared* carries what both drawings share: the division's and the
+        round's names, the status, the tier and season, the race and whether nationality is
+        collected. *previous_positions* names a fictitious reference round for the movements,
+        given the keys in standing order and the keys new to the classification."""
         ...
 
     def sanction_text(self, penalty_type: str | None, time_seconds: int | None) -> str:
