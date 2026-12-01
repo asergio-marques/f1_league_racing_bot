@@ -62,8 +62,6 @@ _ALPHA_TAKEN = f"Line 2: the ID {ALPHA} is **Mock Zero** on this server, not **M
 _ALPHA_SIGNED_UP = "Line 2: **Mock Alpha** has already signed up."
 _ALPHA_PLACED = "Line 2: **Mock Alpha** is already placed."
 
-#: Why a test naming a held ID fails until #729 is built.
-_HELD = "#729: sign-up-bulk does not yet sign up a held driver of the same name where it stands"
 _ALPHA_HOLDS_A_SIGNUP = (
     f"Line 2: the ID {ALPHA} still holds the signup of a deleted fake driver."
 )
@@ -584,7 +582,6 @@ async def _alpha_kept(league) -> int:
     return int(profile["id"])
 
 
-@pytest.mark.xfail(strict=True, reason=_HELD)
 async def test_a_driver_already_on_the_server_is_signed_up_where_it_stands(league):
     """The core specification's fake drivers and rosters: a fake driver kept from an earlier test
     season is signed up for the next by the same list. Signups to season 3 are open, and Mock Alpha
