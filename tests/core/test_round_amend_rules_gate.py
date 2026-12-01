@@ -15,7 +15,13 @@ import pytest
 
 from leaguebot.core.cogs.round_cog import RoundCog
 from leaguebot.framework.db.database import get_connection, run_migrations
-from tests.support.change_queue import change_rows, league_bot, league_queue, run_queue
+from tests.support.change_queue import (
+    change_rows,
+    league_bot,
+    league_queue,
+    member,
+    run_queue,
+)
 from tests.support.setup_reads import hold_setup
 from tests.support.switches import answer_switch
 
@@ -26,6 +32,19 @@ DIVISION = "Div A"
 NEW_TRACK = "Silverstone Circuit"
 #: The kind of change Confirm asks the queue for.
 ROUND_AMEND_KIND = "season.round.amend"
+#: The manager who ran `/round amend`, handed to its confirmation as the member it names.
+MANAGER = member(USER_ID, "Manager", "Manager#0001")
+
+NOT_YET = (
+    "#750: /round amend's confirmation is not yet a one-shot panel, handed the queue, the "
+    "router and the member, that closes in place"
+)
+CONFIRMED = "\u2705 Confirmed. The amendment's outcome follows."
+CANCELLED = "\u274c Cancelled. Nothing was changed."
+LAPSED = (
+    "\u23f1\ufe0f This confirmation lapsed. Nothing was changed. Run `/round amend` again to "
+    "start over."
+)
 
 
 async def _db(
@@ -68,11 +87,22 @@ async def _db(
 
 
 def _interaction():
+    """A press or a command nothing has answered yet: deferring it, replying to it or editing the
+    message its buttons are on answers it, as Discord's does."""
     interaction = MagicMock()
     interaction.guild_id = SERVER_ID
     interaction.user.id = USER_ID
     interaction.user.display_name = "Manager"
-    interaction.response.defer = AsyncMock()
+    answered = {"done": False}
+
+    async def _answer(*_args, **_kwargs):
+        answered["done"] = True
+
+    interaction.response.defer = AsyncMock(side_effect=_answer)
+    interaction.response.send_message = AsyncMock(side_effect=_answer)
+    # A press answered by editing the message its buttons are on, as a panel closes in place.
+    interaction.response.edit_message = AsyncMock(side_effect=_answer)
+    interaction.response.is_done = MagicMock(side_effect=lambda: answered["done"])
     # The message a follow-up sends, which the queue edits with the outcome.
     interaction.followup.send = AsyncMock(return_value=MagicMock(edit=AsyncMock()))
     interaction.edit_original_response = AsyncMock()
@@ -137,6 +167,30 @@ def _reply(interaction) -> str:
     return "\n".join(
         str(call.args[0]) for call in interaction.followup.send.await_args_list if call.args
     )
+
+
+def _closings(interaction, edit=None) -> list[str]:
+    """The texts the panel was closed with, its buttons taken away: through the press's own
+    response, or through the edit the panel was bound to."""
+    calls = list(interaction.response.edit_message.await_args_list)
+    if edit is not None:
+        calls += edit.await_args_list
+    return [
+        call.kwargs.get("content") for call in calls
+        if "view" in call.kwargs and call.kwargs["view"] is None
+    ]
+
+
+async def _settle() -> None:
+    """Let the work the panel started in the background run to its end."""
+    import asyncio
+
+    from leaguebot.framework.utils import background
+
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if background._running:
+            await asyncio.gather(*list(background._running), return_exceptions=True)
 
 
 def _offered_a_confirmation(interaction) -> bool:
@@ -214,7 +268,11 @@ async def test_the_deadline_is_not_judged_while_attendance_is_disabled(tmp_path)
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
+    """Round 1 of Div A, a month out, given a new track: the confirmation is offered in a
+    follow-up sent as a message the panel is bound to, so that, left for its two minutes, the
+    panel itself says it lapsed, with no buttons left."""
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
     interaction = _interaction()
 
@@ -222,6 +280,15 @@ async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
 
     assert _offered_a_confirmation(interaction)
     assert "Amend Round 1" in _reply(interaction)
+    [offer] = [
+        call for call in interaction.followup.send.await_args_list
+        if call.kwargs.get("view") is not None
+    ]
+    assert offer.kwargs.get("wait") is True
+    await offer.kwargs["view"].on_timeout()
+    await _settle()
+    message = interaction.followup.send.return_value
+    assert _closings(interaction, message.edit) == [LAPSED]
 
 
 @pytest.mark.parametrize(("kwargs", "line"), [
@@ -473,10 +540,16 @@ def _view(cog, amendments):
     from leaguebot.core.cogs.round_cog import _ConfirmView
 
     return _ConfirmView(
-        cog=cog, interaction_user_id=USER_ID, round_id=1, amendments=amendments
+        cog=cog,
+        member=MANAGER,
+        round_id=1,
+        amendments=amendments,
+        change_queue=cog.bot.change_queue,
+        output_router=cog.bot.output_router,
     )
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_window_passing_while_the_confirmation_stands_refuses_it(tmp_path):
     """Offered while the check-in deadline was ahead, pressed once it is behind.
 
@@ -493,6 +566,7 @@ async def test_a_window_passing_while_the_confirmation_stands_refuses_it(tmp_pat
     assert await _amendments(path) == []
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_last_notice_posted_while_the_confirmation_stands_refuses_the_move(tmp_path):
     """Round 1 of Div A races in twenty hours, attendance on (call 5 days, last notice 24 hours,
     deadline 2 hours), its check-in call posted. A manager is offered a move to two days out,
@@ -512,6 +586,7 @@ async def test_a_last_notice_posted_while_the_confirmation_stands_refuses_the_mo
     assert await _amendments(path) == []
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_results_entered_while_the_confirmation_stands_refuses_it(tmp_path):
     """The other way the world moves: the round's results come in before the button is pressed."""
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
@@ -529,16 +604,25 @@ async def test_results_entered_while_the_confirmation_stands_refuses_it(tmp_path
     assert await _amendments(path) == []
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_confirmation_the_rules_still_allow_goes_through(tmp_path):
     """The gate must not cost a manager an amendment that is still perfectly good: Confirm asks
-    the change queue for one amendment of round 1 of Div A, carrying the whole change set."""
+    the change queue for one amendment of round 1 of Div A, carrying the whole change set. The
+    panel says it was confirmed and that the outcome follows, with no buttons left."""
     import json
 
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
     cog = await _cog(path)
     interaction = _interaction()
+    view = _view(cog, [("track_name", NEW_TRACK)])
+    edit = AsyncMock()
+    view.bind(edit)
 
-    await _view(cog, [("track_name", NEW_TRACK)]).confirm.callback(interaction)
+    await view.confirm.callback(interaction)
+    await _settle()
+
+    assert _closings(interaction, edit) == [CONFIRMED]
+    assert view.is_finished()
 
     [asked] = await _amendments(path)
     payload = json.loads(asked["payload"])
@@ -574,13 +658,6 @@ def _lines(cog) -> list[str]:
     ]
 
 
-def _answered(interaction) -> MagicMock:
-    """A button press nothing has answered yet."""
-    interaction.response.is_done = MagicMock(return_value=False)
-    interaction.response.send_message = AsyncMock()
-    return interaction
-
-
 def _all_replies(interaction) -> str:
     calls = interaction.followup.send.await_args_list
     if isinstance(interaction.response.send_message, AsyncMock):
@@ -588,6 +665,7 @@ def _all_replies(interaction) -> str:
     return "\n".join(str(call.args[0]) for call in calls if call.args)
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_failed_round_amend_confirmation_goes_to_report_failure(tmp_path):
     """A fault while the amendment is asked of the change queue is the bot's: the standard
     failure reply naming `/round amend` and the round, one line in the log channel, and the
@@ -640,10 +718,13 @@ ROUND_AMEND_REFUSALS = [
     pytest.param("last notice posted", {},
                  "last notice for this round has already been posted",
                  id="the-last-notice-is-posted"),
-    pytest.param("confirm by another", {}, "Not your action", id="confirm-not-your-action"),
-    pytest.param("confirm round gone", {}, "no longer exists", id="confirm-round-gone"),
+    pytest.param("confirm by another", {}, "Not your action", id="confirm-not-your-action",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
+    pytest.param("confirm round gone", {}, "no longer exists", id="confirm-round-gone",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
     pytest.param("confirm window passed", {}, "can no longer be amended",
-                 id="confirm-no-longer-allowed"),
+                 id="confirm-no-longer-allowed",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
 ]
 
 
@@ -688,7 +769,6 @@ async def test_every_round_amend_refusal_reaches_the_log_channel(tmp_path, case,
     _recording(cog, interaction)
 
     if case.startswith("confirm"):
-        _answered(interaction)
         if case == "confirm by another":
             interaction.user.id = USER_ID + 1
         if case == "confirm round gone":
@@ -716,22 +796,30 @@ async def test_every_round_amend_refusal_reaches_the_log_channel(tmp_path, case,
     assert f"refused for Manager (<@{refused}>)" in line
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("how", ["cancelled", "lapsed"])
 async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path, how):
     """`/round amend`'s confirmation, cancelled with its button or left for its two minutes:
     one line in the standard form, naming the member who ran it, and nothing amended. Beneath
-    it the line says what became of the round, and what to do next."""
+    it the line says what became of the round, and what to do next. The panel itself says it
+    was cancelled, or that it lapsed and how to start over, with no buttons left; no separate
+    "Amendment cancelled." message is sent."""
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
     cog = await _cog(path)
-    interaction = _answered(_interaction())
+    interaction = _interaction()
     _recording(cog, interaction)
     view = _view(cog, [("track_name", NEW_TRACK)])
+    edit = AsyncMock()
+    view.bind(edit)
 
     if how == "cancelled":
         await view.cancel.callback(interaction)
     else:
         await view.on_timeout()
+    await _settle()
 
+    assert _closings(interaction, edit) == [CANCELLED if how == "cancelled" else LAPSED]
+    assert "Amendment cancelled." not in _all_replies(interaction)
     assert await _amendments(path) == []
     [line] = _lines(cog)
     head, *beneath = line.splitlines()
@@ -746,6 +834,7 @@ async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path, 
         assert f"lapsed unconfirmed (started by Manager (<@{USER_ID}>))" in head
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_round_amend_logs_the_values_it_set(tmp_path):
     """A confirmed amendment, run on the change queue with weather and attendance off, writes one
     line, saved with the amendment: it names the member, `/round amend` and the round, and states
@@ -772,6 +861,7 @@ async def test_a_round_amend_logs_the_values_it_set(tmp_path):
     assert "track_name" not in values
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_confirmed_round_amend_whose_reply_fails_still_records_what_changed(tmp_path):
     """The manager confirms moving round 1 of Div A from Bahrain International Circuit to
     Silverstone Circuit, but the acknowledgement cannot be sent. The amendment is already asked
@@ -795,6 +885,7 @@ async def test_a_confirmed_round_amend_whose_reply_fails_still_records_what_chan
     assert f"  track: Bahrain International Circuit \u2192 {NEW_TRACK}" in success.splitlines()
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize(
     "where, kind, error, message",
     [
@@ -816,7 +907,7 @@ async def test_a_round_amend_confirmation_that_fails_elsewhere_stops_its_view(
     tmp_path, where, kind, error, message,
 ):
     """A fault in the Confirm press — asking the change queue for the amendment of round 1 of
-    Div A, reading the round before it, or the press not even acknowledged, its defer failing —
+    Div A, reading the round before it, or the press not even answered, its first answer failing —
     still stops the buttons, and is reported as any other fault in the press. Left running, the
     view would lapse two minutes later and record that nothing was changed, beside the failure
     it already recorded."""
@@ -833,6 +924,7 @@ async def test_a_round_amend_confirmation_that_fails_elsewhere_stops_its_view(
         cog.bot.season_service.get_round = AsyncMock(side_effect=fault)
     else:
         interaction.response.defer = AsyncMock(side_effect=RuntimeError("gateway closed"))
+        interaction.response.edit_message = AsyncMock(side_effect=RuntimeError("gateway closed"))
     _recording(cog, interaction)
     view = _view(cog, [("scheduled_at", later)])
 
@@ -1015,7 +1107,10 @@ async def _seed_cancellation(
     return job
 
 
-@pytest.mark.parametrize("at", ["offer", "confirm"])
+@pytest.mark.parametrize("at", [
+    "offer",
+    pytest.param("confirm", marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
+])
 @pytest.mark.parametrize(("kind", "payload"), _CANCELLATIONS_IN_HAND)
 async def test_a_round_being_cancelled_is_not_amended_naming_the_job(tmp_path, kind, payload, at):
     """Round 1 of Div A is a month out, and a cancellation of it, or of Div A, waits on the queue.
@@ -1029,7 +1124,6 @@ async def test_a_round_being_cancelled_is_not_amended_naming_the_job(tmp_path, k
     _recording(cog, interaction)
 
     if at == "confirm":
-        _answered(interaction)
         await _view(cog, [("track_name", NEW_TRACK)]).confirm.callback(interaction)
     else:
         await _amend(cog, interaction, track=NEW_TRACK)
@@ -1046,7 +1140,10 @@ async def test_a_round_being_cancelled_is_not_amended_naming_the_job(tmp_path, k
     assert "/round amend" in line and f"job #{job}" in line
 
 
-@pytest.mark.parametrize("at", ["offer", "confirm"])
+@pytest.mark.parametrize("at", [
+    "offer",
+    pytest.param("confirm", marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
+])
 async def test_a_round_is_not_amended_while_another_round_of_its_division_is_being_cancelled(
     tmp_path, at
 ):
@@ -1066,7 +1163,6 @@ async def test_a_round_is_not_amended_while_another_round_of_its_division_is_bei
     _recording(cog, interaction)
 
     if at == "confirm":
-        _answered(interaction)
         await _view(cog, [("track_name", NEW_TRACK)]).confirm.callback(interaction)
     else:
         await _amend(cog, interaction, track=NEW_TRACK)
@@ -1085,7 +1181,8 @@ async def test_a_round_is_not_amended_while_another_round_of_its_division_is_bei
 
 @pytest.mark.parametrize(
     "at",
-    ["offer", "confirm"],
+    ["offer",
+     pytest.param("confirm", marks=pytest.mark.xfail(strict=True, reason=NOT_YET))],
 )
 @pytest.mark.parametrize(
     ("division_id", "state"),
@@ -1113,7 +1210,6 @@ async def test_a_cancellation_elsewhere_or_done_lets_the_amendment_through(
     _recording(cog, interaction)
 
     if at == "confirm":
-        _answered(interaction)
         await _view(cog, [("track_name", NEW_TRACK)]).confirm.callback(interaction)
         assert len(await _amendments(path)) == 1
     else:
@@ -1155,7 +1251,10 @@ _SEASON_ENDS_IN_HAND = [
 ]
 
 
-@pytest.mark.parametrize("at", ["offer", "confirm"])
+@pytest.mark.parametrize("at", [
+    "offer",
+    pytest.param("confirm", marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
+])
 @pytest.mark.parametrize(("kind", "payload", "said"), _SEASON_ENDS_IN_HAND)
 async def test_a_round_of_a_season_whose_end_is_in_hand_is_not_amended_naming_the_job(
     tmp_path, kind, payload, said, at
@@ -1172,7 +1271,6 @@ async def test_a_round_of_a_season_whose_end_is_in_hand_is_not_amended_naming_th
     _recording(cog, interaction)
 
     if at == "confirm":
-        _answered(interaction)
         await _view(cog, [("track_name", NEW_TRACK)]).confirm.callback(interaction)
     else:
         await _amend(cog, interaction, track=NEW_TRACK)
