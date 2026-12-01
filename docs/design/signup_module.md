@@ -651,11 +651,9 @@ earlier panel's buttons and any unchosen choices down before it posts the fresh 
 `close_signup` does the same for every signup button once it has locked the channel. Each catches
 `discord.HTTPException` by name and returns a line instead of raising: a refusal Discord gives to
 read or edit, and a message found gone, are lines under Signup in the log channel, and the answer,
-the fresh panel, the next question or the lock and deletion go ahead. Any other fault stops the
-lane. The reading back is the exception to `architecture.md`'s rule against scanning a channel,
-and the lane going on past a refusal its exception to "A job that fails stops its lane"; both
-there. A driver's channel is short-lived and holds one driver's dialogue, which is why a read
-finds the bot's own messages without a guess.
+the fresh panel, the next question or the lock and deletion go ahead. The reading back is the
+exception to `architecture.md`'s rule against scanning a channel, and the lane going on past a
+refusal its exception to "A job that fails stops its lane"; both, and their reasons, are there.
 
 **The information message and the closed notice are the window's two standing posts**, and the
 channel always shows one or the other: an opening takes the notice down only once its message is up
