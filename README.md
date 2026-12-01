@@ -329,8 +329,8 @@ time running out — that message is changed in place to say what became of it, 
 and nothing is sent beside it. A second press made before the first has taken effect is refused,
 saying the confirmation has already been answered, and recorded. Where Discord will not let the bot
 take the buttons off, the outcome stands all the same and the log channel gets one line naming you
-and the command, saying the confirmation's buttons could not be removed and that a press of one is
-refused. Noting that a confirmation is open, and that it ended, is the bot's own bookkeeping on the
+and the command, or the panel as it is named where no command opened it, saying the confirmation's
+buttons could not be removed and that a press of one is refused. Noting that a confirmation is open, and that it ended, is the bot's own bookkeeping on the
 change queue: it adds no message and no line, unless its job fails and stops the queue, which then
 shows the usual notice naming it as *"recording that a confirmation opened"* or *"…ended"*. The
 notice of the second adds *"Discarding it may make the next start record this confirmation as
