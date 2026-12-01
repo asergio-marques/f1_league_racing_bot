@@ -272,7 +272,7 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
       ```
       ⛔ The list was not signed up — 2 problem(s). **No drivers were added.**
       • Signups are not open: fake drivers are signed up only while the window is open.
-      • Line 2: a driver with ID 9000000000000000001 is already on this server.
+      • Line 2: **Adam Archer** has already signed up.
       ```
     - **Log:** `⛔ the “Sign up fake drivers” form refused for <you> — The list was not signed up — 2 problem(s). **No drivers were added.**`
 
@@ -902,16 +902,12 @@ would show the old one's nationality and answers.
 
 62. **The same file again.** **Do:** step 61 again, the same paste.
 
-    **Expect:** refused whole by the change queue at the ask; nothing added twice, no
-    acknowledgement.
-    - **Reply:**
-      ```
-      ⛔ The roster was not imported — 3 problem(s). **No drivers were added.**
-      • Line 2: a driver with ID 9000000000000000047 is already on this server.
-      • Line 3: a driver with ID 9000000000000000048 is already on this server.
-      • Line 4: a driver with ID 9000000000000000049 is already on this server.
-      ```
-    - **Log:** `⛔ the “Import a test roster” form refused for <you> — The roster was not imported — 3 problem(s). **No drivers were added.**`
+    **Expect:** every driver of it is already on the server at Not Signed Up under the same name,
+    so none is created or changed, and nothing is audited.
+    - **Ack:** `Adding 3 test drivers`
+    - **Then:** `ℹ️ Nothing changed: every driver of the roster is already on this server.`
+    - **Log:** `<you> | /test-mode roster add-bulk | Nothing changed`
+    - **Posts:** nothing.
 
 ### Creating one driver
 
@@ -963,7 +959,7 @@ would show the old one's nationality and answers.
 
     ```
     ID,Driver name,Nationality
-    9000000000000000047,Bruno Bianchi,
+    9000000000000000047,Bruno Bonetti,
     9000000000000000066,Felix Fournier,British
     ```
 
@@ -972,11 +968,11 @@ would show the old one's nationality and answers.
     - **Reply:**
       ```
       ⛔ The list was not signed up — 2 problem(s). **No drivers were added.**
-      • Line 2: a driver with ID 9000000000000000047 is already on this server.
+      • Line 2: the ID 9000000000000000047 is **Bruno Bianchi** on this server, not **Bruno Bonetti**.
       • Line 3: a nationality is given, but `/test-mode nationality` is off. Leave it blank, or turn it on first.
       ```
-      Bruno Bianchi was created by step 61, at Not Signed Up; sign-up-bulk creates every driver it
-      names, and signs up none it did not create.
+      Bruno Bianchi was created by step 61, at Not Signed Up, and the ID is held under that name:
+      sign-up-bulk signs up a driver the server holds only under the name it holds it by.
     - **Log:** `⛔ the “Sign up fake drivers” form refused for <you> — The list was not signed up — 2 problem(s). **No drivers were added.**`
 
 67. **Do:** `/test-mode nationality`
