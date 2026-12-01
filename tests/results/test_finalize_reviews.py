@@ -59,6 +59,7 @@ from tests.support.change_queue import (
     discard_job,
     http_error,
     member_interaction,
+    panel_closings,
     retry_job,
     run_queue,
     tier_member,
@@ -105,6 +106,11 @@ SEASON_ID = 1
 DIVISION_ID = 11
 ROUND_ID = 21
 STEWARD = 77
+
+CLEAR_CLOSES_NOT_YET = (
+    "#750: the appeals review's clear confirmation is not yet a one-shot panel that closes in "
+    "place with a refusal's words"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -850,7 +856,10 @@ async def _appeals_in_hand(league: ReviewLeague, how: str) -> None:
         ("review", "No Changes / Confirm"),
         ("review", "✅ Approve"),
         ("review", "Remove #1"),
-        ("clear", "Yes, clear and proceed with no corrections"),
+        pytest.param(
+            "clear", "Yes, clear and proceed with no corrections",
+            marks=pytest.mark.xfail(strict=True, reason=CLEAR_CLOSES_NOT_YET),
+        ),
     ],
 )
 async def test_every_appeals_control_refuses_while_the_appeals_are_being_approved(
@@ -861,11 +870,10 @@ async def test_every_appeals_control_refuses_while_the_appeals_are_being_approve
     are still on screen. Alex, a league manager, presses one of their buttons meanwhile. It is
     refused as the approval under way (results spec, stage two: "Once the approval is under way
     or done"): nothing is staged, removed, cleared or asked a second time, and one line records
-    the refusal, naming the button, the review, Alex and the reason."""
-    from leaguebot.results.services.review.appeals_review_views import (
-        AppealsReviewView,
-        _AppealsConfirmClearView,
-    )
+    the refusal, naming the button, the review, Alex and the reason. The clear confirmation, asked
+    for before the approval, is closed in place with the refusal's words, its buttons gone
+    (#750)."""
+    from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
     from leaguebot.results.services.review.review_state import (
         _APPEALS_BEING_APPROVED,
         PenaltyReviewState,
@@ -881,12 +889,13 @@ async def test_every_appeals_control_refuses_while_the_appeals_are_being_approve
         appeals_prompt_message_id=APPEALS_PROMPT, round_number=3, division_name="Pro",
     )
     assert await _appeals_review_moved_on(state) is None
+    asking = None
+    if kind == "clear":
+        view, asking = await _clear_confirmation(league, state)
     await _appeals_in_hand(league, how)
     assert await _appeals_review_moved_on(state) == _APPEALS_BEING_APPROVED
-    view = (
-        _AppealsConfirmClearView(state=state) if kind == "clear"
-        else AppealsReviewView(state=state)
-    )
+    if kind != "clear":
+        view = AppealsReviewView(state=state)
     button = next(item for item in view.children if getattr(item, "label", None) == label)
     interaction = member_interaction(league.bot, user=_alex())
 
@@ -901,11 +910,16 @@ async def test_every_appeals_control_refuses_while_the_appeals_are_being_approve
     refresh_appeals.assert_not_awaited()
     assert len(state.staged_appeals) == 1
     assert len(await changes_of(league.db_path, APPEALS)) == 1
-    (replied,) = [
-        str(call.args[0])
-        for call in interaction.response.send_message.await_args_list
-        + interaction.followup.send.await_args_list
-    ]
+    if asking is not None:
+        (replied,) = panel_closings(
+            interaction.response.edit_message, asking.edit_original_response
+        )
+    else:
+        (replied,) = [
+            str(call.args[0])
+            for call in interaction.response.send_message.await_args_list
+            + interaction.followup.send.await_args_list
+        ]
     assert replied == _APPEALS_BEING_APPROVED
     assert league.log().count(
         f"⛔ the “{label}” button of the appeals review of round 3 (Pro) refused for "
@@ -960,22 +974,23 @@ def _pressed_by_a_manager() -> Any:
     return stack
 
 
-async def _clear_confirmation(league: ReviewLeague, state: Any) -> Any:
+async def _clear_confirmation(league: ReviewLeague, state: Any) -> tuple[Any, Any]:
     """Alex presses No Changes / Confirm on round 3's appeals review, *state*'s corrections staged:
-    gives the clear confirmation posted in answer, as the review builds it."""
+    gives the clear confirmation posted in answer, as the review builds it, and the press that
+    asked."""
     from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
 
     view = AppealsReviewView(state=state)
     asking = member_interaction(league.bot, user=_alex())
     with _pressed_by_a_manager():
         await type(view).no_changes_btn(view, asking, MagicMock())
-    return asking.response.send_message.await_args.kwargs["view"]
+    return asking.response.send_message.await_args.kwargs["view"], asking
 
 
 async def _clear_and_proceed(league: ReviewLeague, state: Any) -> Any:
     """Alex asks to clear round 3's staged corrections and presses "Yes, clear and proceed with no
     corrections"; the queue is not yet run. Gives Alex's press."""
-    confirmation = await _clear_confirmation(league, state)
+    confirmation, _asking = await _clear_confirmation(league, state)
     press = member_interaction(league.bot, user=_alex())
     with _pressed_by_a_manager():
         await type(confirmation).confirm_btn(confirmation, press, MagicMock())
