@@ -1221,10 +1221,12 @@ async def test_a_press_on_a_picker_whose_session_is_entered_is_refused(tmp_path,
     league = await _league(tmp_path, monkeypatch)
     league.roles_held[PRESSER] = {MANAGER_ROLE_ID}
     first, second = await _two_pickers(league)
+    standard = _button(first, STANDARD)
     await _press_on(league, second, HEAVY)
     await run_queue(league.bot)
 
-    late = await _press_on(league, first, STANDARD, by=PRESSER)
+    late = _choice(league, first, by=PRESSER)
+    await standard.callback(late)
     await run_queue(league.bot)
 
     late.response.edit_message.assert_not_awaited()
@@ -1249,11 +1251,13 @@ async def test_a_press_caught_by_the_entry_closes_its_picker(tmp_path, monkeypat
     scored by Heavy."""
     league = await _league(tmp_path, monkeypatch)
     first, second = await _two_pickers(league)
+    standard = _button(first, STANDARD)
     await _press_on(league, second, HEAVY)
     await run_queue(league.bot)
     _failing_once(monkeypatch, league.bot.change_queue, "check", 1, Verdict.go())
 
-    late = await _press_on(league, first, STANDARD)
+    late = _choice(league, first)
+    await standard.callback(late)
 
     late.response.edit_message.assert_awaited_once()
     assert late.edit_original_response.await_args_list, "the message was left as Config selected"
