@@ -81,6 +81,11 @@ REASON = "Lap times look mistyped"
 #: Kimi's two lap times, and their sum in milliseconds.
 LAP_TIMES = {"1": "1:30.000", "2": "1:31.500"}
 LAP_SUM_MS = 181_500
+#: Two review panels in Kimi's channel: the earlier one, and the fresh one a correction posted.
+EARLIER_PANEL = 880_001
+FRESH_PANEL = 880_002
+#: What a press on a review panel a fresh one has replaced is told, and what its line gives.
+SUPERSEDED = "This review panel has been replaced by a newer one below. Nothing was changed."
 
 
 async def _league(tmp_path: Any, *, state: str = "PENDING_ADMIN_APPROVAL",
@@ -347,6 +352,51 @@ async def test_approve_saves_the_lap_sum_on_the_signup_record_itself(tmp_path):
     await run_queue(league.bot)
 
     assert (await _record(league))["total_lap_ms"] == LAP_SUM_MS
+
+
+async def _panel_recorded(league: SeasonLeague, message_id: int) -> None:
+    """Kimi's wizard row records *message_id* as the latest review panel posted in his channel."""
+    await league.write(
+        "UPDATE signup_wizard_records SET review_panel_message_id = ? WHERE discord_user_id = ?",
+        message_id, str(SIGNING_UP),
+    )
+
+
+def _on_panel(press: Any, message_id: int) -> Any:
+    """*press* made on the review panel posted as *message_id*."""
+    press.message = discord.Object(id=message_id)
+    return press
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#747: an approval is not judged against the latest review panel"
+)
+async def test_an_approval_asked_from_a_replaced_panel_is_refused_as_it_comes_up_to_run(tmp_path):
+    """Kimi awaits approval, his row recording the earlier panel as the latest. Manager 77
+    presses Approve on that panel and the queue accepts it; before the queue reaches it, a
+    correction's fresh panel is posted and recorded. The queue runs: the approval is refused,
+    77 told the panel has been replaced by a newer one below and nothing was changed, one line
+    in the log says so, and Kimi still awaits approval, holds no role and is sent no notice."""
+    from leaguebot.signup.services.signup_views import AdminReviewView
+
+    league = await _league(tmp_path)
+    await _panel_recorded(league, EARLIER_PANEL)
+    press = _on_panel(_press(league), EARLIER_PANEL)
+    view = AdminReviewView(str(SIGNING_UP), change_queue=league.bot.change_queue,
+                           **review_services(league.bot))
+    await view.approve_button.callback(press)
+    assert acknowledgement(press).startswith("⏳")
+
+    await _panel_recorded(league, FRESH_PANEL)
+    await run_queue(league.bot)
+
+    assert f"⛔ {SUPERSEDED}" in _answered(press)
+    assert "✅" not in _answered(press)
+    assert [line for line in league.log().splitlines() if SUPERSEDED in line], league.log()
+    assert await _driver_state(league) == "PENDING_ADMIN_APPROVAL"
+    assert league.granted.get(SIGNING_UP) is None
+    assert await _changes_of(league, CLOSING_KIND) == []
+    assert _texts(league) == []
 
 
 def _standing_timers(league: SeasonLeague, *standing: tuple[str, str]) -> set[tuple[str, str]]:
