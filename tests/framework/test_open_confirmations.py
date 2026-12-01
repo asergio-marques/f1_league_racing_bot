@@ -105,7 +105,6 @@ def _log(env) -> str:
     return "\n".join(env.bot.log_channel.sent)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_an_open_writes_the_row_with_the_member_s_name(env):
     """A panel noted open for Admin's `/round amend` of round 3: once the queue has run, its row
     holds its token, Admin as the log channel names them, their id, the command and the lapse's
@@ -121,7 +120,6 @@ async def test_an_open_writes_the_row_with_the_member_s_name(env):
     assert _log(env) == ""
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("run_between", [True, False],
                          ids=["the open run first", "both asked before the queue ran"])
 async def test_an_end_deletes_the_row_and_is_saved_after_its_open(env, run_between):
@@ -169,7 +167,6 @@ async def test_the_start_job_records_each_confirmation_left_open_as_lapsed(env):
     assert await stopped_job(env.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_with_none_left_open_the_start_job_records_nothing(env):
     """No confirmation was open when the bot stopped: the start job writes nothing to the log
     channel and stops nothing."""
@@ -249,7 +246,6 @@ async def test_a_stopped_note_is_named_for_the_command_and_its_member(env, job):
     assert NAMED in notice
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_stopped_start_job_is_named_for_no_command_or_member(env):
     """At the start, the job recording the confirmations left open at the last stop runs while
     their table cannot be read: the queue stops, and its notice names the job as "recording the

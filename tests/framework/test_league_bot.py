@@ -120,7 +120,6 @@ def test_the_cancellations_are_registered():
     assert kinds.count(DIVISION_CANCEL) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="#750: the confirmation records are not registered yet")
 def test_the_confirmation_records_are_registered():
     """The builder registers the three records of a one-shot panel, "confirmation.open",
     "confirmation.end" and "confirmation.lapsed_at_start", once each, on the league's lane. Every

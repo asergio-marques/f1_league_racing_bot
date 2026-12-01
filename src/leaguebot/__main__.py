@@ -654,6 +654,7 @@ def register_change_types(bot: LeagueBot) -> None:
         log_channel_setting,
     )
     from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
+    from leaguebot.framework.services.posting.open_confirmations import open_confirmation_types
     from leaguebot.core.services.settings.division_settings import division_channel_settings
     from leaguebot.core.services.test_mode.test_mode_settings import test_mode_nationality_setting
     from leaguebot.core.services.test_mode.test_mode_former_driver_change import (
@@ -1017,6 +1018,8 @@ def register_change_types(bot: LeagueBot) -> None:
     ):
         bot.change_queue.register(setting_change(setting))
     bot.change_queue.register(channel_tell_change())
+    for confirmation_type in open_confirmation_types():
+        bot.change_queue.register(confirmation_type)
     bot.change_queue.register(clean_change())
     bot.change_queue.register(
         round_amend_change(

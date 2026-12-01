@@ -957,6 +957,20 @@ CREATE TABLE "pending_messages" (
     last_attempted_at TEXT
 );
 
+-- open_confirmations
+-- One row for each private confirmation a manager has open, noted as it is posted and deleted as
+-- it ends, so that one left open when the bot stops is recorded as lapsed at the next start. `token`
+-- is the panel's own; `member_named` is the member as the log channel names them, `what` the command
+-- as the log names it, `detail` what the lapse says became of it. Written by the queue's
+-- `confirmation.*` changes alone; a pack clears it, and a restore brings back none of it.
+CREATE TABLE open_confirmations (
+    token        TEXT    PRIMARY KEY,
+    member_named TEXT    NOT NULL,
+    member_id    INTEGER NOT NULL,
+    what         TEXT    NOT NULL,
+    detail       TEXT    NOT NULL
+);
+
 -- queued_changes
 -- One row per change asked for, `id` being the order asked. `state` runs QUEUED -> RUNNING -> DONE,
 -- or ends REFUSED, DROPPED or DISCARDED. A job that fails stops the queue at it, and the change
