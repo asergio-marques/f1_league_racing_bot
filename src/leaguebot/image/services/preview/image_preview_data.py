@@ -15,6 +15,9 @@ and text at five lengths is still the only way to judge it.
 """
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Mapping
+
 #: A display name of the sort no league controls the length of. Any template field carrying
 #: a driver name should be bounded, and this is what proves it. Used for a fabricated driver
 #: so that the bound is exercised without waiting for a league to seat someone unlucky.
@@ -305,6 +308,25 @@ def fabricate_standings_totals(count: int, *, leader: int) -> list[int]:
     if count != 3 and count > 1:
         totals[-1] = 0
     return totals
+
+
+def fabricate_unseated_driver(driver_points: Mapping[int, int]) -> int | None:
+    """The racing driver the standings preview draws as holding no seat, or None.
+
+    The driver on the fewest points above nought whom no other driver is level with, so that the
+    row neither leads nor sits in the preview's placed tie or on its placed nought
+    (`fabricate_standings_totals`), and is the one a preview draws the same way each time whatever
+    order *driver_points* comes in. None is chosen where no driver qualifies or where fewer than
+    three race: a field that small has no row to spare. *driver_points* is each racing driver's
+    total, the reserve driver left out.
+    """
+    if len(driver_points) < 3:
+        return None
+    level = Counter(driver_points.values())
+    alone = [
+        (points, key) for key, points in driver_points.items() if points > 0 and level[points] == 1
+    ]
+    return min(alone)[1] if alone else None
 
 
 def fabricate_standings_previous_positions(

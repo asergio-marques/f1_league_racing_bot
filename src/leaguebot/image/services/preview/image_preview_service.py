@@ -944,12 +944,17 @@ async def build_standings_preview(
     likewise once emptied that column on every row of both championships — both readings
     left a manager judging their template's ``PTS · GAP`` column, and the three movement
     markers, seeing less than a posting would ever show them.
+
+    **One racing driver is drawn holding no seat** (#713), as the qualifying preview deals a row
+    with no tyre: a posting draws "Unseated" beside the team folder's fallback badge for a driver
+    with points and no seat, and a template judged without one would never show it.
     """
     sources = services.preview_sources
     from leaguebot.image.services.preview.image_preview_data import (
         fabricate_standings_previous_positions,
         fabricate_standings_round_results,
         fabricate_standings_totals,
+        fabricate_unseated_driver,
     )
     from leaguebot.image.services.aspects.image_standings_service import (
         CONSTRUCTORS_TEMPLATE_KEY,
@@ -1014,6 +1019,11 @@ async def build_standings_preview(
             fabricate_standings_totals(len(racing_teams_with_keys), leader=200),
         )
     )
+    # One racing driver is drawn holding no seat, as a posting draws a driver who has points and no
+    # seat in the division (`fabricate_unseated_driver`); the reserve driver is never the one.
+    unseated = fabricate_unseated_driver(
+        {d.key: driver_points[d.key] for d in drivers if d is not reserve_driver}
+    )
     # A preview stands against no real reference round, so a fabricated one stands in — no
     # different from the current round it already invents. See `fabricate_standings_previous_
     # positions`.
@@ -1027,6 +1037,7 @@ async def build_standings_preview(
         flags=flags,
         team_key_of=team_key_of,
         reserve_driver=reserve_driver,
+        unseated=unseated,
         driver_points=driver_points,
         team_points=team_points,
         round_session_results=round_session_results,

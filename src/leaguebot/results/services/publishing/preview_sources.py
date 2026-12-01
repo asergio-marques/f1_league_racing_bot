@@ -149,6 +149,7 @@ class ResultsPreviewSources:
         flags: Mapping[int, str | None],
         team_key_of: Mapping[str, int],
         reserve_driver: Any,
+        unseated: int | None,
         driver_points: Mapping[int, int],
         team_points: Mapping[int, int],
         round_session_results: Mapping[int, Mapping[str, Sequence[Any]]],
@@ -156,6 +157,10 @@ class ResultsPreviewSources:
         previous_positions: Callable[..., dict[int, int]],
         shared: Mapping[str, Any],
     ) -> tuple[StandingsDrawing, StandingsDrawing]:
+        # The driver drawn unseated holds no seat: left out of what a seat gives (the team the
+        # row names, the badge it keys, the order's seat and the team's seat assignments), as a
+        # posting leaves out a driver the division seats nowhere.
+        seated_drivers = [d for d in drivers if d.key != unseated]
         # The countback's raw material, read off the grid drawn, so the pair the totals leave
         # level is separated by what a reader can see beneath them.
         number_of = {heading.ordinal: int(heading.number) for heading in rounds}
@@ -183,7 +188,7 @@ class ResultsPreviewSources:
             participants=participants,
             seats={
                 d.key: (1 if (d.team_key or d.team_name) in reserve_team_names else 0, d.team_name)
-                for d in drivers
+                for d in seated_drivers
             },
             names=dict(names),
         )
@@ -244,7 +249,9 @@ class ResultsPreviewSources:
 
         team_seat_assignments = {
             team_key_of[team.name]: {
-                d.key: d.seat_number for d in drivers if (d.team_key or d.team_name) == team.name
+                d.key: d.seat_number
+                for d in seated_drivers
+                if (d.team_key or d.team_name) == team.name
             }
             for team in racing_teams
         }
@@ -260,8 +267,8 @@ class ResultsPreviewSources:
             template_key=DRIVERS_TEMPLATE_KEY,
             snapshots=driver_snapshots,
             display_names=names,
-            team_names={d.key: d.team_name for d in drivers},
-            team_keys={d.key: (d.team_key or d.team_name) for d in drivers},
+            team_names={d.key: d.team_name for d in seated_drivers},
+            team_keys={d.key: (d.team_key or d.team_name) for d in seated_drivers},
             movements=driver_movements,
             gaps=driver_gaps,
             nationalities=flags,

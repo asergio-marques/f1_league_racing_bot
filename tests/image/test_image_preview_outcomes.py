@@ -485,9 +485,6 @@ class TestStandingsPreview:
         constructors_spec = constructors_spec_builder(constructors_root)
         assert constructors_spec.text["row_2_points"] == "0"
 
-    @pytest.mark.xfail(
-        strict=True, reason="#713: the standings preview does not yet draw a driver holding no seat"
-    )
     async def test_one_driver_is_drawn_unseated_beside_the_team_fallback(self, bot, league):
         """`/images test standings` after round 2 of the Premier division, whose two teams seat
         two drivers each: one driver's row reads "Unseated", and it is the driver on the fewest
