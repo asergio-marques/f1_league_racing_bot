@@ -30,10 +30,10 @@ from leaguebot.core.services.seasons.season_lifecycle_service import (
 from leaguebot.signup.models.signup_module import (
     AvailabilitySlot,
     ConfigSnapshot,
+    ReviewPanelRecord,
     SignupModuleConfig,
     SignupModuleSettings,
     SignupRecord,
-    ReviewPanelRecord,
     SignupWizardRecord,
     WizardState,
 )
