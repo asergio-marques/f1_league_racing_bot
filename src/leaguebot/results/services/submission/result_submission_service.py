@@ -703,15 +703,14 @@ class _ConfigSelectView(LeagueView):
                             chosen = await queue.ask(
                                 kind, payload, interaction=interaction, what=what
                             ) is not None
+                            closed_by = None if chosen else await self._entry_that_caught(
+                                queue, kind, payload
+                            )
                         except Exception:
                             await self._put_back(interaction)
                             raise
                         if not chosen:
-                            await self._put_back(
-                                interaction, closed_by=await self._entry_that_caught(
-                                    queue, kind, payload
-                                ),
-                            )
+                            await self._put_back(interaction, closed_by=closed_by)
                         return
                     finally:
                         # Released only once the message is put back, so that no press chooses
@@ -740,17 +739,11 @@ class _ConfigSelectView(LeagueView):
         another choice entered its session first; otherwise ``None``.
 
         The queue's own check is asked again, the refusal being the one that says which it was.
-        A check that cannot be made is no entry found: the picker is then put back, as for any
-        other refusal.
+        A fault in it is the press's, with the picker put back first, as for a fault in the ask.
         """
         if not {"label", "round_number", "division_name"} <= payload.keys():
             return None
-        try:
-            verdict = await queue.check(kind, payload)
-        except Exception:  # noqa: BLE001 — the press is answered already; this must not answer it
-            log.error("could not tell why the queue refused a points-configuration choice",
-                      exc_info=True)
-            return None
+        verdict = await queue.check(kind, payload)
         if verdict.kind is VerdictKind.REFUSE and verdict.reply == already_entered_line(payload):
             return entered_line(payload)
         return None
