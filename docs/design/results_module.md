@@ -410,23 +410,14 @@ approved on the league lane:
 - **An Approve waits for the review's lane:** it is refused while a staging or a confirmation is in
   hand there, and where the approval question it is pressed on is no longer the one the submission
   row names (`report_approval_change`'s docstring). **The one exception is the clear saved with
-  the appeals approval.** The appeals clear's Yes asks the approval through `ask_after` with the
-  clear saved ahead of it, so that the two are accepted or refused together and the corrections stay
-  staged where the approval is refused. Each check then lets the other through, and nothing else in
-  hand: both approval checks (`appeals_approval_change`, `amendment_stage_changes.check_appeals`) the
-  clear saved with that approval, and the clear's start check (`review_stage_change`) the approval
-  saved with it, by a flag in the clear's payload. Once both are saved the clear runs on the round's
-  lane and empties `staged_appeals` whatever becomes of the approval, which carries no corrections in
-  its payload. *Rejected:* emptying the list at the press, which lost corrections for an approval the
-  queue then refused.
-- **A private panel of the review's is a `OneShotView`** (`framework.md`, "A private panel that offers
-  one decision"): config remove's confirmation, the points amendment's review, the rounds amend
-  session picker, the penalty and appeals clear confirmations and the Add Penalty and Add Correction
-  session picker. Each is handed the queue and router it needs (the cog's, or the review state's
-  `queue` and `router`) and looks nothing up on the bot. A subclass holds what it needs under names
-  of its own and never reads or shadows the base's private ones. A cancel and a lapse are recorded by
-  the panel, so a lapse is recorded wherever the command that opened it is, and none keeps a take-down
-  of its own for a lapsed message.
+  the appeals approval** (the results specification, "Penalties and appeals are settled in the
+  submission channel", stage two). The appeals clear's Yes asks the approval through `ask_after`
+  with the clear saved ahead of it. Each check then lets the other through, and nothing else in
+  hand: both approval checks (`appeals_approval_change`, `amendment_stage_changes.check_appeals`)
+  the clear saved with that approval, and the clear's start check (`review_stage_change`) the
+  approval saved with it, by a flag in the clear's payload. The approval carries no corrections in
+  its payload; the clear's `apply` empties `staged_appeals`. *Rejected:* emptying the list at the
+  press, which lost corrections for an approval the queue then refused.
 
 An amendment's review is the same review, held in the amendment's channel, with its stages
 approved by `amendment_stage_changes`.
@@ -588,6 +579,19 @@ A verdict notifies the driver it names, whether drawn or written (the results sp
 "Penalties and appeals are settled in the submission channel"). Every prompt in a submission or
 amendment channel mentions nobody; a dialogue line mentions only the roles and members its payload
 names (`submission_steps.post_step`).
+
+**A private panel of results' is a `OneShotView`** (`framework.md`, "A private panel that offers one
+decision"): config remove's confirmation, the points amendment's review, the rounds amend session
+picker, the penalty and appeals clear confirmations and the Add Penalty and Add Correction session
+picker. Each is handed the queue and router it needs (the cog's, or the review state's `queue` and
+`router`) and looks nothing up on `state.bot`. A subclass holds what it needs under names of its own
+and never reads or shadows the base's private ones. The base writes a lapse through the router it
+was handed and notes the panel open and ended through the queue; a cancel is recorded by the panel's
+own handler through `record_abandoned` on the interaction's bot, so a lapse is recorded wherever the
+command that opened it is. No panel keeps a take-down of its own: an edit Discord refuses leaves
+the outcome standing and the base writes one line to the log channel. The two clear confirmations
+and the session picker, which no command opened, are `named_as_panel`, so the log reads of them by
+the panel's own name.
 
 ### Posting and reposting a batch
 
@@ -804,7 +808,7 @@ exception, results' among them.
 
 | Starting point | Results' part |
 |---|---|
-| A command, button or form | the base classes and `report_failure`; no cog or view of results' has an error handler. The cog catches by name only what it turns into a refusal (`ConfigNotFoundError`, `UnicodeDecodeError`), and `points_settings.run_xml_import` an `XmlImportError`; a lapsed confirmation's buttons that cannot be taken down are logged as a warning, the lapse recorded all the same |
+| A command, button or form | the base classes and `report_failure`; no cog or view of results' has an error handler. The cog catches by name only what it turns into a refusal (`ConfigNotFoundError`, `UnicodeDecodeError`), and `points_settings.run_xml_import` an `XmlImportError`; a panel's edit that Discord refuses leaves the outcome standing and writes one line to the log channel (`framework.md`, "A private panel that offers one decision") |
 | A change | its check refuses a member's request and drops the bot's where the work is no longer due; a job that fails stops its lane, with the stop notice, Retry and Discard |
 | A timed job | the scheduler's job runner (`framework.md`, "Errors and failures"); the sweep catches each lapse it cannot ask, logs it on the host and goes on, so one amendment stuck stops none of the rest |
 | A start-up step | `RecoveryFailed`, raised once a recovery has gone through every round, which the start-up sweep reports in one line |
