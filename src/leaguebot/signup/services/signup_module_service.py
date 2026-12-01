@@ -748,7 +748,10 @@ class SignupModuleService:
     ) -> None:
         """Insert or update a driver's wizard row on the connection handed; commits nothing.
 
-        A signup that begins or goes on is not held, so the row's ``held_until`` is cleared. A row
+        A signup that begins or goes on is not held, so the row's ``held_until`` is cleared. The
+        row's ``review_panel_message_id`` is kept only where the channel is the one it was posted
+        in: a signup that takes the row over in a new channel, while the old one is still held,
+        leaves no panel of the old channel to be pressed as the new signup's latest. A row
         is created at the moment of its first activity, so *last_activity_at* stamps both.
         What `save_wizard_on` writes, for a change that saves the row in the same save as a job's
         mark. *snapshot_json* is the configuration as `_snapshot_to_dict` freezes it, already
@@ -768,7 +771,10 @@ class SignupModuleService:
                 draft_answers_json       = excluded.draft_answers_json,
                 current_lap_track_index  = excluded.current_lap_track_index,
                 last_activity_at         = excluded.last_activity_at,
-                held_until               = NULL
+                held_until               = NULL,
+                review_panel_message_id  = CASE
+                    WHEN signup_channel_id IS excluded.signup_channel_id
+                    THEN review_panel_message_id END
             """,
             (
                 discord_user_id,
