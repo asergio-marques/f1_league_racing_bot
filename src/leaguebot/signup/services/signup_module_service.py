@@ -845,7 +845,8 @@ class SignupModuleService:
         """Record the message that carries a driver's latest review panel's buttons, on the
         connection handed; commits nothing: the save that marks the panel's posting done does.
         A press on any other review panel of the driver's is the press of a replaced one. The
-        wizard's own saves leave it, so it outlives the wizard's end at submission."""
+        wizard's own saves in the same channel leave it, so it outlives the wizard's end at
+        submission; a save in a new channel clears it (`save_wizard_row_on`)."""
         await db.execute(
             "UPDATE signup_wizard_records SET review_panel_message_id = ? "
             "WHERE discord_user_id = ?",
