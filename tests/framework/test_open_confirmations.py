@@ -42,6 +42,9 @@ NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 WHAT = "`/round amend` of round 3"
 DETAIL = "Nothing was changed. Run `/round amend` again to start over."
 NAMED = member_named("Admin", 4242)
+# The log channel wraps every mention in code, so that it names without notifying
+# (`OutputRouter._as_log_line`): Admin as a line there shows them.
+NAMED_IN_LOG = NAMED.replace("<@4242>", "`<@4242>`")
 LAPSED_AT_STOP = "It lapsed when the bot stopped."
 
 
@@ -139,15 +142,15 @@ async def test_an_end_deletes_the_row_and_is_saved_after_its_open(env, run_betwe
     assert await stopped_job(env.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_start_job_records_each_confirmation_left_open_as_lapsed(env):
     """Two confirmations were open when the bot stopped: Admin's `/round amend` of round 3 and
     Other's `/module disable`. Asked at the start, the job writes one lapse line for each, naming
-    the member who opened it, with its detail and "It lapsed when the bot stopped." beneath, and
-    deletes both rows."""
+    the member who opened it as the log channel shows them, their mention in code, with its detail
+    and "It lapsed when the bot stopped." beneath, and deletes both rows."""
     from leaguebot.framework.services.posting.open_confirmations import ask_lapsed_at_start
 
     other = member_named("Other", 4343)
+    other_in_log = other.replace("<@4343>", "`<@4343>`")
     disable_detail = "Both modules remain enabled. Run `/module disable` again to disable results."
     await _seed_rows(env.db_path, _payload("t-1"),
                      _payload("t-2", named=other, member_id=4343, what="`/module disable`",
@@ -158,8 +161,8 @@ async def test_the_start_job_records_each_confirmation_left_open_as_lapsed(env):
     await run_queue(env.bot)
 
     log = _log(env)
-    assert abandoned_line(NAMED, WHAT, lapsed=True) in log
-    assert abandoned_line(other, "`/module disable`", lapsed=True) in log
+    assert abandoned_line(NAMED_IN_LOG, WHAT, lapsed=True) in log
+    assert abandoned_line(other_in_log, "`/module disable`", lapsed=True) in log
     assert DETAIL in log and disable_detail in log
     assert log.count(LAPSED_AT_STOP) == 2
     assert log.count("lapsed unconfirmed") == 2
