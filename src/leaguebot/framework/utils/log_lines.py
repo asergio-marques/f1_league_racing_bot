@@ -332,6 +332,15 @@ def abandoned_line(named: str, what: str, *, lapsed: bool, detail: str | None = 
     return line
 
 
+def buttons_not_removed_line(named: str, what: str) -> str:
+    """The log channel's line for the confirmation of *what*, opened by *named*, whose buttons
+    Discord would not let the bot remove: the outcome stands, and a press of one is refused."""
+    return (
+        f"{named} | {what} | ⚠️ The confirmation's buttons could not be removed; "
+        "a press of one is refused."
+    )
+
+
 def notices_block(drawn: str | None, body: Iterable[str]) -> str:
     """The block a picture's render notices are reported in, wherever they are: "Image render
     notices — *drawn*:" ("Image render notices:" where nothing names what was drawn), then *body*,

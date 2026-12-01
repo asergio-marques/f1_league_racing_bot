@@ -30,7 +30,7 @@ import discord
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.league_server import LeagueView
-from leaguebot.framework.utils.log_lines import abandoned_line, refuse
+from leaguebot.framework.utils.log_lines import abandoned_line, buttons_not_removed_line, refuse
 from leaguebot.framework.utils.member_names import member_named
 
 log = logging.getLogger(__name__)
@@ -85,11 +85,16 @@ class OneShotView(LeagueView):
         """Replace the panel's text with *text*, take its buttons away and stop the view.
 
         Through *interaction*'s response where it is given and not yet answered, through the bound
-        edit otherwise. An edit Discord refuses is logged, and the outcome stands.
+        edit otherwise. An edit Discord refuses leaves the buttons on the panel, and one line in
+        the log channel says so (`buttons_not_removed_line`): a press of one is refused, and the
+        outcome stands.
         """
         self._claimed = True
         try:
-            await self._replace(interaction, text)
+            if not await self._replace(interaction, text):
+                await self._output_router.post_log(
+                    buttons_not_removed_line(self._named, self._what)
+                )
         finally:
             self.stop()
 
