@@ -1049,6 +1049,26 @@ async def test_an_accepted_clear_runs_as_a_job_and_the_round_is_final_with_no_co
 
 
 @pytest.mark.xfail(strict=True, reason=CLEAR_WITH_APPROVAL)
+async def test_an_accepted_clear_empties_the_list_while_its_approval_waits(tmp_path):
+    """**S2-6.** The league's lane is stopped at a fault. Alex has Lewis's correction staged on
+    round 3's appeals review (Pro) and presses "Yes, clear and proceed with no corrections": the
+    approval waits behind the stop, and the clear, on the round's own lane, runs. It is not refused
+    for the approval still in hand: it is carried out and the staged list is empty, while the
+    approval is still waiting and the round not yet final."""
+    league = await _appeals_league(tmp_path)
+    await block_queue(league)
+    state = _appeals_review(league)
+
+    await _clear_and_proceed(league, state)
+    await run_queue(league.bot)
+
+    assert [row["state"] for row in await changes_of(league.db_path, STAGE)] == ["DONE"]
+    assert state.staged_appeals == []
+    assert [row["state"] for row in await changes_of(league.db_path, APPEALS)] == ["QUEUED"]
+    assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
+
+
+@pytest.mark.xfail(strict=True, reason=CLEAR_WITH_APPROVAL)
 async def test_an_approval_goes_ahead_with_its_clear_still_in_hand(tmp_path):
     """**S2-4.** Round 3's lane (its submission channel's) is stopped at a fault. Alex has Lewis's
     correction staged on round 3's appeals review (Pro) and presses "Yes, clear and proceed with no
