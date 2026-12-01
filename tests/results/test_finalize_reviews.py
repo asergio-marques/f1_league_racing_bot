@@ -1090,7 +1090,7 @@ async def test_each_check_lets_through_only_the_partner_saved_with_it(tmp_path):
     - with round 3's lane stopped, the clear waits in hand. A staging check of the review made for
       an approval carrying that token finds nothing in its way; one made for an approval carrying
       another token, or none, finds the clear in its way;
-    - with the league's lane stopped instead, the approval waits in hand. The clear's own check,
+    - with the queue not yet run, the approval waits in hand. The clear's own check,
       made with that token, does not find the appeals being approved; made with another token, or
       none, it finds them being approved and refuses.
 
@@ -1117,7 +1117,6 @@ async def test_each_check_lets_through_only_the_partner_saved_with_it(tmp_path):
         ) is in_the_way, other
 
     approval_waits = await _appeals_league(tmp_path / "approval_waits")
-    await block_queue(approval_waits)
     state = _appeals_review(approval_waits)
     await _clear_and_proceed(approval_waits, state)
 
@@ -1125,7 +1124,7 @@ async def test_each_check_lets_through_only_the_partner_saved_with_it(tmp_path):
     assert approval["state"] == "QUEUED"
     token = json.loads(approval["payload"])["with_clear"]
     assert token
-    assert await _appeals_review_moved_on(state, saved_with=token) != being_approved
+    assert await _appeals_review_moved_on(state, saved_with=token) is None
     for other in ("another", None):
         assert await _appeals_review_moved_on(state, saved_with=other) == being_approved, other
 
