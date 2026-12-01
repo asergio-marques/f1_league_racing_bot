@@ -103,7 +103,9 @@ from leaguebot.signup.services.closing_steps import (
 from leaguebot.signup.services.signup_module_service import signup_enabled_on
 from leaguebot.signup.services.signup_settings import NOT_ENABLED
 from leaguebot.signup.services.signup_posting import delete_channel, post
-from leaguebot.signup.services.signup_views import _BUTTON_OF, _NOTHING_DONE, IN_PROGRESS_STATES
+from leaguebot.signup.services.signup_views import (
+    _BUTTON_OF, _NOTHING_DONE, IN_PROGRESS_STATES, SUPERSEDED, panel_superseded,
+)
 from leaguebot.signup.services.wizard_answers import (
     ANSWER,
     INACTIVITY,
@@ -629,7 +631,9 @@ def end_change(
     The payload is ``user_id`` (the driver's account, as text) and ``reason``: `WITHDRAWN` (the
     driver pressed Cancel Signup), `REJECTED` (a manager pressed Reject and typed the reason: the
     payload then carries ``actor_id`` and ``actor_name`` (the manager), ``text`` (the reason) and
-    ``reason_message_id`` (the message it was typed in)), `CANCELLED` (a league manager ran
+    ``reason_message_id`` (the message it was typed in) and ``panel_message_id`` (the review panel
+    message pressed, None where unknown), by which the check refuses a rejection whose panel a
+    fresh one has since replaced (`panel_superseded`)), `CANCELLED` (a league manager ran
     `/signup cancel` and gave the form's optional reason: the payload carries ``actor_id`` and
     ``actor_name`` (the manager) and ``text`` (the reason, None where none was given)), `EXPIRED` (their 24 hours ran out,
     asked by the timer or at a restart, with the signup channel's id as ``channel_id``), or
@@ -760,6 +764,12 @@ def end_change(
             # or already sent back for a correction (#492). The reason is too late to act on.
             if profile is None or profile.current_state != DriverState.PENDING_ADMIN_APPROVAL:
                 return Verdict.refuse(REJECT_MOVED_ON)
+            # A fresh review panel has replaced the one pressed, since the press.
+            if panel_superseded(
+                ctx.payload.get("panel_message_id"),
+                await signup().get_review_panel_message_id(user_id),
+            ):
+                return Verdict.refuse(f"⛔ {SUPERSEDED}", SUPERSEDED)
             return Verdict.go()
         # A withdrawal is for a signup still under way. A driver already approved (Unassigned) or
         # placed (Assigned) may be moved to Not Signed Up by the driver state machine, but not by

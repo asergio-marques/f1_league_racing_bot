@@ -368,9 +368,6 @@ def _on_panel(press: Any, message_id: int) -> Any:
     return press
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#747: an approval is not judged against the latest review panel"
-)
 async def test_an_approval_asked_from_a_replaced_panel_is_refused_as_it_comes_up_to_run(tmp_path):
     """Kimi awaits approval, his row recording the earlier panel as the latest. Manager 77
     presses Approve on that panel and the queue accepts it; before the queue reaches it, a

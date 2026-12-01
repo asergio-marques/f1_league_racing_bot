@@ -627,8 +627,7 @@ async def test_a_driver_with_no_wizard_is_left_alone(tmp_path):
         "UNASSIGNED",
         "NOT_SIGNED_UP",
         "AWAITING_CORRECTION_PARAMETER",
-        pytest.param(None, marks=pytest.mark.xfail(
-            strict=True, reason="#747: a reason typed after a replaced panel's press is not refused")),
+        None,
     ],
     ids=["after-approve", "after-withdrawal", "changes-already-requested", "panel-replaced"],
 )

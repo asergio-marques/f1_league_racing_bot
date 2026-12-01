@@ -804,6 +804,18 @@ class SignupModuleService:
             (offered_at, discord_user_id),
         )
 
+    async def get_review_panel_message_id(self, discord_user_id: str) -> int | None:
+        """The message carrying the buttons of the driver's latest review panel, or None where
+        the driver has no wizard row or it records none (`set_review_panel_on`)."""
+        async with get_connection(self._db_path) as db:
+            cursor = await db.execute(
+                "SELECT review_panel_message_id FROM signup_wizard_records "
+                "WHERE discord_user_id = ?",
+                (discord_user_id,),
+            )
+            row = await cursor.fetchone()
+        return None if row is None else row["review_panel_message_id"]
+
     async def set_review_panel_on(
         self, db: aiosqlite.Connection, discord_user_id: str, message_id: int
     ) -> None:

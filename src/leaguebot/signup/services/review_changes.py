@@ -136,7 +136,9 @@ from leaguebot.signup.services.closing_steps import (
     take_reason_down,
 )
 from leaguebot.signup.services.signup_posting import post, replace_view
-from leaguebot.signup.services.signup_views import _BUTTON_OF, _NOTHING_DONE
+from leaguebot.signup.services.signup_views import (
+    _BUTTON_OF, _NOTHING_DONE, SUPERSEDED, panel_superseded,
+)
 from leaguebot.signup.services.wizard_answers import (
     INACTIVITY,
     PANEL,
@@ -241,8 +243,10 @@ def approve_change(
 ) -> ChangeType:
     """The `signup.approve` change type, for the builder to register.
 
-    The payload is ``user_id`` (the driver's account, as text) and ``actor_name`` (the manager's
-    display name, which the driver's notice gives). *cancel_timers* takes away a driver's inactivity
+    The payload is ``user_id`` (the driver's account, as text), ``actor_name`` (the manager's
+    display name, which the driver's notice gives) and ``panel_message_id`` (the review panel
+    message pressed, None where unknown): an approval asked from a panel that a fresh one has
+    replaced by the time it comes up to run is refused as such (`panel_superseded`). *cancel_timers* takes away a driver's inactivity
     and correction timers, in a job after the save that approves, so that a save that fails keeps
     them. It leaves the channel's deletion timer alone: the closing the save asks, on the driver's
     own lane, arms it, and this job may run after it.
@@ -252,6 +256,11 @@ def approve_change(
         profile = await drivers().get_profile(str(ctx.payload["user_id"]))
         if profile is None or profile.current_state != DriverState.PENDING_ADMIN_APPROVAL:
             return Verdict.refuse(f"⛔ {ACTIONED}", ACTIONED)
+        if panel_superseded(
+            ctx.payload.get("panel_message_id"),
+            await signup().get_review_panel_message_id(str(ctx.payload["user_id"])),
+        ):
+            return Verdict.refuse(f"⛔ {SUPERSEDED}", SUPERSEDED)
         if await signup().get_config() is None:
             return Verdict.refuse(
                 "⛔ The signup module is not configured, so no signup can be approved. "
@@ -411,7 +420,9 @@ def request_changes_change(
 
     The payload is ``user_id`` (the driver's account, as text), ``actor_id`` and ``actor_name``
     (the manager), ``text`` (the reason they typed) and ``reason_message_id`` (the message it was
-    typed in, which the driver's lane takes down) with ``reason_channel_id`` (its channel); a press
+    typed in, which the driver's lane takes down) with ``reason_channel_id`` (its channel) and
+    ``panel_message_id`` (the review panel message pressed, None where unknown), the check
+    refusing a reason whose panel a fresh one has replaced since (`panel_superseded`); a press
     the check refuses as it comes up to run, or an admin discards at the check, has the reason taken
     down all the same (`take_reason_down`).
     """
@@ -428,6 +439,11 @@ def request_changes_change(
                 f"⛔ This signup has moved on since you pressed {button}. "
                 f"{_NOTHING_DONE['request_changes']}."
             )
+        if panel_superseded(
+            ctx.payload.get("panel_message_id"),
+            await signup().get_review_panel_message_id(str(ctx.payload["user_id"])),
+        ):
+            return Verdict.refuse(f"⛔ {SUPERSEDED}", SUPERSEDED)
         return Verdict.go()
 
     def plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:

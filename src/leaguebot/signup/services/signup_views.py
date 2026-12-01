@@ -101,6 +101,13 @@ def panel_superseded(pressed_message_id: object, latest_message_id: int | None) 
         and pressed_message_id != latest_message_id
     )
 
+
+def pressed_panel_id(interaction: discord.Interaction) -> int | None:
+    """The id of the message whose button *interaction* pressed, or None where it carries none:
+    what an asked change keeps, so that its check can judge the panel as it comes up to run."""
+    pressed = getattr(interaction.message, "id", None)
+    return pressed if isinstance(pressed, int) else None
+
 # Maps (channel_id, admin_user_id) → pending action context.
 # Used to capture the admin's reason message before executing the action.
 #
@@ -265,6 +272,7 @@ async def take_reason(
             "actor_id": actor.id, "actor_name": actor.display_name,
             "text": reason, "reason_message_id": message.id,
             "reason_channel_id": message.channel.id,
+            "panel_message_id": pressed_panel_id(interaction),
         }
     elif action == "request_changes":
         kind = REQUEST
@@ -273,6 +281,7 @@ async def take_reason(
             "actor_id": actor.id, "actor_name": actor.display_name,
             "text": reason, "reason_message_id": message.id,
             "reason_channel_id": message.channel.id,
+            "panel_message_id": pressed_panel_id(interaction),
         }
     else:
         return
@@ -395,10 +404,9 @@ class AdminReviewView(LeagueView):
             )
             return False, None
         # A fresh panel replaced the one pressed, whose buttons Discord would not take off.
-        wizard = await self._signup.get_wizard(_user_id)
         if panel_superseded(
-            getattr(interaction.message, "id", None),
-            wizard.review_panel_message_id if wizard is not None else None,
+            pressed_panel_id(interaction),
+            await self._signup.get_review_panel_message_id(_user_id),
         ):
             await _refuse_review_button(interaction, _user_id, label, f"⛔ {SUPERSEDED}")
             return False, None
@@ -417,7 +425,10 @@ class AdminReviewView(LeagueView):
         # is judged again, by the change's check, when the queue reaches it.
         await self._queue.ask(
             "signup.approve",
-            {"user_id": _user_id, "actor_name": interaction.user.display_name},
+            {
+                "user_id": _user_id, "actor_name": interaction.user.display_name,
+                "panel_message_id": pressed_panel_id(interaction),
+            },
             interaction=interaction,
             what=await _review_button(interaction, _user_id, "Approve"),
         )
