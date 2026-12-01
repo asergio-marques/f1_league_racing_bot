@@ -351,6 +351,9 @@ class BackupBeforeApprovalView(OneShotView):
             return
         # The panel says what is under way, and the view runs on until the save is over.
         await self.show(interaction, "\U0001f4be Saving the databases, then approving.")
+        # A save that outlasts what is left of the window must not stop the view with no answer, as
+        # a lapse does, which would drop the approval unsaid: `end` below stops it once it is over.
+        self.timeout = None
         try:
             await self._save(interaction)
         finally:
