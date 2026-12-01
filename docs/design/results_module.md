@@ -416,8 +416,9 @@ approved on the league lane:
   hand: both approval checks (`appeals_approval_change`, `amendment_stage_changes.check_appeals`)
   the clear saved with that approval, and the clear's start check (`review_stage_change`) the
   approval saved with it. The two are tied by a token: the clear's payload carries it as
-  `with_approval` and the approval's as `with_clear`, so each check matches its own partner and
-  another clear or approval of the round in hand still refuses. The approval carries no corrections in
+  `with_approval` and the approval's as `with_clear`, so each check matches its own partner:
+  another clear in hand still refuses either approval, and on the round's own review another approval
+  still refuses the clear. An amendment's clear is not checked against its approvals. The approval carries no corrections in
   its payload; the clear's `apply` empties `staged_appeals`. *Rejected:* emptying the list at the
   press, which lost corrections for an approval the queue then refused.
 
