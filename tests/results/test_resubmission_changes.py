@@ -534,7 +534,11 @@ async def test_a_resubmission_s_picker_closes_when_the_resubmission_ends(
     in channel 702. The resubmission then ends: Alex presses Cancel on the announcement, or the
     bot restarts and its start-up abandons the resubmission. Once the review is back, the picker
     reads "ℹ️ This choice is closed: the resubmission ended.", its buttons taken off, no
-    `config_choices` row is left, and the queue is not stopped."""
+    `config_choices` row is left, and the queue is not stopped.
+
+    The swap's return is left out: no picker can be standing when the swap runs, since every
+    session is entered before it and entering one takes its pickers down, so the case could only
+    be set up by writing a picker's row into the database by hand."""
     league = await _reviewing(tmp_path, monkeypatch)
     async with get_connection(league.db_path) as db:
         for name in ("Standard", "Heavy"):
