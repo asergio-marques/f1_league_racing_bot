@@ -69,7 +69,6 @@ async def test_divisions_placed_in_on_gives_a_driver_s_divisions_of_the_season(l
         assert await TeamService.divisions_placed_in_on(db, 1, 2) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#713: a seat holder does not yet carry the team's shorthand")
 @pytest.mark.parametrize("division_id", [PRO, AM], ids=["Pro", "Am"])
 async def test_seat_holders_on_agrees_with_seated_drivers_on_and_adds_the_profile(
     league, division_id,

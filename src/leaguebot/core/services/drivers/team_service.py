@@ -453,14 +453,15 @@ class TeamService:
 
     @staticmethod
     async def seat_holders_on(db: aiosqlite.Connection, division_id: int) -> list[SeatHolder]:
-        """`seated_drivers_on`, with each driver's profile: the drivers holding a seat of
-        *division_id*, the reserve team's included, a seat held on a placement not yet confirmed
-        counting as empty, read on *db*. It writes nothing and commits nothing."""
+        """`seated_drivers_on`, with each driver's profile and team shorthand: the drivers holding
+        a seat of *division_id*, the reserve team's included, a seat held on a placement not yet
+        confirmed counting as empty, read on *db*. It writes nothing and commits nothing."""
         from leaguebot.core.services.seasons.season_lifecycle_service import uncommitted_seat_excluded
 
         cursor = await db.execute(
             f"""
-            SELECT ts.driver_profile_id, dp.discord_user_id, ti.full_name AS team_name, ti.is_reserve
+            SELECT ts.driver_profile_id, dp.discord_user_id, ti.full_name AS team_name,
+                   ti.name AS team_key, ti.is_reserve
             FROM team_seats ts
             JOIN team_instances ti ON ti.id = ts.team_instance_id
             JOIN driver_profiles dp ON dp.id = ts.driver_profile_id
@@ -480,7 +481,7 @@ class TeamService:
             holders.append(
                 SeatHolder(
                     int(row["driver_profile_id"]), user_id, row["team_name"] or "",
-                    bool(row["is_reserve"]),
+                    row["team_key"] or "", bool(row["is_reserve"]),
                 )
             )
         return holders

@@ -49,12 +49,13 @@ class SeatedDriver:
 
 @dataclass(frozen=True)
 class SeatHolder:
-    """A driver holding a seat of a division, by profile, with the team's full name and whether it
-    is the reserve team: `SeatedDriver`, for a module that reads by profile."""
+    """A driver holding a seat of a division, by profile, with the team's full name and shorthand
+    and whether it is the reserve team: `SeatedDriver`, for a module that reads by profile."""
 
     profile_id: int
     discord_user_id: int
     team_name: str
+    team_key: str
     is_reserve: bool
 
 
