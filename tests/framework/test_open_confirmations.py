@@ -255,6 +255,57 @@ being left behind; the open note's does not, since discarding it leaves no row."
     assert (DISCARD_MAY_LAPSE in notice) == (job == "ended")
 
 
+@pytest.mark.parametrize("job", ["opened", "ended"])
+async def test_a_stopped_note_for_a_panel_no_command_opened_is_named_as_the_panel(env, job):
+    """Alex's clear confirmation of the penalty review of round 3 (Division 1), a panel no command
+    opened, is noted open, or noted ended once Go is pressed, while the table cannot be written: the
+    queue stops, and its notice names the job as "recording that a confirmation opened" (or
+    "ended") for the clear confirmation of the penalty review of round 3 (Division 1), as the panel
+    is named, with no "'s confirmation" after it, and names Alex as the log channel shows them
+    (S2-5). A command's panel is named for its command's confirmation, as the test above pins."""
+    from leaguebot.framework.services.posting.one_shot_view import OneShotView
+
+    import discord
+
+    panel = "the clear confirmation of the penalty review of round 3 (Division 1)"
+    alex_in_log = member_named("Alex", 4545).replace("<@4545>", "`<@4545>`")
+
+    class Panel(OneShotView):
+        @discord.ui.button(label="Go")
+        async def go(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+            await self.claim(interaction)
+            await self.close(interaction, "✅ Done.")
+
+    alex = member(4545, "Alex", "Alex#0001")
+    queue = _attach(env)
+    view = Panel(change_queue=queue, output_router=env.bot.output_router,
+                 member=alex, what=panel, lapse_detail=DETAIL,
+                 named_as_panel=True, timeout=120)
+
+    async def drop_the_table() -> None:
+        async with get_connection(env.db_path) as db:
+            await db.execute("DROP TABLE open_confirmations")
+            await db.commit()
+
+    if job == "opened":
+        await drop_the_table()
+        view.bind(AsyncMock())
+        await _settle()
+    else:
+        view.bind(AsyncMock())
+        await _settle()
+        await run_queue(env.bot)
+        await drop_the_table()
+        await view.go.callback(member_interaction(env.bot, user=alex))
+        await _settle()
+    await run_queue(env.bot)
+
+    assert await stopped_job(env.db_path) is not None
+    notice = next(line for line in env.bot.log_channel.sent if "is stopped at job" in line)
+    assert f"recording that a confirmation {job} for {panel} ({alex_in_log}" in notice
+    assert "'s confirmation" not in notice
+
+
 async def test_a_stopped_start_job_is_named_for_no_command_or_member(env):
     """At the start, the job recording the confirmations left open at the last stop runs while
     their table cannot be read: the queue stops, and its notice names the job as "recording the
