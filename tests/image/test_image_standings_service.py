@@ -668,7 +668,6 @@ def test_a_drivers_row_carries_the_shorthand_of_the_team_seating_the_driver():
 # ── A driver holding no seat (#713) ───────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="#713: a driver holding no seat is not yet drawn as Unseated")
 def test_a_driver_holding_no_seat_reads_unseated():
     """Hamilton holds points but no seat of the division, so no team is named for him: his row
     reads "Unseated" and is marked unseated, with no shorthand, while Verstappen's keeps his
