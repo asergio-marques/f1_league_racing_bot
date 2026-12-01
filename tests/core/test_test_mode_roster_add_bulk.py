@@ -49,6 +49,10 @@ _ALPHA_TAKEN = (
     "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
     f"• Line 2: the ID {ALPHA} is **Mock Zero** on this server, not **Mock Alpha**."
 )
+_ALPHA_A_REAL_DRIVER = (
+    "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
+    f"• Line 2: a driver with ID {ALPHA} is already on this server."
+)
 _ALPHA_SIGNED_UP = (
     "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
     "• Line 2: **Mock Alpha** has already signed up."
@@ -80,6 +84,15 @@ async def _alpha_taken(league) -> None:
     await league.write(
         "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
         "test_display_name) VALUES (?, 'NOT_SIGNED_UP', 1, 'Mock Zero')",
+        ALPHA,
+    )
+
+
+async def _alpha_a_real_driver(league) -> None:
+    """A driver who is not a fake one holds Mock Alpha's ID."""
+    await league.write(
+        "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver) "
+        "VALUES (?, 'NOT_SIGNED_UP', 0)",
         ALPHA,
     )
 
@@ -300,6 +313,9 @@ async def _alpha_holds_a_signup(league) -> None:
             marks=pytest.mark.xfail(strict=True, reason=_NAME_CLASH),
         ),
         pytest.param(
+            _alpha_a_real_driver, ROSTER, _ALPHA_A_REAL_DRIVER, id="an ID a real driver holds",
+        ),
+        pytest.param(
             _alpha_holds_a_signup, ROSTER, _ALPHA_HOLDS_A_SIGNUP, id="an ID that holds a signup",
         ),
         pytest.param(
@@ -311,11 +327,12 @@ async def _alpha_holds_a_signup(league) -> None:
 async def test_a_roster_it_cannot_create_is_refused_at_the_ask(league, setup, text, refusal):
     """The season is in Placements under test mode. Admin (77) submits `/test-mode roster
     add-bulk`'s form with a roster that cannot be created: a line whose ID is not one, which the
-    file shows on its own; or, with a fake driver Mock Zero already holding Mock Alpha's ID, signup
+    file shows on its own; or, with a fake driver Mock Zero or a driver who is not a fake one
+    already holding Mock Alpha's ID, signup
     keeping a rejected signup under it that no driver holds, or Mock Alpha already a fake driver
     under it whose signup waits on approval, a roster naming Mock Alpha by it, which the database
-    must answer: Mock Zero's ID refused as Mock Zero's and not Mock Alpha's, and Mock Alpha as
-    having already signed up. They are refused at once,
+    must answer: Mock Zero's ID refused as Mock Zero's and not Mock Alpha's, the real driver's as
+    already on this server, and Mock Alpha as having already signed up. They are refused at once,
     seen by them alone, every fault listed and "No drivers were added" said; nothing is queued,
     no fake driver is created, nothing is audited, and the log channel takes the refusal line."""
     if setup is not None:
