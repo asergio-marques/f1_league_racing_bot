@@ -624,6 +624,32 @@ async def test_ending_a_wizard_on_the_save_handed_commits_nothing_and_keeps_its_
     assert await svc.get_wizard("ghost") is None
 
 
+async def test_a_signup_taking_the_wizard_row_over_in_a_new_channel_clears_its_review_panel_id(
+    db_path,
+):
+    """Driver w1's wizard row, in signup channel 777, records review panel message 9001. Saved
+    again in channel 777, as a correction going on does, it still records 9001. Saved for a new
+    signup in channel 778, while 777 is still held, it records none: no panel of the old channel
+    can be pressed as the new signup's latest."""
+    from dataclasses import replace
+
+    from leaguebot.framework.db.database import get_connection
+    from leaguebot.signup.services.signup_module_service import SignupModuleService
+
+    svc = SignupModuleService(db_path)
+    wizard = _make_wizard()
+    await _save_wizard(svc, db_path, wizard)
+    async with get_connection(db_path) as db:
+        await svc.set_review_panel_on(db, "w1", 9001)
+        await db.commit()
+
+    await _save_wizard(svc, db_path, replace(wizard, draft_answers={"nationality": "fr"}))
+    assert await svc.get_review_panel_message_id("w1") == 9001
+
+    await _save_wizard(svc, db_path, replace(wizard, signup_channel_id=778))
+    assert await svc.get_review_panel_message_id("w1") is None
+
+
 async def test_the_drivers_mid_signup_are_listed_oldest_first_with_the_channel_they_have(db_path):
     """Four drivers: 1 pending completion with a channel, 2 awaiting admin approval with no wizard,
     3 assigned (not mid-signup) and 4 pending completion whose wizard has no channel. Asked for
