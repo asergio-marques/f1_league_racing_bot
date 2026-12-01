@@ -494,8 +494,9 @@ registry that cannot be read draws the headings without flags). The team names a
 picture draws are mapped by `_seat_teams` from the seat holders the sheet's rows were read from, so
 the seats are read once and a fault reading them is the rows' and raises with them. A driver those
 seats do not name is drawn unseated, and only a read that was not made (`seat_holders` none) draws
-no team named, so that the two are told apart. Pinned by
-`test_a_call_whose_graphic_cannot_be_drawn_is_told_as_a_line_of_its_job` and
+no team named, so that the two are told apart; the single read is pinned by
+`test_the_sheet_reads_the_placements_once_for_names_and_shorthands`. The fault as a line of the
+job is pinned by `test_a_call_whose_graphic_cannot_be_drawn_is_told_as_a_line_of_its_job` and
 `test_a_sheet_whose_graphic_falls_back_is_told_as_a_line_of_its_job`.
 
 **A sheet whose round grid cannot be read raises**, in place of drawing with an empty grid and
