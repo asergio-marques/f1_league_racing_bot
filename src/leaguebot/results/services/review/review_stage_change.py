@@ -38,10 +38,10 @@ and ``log`` (the line its staging leaves in the log channel: ``what`` and ``deta
 
 **The appeals clear is saved with its approval** (#750). "Yes, clear and proceed" asks the appeals
 approval with the clear saved ahead of it, in one save (`ChangeQueue.ask_after`), the clear
-carrying ``with_approval``. The clear then empties the appeals list as a job of the round's lane,
-whatever becomes of the approval, and the approval, which carries no corrections, goes ahead with
-the clear still in hand: each change lets the other through its check. The clear's lets through
-the approval of its own round, as the review is moved on only once the round is final.
+carrying ``with_approval``, a token that the approval carries too, as ``with_clear``. The clear
+then empties the appeals list as a job of the round's lane, whatever becomes of the approval, and
+the approval, which carries no corrections, goes ahead with the clear still in hand: each change lets the other through its check, by that token and no
+other. Another approval of the round in hand still refuses the clear.
 """
 from __future__ import annotations
 
@@ -237,7 +237,7 @@ def review_stage_change() -> ChangeType:
             return Verdict.not_due("The review this was staged in is no longer held.")
         refusal = await (
             review_state._appeals_review_moved_on(
-                state, approval_saved_with_it=bool(ctx.payload.get("with_approval"))
+                state, saved_with=ctx.payload.get("with_approval")
             )
             if ctx.payload.get("appeals")
             else review_state._review_moved_on(state)

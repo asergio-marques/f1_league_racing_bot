@@ -281,7 +281,7 @@ async def review_stage_refusal(
 
 
 async def _appeals_review_moved_on(
-    state: PenaltyReviewState, *, approval_saved_with_it: bool = False
+    state: PenaltyReviewState, *, saved_with: str | None = None
 ) -> str | None:
     """Why the appeals review can no longer be acted on, or None while it can (#482).
 
@@ -297,17 +297,20 @@ async def _appeals_review_moved_on(
     not this review's memory, says it is closing. The rest is :func:`appeals_stage_refusal`,
     which the approval's own check asks as well.
 
-    *approval_saved_with_it* is set by the appeals clear, which is saved together with the approval
-    it is pressed with (#750): that approval is in hand, as it is meant to be, and does not move
-    the review on. Once it is done the round is final, and the rest refuses.
+    *saved_with* is the ``with_approval`` token of the appeals clear, which is saved together with
+    the approval it is pressed with (#750): the approval carrying that token as ``with_clear`` is
+    in hand, as it is meant to be, and does not move the review on. Any other approval of the
+    round does. Once it is done the round is final, and the rest refuses.
     """
     if state.is_amendment:
         return None
     from leaguebot.framework.services.queue.queue_records import unfinished
     from leaguebot.results.services.review.appeals_approval_change import KIND
 
-    if not approval_saved_with_it and any(
-        p.get("round_id") == state.round_id for p in await unfinished(state.db_path, [KIND])
+    if any(
+        p.get("round_id") == state.round_id
+        and (saved_with is None or p.get("with_clear") != saved_with)
+        for p in await unfinished(state.db_path, [KIND])
     ):
         return _APPEALS_BEING_APPROVED
     return await appeals_stage_refusal(

@@ -8,6 +8,7 @@ in *penalty_review_views.py*; the press plumbing both share is in *penalty_wizar
 from __future__ import annotations
 
 import logging
+import secrets
 
 import discord
 
@@ -117,7 +118,8 @@ async def _ask_appeals_approved(
 
     Given *clearing*, the clear of the staged corrections, the approval carries none and is asked
     with the clear saved ahead of it, in one save (`ChangeQueue.ask_after`, #750): a request the
-    queue refuses leaves the corrections staged.
+    queue refuses leaves the corrections staged. The approval carries the clear's ``with_approval``
+    token as ``with_clear``, which is how each of the two knows the other and no other.
 
     The queue checks the review is current, that no approval of it is in hand and that no
     amendment holds the division, and refuses in the manager's reply where one fails, naming
@@ -153,6 +155,7 @@ async def _ask_appeals_approved(
     if clearing is None:
         await queue.ask(kind, payload, interaction=interaction, what=what)
     else:
+        payload["with_clear"] = clearing.payload["with_approval"]
         await queue.ask_after(clearing, kind, payload, interaction=interaction, what=what)
 
 
@@ -392,6 +395,7 @@ class _AppealsConfirmClearView(OneShotView):
         # The clear is saved with the approval and carried out on the round's lane: a request the
         # queue refuses leaves the corrections staged, and one it accepts clears them whatever
         # then becomes of the approval (#750).
+        token = secrets.token_hex(8)
         clear = Ahead(
             STAGE_KIND,
             {
@@ -404,7 +408,7 @@ class _AppealsConfirmClearView(OneShotView):
                     log_what=what,
                     log_detail=[f"cleared: {cleared}"],
                 ),
-                "with_approval": True,
+                "with_approval": token,
             },
             what,
             origin=ChangeOrigin.MEMBER,

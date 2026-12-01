@@ -40,7 +40,9 @@ appeal verdicts and the prompt is the current one (`appeals_stage_refusal`), and
 holds the division. Once the first approval is done the round's status refuses any later one, so
 the corrections are applied once. It also refuses while a staging or a confirmation is still in
 hand on the round's lane (`staging_in_hand`, C56a): press Approve once the change appears. The
-appeals clear saved with this approval (``with_approval``, #750) is the one thing it lets through.
+appeals clear saved with this approval is the one thing it lets through: the clear's
+``with_approval`` token is this payload's ``with_clear`` (#750), so another clear in hand still
+refuses it.
 
 The payload is ``round_id``, ``division_id``, ``staged`` (the corrections, each as plain data,
 `to_payload`) and ``appeals_prompt_message_id``, with ``round_number`` and ``division_name`` where
@@ -147,7 +149,7 @@ def appeals_approval_change(
                 then="Approve the appeals again then.",
             )
         if refusal is None and await staging_in_hand(
-            ctx.db_path, round_id, except_clear_with_approval=True
+            ctx.db_path, round_id, except_clear_saved_with=payload.get("with_clear")
         ):
             refusal = STAGING_IN_HAND
         if refusal is not None:
