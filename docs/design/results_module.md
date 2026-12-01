@@ -875,10 +875,11 @@ press's own edit. A resubmission's end (Cancel or a restart; the swap has none s
 through `results.review.open`, whose opening plans `take_down_choice` for each of the round's
 resubmission pickers beside `take_down_cancel`. That opening reads the rows once, so a
 resubmission's picker is not posted once the resubmission has ended (its post's `still_due`). One
-narrow race is left, by choice: a picker whose post is already under way when the opening reads the
-rows is recorded after it, and stands with live buttons, a press on it refused by the choice's check
-as the resubmission has ended. Closing it would mean holding the post against the opening, which a
-race this narrow does not repay. Each job is due only while its row stands, so
+narrow race is left: a picker whose post is already under way when the opening reads the rows lands
+after it, and its record is dropped (the post's `still_due` asked again as the record is saved), so
+it stands untracked with live buttons. A press on it is refused by the choice's check while the
+round is not being resubmitted; once a new resubmission starts, nothing ties the press to the
+resubmission its paste belonged to. Each job is due only while its row stands, so
 no picker is edited twice, a picker or channel already gone completes it, and an edit Discord refuses
 stops the lane. A press on a picker whose session is entered is refused by the choice's check, before
 the picker's edit, so the picker is never edited to "Config selected" for a choice that cannot be
