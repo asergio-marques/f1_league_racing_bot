@@ -447,7 +447,6 @@ def test_a_grid_cell_is_text_and_carries_no_asset():
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#713: the drivers' team badge does not yet draw its fallback")
 def test_only_the_drivers_team_image_draws_a_fallback_for_an_absent_datum():
     """A driver holding no seat has no team, and the drivers' standings draw the team folder's
     fallback beside "Unseated" with no notice. Nothing else depicts an absence: an absent

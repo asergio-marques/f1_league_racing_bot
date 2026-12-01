@@ -1257,6 +1257,9 @@ STANDINGS_DRIVERS_CATALOGUE = _with_division_logo(FieldCatalogue(
             {"group", "position_change_group", _ROW_CROP_FIELD}
         ),
         assets={**_STANDINGS_ROW_ASSETS, "driver_flag": "flag"},
+        # A driver holding no seat has no team: the badge draws the team folder's fallback,
+        # beside the word `Unseated`, and no notice follows (XIV.13).
+        fallback_when_absent=frozenset({"team_image"}),
         nested=NestedSpec(
             prefix="round",
             capacity=None,
@@ -1406,6 +1409,9 @@ ATTENDANCE_CATALOGUE = _with_division_logo(FieldCatalogue(
             "team_image": "team",
             "points_background": "marker",
         },
+        # A driver holding no seat has no team: the badge draws the team folder's fallback,
+        # beside the word `Unseated`, and no notice follows (XIV.13).
+        fallback_when_absent=frozenset({"team_image"}),
         nested=NestedSpec(
             prefix="round",
             capacity=None,

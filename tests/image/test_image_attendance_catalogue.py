@@ -63,7 +63,6 @@ def test_the_sheets_top_level_fields_are_exactly_the_wip_specs():
     }
 
 
-@pytest.mark.xfail(strict=True, reason="#713: the sheet's team badge does not yet draw its fallback")
 def test_the_sheets_row_fields_are_exactly_the_wip_specs():
     """The row's fields, which are mandatory and which artwork each draws. The team badge alone
     draws its folder's fallback for an absent datum: a driver holding no seat."""
