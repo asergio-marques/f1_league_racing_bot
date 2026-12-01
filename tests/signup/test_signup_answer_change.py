@@ -197,6 +197,15 @@ def _panels(league: SeasonLeague) -> list[Any]:
             if type(call.kwargs.get("view")).__name__ == "AdminReviewView"]
 
 
+def _panel_message_id(league: SeasonLeague) -> int:
+    """The id of the one review panel posted in Kimi's channel: the message carrying its
+    buttons."""
+    [panel] = _panels(league)
+    [message] = [message for message in league.channel(KIMI_CHANNEL).messages.values()
+                 if getattr(message, "view", None) is panel.kwargs["view"]]
+    return int(message.id)
+
+
 def _revoked(league: SeasonLeague) -> bool:
     return any(call.kwargs.get("send_messages") is False
                for call in league.channel(KIMI_CHANNEL).set_permissions.call_args_list)
@@ -519,11 +528,15 @@ async def test_an_answered_question_discord_will_not_edit_is_noted_and_the_answe
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#747: the wizard row does not record the review panel's message id"
+)
 async def test_the_last_answer_commits_the_record_and_posts_the_review_panel_as_jobs(tmp_path):
     """Kimi has answered every question but his notes, and types "Happy to race anywhere". At
     once nothing is saved and no panel posted. When the queue runs his signup is saved with
     every answer and his notes, he is Pending Admin Approval, his wizard is cleared, the review
-    panel is posted in his channel, and the ⏳ is taken off his message.
+    panel is posted in his channel, his wizard row records that panel's message as the latest
+    review panel, and the ⏳ is taken off his message.
 
     His first review panel replaces none, so no earlier panel is looked for. His channel, read
     back as it stands, holds a review panel with its three buttons, which a first submission never
@@ -560,6 +573,7 @@ async def test_the_last_answer_commits_the_record_and_posts_the_review_panel_as_
     assert wizard["wizard_state"] == "UNENGAGED"
     assert await _draft(league) == {}
     assert len(_panels(league)) == 1
+    assert wizard["review_panel_message_id"] == _panel_message_id(league)
     assert MARK not in message.marks
     probe.edit.assert_not_awaited()
     assert [line for line in league.log().splitlines()
@@ -637,13 +651,17 @@ async def _corrected(
     return league, earlier
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#747: the wizard row does not record the fresh review panel's message id"
+)
 async def test_a_corrected_answer_commits_the_correction_and_posts_a_fresh_panel(tmp_path):
     """A league manager asked Kimi to correct his platform ID: he is Pending Driver Correction,
     his signup already saved with "kimi7", his wizard asking the platform ID again, and the
     earlier review panel and a question carrying only Cancel Signup still stand in his channel.
     He types "kimi_new" and the queue runs. His same signup record now holds "kimi_new", he is
-    Pending Admin Approval again, and a fresh review panel is posted in his channel with its
-    Approve, Request Changes and Reject buttons. The earlier panel is edited once to carry no
+    Pending Admin Approval again, a fresh review panel is posted in his channel with its
+    Approve, Request Changes and Reject buttons, and his wizard row records the fresh panel's
+    message, not the earlier one's, as the latest review panel. The earlier panel is edited once to carry no
     buttons, notifying no one; the question carrying only Cancel Signup is left as it was."""
     league, earlier = await _corrected(tmp_path)
     [before] = await league.rows(
@@ -661,6 +679,8 @@ async def test_a_corrected_answer_commits_the_correction_and_posts_a_fresh_panel
     [fresh] = _panels(league)
     assert {getattr(child, "custom_id", None)
             for child in fresh.kwargs["view"].children} >= REVIEW_BUTTONS
+    recorded = (await _wizard(league))["review_panel_message_id"]
+    assert recorded == _panel_message_id(league) != EARLIER_PANEL
     panel = earlier[EARLIER_PANEL]
     assert panel.components == []
     [edit] = panel.edit.await_args_list
