@@ -2465,7 +2465,8 @@ of phase 0: the notice of step 99 is the one message in `#d1-weather`.
          Janssen and a blank seat; Kai Kimura nowhere, a sacked driver holding no seat in any
          division. No role changes: a fake driver has no account;
        - `#d2-attendance`: the sheet posted again, the first deleted, Kai Kimura marked `Sacked`
-         beneath his total, its plate `SACKED AT 6`. He keeps his row at his last total;
+         beneath his total, its plate `SACKED AT 6`. He keeps his row at his last total, his team column
+         reading `Unseated` beside the team folder's fallback badge, and no notice is logged for it;
          > UNVERIFIED: whether the picture draws a sacked driver's row, which the sheet's rows
          > keep (`attendance_sheet._sheet_rows`) but the drawing's notes say never reaches it.
        - `#d2-results` and `#d2-standings`: `Post-Race Penalty Results`, unchanged, after the
@@ -2499,13 +2500,15 @@ of phase 0: the notice of step 99 is the one message in `#d1-weather`.
        66, Bastien Blanc 59, Diego Duarte 56, Hugo Hartley 45, Jonas Janssen 36, Noah Novak 29, Pablo
        Pena 22, Zane Zeller 15, Conor Cole 12, Elias Eriksen 9, Gianni Galli 6, Isaac Ingram 3, then
        the six on 0 in countback order: Owen Oakley, Marco Moretti, Kai Kimura, Rory Reid, Stefan
-       Sommer and Quentin Quint.
+       Sommer and Quentin Quint. Kai Kimura, sacked, holds no seat: his team column reads
+       `Unseated` beside the team folder's fallback badge, with no notice in the log.
        Teams: Alpha Racing 123, Foxtrot Motorsport 108, Charlie GP 85, Delta Racing 71, India
        Motorsport 66, Echo Racing 65, Golf GP 48, Hotel Racing 36, Juliett GP 29, Kilo Racing 22,
        **Bravo Motorsport 0**.
      - `#d1-attendance`: Pim Prasert 7, Dirk Dekker 4, Adam Archer 3, Ian Irwin 3, Victor Vance 2,
        every other row on 0; Pim Prasert marked `Moved to Reserve`. `#d2-attendance`: Kai Kimura 8,
-       every other row on 0; Kai Kimura marked `Sacked`.
+       every other row on 0; Kai Kimura marked `Sacked`, his team column reading `Unseated`
+       beside the fallback badge.
 
 ### Division 2's clean-ups
 
@@ -2962,7 +2965,8 @@ backup is gone.
          text: each as step 132 gives it, its plate `SACKED AT 6`, the auto-sack being
          the threshold then live. Pim Prasert (7) and Kai Kimura (8) each carry the limit-reached
          mark, Pim `Moved to Reserve` and Kai `Sacked`: the final sheet is drawn before the driver
-         pass, so each sanction still stands;
+         pass, so each sanction still stands. Kai Kimura's team column reads `Unseated` beside
+         the fallback badge;
        - nothing in `#signup`, `#dN-rsvp` or `#dN-results`.
        > UNVERIFIED: what the final pictures hold beside the classification (the rounds' grid, the
        > reserves). Look at each as a PNG and record it.
