@@ -84,10 +84,6 @@ CLEAR_LAPSED = (
     "Press “No Penalties / Confirm” again to clear it."
 )
 
-PICKER_NOT_YET = (
-    "#750: the Add Penalty session picker is not yet a one-shot panel that closes in place, and "
-    "its lapse is not recorded"
-)
 #: What the session picker reads once Alex chooses Feature Race, or leaves it to lapse.
 PICKED = "➕ Opened the penalty form for Feature Race."
 PICKER_LAPSED = (
@@ -310,7 +306,6 @@ async def test_every_button_refuses_somebody_without_the_tier(monkeypatch, butto
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=PICKER_NOT_YET)
 async def test_add_penalty_offers_a_session_to_choose():
     """A round has several sessions and a penalty belongs to one; the modal cannot be
     opened until that is known.
@@ -340,7 +335,6 @@ async def test_add_penalty_offers_a_session_to_choose():
     interaction.delete_original_response.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=PICKER_NOT_YET)
 async def test_a_session_picker_left_to_lapse_is_recorded():
     """Alex presses ➕ Add Penalty on round 3's penalty review (Division 1) and is offered its
     sessions, then chooses none until the picker lapses. Nothing is staged, the picker itself

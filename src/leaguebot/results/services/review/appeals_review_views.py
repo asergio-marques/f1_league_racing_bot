@@ -254,14 +254,11 @@ class AppealsReviewView(LeagueView):
             interaction, self.state, what=_button(button.label, self.state, "appeals")
         ):
             return
-        view = _SessionSelectView(
-            state=self.state,
-            source_interaction=interaction,
-            use_appeals_staging=True,
-        )
+        view = _SessionSelectView(self.state, member=interaction.user, use_appeals_staging=True)
         await interaction.response.send_message(
             "Select which session to apply a correction to:", view=view, ephemeral=True
         )
+        view.bind(interaction.edit_original_response)
 
     @discord.ui.button(
         label="No Changes / Confirm",

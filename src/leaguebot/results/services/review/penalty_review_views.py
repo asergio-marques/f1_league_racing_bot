@@ -49,6 +49,7 @@ from leaguebot.results.services.review.penalty_wizard import (
     _clear_confirmation,
     _require_current,
     _require_lm,
+    _session_choice,
     _take_down_approval,
     refuse_on,
 )
@@ -205,31 +206,47 @@ async def _refresh_prompt(state: PenaltyReviewState) -> None:
 # Session selector (ephemeral, non-persistent)
 # ---------------------------------------------------------------------------
 
-class _SessionSelectView(LeagueView):
-    """One button per non-cancelled session type in the round."""
+class _SessionSelectView(OneShotView):
+    """One button per non-cancelled session type in the round.
+
+    It closes in place, with no buttons, on a choice, which opens the form and leaves the panel
+    saying so, and on a lapse, which is recorded naming the member (`OneShotView`, #750).
+    *member* is the member who pressed Add Penalty or Add Correction.
+    """
 
     def __init__(
         self,
         state: PenaltyReviewState,
-        source_interaction: discord.Interaction,
         *,
+        member: discord.abc.User,
         use_appeals_staging: bool = False,
     ) -> None:
-        super().__init__(timeout=120)
+        button = "➕ Add Correction" if use_appeals_staging else "➕ Add Penalty"
+        detail = f"No session was chosen, so nothing was added. Press “{button}” again to add one."
+        super().__init__(
+            change_queue=state.queue,
+            output_router=state.router,
+            member=member,
+            what=_session_choice(state, "appeals" if use_appeals_staging else "penalty"),
+            lapse_detail=detail,
+            lapse_text=f"⏱️ {detail}",
+            timeout=120,
+        )
         self.state = state
-        self.source_interaction = source_interaction
         self.use_appeals_staging = use_appeals_staging
         for stype in state.session_types_present:
             label = stype.value.replace("_", " ").title()
             btn = CallbackButton(
                 label=label,
                 style=discord.ButtonStyle.primary,
-                on_press=self._make_cb(stype),
+                on_press=self._make_cb(stype, label),
             )
             self.add_item(btn)
 
-    def _make_cb(self, stype: SessionType):
+    def _make_cb(self, stype: SessionType, label: str):
         async def cb(interaction: discord.Interaction) -> None:
+            if not await self.claim(interaction):
+                return
             await interaction.response.send_modal(
                 AddPenaltyModal(
                     state=self.state,
@@ -237,19 +254,9 @@ class _SessionSelectView(LeagueView):
                     use_appeals_staging=self.use_appeals_staging,
                 )
             )
-            self.stop()
-            try:
-                await self.source_interaction.delete_original_response()
-            except discord.HTTPException:
-                pass
+            form = "correction" if self.use_appeals_staging else "penalty"
+            await self.close(interaction, f"➕ Opened the {form} form for {label}.")
         return cb
-
-    async def on_timeout(self) -> None:
-        """User closed the selector without picking — delete the ephemeral."""
-        try:
-            await self.source_interaction.delete_original_response()
-        except discord.HTTPException:
-            pass
 
 
 # ---------------------------------------------------------------------------
@@ -1096,10 +1103,11 @@ class PenaltyReviewView(LeagueView):
             interaction, self.state, what=_button(button.label, self.state)
         ):
             return
-        view = _SessionSelectView(state=self.state, source_interaction=interaction)
+        view = _SessionSelectView(self.state, member=interaction.user)
         await interaction.response.send_message(
             "Select which session to penalise:", view=view, ephemeral=True
         )
+        view.bind(interaction.edit_original_response)
 
     @discord.ui.button(
         label="No Penalties / Confirm",

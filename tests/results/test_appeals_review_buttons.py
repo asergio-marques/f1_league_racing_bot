@@ -79,10 +79,6 @@ CLEAR_LAPSED = (
     "⏱️ This confirmation lapsed. Nothing was cleared; the staged list stands. "
     "Press “No Changes / Confirm” again to clear it."
 )
-PICKER_NOT_YET = (
-    "#750: the Add Correction session picker is not yet a one-shot panel that closes in place, "
-    "and its lapse is not recorded"
-)
 
 
 # ---------------------------------------------------------------------------
@@ -506,7 +502,6 @@ async def test_a_remove_button_past_the_end_is_answered(tmp_path):
     assert len(state.staged_appeals) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=PICKER_NOT_YET)
 async def test_adding_a_correction_asks_which_session(tmp_path):
     """A round has up to four and a correction applies to one of them; the appeals flow
     stages into its own list, not the penalty one.
@@ -538,7 +533,6 @@ async def test_adding_a_correction_asks_which_session(tmp_path):
     interaction.delete_original_response.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=PICKER_NOT_YET)
 async def test_a_correction_session_picker_left_to_lapse_is_recorded(tmp_path):
     """Alex presses ➕ Add Correction on round 3's appeals review (Pro) and is offered its
     sessions, then chooses none until the picker lapses. Nothing is staged, the picker itself
