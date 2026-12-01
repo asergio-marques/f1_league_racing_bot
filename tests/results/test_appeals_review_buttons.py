@@ -72,10 +72,6 @@ ROUND_ID = 21
 APPROVAL_MESSAGE_ID = 880401
 PRESSED_AT = datetime(2026, 2, 1, 20, 0, tzinfo=timezone.utc)
 
-CLEAR_NOT_YET = (
-    "#750: the appeals review's clear confirmation is not yet a one-shot panel, handed the "
-    "member, the queue and the router, that closes in place, its clear a job of the round's lane"
-)
 #: What the clear confirmation reads once Alex presses Yes, or No, go back, or leaves it to lapse.
 CLEARING = "🗑️ Clearing the staged corrections. The outcome follows."
 CLEAR_CANCELLED = "↩️ Cancelled. The staged corrections are kept."
@@ -661,7 +657,6 @@ async def test_the_confirmation_says_what_clearing_would_do(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=CLEAR_NOT_YET)
 async def test_confirming_the_clear_discards_and_finalises(tmp_path):
     """Round 3's appeals review has one correction staged; Alex presses No Changes / Confirm and
     then "Yes, clear and proceed with no corrections". The confirmation itself reads "🗑️ Clearing
@@ -688,7 +683,6 @@ async def test_confirming_the_clear_discards_and_finalises(tmp_path):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=CLEAR_NOT_YET)
 async def test_going_back_keeps_the_corrections(tmp_path):
     """The whole purpose of the question: a steward who pressed Confirm by habit gets their
     work back.
@@ -831,9 +825,7 @@ async def test_every_refused_press_of_the_appeals_review_is_recorded(
     "kind, label",
     [
         *(("review", label) for label in [*_APPEALS_BUTTONS, "Remove #1"]),
-        pytest.param(
-            "clear", _APPEALS_CLEAR, marks=pytest.mark.xfail(strict=True, reason=CLEAR_NOT_YET)
-        ),
+        ("clear", _APPEALS_CLEAR),
     ],
 )
 async def test_every_appeals_control_refuses_once_the_appeals_are_approved(
@@ -970,7 +962,6 @@ def _assert_appeals_clear_abandoned(line: str, ending: str) -> None:
     assert not detail[-1].strip().endswith(_APPEALS_CLEAR_KEPT), f"no next step: {line}"
 
 
-@pytest.mark.xfail(strict=True, reason=CLEAR_NOT_YET)
 async def test_an_appeals_clear_confirmation_left_to_lapse_is_recorded(tmp_path):
     """Round 3's appeals review (division Pro) has one correction staged. Alex presses No
     Changes / Confirm and is asked whether to clear it, then answers nothing until the question

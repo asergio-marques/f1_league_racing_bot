@@ -107,11 +107,6 @@ DIVISION_ID = 11
 ROUND_ID = 21
 STEWARD = 77
 
-CLEAR_CLOSES_NOT_YET = (
-    "#750: the appeals review's clear confirmation is not yet a one-shot panel that closes in "
-    "place with a refusal's words"
-)
-
 
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
@@ -856,10 +851,7 @@ async def _appeals_in_hand(league: ReviewLeague, how: str) -> None:
         ("review", "No Changes / Confirm"),
         ("review", "✅ Approve"),
         ("review", "Remove #1"),
-        pytest.param(
-            "clear", "Yes, clear and proceed with no corrections",
-            marks=pytest.mark.xfail(strict=True, reason=CLEAR_CLOSES_NOT_YET),
-        ),
+        ("clear", "Yes, clear and proceed with no corrections"),
     ],
 )
 async def test_every_appeals_control_refuses_while_the_appeals_are_being_approved(
