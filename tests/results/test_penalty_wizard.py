@@ -321,10 +321,6 @@ def _crowded_state(*, penalties=0, pardons=0, corrections=0) -> PenaltyReviewSta
         pytest.param(AppealsReviewView, "ar_remove_", _crowded_state(corrections=20), id="corrections"),
     ],
 )
-@pytest.mark.xfail(
-    strict=True,
-    reason="#750: results' own stand-ins still answer a Remove left over a restart",
-)
 async def test_every_remove_button_a_prompt_can_carry_is_answered_after_a_restart(
     monkeypatch, view_type, prefix, state
 ):

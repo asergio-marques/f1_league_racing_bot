@@ -166,8 +166,8 @@ class AppealsReviewView(LeagueView):
     - ✅ Approve — applies staged corrections and asks the queue for ``results.appeals.approve``
 
     Dynamic Remove buttons are added per staged_appeals entry at construction time.
-    After a restart a Remove button of an old prompt is answered by the stand-in view
-    `_RemoveAfterRestartView`, registered at start-up, which refuses it and records the refusal.
+    After a restart a Remove button of an old prompt matches no registered view, so the shared
+    leftover-press fallback (`leftover_press`) refuses it privately and records the refusal.
     """
 
     def __init__(self, state: PenaltyReviewState | None = None) -> None:
