@@ -154,7 +154,8 @@ queue's last way past a stop.
 **A request repeating a change is refused only while it could still be the same request:** where
 the last change asked for, whatever became of any other, has the same key and has not started.
 Asked again once anything else has been asked for after it, or once it has started, a change is
-queued again; a once-only change is refused by its own check once done.
+queued again; a once-only change is refused by its own check once done. The bot's own bookkeeping
+notes (`ChangeType.bookkeeping`) do not count as asked for in between.
 
 **After a restart the queue is held until the start-up sweep has asked its own.** The entry point
 calls `hold()` before the bot connects; from then on every `ask` and `ask_after` waits, before its
@@ -714,14 +715,19 @@ class ChangeQueue:
                 first_job = inserted_id(cursor)
         return change_id, first_job
 
-    @staticmethod
     async def _repeats(
-        db: aiosqlite.Connection, change_type: ChangeType, payload: dict[str, Any]
+        self, db: aiosqlite.Connection, change_type: ChangeType, payload: dict[str, Any]
     ) -> bool:
-        """Whether *change_type*'s change repeats the last asked on its lane, not yet started."""
+        """Whether *change_type*'s change repeats the last asked on its lane, not yet started.
+
+        A bookkeeping change (`ChangeType.bookkeeping`) is not "asked for after" anything: the bot
+        notes it between two identical requests of a member, which must still be one request.
+        """
+        skipped = sorted(kind for kind, known in self._types.items() if known.bookkeeping)
         cursor = await db.execute(
-            "SELECT dedup_key, state FROM queued_changes WHERE lane = ? ORDER BY id DESC LIMIT 1",
-            (change_type.lane(payload),),
+            "SELECT dedup_key, state FROM queued_changes WHERE lane = ? "
+            f"AND kind NOT IN ({', '.join('?' * len(skipped))}) ORDER BY id DESC LIMIT 1",
+            (change_type.lane(payload), *skipped),
         )
         last = await cursor.fetchone()
         return (

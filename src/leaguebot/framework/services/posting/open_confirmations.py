@@ -14,6 +14,10 @@ member is told a note is under way.
 confirmation this run opens is asked behind the start-up sweep that asks the lapse, and no run token
 is kept to tell the two apart (`ask_lapsed_at_start`, signed up as a core start-up step).
 
+**They are `bookkeeping` changes**, on the league's lane for the start-up ordering, which the queue's
+repeat check passes over: a note landing between two identical requests of a member leaves them one
+request, and the second is refused as a repeat.
+
 **Each is discardable, with no `on_fault` and no `on_check_fault`.** A fault stops the league's lane,
 as any job's does, and a Discard loses at most the lapse line of one confirmation, or those of the last stop. A
 discarded end note leaves its row, which the next start records as lapsed though the confirmation
@@ -148,6 +152,7 @@ def _change(kind: str, step: Step, doing: str, key: Any) -> ChangeType:
         doing=lambda _payload: doing,
         outcome=lambda _ctx: "",
         repeatable=True,
+        bookkeeping=True,
     )
 
 
