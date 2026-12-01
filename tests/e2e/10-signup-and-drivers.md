@@ -599,7 +599,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
         driver: Wade Walsh
       ```
       and no line reading `The driver role could not be granted: …`, none reading `The buttons
-      in … could not all be removed` and none reading `… were already gone`.
+      in … could not all be removed` and none reading `… already gone`.
 
 30. **A second press.** **Do:** look at the panel in `#wade-walsh-signup`, and at step 16's question
     above it.
