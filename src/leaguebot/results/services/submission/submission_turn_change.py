@@ -817,6 +817,19 @@ def turn_steps(
             for view in ctx.steps
         )
 
+    async def still_resubmitting(ctx: StepContext) -> bool:
+        """A resubmission's picker is posted only while the round is still being resubmitted: one
+        that Cancel or a failure ended while this job waited would stand with live buttons, after
+        the opening that closes a resubmission's pickers had read its rows."""
+        async with get_connection(ctx.db_path) as db:
+            row = await (
+                await db.execute(
+                    "SELECT resubmitting FROM round_submission_channels WHERE channel_id = ?",
+                    (int(ctx.step_payload["channel_id"]),),
+                )
+            ).fetchone()
+        return row is not None and bool(row["resubmitting"])
+
     return {
         JUDGE: Step(JUDGE, StepKind.ACT, judge, describe=describe_judge),
         SETTLE: Step(SETTLE, StepKind.ACT, settle, describe=describe_settle),
@@ -824,9 +837,12 @@ def turn_steps(
         SAVE_DRAFT: Step(SAVE_DRAFT, StepKind.SAVE, save_draft, describe=describe_draft),
         POST: post_step(describing="posting a line in the submission channel"),
         POST_PROMPT: post_prompt_step(),
-        POST_CONFIG_CHOICE: post_choice_step(
-            POST_CONFIG_CHOICE, choice_view, describing="posting the points configuration choice",
-            record=record_choice,
+        POST_CONFIG_CHOICE: dataclasses.replace(
+            post_choice_step(
+                POST_CONFIG_CHOICE, choice_view,
+                describing="posting the points configuration choice", record=record_choice,
+            ),
+            still_due=still_resubmitting if resubmission else None,
         ),
         TAKE_DOWN_CHOICE: take_down_choice_step(),
         POST_OPENING_REVIEW: Step(
