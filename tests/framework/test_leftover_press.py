@@ -368,8 +368,6 @@ async def test_a_press_made_while_the_bot_starts_goes_to_the_view_the_start_up_r
     bot.output_router.post_log.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a press still unanswered while the bot is starting "
-                   "is left unanswered, not told to try again and recorded")
 async def test_a_press_the_bot_is_still_starting_for_is_told_to_try_again(monkeypatch):
     """Admin presses Confirm on their private panel while the bot is starting, and the start-up is
     still going on when the press's wait is over. They are told privately that the bot is starting

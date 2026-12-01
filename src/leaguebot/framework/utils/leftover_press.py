@@ -33,8 +33,10 @@ reviews', the stop notice's), so a press made before it has finished may be of a
 view is not there yet. While the change queue is held, the answer waits for the start-up, a couple
 of seconds at most, which is as long as Discord keeps the press open: if the start-up has ended by
 then and a view now answers, the press goes to it, and otherwise it is answered as below. A press
-still unanswered when the wait is over is left alone, as it was before the fallback, rather than
-told a live button is no longer in use. The store is handed the queue by the entry point (`hand_the_queue`), as a service is handed what it uses. `test_leftover_press.py` runs
+still unanswered when the wait is over is told privately "⏳ The bot is starting. Try again in a
+moment. Nothing was changed." and recorded, the message and its buttons left as they are, rather
+than told a live button is no longer in use. The store is handed the queue by the entry point
+(`hand_the_queue`), as a service is handed what it uses. `test_leftover_press.py` runs
 a press through the real `ConnectionState.parse_interaction_create`, so that a discord.py whose
 dispatch moved fails a test, not a league.
 
@@ -65,8 +67,12 @@ START_UP_WAIT = 2.0
 
 LEFTOVER = "⛔ This is no longer in use. Nothing was changed."
 
+#: What a press still unanswered when the start-up's wait ends is told.
+STARTING = "⏳ The bot is starting. Try again in a moment. Nothing was changed."
+
 #: What the log channel's line gives as the reason.
 _REASON = "this is no longer in use"
+_STARTING_REASON = "the bot is starting"
 
 
 def _control_named(interaction: discord.Interaction) -> str:
@@ -84,14 +90,21 @@ def _control_named(interaction: discord.Interaction) -> str:
     return custom_id
 
 
-async def answer_leftover_press(interaction: discord.Interaction) -> None:
+async def answer_leftover_press(
+    interaction: discord.Interaction, *, starting: bool = False
+) -> None:
     """Answer the press *interaction*, which no view answers, and record it.
 
-    The module docstring says how.
+    The module docstring says how. Where *starting*, the bot is still starting and the button may
+    be live once it is over, so the member is told privately to try again, and the message and its
+    buttons are left as they are.
     """
     what = f"a press of `{_control_named(interaction)}`"
     try:
         if not await admits(bot_of(interaction), interaction, while_unclaimed=False):
+            return
+        if starting:
+            await refuse(interaction, STARTING, what=what, reason=_STARTING_REASON)
             return
         message = interaction.message
         if message is not None and message.flags.ephemeral:
@@ -138,7 +151,7 @@ class LeagueViewStore(ViewStore):
         self, component_type: int, custom_id: str, interaction: discord.Interaction[Any]
     ) -> None:
         """Answer the press once the start-up has registered its views, and as that view's where
-        one now answers it; leave it alone where the start-up is still going on."""
+        one now answers it; where the start-up is still going on, tell the member to try again."""
         try:
             queue = self.queue
             started = queue is None or await queue.wait_for_release(START_UP_WAIT)
@@ -146,7 +159,7 @@ class LeagueViewStore(ViewStore):
             await report_failure(interaction, error, what=describe(interaction))
             return
         if not started:
-            log.info("a press of %s came while the bot was starting; left unanswered", custom_id)
+            await answer_leftover_press(interaction, starting=True)
             return
         if self._answers(component_type, custom_id, interaction):
             super().dispatch_view(component_type, custom_id, interaction)
