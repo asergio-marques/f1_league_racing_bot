@@ -584,7 +584,7 @@ names (`submission_steps.post_step`).
 decision"): config remove's confirmation, the points amendment's review, the rounds amend session
 picker, the penalty and appeals clear confirmations and the Add Penalty and Add Correction session
 picker. Each is handed the queue and router it needs (the cog's, or the review state's `queue` and
-`router`) and looks nothing up on `state.bot`. A subclass holds what it needs under names of its own
+`router`) and takes neither from `state.bot`. A subclass holds what it needs under names of its own
 and never reads or shadows the base's private ones. The base writes a lapse through the router it
 was handed and notes the panel open and ended through the queue; a cancel is recorded by the panel's
 own handler through `record_abandoned` on the interaction's bot, so a lapse is recorded wherever the
