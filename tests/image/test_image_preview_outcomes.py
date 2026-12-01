@@ -485,6 +485,52 @@ class TestStandingsPreview:
         constructors_spec = constructors_spec_builder(constructors_root)
         assert constructors_spec.text["row_2_points"] == "0"
 
+    @pytest.mark.xfail(
+        strict=True, reason="#713: the standings preview does not yet draw a driver holding no seat"
+    )
+    async def test_one_driver_is_drawn_unseated_beside_the_team_fallback(self, bot, league):
+        """`/images test standings` after round 2 of the Premier division, whose two teams seat
+        two drivers each: one driver's row reads "Unseated", and it is the driver on the fewest
+        points above nought whom no other driver is level with. Its badge is asked for with no
+        datum, which the catalogue answers with the team folder's fallback and no notice; every
+        other driver's row reads their team, and no constructor reads "Unseated"."""
+        from leaguebot.image.utils.svg_document import load_svg
+
+        context = await _context(bot, round_number=2, require_teams=True)
+        requests = await build_standings_preview(bot, context)
+        builders = {key: spec for _label, key, spec in requests}
+
+        spec = builders["standings_drivers_template"](
+            load_svg(_TEMPLATES / "standings_drivers_template.svg")
+        )
+        rows = range(1, spec.row_count + 1)
+        points = {n: int(spec.text[f"row_{n}_points"]) for n in rows}
+        unseated = [n for n in rows if spec.text[f"row_{n}_team_name"] == "Unseated"]
+        alone = [
+            n for n in rows
+            if points[n] > 0 and list(points.values()).count(points[n]) == 1
+        ]
+
+        assert alone, "the preview draws no driver it could draw as holding no seat"
+        assert unseated == [min(alone, key=lambda n: points[n])]
+        row = unseated[0]
+        assert spec.image_data[f"row_{row}_team_image"] == ("team", "")
+        assert f"row_{row}_team_image" not in spec.empty
+        assert spec.catalogue.draws_fallback_when_absent(f"row_{row}_team_image")
+        for n in rows:
+            if n != row:
+                assert spec.image_data[f"row_{n}_team_image"] == (
+                    "team", spec.text[f"row_{n}_team_name"]
+                )
+
+        constructors = builders["standings_constructors_template"](
+            load_svg(_TEMPLATES / "standings_constructors_template.svg")
+        )
+        assert sorted(
+            constructors.text[f"row_{n}_team_name"]
+            for n in range(1, constructors.row_count + 1)
+        ) == ["Bluewave", "Redline"]
+
     async def test_the_three_movement_markers_are_drawn_on_the_drivers_preview(
         self, bot, league
     ):
@@ -903,12 +949,51 @@ class TestAttendancePreview:
         marked = [n for n in spec.image_data if n.endswith("_points_background")]
         assert len(marked) < len(context.drivers)
 
+    @pytest.mark.xfail(
+        strict=True, reason="#713: the attendance preview does not yet draw a driver holding no seat"
+    )
+    async def test_the_sacked_driver_is_drawn_unseated(self, bot, league):
+        """`/images test attendance` after round 2 of the Premier division, whose two teams seat
+        two drivers each: the one row marked Sacked reads "Unseated", and its badge is asked for
+        with no datum, which the catalogue answers with the team folder's fallback and no notice.
+        Every other row reads its driver's team, beside that team's badge."""
+        from leaguebot.image.utils.svg_document import load_svg
+
+        context = await _context(bot, round_number=2, require_teams=True)
+        requests = await build_attendance_preview(bot, context)
+        spec = requests[0][2](load_svg(_TEMPLATES / "attendance_template.svg"))
+
+        rows = range(1, len(context.drivers) + 1)
+        sacked = [n for n in rows if spec.text.get(f"row_{n}_sanction") == "Sacked"]
+        unseated = [n for n in rows if spec.text[f"row_{n}_team_name"] == "Unseated"]
+
+        assert len(sacked) == 1
+        assert unseated == sacked
+        row = sacked[0]
+        assert spec.image_data[f"row_{row}_team_image"] == ("team", "")
+        assert f"row_{row}_team_image" not in spec.empty
+        assert spec.catalogue.draws_fallback_when_absent(f"row_{row}_team_image")
+        for n in rows:
+            if n != row:
+                assert spec.text[f"row_{n}_team_name"] in {"Redline", "Bluewave"}
+                assert spec.image_data[f"row_{n}_team_image"] == (
+                    "team", spec.text[f"row_{n}_team_name"]
+                )
+
     @pytest.mark.parametrize(
         "case",
         [
             pytest.param("names-follow-teams", id="names-follow-teams"),
             pytest.param("names-against-teams", id="names-against-teams"),
-            pytest.param("reserve-against-name", id="reserve-against-name"),
+            pytest.param(
+                "reserve-against-name",
+                id="reserve-against-name",
+                marks=pytest.mark.xfail(
+                    strict=True,
+                    reason="#713: the attendance preview does not yet draw the sacked driver "
+                    "as holding no seat",
+                ),
+            ),
         ],
     )
     async def test_the_preview_draws_its_rows_in_the_sheet_s_order(
@@ -919,12 +1004,14 @@ class TestAttendancePreview:
         the standings' final tiebreak, by team and then by name, as the textual sheet after a
         round orders them (image spec, Attendance, Test data). Once as the division stands, each
         driver named after their team, where the two drivers level on points share Bluewave.
-        Once with Bluewave's first driver moved to a third seat in Redline and renamed Abe, and
-        Bluewave's second renamed Zed: the two level on points are then in different teams, and
-        ordered one way by team (Zed, Bluewave, first) and the other way by name (Abe first).
-        Once with Bluewave's first driver moved to the reserve team and renamed Abe, Bluewave
-        renamed Williams and its second driver Zed: the reserve team ranks after every named
-        team, so Zed of Williams is drawn first, though both 'Reserve' and Abe sort before them."""
+        The driver marked Sacked is drawn holding no seat, which ranks after the reserve team.
+        Once with Bluewave's first driver moved to a third seat in Redline and renamed Zed, and
+        Bluewave's second, the one marked Sacked, renamed Abe: the two level on points are then
+        Zed of Redline and Abe holding no seat, ordered one way by seat (Zed first) and the other
+        way by name (Abe first). Once with Bluewave's first driver moved to the reserve team and
+        renamed Abe, the one marked Sacked, Bluewave renamed Williams and its second driver Zed:
+        holding no seat ranks after every named team, so Zed of Williams is drawn first, though
+        both 'Unseated' and Abe sort before them."""
         from pathlib import Path
 
         from leaguebot.image.utils.svg_document import load_svg
@@ -960,7 +1047,12 @@ class TestAttendancePreview:
                     "WHERE s.server_display_name = 'Bluewave 1')",
                     (cursor.lastrowid,),
                 )
-                for old_name, new_name in (("Bluewave 1", "Abe"), ("Bluewave 2", "Zed")):
+                renames = (
+                    (("Bluewave 1", "Zed"), ("Bluewave 2", "Abe"))
+                    if case == "names-against-teams"
+                    else (("Bluewave 1", "Abe"), ("Bluewave 2", "Zed"))
+                )
+                for old_name, new_name in renames:
                     await db.execute(
                         "UPDATE signup_records SET server_display_name = ? "
                         "WHERE server_display_name = ?",
@@ -979,8 +1071,9 @@ class TestAttendancePreview:
             team = spec.text[f"row_{n}_team_name"].casefold()
             rows.append((
                 int(spec.text[f"row_{n}_points"]),
-                # The reserve team ranks after every named team, whatever its name.
-                team == "reserve",
+                # The reserve team ranks after every named team, whatever its name, and a driver
+                # holding no seat after the reserve team.
+                {"reserve": 1, "unseated": 2}.get(team, 0),
                 team,
                 spec.text[f"row_{n}_driver_name"].casefold(),
             ))
@@ -992,7 +1085,7 @@ class TestAttendancePreview:
             assert any(a[2] != b[2] for a, b in level), "no two drivers level across teams"
         if case == "reserve-against-name":
             assert [(a[2:], b[2:]) for a, b in level] == [
-                (("williams", "zed"), ("reserve", "abe"))
+                (("williams", "zed"), ("unseated", "abe"))
             ]
         assert all(a[1:] <= b[1:] for a, b in level)
 
