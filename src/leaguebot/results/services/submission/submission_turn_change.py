@@ -152,7 +152,7 @@ async def _round_held_in(db: aiosqlite.Connection, channel_id: int) -> _Held | N
 #: The tables a turn's saves may write.
 _WRITES = (
     "session_results", "qualifying_session_results", "race_session_results",
-    "round_submission_channels", "resubmission_drafts",
+    "round_submission_channels", "resubmission_drafts", "config_choices",
 )
 
 ServerConfig = Callable[[], Awaitable[Any]]
@@ -694,6 +694,23 @@ def turn_steps(
             result={"line": line}, then=(_say(int(payload["channel_id"]), line),)
         )
 
+    async def record_choice(
+        db: aiosqlite.Connection, ctx: StepContext, result: StepResult
+    ) -> None:
+        """Save the picker with its post, so that entering its session, or the end of the
+        resubmission it stands in, can take it down."""
+        payload = ctx.step_payload
+        await db.execute(
+            "INSERT OR REPLACE INTO config_choices "
+            "(message_id, channel_id, round_id, session_type, resubmission) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (
+                int(result.result["message_id"]), int(payload["channel_id"]),
+                int(payload["settle"]["round_id"]), str(payload["settle"]["session_type"]),
+                int(resubmission),
+            ),
+        )
+
     async def choice_view(ctx: StepContext) -> discord.ui.View:
         payload = ctx.step_payload
         return submissions._ConfigSelectView(
@@ -740,7 +757,8 @@ def turn_steps(
         POST: post_step(describing="posting a line in the submission channel"),
         POST_PROMPT: post_prompt_step(),
         POST_CONFIG_CHOICE: post_choice_step(
-            POST_CONFIG_CHOICE, choice_view, describing="posting the points configuration choice"
+            POST_CONFIG_CHOICE, choice_view, describing="posting the points configuration choice",
+            record=record_choice,
         ),
         POST_OPENING_REVIEW: Step(
             POST_OPENING_REVIEW, StepKind.ACT, post_opening_review,

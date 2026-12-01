@@ -192,12 +192,14 @@ def post_step(
 
 
 def post_choice_step(
-    name: str, view_for: Callable[[StepContext], Awaitable[discord.ui.View]], *, describing: str
+    name: str, view_for: Callable[[StepContext], Awaitable[discord.ui.View]], *, describing: str,
+    record: Record | None = None,
 ) -> Step:
     """The job that posts a line carrying buttons in a dialogue's channel, named *name*.
 
     The payload is ``channel_id`` and ``text``; *view_for* builds the buttons from the job's
-    context as it runs, and they notify nobody. It returns ``{"message_id": <id>}``.
+    context as it runs, and they notify nobody. It returns ``{"message_id": <id>}``. *record*,
+    where given, is written in the save that marks the post done.
     """
 
     async def post(ctx: StepContext) -> StepResult:
@@ -215,7 +217,7 @@ def post_choice_step(
     async def describe(_ctx: StepContext) -> str:
         return describing
 
-    return Step(name, StepKind.ACT, post, describe=describe)
+    return Step(name, StepKind.ACT, post, describe=describe, record=record)
 
 
 def post_prompt_step() -> Step:

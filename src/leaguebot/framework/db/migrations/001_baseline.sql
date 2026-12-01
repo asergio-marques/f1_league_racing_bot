@@ -327,6 +327,18 @@ CREATE TABLE round_submission_channels (
     UNIQUE (round_id)
 );
 
+-- config_choices: each points-configuration picker standing in a submission channel, saved with
+-- its post, so that entering its session takes down every other picker for it, and the end of a
+-- resubmission takes down its own. Results deletes its rows itself, with no cascade.
+CREATE TABLE config_choices (
+    message_id   INTEGER PRIMARY KEY,
+    channel_id   INTEGER NOT NULL,
+    round_id     INTEGER NOT NULL
+                     REFERENCES rounds(id),
+    session_type TEXT    NOT NULL,
+    resubmission INTEGER NOT NULL DEFAULT 0
+);
+
 -- tracks
 CREATE TABLE tracks (
     id       INTEGER PRIMARY KEY NOT NULL,

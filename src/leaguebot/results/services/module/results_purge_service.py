@@ -609,6 +609,7 @@ async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[
         "driver_standings_snapshots",
         "team_standings_snapshots",
         "round_submission_channels",
+        "config_choices",
     ):
         await db.execute(
             f"DELETE FROM {table} WHERE round_id IN ({placeholders})",  # noqa: S608

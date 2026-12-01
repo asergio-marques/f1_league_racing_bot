@@ -1171,7 +1171,6 @@ async def _press_on(league: SeasonLeague, picker: Any, label: str, *, by: int = 
     return press
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_RECORDED)
 async def test_a_picker_is_recorded_with_its_post(tmp_path, monkeypatch):
     """The season has two points configurations attached. The admin pastes round 3's qualifying,
     and its turn posts the picker. A `config_choices` row names the picker's message, the
