@@ -284,7 +284,7 @@ class TestApprovalView:
 
 
 # ---------------------------------------------------------------------------
-# Start-up registration covers every Remove button a prompt can carry (#623)
+# Every Remove button a prompt can carry is answered after a restart (#623, #750)
 # ---------------------------------------------------------------------------
 
 def _crowded_state(*, penalties=0, pardons=0, corrections=0) -> PenaltyReviewState:
@@ -321,26 +321,44 @@ def _crowded_state(*, penalties=0, pardons=0, corrections=0) -> PenaltyReviewSta
         pytest.param(AppealsReviewView, "ar_remove_", _crowded_state(corrections=20), id="corrections"),
     ],
 )
+@pytest.mark.xfail(
+    strict=True,
+    reason="#750: results' own stand-ins still answer a Remove left over a restart",
+)
 async def test_every_remove_button_a_prompt_can_carry_is_answered_after_a_restart(
-    view_type, prefix, state
+    monkeypatch, view_type, prefix, state
 ):
-    """A review prompt standing over a restart keeps its Remove buttons on screen, and a press on
-    one is routed by Discord to a view registered at start-up, or to none: the manager then sees
-    "This interaction failed" and the log nothing. Every Remove button a prompt of twenty
-    entries can show must be an item of a persistent view the bot registers at start-up."""
+    """A review prompt standing over a restart keeps its Remove buttons on screen, and no view
+    the bot registers at start-up answers one: every Remove a prompt of twenty entries can show
+    goes to the bot's shared answer for a press no view answers, which refuses it and records it
+    (#750), rather than to a stand-in of results' own or to nothing, which would leave the
+    manager "This interaction failed" and the log nothing."""
+    import asyncio
+
+    from leaguebot.__main__ import create_bot
+    from leaguebot.framework.utils import background, leftover_press
+
     live = [
         item.custom_id
         for item in view_type(state).children
         if item.custom_id is not None and item.custom_id.startswith(prefix)
     ]
     assert live, "the prompt carries no Remove button, so the check proves nothing"
-
-    registered = {
-        item.custom_id: view
-        for view in prompt_views_at_start()
-        for item in view.children
-    }
+    fallback = AsyncMock()
+    monkeypatch.setattr(leftover_press, "answer_leftover_press", fallback)
+    bot = create_bot()
+    for view in prompt_views_at_start():
+        bot.add_view(view)
 
     for custom_id in live:
-        assert custom_id in registered, f"{custom_id} is answered by no start-up view"
-        assert registered[custom_id].is_persistent()
+        press = MagicMock()
+        press.message.id = 900
+        bot._connection._view_store.dispatch_view(
+            discord.ComponentType.button.value, custom_id, press
+        )
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if background._running:
+            await asyncio.gather(*list(background._running))
+
+    assert fallback.await_count == len(live)
