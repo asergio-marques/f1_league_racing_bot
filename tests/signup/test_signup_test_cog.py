@@ -289,18 +289,21 @@ async def test_cancel_naming_no_driver_is_refused_naming_the_text(tmp_path, text
     assert await change_rows(league.db_path) == []
 
 
+@pytest.mark.parametrize("test_mode", [True, False], ids=["test mode on", "test mode off"])
 @pytest.mark.parametrize("qualified", ["signup cancel", "signup start"])
-async def test_each_driver_field_offers_drivers_by_name(tmp_path, qualified):
-    """Test mode is on. Admin starts typing in the driver field of the test-mode `/<qualified>`:
-    the field is a text field, and it offers the drivers the server's name list gives, by name,
-    for what is typed, nothing typed and "mOCK" alike, "mOCK" offering Mock Alpha alone."""
+async def test_each_driver_field_offers_drivers_by_name(tmp_path, qualified, test_mode):
+    """Test mode is on or off. Admin starts typing in the driver field of the test-mode
+    `/<qualified>`: the field is a text field. With test mode on it offers the drivers the server's
+    name list gives, by name, for what is typed, nothing typed and "mOCK" alike, "mOCK" offering
+    Mock Alpha alone. With it off, the group still shown where the swap failed, it offers no driver
+    at all, so that a kept fake driver such as Mock Alpha is named nowhere."""
     from types import SimpleNamespace
 
     import discord
 
     from leaguebot.core.services.drivers.driver_reference import driver_choices
 
-    league = await _league(tmp_path)
+    league = await _league(tmp_path, test_mode=test_mode)
     command = _command(_test_cog(league), qualified)
     [parameter] = [p for p in command.parameters if p.type is discord.AppCommandOptionType.string]
 
@@ -313,6 +316,9 @@ async def test_each_driver_field_offers_drivers_by_name(tmp_path, qualified):
             asked, parameter.name, SimpleNamespace(**{parameter.name: typed})
         )
         [offered] = asked.response.autocomplete.await_args.args
+        if not test_mode:
+            assert offered == []
+            continue
         listed = await driver_choices(league.db_path, league.bot.driver_names_read, typed)
         assert [(c.name, c.value) for c in offered] == [(c.name, c.value) for c in listed]
         if typed:

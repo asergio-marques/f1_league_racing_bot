@@ -465,15 +465,18 @@ async def test_reassign_refuses_an_id_that_is_not_a_member(tmp_path):
     assert await change_rows(league.db_path) == []
 
 
+@pytest.mark.parametrize("test_mode", [True, False], ids=["test mode on", "test mode off"])
 @pytest.mark.parametrize(
     ("name", "field"),
     [*((name, "user") for name in sorted(_COMMANDS)), ("reassign", "old_user")],
 )
-async def test_each_driver_field_offers_drivers_by_name(tmp_path, name, field):
-    """Test mode is on and the season in Placements. Admin starts typing in the driver field of
+async def test_each_driver_field_offers_drivers_by_name(tmp_path, name, field, test_mode):
+    """The season is in Placements, test mode on or off. Admin starts typing in the driver field of
     the test-mode `/driver <name>`, `old_user` on reassign and `user` on the rest: the field is a
-    text field, and it offers the drivers the server's name list gives, by name, for what is typed,
-    nothing typed and "gH" alike, "gH" offering Ghost alone. Reassign has no `old_user_id`."""
+    text field. With test mode on it offers the drivers the server's name list gives, by name, for
+    what is typed, nothing typed and "gH" alike, "gH" offering Ghost alone. With it off, the group
+    still shown where the swap failed, it offers no driver at all, so that a kept fake driver such
+    as Ghost is named nowhere. Reassign has no `old_user_id`."""
     from types import SimpleNamespace
     from unittest.mock import MagicMock
 
@@ -482,7 +485,7 @@ async def test_each_driver_field_offers_drivers_by_name(tmp_path, name, field):
     from leaguebot.core.cogs.driver_test_cog import DriverTestCog
     from leaguebot.core.services.drivers.driver_reference import driver_choices
 
-    league = await _league(tmp_path)
+    league = await _league(tmp_path, test_mode=test_mode)
     command = DriverTestCog(league.bot).driver.get_command(name)
     parameter = command.get_parameter(field)
 
@@ -496,6 +499,9 @@ async def test_each_driver_field_offers_drivers_by_name(tmp_path, name, field):
         asked.response.autocomplete = AsyncMock()
         await command._invoke_autocomplete(asked, field, SimpleNamespace(**{field: typed}))
         [offered] = asked.response.autocomplete.await_args.args
+        if not test_mode:
+            assert offered == []
+            continue
         listed = await driver_choices(league.db_path, league.bot.driver_names_read, typed)
         assert [(c.name, c.value) for c in offered] == [(c.name, c.value) for c in listed]
         if typed:

@@ -356,7 +356,13 @@ class DriverTestCog(commands.Cog):
     async def _driver_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
-        """A driver is offered by name, a fake driver by its test name, each sending its ID."""
+        """A driver is offered by name, a fake driver by its test name, each sending its ID.
+
+        While test mode is off none is offered: the command is refused then, and a kept fake driver
+        is named by no command (core specification, Test mode)."""
+        config = await self.bot.config_service.get_server_config()
+        if config is None or not config.test_mode_active:
+            return []
         return await driver_choices(self.bot.db_path, self.bot.driver_names_read, current)
 
     @bounded_autocomplete()
