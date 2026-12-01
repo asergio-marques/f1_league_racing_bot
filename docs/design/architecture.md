@@ -661,8 +661,8 @@ would make the file's write wait on a record of it.
   and with it the field choices a lapse or a restart left unchosen; and after a typed teammate or
   notes answer, to take down that question's answer buttons and leave its Cancel Signup. A first
   submission reads nothing. Keeping each message's id instead was *rejected*: it would add a
-  stored id for every question, panel and set of choices, for a removal that is a courtesy and
-  whose every miss is refused when pressed. The other removals, of one question or one set of
+  stored id for every question, panel and set of choices, for a removal that is a courtesy.
+  The other removals, of one question or one set of
   choices already known, address the message by the id its own press carries and read nothing
   (`replace_view`).
 
