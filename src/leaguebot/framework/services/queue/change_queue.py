@@ -527,6 +527,19 @@ class ChangeQueue:
         await hold.wait()
         return True
 
+    async def wait_for_release(self, timeout: float) -> bool:
+        """Wait up to *timeout* seconds for the hold to end, and say whether the queue is not held
+        now. For a press that no view answers yet: a view registered by the start-up may take it
+        once the sweep is over (`leaguebot.framework.utils.leftover_press`)."""
+        hold = self._holding()
+        if hold is None:
+            return True
+        try:
+            await asyncio.wait_for(hold.wait(), timeout)
+        except asyncio.TimeoutError:
+            return False
+        return True
+
     @asynccontextmanager
     async def _out_the_hold(
         self, kind: str, payload: dict[str, Any], interaction: discord.Interaction | None

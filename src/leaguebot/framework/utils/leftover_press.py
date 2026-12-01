@@ -26,7 +26,15 @@ is the one place that knows whether a view took the press. `ViewStore.dispatch_v
 seam of discord.py, so `LeagueViewStore` calls discord.py's own dispatch first, then repeats its two
 lookups (by the message's id, then by none) to see whether anything answered, counting an item with
 no view, or one whose view has stopped, as no match; a dynamic item whose pattern fits the id is a
-match. Where nothing matched it starts the answer in the background. `test_leftover_press.py` runs
+match. Where nothing matched it starts the answer in the background.
+
+**Not while the bot is starting.** The start-up registers views as it goes (the hub's, the
+reviews', the stop notice's), so a press made before it has finished may be of a live button whose
+view is not there yet. While the change queue is held, the answer waits for the start-up, a couple
+of seconds at most, which is as long as Discord keeps the press open: if the start-up has ended by
+then and a view now answers, the press goes to it, and otherwise it is answered as below. A press
+still unanswered when the wait is over is left alone, as it was before the fallback, rather than
+told a live button is no longer in use. The store is handed the queue by the entry point (`hand_the_queue`), as a service is handed what it uses. `test_leftover_press.py` runs
 a press through the real `ConnectionState.parse_interaction_create`, so that a discord.py whose
 dispatch moved fails a test, not a league.
 
@@ -38,7 +46,7 @@ the old store would be lost. Nothing is declared on `LeagueBot` for it.
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Protocol
 
 import discord
 from discord.ui.view import ViewStore
@@ -50,6 +58,10 @@ from leaguebot.framework.utils.league_server import admits
 from leaguebot.framework.utils.log_lines import record_refusal, refuse
 
 log = logging.getLogger(__name__)
+
+#: How long, in seconds, a press waits for the start-up before it is judged: inside the three
+#: seconds Discord gives a press its first reply.
+START_UP_WAIT = 2.0
 
 LEFTOVER = "⛔ This is no longer in use. Nothing was changed."
 
@@ -97,15 +109,49 @@ async def answer_leftover_press(interaction: discord.Interaction) -> None:
         await report_failure(interaction, error, what=describe(interaction))
 
 
+class WaitsForStartUp(Protocol):
+    """What the fallback needs of the change queue, which the entry point hands it."""
+
+    async def wait_for_release(self, timeout: float) -> bool: ...
+
+
 class LeagueViewStore(ViewStore):
-    """discord.py's view store, answering a press that nothing answers (the module docstring)."""
+    """discord.py's view store, answering a press that nothing answers (the module docstring).
+
+    *queue*, handed by `hand_the_queue`, says whether the start-up is over; until then, as in a
+    bot made and not yet wired, nothing is held.
+    """
+
+    queue: WaitsForStartUp | None = None
 
     def dispatch_view(
         self, component_type: int, custom_id: str, interaction: discord.Interaction[Any]
     ) -> None:
         super().dispatch_view(component_type, custom_id, interaction)
         if not self._answers(component_type, custom_id, interaction):
-            start_background(answer_leftover_press(interaction), name="answer a leftover press")
+            start_background(
+                self._answer_once_started(component_type, custom_id, interaction),
+                name="answer a leftover press",
+            )
+
+    async def _answer_once_started(
+        self, component_type: int, custom_id: str, interaction: discord.Interaction[Any]
+    ) -> None:
+        """Answer the press once the start-up has registered its views, and as that view's where
+        one now answers it; leave it alone where the start-up is still going on."""
+        try:
+            queue = self.queue
+            started = queue is None or await queue.wait_for_release(START_UP_WAIT)
+        except Exception as error:  # noqa: BLE001 — a failed wait is reported as any button's is
+            await report_failure(interaction, error, what=describe(interaction))
+            return
+        if not started:
+            log.info("a press of %s came while the bot was starting; left unanswered", custom_id)
+            return
+        if self._answers(component_type, custom_id, interaction):
+            super().dispatch_view(component_type, custom_id, interaction)
+            return
+        await answer_leftover_press(interaction)
 
     def _answers(
         self, component_type: int, custom_id: str, interaction: discord.Interaction[Any]
@@ -128,3 +174,11 @@ def install_leftover_press(bot: LeagueBot) -> None:
     """Make *bot*'s connection use `LeagueViewStore`, before any view is added to it."""
     state = bot._connection
     state._view_store = LeagueViewStore(state)
+
+
+def hand_the_queue(bot: LeagueBot, queue: WaitsForStartUp) -> None:
+    """Give the fallback the change queue, the entry point's once it has made it, so that a press
+    is not judged before the start-up has registered its views."""
+    store = bot._connection._view_store
+    if isinstance(store, LeagueViewStore):
+        store.queue = queue

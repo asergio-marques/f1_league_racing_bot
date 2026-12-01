@@ -23,7 +23,7 @@ from leaguebot.framework.utils.hooks import AwaitedHook, Hook, StartingHook
 from leaguebot.framework.models.change import GuildUnavailable
 from leaguebot.framework.utils.interaction_errors import start_up_failure_line
 from leaguebot.framework.utils.league_bot import LeagueBot
-from leaguebot.framework.utils.leftover_press import install_leftover_press
+from leaguebot.framework.utils.leftover_press import hand_the_queue, install_leftover_press
 from leaguebot.framework.utils.league_server import (
     league_guild,
     LeagueCommandTree,
@@ -1171,6 +1171,7 @@ async def build(settings: Settings) -> LeagueBot:
     bot.change_queue = ChangeQueue(
         settings.db_path, bot, bot.output_router, bot.league_settings, tiers=bot.config_service
     )
+    hand_the_queue(bot, bot.change_queue)
     # The moment the bot came up, by the queue's clock, recorded here once. The wiring hands that
     # one value, as a callable, to a module's handler of a timed job and to its start-up catch-up,
     # so both tell a start missed while the bot was down from one met while it is up.
