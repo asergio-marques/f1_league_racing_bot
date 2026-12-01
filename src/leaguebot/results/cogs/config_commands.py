@@ -187,15 +187,17 @@ class _ConfirmRemoveConfigView(OneShotView):
         config_name: str,
     ) -> None:
         self._config_name = config_name
+        self._queue = change_queue
+        self._not_removed = (
+            f"Nothing was removed; {config_name} is still attached. "
+            "Run `/results config remove` again to remove it."
+        )
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
             member=member,
             what=_CONFIG_REMOVE,
-            lapse_detail=(
-                f"Nothing was removed; {config_name} is still attached. "
-                "Run `/results config remove` again to remove it."
-            ),
+            lapse_detail=self._not_removed,
         )
         self._actor_id = member.id
 
@@ -214,7 +216,7 @@ class _ConfirmRemoveConfigView(OneShotView):
         if not await self.claim(interaction):
             return
         await self.close(interaction, "\u2705 Confirmed. The outcome follows.")
-        await self._change_queue.ask(
+        await self._queue.ask(
             CONFIG_REMOVE,
             {"config": self._config_name, "confirmed": True},
             interaction=interaction,
@@ -241,7 +243,7 @@ class _ConfirmRemoveConfigView(OneShotView):
             interaction.user,
             what=_CONFIG_REMOVE,
             lapsed=False,
-            detail=self._lapse_detail,
+            detail=self._not_removed,
         )
 
 

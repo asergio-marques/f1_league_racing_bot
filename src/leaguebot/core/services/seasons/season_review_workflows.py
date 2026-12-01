@@ -339,6 +339,7 @@ class BackupBeforeApprovalView(OneShotView):
             lapse_text=_EXPIRED,
             timeout=timeout,
         )
+        self._router = output_router
         self._scheduler_service = scheduler_service
         self._db_path = db_path
         self.answer: str | None = None
@@ -402,7 +403,7 @@ class BackupBeforeApprovalView(OneShotView):
             return
 
         # Its own line, so the record holds the backup whatever the approval then does.
-        await self._output_router.post_log(
+        await self._router.post_log(
             f"{interaction_member(interaction)} | /season placements-review backup | Success"
         )
         await interaction.followup.send(

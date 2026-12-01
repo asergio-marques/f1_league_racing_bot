@@ -120,6 +120,7 @@ class _ConfirmDisableResultsView(OneShotView):
         cascade_attendance: bool = True,
     ) -> None:
         self._cascade_attendance = cascade_attendance
+        self._queue = change_queue
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
@@ -142,7 +143,7 @@ class _ConfirmDisableResultsView(OneShotView):
         if not await self.claim(interaction):
             return
         await self.close(interaction, "✅ Confirmed. The outcome follows.")
-        await self._change_queue.ask(
+        await self._queue.ask(
             module_off("results"),
             {"cascade_attendance": self._cascade_attendance},
             interaction=interaction,

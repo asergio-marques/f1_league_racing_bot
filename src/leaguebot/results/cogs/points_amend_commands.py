@@ -77,6 +77,8 @@ class _AmendReviewView(OneShotView):
         what: str,
         season: Season,
     ) -> None:
+        self._queue = change_queue
+        self._command = what
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
@@ -95,11 +97,11 @@ class _AmendReviewView(OneShotView):
         await self.close(interaction, "\u2705 Approval asked for. The outcome follows.")
         # The queue's acknowledgement follows the press, whose response closing the panel has
         # spent (#439). Every check, the approval and its replies are the change's.
-        await self._change_queue.ask(
+        await self._queue.ask(
             POINTS_AMENDMENT,
             {"season_id": self._season.id, "season_number": self._season.season_number},
             interaction=interaction,
-            what=self._what,
+            what=self._command,
         )
 
     @discord.ui.button(label="\u274c Reject", style=discord.ButtonStyle.danger)
@@ -113,7 +115,7 @@ class _AmendReviewView(OneShotView):
         await record_abandoned(
             interaction.client,
             interaction.user,
-            what=self._what,
+            what=self._command,
             lapsed=False,
             detail=_NOTHING_APPROVED,
         )

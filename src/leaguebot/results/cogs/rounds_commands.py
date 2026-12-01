@@ -61,6 +61,7 @@ class _AmendSessionsView(OneShotView):
         output_router: OutputRouter,
         what: str,
     ) -> None:
+        self._command = what
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
@@ -108,7 +109,7 @@ class _AmendSessionsView(OneShotView):
             await refuse(
                 interaction,
                 "Choose at least one session first.",
-                what=f"the \u201cContinue\u201d button of {self._what}",
+                what=f"the \u201cContinue\u201d button of {self._command}",
             )
             return
         if not await self.claim(interaction):
@@ -126,7 +127,7 @@ class _AmendSessionsView(OneShotView):
         await record_abandoned(
             interaction.client,
             interaction.user,
-            what=self._what,
+            what=self._command,
             lapsed=False,
             detail=_PICKER_ENDED,
         )

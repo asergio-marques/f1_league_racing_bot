@@ -954,12 +954,13 @@ class _ConfirmRestoreView(OneShotView):
         change_queue: ChangeQueue,
         output_router: OutputRouter,
     ) -> None:
+        self._not_restored = f"Nothing was restored. Run {_BACKUP_RESTORE} again to restore."
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
             member=member,
             what=_BACKUP_RESTORE,
-            lapse_detail=f"Nothing was restored. Run {_BACKUP_RESTORE} again to restore.",
+            lapse_detail=self._not_restored,
         )
         self._cog = cog
         self._requester_id = member.id
@@ -1031,5 +1032,5 @@ class _ConfirmRestoreView(OneShotView):
             interaction.user,
             what=_BACKUP_RESTORE,
             lapsed=False,
-            detail=self._lapse_detail,
+            detail=self._not_restored,
         )
