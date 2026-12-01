@@ -202,13 +202,12 @@ async def test_a_restore_s_staged_file_loses_its_open_confirmations(tmp_path):
         db.close()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("job", ["opened", "ended"])
 async def test_a_stopped_note_is_named_for_the_command_and_its_member(env, job):
     """Admin's panel for `/round amend` of round 3 is noted open, or noted ended once Go is
     pressed, while the table cannot be written: the queue stops, and its notice names the job as
     "recording that a confirmation opened" (or "ended"), for `/round amend` of round 3's
-    confirmation, and names Admin (D6, D7)."""
+    confirmation, and names Admin as the log channel shows them (D6, D7)."""
     from leaguebot.framework.services.posting.one_shot_view import OneShotView
 
     import discord
@@ -216,8 +215,9 @@ async def test_a_stopped_note_is_named_for_the_command_and_its_member(env, job):
     class Panel(OneShotView):
         @discord.ui.button(label="Go")
         async def go(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
-            if await self.claim(interaction):
-                await self.close(interaction, "✅ Done.")
+            if not await self.claim(interaction):
+                return
+            await self.close(interaction, "✅ Done.")
 
     queue = _attach(env)
     view = Panel(change_queue=queue, output_router=env.bot.output_router,
@@ -245,7 +245,7 @@ async def test_a_stopped_note_is_named_for_the_command_and_its_member(env, job):
     notice = next(line for line in env.bot.log_channel.sent if "is stopped at job" in line)
     assert f"recording that a confirmation {job}" in notice
     assert f"{WHAT}'s confirmation" in notice
-    assert NAMED in notice
+    assert NAMED_IN_LOG in notice
 
 
 async def test_a_stopped_start_job_is_named_for_no_command_or_member(env):
@@ -268,4 +268,4 @@ async def test_a_stopped_start_job_is_named_for_no_command_or_member(env):
     notice = next(line for line in env.bot.log_channel.sent if "is stopped at job" in line)
     assert "recording the confirmations left open at the last stop" in notice
     assert "'s confirmation" not in notice
-    assert NAMED not in notice
+    assert "4242" not in notice
