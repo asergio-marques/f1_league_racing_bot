@@ -230,6 +230,7 @@ async def test_a_driver_cannot_action_their_own_signup(tmp_path, button):
     [
         "actioned",
         pytest.param("replaced"),
+        "unrecorded",
     ],
 )
 async def test_a_signup_already_actioned_or_its_panel_replaced_is_refused(tmp_path, button, case):
@@ -240,17 +241,33 @@ async def test_a_signup_already_actioned_or_its_panel_replaced_is_refused(tmp_pa
     posted after a correction; 77 presses *button* on the earlier panel, whose buttons Discord
     would not take off: he is told the panel has been replaced by a newer one below and nothing
     was changed. Either way one refusal line records it with that reason, nothing is asked of
-    the queue, no reason is waited for, and Kimi stays as he was."""
+    the queue, no reason is waited for, and Kimi stays as he was. *unrecorded*: Kimi awaits
+    approval and his row records no panel, as one posted before the row kept it; 77 presses
+    *button* on a panel with a message id of its own: nothing is refused and no line says so,
+    Approve is carried out (Kimi Unassigned) and Request Changes or Reject waits for its reason."""
     state = "UNASSIGNED" if case == "actioned" else "PENDING_ADMIN_APPROVAL"
     league = await _league(tmp_path, state=state)
     on_panel = None
     if case == "replaced":
         await _panel_recorded(league, FRESH_PANEL)
         on_panel = EARLIER_PANEL
+    elif case == "unrecorded":
+        on_panel = EARLIER_PANEL
 
     press = await _press(league, button, on_panel=on_panel)
     await run_queue(league.bot)
 
+    if case == "unrecorded":
+        assert SUPERSEDED not in _answered(press)
+        assert _refusals(league) == []
+        if button == "approve_button":
+            assert len(await _changes_of(league, APPROVE_KIND)) == 1
+            assert _PENDING_REASONS == {}
+            assert await _driver_state(league) == "UNASSIGNED"
+        else:
+            assert len(_PENDING_REASONS) == 1
+            assert await _driver_state(league) == state
+        return
     if case == "actioned":
         assert "already been actioned" in _answered(press)
         reason = "This signup has already been actioned."
