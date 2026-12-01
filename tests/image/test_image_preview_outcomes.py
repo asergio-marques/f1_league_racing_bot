@@ -946,9 +946,6 @@ class TestAttendancePreview:
         marked = [n for n in spec.image_data if n.endswith("_points_background")]
         assert len(marked) < len(context.drivers)
 
-    @pytest.mark.xfail(
-        strict=True, reason="#713: the attendance preview does not yet draw a driver holding no seat"
-    )
     async def test_the_sacked_driver_is_drawn_unseated(self, bot, league):
         """`/images test attendance` after round 2 of the Premier division, whose two teams seat
         two drivers each: the one row marked Sacked reads "Unseated", and its badge is asked for
@@ -986,11 +983,6 @@ class TestAttendancePreview:
             pytest.param(
                 "reserve-against-name",
                 id="reserve-against-name",
-                marks=pytest.mark.xfail(
-                    strict=True,
-                    reason="#713: the attendance preview does not yet mark Sacked a driver of "
-                    "a named team and draw them holding no seat",
-                ),
             ),
         ],
     )
