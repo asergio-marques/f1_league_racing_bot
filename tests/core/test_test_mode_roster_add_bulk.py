@@ -58,8 +58,6 @@ _ALPHA_SIGNED_UP = (
     "• Line 2: **Mock Alpha** has already signed up."
 )
 
-#: Why a test naming a held ID fails until #729 is built.
-_HELD = "#729: add-bulk does not yet leave a held driver of the same name alone"
 _ALPHA_HOLDS_A_SIGNUP = (
     "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
     f"• Line 2: the ID {ALPHA} still holds the signup of a deleted fake driver."
@@ -232,7 +230,6 @@ async def _held(league, *uids: str) -> None:
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_HELD)
 async def test_a_roster_naming_drivers_already_held_creates_only_the_rest(
     league, text, held, reply, line
 ):

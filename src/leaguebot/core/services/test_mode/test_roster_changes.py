@@ -122,6 +122,9 @@ ROSTER_NOT_ADDED = (
     "Nothing was added: no test driver was created. Run `/test-mode roster add-bulk` again."
 )
 
+#: The reply to a roster whose every driver the server already holds: nothing was created.
+ROSTER_ALL_HELD = "ℹ️ Nothing changed: every driver of the roster is already on this server."
+
 #: `/test-mode roster remove` as the line names it.
 REMOVE_COMMAND = "/test-mode roster remove"
 
@@ -280,9 +283,11 @@ def test_roster_add_bulk_change(
     not on, and every fault the database shows in the roster
     (`judge_bulk_on`), listed together as the form has always listed them. A fault the file shows
     on its own is refused by the form, before the ask. **One SAVE** judges once more on its own
-    connection, creates every driver (`seat_bulk_on`) and writes a `TEST_DRIVER_ADDED` audit entry
-    for each, in the file's order, and the line. A fault in the save stops the lane, as in
-    `/test-mode roster add`.
+    connection, creates every driver the server does not already hold (`seat_bulk_on`) and writes a
+    `TEST_DRIVER_ADDED` audit entry for each created, in the file's order, and the line, which
+    counts the drivers already held beside those added where there are any. A roster whose every
+    driver is held writes nothing and no audit entry, and is answered "Nothing changed". A fault in the save stops the lane, as
+    in `/test-mode roster add`.
     """
 
     async def judge(db: aiosqlite.Connection, payload: dict[str, Any]) -> BulkPlan | str:
@@ -308,16 +313,27 @@ def test_roster_add_bulk_change(
                 lines=(refusal_line(ctx.named, ctx.what, reply_reason(judged)),),
             )
         created = await seat_bulk_on(db, judged)
+        held = len(judged.held)
+        if not created:
+            return StepResult(
+                result={"saved": True, "added": 0, "held": held},
+                lines=(f"{ctx.named} | {ADD_BULK_COMMAND} | Nothing changed",),
+            )
         audits = []
         for driver in judged.drivers:
+            if driver in judged.held:
+                continue
             new = {"driver": driver.driver_name, "user_id": str(driver.discord_user_id)}
             audits.append(AuditRecord("TEST_DRIVER_ADDED", dict.fromkeys(new), new))
         line = (
             f"{ctx.named} | {ADD_BULK_COMMAND} | Success\n"
             f"  drivers_added: {created}"
+            + (f"\n  drivers_already_held: {held}" if held else "")
         )
         return StepResult(
-            result={"saved": True, "added": created}, audits=tuple(audits), lines=(line,)
+            result={"saved": True, "added": created, "held": held},
+            audits=tuple(audits),
+            lines=(line,),
         )
 
     def doing(payload: dict[str, Any]) -> str:
@@ -330,8 +346,16 @@ def test_roster_add_bulk_change(
             return str(saved["refused"])
         if not saved.get("saved"):
             return ROSTER_NOT_ADDED
+        held = saved["held"]
+        if not saved["added"]:
+            return ROSTER_ALL_HELD
+        already = (
+            "" if not held else
+            " **1** was already on this server and is left as it is." if held == 1 else
+            f" **{held}** were already on this server and are left as they are."
+        )
         return (
-            f"✅ Added **{saved['added']}** test driver(s).\n"
+            f"✅ Added **{saved['added']}** test driver(s).{already}\n"
             f"`/test-mode roster list` shows them with the mentions result submission wants."
         )
 
