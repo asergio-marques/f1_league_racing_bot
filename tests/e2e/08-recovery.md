@@ -745,7 +745,7 @@ that the cancellation reads as that spec gives it.
     **Expect:** as `02-roster-changes.md` step 31: `Cancelling season 1`, `✅ Season cancelled.`,
     the cancellation notices in each division's channels, and `<you> | /season cancel | Success`.
     The reply ends with the reload notice, and no step after it uses `/driver` or `/signup`, so
-    there is nothing to reload for. Test mode is off and the fake drivers deleted; `bot.bkup.db`, `scheduler.bkup.db` and
+    there is nothing to reload for. Test mode is off and the fake drivers kept, at Not Signed Up; `bot.bkup.db`, `scheduler.bkup.db` and
     `backup.lock` remain.
 
 42. **Do:** `/season setup game_edition:25`, then `/test-mode toggle`, then

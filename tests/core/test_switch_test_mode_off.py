@@ -1,7 +1,8 @@
-"""Switching test mode off deletes its drivers and keeps their history (issue #220).
+"""Switching test mode off clears the flag and keeps every fake driver (#729).
 
-Every driver created by test mode on the server is deleted — seated or not, in whatever season —
-together with what holds them, and their history entries are kept by identifier.
+Every driver created by test mode on the server is kept — seated or not, in whatever season —
+with what holds them and their history entries still linked to them. Clearing one division's
+fake drivers on the roster still deletes them, keeping their history by identifier (#220).
 """
 from __future__ import annotations
 
@@ -79,28 +80,32 @@ async def _profiles(db_path):
         return [r["id"] for r in await cursor.fetchall()]
 
 
-async def test_a_fake_driver_who_raced_is_deleted_all_the_same(db_path):
-    """Attendance and placements held them: switching test mode off lets go of both."""
+
+
+async def test_every_fake_driver_is_kept_with_its_seat_and_history(db_path):
+    """Two fake drivers, one seated who raced and one unseated, and a real driver; test mode is
+    switched off. All three are kept: the seated fake driver's seat, placement and attendance
+    stand, and every history entry is still linked to its driver."""
     await _switch_off(db_path)
 
+    assert await _profiles(db_path) == [1, 2, 3]
     async with get_connection(db_path) as db:
         cursor = await db.execute(
             "SELECT COUNT(*) FROM driver_round_attendance WHERE driver_profile_id = 1"
         )
-        assert (await cursor.fetchone())[0] == 0
-
-
-async def test_their_history_is_kept_by_identifier(db_path):
-    await _switch_off(db_path)
-
-    async with get_connection(db_path) as db:
+        assert (await cursor.fetchone())[0] == 1
+        cursor = await db.execute(
+            "SELECT ts.driver_profile_id FROM driver_season_assignments dsa "
+            "JOIN team_seats ts ON ts.id = dsa.team_seat_id ORDER BY ts.driver_profile_id"
+        )
+        assert [r[0] for r in await cursor.fetchall()] == [1, 3]
         cursor = await db.execute(
             "SELECT discord_user_id, driver_profile_id FROM driver_history_entries ORDER BY id"
         )
         rows = [tuple(r) for r in await cursor.fetchall()]
     assert rows == [
-        ("9000000000000000001", None),
-        ("9000000000000000002", None),
+        ("9000000000000000001", 1),
+        ("9000000000000000002", 2),
         ("4242", 3),
     ]
 
@@ -110,9 +115,8 @@ async def _switch_off(db_path):
     from leaguebot.core.services.test_mode.test_mode_service import switch_test_mode_off_on
 
     async with get_connection(db_path) as db:
-        deleted = await switch_test_mode_off_on(db, **delete_hooks(*DRIVER_HOOKS))
+        await switch_test_mode_off_on(db)
         await db.commit()
-    return deleted
 
 
 @pytest.mark.parametrize(
@@ -129,7 +133,7 @@ async def test_a_server_not_in_test_mode_is_left_alone(db_path, setup):
         await db.execute(setup)
         await db.commit()
 
-    assert await _switch_off(db_path) == 0
+    await _switch_off(db_path)
     assert await _profiles(db_path) == [1, 2, 3]
     async with get_connection(db_path) as db:
         cursor = await db.execute("SELECT test_mode_active FROM server_configs")
@@ -157,14 +161,9 @@ async def test_clearing_one_division_deletes_its_fake_drivers_and_keeps_their_hi
 # ── On the save handed (#439, slice 5) ──────────────────────────────────────────────
 #
 # A season's end switches test mode off inside the save that records its end, just before the
-# season itself is written (decided 2026-10-09): the test drivers deleted and the flag cleared
-# with the rest of the record, or not at all. The forecasts are flushed by a job of their own
+# season itself is written (decided 2026-10-09): the flag cleared with the rest of the record, or
+# not at all. The forecasts are flushed by a job of their own
 # before that save, so the form on the save flushes nothing.
-
-async def _profiles_on(db):
-    cursor = await db.execute("SELECT id FROM driver_profiles ORDER BY id")
-    return [r["id"] for r in await cursor.fetchall()]
-
 
 async def _flag_on(db):
     cursor = await db.execute("SELECT test_mode_active FROM server_configs")
@@ -172,31 +171,13 @@ async def _flag_on(db):
 
 
 async def test_switching_off_on_the_save_handed_commits_nothing(db_path):
-    """The two test drivers go and the flag is cleared on the save; rolled back, both drivers and
-    the flag are as they were. It takes the save alone, with no bot to flush forecasts through,
-    their clearing being a change on the queue of its own (#439)."""
+    """The flag is cleared on the save and nothing is returned; rolled back, the flag is on again.
+    It takes the save alone, with no bot to flush forecasts through, their clearing being a change
+    on the queue of its own (#439), and no hook, deleting nobody."""
     from leaguebot.core.services.test_mode.test_mode_service import switch_test_mode_off_on
 
     async with get_connection(db_path) as db:
-        assert await switch_test_mode_off_on(db, **delete_hooks(*DRIVER_HOOKS)) == 2
-        assert await _profiles_on(db) == [3]
+        assert await switch_test_mode_off_on(db) is None
         assert await _flag_on(db) == 0
         await db.rollback()
-        assert await _profiles_on(db) == [1, 2, 3]
         assert await _flag_on(db) == 1
-
-
-async def test_clearing_the_test_drivers_on_the_save_handed_commits_nothing(db_path):
-    """The two test drivers go on the save, their history kept by identifier; rolled back, they
-    are back."""
-    from leaguebot.core.services.test_mode.test_roster_service import clear_all_test_drivers_on
-
-    async with get_connection(db_path) as db:
-        assert await clear_all_test_drivers_on(db, **delete_hooks(*DRIVER_HOOKS)) == 2
-        assert await _profiles_on(db) == [3]
-        cursor = await db.execute(
-            "SELECT COUNT(*) FROM driver_history_entries WHERE driver_profile_id IS NULL"
-        )
-        assert (await cursor.fetchone())[0] == 2
-        await db.rollback()
-        assert await _profiles_on(db) == [1, 2, 3]

@@ -843,8 +843,8 @@ async def run_driver_pass_on(
     2. Every real driver at Not Signed Up without the former-driver flag, pending deletion, is
        deleted, with their placements and history entries. Their signups remain.
 
-    A former driver is kept. A driver created by test mode is not deleted here: switching test
-    mode off does that, and keeps their history.
+    A former driver is kept. A driver created by test mode is not deleted here, nor anywhere when
+    test mode ends: it is kept, at Not Signed Up, with its history.
     """
     placeholders = ",".join("?" for _ in DRIVER_PASS_STATES)
     cursor = await db.execute(

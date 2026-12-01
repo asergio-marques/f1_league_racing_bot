@@ -32,7 +32,6 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.points import points_config_service, season_points_service
 from tests.support.season_points import snapshot_points
-from tests.support.delete_hooks import DRIVER_HOOKS, delete_hooks
 
 SERVER_ID = 9310
 
@@ -343,13 +342,12 @@ async def test_half_points_really_is_the_lesser_ladder(db_path, season_id):
 
 
 async def test_leaving_test_mode_keeps_the_seeded_configs(db_path, season_id):
-    """Decided 2026-09-04: a mock driver is scaffolding, a points ladder is not.
+    """Decided 2026-09-04: a points ladder is not scaffolding.
 
-    Disabling test mode deletes every fake driver on the server without confirmation.
-    It deliberately does **not** take the seeded configurations with them: they are
-    ordinary configurations of the server from the moment they are created, editable
-    and removable like any other, and deleting them would be discarding a league
-    manager's own configuration. `/results config remove` is the way to be rid of them.
+    Disabling test mode deliberately does **not** take the seeded configurations with it: they
+    are ordinary configurations of the server from the moment they are created, editable and
+    removable like any other, and deleting them would be discarding a league manager's own
+    configuration. `/results config remove` is the way to be rid of them.
     """
     from leaguebot.core.services.test_mode.test_mode_service import switch_test_mode_off_on
 
@@ -360,7 +358,7 @@ async def test_leaving_test_mode_keeps_the_seeded_configs(db_path, season_id):
 
     # The whole of what disabling test mode does to stored data, in the save that does it.
     async with get_connection(db_path) as db:
-        assert await switch_test_mode_off_on(db, **delete_hooks(*DRIVER_HOOKS)) == 0
+        await switch_test_mode_off_on(db)
         await db.commit()
 
     entries, fl = await points_config_service.get_config_entries(

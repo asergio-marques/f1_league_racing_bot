@@ -1018,7 +1018,7 @@ sets up Season #2 with test mode on, leaving it in configuration.
     `✅ Season cancelled.`, the cancellation notices in each division's check-in, weather and
     results channels, each calendar posted again with its rounds cancelled, and the line
     `<you> | /season cancel | Success`. The reply ends with the reload notice (step 76 says when to
-    act on it). Test mode is off and the fake drivers deleted. **The saved
+    act on it). Test mode is off and the fake drivers kept, at Not Signed Up. **The saved
     backup is kept**: `bot.bkup.db`, `scheduler.bkup.db` and `backup.lock` are still in the bot
     host folder.
 
@@ -1201,7 +1201,7 @@ taken away first, so the slots below number as written; the restore of Part J br
     - `/signup close` and `/signup close-time add`: as the second close and the close-time
       commands of step 70, no window being open.
     - `/signup unassigned list` and `export` answer as steps 14 and 15: Season #1's fake drivers
-      were deleted with its cancellation, and nobody else has signed up.
+      were kept by its cancellation, at Not Signed Up with no live seat, so none is unsettled, and nobody else has signed up.
 
 ### The driver role
 

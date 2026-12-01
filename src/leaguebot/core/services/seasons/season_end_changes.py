@@ -634,7 +634,7 @@ def season_complete_change(
         )
         await drivers_returned.call(db, driver_pass.drivers)
         if test_mode:
-            await switch_test_mode_off_on(db, profiles_deleted=profiles_deleted)
+            await switch_test_mode_off_on(db)
         # The archive is the last thing written (Constitution, the Season Archive).
         await complete_season_on(db, season_id)
 
@@ -873,7 +873,7 @@ def season_abort_change(
         )
         await drivers_returned.call(db, driver_pass.drivers)
         if test_mode:
-            await switch_test_mode_off_on(db, profiles_deleted=profiles_deleted)
+            await switch_test_mode_off_on(db)
         # The season's deletion is the last thing written. The saved test-mode state is kept: a
         # season aborted is one abandoned.
         await SeasonService.delete_season(
@@ -881,7 +881,6 @@ def season_abort_change(
             rounds_deleted=rounds_deleted,
             divisions_deleted=divisions_deleted,
             season_deleted=season_deleted,
-            profiles_deleted=profiles_deleted,
         )
 
         planned = list(

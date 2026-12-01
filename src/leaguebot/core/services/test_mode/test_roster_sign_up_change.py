@@ -1,17 +1,18 @@
 """`core.test_roster_sign_up_bulk`: `/test-mode roster sign-up-bulk` on the change queue.
 
 A helper for building a test season quickly, not a way round the signup: it creates each fake driver
-the pasted list names, as `add-bulk` does (`seat_bulk_on`), signs each up and approves it, and
-leaves it Unassigned with no seat, which `/driver assign` gives it as it does any approved driver's.
+the pasted list names that the server does not already hold, as `add-bulk` does (`seat_bulk_on`),
+signs each up, the held ones where they stand, and approves it, and leaves it Unassigned with no
+seat, which `/driver assign` gives it as it does any approved driver's.
 It obeys the flow: it is refused unless signups are open.
 
-**Core creates the drivers; signup signs them up.** What a signup is, and what moves a driver
-through it, is signup's, so the change reaches it only through the two hooks the builder hands it:
-*fake_signups_ready_read*, asked for the faults that stand in the way of signing a driver up, and
-*fake_signups_approved*, asked in the save for the signup and the driver's passage to Unassigned,
-which hands back the audit records of what it did. With no subscriber to the first, core refuses:
-nothing can sign a driver up. With none to the second the save raises and rolls back, the lane
-stopping, rather than leaving drivers created at Not Signed Up under a success line.
+**Core creates the drivers it does not hold; signup signs them all up.** What a signup is, and what
+moves a driver through it, is signup's, so the change reaches it only through the two hooks the
+builder hands it: *fake_signups_ready_read*, asked for the faults that stand in the way of signing a
+driver up, and *fake_signups_approved*, asked in the save for the signup and the driver's passage to
+Unassigned, which hands back the audit records of what it did. With no subscriber to the first, core
+refuses: nothing can sign a driver up. With none to the second the save raises and rolls back, the
+lane stopping, rather than leaving drivers created at Not Signed Up under a success line.
 
 **The refusals are the check's**, judged at the ask and again as the change starts, and once more
 in the save before the first write, on the connection the save holds, so that each is judged
@@ -21,9 +22,11 @@ module answers. Every fault is named in one reply, and nothing is written. A fau
 its own is the form's. **After the first write nothing is turned into a refusal**: a fault in a
 subscriber raises and rolls the save back, the lane stopping until a league admin discards the job.
 
-**One SAVE** writes every driver, each driver's signup and approval, a `TEST_DRIVER_ADDED` audit
-entry for each, then those the signup module hands back (the start and the approval of each
-signup, by the admin), and one line, however many drivers there are.
+**One SAVE** writes each driver not held, each driver's signup and approval, a `TEST_DRIVER_ADDED`
+audit entry for each driver created, then those the signup module hands back (the start and the
+approval of each signup, by the admin), and one line, however many drivers there are. A driver held
+keeps its profile, history and earlier signups: it is signed up for the open window as it stands,
+and the reply and the line count it with the rest.
 """
 
 from __future__ import annotations
@@ -60,6 +63,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
+from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
 
@@ -119,11 +123,13 @@ def test_roster_sign_up_bulk_change(
     fake_signups_ready_read: AwaitedHook,
     fake_signups_approved: AwaitedHook,
     signed_up_read: AwaitedHook,
+    modules: ModuleService,
     now: Callable[[], datetime],
 ) -> ChangeType:
     """The `core.test_roster_sign_up_bulk` change type, for the builder to register:
     *fake_signups_ready_read*, *fake_signups_approved* and *signed_up_read* are the hooks signup
-    signs up to, and *now* the queue's clock, read when the save runs."""
+    signs up to, *modules* the league's modules, asked whether signup is on to word the refusal of a
+    held driver past Not Signed Up, and *now* the queue's clock, read when the save runs."""
 
     async def judge(db: aiosqlite.Connection, payload: dict[str, Any]) -> BulkPlan | str:
         """The plan to create and sign up the list, or the reply refusing it, every fault named."""
@@ -134,7 +140,7 @@ def test_roster_sign_up_bulk_change(
         faults: list[str] = []
         answers = await fake_signups_ready_read.call(db)
         faults += [fault for answer in answers for fault in answer] if answers else [NO_SIGNUP]
-        judged = await judge_bulk_on(db, drivers, signed_up_read)
+        judged = await judge_bulk_on(db, drivers, signed_up_read, modules)
         plan = None if isinstance(judged, list) else judged
         faults += judged if isinstance(judged, list) else []
         faults += await _nationality_faults_on(db, drivers)
@@ -154,15 +160,15 @@ def test_roster_sign_up_bulk_change(
                 result={"refused": judged},
                 lines=(refusal_line(ctx.named, ctx.what, reply_reason(judged)),),
             )
-        created = await seat_bulk_on(db, judged)
+        await seat_bulk_on(db, judged)
         audits = []
-        fakes = []
-        for driver in judged.drivers:
+        for driver in judged.created:
             new = {"driver": driver.driver_name, "user_id": str(driver.discord_user_id)}
             audits.append(AuditRecord("TEST_DRIVER_ADDED", dict.fromkeys(new), new))
-            fakes.append(
-                FakeSignUp(str(driver.discord_user_id), driver.driver_name, driver.nationality)
-            )
+        fakes = [
+            FakeSignUp(str(driver.discord_user_id), driver.driver_name, driver.nationality)
+            for driver in judged.drivers
+        ]
         signed_up = await fake_signups_approved.call(db, fakes, now())
         if not signed_up:
             # The readiness read was answered, so a subscriber stood; a save that found none to
@@ -173,10 +179,12 @@ def test_roster_sign_up_bulk_change(
             audits.extend(handed)
         line = (
             f"{ctx.named} | {SIGN_UP_BULK_COMMAND} | Success\n"
-            f"  drivers_signed_up: {created}"
+            f"  drivers_signed_up: {len(judged.drivers)}"
         )
         return StepResult(
-            result={"saved": True, "signed_up": created}, audits=tuple(audits), lines=(line,)
+            result={"saved": True, "signed_up": len(judged.drivers)},
+            audits=tuple(audits),
+            lines=(line,),
         )
 
     def doing(payload: dict[str, Any]) -> str:

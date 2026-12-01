@@ -276,6 +276,39 @@ async def test_it_is_refused_at_the_ask(league, racer_held, meanwhile, typed, re
     ]
 
 
+@pytest.mark.parametrize("test_mode", [True, False], ids=["test mode on", "test mode off"])
+async def test_the_driver_field_offers_drivers_only_in_test_mode(league, test_mode):
+    """Racer holds a profile, and Ghost, a fake driver, is kept. Admin (77) starts typing in the
+    `user` field of the command, "gH" and nothing alike. With test mode on it offers the drivers
+    by name, "gH" offering Ghost alone by his test name; with it off, the command still shown as
+    every `/test-mode` command is, it offers no driver at all, so that a kept fake driver is named
+    nowhere."""
+    from leaguebot.core.services.drivers.driver_reference import driver_choices
+
+    await _seed_racer(league.db_path, former=False)
+    await _seed_ghost(league.db_path, former=False)
+    if not test_mode:
+        await _test_mode_off(league)
+
+    [group] = [c for c in test_mode_cog.TestModeCog(league.bot).get_app_commands()
+               if c.name == "test-mode"]
+    command = group.get_command("set-former-driver")
+    assert command.get_parameter("user").autocomplete
+    for typed in ("", "gH"):
+        asked = _asks(league)
+        asked.response.is_done = MagicMock(return_value=False)
+        asked.response.autocomplete = AsyncMock()
+        await command._invoke_autocomplete(asked, "user", SimpleNamespace(user=typed))
+        [offered] = asked.response.autocomplete.await_args.args
+        if not test_mode:
+            assert offered == []
+            continue
+        listed = await driver_choices(league.db_path, league.bot.driver_names_read, typed)
+        assert [(c.name, c.value) for c in offered] == [(c.name, c.value) for c in listed]
+        if typed:
+            assert [(c.name, c.value) for c in offered] == [("Ghost", GHOST)]
+
+
 @pytest.mark.parametrize("meanwhile", ["test mode turned off", "profile deleted"])
 async def test_it_is_judged_again_as_it_starts(league, meanwhile):
     """The server is in test mode; Racer holds a profile whose flag is false. Admin (77) runs the

@@ -262,8 +262,9 @@ def start_change(
         server_cfg = await config.get_server_config()
         fake = await drivers().fake_driver_name(user_id)
         # A real driver never joins a server that is under test: test mode and a real league may
-        # not share one, and leaving test mode deletes every fake driver. A fake driver's signup
-        # is started for it, with no member behind it, so it is the one thing test mode admits.
+        # not share one, and a fake driver kept when test mode ends stays hidden until it is on
+        # again. A fake driver's signup is started for it, with no member behind it, so it is the
+        # one thing test mode admits.
         if server_cfg is not None and server_cfg.test_mode_active and fake is None:
             return Verdict.refuse(
                 "⛔ Signups are closed while this server is in test mode. "

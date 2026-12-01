@@ -69,6 +69,7 @@ from leaguebot.core.services.test_mode.test_roster_service import (
     seat_on,
     signed_up_among,
 )
+from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
 from leaguebot.core.utils.roster_import import ParsedDriver, format_roster_errors
@@ -85,10 +86,10 @@ SAVE = "save"
 ADD_COMMAND = "/test-mode roster add"
 
 #: What `roster remove` answers a fake driver who has signed up, ahead of every other reason, a
-#: signup once made being kept until test mode ends.
+#: signup once made being kept for good.
 SIGNED_UP_REMOVAL = (
-    "⛔ **{driver_name}** has signed up, and a fake driver who has signed up stays until test mode "
-    "ends."
+    "⛔ **{driver_name}** has signed up, and a fake driver who has signed up is never "
+    "removed."
 )
 
 #: What `roster remove` answers a fake driver part way through a signup, and what it and `roster
@@ -99,18 +100,18 @@ SIGNUP_UNDER_WAY = (
 )
 KEPT_REMOVAL = (
     "⛔ **{driver_name}** has raced or holds a confirmed seat. Run `/driver sack` first; a fake "
-    "driver who has raced stays until test mode ends."
+    "driver who has raced is never removed."
 )
 KEPT_CLEARING = (
     "⛔ **{division}** holds fake drivers who have raced or hold a confirmed seat: {names}. "
-    "Run `/driver sack` first; a fake driver who has raced stays until test mode ends."
+    "Run `/driver sack` first; a fake driver who has raced is never removed."
 )
 
 #: What `roster clear` answers, first and in a sentence of its own, a division holding fake drivers
 #: who have signed up; the sentence of those who raced or hold a confirmed seat follows it.
 SIGNED_UP_CLEARING = (
     "⛔ **{division}** holds fake drivers who have signed up: {names}. A fake driver who has "
-    "signed up stays until test mode ends."
+    "signed up is never removed."
 )
 
 #: `/test-mode roster add-bulk` as the line names it.
@@ -120,6 +121,9 @@ ADD_BULK_COMMAND = "/test-mode roster add-bulk"
 ROSTER_NOT_ADDED = (
     "Nothing was added: no test driver was created. Run `/test-mode roster add-bulk` again."
 )
+
+#: The reply to a roster whose every driver the server already holds: nothing was created.
+ROSTER_ALL_HELD = "ℹ️ Nothing changed: every driver of the roster is already on this server."
 
 #: `/test-mode roster remove` as the line names it.
 REMOVE_COMMAND = "/test-mode roster remove"
@@ -167,11 +171,14 @@ async def has_raced_or_holds_a_confirmed_seat(
     flag is set, or a module asked through *divisions_raced_read* holds a record of them in some
     division. Holds a confirmed seat: they hold a committed placement now. A membership row a
     confirmed placement once left is neither: a driver `/driver sack` freed without their racing
-    is removable. Such a driver is removed only by `/driver sack`, or by test mode ending."""
+    is removable. Such a driver is undone only by `/driver sack`, never removed. A placement of a
+    finished season is that season's record, not a seat held now, so a fake driver kept from one is
+    judged by the live season's placements alone."""
     if driver.former_driver:
         return True
     cursor = await db.execute(
-        "SELECT 1 FROM driver_season_assignments WHERE driver_profile_id = ? AND committed = 1",
+        "SELECT 1 FROM driver_season_assignments WHERE driver_profile_id = ? AND committed = 1 "
+        "AND season_id IN (SELECT id FROM seasons WHERE status IN ('ACTIVE', 'SETUP'))",
         (driver.profile_id,),
     )
     if await cursor.fetchone() is not None:
@@ -264,16 +271,22 @@ def _drivers_of(payload: dict[str, Any]) -> list[ParsedDriver]:
     return [ParsedDriver(**driver) for driver in payload["drivers"]]
 
 
-def test_roster_add_bulk_change(*, signed_up_read: AwaitedHook) -> ChangeType:
+def test_roster_add_bulk_change(
+    *, signed_up_read: AwaitedHook, modules: ModuleService
+) -> ChangeType:
     """The `core.test_roster_add_bulk` change type, for the builder to register: *signed_up_read* is
-    the hook signup signs up to so that an ID holding a signup is refused.
+    the hook signup signs up to so that an ID holding a signup is refused, and *modules* the
+    league's modules, asked whether signup is on to word the refusal of a held driver past Not
+    Signed Up.
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
-    not on, and every fault the database shows in the roster
-    (`judge_bulk_on`), listed together as the form has always listed them. A fault the file shows
-    on its own is refused by the form, before the ask. **One SAVE** judges once more on its own
-    connection, creates every driver (`seat_bulk_on`) and writes a `TEST_DRIVER_ADDED` audit entry
-    for each, in the file's order, and the line. A fault in the save stops the lane, as in
+    not on, and every fault the database shows in the roster (`judge_bulk_on`), listed together as
+    the form has always listed them. A fault the file shows on its own is refused by the form,
+    before the ask. **One SAVE** judges once more on its own connection, creates every driver the
+    server does not already hold (`seat_bulk_on`) and writes a `TEST_DRIVER_ADDED` audit entry for
+    each created, in the file's order, and the line, which counts the drivers already held beside
+    those added where there are any. A roster whose every driver is held writes nothing and no audit
+    entry, and is answered "Nothing changed". A fault in the save stops the lane, as in
     `/test-mode roster add`.
     """
 
@@ -282,7 +295,7 @@ def test_roster_add_bulk_change(*, signed_up_read: AwaitedHook) -> ChangeType:
         refusal = await standing_refusal_on(db)
         if refusal is not None:
             return refusal
-        judged = await judge_bulk_on(db, _drivers_of(payload), signed_up_read)
+        judged = await judge_bulk_on(db, _drivers_of(payload), signed_up_read, modules)
         return format_roster_errors(judged) if isinstance(judged, list) else judged
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -300,16 +313,25 @@ def test_roster_add_bulk_change(*, signed_up_read: AwaitedHook) -> ChangeType:
                 lines=(refusal_line(ctx.named, ctx.what, reply_reason(judged)),),
             )
         created = await seat_bulk_on(db, judged)
+        held = len(judged.held)
+        if not created:
+            return StepResult(
+                result={"saved": True, "added": 0, "held": held},
+                lines=(f"{ctx.named} | {ADD_BULK_COMMAND} | Nothing changed",),
+            )
         audits = []
-        for driver in judged.drivers:
+        for driver in judged.created:
             new = {"driver": driver.driver_name, "user_id": str(driver.discord_user_id)}
             audits.append(AuditRecord("TEST_DRIVER_ADDED", dict.fromkeys(new), new))
         line = (
             f"{ctx.named} | {ADD_BULK_COMMAND} | Success\n"
             f"  drivers_added: {created}"
+            + (f"\n  drivers_already_held: {held}" if held else "")
         )
         return StepResult(
-            result={"saved": True, "added": created}, audits=tuple(audits), lines=(line,)
+            result={"saved": True, "added": created, "held": held},
+            audits=tuple(audits),
+            lines=(line,),
         )
 
     def doing(payload: dict[str, Any]) -> str:
@@ -322,8 +344,16 @@ def test_roster_add_bulk_change(*, signed_up_read: AwaitedHook) -> ChangeType:
             return str(saved["refused"])
         if not saved.get("saved"):
             return ROSTER_NOT_ADDED
+        held = saved["held"]
+        if not saved["added"]:
+            return ROSTER_ALL_HELD
+        already = (
+            "" if not held else
+            " **1** was already on this server and is left as it is." if held == 1 else
+            f" **{held}** were already on this server and are left as they are."
+        )
         return (
-            f"✅ Added **{saved['added']}** test driver(s).\n"
+            f"✅ Added **{saved['added']}** test driver(s).{already}\n"
             f"`/test-mode roster list` shows them with the mentions result submission wants."
         )
 
@@ -369,7 +399,7 @@ def test_roster_remove_change(
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
     not on, no fake driver holding the id (a real driver's id is one), a driver who has signed up
-    (kept until test mode ends, whatever else holds of them, so said first), a signup in progress
+    (never removed, whatever else holds of them, so said first), a signup in progress
     (finish it, or cancel it, first), and a driver who has raced or holds a confirmed seat, which
     `/driver sack` undoes first. **One SAVE** judges once more on its own connection, deletes the driver, keeping
     their history, and writes the `TEST_DRIVER_REMOVED` audit entry, on the division they were
@@ -478,8 +508,8 @@ def test_roster_clear_change(
     A change type of its own on the league lane, **carrying the division as typed**.
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
-    not on, no such division in the live season, and a fake driver in it who has signed up (kept
-    until test mode ends, so named first, in a sentence of its own) or has raced or holds a
+    not on, no such division in the live season, and a fake driver in it who has signed up (never
+    removed, so named first, in a sentence of its own) or has raced or holds a
     confirmed seat (`/driver sack` undoing it first), which refuses the whole division and names
     them, each driver once, in one reply. **One SAVE** judges once more on its
     own connection, deletes every fake driver seated in the division, keeping their history, and

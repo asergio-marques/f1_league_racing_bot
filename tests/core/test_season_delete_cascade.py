@@ -5,13 +5,10 @@ every table at once in `test_deletes.py` (#283), which replaced this file's hand
 tables. Each module deletes its own rows on the hooks the delete calls, handed here as the builder
 makes them (`tests.support.delete_hooks`).
 
-**Test drivers are removed with the season; real drivers are not.** A test-mode roster exists
-only to fill a rehearsal, so leaving the profiles behind would accumulate fake drivers across
-every rehearsal a league runs. A real driver profile is the league's record of a person and
-outlives any one season — they are unseated, not deleted. The two are told apart by
-`is_test_driver`, and the test drivers are deleted by `delete_driver_profiles`, the route test
-mode itself takes, which lets go of every row holding them wherever it stands and keeps their
-history (#268).
+**Every driver outlives the season, fake or real.** A driver profile is the league's record of a
+person and outlives any one season — they are unseated, not deleted. A fake driver is kept as
+every way out of test mode keeps them, with their history still theirs, to be used again once
+test mode is on again (#729).
 
 **Only a season in setup can be deleted.** A season's number is committed once it leaves SETUP,
 and removing it would leave a gap in the league's history (issue #153). So the season deleted
@@ -31,6 +28,7 @@ import pytest
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.seasons.season_service import SeasonService
 from tests.support.delete_hooks import SEASON_HOOKS, delete_hooks
+
 
 SERVER_ID = 10308
 SEASON_ID = 1
@@ -207,85 +205,41 @@ async def _delete(db_path, season_id) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Drivers: the rehearsal's and the league's
+# Drivers: the league's and the rehearsal's alike
 # ---------------------------------------------------------------------------
 
 
-async def test_a_test_driver_is_deleted_with_the_season(tmp_path):
-    """A test-mode roster exists to fill a rehearsal. Leaving the profiles behind would
-    accumulate fake drivers across every rehearsal a league runs."""
-    db_path, profiles = await _make_db(tmp_path, name="drivers_test")
-    _, test_profile = profiles["deleted"]
-
-    await _delete(db_path, SEASON_ID)
-
-    assert await _count(db_path, "driver_profiles", "id", test_profile) == 0
-
-
-async def test_a_real_driver_outlives_the_season(tmp_path):
-    """A driver profile is the league's record of a person. They are unseated by the
-    delete, not removed from the league."""
-    db_path, profiles = await _make_db(tmp_path, name="drivers_real")
-    real_profile, _ = profiles["deleted"]
-
-    await _delete(db_path, SEASON_ID)
-
-    assert await _count(db_path, "driver_profiles", "id", real_profile) == 1
-
-
-async def test_another_seasons_test_drivers_are_left_alone(tmp_path):
-    """Test drivers are collected through the deleted season's divisions, so a rehearsal
-    running in one season must not clear the roster of another."""
-    db_path, profiles = await _make_db(tmp_path, name="drivers_other")
-    _, other_test_profile = profiles["kept"]
-
-    await _delete(db_path, SEASON_ID)
-
-    assert await _count(db_path, "driver_profiles", "id", other_test_profile) == 1
-
-
-async def test_a_test_driver_holding_a_row_beyond_the_season_is_deleted_all_the_same(tmp_path):
-    """The season's own rows go with its rounds, but not a row elsewhere naming the driver.
-    No flow puts one there, the abort having switched test mode off and deleted every fake
-    driver first, so it stands in for a table that comes to hold a driver. The deletion once
-    written here by hand was refused by a foreign key (#268)."""
-    db_path, profiles = await _make_db(tmp_path, name="drivers_beyond")
-    _, test_profile = profiles["deleted"]
-    async with get_connection(db_path) as db:
-        await db.execute(
-            "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id) "
-            "VALUES (?, ?, ?)",
-            (OTHER_ROUND_ID, OTHER_DIVISION_ID, test_profile),
-        )
-        await db.commit()
-
-    await _delete(db_path, SEASON_ID)
-
-    assert await _count(db_path, "seasons", "id", SEASON_ID) == 0
-    assert await _count(db_path, "driver_profiles", "id", test_profile) == 0
-    assert await _count(db_path, "driver_round_attendance") == 0
-
-
-async def test_a_test_drivers_history_is_kept_by_identifier(tmp_path):
-    """As switching test mode off keeps it: a driver created again under the same identifier
-    holds it as their own (#220)."""
-    db_path, profiles = await _make_db(tmp_path, name="drivers_history")
-    _, test_profile = profiles["deleted"]
+@pytest.mark.parametrize(
+    "fake",
+    [
+        pytest.param(False, id="real"),
+        pytest.param(True, id="fake"),
+    ],
+)
+async def test_a_driver_outlives_the_season(tmp_path, fake):
+    """A driver profile is the league's record of a person, and a fake driver is kept for the
+    next test season. A real driver (a fake one, for *fake*) is seated in the season being
+    deleted and holds a history entry from an earlier season; the season is deleted. The driver
+    is still there, and the history entry is still theirs."""
+    db_path, profiles = await _make_db(tmp_path, name="drivers_kept")
+    real_profile, test_profile = profiles["deleted"]
+    profile = test_profile if fake else real_profile
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO driver_history_entries (discord_user_id, driver_profile_id, "
             "season_number, division_name) VALUES ('2007', ?, 5, 'Division 5')",
-            (test_profile,),
+            (profile,),
         )
         await db.commit()
 
     await _delete(db_path, SEASON_ID)
 
+    assert await _count(db_path, "driver_profiles", "id", profile) == 1
     async with get_connection(db_path) as db:
         cursor = await db.execute(
             "SELECT discord_user_id, driver_profile_id FROM driver_history_entries"
         )
-        assert [tuple(r) for r in await cursor.fetchall()] == [("2007", None)]
+        assert [tuple(r) for r in await cursor.fetchall()] == [("2007", profile)]
 
 
 # ---------------------------------------------------------------------------

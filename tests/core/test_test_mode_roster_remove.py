@@ -20,7 +20,14 @@ import pytest
 # Imported as a module: pytest tries to collect a bare `TestModeCog` name as a test class.
 from leaguebot.core.cogs import test_mode_cog
 from tests.support.change_queue import change_rows, member, run_queue, step_rows, stopped_job
-from tests.support.season_league import AM, CHARLES, MCLAREN, SEASON_ID, season_league
+from tests.support.season_league import (
+    AM,
+    CHARLES,
+    MCLAREN,
+    SEASON_ID,
+    SEASON_NUMBER,
+    season_league,
+)
 from tests.support.settings_league import audit_rows, last_said, said, unruled
 from tests.support.settings_league import interaction as member_asks
 from tests.support.setup_rounds import acknowledged
@@ -33,21 +40,24 @@ _NAMED = f"Admin (`<@{ACTOR_ID}>`)"
 #: Mock Alpha's synthetic id.
 MOCK_ID = "9000000000000000001"
 
+#: An earlier test season, now completed, its Am division and its Alpha Racing team.
+_FINISHED_SEASON, _FINISHED_AM, _FINISHED_ALPHA = 91, 92, 93
+
 _AUDIT_TYPE = "TEST_DRIVER_REMOVED"
 _DOING = "Removing fake driver **Mock Alpha**"
 _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
 _NOT_FOUND = "⛔ No test driver found with that user ID on this server."
+
 _MID_SIGNUP = (
     "⛔ **Mock Alpha** has a signup in progress. Finish it — approve or reject it — or cancel it "
     "first."
 )
 _KEPT = (
     "⛔ **Mock Alpha** has raced or holds a confirmed seat. Run `/driver sack` first; a fake "
-    "driver who has raced stays until test mode ends."
+    "driver who has raced is never removed."
 )
 _SIGNED_UP = (
-    "⛔ **Mock Alpha** has signed up, and a fake driver who has signed up stays until test mode "
-    "ends."
+    "⛔ **Mock Alpha** has signed up, and a fake driver who has signed up is never removed."
 )
 
 
@@ -301,13 +311,13 @@ async def _signed_up_meanwhile(league) -> None:
             )
         ),
         pytest.param(
-            _former_driver, MOCK_ID, _KEPT, id="a former driver"
+            _former_driver, MOCK_ID, _KEPT, id="a former driver",
         ),
         pytest.param(
-            _raced, MOCK_ID, _KEPT, id="a driver who raced"
+            _raced, MOCK_ID, _KEPT, id="a driver who raced",
         ),
         pytest.param(
-            _seat_confirmed, MOCK_ID, _KEPT, id="a confirmed seat"
+            _seat_confirmed, MOCK_ID, _KEPT, id="a confirmed seat",
         ),
         pytest.param(
             _signed_up_and_unseated, MOCK_ID, _SIGNED_UP, id="signed up and unseated",
@@ -331,11 +341,11 @@ async def test_it_is_refused_at_the_ask(league, meanwhile, user_id, refusal):
     signup in progress, "**Mock Alpha** has a signup in progress. Finish it — approve or reject
     it — or cancel it first."; and for a driver who has raced or holds a confirmed seat,
     "**Mock Alpha** has raced or holds a confirmed seat. Run `/driver sack` first; a fake driver
-    who has raced stays until test mode ends." A fake driver who holds a signup record, approved
-    or rejected (unseated at Not Signed Up, unseated awaiting review, or seated and confirmed), is
+    who has raced is never removed." A fake driver who holds a signup record, approved or
+    rejected (unseated at Not Signed Up, unseated awaiting review, or seated and confirmed), is
     told that first, ahead of any other reason they are kept: "**Mock Alpha** has signed up, and
-    a fake driver who has signed up stays until test mode ends." Nothing is queued, every driver
-    stands as they were, any seat kept, the bot's delete hook is not called, nothing is audited, and the log
+    a fake driver who has signed up is never removed." Nothing is queued, every driver stands as
+    they were, any seat kept, the bot's delete hook is not called, nothing is audited, and the log
     channel takes the refusal line."""
     if meanwhile is not None:
         await meanwhile(league)
@@ -374,19 +384,69 @@ async def _sacked_without_racing(league) -> None:
         await db.commit()
 
 
-async def test_a_fake_driver_sacked_without_racing_is_removed(league):
+async def _kept_from_a_finished_season(league) -> None:
+    """Mock Alpha holds no seat in the live season and is at Not Signed Up, kept from an earlier
+    test season, now completed, in which they held a confirmed seat at Alpha Racing in that
+    season's own Am, placed there without signing up and never racing."""
+    await _unseated(league)
+    await league.write(
+        "UPDATE driver_profiles SET current_state = 'NOT_SIGNED_UP' WHERE discord_user_id = ?",
+        MOCK_ID,
+    )
+    await league.write(
+        "INSERT INTO seasons (id, start_date, status, season_number) "
+        "VALUES (?, '2030-01-01', 'COMPLETED', ?)",
+        _FINISHED_SEASON, SEASON_NUMBER - 1,
+    )
+    await league.write(
+        "INSERT INTO divisions (id, season_id, name, mention_role_id, tier, status) "
+        "VALUES (?, ?, 'Am', 902, 2, 'FINISHED')",
+        _FINISHED_AM, _FINISHED_SEASON,
+    )
+    await league.write(
+        "INSERT INTO team_instances (id, division_id, name, full_name) "
+        "VALUES (?, ?, 'ALP', 'Alpha Racing')",
+        _FINISHED_ALPHA, _FINISHED_AM,
+    )
+    await league.write(
+        "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
+        "VALUES (?, 1, (SELECT id FROM driver_profiles WHERE discord_user_id = ?))",
+        _FINISHED_ALPHA, MOCK_ID,
+    )
+    await league.write(
+        "INSERT INTO driver_season_assignments (driver_profile_id, season_id, division_id, "
+        "team_seat_id, committed) SELECT p.id, ?, ?, s.id, 1 FROM driver_profiles p "
+        "JOIN team_seats s ON s.driver_profile_id = p.id WHERE p.discord_user_id = ?",
+        _FINISHED_SEASON, _FINISHED_AM, MOCK_ID,
+    )
+
+
+@pytest.mark.parametrize(
+    "unplaced",
+    [
+        pytest.param(_sacked_without_racing, id="sacked without racing"),
+        pytest.param(
+            _kept_from_a_finished_season,
+            id="kept from a finished season",
+        ),
+    ],
+)
+async def test_a_fake_driver_holding_no_confirmed_seat_now_is_removed(league, unplaced):
     """D15 refuses only a fake driver who has raced or holds a confirmed seat now. The season is
     in Placements under test mode, Mock Alpha a fake driver at McLaren in Am beside Charles, a
     real driver. Mock Alpha's placement is confirmed and then `/driver sack` sacks them, without
-    their ever racing: the former-driver flag is clear and results holds no record of them. Admin
-    (77) runs `/test-mode roster remove` with Mock Alpha's ID and the queue runs it. Mock Alpha
-    is removed, not refused: their profile is gone and Charles stays, and the bot's delete hook is
+    their ever racing: the former-driver flag is clear and results holds no record of them; or
+    Mock Alpha, unseated in the live season and at Not Signed Up, is kept from an earlier test
+    season, now completed, in which they held a confirmed seat at Alpha Racing without signing up
+    or racing, a seat that is that season's record and not one they hold now. Admin (77) runs
+    `/test-mode roster remove` with Mock Alpha's ID and the queue runs it. Mock Alpha is removed,
+    not refused: their profile is gone and Charles stays, and the bot's delete hook is
     handed Mock Alpha's profile. Holding no seat, Mock Alpha has no team, and nothing names one:
     one `TEST_DRIVER_REMOVED` audit entry by Admin, on no division, records the driver and the ID
     with team and division unset, each unset after; the reply reads "✅ Removed fake driver
     **Mock Alpha**."; and the log channel holds the one success line, naming Mock Alpha and the
     ID, with no team line."""
-    await _sacked_without_racing(league)
+    await unplaced(league)
 
     async def raced_nowhere(db, accounts):
         return set()
@@ -435,7 +495,7 @@ async def _removed_meanwhile(league) -> None:
         pytest.param(_test_mode_off, _NOT_IN_TEST_MODE, id="test mode turned off"),
         pytest.param(_removed_meanwhile, _NOT_FOUND, id="the driver gone"),
         pytest.param(
-            _seat_confirmed, _KEPT, id="the seat confirmed"
+            _seat_confirmed, _KEPT, id="the seat confirmed",
         ),
         pytest.param(
             _signed_up_meanwhile, _SIGNED_UP, id="signed up meanwhile",

@@ -1,7 +1,8 @@
 """Signup's part of `/test-mode roster sign-up-bulk`: its two subscribers to the hooks core
 declares for it, `fake_signups_ready_read` and `fake_signups_approved`.
 
-The command is core's and creates the fake drivers; what a signup is, and what moves a driver
+The command is core's and creates the fake drivers it does not already hold (a kept fake driver
+at Not Signed Up is signed up where it stands); what a signup is, and what moves a driver
 through it, is signup's. A fake driver is never made to answer the wizard: the helper records the
 signup the wizard would have, with the default answers (`default_record`), and moves the driver
 through the states the wizard and the approval would, with no channel, wizard row, review panel,

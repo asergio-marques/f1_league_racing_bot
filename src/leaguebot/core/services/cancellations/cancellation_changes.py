@@ -1460,7 +1460,7 @@ def season_cancel_change(
         )
         await drivers_returned.call(db, driver_pass.drivers)
         if test_mode:
-            await switch_test_mode_off_on(db, profiles_deleted=profiles_deleted)
+            await switch_test_mode_off_on(db)
         # The season's row is the last thing written (Constitution, the Season Archive). The
         # saved test-mode state is kept: a season cancelled is one abandoned.
         await cancel_season_on(db, season_id)

@@ -10,8 +10,8 @@ path.
 **The refusals are the check's**, judged at the ask and again as the change starts, in the
 league's log channel either time: no season in Configuration, and, to turn test mode on, a real
 driver on the server. Test mode is chosen for a season, while it is in Configuration; and a real
-roster and test mode may not share a server, since switching test mode off deletes every fake
-driver and while it is on the signup and placement paths refuse real drivers outright.
+roster and test mode may not share a server, since while it is on the signup and placement paths
+refuse real drivers outright.
 
 **Turning test mode on is one SAVE**: the flag, the modules' part through the hook for test mode
 turned on (results seeds its points configurations), handed the save's own connection and the
@@ -19,13 +19,13 @@ live season's id and answering the names it seeded and the audit entries of its 
 audit trail: the `TEST_MODE_SET` entry first, then each part's entries in the order the parts
 signed up, all stamped by the queue's clock.
 
-**Turning it off is one SAVE too**: the flag and every fake driver (`switch_test_mode_off_on`, as
-a season's end does it), each module deleting its own rows of them through the delete hook, and the
-audit entry. Two jobs follow it, each stopping the queue where it fails: the clearing of the
-forecasts posted under test mode (`flush_forecasts`, which plans a job for each forecast, once the
-flag reads off) and the deletion of the saved test-mode backup, which the backup commands, running
-in test mode alone, could no longer restore (`discard_backup`). A job a league admin discards is
-dropped, and the reply says what was not done and what to do by hand, in the season end's words.
+**Turning it off is one SAVE too**: the flag (`switch_test_mode_off_on`, as a season's end does it)
+and the audit entry; the fake drivers are kept, with their history. Two jobs follow it, each
+stopping the queue where it fails: the clearing of the forecasts posted under test mode
+(`flush_forecasts`, which plans a job for each forecast, once the flag reads off) and the deletion
+of the saved test-mode backup, which the backup commands, running in test mode alone, could no
+longer restore (`discard_backup`). A job a league admin discards is dropped, and the reply says
+what was not done and what to do by hand, in the season end's words.
 
 **The `/driver` and `/signup` swap follows the save**, as the first job after it, whichever way the flag went
 (`swap_test_mode_commands`, `driver_commands.py`). It ends on a fault where Discord refuses it, as role
@@ -120,8 +120,7 @@ NOT_IN_CONFIGURATION = (
 )
 REAL_DRIVERS = (
     "⛔ Test mode cannot be enabled while this server has **{count}** real driver(s).\n"
-    "Test mode is for an empty league — disabling it deletes every fake "
-    "driver, and while it is on no real driver may sign up or be placed."
+    "Test mode is for an empty league — while it is on no real driver may sign up or be placed."
 )
 DISABLED = (
     "✅ Test mode **disabled**. "
@@ -160,21 +159,20 @@ async def _check(ctx: CheckContext) -> Verdict:
 
 
 def _save(
-    test_mode_turned_on: AwaitedHook, profiles_deleted: AwaitedHook, test_mode_flushed: AwaitedHook
+    test_mode_turned_on: AwaitedHook, test_mode_flushed: AwaitedHook
 ) -> Callable[[aiosqlite.Connection, StepContext], Awaitable[StepResult]]:
     async def save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
-        """Set the flag, with the modules' part or the fake drivers' deletion, and the audit
-        entry."""
+        """Set the flag, with the modules' part on turning on, and the audit entry."""
         on = bool(ctx.payload["on"])
         cursor = await db.execute("SELECT test_mode_active FROM server_configs")
         row = await cursor.fetchone()
         if row is None or bool(row["test_mode_active"]) == on:
             return StepResult(result={"outcome": UNCHANGED})
         if not on:
-            removed = await switch_test_mode_off_on(db, profiles_deleted=profiles_deleted)
+            await switch_test_mode_off_on(db)
             flush = [job for jobs in await test_mode_flushed.call(db) for job in jobs]
             return StepResult(
-                result={"outcome": OFF, "removed": removed},
+                result={"outcome": OFF},
                 audits=(
                     AuditRecord(
                         AUDIT_TYPE, {"test_mode_active": True}, {"test_mode_active": False}
@@ -226,7 +224,6 @@ def _finished_lines(ctx: OutcomeContext) -> tuple[str, ...]:
     if found == OFF:
         return (
             f"{ctx.named} | {COMMAND} | Success\n  test_mode: disabled"
-            + (f"\n  removed_fake_drivers: {saved['removed']}" if saved["removed"] else "")
             + ("\n  backup: deleted" if _backup_deleted(ctx) else "")
             + swap_not_done_line(ctx.steps),
         )
@@ -236,27 +233,25 @@ def _finished_lines(ctx: OutcomeContext) -> tuple[str, ...]:
 def test_mode_toggle_change(
     *,
     test_mode_turned_on: AwaitedHook,
-    profiles_deleted: AwaitedHook,
     test_mode_flushed: AwaitedHook,
     season_end_steps: Hook,
     scheduler: "SchedulerService",
     swap_commands: Step,
 ) -> ChangeType:
     """The `core.test_mode_toggle` change type, for the builder to register: *test_mode_turned_on*
-    is the hook each module's part of turning test mode on is signed up to, *profiles_deleted* the
-    hook each module's rows of a fake driver are deleted through, *test_mode_flushed* the hook the
-    modules hand back the jobs that clear what test mode posted through, *season_end_steps* the
-    hook they define those jobs' steps through, *scheduler* holds the job store the saved
-    backup sits beside, and *swap_commands* is the job that swaps `/driver` and `/signup` after the save (see
-    `driver_commands`): ended by a fault when Discord refuses it, the reply and the line saying
-    the commands will be put right when the bot next restarts."""
+    is the hook each module's part of turning test mode on is signed up to, *test_mode_flushed* the
+    hook the modules hand back the jobs that clear what test mode posted through,
+    *season_end_steps* the hook they define those jobs' steps through, *scheduler* holds the job
+    store the saved backup sits beside, and *swap_commands* is the job that swaps `/driver` and
+    `/signup` after the save (see `driver_commands`): ended by a fault when Discord refuses it, the
+    reply and the line saying the commands will be put right when the bot next restarts."""
 
     async def describe(ctx: StepContext) -> str:
         return _doing(ctx.payload).lower()
 
     steps: dict[str, Step] = {
         SAVE: Step(
-            SAVE, StepKind.SAVE, _save(test_mode_turned_on, profiles_deleted, test_mode_flushed), describe=describe
+            SAVE, StepKind.SAVE, _save(test_mode_turned_on, test_mode_flushed), describe=describe
         ),
         SWAP_TEST_MODE_COMMANDS: swap_commands,
         DISCARD_BACKUP: discard_backup_step(scheduler),
@@ -280,8 +275,6 @@ def test_mode_toggle_change(
         if found != OFF:
             return NOT_CHANGED.format(state=_words(not on))
         reply = DISABLED
-        if saved["removed"]:
-            reply += f"\n🗑️ Removed **{saved['removed']}** fake driver(s)."
         if _backup_deleted(ctx):
             reply += "\n🗑️ Deleted the saved test-mode backup."
         not_done = shared_not_done(ctx, steps)

@@ -3,22 +3,22 @@
 The writers of the roster's changes (`test_roster_changes`) take the connection of the save they
 belong to and commit nothing:
   - judge_add_on / seat_on:        judge a fake driver's creation without a write, then write it
-  - judge_bulk_on / seat_bulk_on:  the same for a whole roster, created at once or not at all
+  - judge_bulk_on / seat_bulk_on:  the same for a whole roster, created at once or not at all, a
+                                   driver the server already holds left as it stands
   - find_test_driver_on:           the fake driver holding a synthetic id, or the refusal
   - delete_test_drivers_on:        delete fake drivers by profile id, the writer `roster remove` and
                                    `roster clear` take
   - remove_test_driver_on:         remove one fake driver by their synthetic user ID (kept for tests)
   - clear_test_drivers_in_division_on: remove all fake drivers from a division (kept for tests)
-  - clear_all_test_drivers_on:     remove all fake drivers from every division (toggle-off)
   - list_test_drivers:             every fake driver, or those seated in a division, with its state,
                                    its signup's nationality and each seat it holds (for cheat
                                    sheet), a read on a connection of its own
 
-No ID is given out that holds a signup, and no import names one: signup keeps a deleted fake
-driver's signup under their ID, and a new driver given it would show the old one's nationality and
-answers. Core learns which IDs hold one through the `signed_up_read` hook (`signed_up_among`), which
-`judge_add_on`, `add_test_driver_on`, `judge_bulk_on` and `add_test_drivers_in_bulk_on` therefore
-require.
+No ID is given out that holds a signup, and no import names one that no driver holds: signup keeps
+a deleted fake driver's signup under their ID, and a new driver given it would show the old one's
+nationality and answers. Core learns which IDs hold one through the `signed_up_read` hook
+(`signed_up_among`), which `judge_add_on`, `add_test_driver_on`, `judge_bulk_on` and
+`add_test_drivers_in_bulk_on` therefore require.
 
 A fake driver is created with an ID and a name alone, at Not Signed Up: no seat, no assignment, no
 nationality. Its division, team and seat are decided as any driver's, by `/driver assign` once its
@@ -43,6 +43,8 @@ import aiosqlite
 from leaguebot.framework.db.database import get_connection, inserted_id
 from leaguebot.core.models.driver_profile import DriverState
 from leaguebot.core.services.drivers.driver_names import read_driver_records
+from leaguebot.core.services.drivers.driver_service import SIGNUP_IN_PROGRESS
+from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.core.utils.input_validator import NAME
 
@@ -93,11 +95,11 @@ async def _next_synthetic_id_on(db: aiosqlite.Connection, signed_up_read: Awaite
     """Return the next synthetic driver ID to give out: the one above the highest a fake driver
     holds, stepping past each ID that holds a signup.
 
-    The ID is **not plain MAX + 1**. A fake driver deleted after signing up (by test mode ending,
-    say) leaves their signup under their ID, and a new driver given that ID would show the deleted
-    one's nationality and answers. *signed_up_read* asks signup which IDs those are, so that the
-    hook is required here and a caller cannot hand out a used ID by leaving it out
-    (`test_each_driver_takes_the_next_synthetic_id_and_no_seat`).
+    The ID is **not plain MAX + 1**. A fake driver deleted after signing up (in a database from
+    before test mode kept its drivers when it ended) leaves their signup under their ID, and a new
+    driver given that ID would show the deleted one's nationality and answers. *signed_up_read*
+    asks signup which IDs those are, so that the hook is required here and a caller cannot hand out
+    a used ID by leaving it out (`test_each_driver_takes_the_next_synthetic_id_and_no_seat`).
     """
     cursor = await db.execute(
         "SELECT MAX(CAST(discord_user_id AS INTEGER)) AS mx "
@@ -117,9 +119,9 @@ async def _next_synthetic_id_on(db: aiosqlite.Connection, signed_up_read: Awaite
 async def _reattach_history(db, discord_user_id: str, profile_id: int) -> None:
     """Give a driver created by test mode the history an earlier one of the same identifier left.
 
-    Test mode deletes its drivers when it is switched off, and keeps their history entries.
-    A driver created again under the same identifier in a later season holds that history as their
-    own.
+    A database from before test mode kept its drivers when it ended holds history entries of
+    drivers it deleted then, kept unlinked. A driver created again under the same identifier holds
+    that history as their own.
     """
     await db.execute(
         "UPDATE driver_history_entries SET driver_profile_id = ? "
@@ -237,27 +239,71 @@ async def add_test_driver_on(
 
 @dataclass(frozen=True)
 class BulkPlan:
-    """A whole roster the import would create: judged, and not yet written, the rows of the file in
-    its order (`leaguebot.core.utils.roster_import.ParsedDriver`)."""
+    """A whole roster the import would write: judged, and not yet written, the rows of the file in
+    its order (`leaguebot.core.utils.roster_import.ParsedDriver`), *drivers*, and among them the
+    *held* ones, each naming a fake driver the server already holds, which the write leaves as it
+    stands: the import creates the others."""
 
     drivers: list[Any]
+    held: list[Any]
+
+    @property
+    def created(self) -> list[Any]:
+        """The drivers the write creates: those of *drivers* the server does not hold, in the
+        file's order. The one list both the write and each save's audit entries read, so that
+        the drivers created and the entries written for them cannot differ."""
+        held = {driver.discord_user_id for driver in self.held}
+        return [driver for driver in self.drivers if driver.discord_user_id not in held]
+
+
+async def _held_fault(
+    db: aiosqlite.Connection, modules: ModuleService, driver: Any, held: aiosqlite.Row
+) -> str | None:
+    """The fault a line naming the ID of a driver the server holds is, or None where the line
+    names a fake driver that is the same one: under the same name, at Not Signed Up.
+
+    The name is compared as the parser trimmed it, exactly. A fake driver past Not Signed Up is
+    refused as having signed up, or as placed where no signup module stands to have placed it:
+    its signup is under way or approved, and the roster does not take it back. A driver that is
+    not a fake one is refused as it always was.
+    """
+    if not held["is_test_driver"]:
+        return (
+            f"Line {driver.line}: a driver with ID {driver.discord_user_id} is already on "
+            f"this server."
+        )
+    if held["test_display_name"] != driver.driver_name:
+        return (
+            f"Line {driver.line}: the ID {driver.discord_user_id} is "
+            f"**{held['test_display_name']}** on this server, not **{driver.driver_name}**."
+        )
+    if held["current_state"] == DriverState.NOT_SIGNED_UP.value:
+        return None
+    if held["current_state"] in SIGNUP_IN_PROGRESS or await modules.is_enabled_on(db, "signup"):
+        return f"Line {driver.line}: **{driver.driver_name}** has already signed up."
+    return f"Line {driver.line}: **{driver.driver_name}** is already placed."
 
 
 async def judge_bulk_on(
-    db: aiosqlite.Connection, drivers: list, signed_up_read: AwaitedHook
+    db: aiosqlite.Connection,
+    drivers: list,
+    signed_up_read: AwaitedHook,
+    modules: ModuleService,
 ) -> BulkPlan | list[str]:
-    """Judge a whole roster on *db*, writing nothing: the plan to create it, or every fault met.
+    """Judge a whole roster on *db*, writing nothing: the plan to write it, or every fault met.
 
     *drivers* are `leaguebot.core.utils.roster_import.ParsedDriver` rows, already checked for the things
     a file can be wrong about on its own. What is checked here is what needs the database: a live
-    season, that no driver already holds the ID the file names, and that no deleted fake driver's
-    signup does (*signed_up_read* is the hook signup answers which accounts have signed up
-    through): a driver given such an ID would show the deleted one's nationality and answers.
+    season; that each ID a driver already holds is a fake driver's, under the name the file gives
+    it, at Not Signed Up (`_held_fault`), which the plan then names *held*; and that no deleted
+    fake driver's signup holds an ID no driver does (*signed_up_read* is the hook signup answers
+    which accounts have signed up through): a driver given such an ID would show the deleted one's
+    nationality and answers. *modules* is asked whether signup is on, to word the refusal of a
+    driver past Not Signed Up.
 
     **A plan and the faults are exclusive**: a fault creates nobody. A roster is one artefact — the
     sibling generator scripts read the whole CSV and expect every driver in it — so a
-    half-applied import is a state no script can work against, and pasting the file again after
-    fixing one line would duplicate everything that landed the first time.
+    half-applied import is a state no script can work against.
 
     **The IDs the file names are the IDs written.** The single add (`judge_add_on`, then
     `seat_on`) allocates the ID above the highest held, stepping past any that holds a signup, which
@@ -269,47 +315,53 @@ async def judge_bulk_on(
     if await _get_active_season_id_on(db) is None:
         return ["No active or setup season found."]
 
-    # An ID already in the database would collide on insert, and the collision is the
-    # one thing worth naming precisely: it means the file has already been imported. An ID no
-    # driver holds but a signup does is named apart, and only where no driver holds it.
     errors: list[str] = []
+    held: list[Any] = []
     with_signup = await signed_up_among(
         db, signed_up_read, [str(driver.discord_user_id) for driver in drivers]
     )
     for driver in drivers:
         cursor = await db.execute(
-            "SELECT 1 FROM driver_profiles WHERE discord_user_id = ?",
+            "SELECT is_test_driver, test_display_name, current_state FROM driver_profiles "
+            "WHERE discord_user_id = ?",
             (str(driver.discord_user_id),),
         )
-        if await cursor.fetchone():
-            errors.append(
-                f"Line {driver.line}: a driver with ID {driver.discord_user_id} is "
-                f"already on this server."
-            )
+        row = await cursor.fetchone()
+        if row is not None:
+            fault = await _held_fault(db, modules, driver, row)
+            if fault is None:
+                held.append(driver)
+            else:
+                errors.append(fault)
         elif str(driver.discord_user_id) in with_signup:
             errors.append(
                 f"Line {driver.line}: the ID {driver.discord_user_id} still holds the signup "
                 f"of a deleted fake driver."
             )
-    return errors or BulkPlan(drivers=list(drivers))
+    return errors or BulkPlan(drivers=list(drivers), held=held)
 
 
 async def seat_bulk_on(db: aiosqlite.Connection, plan: BulkPlan) -> int:
     """Write the roster *plan* describes, on *db*, committing nothing: the save it belongs to
-    does, so that the drivers and their audit entries are one. Returns the number created."""
-    for driver in plan.drivers:
+    does, so that the drivers and their audit entries are one. Creates each driver the plan does
+    not hold and leaves the held ones as they stand; returns the number created."""
+    created = plan.created
+    for driver in created:
         await _insert_driver_on(db, driver.discord_user_id, driver.driver_name)
-    log.info("roster import: created %d test drivers", len(plan.drivers))
-    return len(plan.drivers)
+    log.info("roster import: created %d test drivers", len(created))
+    return len(created)
 
 
 async def add_test_drivers_in_bulk_on(
-    db: aiosqlite.Connection, drivers: list, signed_up_read: AwaitedHook
+    db: aiosqlite.Connection,
+    drivers: list,
+    signed_up_read: AwaitedHook,
+    modules: ModuleService,
 ) -> tuple[int, list[str]]:
     """Judge a whole roster (`judge_bulk_on`) and create it (`seat_bulk_on`) on *db*: the number
-    created and the faults met, **the two exclusive**, a fault in which case creating nobody.
-    Commits nothing."""
-    plan = await judge_bulk_on(db, drivers, signed_up_read)
+    created, the drivers the server already held not among them, and the faults met, **the two
+    exclusive**, a fault in which case creating nobody. Commits nothing."""
+    plan = await judge_bulk_on(db, drivers, signed_up_read, modules)
     if isinstance(plan, list):
         return 0, plan
     return await seat_bulk_on(db, plan), []
@@ -321,7 +373,9 @@ async def list_test_drivers(
     driver_names_read: AwaitedHook,
 ) -> list[ListedDriver] | str:
     """Every fake driver, or those seated in *division_name*, in the order they were created, each
-    with its state, the nationality its signup gave and each seat it holds.
+    with its state, the nationality its signup gave and each seat it holds **in the live season**:
+    a fake driver kept from a finished season holds none, the seat that season left them being its
+    record alone.
 
     Returns an error string if there is no live season or the division does not exist in it. The
     nationality is read from the driver's signup through *driver_names_read*, as a real driver's is.
@@ -349,9 +403,10 @@ async def list_test_drivers(
             "FROM team_seats ts "
             "JOIN team_instances ti ON ti.id = ts.team_instance_id "
             "JOIN divisions d ON d.id = ti.division_id "
-            "WHERE ts.driver_profile_id IN "
+            "WHERE d.season_id = ? AND ts.driver_profile_id IN "
             "      (SELECT id FROM driver_profiles WHERE is_test_driver = 1) "
-            "ORDER BY ts.driver_profile_id, d.tier, d.id"
+            "ORDER BY ts.driver_profile_id, d.tier, d.id",
+            (season_id,),
         )
         seat_rows = await cursor.fetchall()
 
@@ -403,6 +458,8 @@ class FakeDriver:
     division_name: str | None
 
 
+#: A fake driver's seat is the one it holds in the live season: a driver kept from a finished season
+#: holds none, that season's seat being its record alone.
 _FAKE_DRIVER_SELECT = """
     SELECT dp.id AS profile_id,
            dp.discord_user_id,
@@ -413,7 +470,11 @@ _FAKE_DRIVER_SELECT = """
            d.id AS division_id,
            d.name AS division_name
     FROM driver_profiles dp
-    LEFT JOIN team_seats ts ON ts.driver_profile_id = dp.id
+    LEFT JOIN team_seats ts ON ts.driver_profile_id = dp.id AND ts.team_instance_id IN (
+        SELECT ti_live.id FROM team_instances ti_live
+        JOIN divisions d_live ON d_live.id = ti_live.division_id
+        JOIN seasons s_live ON s_live.id = d_live.season_id
+        WHERE s_live.status IN ('ACTIVE', 'SETUP'))
     LEFT JOIN team_instances ti ON ti.id = ts.team_instance_id
     LEFT JOIN divisions d ON d.id = ti.division_id
 """
@@ -453,8 +514,8 @@ async def delete_test_drivers_on(
 ) -> None:
     """Delete the fake drivers *profile_ids*, keeping their history, on *db*, committing nothing.
 
-    Deleted by ``delete_driver_profiles``, the route `roster clear` and switching test mode
-    off take, so a table that comes to hold a driver is let go of here as well.
+    Deleted by ``delete_driver_profiles``, the route `roster remove` and `roster clear` take,
+    so a table that comes to hold a driver is let go of here as well.
     """
     from leaguebot.core.services.seasons.season_lifecycle_service import delete_driver_profiles
 
@@ -477,30 +538,6 @@ async def remove_test_driver_on(
         return found
     await delete_test_drivers_on(db, [found.profile_id], profiles_deleted=profiles_deleted)
     return {"display_name": found.display_name, "team_name": found.team_name}
-
-
-async def clear_all_test_drivers_on(
-    db: aiosqlite.Connection, *, profiles_deleted: AwaitedHook
-) -> int:
-    """Remove every driver created by test mode on the server, keeping their history, on *db*.
-
-    Every one of them, seated or not and in whatever season — switching test mode off deletes
-    every fake driver on the server. Their history entries are kept, naming them by identifier,
-    so a driver created again under the same identifier holds that history.
-
-    Committing nothing: a season's end deletes them inside the save that records its end.
-    Returns the count removed.
-    """
-    from leaguebot.core.services.seasons.season_lifecycle_service import delete_driver_profiles
-
-    cursor = await db.execute(
-        "SELECT id FROM driver_profiles WHERE is_test_driver = 1",
-    )
-    profile_ids = [r["id"] for r in await cursor.fetchall()]
-    await delete_driver_profiles(
-        db, profile_ids, keep_history=True, profiles_deleted=profiles_deleted
-    )
-    return len(profile_ids)
 
 
 async def locate_division_on(

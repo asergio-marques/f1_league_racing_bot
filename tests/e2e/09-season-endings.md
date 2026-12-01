@@ -22,8 +22,8 @@ The order keeps something to act on at each step:
   ongoing season has short of completing it: `/season abort` is refused once placements are
   confirmed, which `02-roster-changes.md` step 30 shows, and is not shown again here.
 - **Part C** sets up a season and aborts it, twice: once in configuration, and once in placements
-  with test mode on, after a signup window in which a fake driver signed up. An abort leaves
-  nothing of the season, not even its number.
+  with test mode on, after a signup window in which two fake drivers signed up, one of them kept
+  from Season #1. An abort leaves nothing of the season, not even its number.
 - **Part D** packs the bot, which a current season refuses, and claims the same server again with
   `/bot init`. The same server is allowed: a pack frees the claim, and `/bot init` then claims
   whichever server it is given on (`BotCog.handle_bot_init`, `ConfigService.claim_on`). Nothing need
@@ -33,13 +33,13 @@ The order keeps something to act on at each step:
 **You must be the server owner for Part E.** `/bot factory-reset` is the server owner's alone,
 whatever roles or permissions anybody else holds (`channel_guard.server_owner_only`). If you hold
 Discord's Administrator permission but do not own the server, run Parts A to D yourself, and step
-35 too, as its helper; have the owner run step 36 onwards, with `<you>` standing for the owner.
-Otherwise step 35 needs a second Discord account, which is not the owner; skip it where you have
+36 too, as its helper; have the owner run step 37 onwards, with `<you>` standing for the owner.
+Otherwise step 36 needs a second Discord account, which is not the owner; skip it where you have
 none.
 
 **Allow the owner direct messages from server members** (Discord: the server's *Privacy Settings*,
 *Direct Messages*). The factory reset reports its clean-up in a direct message; where it cannot send
-one, the progress goes to the host's log alone, and step 37 says what changes.
+one, the progress goes to the host's log alone, and step 38 says what changes.
 
 **The saved backup is kept by every end here**, cancel, abort, pack and factory reset alike: none of
 them deletes `bot.bkup.db`, `scheduler.bkup.db` or `backup.lock`. They are left in the bot host
@@ -65,8 +65,8 @@ acknowledgement: the reply is the refusal, and nothing is queued.
 **A view records nothing**: `/season status`, `/team list`, `/results config list` and
 `/test-mode backup status` write no line, a refusal of them included (`changes_nothing`).
 
-**A refusal while no server is claimed goes to the host's log alone.** Between the pack (step 26)
-and `/bot init` (step 29), and after the factory reset (step 37), the bot serves no server and has
+**A refusal while no server is claimed goes to the host's log alone.** Between the pack (step 27)
+and `/bot init` (step 30), and after the factory reset (step 38), the bot serves no server and has
 no log channel, so a refusal is answered to you and written only to the host's log
 (`channel_guard._refuse`, `bot_cog._refuse_on_host`).
 
@@ -166,15 +166,15 @@ every division before it records the season's end (`cancellation_changes`, `seas
      ```
      sqlite3 bot.db "SELECT COUNT(*) FROM driver_profiles WHERE is_test_driver = 1;"
      ```
-     answers `0`: test mode was switched off in the save that ended the season, and every fake
-     driver with it (`switch_test_mode_off_on`).
+     answers `45`: test mode was switched off in the save that ended the season, and every fake
+     driver is kept, at Not Signed Up, hidden while test mode is off (`switch_test_mode_off_on`).
      ```
      sqlite3 bot.db "SELECT season_number, division_name, cancelled, COUNT(*) FROM driver_history_entries GROUP BY 1, 2, 3;"
      ```
      answers `1|Division 1|1|24` and `1|Division 2|1|21`: each fake driver keeps a history entry
      for the division they were placed in, **marked cancelled** (`write_driver_history_entries_on`,
-     `force_cancelled`), though the driver is deleted. A fake driver created later under the same
-     identifier is given that history back (`test_roster_service._reattach_history`).
+     `force_cancelled`), still linked to the driver, who signs up again in a later test season
+     holding it.
 
 ### Once it is cancelled
 
@@ -216,7 +216,8 @@ No season is live now, and test mode is off.
 signups or placements, **as if it had never been**: it is deleted with every record of it, and takes
 no number (`season_end_changes.season_abort_change`). It is shown twice: in configuration, with test
 mode off and nothing in the season; and in placements, with test mode on, after a signup window
-opened and closed, and two fake drivers: one signed up and approved, one never signed up.
+opened and closed, and three fake drivers: two signed up and approved, one of them kept from Season #1,
+one never signed up.
 
 ### In configuration
 
@@ -322,39 +323,58 @@ opened and closed, and two fake drivers: one signed up and approved, one never s
       ✅ Added fake driver **Adam Archer**.
       Mention string (copy-paste into results): `<@9000000000000000046>`
       ```
-      Not the first identifier: the cancellation deleted every fake driver but kept the signups of
-      the Fixture's 45, and an add takes the next identifier above the highest left that holds no
-      signup (`_next_synthetic_id_on`). The driver is created at Not
-      Signed Up, with no seat.
+      Not the first identifier: the cancellation kept the Fixture's 45 fake drivers, and an add
+      takes the next identifier above the highest a fake driver holds (`_next_synthetic_id_on`).
+      The driver is created at Not Signed Up, with no seat.
     - **Log:**
       ```
       <you> | /test-mode roster add | Success
         driver: Adam Archer
       ```
 
-22. **A fake driver signed up, and the window closed.** **Do:** `/test-mode roster sign-up-bulk`. In
+22. **A roster pasted again.** **Do:** `/test-mode roster add-bulk`, paste the following, and
+    submit.
+
+    ```
+    ID,Driver name
+    9000000000000000003,Carlos Cortes
+    9000000000000000046,Adam Archer
+    ```
+
+    **Expect:** Carlos Cortes is kept from Season #1 and Adam Archer was added by step 21, each at
+    Not Signed Up under the name the roster gives it, so neither is created or changed and
+    nothing is audited.
+    - **Ack:** `Adding 2 test drivers`
+    - **Then:** `ℹ️ Nothing changed: every driver of the roster is already on this server.`
+    - **Log:** `<you> | /test-mode roster add-bulk | Nothing changed`
+    - **Posts:** nothing.
+
+23. **Fake drivers signed up, and the window closed.** **Do:** `/test-mode roster sign-up-bulk`. In
     the form **Sign up fake drivers**, paste the following into **Paste ID,Driver name,Nationality**,
     and submit; then, once it has answered, `/signup close`.
 
     ```
     9000000000000000047,Bruno Bianchi,
+    9000000000000000003,Carlos Cortes,Spanish
     ```
 
-    The nationality is left blank, as the form allows; the trailing comma is its third column.
+    The nationality of Bruno Bianchi is left blank, as the form allows; the trailing comma is its
+    third column. Carlos Cortes is the kept driver of step 22, signed up where it stands.
 
     **Expect:**
     - The sign-up:
-      - **Ack:** `Signing up 1 fake driver`
-      - **Then:** ``✅ Signed up and approved **1** fake driver(s). Close signups with `/signup close`, then seat each with `/driver assign`.``
+      - **Ack:** `Signing up 2 fake drivers`
+      - **Then:** ``✅ Signed up and approved **2** fake driver(s). Close signups with `/signup close`, then seat each with `/driver assign`.``
       - **Log:**
         ```
         <you> | /test-mode roster sign-up-bulk | Success
-          drivers_signed_up: 1
+          drivers_signed_up: 2
         ```
-      Bruno Bianchi is created, signed up with the default answers and approved, and left
-      Unassigned with no seat; nothing posts for a fake driver (`signup/services/fake_signups.py`).
+      Bruno Bianchi is created, and Carlos Cortes, kept from Season #1, is taken as it stands,
+      keeping its ID, name and history; each is signed up with the default answers and approved, and
+      left Unassigned with no seat; nothing posts for a fake driver (`signup/services/fake_signups.py`).
     - The close, with no confirmation asked: nobody is part-way through a signup, Adam Archer
-      never having started one and Bruno Bianchi being Unassigned.
+      never having started one and the other two being Unassigned.
       - **Ack:** `Closing signups`
       - **Then:** `✅ Signups closed.`
       - **Posts** (`#signup`): step 20's message, with its **Sign Up** button, deleted, and
@@ -364,15 +384,15 @@ opened and closed, and two fake drivers: one signed up and approved, one never s
         <you> | /signup close | Success
           drivers_returned_to_not_signed_up: 0
         ```
-    - The season moves from signups to placements. Neither driver is seated: the abort needs none.
+    - The season moves from signups to placements. No driver is seated: the abort needs none.
 
-23. **Do:** `/season abort confirm:Confirm`
+24. **Do:** `/season abort confirm:Confirm`
 
     **Expect:**
     - **Reply:** ``❌ Type exactly `CONFIRM` in the `confirm` field to proceed.``
     - **Log:** ``⛔ `/season abort` refused for <you> — Type exactly `CONFIRM` in the `confirm` field to proceed.``
 
-24. **Do:** `/season abort confirm:CONFIRM`
+25. **Do:** `/season abort confirm:CONFIRM`
 
     **Expect:**
     - **Ack:** `Aborting the season being set up`
@@ -390,18 +410,19 @@ opened and closed, and two fake drivers: one signed up and approved, one never s
     - **Log:**
       ```
       <you> | /season abort | Success
-        drivers returned to Not Signed Up: 1
+        drivers returned to Not Signed Up: 2
         drivers deleted: 0
       ```
       The driver pass returns every driver Unassigned, Assigned, mid-signup or in review to Not
-      Signed Up: Bruno Bianchi, Unassigned, is counted; Adam Archer, at Not Signed Up already, is
-      not. The pass deletes only real drivers who never raced. The fake drivers are deleted by test
-      mode being switched off, in the same save, which the line does not count
-      (`run_driver_pass_on`, `switch_test_mode_off_on`).
-    - **Test mode is off**, and both fake drivers are gone. **The saved backup is kept**:
+      Signed Up: Bruno Bianchi and Carlos Cortes, Unassigned, are counted; Adam Archer, at Not Signed Up already, is
+      not. The pass deletes only real drivers who never raced, and no fake driver is deleted:
+      test mode being switched off, in the same save, keeps them (`run_driver_pass_on`,
+      `switch_test_mode_off_on`).
+    - **Test mode is off**, and every fake driver is kept, Adam Archer and Bruno Bianchi beside the Fixture's 45, at Not
+      Signed Up, hidden while test mode is off. **The saved backup is kept**:
       `bot.bkup.db`, `scheduler.bkup.db` and `backup.lock` are still in the bot host folder.
 
-25. **Do:** `/test-mode roster list`
+26. **Do:** `/test-mode roster list`
 
     **Expect:**
     - **Reply:** `⛔ This command is only available when test mode is enabled.`
@@ -422,7 +443,7 @@ refused for the tier, for the word and for the channel; they are not shown again
 
 ### The pack
 
-26. **Do:** `/bot pack confirm:CONFIRM`
+27. **Do:** `/bot pack confirm:CONFIRM`
 
     **Expect:**
     - **Log**, written as the pack begins, before it clears the log channel:
@@ -430,7 +451,7 @@ refused for the tier, for the word and for the channel; they are not shown again
       <you> | /bot pack | Pack under way
         Clearing the four bot settings, the base and driver roles, the team roles, the hub and signup channels, the signup wizards, undelivered messages and scheduled jobs. The bot will no longer serve this server; `/bot init` on another claims it.
       ```
-      It is the last line the log channel takes until step 29: once the pack is done there is no
+      It is the last line the log channel takes until step 30: once the pack is done there is no
       log channel.
     - **Reply:**
       ```
@@ -443,25 +464,25 @@ refused for the tier, for the word and for the channel; they are not shown again
       in the same table (`team_changes`, `TeamRoleService.set_team_role_config_on`). No signup
       wizard: nobody signed up through the wizard, and a fake driver's signup is made without one
       (`signup/services/fake_signups.py`).
-      The scheduled jobs cleared are **0**, or **1** where step 26 comes within five minutes of
+      The scheduled jobs cleared are **0**, or **1** where step 27 comes within five minutes of
       step 18's question: that review's `review_expiry` timer is still armed, and the pack clears
       it with the rest. Any other number names jobs that outlived the season. The cancellation
       (step 5) took every round's timed work, and the daily portrait refresh, which the base does
       not arm, would be kept and not counted.
 
-27. **Nothing in Discord changed.** Look at the Fixture's channels.
+28. **Nothing in Discord changed.** Look at the Fixture's channels.
 
     **Expect:**
     - Every post stands: the lineups, standings and attendance sheets `00-base.md` step 37 posted,
       the cancellation notices and calendars of step 5, and the `🔒 Signups are now closed.` notice
-      of step 22 in `#signup`. The pack changes the database alone.
+      of step 23 in `#signup`. The pack changes the database alone.
     - Nothing in the bot host folder changed: no new file, and the saved backup still there.
     - **Host check (optional):**
       `sqlite3 bot.db "SELECT server_id, log_channel_id, base_role_id, test_mode_active FROM server_configs;"`
       answers `|||0`: the claim, the log channel and the base role are cleared, and test mode,
-      which the pack keeps, is off since step 24.
+      which the pack keeps, is off since step 25.
 
-28. **The bot serves no server.** **Do:** `/season status`
+29. **The bot serves no server.** **Do:** `/season status`
 
     **Expect:**
     - **Reply:** ``⛔ This server has not been set up yet. A server administrator must run `/bot init`.``
@@ -470,7 +491,7 @@ refused for the tier, for the word and for the channel; they are not shown again
 
 ### Claiming the server again
 
-29. **Do:** `/bot init interaction_role:@League Manager league_admin_role:@League Admin interaction_channel:#bot-commands log_channel:#bot-log`
+30. **Do:** `/bot init interaction_role:@League Manager league_admin_role:@League Admin interaction_channel:#bot-commands log_channel:#bot-log`
 
     **Expect:** as `00-base.md` step 4:
     - **Ack:** `Saving the bot configuration`
@@ -480,7 +501,7 @@ refused for the tier, for the word and for the channel; they are not shown again
     The same server, channels and roles as before are allowed: the pack freed the claim, so no
     server is foreign, and the two channels are judged afresh and pass.
 
-30. **A repeat.** **Do:** the command of step 29 again, exactly.
+31. **A repeat.** **Do:** the command of step 30 again, exactly.
 
     **Expect:**
     - **Reply:**
@@ -494,7 +515,7 @@ refused for the tier, for the word and for the channel; they are not shown again
 
 ### What the pack kept, and what it cleared
 
-31. **The team list is kept; its roles are not.** **Do:** `/team list`
+32. **The team list is kept; its roles are not.** **Do:** `/team list`
 
     **Expect:**
     - **Reply:** headed `**Server team list:**`, then the eleven teams of the Fixture in shorthand
@@ -508,13 +529,13 @@ refused for the tier, for the word and for the channel; they are not shown again
       ```
     - **Log:** nothing.
 
-32. **The points configurations are kept.** **Do:** `/results config list scope:Server`
+33. **The points configurations are kept.** **Do:** `/results config list scope:Server`
 
     **Expect:** as `04-points-and-syncs.md` step 4: headed `**Points configurations — this server**`,
     `Half Points` and `Standard`, and `2 configurations.` The command answers at all because the
     Results & Standings module is still enabled: the pack keeps every module setting. No log line.
 
-33. **The base role was cleared.** **Do:** `/bot base-role role:@Members`
+34. **The base role was cleared.** **Do:** `/bot base-role role:@Members`
 
     **Expect:** as `00-base.md` step 5:
     - **Ack:** `Setting **Base role** to <@&<Members role id>>`
@@ -527,7 +548,7 @@ refused for the tier, for the word and for the channel; they are not shown again
     Set afresh, not answered that nothing changed: the pack cleared the role, which belonged to the
     server it left.
 
-34. **The cancelled season is kept.** **Do:** `/season setup game_edition:25`
+35. **The cancelled season is kept.** **Do:** `/season setup game_edition:25`
 
     **Expect:** as step 11: **Season #2 (F1 25)**. Season #1, cancelled, travelled with the league,
     so the numbering carries on from it. The season is left in configuration: the factory reset
@@ -544,7 +565,7 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
 
 ### Refused
 
-35. **Needs a second Discord account; skip it where you have none.** In Discord, give a second
+36. **Needs a second Discord account; skip it where you have none.** In Discord, give a second
     account, the helper, `@League Admin`, and, where you can, a role carrying Discord's
     Administrator permission. The helper must not own the server. **Do**, as the helper, in
     `#bot-commands`: `/bot factory-reset confirm:CONFIRM`
@@ -557,7 +578,7 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
 
     **Then:** take the roles back off the helper.
 
-36. **From any channel, and the word is case-sensitive.** **Do**, as the owner, in `#signup`:
+37. **From any channel, and the word is case-sensitive.** **Do**, as the owner, in `#signup`:
     `/bot factory-reset confirm:confirm`
 
     **Expect:**
@@ -568,7 +589,7 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
 
 ### The reset
 
-37. **Do**, as the owner, in `#bot-commands`: `/bot factory-reset confirm:CONFIRM`
+38. **Do**, as the owner, in `#bot-commands`: `/bot factory-reset confirm:CONFIRM`
 
     **Expect:**
     - **Reply**, to you alone, with no acknowledgement:
@@ -610,7 +631,7 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
     - **Host log**, at WARNING:
       `/bot factory-reset by <your user> (id=<your id>): the league was erased; backup at <path of bot.factory-<moment>.db>`.
 
-38. **Optional, and only until the direct message of step 37 reads `✅ Factory reset: Discord cleaned up`.**
+39. **Optional, and only until the direct message of step 38 reads `✅ Factory reset: Discord cleaned up`.**
     A clean-up of a few hundred recent messages may finish before you can run this; if it has,
     skip the step. If the first command below is not refused, the clean-up had finished: skip the
     second.
@@ -625,10 +646,10 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
 
 ### What the reset left
 
-39. **On the host.** List the bot host folder.
+40. **On the host.** List the bot host folder.
 
     **Expect:**
-    - `bot.factory-<moment>.db` and `scheduler.factory-<moment>.db`, with the moment of step 37,
+    - `bot.factory-<moment>.db` and `scheduler.factory-<moment>.db`, with the moment of step 38,
       each a single file with no `-wal` or `-shm` beside it: the copy is taken out of WAL so that a
       host can hand it on whole (`factory_reset_service._self_contained`).
     - `bot.db` and `scheduler.db`, the live files, still there: the database is replaced in place
@@ -644,29 +665,29 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
       ```
       answer `0`, `1` and `0`: no season; the team list holding the Reserve team alone, which the
       migrations seed and no change may remove (`001_baseline.sql`); no claim. Then `0`: the job
-      store is empty. Then `1|CANCELLED` and `2|SETUP`: the backup holds the league as step 34
+      store is empty. Then `1|CANCELLED` and `2|SETUP`: the backup holds the league as step 35
       left it.
       The job store stays empty, after a restart too: a fresh install has no scheduled work, and
       the daily portrait refresh is armed at start-up only where a league asked for it
       (`driver_portrait_service.rearm_daily_refresh`).
 
-40. **Do:** `/season status`
+41. **Do:** `/season status`
 
     **Expect:**
     - **Reply:** ``⛔ This server has not been set up yet. A server administrator must run `/bot init`.``
     - **Log:** nothing in `#bot-log`; the host's log records it. The bot serves no server.
 
-41. **A repeat.** Once the direct message of step 37 reads `✅ Factory reset: Discord cleaned up`,
+42. **A repeat.** Once the direct message of step 38 reads `✅ Factory reset: Discord cleaned up`,
     **Do:** `/bot factory-reset confirm:CONFIRM`
 
     **Expect:**
-    - **Reply:** as step 37, a new `<moment>` in both names. A second reset is not refused: it
+    - **Reply:** as step 38, a new `<moment>` in both names. A second reset is not refused: it
       runs on the fresh install, and takes a backup of it.
     - **Direct message:** a new one, `🧹 Factory reset: starting the Discord clean-up.`, edited to
       `✅ Factory reset: Discord cleaned up — 0 channel(s) deleted and 0 of the bot's message(s) deleted, across 0 channel(s).`
       The fresh database names no channel, so the clean-up visits none.
     - **Log:** nothing in `#bot-log`: there is no log channel to post the closing line to. The
-      closing line of step 37 still stands there. The host's log has, at WARNING,
+      closing line of step 38 still stands there. The host's log has, at WARNING,
       ```
       factory reset: the closing line could not be posted:
       <you> | /bot factory-reset | Clean-up finished
@@ -691,4 +712,4 @@ lock and the pre-restore copies. It does not name the factory reset's backups: d
 `bot.factory-*.db` and `scheduler.factory-*.db` from the bot host folder by hand, or keep them
 elsewhere, since nothing in the bot reads them.
 
-The direct messages of steps 37 and 41 stay in your inbox; the clean-up never deletes them.
+The direct messages of steps 38 and 42 stay in your inbox; the clean-up never deletes them.

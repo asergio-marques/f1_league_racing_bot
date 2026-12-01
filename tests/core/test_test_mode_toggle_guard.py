@@ -6,16 +6,16 @@ season's end switches it off. That retired the two refusals the toggle used to m
 signup window, and a started season holding fake drivers — since neither can arise while the
 season is in Configuration.
 
-Test mode and a real roster may still not share a server: switching test mode off deletes every
-fake driver on it without confirmation, and while it is on the signup and placement paths refuse
-real drivers outright.
+Test mode and a real roster may still not share a server: while it is on the signup and placement
+paths refuse real drivers outright. Switching it off keeps every fake driver, hidden until test
+mode is on again (#729).
 
 The toggle is a change on the league lane (#283, S15e), carrying the state it sets, judged at the
 ask and again as it starts, as `/test-mode nationality` is. Turning test mode on is one save: the
 flag, the modules' part through the hook for test mode turned on, its own audit entry and those
-the parts hand back. Turning it off is one save, the flag and the fake drivers together, then the
-clearing of the forecasts posted under test mode and the deletion of the saved backup as jobs
-after it. A fault stops the lane.
+the parts hand back. Turning it off is one save, the flag alone, then the clearing of the
+forecasts posted under test mode and the deletion of the saved backup as jobs after it. A fault
+stops the lane.
 
 Every test runs on the bot the entry point builds, its configuration read from the database, with
 the real queue, its "now" pinned to `NOW`: the league's server, and season 3 in Configuration. Admin
@@ -76,8 +76,7 @@ NOT_IN_CONFIGURATION = (
 )
 ONE_REAL_DRIVER = (
     "⛔ Test mode cannot be enabled while this server has **1** real driver(s).\n"
-    "Test mode is for an empty league — disabling it deletes every fake driver, and while it is "
-    "on no real driver may sign up or be placed."
+    "Test mode is for an empty league — while it is on no real driver may sign up or be placed."
 )
 BACKUP_KEPT = (
     "The saved test-mode state could not be deleted. It is deleted with the next `/test-mode "
@@ -458,9 +457,9 @@ async def test_turning_test_mode_off_is_one_save_with_its_audit_entry_and_line(c
     """The server is in test mode with one fake driver, and the queue's clock is five minutes on
     from `NOW` when it runs. Admin runs the command: they are answered at once with the queue's
     acknowledgement, turning test mode off, and one change is asked. Once the queue has run it,
-    test mode is off and the fake driver deleted; one TEST_MODE_SET entry names Admin, test mode
-    going from on to off, stamped with the queue's clock; Admin's reply and the one line name the
-    driver removed, word for word, and the queue is not stopped."""
+    test mode is off and the fake driver kept; one TEST_MODE_SET entry names Admin, test mode
+    going from on to off, stamped with the queue's clock; Admin's reply and the one line say test
+    mode is disabled, word for word, naming no driver removed, and the queue is not stopped."""
     await _in_test_mode(db_path)
     await _add_driver(db_path, FAKE_DRIVER, "UNASSIGNED", test=True)
 
@@ -471,39 +470,19 @@ async def test_turning_test_mode_off_is_one_save_with_its_audit_entry_and_line(c
 
     await run_queue(cog.bot)
 
-    assert last_said(interaction) == f"{DISABLED}\n🗑️ Removed **1** fake driver(s).\n\n{RELOAD}"
+    assert last_said(interaction) == f"{DISABLED}\n\n{RELOAD}"
     assert _success_lines(cog) == [
         f"{NAMED} | /test-mode toggle | Success\n"
-        "  test_mode: disabled\n"
-        "  removed_fake_drivers: 1"
+        "  test_mode: disabled"
     ]
     assert await _flag(db_path) is False
-    assert await _fake_drivers(db_path) == 0
+    assert await _fake_drivers(db_path) == 1
     [audit] = await audit_rows(db_path)
     assert (audit["change_type"], audit["actor_id"]) == (AUDIT_TYPE, ACTOR_ID)
     assert audit["old_value"]["test_mode_active"] is True
     assert audit["new_value"]["test_mode_active"] is False
     assert _as_naive(audit["timestamp"]) == datetime(2026, 10, 1, 12, 5)
     assert await stopped_job(db_path) is None
-
-
-async def test_switching_test_mode_off_hands_the_bots_delete_hook(cog, db_path):
-    """The server is in test mode with one fake driver. Switching test mode off deletes the fake
-    driver through the bot's own delete hook, so each module deletes its own rows of them
-    (#283): a part signed up to it is called once."""
-    called: list[Any] = []
-
-    async def watching(*args: Any) -> None:
-        called.append(args)
-
-    cog.bot.profiles_deleted.subscribe(watching)
-    await _in_test_mode(db_path)
-    await _add_driver(db_path, FAKE_DRIVER, "UNASSIGNED", test=True)
-
-    await _toggle(cog)  # off
-
-    assert len(called) == 1
-    assert await _fake_drivers(db_path) == 0
 
 
 # ── The saved backup goes with test mode ──────────────────────────────────────
@@ -540,15 +519,15 @@ async def test_a_backup_that_cannot_be_deleted_stops_the_queue_after_test_mode_i
 ):
     """The server is in test mode with one fake driver and a saved backup, which the host refuses
     to delete. Admin turns test mode off: the queue stops at the backup's deletion, after the
-    save, so test mode is already off, the fake driver deleted and the one TEST_MODE_SET entry
+    save, so test mode is already off, the fake driver kept and the one TEST_MODE_SET entry
     written, and the backup is still there. A league admin presses Discard: Admin's reply reads,
     word for word, "✅ Test mode **disabled**. The scheduler will resume normal operation for any
-    remaining pending phases.", then "🗑️ Removed **1** fake driver(s).", then, after a blank line,
-    "⚠️ **Not everything could be done**" and "• The saved test-mode state could not be deleted.
-    It is deleted with the next `/test-mode toggle` that switches test mode off.", as the season
-    end words it; the log channel holds the toggle's one success line, naming Admin, test mode
-    disabled and the one fake driver removed, with no backup deleted; the backup stays, test mode
-    stays off, and the queue is no longer stopped."""
+    remaining pending phases.", then, after a blank line, "⚠️ **Not everything could be done**"
+    and "• The saved test-mode state could not be deleted. It is deleted with the next
+    `/test-mode toggle` that switches test mode off.", as the season end words it; the log channel
+    holds the toggle's one success line, naming Admin and test mode disabled, with no driver
+    removed and no backup deleted; the backup stays, test mode stays off, and the queue is no
+    longer stopped."""
     from leaguebot.core.services.upkeep import backup_service
 
     await _in_test_mode(db_path)
@@ -569,20 +548,19 @@ async def test_a_backup_that_cannot_be_deleted_stops_the_queue_after_test_mode_i
     stopped = await stopped_job(db_path)
     assert stopped is not None and stopped["name"] == "discard_backup"
     assert await _flag(db_path) is False
-    assert await _fake_drivers(db_path) == 0
+    assert await _fake_drivers(db_path) == 1
     assert len(await audit_rows(db_path)) == 1
     assert saved.exists()
 
     await discard_job(cog.bot)
 
     assert last_said(interaction) == (
-        f"{DISABLED}\n🗑️ Removed **1** fake driver(s)."
+        f"{DISABLED}"
         f"\n\n⚠️ **Not everything could be done**\n• {BACKUP_KEPT}\n\n{RELOAD}"
     )
     assert _success_lines(cog) == [
         f"{NAMED} | /test-mode toggle | Success\n"
-        "  test_mode: disabled\n"
-        "  removed_fake_drivers: 1"
+        "  test_mode: disabled"
     ]
     assert saved.exists()
     assert await _flag(db_path) is False
@@ -638,7 +616,9 @@ async def _a_real_driver_signs_up(db_path: str) -> None:
     "test_mode, meanwhile, refusal",
     [
         pytest.param(False, _leave_configuration, NOT_IN_CONFIGURATION, id="on_moved_on"),
-        pytest.param(False, _a_real_driver_signs_up, ONE_REAL_DRIVER, id="on_real_driver"),
+        pytest.param(
+            False, _a_real_driver_signs_up, ONE_REAL_DRIVER, id="on_real_driver",
+        ),
         pytest.param(True, _leave_configuration, NOT_IN_CONFIGURATION, id="off_moved_on"),
     ],
 )
@@ -649,8 +629,8 @@ async def test_a_refusal_found_as_the_toggle_starts_changes_nothing(
     the command and the change is asked; before the queue runs it, season 3 moves on to Waiting,
     or a real driver signs up. As it starts it is refused in the command's words: Admin's reply
     becomes the refusal, one refusal line names Admin and the refusal's first line, as at the ask,
-    test mode is as it was, nothing is seeded, no fake driver deleted, nothing audited, and the
-    queue is not stopped."""
+    test mode is as it was, nothing is seeded, the fake driver is still there, nothing audited, and
+    the queue is not stopped."""
     if test_mode:
         await _in_test_mode(db_path)
         await _add_driver(db_path, FAKE_DRIVER, "UNASSIGNED", test=True)
@@ -739,11 +719,11 @@ async def _a_module_part_fails(cog) -> None:
     cog.bot.test_mode_turned_on.subscribe(failing)
 
 
-async def _a_driver_deletion_fails(cog) -> None:
-    async def failing(*_args: Any) -> None:
+async def _a_forecast_clearing_fails(cog) -> None:
+    async def failing(*_args: Any, **_kwargs: Any) -> tuple[()]:
         raise RuntimeError("disk I/O error")
 
-    cog.bot.profiles_deleted.subscribe(failing)
+    cog.bot.test_mode_flushed.subscribe(failing)
 
 
 @pytest.mark.parametrize(
@@ -755,7 +735,7 @@ async def _a_driver_deletion_fails(cog) -> None:
             id="on",
         ),
         pytest.param(
-            True, _a_driver_deletion_fails,
+            True, _a_forecast_clearing_fails,
             "Nothing was changed: test mode is still **on**. Run `/test-mode toggle` again.",
             id="off",
         ),
@@ -765,12 +745,12 @@ async def test_a_fault_in_the_save_leaves_test_mode_as_it_was(
     cog, db_path, test_mode, fault, nothing_changed
 ):
     """Test mode is off, with results' part signed up to test mode turned on and a second part after
-    it that fails (*on*); or on, with one fake driver, and a part signed up to the bot's delete hook
-    that fails (*off*). Admin runs the command and the queue runs it: it stops at the save, and test
-    mode is as it was, nothing seeded or attached to season 3, the fake driver not deleted, nothing
-    audited and no success line written. A league admin presses Discard: Admin's reply says nothing
-    was changed and to run the command again, test mode is still as it was, and the queue is no
-    longer stopped."""
+    it that fails (*on*); or on, with one fake driver, and a part signed up to the bot's hook for
+    clearing what test mode posted that fails (*off*). Admin runs the command and the queue runs it:
+    it stops at the save, and test mode is as it was, nothing seeded or attached to season 3, the
+    fake driver still there, nothing audited and no success line written. A league admin presses
+    Discard: Admin's reply says nothing was changed and to run the command again, test mode is
+    still as it was, and the queue is no longer stopped."""
     if test_mode:
         await _in_test_mode(db_path)
         await _add_driver(db_path, FAKE_DRIVER, "UNASSIGNED", test=True)

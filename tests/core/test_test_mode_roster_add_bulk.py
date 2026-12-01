@@ -47,8 +47,17 @@ _ADDED = (
 _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
 _ALPHA_TAKEN = (
     "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
+    f"• Line 2: the ID {ALPHA} is **Mock Zero** on this server, not **Mock Alpha**."
+)
+_ALPHA_A_REAL_DRIVER = (
+    "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
     f"• Line 2: a driver with ID {ALPHA} is already on this server."
 )
+_ALPHA_SIGNED_UP = (
+    "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
+    "• Line 2: **Mock Alpha** has already signed up."
+)
+
 _ALPHA_HOLDS_A_SIGNUP = (
     "⛔ The roster was not imported — 1 problem(s). **No drivers were added.**\n"
     f"• Line 2: the ID {ALPHA} still holds the signup of a deleted fake driver."
@@ -71,6 +80,15 @@ async def _alpha_taken(league) -> None:
     await league.write(
         "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
         "test_display_name) VALUES (?, 'NOT_SIGNED_UP', 1, 'Mock Zero')",
+        ALPHA,
+    )
+
+
+async def _alpha_a_real_driver(league) -> None:
+    """A driver who is not a fake one holds Mock Alpha's ID."""
+    await league.write(
+        "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver) "
+        "VALUES (?, 'NOT_SIGNED_UP', 0)",
         ALPHA,
     )
 
@@ -163,6 +181,108 @@ async def test_a_roster_and_its_audit_entries_and_line_are_one_save(league):
     ]
 
 
+GAMMA = "9000000000000000003"
+
+#: Mock Alpha, Mock Beta and Mock Gamma.
+ROSTER_OF_THREE = ROSTER + f"{GAMMA},Mock Gamma\n"
+
+_NAMES = {ALPHA: "Mock Alpha", BETA: "Mock Beta", GAMMA: "Mock Gamma"}
+_SEE_THEM = "`/test-mode roster list` shows them with the mentions result submission wants."
+
+
+async def _held(league, *uids: str) -> None:
+    """Each of *uids* is already a fake driver on the server under the name the roster gives it,
+    at Not Signed Up, as one kept from an earlier test season stands."""
+    for uid in uids:
+        await league.write(
+            "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
+            "test_display_name) VALUES (?, 'NOT_SIGNED_UP', 1, ?)",
+            uid, _NAMES[uid],
+        )
+
+
+@pytest.mark.parametrize(
+    "text, held, reply, line",
+    [
+        pytest.param(
+            ROSTER, (ALPHA,),
+            "✅ Added **1** test driver(s). **1** was already on this server and is left as it "
+            f"is.\n{_SEE_THEM}",
+            f"{_NAMED} | /test-mode roster add-bulk | Success\n"
+            "  drivers_added: 1\n"
+            "  drivers_already_held: 1",
+            id="one of two held",
+        ),
+        pytest.param(
+            ROSTER_OF_THREE, (ALPHA, BETA),
+            "✅ Added **1** test driver(s). **2** were already on this server and are left as "
+            f"they are.\n{_SEE_THEM}",
+            f"{_NAMED} | /test-mode roster add-bulk | Success\n"
+            "  drivers_added: 1\n"
+            "  drivers_already_held: 2",
+            id="two of three held",
+        ),
+        pytest.param(
+            ROSTER, (ALPHA, BETA),
+            "ℹ️ Nothing changed: every driver of the roster is already on this server.",
+            f"{_NAMED} | /test-mode roster add-bulk | Nothing changed",
+            id="every driver held",
+        ),
+    ],
+)
+async def test_a_roster_naming_drivers_already_held_creates_only_the_rest(
+    league, text, held, reply, line
+):
+    """The core specification's fake drivers and rosters: a roster pasted again leaves the drivers
+    the server already holds as they are. The season is in Placements under test mode, and some of
+    the drivers the roster names are already fake drivers under the IDs and names it gives them, at
+    Not Signed Up, as drivers kept from an earlier test season stand: Mock Alpha of a roster of
+    Mock Alpha and Mock Beta; Mock Alpha and Mock Beta of a roster adding Mock Gamma; or both of a
+    roster of Mock Alpha and Mock Beta. Admin (77) submits `/test-mode roster add-bulk`'s form with
+    the roster and the queue runs it. Each driver already held is left as it stood, the same
+    driver at Not Signed Up, and only the others are created, at Not Signed Up with no seat and no
+    division, each with one `TEST_DRIVER_ADDED` audit entry, the held ones with none. The reply
+    counts the drivers created and adds how many were already on the server and are left as they
+    are ("**1** was ... as it is." for one); the log line counts both, `drivers_added` and
+    `drivers_already_held`. Where every driver is held nothing is created and nothing audited: the
+    reply reads "ℹ️ Nothing changed: every driver of the roster is already on this server." and
+    the log channel takes a "Nothing changed" line."""
+    await _held(league, *held)
+    kept = await league.rows(
+        "SELECT id, discord_user_id FROM driver_profiles WHERE is_test_driver = 1 ORDER BY id"
+    )
+    interaction = _asks(league)
+
+    await _submit(league, interaction, text)
+    await run_queue(league.bot)
+
+    named = [uid for uid in _NAMES if uid in text]
+    assert await _fake_drivers(league) == [
+        _created(uid, _NAMES[uid]) for uid in [*held, *(uid for uid in named if uid not in held)]
+    ]
+    assert (await league.rows(
+        "SELECT id, discord_user_id FROM driver_profiles WHERE is_test_driver = 1 ORDER BY id"
+    ))[:len(kept)] == kept
+    assert [
+        (row["change_type"], row["new_value"]) for row in await audit_rows(league.db_path)
+    ] == [
+        (_AUDIT_TYPE, {"driver": _NAMES[uid], "user_id": uid})
+        for uid in named if uid not in held
+    ]
+    assert last_said(interaction) == reply
+    assert _lines(league) == [line]
+
+
+async def _alpha_signing_up(league) -> None:
+    """Mock Alpha is already a fake driver under its ID, its signup under way: it waits on a league
+    admin's approval."""
+    await league.write(
+        "INSERT INTO driver_profiles (discord_user_id, current_state, is_test_driver, "
+        "test_display_name) VALUES (?, 'PENDING_ADMIN_APPROVAL', 1, 'Mock Alpha')",
+        ALPHA,
+    )
+
+
 async def _alpha_holds_a_signup(league) -> None:
     """Signup keeps a rejected signup under Mock Alpha's ID, as a deleted fake driver leaves it,
     and no driver holds the ID."""
@@ -183,18 +303,29 @@ async def _alpha_holds_a_signup(league) -> None:
             "• Line 1: `not-an-id` is not a driver ID.",
             id="a fault the file shows on its own",
         ),
-        pytest.param(_alpha_taken, ROSTER, _ALPHA_TAKEN, id="a fault the database must answer"),
+        pytest.param(
+            _alpha_taken, ROSTER, _ALPHA_TAKEN, id="a fault the database must answer",
+        ),
+        pytest.param(
+            _alpha_a_real_driver, ROSTER, _ALPHA_A_REAL_DRIVER, id="an ID a real driver holds",
+        ),
         pytest.param(
             _alpha_holds_a_signup, ROSTER, _ALPHA_HOLDS_A_SIGNUP, id="an ID that holds a signup",
+        ),
+        pytest.param(
+            _alpha_signing_up, ROSTER, _ALPHA_SIGNED_UP, id="a driver already signed up",
         ),
     ],
 )
 async def test_a_roster_it_cannot_create_is_refused_at_the_ask(league, setup, text, refusal):
     """The season is in Placements under test mode. Admin (77) submits `/test-mode roster
     add-bulk`'s form with a roster that cannot be created: a line whose ID is not one, which the
-    file shows on its own; or, with a fake driver Mock Zero already holding Mock Alpha's ID, or
-    signup keeping a rejected signup under it that no driver holds, a roster naming Mock Alpha by
-    it, which the database must answer. They are refused at once,
+    file shows on its own; or, with a fake driver Mock Zero or a driver who is not a fake one
+    already holding Mock Alpha's ID, signup
+    keeping a rejected signup under it that no driver holds, or Mock Alpha already a fake driver
+    under it whose signup waits on approval, a roster naming Mock Alpha by it, which the database
+    must answer: Mock Zero's ID refused as Mock Zero's and not Mock Alpha's, the real driver's as
+    already on this server, and Mock Alpha as having already signed up. They are refused at once,
     seen by them alone, every fault listed and "No drivers were added" said; nothing is queued,
     no fake driver is created, nothing is audited, and the log channel takes the refusal line."""
     if setup is not None:
@@ -220,7 +351,9 @@ async def _test_mode_off(league) -> None:
     "meanwhile, refusal",
     [
         pytest.param(_test_mode_off, _NOT_IN_TEST_MODE, id="test mode turned off"),
-        pytest.param(_alpha_taken, _ALPHA_TAKEN, id="Mock Alpha's ID taken"),
+        pytest.param(
+            _alpha_taken, _ALPHA_TAKEN, id="Mock Alpha's ID taken",
+        ),
     ],
 )
 async def test_it_is_judged_again_as_it_starts(league, meanwhile, refusal):
