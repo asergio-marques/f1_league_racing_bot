@@ -87,6 +87,16 @@ CLEAR_LAPSED = (
     "Press “No Penalties / Confirm” again to clear it."
 )
 
+PICKER_NOT_YET = (
+    "#750: the Add Penalty session picker is not yet a one-shot panel that closes in place, and "
+    "its lapse is not recorded"
+)
+#: What the session picker reads once Alex chooses Feature Race, or leaves it to lapse.
+PICKED = "➕ Opened the penalty form for Feature Race."
+PICKER_LAPSED = (
+    "⏱️ No session was chosen, so nothing was added. Press “➕ Add Penalty” again to add one."
+)
+
 #: Every button on the review, by attribute name.
 BUTTONS = [
     "add_penalty_btn",
@@ -165,6 +175,7 @@ def _interaction():
     # was posted as (#750).
     interaction.response.edit_message = AsyncMock(side_effect=_answer)
     interaction.edit_original_response = AsyncMock()
+    interaction.delete_original_response = AsyncMock()
     interaction.followup = MagicMock()
     interaction.followup.send = AsyncMock()
     # An approval is asked of the change queue (#439), reached through the interaction's bot.
@@ -302,16 +313,62 @@ async def test_every_button_refuses_somebody_without_the_tier(monkeypatch, butto
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=PICKER_NOT_YET)
 async def test_add_penalty_offers_a_session_to_choose():
     """A round has several sessions and a penalty belongs to one; the modal cannot be
-    opened until that is known."""
+    opened until that is known.
+
+    Alex presses ➕ Add Penalty on round 3's penalty review (Division 1) and is offered its
+    sessions, then chooses Feature Race. The Add Penalty form for Feature Race opens, and the
+    picker itself reads "➕ Opened the penalty form for Feature Race.", its buttons gone, rather
+    than being deleted (#750)."""
     view = PenaltyReviewView(_state())
     interaction = _interaction()
 
     await _press(view, "add_penalty_btn", interaction)
 
     interaction.response.send_message.assert_awaited_once()
-    assert interaction.response.send_message.await_args.kwargs["view"] is not None
+    picker = interaction.response.send_message.await_args.kwargs["view"]
+    assert picker is not None
+    choice = _interaction()
+    choice.client = interaction.client
+    await next(b for b in picker.children if b.label == "Feature Race").callback(choice)
+    await settle_background()
+
+    (form,) = [call.args[0] for call in choice.response.send_modal.await_args_list]
+    assert form.title == "Add Penalty — Feature Race"
+    assert panel_closings(choice.response.edit_message, interaction.edit_original_response) == [
+        PICKED
+    ]
+    interaction.delete_original_response.assert_not_awaited()
+
+
+@pytest.mark.xfail(strict=True, reason=PICKER_NOT_YET)
+async def test_a_session_picker_left_to_lapse_is_recorded():
+    """Alex presses ➕ Add Penalty on round 3's penalty review (Division 1) and is offered its
+    sessions, then chooses none until the picker lapses. Nothing is staged, the picker itself
+    reads "⏱️ No session was chosen, so nothing was added. Press “➕ Add Penalty” again to add
+    one.", its buttons gone, rather than being deleted, and exactly one lapse line records it,
+    naming the session choice of the review and Alex as the one who started it, with what became
+    of it beneath (#750)."""
+    state = _state()
+    interaction = _interaction()
+    state.bot.output_router = state.router = interaction.client.output_router
+
+    await _press(PenaltyReviewView(state), "add_penalty_btn", interaction)
+    await interaction.response.send_message.await_args.kwargs["view"].on_timeout()
+    await settle_background()
+
+    assert state.staged == []
+    assert panel_closings(interaction.edit_original_response) == [PICKER_LAPSED]
+    interaction.delete_original_response.assert_not_awaited()
+    (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
+    first, *detail = line.splitlines()
+    assert first == (
+        "⌛ the session choice of the penalty review of round 3 (Division 1) lapsed unconfirmed "
+        "(started by Alex (<@77>))"
+    ), line
+    assert "nothing was added" in "\n".join(detail).lower(), line
 
 
 # ---------------------------------------------------------------------------

@@ -82,6 +82,10 @@ CLEAR_LAPSED = (
     "⏱️ This confirmation lapsed. Nothing was cleared; the staged list stands. "
     "Press “No Changes / Confirm” again to clear it."
 )
+PICKER_NOT_YET = (
+    "#750: the Add Correction session picker is not yet a one-shot panel that closes in place, "
+    "and its lapse is not recorded"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -191,6 +195,7 @@ def _interaction():
     # was posted as (#750).
     interaction.response.edit_message = AsyncMock(side_effect=_answer)
     interaction.edit_original_response = AsyncMock()
+    interaction.delete_original_response = AsyncMock()
     interaction.followup = MagicMock()
     interaction.followup.send = AsyncMock()
     # An approval is asked of the change queue (#439), reached through the interaction's bot.
@@ -504,9 +509,15 @@ async def test_a_remove_button_past_the_end_is_answered(tmp_path):
     assert len(state.staged_appeals) == 1
 
 
+@pytest.mark.xfail(strict=True, reason=PICKER_NOT_YET)
 async def test_adding_a_correction_asks_which_session(tmp_path):
     """A round has up to four and a correction applies to one of them; the appeals flow
-    stages into its own list, not the penalty one."""
+    stages into its own list, not the penalty one.
+
+    Alex presses ➕ Add Correction on round 3's appeals review (Pro) and is offered its sessions,
+    then chooses Feature Race. The Add Correction form for Feature Race opens, and the picker
+    itself reads "➕ Opened the correction form for Feature Race.", its buttons gone, rather than
+    being deleted (#750)."""
     db_path = await _make_db(tmp_path, name="appeals_add")
     view = AppealsReviewView(state=_state(db_path))
     interaction = _interaction()
@@ -515,7 +526,51 @@ async def test_adding_a_correction_asks_which_session(tmp_path):
         await _press(view, "add_correction_btn", interaction)
 
     assert "Select which session" in _replied(interaction)
-    assert _sent_view(interaction) is not None
+    picker = _sent_view(interaction)
+    assert picker is not None
+    choice = _interaction()
+    await next(b for b in picker.children if b.label == "Feature Race").callback(choice)
+    await settle_background()
+
+    (form,) = [call.args[0] for call in choice.response.send_modal.await_args_list]
+    assert form.title == "Add Correction — Feature Race"
+    assert form.use_appeals_staging
+    assert panel_closings(choice.response.edit_message, interaction.edit_original_response) == [
+        "➕ Opened the correction form for Feature Race."
+    ]
+    interaction.delete_original_response.assert_not_awaited()
+
+
+@pytest.mark.xfail(strict=True, reason=PICKER_NOT_YET)
+async def test_a_correction_session_picker_left_to_lapse_is_recorded(tmp_path):
+    """Alex presses ➕ Add Correction on round 3's appeals review (Pro) and is offered its
+    sessions, then chooses none until the picker lapses. Nothing is staged, the picker itself
+    reads "⏱️ No session was chosen, so nothing was added. Press “➕ Add Correction” again to add
+    one.", its buttons gone, rather than being deleted, and exactly one lapse line records it,
+    naming the session choice of the appeals review and Alex as the one who started it, with
+    what became of it beneath (#750)."""
+    db_path = await _make_db(tmp_path, name="appeals_add_lapse")
+    state = _state(db_path)
+    interaction = _interaction()
+
+    with _manager():
+        await _press(AppealsReviewView(state=state), "add_correction_btn", interaction)
+    await _sent_view(interaction).on_timeout()
+    await settle_background()
+
+    assert state.staged_appeals == []
+    assert panel_closings(interaction.edit_original_response) == [
+        "⏱️ No session was chosen, so nothing was added. Press “➕ Add Correction” again to add "
+        "one."
+    ]
+    interaction.delete_original_response.assert_not_awaited()
+    (line,) = _all_lines(interaction, state)
+    first, *detail = line.splitlines()
+    assert first == (
+        "⌛ the session choice of the appeals review of round 3 (Pro) lapsed unconfirmed "
+        "(started by Alex (<@77>))"
+    ), line
+    assert "nothing was added" in "\n".join(detail).lower(), line
 
 
 async def test_confirming_with_nothing_staged_finalises_at_once(tmp_path):
