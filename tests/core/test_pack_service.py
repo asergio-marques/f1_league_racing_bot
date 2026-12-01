@@ -270,6 +270,23 @@ async def test_pack_clears_wizards_the_retry_queue_and_the_review_prompt(db_path
     assert await _count(db_path, "season_review_prompts") == 0
 
 
+@pytest.mark.xfail(strict=True, reason="#750: a pack does not clear the open confirmations yet")
+async def test_pack_clears_the_confirmations_left_open(db_path):
+    """A manager's `/round amend` confirmation was left open when the league packed: the pack
+    clears its record with the rest, so no lapse of it is recorded after the next start (#750)."""
+    await _seed(db_path)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO open_confirmations (token, member_named, member_id, what, detail) "
+            "VALUES ('t-1', 'Admin (<@4242>)', 4242, '`/round amend` of round 3', "
+            "'Nothing was changed.')")
+        await db.commit()
+
+    await pack(db_path, _scheduler(), bot_packed=pack_hook(), now=NOW, **ACTOR)
+
+    assert await _count(db_path, "open_confirmations") == 0
+
+
 async def test_pack_clears_the_message_ids_the_bot_edits_by(db_path):
     await _seed(db_path)
 
