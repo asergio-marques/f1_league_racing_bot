@@ -23,6 +23,7 @@ from leaguebot.framework.utils.hooks import AwaitedHook, Hook, StartingHook
 from leaguebot.framework.models.change import GuildUnavailable
 from leaguebot.framework.utils.interaction_errors import start_up_failure_line
 from leaguebot.framework.utils.league_bot import LeagueBot
+from leaguebot.framework.utils.leftover_press import install_leftover_press
 from leaguebot.framework.utils.league_server import (
     league_guild,
     LeagueCommandTree,
@@ -116,6 +117,8 @@ def create_bot() -> LeagueBot:
     bot = LeagueBot(
         command_prefix="!", intents=intents, help_command=None, tree_cls=LeagueCommandTree
     )
+    # A press no view answers is answered and recorded; installed before any view is added.
+    install_leftover_press(bot)
     # Tell the host whenever the bot finds itself in more than one server.
     async def _warn_if_serving_several(*_: object) -> None:
         warn_if_serving_several(bot)

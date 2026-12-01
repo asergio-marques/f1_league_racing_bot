@@ -32,7 +32,6 @@ from leaguebot.framework.utils.league_server import (
 from leaguebot.framework.utils.member_names import member_named
 from tests.support.change_queue import http_error, member, set_user
 
-NOT_YET = "#750: a press no view answers reaches nothing (the leftover-press fallback is unbuilt)"
 
 LEFTOVER = "⛔ This is no longer in use. Nothing was changed."
 LEAGUE = 5550
@@ -89,7 +88,6 @@ def _lines(bot: Any) -> list[str]:
     return [call.args[0] for call in bot.output_router.post_log.await_args_list]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize(
     ("control", "named"),
     [(BUTTON, "Confirm"), (MENU, "Choose a round")],
@@ -113,7 +111,6 @@ async def test_a_leftover_press_on_a_private_panel_turns_it_into_the_refusal(con
     assert line.startswith("⛔") and NAMED in line and named in line
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_private_panel_discord_will_not_edit_gets_the_refusal_privately():
     """Where Discord refuses to edit the private panel, the refusal comes as a private reply
     instead, and it is still recorded once."""
@@ -130,7 +127,6 @@ async def test_a_private_panel_discord_will_not_edit_gets_the_refusal_privately(
     assert NAMED in line and "Confirm" in line
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_leftover_press_on_a_public_message_is_refused_privately_and_keeps_its_buttons():
     """A public message may carry buttons other views still answer, as the hub's panel does: the
     refusal goes to the member alone, the message is left as it is, and the refusal is recorded
@@ -148,7 +144,6 @@ async def test_a_leftover_press_on_a_public_message_is_refused_privately_and_kee
     assert NAMED in line and "Confirm" in line
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize(
     ("guild_id", "league", "refusal"),
     [(ELSEWHERE, LEAGUE, REFUSAL), (LEAGUE, None, UNCLAIMED_REFUSAL)],
@@ -258,7 +253,6 @@ class _Answering(LeagueView):
         self.pressed.set()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("left", ["never registered", "stopped"])
 async def test_a_press_no_view_answers_reaches_the_fallback(monkeypatch, left):
     """Through discord.py's own dispatch, a press whose button no view answers reaches the
@@ -279,7 +273,6 @@ async def test_a_press_no_view_answers_reaches_the_fallback(monkeypatch, left):
     assert press.data["custom_id"] == custom_id and press.message.id == PANEL_ID
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("registered", ["per message", "persistent", "the hub's"])
 async def test_a_press_a_registered_view_answers_never_reaches_the_fallback(
     monkeypatch, registered
