@@ -203,7 +203,10 @@ async def test_a_restore_s_staged_file_loses_its_open_confirmations(tmp_path):
         db.close()
 
 
-@pytest.mark.parametrize("job", ["opened", "ended"])
+@pytest.mark.parametrize("job", [
+    "opened",
+    pytest.param("ended"),
+])
 async def test_a_stopped_note_is_named_for_the_command_and_its_member(env, job):
     """Admin's panel for `/round amend` of round 3 is noted open, or noted ended once Go is
     pressed, while the table cannot be written: the queue stops, and its notice names the job as
