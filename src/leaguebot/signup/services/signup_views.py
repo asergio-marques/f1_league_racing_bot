@@ -84,6 +84,23 @@ def is_signup_channel_button(custom_id: str | None) -> bool:
         or is_review_button(custom_id)
     )
 
+
+#: What a press on a review panel that a fresh one has replaced is told, and the log channel's
+#: line gives as its reason. A replaced panel normally has no buttons left; this is for the one
+#: whose buttons Discord would not take off.
+SUPERSEDED = "This review panel has been replaced by a newer one below. Nothing was changed."
+
+
+def panel_superseded(pressed_message_id: object, latest_message_id: int | None) -> bool:
+    """Whether a press on the message *pressed_message_id* is a press on a review panel that the
+    one recorded as *latest_message_id* (the driver's wizard row) has replaced. Judged only where
+    both are known: a press whose message carries no id, or a row that records none, is not
+    refused."""
+    return (
+        isinstance(pressed_message_id, int) and latest_message_id is not None
+        and pressed_message_id != latest_message_id
+    )
+
 # Maps (channel_id, admin_user_id) → pending action context.
 # Used to capture the admin's reason message before executing the action.
 #
@@ -355,7 +372,8 @@ class AdminReviewView(LeagueView):
     async def _guard(self, interaction: discord.Interaction, label: str):
         """Check permissions and race-condition guard.  Returns (True, user_id) to proceed.
 
-        Each refusal is answered to the presser and recorded in the log channel (`refuse`), as
+        A press on a panel the driver's wizard row does not record as the latest is refused as
+        replaced, where both are known (`panel_superseded`). Each refusal is answered to the presser and recorded in the log channel (`refuse`), as
         the button *label* of the signup review it sits on.
         """
         if not await _may_review_signup(interaction, self._config):
@@ -375,6 +393,14 @@ class AdminReviewView(LeagueView):
             await _refuse_review_button(
                 interaction, _user_id, label, "⛔ This signup has already been actioned."
             )
+            return False, None
+        # A fresh panel replaced the one pressed, whose buttons Discord would not take off.
+        wizard = await self._signup.get_wizard(_user_id)
+        if panel_superseded(
+            getattr(interaction.message, "id", None),
+            wizard.review_panel_message_id if wizard is not None else None,
+        ):
+            await _refuse_review_button(interaction, _user_id, label, f"⛔ {SUPERSEDED}")
             return False, None
         return True, _user_id
 
