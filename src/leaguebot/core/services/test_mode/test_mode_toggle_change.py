@@ -19,12 +19,13 @@ live season's id and answering the names it seeded and the audit entries of its 
 audit trail: the `TEST_MODE_SET` entry first, then each part's entries in the order the parts
 signed up, all stamped by the queue's clock.
 
-**Turning it off is one SAVE too**: the flag (`switch_test_mode_off_on`, as a season's end does
-it) and the audit entry; the fake drivers are kept, with their history. Two jobs follow it, each stopping the queue where it fails: the clearing of the
-forecasts posted under test mode (`flush_forecasts`, which plans a job for each forecast, once the
-flag reads off) and the deletion of the saved test-mode backup, which the backup commands, running
-in test mode alone, could no longer restore (`discard_backup`). A job a league admin discards is
-dropped, and the reply says what was not done and what to do by hand, in the season end's words.
+**Turning it off is one SAVE too**: the flag (`switch_test_mode_off_on`, as a season's end does it)
+and the audit entry; the fake drivers are kept, with their history. Two jobs follow it, each
+stopping the queue where it fails: the clearing of the forecasts posted under test mode
+(`flush_forecasts`, which plans a job for each forecast, once the flag reads off) and the deletion
+of the saved test-mode backup, which the backup commands, running in test mode alone, could no
+longer restore (`discard_backup`). A job a league admin discards is dropped, and the reply says
+what was not done and what to do by hand, in the season end's words.
 
 **The `/driver` and `/signup` swap follows the save**, as the first job after it, whichever way the flag went
 (`swap_test_mode_commands`, `driver_commands.py`). It ends on a fault where Discord refuses it, as role
@@ -238,12 +239,12 @@ def test_mode_toggle_change(
     swap_commands: Step,
 ) -> ChangeType:
     """The `core.test_mode_toggle` change type, for the builder to register: *test_mode_turned_on*
-    is the hook each module's part of turning test mode on is signed up to, *test_mode_flushed* the hook the
-    modules hand back the jobs that clear what test mode posted through, *season_end_steps* the
-    hook they define those jobs' steps through, *scheduler* holds the job store the saved
-    backup sits beside, and *swap_commands* is the job that swaps `/driver` and `/signup` after the save (see
-    `driver_commands`): ended by a fault when Discord refuses it, the reply and the line saying
-    the commands will be put right when the bot next restarts."""
+    is the hook each module's part of turning test mode on is signed up to, *test_mode_flushed* the
+    hook the modules hand back the jobs that clear what test mode posted through,
+    *season_end_steps* the hook they define those jobs' steps through, *scheduler* holds the job
+    store the saved backup sits beside, and *swap_commands* is the job that swaps `/driver` and
+    `/signup` after the save (see `driver_commands`): ended by a fault when Discord refuses it, the
+    reply and the line saying the commands will be put right when the bot next restarts."""
 
     async def describe(ctx: StepContext) -> str:
         return _doing(ctx.payload).lower()

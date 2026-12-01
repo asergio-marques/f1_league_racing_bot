@@ -94,9 +94,9 @@ async def _next_synthetic_id_on(db: aiosqlite.Connection, signed_up_read: Awaite
 
     The ID is **not plain MAX + 1**. A fake driver deleted after signing up (in a database from
     before test mode kept its drivers when it ended) leaves their signup under their ID, and a new
-    driver given that ID would show the deleted one's nationality and answers. *signed_up_read* asks signup which IDs those are, so that the
-    hook is required here and a caller cannot hand out a used ID by leaving it out
-    (`test_each_driver_takes_the_next_synthetic_id_and_no_seat`).
+    driver given that ID would show the deleted one's nationality and answers. *signed_up_read*
+    asks signup which IDs those are, so that the hook is required here and a caller cannot hand out
+    a used ID by leaving it out (`test_each_driver_takes_the_next_synthetic_id_and_no_seat`).
     """
     cursor = await db.execute(
         "SELECT MAX(CAST(discord_user_id AS INTEGER)) AS mx "
