@@ -41,7 +41,7 @@ approval with the clear saved ahead of it, in one save (`ChangeQueue.ask_after`)
 carrying ``with_approval``, a token that the approval carries too, as ``with_clear``. The clear
 then empties the appeals list as a job of the round's lane, whatever becomes of the approval, and
 the approval, which carries no corrections, goes ahead with the clear still in hand: each change lets the other through its check, by that token and no
-other. On the round's own review, another approval of the round in hand still refuses the clear;
+other, an amendment's clear excepted. On the round's own review, another approval of the round in hand still refuses the clear;
 an amendment's clear is not checked against its approvals at all.
 """
 from __future__ import annotations
