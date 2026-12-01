@@ -1044,10 +1044,9 @@ may still carry a signup under an id no driver holds, though, and a new fake dri
 would show it. The allocator therefore steps from the highest id held to the next that no signup
 holds, asking `signed_up_read`, and the import refuses a row whose id holds one where no driver
 holds that id (core specification, "Fake drivers and rosters"). A row whose id a fake driver holds
-is not an id to give out but a driver to find: the judgement takes it as held where the driver is at
-Not Signed Up under the row's name, so that a roster pasted again is not refused and the driver is
-neither created nor changed, and refuses it under another name or past Not Signed Up. Where it is
-past, the signup switch says whether the refusal reads signed up or placed, asked of
+is not an id to give out but a driver to find, and `judge_bulk_on` is where it is found: the
+core specification ("Fake drivers and rosters") says which held lines are taken and which refused.
+Where the refusal must read signed up or placed, the signup switch decides, asked of
 `ModuleService` on the judging connection, never of signup's tables. The hook is a required parameter of
 the writer, the judgement and the import check, not a default, since a caller that left it out would
 hand a used id out without a sound. *Rejected:* deleting the signups with the driver, since the core
@@ -1055,7 +1054,7 @@ specification keeps a deleted driver's signups with the season.
 
 **`/test-mode roster sign-up-bulk` creates in core and signs up in signup.** The one roster command
 judged on the season's state: it is refused unless signups are open (core specification, "Fake
-drivers and rosters"). Core creates the drivers as `add-bulk` does (`seat_bulk_on`, which creates only those the server does not hold and signs a held one up where it stands), but what a
+drivers and rosters"). Core creates the drivers as `add-bulk` does (`seat_bulk_on`, which creates only the drivers the server does not hold and leaves a held one as it stands for signup's hook to sign up), but what a
 signup is and what moves a driver through it are signup's, so the change reaches signup only through
 two hooks core declares and hands the connection it holds, the check's at the ask and as the change
 starts and the save's in the save: `fake_signups_ready_read`, whose subscriber hands its faults back
