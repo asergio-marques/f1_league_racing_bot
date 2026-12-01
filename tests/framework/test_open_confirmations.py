@@ -181,7 +181,6 @@ async def test_with_none_left_open_the_start_job_records_nothing(env):
     assert await stopped_job(env.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_restore_s_staged_file_loses_its_open_confirmations(tmp_path):
     """A backup taken while a confirmation was open is staged for a restore: emptying its queue
     empties its open confirmations too, so the restored league has none (D8)."""

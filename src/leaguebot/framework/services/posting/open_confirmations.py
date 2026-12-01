@@ -27,6 +27,7 @@ open confirmation, and one open at the swap is never recorded as lapsed.
 
 from __future__ import annotations
 
+import sqlite3
 from typing import Any
 
 import aiosqlite
@@ -77,6 +78,28 @@ async def note_open_on(db: aiosqlite.Connection, payload: dict[str, Any]) -> Non
 async def note_end_on(db: aiosqlite.Connection, token: str) -> None:
     """Delete the row of the confirmation *token*. Commits nothing."""
     await db.execute("DELETE FROM open_confirmations WHERE token = ?", (token,))
+
+
+async def clear_open_confirmations_on(db: aiosqlite.Connection) -> int:
+    """Delete every row, on *db*, and give how many: a pack's, which records no lapse for them.
+
+    Written on the caller's connection and transaction, and not committed here, as
+    `retry_service.clear_pending_on` is.
+    """
+    return (await db.execute("DELETE FROM open_confirmations")).rowcount
+
+
+def clear_open_confirmations_sync(db: sqlite3.Connection) -> None:
+    """Delete every row from the database *db* holds open, where it has the table; commit nothing.
+
+    The restore's, for the file it has staged (`queue_records.empty_queue_in`), whose own commit
+    saves it. A file from before the table has none to clear.
+    """
+    found = db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'open_confirmations'"
+    ).fetchone()
+    if found is not None:
+        db.execute("DELETE FROM open_confirmations")
 
 
 async def lapse_lines_on(db: aiosqlite.Connection) -> tuple[str, ...]:

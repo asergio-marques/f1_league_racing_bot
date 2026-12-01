@@ -270,7 +270,6 @@ async def test_pack_clears_wizards_the_retry_queue_and_the_review_prompt(db_path
     assert await _count(db_path, "season_review_prompts") == 0
 
 
-@pytest.mark.xfail(strict=True, reason="#750: a pack does not clear the open confirmations yet")
 async def test_pack_clears_the_confirmations_left_open(db_path):
     """A manager's `/round amend` confirmation was left open when the league packed: the pack
     clears its record with the rest, so no lapse of it is recorded after the next start (#750)."""

@@ -37,10 +37,11 @@ effect is recorded, and a refused one records nothing.
 
 **The framework's tables are reached through the framework.** The queue's job a pack would wait
 on is read with `queue_records.pending_job_on`, the log lines still waiting for delivery are
-cleared with `retry_service.clear_pending_on`, and the audit entry is written by
+cleared with `retry_service.clear_pending_on`, the confirmations left open with
+`open_confirmations.clear_open_confirmations_on`, recording no lapse for them, and the audit entry is written by
 `audit_service.record_change_on`, each on the pack's one connection and so in its one
 transaction. The pack holds no SQL of its own against `queued_changes`, `queued_change_steps`,
-`pending_messages` or `audit_entries`.
+`pending_messages`, `open_confirmations` or `audit_entries`.
 
 The Discord side is left as it is: the old server keeps the bot's messages and buttons, which
 refuse from then on (see `leaguebot.framework.utils.league_server.LeagueView`). Pack touches only the database.
@@ -56,6 +57,7 @@ from typing import TYPE_CHECKING, Any
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import LEAGUE_LANE
 from leaguebot.core.models.season import SeasonStage
+from leaguebot.framework.services.posting.open_confirmations import clear_open_confirmations_on
 from leaguebot.framework.services.posting.retry_service import clear_pending_on
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -236,6 +238,7 @@ async def pack(
 
             team_roles = (await db.execute("DELETE FROM team_role_configs")).rowcount
             queued = await clear_pending_on(db)
+            await clear_open_confirmations_on(db)
             await db.execute("DELETE FROM season_review_prompts")
             # No change is open (refused above), so the queue holds only history, which stays.
 

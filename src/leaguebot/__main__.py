@@ -1460,7 +1460,8 @@ def _sign_up_to_starting(bot: LeagueBot) -> None:
     `start_up` sweeps once, each step contained (architecture.md, "Timed work and restarts").
 
     Core's own steps come first, in the order they run: the season-review prompts a previous run
-    left standing, then the hub. Then each module's steps, the modules in the order the core
+    left standing, then the hub, then the confirmations the last run left open, recorded as lapsed.
+    Then each module's steps, the modules in the order the core
     specification lists them (signup, results, attendance, weather, image), each under its switch
     key, the name its switch reader is signed up under (`images` for the image module); a module
     that is off is passed over in its turn. The order of a module's own steps is the module's. The
@@ -1480,9 +1481,17 @@ def _sign_up_to_starting(bot: LeagueBot) -> None:
 
         await recover_hub(bot, queue=bot.change_queue, hub_options=bot.hub_options)
 
+    async def note_the_confirmations_lapsed() -> None:
+        # Each private confirmation the last run left open, recorded as lapsed in the sweep, ahead
+        # of any this run opens (the queue is held while the bot starts).
+        from leaguebot.framework.services.posting.open_confirmations import ask_lapsed_at_start
+
+        await ask_lapsed_at_start(bot.change_queue)
+
     bot.starting = StartingHook()
     bot.starting.subscribe(recover_the_review_prompts, name="expired review prompts")
     bot.starting.subscribe(recover_the_hub, name="hub")
+    bot.starting.subscribe(note_the_confirmations_lapsed, name="confirmations left open")
     bot.starting.subscribe(partial(signup_wiring.start_up_steps, bot), module="signup")
     bot.starting.subscribe(partial(results_wiring.start_up_steps, bot), module="results")
     bot.starting.subscribe(partial(attendance_wiring.start_up_steps, bot), module="attendance")

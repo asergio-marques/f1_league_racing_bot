@@ -30,17 +30,20 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from leaguebot.framework.db.database import get_connection
+from leaguebot.framework.services.posting.open_confirmations import clear_open_confirmations_sync
 
 if TYPE_CHECKING:
     import aiosqlite
 
 
 def empty_queue_in(path: str | os.PathLike[str]) -> None:
-    """Delete every change, and its steps, from the league database at *path*.
+    """Delete every change, and its steps, and every confirmation left open, from the league
+    database at *path*.
 
     Synchronous, for the restore: it runs at start-up before the swap, on the staged file, when no
     event loop is running and nothing holds a connection. Where the tables are not there (a file
-    from before the queue) it does nothing.
+    from before the queue) it does nothing. The confirmations left open go in the same commit: the
+    restored league brings back none, and one open at the swap is never recorded as lapsed.
     """
     db = sqlite3.connect(str(path))
     try:
@@ -55,6 +58,7 @@ def empty_queue_in(path: str | os.PathLike[str]) -> None:
             db.execute("DELETE FROM queued_change_steps")
         if "queued_changes" in tables:
             db.execute("DELETE FROM queued_changes")
+        clear_open_confirmations_sync(db)
         db.commit()
     finally:
         db.close()
