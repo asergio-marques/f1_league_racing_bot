@@ -629,7 +629,7 @@ async def test_a_signup_taking_the_wizard_row_over_in_a_new_channel_clears_its_r
 ):
     """Driver w1's wizard row, in signup channel 777, records review panel message 9001. Saved
     again in channel 777, as a correction going on does, it still records 9001. Saved for a new
-    signup in channel 778, while 777 is still held, it records none: no panel of the old channel
+    signup in channel 778, it records none: no panel of the old channel
     can be pressed as the new signup's latest."""
     from dataclasses import replace
 
