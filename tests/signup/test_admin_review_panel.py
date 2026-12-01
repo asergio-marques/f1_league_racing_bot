@@ -227,7 +227,10 @@ async def test_a_driver_cannot_action_their_own_signup(tmp_path, button):
 @pytest.mark.parametrize("button", BUTTONS, ids=["approve", "request-changes", "reject"])
 @pytest.mark.parametrize(
     "case",
-    ["actioned", "replaced"],
+    [
+        "actioned",
+        pytest.param("replaced"),
+    ],
 )
 async def test_a_signup_already_actioned_or_its_panel_replaced_is_refused(tmp_path, button, case):
     """Three managers can be looking at one panel. Without this, Approve and Reject a second

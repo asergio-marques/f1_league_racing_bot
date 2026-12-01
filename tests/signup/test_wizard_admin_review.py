@@ -518,9 +518,9 @@ async def test_a_rejection_reason_is_logged(tmp_path):
     [
         ("reject", False),
         ("request_changes", False),
-        ("reject", True),
-        ("request_changes", True),
-        ("approve", True),
+        pytest.param("reject", True),
+        pytest.param("request_changes", True),
+        pytest.param("approve", True),
     ],
     ids=["reject", "request-changes", "reject-on-latest-panel",
          "request-changes-on-latest-panel", "approve-on-latest-panel"],
@@ -627,7 +627,7 @@ async def test_a_driver_with_no_wizard_is_left_alone(tmp_path):
         "UNASSIGNED",
         "NOT_SIGNED_UP",
         "AWAITING_CORRECTION_PARAMETER",
-        None,
+        pytest.param(None),
     ],
     ids=["after-approve", "after-withdrawal", "changes-already-requested", "panel-replaced"],
 )
