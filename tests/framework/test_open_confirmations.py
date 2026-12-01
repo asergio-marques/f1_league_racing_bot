@@ -36,7 +36,8 @@ from tests.support.change_queue import (
     stopped_job,
 )
 
-NOT_YET = "#750: no confirmation is noted open or recorded as lapsed at the next start yet"
+NOT_YET = ("#750: the stop notice of a confirmation's end note does not yet say that discarding it "
+           "may make the next start record that confirmation as lapsed")
 
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 WHAT = "`/round amend` of round 3"
@@ -46,6 +47,9 @@ NAMED = member_named("Admin", 4242)
 # (`OutputRouter._as_log_line`): Admin as a line there shows them.
 NAMED_IN_LOG = NAMED.replace("<@4242>", "`<@4242>`")
 LAPSED_AT_STOP = "It lapsed when the bot stopped."
+# What the stop notice of an end note says of a Discard: the row stays, so the next start records
+# the confirmation as lapsed though it was answered (the owner's call, 2026-12-01).
+DISCARD_MAY_LAPSE = "Discarding it may make the next start record this confirmation as lapsed."
 
 
 @pytest.fixture
@@ -202,12 +206,17 @@ async def test_a_restore_s_staged_file_loses_its_open_confirmations(tmp_path):
         db.close()
 
 
-@pytest.mark.parametrize("job", ["opened", "ended"])
+@pytest.mark.parametrize("job", [
+    "opened",
+    pytest.param("ended", marks=pytest.mark.xfail(strict=True, reason=NOT_YET)),
+])
 async def test_a_stopped_note_is_named_for_the_command_and_its_member(env, job):
     """Admin's panel for `/round amend` of round 3 is noted open, or noted ended once Go is
     pressed, while the table cannot be written: the queue stops, and its notice names the job as
     "recording that a confirmation opened" (or "ended"), for `/round amend` of round 3's
-    confirmation, and names Admin as the log channel shows them (D6, D7)."""
+    confirmation, and names Admin as the log channel shows them (D6, D7). The end note's notice says
+plainly that discarding it may make the next start record that confirmation as lapsed, its row
+being left behind; the open note's does not, since discarding it leaves no row."""
     from leaguebot.framework.services.posting.one_shot_view import OneShotView
 
     import discord
@@ -246,6 +255,7 @@ async def test_a_stopped_note_is_named_for_the_command_and_its_member(env, job):
     assert f"recording that a confirmation {job}" in notice
     assert f"{WHAT}'s confirmation" in notice
     assert NAMED_IN_LOG in notice
+    assert (DISCARD_MAY_LAPSE in notice) == (job == "ended")
 
 
 async def test_a_stopped_start_job_is_named_for_no_command_or_member(env):
