@@ -747,7 +747,8 @@ def tier_member(tier: str | None, *, member_id: int = MEMBER_ID, display_name: s
 
 
 def member_interaction(bot: Any, *, user: Any = None, created_at: datetime | None = None) -> Any:
-    """A member's interaction, not yet answered: its response, edits and follow-ups are recorded."""
+    """A member's interaction, not yet answered: its response, its edit of the message pressed,
+    its edits and its follow-ups are recorded."""
     interaction = MagicMock()
     interaction.client = bot
     interaction.guild_id = SERVER_ID
@@ -763,6 +764,8 @@ def member_interaction(bot: Any, *, user: Any = None, created_at: datetime | Non
 
     interaction.response.send_message = AsyncMock(side_effect=_answer)
     interaction.response.defer = AsyncMock(side_effect=_answer)
+    # A press answered by editing the message its buttons are on, as a panel closes in place.
+    interaction.response.edit_message = AsyncMock(side_effect=_answer)
     interaction.response.is_done = MagicMock(side_effect=lambda: answered["done"])
     interaction.edit_original_response = AsyncMock()
     # A follow-up sent with `wait=True` is a message the queue edits, as Discord's is.
