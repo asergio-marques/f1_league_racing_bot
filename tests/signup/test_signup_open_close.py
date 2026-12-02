@@ -963,9 +963,6 @@ CLOSE_LAPSED = (
 )
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#750: Confirm Close does not yet close its panel in place"
-)
 async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     """The reply and the log say what the close did, not what the confirmation feared. The log
     used to record `in_progress_drivers_discarded: true` whoever was waiting (issue #128).
@@ -996,7 +993,6 @@ async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     assert "discarded" not in log
 
 
-@pytest.mark.xfail(strict=True, reason="#750: Cancel does not yet close its panel in place")
 async def test_cancelling_the_close_is_recorded_and_signups_stay_open(tmp_path):
     """A driver is mid-signup, `/signup close` asks, and the manager presses Cancel: signups stay
     open, the confirmation itself reads "❌ Cancelled. Signups remain open." with its buttons gone
@@ -1055,9 +1051,6 @@ async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_
     ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#750: the close confirmation does not yet refuse another member's press"
-)
 @pytest.mark.parametrize("button", ["confirm", "cancel"])
 async def test_only_the_manager_who_asked_may_answer_the_close_confirmation(tmp_path, button):
     """A driver is mid-signup and Manager (42) runs `/signup close`, which asks. Sam (43), another
@@ -1079,9 +1072,6 @@ async def test_only_the_manager_who_asked_may_answer_the_close_confirmation(tmp_
     assert not view.is_finished()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#750: the close confirmation does not yet refuse a second press"
-)
 async def test_a_close_confirmation_answers_one_press_only(tmp_path):
     """A driver is mid-signup and `/signup close` asks. The manager presses Confirm Close, and
     then, before the close has run, presses Cancel on the same confirmation. The Cancel is told

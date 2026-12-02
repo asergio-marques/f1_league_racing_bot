@@ -25,9 +25,12 @@ from discord import app_commands
 
 from leaguebot.core.services.rounds import track_service
 from leaguebot.core.utils.input_validator import parse_datetime
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.services.posting.output_router import OutputRouter
+from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.interaction_errors import describe, describe_form
 from leaguebot.framework.utils.league_bot import LeagueBot
-from leaguebot.framework.utils.league_server import LeagueModal, LeagueView
+from leaguebot.framework.utils.league_server import LeagueModal
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.signup.models.switch import SWITCH_KEY
 from leaguebot.signup.services.channel_setting import KIND as SIGNUP_CHANNEL_KIND
@@ -169,13 +172,13 @@ def _close_confirmation(returned: list[str], kept: list[str]) -> str:
     return "\n\n".join(parts)
 
 
-class ConfirmCloseView(LeagueView):
+class ConfirmCloseView(OneShotView):
     """Confirmation dialog for closing signups with in-progress drivers (T018).
 
-    It keeps the interaction of the `/signup close` that asked, so that a cancel and a lapse
-    are recorded as that command's, naming the manager who ran it, and so that a lapse can take
-    the buttons down through the command's own reply. Asking records nothing by itself: only
-    the outcome does, and a restart that drops the question drops it unrecorded.
+    It closes in place, with no buttons, on a confirm, a cancel and a lapse, answers a press by
+    anyone but the manager who ran `/signup close` with a refusal, and is noted open and ended on
+    the queue so that a stop while it stands is recorded as a lapse at the next start
+    (`OneShotView`). A cancel and a lapse are recorded as that command's, naming the manager.
 
     It also keeps the Sign Up button message of the window it asked about. The buttons stand for
     five minutes, and Confirm hands that message to the close, which refuses where the window is
@@ -189,25 +192,40 @@ class ConfirmCloseView(LeagueView):
     _STAYS_OPEN = "Signups remain open. Run /signup close again to close them."
 
     def __init__(
-        self, bot: LeagueBot, asked: discord.Interaction, window: int | None
+        self,
+        *,
+        change_queue: ChangeQueue,
+        output_router: OutputRouter,
+        member: discord.abc.User,
+        window: int | None,
     ) -> None:
-        super().__init__(timeout=300)
-        self._bot = bot
-        self._asked = asked
+        super().__init__(
+            change_queue=change_queue,
+            output_router=output_router,
+            member=member,
+            what=self._WHAT,
+            lapse_detail=self._STAYS_OPEN,
+            timeout=300,
+        )
         self._window = window
-        self.confirmed = False
+        self._change_queue = change_queue
+        self._actor_id = member.id
 
     @discord.ui.button(label="Confirm Close", style=discord.ButtonStyle.danger)
     async def confirm(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        self.confirmed = True
-        self.stop()
+        if interaction.user.id != self._actor_id:
+            await refuse(interaction, "⛔ Not your action.", what=describe(interaction, button))
+            return
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, "✅ Confirmed. The outcome follows.")
         # The count is the close's own, not the confirmation's: a driver may have finished
         # signing up, or started, in the five minutes the buttons stand (issue #128). The close
         # is judged again as it comes up to run, and refused where the window is no longer this
         # one (#491).
-        await self._bot.change_queue.ask(
+        await self._change_queue.ask(
             "signup.close",
             {
                 "cause": "command",
@@ -224,36 +242,19 @@ class ConfirmCloseView(LeagueView):
     async def cancel(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        self.stop()
-        await interaction.response.send_message(
-            "Action cancelled. Signups remain open.", ephemeral=True
-        )
+        if interaction.user.id != self._actor_id:
+            await refuse(interaction, "⛔ Not your action.", what=describe(interaction, button))
+            return
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, "❌ Cancelled. Signups remain open.")
         await record_abandoned(
-            self._bot,
+            interaction.client,
             interaction.user,
             what=self._WHAT,
             lapsed=False,
             detail=self._STAYS_OPEN,
         )
-
-    async def on_timeout(self) -> None:
-        """Record that nobody answered, and take the buttons down through the command's reply.
-
-        The takedown goes through the command's interaction, never a message's own `.edit`:
-        the confirmation is an ephemeral reply, which has no message the bot may edit. A reply
-        that cannot be edited is left, and does not cost the league its record.
-        """
-        await record_abandoned(
-            self._bot,
-            self._asked.user,
-            what=self._WHAT,
-            lapsed=True,
-            detail=self._STAYS_OPEN,
-        )
-        try:
-            await self._asked.edit_original_response(view=None)
-        except discord.HTTPException:
-            log.warning("could not take the close confirmation's buttons down", exc_info=True)
 
 
 #: The longest reason `/signup cancel` takes. The notice the driver's channel is told holds it
@@ -663,12 +664,18 @@ async def signup_close(bot: LeagueBot, interaction: discord.Interaction) -> None
             line += f" — <#{channel_id}>"
         group.append(line)
 
-    view = ConfirmCloseView(bot, interaction, cfg.signup_button_message_id)
+    view = ConfirmCloseView(
+        change_queue=bot.change_queue,
+        output_router=bot.output_router,
+        member=interaction.user,
+        window=cfg.signup_button_message_id,
+    )
     await interaction.response.send_message(
         _close_confirmation(returned, kept),
         view=view,
         ephemeral=True,
     )
+    view.bind(interaction.edit_original_response)
 
 
 async def signup_unassigned_list(bot: LeagueBot, interaction: discord.Interaction) -> None:
