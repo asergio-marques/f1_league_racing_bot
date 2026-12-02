@@ -575,23 +575,35 @@ async def _choose(league: ReviewLeague, picker: Any, button: Any) -> Any:
     return press
 
 
+@pytest.mark.parametrize("left_by", ["race", "discarded take-down"])
 async def test_a_picker_left_by_an_ended_resubmission_cannot_enter_the_next_one(
-    tmp_path, monkeypatch,
+    tmp_path, monkeypatch, left_by,
 ):
     """The season has two points configurations attached. Alex resubmits round 3 and pastes its
-    Qualifying, and its picker lands as Cancel ends the resubmission, so its record is never
-    kept and the end leaves it standing with live buttons (its row is deleted here to stand for
-    that race). Alex presses Resubmit again, and before pasting anything presses "Standard" on
-    the old picker. He is told privately that the resubmission has ended; nothing is drafted for
-    the new resubmission, and the queue is not stopped."""
+    Qualifying, and Cancel ends the resubmission with the picker left standing with live
+    buttons, in one of two ways:
+
+    - **race:** the picker landed as Cancel ended the resubmission, so its record was never kept
+      (its row is deleted here to stand for that race);
+    - **discarded take-down:** Discord refused the edit that closes it, and a league admin
+      discarded that job, so the picker keeps its buttons and its record.
+
+    Alex presses Resubmit again, and before pasting anything presses "Standard" on the old
+    picker. He is told privately that the resubmission has ended; nothing is drafted for the new
+    resubmission, and the queue is not stopped."""
     league = await _reviewing(tmp_path, monkeypatch)
     await _two_configs(league)
     await _press_resubmit(league)
     await _type(league, QUALI_PASTE)
     [stranded] = _pickers(league)
-    async with get_connection(league.db_path) as db:
-        await db.execute("DELETE FROM config_choices WHERE message_id = ?", (stranded.id,))
-        await db.commit()
+    if left_by == "race":
+        async with get_connection(league.db_path) as db:
+            await db.execute("DELETE FROM config_choices WHERE message_id = ?", (stranded.id,))
+            await db.commit()
+    else:
+        stranded.edit = AsyncMock(
+            side_effect=http_error(discord.Forbidden, status=403, text="Missing Permissions")
+        )
 
     view = _announcement(league).view
     press = member_interaction(league.bot, user=_manager())
@@ -599,6 +611,12 @@ async def test_a_picker_left_by_an_ended_resubmission_cannot_enter_the_next_one(
     cancel = next(item for item in view.children if getattr(item, "label", None) == "Cancel")
     await cancel.callback(press)
     await run_queue(league.bot)
+    if left_by != "race":
+        assert (await stopped_job(league.db_path, LANE))["name"] == "take_down_choice"
+        await discard_job(league.bot, lane=LANE)
+        assert await _rows(league, "SELECT message_id FROM config_choices") == [
+            {"message_id": stranded.id}
+        ]
     assert _pickers(league) == [stranded]
 
     await _press_resubmit(league)

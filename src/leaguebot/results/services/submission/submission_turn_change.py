@@ -203,14 +203,17 @@ async def _session_entered(
 
 async def _picker_recorded(db: aiosqlite.Connection, payload: dict[str, Any]) -> bool:
     """Whether the resubmission picker a choice was pressed on (``choice_message_id``) is recorded
-    for the payload's round. A choice that names no picker is taken as recorded."""
+    for the payload's round under the resubmission now in hand (``resubmission_change``). A choice
+    that names no picker is taken as recorded."""
     pressed = payload.get("choice_message_id")
     if pressed is None:
         return True
     found = await (
         await db.execute(
-            "SELECT 1 FROM config_choices WHERE message_id = ? AND round_id = ? "
-            "AND resubmission = 1",
+            "SELECT 1 FROM config_choices AS c JOIN round_submission_channels AS r "
+            "ON r.round_id = c.round_id "
+            "WHERE c.message_id = ? AND c.round_id = ? AND c.resubmission = 1 "
+            "AND c.resubmission_change IS r.resubmission_change",
             (int(pressed), int(payload["round_id"])),
         )
     ).fetchone()
@@ -786,12 +789,14 @@ def turn_steps(
         payload = ctx.step_payload
         await db.execute(
             "INSERT OR REPLACE INTO config_choices "
-            "(message_id, channel_id, round_id, session_type, resubmission) "
-            "VALUES (?, ?, ?, ?, ?)",
+            "(message_id, channel_id, round_id, session_type, resubmission, resubmission_change) "
+            "VALUES (?, ?, ?, ?, ?, "
+            "(SELECT resubmission_change FROM round_submission_channels "
+            "WHERE round_id = ? AND ?))",
             (
                 int(result.result["message_id"]), int(payload["channel_id"]),
                 int(payload["settle"]["round_id"]), str(payload["settle"]["session_type"]),
-                int(resubmission),
+                int(resubmission), int(payload["settle"]["round_id"]), int(resubmission),
             ),
         )
 
@@ -889,7 +894,8 @@ def _checking(
     on the message with no one to answer it.
 
     A resubmission's choice is refused, as its resubmission having ended, where the picker pressed
-    is not recorded (`_picker_recorded`). Every picker of a resubmission is recorded in the save
+    is not recorded under the resubmission in hand (`_picker_recorded`). One recorded under an
+    earlier resubmission was left standing by a take-down a league admin discarded. Every picker of a resubmission is recorded in the save
     that follows its post, so one with no row was posted as Cancel or a restart ended its
     resubmission (or its record is still being saved, when a press is refused and may be made
     again a moment later): it stands untracked, and without this a press on it once a new resubmission has started would enter the

@@ -324,6 +324,10 @@ CREATE TABLE round_submission_channels (
     -- approval_message_id: the report stage's approval question in the submission channel, saved
     -- with its post, so that a staging on a review built afresh withdraws it.
     approval_message_id INTEGER,
+    -- resubmission_change: the change that started the round's latest resubmission, which each of
+    -- its pickers is recorded under, so that a picker an earlier resubmission left cannot choose
+    -- in a later one.
+    resubmission_change INTEGER,
     UNIQUE (round_id)
 );
 
@@ -336,7 +340,10 @@ CREATE TABLE config_choices (
     round_id     INTEGER NOT NULL
                      REFERENCES rounds(id),
     session_type TEXT    NOT NULL,
-    resubmission INTEGER NOT NULL DEFAULT 0
+    resubmission INTEGER NOT NULL DEFAULT 0,
+    -- resubmission_change: for a resubmission's picker, the change that started that resubmission
+    -- (round_submission_channels.resubmission_change as the picker was recorded).
+    resubmission_change INTEGER
 );
 
 -- tracks
