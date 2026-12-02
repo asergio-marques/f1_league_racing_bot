@@ -19,7 +19,7 @@ job is armed.
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 import discord
 import pytest
@@ -27,7 +27,14 @@ import pytest
 from leaguebot.framework.db.database import get_connection
 from leaguebot.image.cogs.image_cog import ImageCog
 from leaguebot.image.cogs.use_pfp_commands import PortraitTimeConfirm, PortraitTimeModal
-from tests.support.change_queue import run_queue
+from tests.support.change_queue import (
+    change_rows,
+    lapses_at_next_start,
+    member,
+    panel_closings,
+    run_queue,
+    settle_background,
+)
 from tests.support.image_cog_doubles import (
     QUEUED_MEMBER as MEMBER,
     assert_one_line,
@@ -60,6 +67,18 @@ STORED_AT_RESTART = (
 ENDED = (
     "\n  Daily driver-portrait updates are unchanged."
     "\n  Run `/images use-pfp daily-toggle` again to enable them."
+)
+#: What the confirmation itself reads once answered or lapsed, its buttons gone (#750).
+CONFIRMED = "✅ Confirmed. The outcome follows."
+CANCELLED = "❌ Cancelled. Daily driver-portrait updates are unchanged."
+LAPSED = (
+    "⏱️ This confirmation lapsed. Daily driver-portrait updates are unchanged. "
+    "Run `/images use-pfp daily-toggle` again to enable them."
+)
+#: The log channel's line where Discord would not let the confirmation's buttons be removed.
+BUTTONS_LEFT = (
+    f"{MEMBER} | {DAILY} | ⚠️ The confirmation's buttons could not be removed; "
+    "a press of one is refused."
 )
 #: Each toggle's command body, and the command as a league types it.
 COMMANDS = {
@@ -325,10 +344,11 @@ async def test_a_readable_time_asks_for_confirmation_before_committing(tmp_path)
     assert await _portraits(league) == {**PACKAGED, "use_pfp": 1}
 
 
+@pytest.mark.xfail(strict=True, reason="#750: Confirm does not yet close its panel in place")
 async def test_confirming_stores_the_time_enables_the_job_and_arms_it(tmp_path):
-    """Confirm takes its buttons down, so the same confirmation cannot be pressed again, and is
-    acknowledged; once run, the time and the flag are stored, the job armed, and the reply names
-    the time."""
+    """Confirm closes its panel in place, which reads "✅ Confirmed. The outcome follows." with no
+    buttons, so the same confirmation cannot be pressed again (#750), and is acknowledged; once
+    run, the time and the flag are stored, the job armed, and the reply names the time."""
     cog, league = await _league(tmp_path, use_pfp=True)
     view, _submitted = await _confirmation(cog, league)
 
@@ -339,8 +359,8 @@ async def test_confirming_stores_the_time_enables_the_job_and_arms_it(tmp_path):
     assert portrait_refresh_times(league.scheduler) == ["19:00"]
     _acknowledged(interaction)
     assert "19:00 UTC" in interaction.said[-1]
-    interaction.response.edit_message.assert_awaited()
-    assert interaction.response.edit_message.await_args.kwargs.get("view", "kept") is None
+    assert panel_closings(interaction.response.edit_message) == [CONFIRMED]
+    assert view.is_finished()
 
 
 async def test_cancelling_the_confirmation_changes_nothing(tmp_path):
@@ -382,7 +402,11 @@ def _http_error() -> discord.HTTPException:
     return discord.HTTPException(MagicMock(status=500, reason="Server Error"), "gone")
 
 
+@pytest.mark.xfail(strict=True, reason="#750: Cancel does not yet close its panel in place")
 async def test_cancelling_is_recorded_and_takes_the_buttons_down(tmp_path):
+    """Race Control presses Cancel on the confirmation for 19:00: one cancel line records it, and
+    the confirmation itself reads "❌ Cancelled. Daily driver-portrait updates are unchanged."
+    with no buttons, no separate reply sent (#750)."""
     cog, league = await _league(tmp_path, use_pfp=True)
     view, _submitted = await _confirmation(cog, league)
     press = _interaction(league)
@@ -390,25 +414,46 @@ async def test_cancelling_is_recorded_and_takes_the_buttons_down(tmp_path):
     await view.cancel.callback(press)
 
     assert logged(league.bot) == [f"↩️ {DAILY} cancelled by {MEMBER}{ENDED}"]
-    press.response.edit_message.assert_awaited()
-    assert press.response.edit_message.await_args.kwargs.get("view", "kept") is None
+    assert panel_closings(press.response.edit_message) == [CANCELLED]
+    press.response.send_message.assert_not_awaited()
+    press.followup.send.assert_not_awaited()
+    assert view.is_finished()
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#750: the confirmation neither notes itself open nor says it lapsed in place",
+)
 async def test_a_lapse_is_recorded_naming_who_opened_it_and_takes_the_buttons_down(tmp_path):
+    """Race Control submits 19:00 and answers nothing until the confirmation lapses: one lapse
+    line records it as started by Race Control, its two lines beneath, and the form's own reply
+    itself reads "⏱️ This confirmation lapsed. Daily driver-portrait updates are unchanged. Run
+    `/images use-pfp daily-toggle` again to enable them." with no buttons (#750). The confirmation
+    noted itself open on the queue as it was posted, so that a stop while it stood would have the
+    next start record the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
     cog, league = await _league(tmp_path, use_pfp=True)
     view, submitted = await _confirmation(cog, league)
+    await settle_background()
+    await run_queue(league.bot)
 
     await view.on_timeout()
 
-    assert logged(league.bot) == [
-        f"⌛ {DAILY} lapsed unconfirmed (started by {MEMBER}){ENDED}"
+    lapse = f"⌛ {DAILY} lapsed unconfirmed (started by {MEMBER}){ENDED}"
+    assert logged(league.bot) == [lapse]
+    assert panel_closings(submitted.edit_original_response) == [LAPSED]
+    assert lapses_at_next_start(await change_rows(league.db_path)) == [
+        f"{lapse.replace('`<@42>`', '<@42>')}\n  It lapsed when the bot stopped."
     ]
-    submitted.edit_original_response.assert_awaited()
-    assert submitted.edit_original_response.await_args.kwargs.get("view", "kept") is None
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#750: a refused edit of the panel is not yet said in the log channel"
+)
 @pytest.mark.parametrize("ending", ["cancel", "lapse"])
 async def test_an_ending_is_recorded_though_the_buttons_cannot_be_taken_down(ending, tmp_path):
+    """Race Control cancels the confirmation, or lets it lapse, and Discord refuses to edit it:
+    the ending is recorded all the same, and one more line in the log channel says the
+    confirmation's buttons could not be removed and that a press of one is refused."""
     cog, league = await _league(tmp_path, use_pfp=True)
     view, submitted = await _confirmation(cog, league)
 
@@ -423,7 +468,9 @@ async def test_an_ending_is_recorded_though_the_buttons_cannot_be_taken_down(end
         mark = "⌛ "
 
     lines = logged(league.bot)
-    assert len(lines) == 1 and lines[0].startswith(f"{mark}{DAILY} "), lines
+    assert len(lines) == 2, lines
+    assert BUTTONS_LEFT in lines
+    assert sum(line.startswith(f"{mark}{DAILY} ") for line in lines) == 1, lines
 
 
 # ── The success is recorded only once the daily job is armed (F2) ────────
@@ -490,33 +537,32 @@ async def test_a_second_press_of_confirm_saves_nothing_and_is_refused(tmp_path):
     ) == 1, lines
 
 
-async def test_the_confirmation_is_not_stopped_until_cancel_and_confirm_have_finished(
-    tmp_path, monkeypatch
-):
-    """A stopped view answers no press at all, so stopping one before its press has finished
-    would leave a second press unanswered and unrecorded rather than refused: a cancel is not
-    stopped while its ending is recorded, nor a confirm while its change is asked."""
+@pytest.mark.xfail(
+    strict=True, reason="#750: the confirmation does not yet refuse another member's press"
+)
+@pytest.mark.parametrize("button", ["confirm", "cancel"])
+async def test_only_the_member_who_opened_the_confirmation_may_answer_it(button, tmp_path):
+    """Race Control (42) submits 19:00 and is asked to confirm. Sam (43), another member, presses
+    Confirm or Cancel on it. Sam is told "⛔ Not your action.", one refusal line records it naming
+    Sam, and nothing else happens: the setting is unchanged, nothing is audited or armed, no
+    cancel is recorded, and the confirmation stands as it was, buttons and all."""
     cog, league = await _league(tmp_path, use_pfp=True)
-    cancelled, _submitted = await _confirmation(cog, league)
-    confirmed, _submitted = await _confirmation(cog, league)
-    while_posting, while_asking = [], []
-    league.bot.output_router.post_log = AsyncMock(
-        side_effect=lambda *_args, **_kwargs: while_posting.append(cancelled.is_finished())
-    )
-    ask = league.bot.change_queue.ask
+    view, _submitted = await _confirmation(cog, league)
+    press = _interaction(league)
+    press.user = member(43, "Sam", "Sam#0001")
 
-    async def _asking(*args, **kwargs):
-        while_asking.append(confirmed.is_finished())
-        return await ask(*args, **kwargs)
+    await getattr(view, button).callback(press)
+    await run_queue(league.bot)
 
-    monkeypatch.setattr(league.bot.change_queue, "ask", _asking)
-
-    await cancelled.cancel.callback(_interaction(league))
-    await confirmed.confirm.callback(_interaction(league))
-
-    assert while_posting[0] is False
-    assert while_asking == [False]
-    assert cancelled.is_finished() and confirmed.is_finished()
+    assert "⛔ Not your action." in said(press)
+    lines = logged(league.bot)
+    assert len(lines) == 1, lines
+    assert lines[0].startswith("⛔ ") and "refused for Sam (`<@43>`)" in lines[0], lines[0]
+    assert await _portraits(league) == {**PACKAGED, "use_pfp": 1}
+    assert await audit_rows(league.db_path) == []
+    assert portrait_refresh_times(league.scheduler) == []
+    assert panel_closings(press.response.edit_message) == []
+    assert not view.is_finished()
 
 
 # ── Checked again on submit (F5) ──────────────────────────────────────────

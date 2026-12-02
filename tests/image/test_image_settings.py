@@ -210,21 +210,31 @@ def _import_file(xml: str) -> Ask:
     return _slash("config_colour_xml_import", "images config colour-xml-import", file=attachment)
 
 
+#: Why a test pressing the daily portrait confirmation fails until #750 lands.
+NOT_YET_ONE_SHOT = (
+    "#750: PortraitTimeConfirm does not yet take the change queue and the output router"
+)
+
+
 def _confirm(time_of_day: str) -> Ask:
     """Press ✅ Confirm on the daily portrait confirmation offered for *time_of_day* UTC."""
     async def ask(league: Any) -> Any:
-        from leaguebot.image.cogs.image_cog import ImageCog
         from leaguebot.image.cogs.use_pfp_commands import PortraitTimeConfirm
 
         opened = interaction(league.bot, "images use-pfp daily-toggle")
-        view = PortraitTimeConfirm(ImageCog(league.bot), time_of_day, opened)
+        view = PortraitTimeConfirm(
+            member=opened.user,
+            change_queue=league.bot.change_queue,
+            output_router=league.bot.output_router,
+            normalised=time_of_day,
+        )
         press = interaction(league.bot)
 
-        async def _take_down(*_args: Any, **_kwargs: Any) -> None:
+        async def _closed(*_args: Any, **_kwargs: Any) -> None:
             # Editing the message the buttons sit on answers the press, as Discord's does.
             press.response.is_done = MagicMock(return_value=True)
 
-        press.response.edit_message = AsyncMock(side_effect=_take_down)
+        press.response.edit_message = AsyncMock(side_effect=_closed)
         await view.confirm.callback(press)
         return press
     return ask
@@ -639,6 +649,7 @@ async def test_each_portrait_toggle_saves_with_its_audit_entry_and_line(tmp_path
     await _saves_with_record(tmp_path, CASES[route])
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET_ONE_SHOT)
 async def test_confirming_daily_portraits_saves_the_time_and_the_flag_in_one_save(tmp_path):
     """✅ Confirm on daily portrait updates at 04:30 UTC, portraits obtained from Discord: once
     run, the time and the flag are stored, with one `IMAGE_CONFIG_SET` entry holding both, the
@@ -732,6 +743,7 @@ async def test_an_output_whose_drawings_broke_meanwhile_is_refused_when_it_runs_
     assert "Calendar: the drawing file can't be found" in lines[0]
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET_ONE_SHOT)
 async def test_the_daily_job_is_armed_by_a_job_after_the_save(tmp_path):
     """✅ Confirm on daily updates at 04:30: the save stores the time and the flag without
     arming the job or writing the Success line; the job after it arms the job at 04:30 and
@@ -752,7 +764,13 @@ async def test_the_daily_job_is_armed_by_a_job_after_the_save(tmp_path):
     assert (await log_lines(league)).count(success) == 1
 
 
-@pytest.mark.parametrize("route", ["confirm", "master-toggle"])
+@pytest.mark.parametrize(
+    "route",
+    [
+        pytest.param("confirm", marks=pytest.mark.xfail(strict=True, reason=NOT_YET_ONE_SHOT)),
+        "master-toggle",
+    ],
+)
 async def test_a_daily_job_that_cannot_be_armed_is_reported_as_today_and_the_lane_goes_on(
     tmp_path, route
 ):
@@ -789,6 +807,7 @@ async def test_a_daily_job_that_cannot_be_armed_is_reported_as_today_and_the_lan
     assert last_said(behind) == "✅ Clock format set to **12-hour (2:30 PM)**."
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET_ONE_SHOT)
 async def test_a_stop_after_daily_portraits_are_saved_arms_the_job_when_the_change_carries_on(
     tmp_path
 ):
@@ -1327,7 +1346,14 @@ async def test_a_sub_toggle_whose_partner_was_switched_off_ahead_is_refused_when
 KINDS = {case.kind: name for name, case in reversed(list(CASES.items()))}
 
 
-@pytest.mark.parametrize("kind", sorted(KINDS))
+@pytest.mark.parametrize(
+    "kind",
+    [
+        pytest.param(kind, marks=pytest.mark.xfail(strict=True, reason=NOT_YET_ONE_SHOT))
+        if kind == "daily_portraits" else kind
+        for kind in sorted(KINDS)
+    ],
+)
 async def test_the_image_settings_are_acknowledged_naming_what_is_set(tmp_path, kind):
     """One command, form, import or button of each of the eleven image settings is answered
     first with the queue's acknowledgement naming what is being set (a deferred one's as a
