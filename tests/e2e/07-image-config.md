@@ -1421,7 +1421,7 @@ their refusals and their record. No view shows them while the season is under wa
     **Do:** press **Cancel**.
 
     **Expect:**
-    - the buttons taken off the message, and a reply: `❌ Cancelled. Daily driver-portrait updates are unchanged.`
+    - the question itself replaced by `❌ Cancelled. Daily driver-portrait updates are unchanged.`, with no buttons, and no separate reply;
     - **Log:**
       ```
       ↩️ `/images use-pfp daily-toggle` cancelled by <you>
@@ -1433,8 +1433,9 @@ their refusals and their record. No view shows them while the season is under wa
     nothing for two minutes.
 
     **Expect:**
-    - step 98's question with `**03:00 UTC**`; after two minutes, its buttons taken off and
-      nothing else said to you;
+    - step 98's question with `**03:00 UTC**`; after two minutes, the question itself replaced by
+      ``⏱️ This confirmation lapsed. Daily driver-portrait updates are unchanged. Run `/images use-pfp daily-toggle` again to enable them.``,
+      with no buttons, and nothing else said to you;
     - **Log:**
       ```
       ⌛ `/images use-pfp daily-toggle` lapsed unconfirmed (started by <you>)
@@ -1447,7 +1448,7 @@ their refusals and their record. No view shows them while the season is under wa
      time back.)
 
      **Expect:**
-     - the buttons taken off the question;
+     - the question itself replaced by `✅ Confirmed. The outcome follows.`, with no buttons;
      - **Ack:** `Enabling daily driver-portrait updates at **03:00 UTC**`
      - **Then:** `✅ **Daily driver-portrait updates** enabled, running at **03:00 UTC** each day.`
      - **Log**, written once the daily job is scheduled:
