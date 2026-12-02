@@ -575,7 +575,6 @@ async def _choose(league: ReviewLeague, picker: Any, button: Any) -> Any:
     return press
 
 
-
 async def test_a_picker_left_by_an_ended_resubmission_cannot_enter_the_next_one(
     tmp_path, monkeypatch,
 ):
@@ -616,6 +615,7 @@ async def test_a_picker_left_by_an_ended_resubmission_cannot_enter_the_next_one(
     assert await _rows(league, "SELECT session_type FROM resubmission_drafts "
                                "WHERE round_id = ?", ROUND_ID) == []
     assert await stopped_job(league.db_path) is None
+
 
 @pytest.mark.parametrize("end", ["cancel", "restart"])
 async def test_a_resubmission_s_picker_closes_when_the_resubmission_ends(
