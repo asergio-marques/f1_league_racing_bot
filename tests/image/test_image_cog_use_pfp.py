@@ -344,7 +344,6 @@ async def test_a_readable_time_asks_for_confirmation_before_committing(tmp_path)
     assert await _portraits(league) == {**PACKAGED, "use_pfp": 1}
 
 
-@pytest.mark.xfail(strict=True, reason="#750: Confirm does not yet close its panel in place")
 async def test_confirming_stores_the_time_enables_the_job_and_arms_it(tmp_path):
     """Confirm closes its panel in place, which reads "✅ Confirmed. The outcome follows." with no
     buttons, so the same confirmation cannot be pressed again (#750), and is acknowledged; once
@@ -402,7 +401,6 @@ def _http_error() -> discord.HTTPException:
     return discord.HTTPException(MagicMock(status=500, reason="Server Error"), "gone")
 
 
-@pytest.mark.xfail(strict=True, reason="#750: Cancel does not yet close its panel in place")
 async def test_cancelling_is_recorded_and_takes_the_buttons_down(tmp_path):
     """Race Control presses Cancel on the confirmation for 19:00: one cancel line records it, and
     the confirmation itself reads "❌ Cancelled. Daily driver-portrait updates are unchanged."
@@ -420,10 +418,6 @@ async def test_cancelling_is_recorded_and_takes_the_buttons_down(tmp_path):
     assert view.is_finished()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#750: the confirmation neither notes itself open nor says it lapsed in place",
-)
 async def test_a_lapse_is_recorded_naming_who_opened_it_and_takes_the_buttons_down(tmp_path):
     """Race Control submits 19:00 and answers nothing until the confirmation lapses: one lapse
     line records it as started by Race Control, its two lines beneath, and the form's own reply
@@ -446,9 +440,6 @@ async def test_a_lapse_is_recorded_naming_who_opened_it_and_takes_the_buttons_do
     ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#750: a refused edit of the panel is not yet said in the log channel"
-)
 @pytest.mark.parametrize("ending", ["cancel", "lapse"])
 async def test_an_ending_is_recorded_though_the_buttons_cannot_be_taken_down(ending, tmp_path):
     """Race Control cancels the confirmation, or lets it lapse, and Discord refuses to edit it:
@@ -537,9 +528,6 @@ async def test_a_second_press_of_confirm_saves_nothing_and_is_refused(tmp_path):
     ) == 1, lines
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#750: the confirmation does not yet refuse another member's press"
-)
 @pytest.mark.parametrize("button", ["confirm", "cancel"])
 async def test_only_the_member_who_opened_the_confirmation_may_answer_it(button, tmp_path):
     """Race Control (42) submits 19:00 and is asked to confirm. Sam (43), another member, presses
