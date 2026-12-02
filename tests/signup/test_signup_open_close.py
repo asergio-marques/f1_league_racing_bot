@@ -57,10 +57,13 @@ from tests.support.change_queue import (
     SERVER_ID,
     Clock,
     change_rows,
+    lapses_at_next_start,
     league_bot,
     league_queue,
     member_interaction,
+    panel_closings,
     run_queue,
+    settle_background,
     stopped_job,
     tier_member,
     updated_reply,
@@ -931,11 +934,15 @@ async def _confirmation(tmp_path, *, in_progress=("PENDING_SIGNUP_COMPLETION",))
     return db_path, cog, asked, view
 
 
-def _pressed(cog):
-    """A press on the confirmation's buttons: its own interaction, whose response knows whether
-    it has been used, and whose client is the bot, so a refusal's line lands where it is read."""
+def _pressed(cog, *, member_id: int = 42, display_name: str = "Manager"):
+    """A press on the confirmation's buttons by *member_id* (the manager who asked, unless told
+    otherwise): its own interaction, whose response knows whether it has been used, whether by a
+    reply or by editing the message its buttons are on, as a panel closes in place, and whose
+    client is the bot, so a refusal's line lands where it is read."""
     interaction = _interaction()
     interaction.client = cog.bot
+    interaction.user.id = member_id
+    interaction.user.display_name = display_name
     state = {"done": False}
 
     async def _answer(*_args, **_kwargs):
@@ -944,9 +951,21 @@ def _pressed(cog):
     interaction.response.is_done = MagicMock(side_effect=lambda: state["done"])
     interaction.response.send_message = AsyncMock(side_effect=_answer)
     interaction.response.defer = AsyncMock(side_effect=_answer)
+    interaction.response.edit_message = AsyncMock(side_effect=_answer)
     return interaction
 
 
+#: What the close confirmation itself reads once answered or lapsed, its buttons gone (#750).
+CLOSE_CONFIRMED = "✅ Confirmed. The outcome follows."
+CLOSE_CANCELLED = "❌ Cancelled. Signups remain open."
+CLOSE_LAPSED = (
+    "⏱️ This confirmation lapsed. Signups remain open. Run /signup close again to close them."
+)
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#750: Confirm Close does not yet close its panel in place"
+)
 async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     """The reply and the log say what the close did, not what the confirmation feared. The log
     used to record `in_progress_drivers_discarded: true` whoever was waiting (issue #128).
@@ -955,13 +974,16 @@ async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     always was.
 
     Kimi (105) and a second driver (107) are still filling in the wizard; manager 77 runs
-    `/signup close`, presses Confirm Close, and the queue runs the close, which returns both."""
+    `/signup close`, presses Confirm Close, and the queue runs the close, which returns both. The
+    confirmation itself reads "✅ Confirmed. The outcome follows.", its buttons gone (#750)."""
     league = await _close_league(tmp_path, 105, 107)
     asked = await _league_close(league)
     view = asked.response.send_message.await_args.kwargs["view"]
     press = _league_manager(league)
 
     await view.confirm.callback(press)
+    assert panel_closings(press.response.edit_message) == [CLOSE_CONFIRMED]
+    assert view.is_finished()
     assert len(await _close_changes(league.db_path)) == 1
     await run_queue(league.bot)
 
@@ -974,17 +996,22 @@ async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     assert "discarded" not in log
 
 
+@pytest.mark.xfail(strict=True, reason="#750: Cancel does not yet close its panel in place")
 async def test_cancelling_the_close_is_recorded_and_signups_stay_open(tmp_path):
     """A driver is mid-signup, `/signup close` asks, and the manager presses Cancel: signups stay
-    open, they are told so, and one line records the cancel by them, saying signups remain open
-    and to run `/signup close` again to close them."""
+    open, the confirmation itself reads "❌ Cancelled. Signups remain open." with its buttons gone
+    and no separate message sent (#750), and one line records the cancel by them, saying signups
+    remain open and to run `/signup close` again to close them."""
     db_path, cog, _asked, view = await _confirmation(tmp_path)
     press = _pressed(cog)
 
     await view.cancel.callback(press)
 
     assert await _is_open(db_path)
-    assert "Signups remain open" in _replied(press)
+    assert panel_closings(press.response.edit_message) == [CLOSE_CANCELLED]
+    press.response.send_message.assert_not_awaited()
+    press.followup.send.assert_not_awaited()
+    assert view.is_finished()
     [line] = _lines(cog)
     first, *beneath = line.splitlines()
     assert first.startswith("↩️ ")
@@ -994,13 +1021,24 @@ async def test_cancelling_the_close_is_recorded_and_signups_stay_open(tmp_path):
     assert any("/signup close" in text and "again" in text for text in beneath)
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#750: the close confirmation neither notes itself open nor says it lapsed in place",
+)
 async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_taken_down(
     tmp_path,
 ):
     """A driver is mid-signup, `/signup close` asks, and nobody presses anything for five
     minutes: signups stay open, one line records the lapse as started by the manager, saying
-    signups remain open, and the buttons are taken down through the command's own reply."""
+    signups remain open, and the command's own reply itself reads "⏱️ This confirmation lapsed.
+    Signups remain open. Run /signup close again to close them.", its buttons gone (#750). The
+    confirmation noted itself open on the queue as it was posted, naming the manager and the
+    command as its lapse line does, so that a stop while it stood would have the next start record
+    the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
     db_path, cog, asked, view = await _confirmation(tmp_path)
+    await settle_background()
+    await run_queue(cog.bot)
+    asked.edit_original_response.reset_mock()
 
     await view.on_timeout()
 
@@ -1011,8 +1049,55 @@ async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_
     assert "/signup close" in first
     assert first.endswith("lapsed unconfirmed (started by Manager (`<@42>`))")
     assert any("Signups remain open." in text for text in beneath)
-    asked.edit_original_response.assert_awaited_once()
-    assert asked.edit_original_response.await_args.kwargs.get("view", "kept") is None
+    assert panel_closings(asked.edit_original_response) == [CLOSE_LAPSED]
+    assert lapses_at_next_start(await change_rows(db_path)) == [
+        f"{line.replace('`<@42>`', '<@42>')}\n  It lapsed when the bot stopped."
+    ]
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#750: the close confirmation does not yet refuse another member's press"
+)
+@pytest.mark.parametrize("button", ["confirm", "cancel"])
+async def test_only_the_manager_who_asked_may_answer_the_close_confirmation(tmp_path, button):
+    """A driver is mid-signup and Manager (42) runs `/signup close`, which asks. Sam (43), another
+    member, presses Confirm Close or Cancel on it. Sam is told "⛔ Not your action.", one refusal
+    line records it naming Sam, and nothing else happens: no close is asked, no cancel is
+    recorded, signups stay open, and the confirmation stands as it was, buttons and all."""
+    db_path, cog, _asked, view = await _confirmation(tmp_path)
+    press = _pressed(cog, member_id=43, display_name="Sam")
+
+    await getattr(view, button).callback(press)
+
+    assert "⛔ Not your action." in _replied(press)
+    [line] = _lines(cog)
+    assert line.startswith("⛔ ")
+    assert "refused for Sam (`<@43>`)" in line
+    assert await _close_changes(db_path) == []
+    assert await _is_open(db_path)
+    assert panel_closings(press.response.edit_message) == []
+    assert not view.is_finished()
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#750: the close confirmation does not yet refuse a second press"
+)
+async def test_a_close_confirmation_answers_one_press_only(tmp_path):
+    """A driver is mid-signup and `/signup close` asks. The manager presses Confirm Close, and
+    then, before the close has run, presses Cancel on the same confirmation. The Cancel is told
+    "ℹ️ This confirmation has already been answered.", one refusal line records it, no cancel is
+    recorded, and the one close the Confirm asked stands."""
+    db_path, cog, _asked, view = await _confirmation(tmp_path)
+
+    await view.confirm.callback(_pressed(cog))
+    second = _pressed(cog)
+    await view.cancel.callback(second)
+
+    assert "ℹ️ This confirmation has already been answered." in _replied(second)
+    [line] = _lines(cog)
+    assert line.startswith("⛔ ")
+    assert "refused for Manager (`<@42>`)" in line
+    assert len(await _close_changes(db_path)) == 1
 
 
 # (what changed after `/signup close` asked, as SQL on the window; what the refusal says)
