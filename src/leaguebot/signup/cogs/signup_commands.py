@@ -208,7 +208,7 @@ class ConfirmCloseView(OneShotView):
             timeout=300,
         )
         self._window = window
-        self._change_queue = change_queue
+        self._queue = change_queue
         self._actor_id = member.id
 
     @discord.ui.button(label="Confirm Close", style=discord.ButtonStyle.danger)
@@ -225,7 +225,7 @@ class ConfirmCloseView(OneShotView):
         # signing up, or started, in the five minutes the buttons stand (issue #128). The close
         # is judged again as it comes up to run, and refused where the window is no longer this
         # one (#491).
-        await self._change_queue.ask(
+        await self._queue.ask(
             "signup.close",
             {
                 "cause": "command",

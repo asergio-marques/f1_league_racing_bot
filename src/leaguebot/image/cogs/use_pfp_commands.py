@@ -121,7 +121,7 @@ class PortraitTimeConfirm(OneShotView):
                 f"Run `{DAILY_TOGGLE}` again to enable them."
             ),
         )
-        self._change_queue = change_queue
+        self._queue = change_queue
         self._normalised = normalised
         self._actor_id = member.id
 
@@ -137,7 +137,7 @@ class PortraitTimeConfirm(OneShotView):
         if not await self.claim(interaction):
             return
         await self.close(interaction, "✅ Confirmed. The outcome follows.")
-        await self._change_queue.ask(
+        await self._queue.ask(
             DAILY_PORTRAITS,
             {"time": self._normalised},
             interaction=interaction,
