@@ -575,6 +575,48 @@ async def _choose(league: ReviewLeague, picker: Any, button: Any) -> Any:
     return press
 
 
+
+async def test_a_picker_left_by_an_ended_resubmission_cannot_enter_the_next_one(
+    tmp_path, monkeypatch,
+):
+    """The season has two points configurations attached. Alex resubmits round 3 and pastes its
+    Qualifying, and its picker lands as Cancel ends the resubmission, so its record is never
+    kept and the end leaves it standing with live buttons (its row is deleted here to stand for
+    that race). Alex presses Resubmit again, and before pasting anything presses "Standard" on
+    the old picker. He is told privately that the resubmission has ended; nothing is drafted for
+    the new resubmission, and the queue is not stopped."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _two_configs(league)
+    await _press_resubmit(league)
+    await _type(league, QUALI_PASTE)
+    [stranded] = _pickers(league)
+    async with get_connection(league.db_path) as db:
+        await db.execute("DELETE FROM config_choices WHERE message_id = ?", (stranded.id,))
+        await db.commit()
+
+    view = _announcement(league).view
+    press = member_interaction(league.bot, user=_manager())
+    press.channel_id = SUBMISSION_CHANNEL
+    cancel = next(item for item in view.children if getattr(item, "label", None) == "Cancel")
+    await cancel.callback(press)
+    await run_queue(league.bot)
+    assert _pickers(league) == [stranded]
+
+    await _press_resubmit(league)
+    assert (await _row(league))["resubmitting"] == 1
+    late = await _choose(league, stranded, _button(stranded, "Standard"))
+    await run_queue(league.bot)
+
+    late.response.edit_message.assert_not_awaited()
+    said = [str(call.args[0] if call.args else call.kwargs.get("content", ""))
+            for call in [*late.response.send_message.await_args_list,
+                         *late.followup.send.await_args_list]
+            if call.kwargs.get("ephemeral")]
+    assert len(said) == 1 and "the resubmission has ended" in said[0], said
+    assert await _rows(league, "SELECT session_type FROM resubmission_drafts "
+                               "WHERE round_id = ?", ROUND_ID) == []
+    assert await stopped_job(league.db_path) is None
+
 @pytest.mark.parametrize("end", ["cancel", "restart"])
 async def test_a_resubmission_s_picker_closes_when_the_resubmission_ends(
     tmp_path, monkeypatch, end,

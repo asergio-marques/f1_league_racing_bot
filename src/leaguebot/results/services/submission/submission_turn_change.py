@@ -201,6 +201,22 @@ async def _session_entered(
     return found is not None
 
 
+async def _picker_recorded(db: aiosqlite.Connection, payload: dict[str, Any]) -> bool:
+    """Whether the resubmission picker a choice was pressed on (``choice_message_id``) is recorded
+    for the payload's round. A choice that names no picker is taken as recorded."""
+    pressed = payload.get("choice_message_id")
+    if pressed is None:
+        return True
+    found = await (
+        await db.execute(
+            "SELECT 1 FROM config_choices WHERE message_id = ? AND round_id = ? "
+            "AND resubmission = 1",
+            (int(pressed), int(payload["round_id"])),
+        )
+    ).fetchone()
+    return found is not None
+
+
 async def _take_down_other_pickers(
     db: aiosqlite.Connection, payload: dict[str, Any], *, resubmission: bool
 ) -> tuple[PlannedStep, ...]:
@@ -824,9 +840,9 @@ def turn_steps(
 
         A post already under way when that opening reads the rows is not caught: it lands after
         the read, and its record is dropped as this is asked again at the save, so the picker
-        stands untracked with live buttons. A press on it is refused by the choice's check while
-        the round is not being resubmitted; once a new resubmission starts, nothing ties the
-        press to the resubmission its paste belonged to. Pinned, for the waiting post, by
+        stands untracked with live buttons. A press on it is refused by the choice's check, which
+        refuses a resubmission's picker that is not recorded, so it cannot enter its paste into a
+        later resubmission (`_picker_recorded`). Pinned, for the waiting post, by
         `test_a_resubmission_s_picker_is_not_posted_once_cancel_has_ended_the_resubmission`."""
         async with get_connection(ctx.db_path) as db:
             row = await (
@@ -872,6 +888,13 @@ def _checking(
     resubmitting and clears the paste's mark, which a check that dropped the change would leave
     on the message with no one to answer it.
 
+    A resubmission's choice is refused, as its resubmission having ended, where the picker pressed
+    is not recorded (`_picker_recorded`). Every picker of a resubmission standing is recorded with
+    its post, so one with no row was posted as Cancel or a restart ended its resubmission: it stands
+    untracked, and without this a press on it once a new resubmission has started would enter the
+    ended one's paste into the new one. Pinned by
+    `test_a_picker_left_by_an_ended_resubmission_cannot_enter_the_next_one`.
+
     A configuration's choice is also refused where its session is already entered (a saved session
     of the round, or a draft that has a configuration or is cancelled): the member is told so, and
     nothing is asked. A picker for it should have been closed (see `entered_line`); this stands
@@ -892,6 +915,8 @@ def _checking(
                 return Verdict.not_due("the resubmission has ended")
             if not turn and await _session_entered(db, ctx.payload, resubmission=resubmission):
                 return Verdict.refuse(already_entered_line(ctx.payload))
+            if resubmission and not turn and not await _picker_recorded(db, ctx.payload):
+                return Verdict.not_due("the resubmission has ended")
         return Verdict.go()
 
     return check
