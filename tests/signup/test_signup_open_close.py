@@ -1017,10 +1017,6 @@ async def test_cancelling_the_close_is_recorded_and_signups_stay_open(tmp_path):
     assert any("/signup close" in text and "again" in text for text in beneath)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#750: the close confirmation neither notes itself open nor says it lapsed in place",
-)
 async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_taken_down(
     tmp_path,
 ):
@@ -1046,8 +1042,9 @@ async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_
     assert first.endswith("lapsed unconfirmed (started by Manager (`<@42>`))")
     assert any("Signups remain open." in text for text in beneath)
     assert panel_closings(asked.edit_original_response) == [CLOSE_LAPSED]
+    lapse = line.removesuffix("\n" + chr(0x2015) * 36).replace("`<@42>`", "<@42>")
     assert lapses_at_next_start(await change_rows(db_path)) == [
-        f"{line.replace('`<@42>`', '<@42>')}\n  It lapsed when the bot stopped."
+        f"{lapse}\n  It lapsed when the bot stopped."
     ]
 
 
