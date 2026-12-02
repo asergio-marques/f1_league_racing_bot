@@ -51,6 +51,8 @@ import discord
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.services.settings.config_service import ConfigService
+from leaguebot.framework.services.posting.open_confirmations import LAPSED_WHEN_STOPPED, OPEN
+from leaguebot.framework.utils.log_lines import abandoned_line
 from tests.support.connections import close_lent_connections
 
 SERVER_ID = 12408
@@ -268,13 +270,21 @@ def _content(call: Any) -> str:
     return str(call.kwargs.get("content", ""))
 
 
+def _closed_in_place(interaction: Any) -> bool:
+    """Whether *interaction*, a press, was answered by editing the panel it was pressed on, as a
+    one-shot panel closes in place (#750)."""
+    edited = getattr(interaction.response, "edit_message", None)
+    return isinstance(edited, AsyncMock) and bool(edited.await_args_list)
+
+
 def acknowledgement(interaction: Any) -> str:
     """What the member was first answered with: the interaction's response, or, where the
-    response was a deferral, its first follow-up, which takes the deferral's place."""
+    response was a deferral or the press's panel closing in place, its first follow-up, which
+    takes the response's place."""
     calls = interaction.response.send_message.await_args_list
     if calls:
         return _content(calls[0])
-    if interaction.response.defer.await_args_list:
+    if interaction.response.defer.await_args_list or _closed_in_place(interaction):
         followed = interaction.followup.send.await_args_list
         return _content(followed[0]) if followed else ""
     return ""
@@ -293,10 +303,17 @@ def followup_edits(interaction: Any) -> list[str]:
 
 def updated_reply(interaction: Any) -> str:
     """The reply as updated: the edits of the acknowledgement, then the follow-ups, in order, and
-    the edits of a follow-up that acknowledged a deferred press."""
+    the edits of a follow-up that acknowledged a deferred press. Where the press closed its panel
+    in place and its acknowledgement follow-up was then edited, the edits stand in that
+    follow-up's place, as the member sees it, ahead of the follow-ups after it: the reply is then
+    what it was updated to, as for a press whose acknowledgement was its response."""
     parts = [_content(call) for call in interaction.edit_original_response.await_args_list]
-    parts += [_content(call) for call in interaction.followup.send.await_args_list]
-    parts += followup_edits(interaction)
+    followed = [_content(call) for call in interaction.followup.send.await_args_list]
+    edits = followup_edits(interaction)
+    if _closed_in_place(interaction) and followed and edits:
+        parts += edits + followed[1:]
+    else:
+        parts += followed + edits
     return "\n".join(part for part in parts if part)
 
 
@@ -747,7 +764,8 @@ def tier_member(tier: str | None, *, member_id: int = MEMBER_ID, display_name: s
 
 
 def member_interaction(bot: Any, *, user: Any = None, created_at: datetime | None = None) -> Any:
-    """A member's interaction, not yet answered: its response, edits and follow-ups are recorded."""
+    """A member's interaction, not yet answered: its response, its edit of the message pressed,
+    its edits and its follow-ups are recorded."""
     interaction = MagicMock()
     interaction.client = bot
     interaction.guild_id = SERVER_ID
@@ -763,6 +781,8 @@ def member_interaction(bot: Any, *, user: Any = None, created_at: datetime | Non
 
     interaction.response.send_message = AsyncMock(side_effect=_answer)
     interaction.response.defer = AsyncMock(side_effect=_answer)
+    # A press answered by editing the message its buttons are on, as a panel closes in place.
+    interaction.response.edit_message = AsyncMock(side_effect=_answer)
     interaction.response.is_done = MagicMock(side_effect=lambda: answered["done"])
     interaction.edit_original_response = AsyncMock()
     # A follow-up sent with `wait=True` is a message the queue edits, as Discord's is.
@@ -770,6 +790,54 @@ def member_interaction(bot: Any, *, user: Any = None, created_at: datetime | Non
     followed.edit = AsyncMock()
     interaction.followup.send = AsyncMock(return_value=followed)
     return interaction
+
+
+def panel_closings(*edits: Any) -> list[str]:
+    """The texts a one-shot panel was closed with, its buttons taken away, through any of *edits*:
+    a press's own `response.edit_message`, or the edit the panel was bound to (#750)."""
+    return [
+        call.kwargs.get("content")
+        for edit in edits
+        for call in edit.await_args_list
+        if "view" in call.kwargs and call.kwargs["view"] is None
+    ]
+
+
+def lapses_at_next_start(asked: Any) -> list[str]:
+    """The line the next start would record for each one-shot panel noted open, were the bot to
+    stop while it stood (#750): its lapse line, built from the `confirmation.open` note as the
+    start job builds it, "It lapsed when the bot stopped." beneath. *asked* is a stand-in queue's
+    `ask`, or the rows of a real queue (`change_rows`).
+
+    Compared with the lapse line a panel records itself, it pins that the panel notes itself open
+    through the queue, naming the member who opened it and the panel as its own lapse does."""
+    if isinstance(asked, list):
+        notes = [json.loads(row["payload"]) for row in asked if row["kind"] == OPEN]
+    else:
+        notes = [
+            call.args[1]
+            for call in asked.await_args_list
+            if call.args and call.args[0] == OPEN
+        ]
+    return [
+        abandoned_line(
+            note["member_named"],
+            note["what"],
+            lapsed=True,
+            detail=f"{note['detail']}\n{LAPSED_WHEN_STOPPED}",
+        )
+        for note in notes
+    ]
+
+
+async def settle_background() -> None:
+    """Let the work a panel started in the background, its open and end notes, run to its end."""
+    from leaguebot.framework.utils import background
+
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if background._running:
+            await asyncio.gather(*list(background._running), return_exceptions=True)
 
 
 def reply_lost(interaction: Any) -> None:

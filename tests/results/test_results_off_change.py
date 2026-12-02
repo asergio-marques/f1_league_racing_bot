@@ -40,9 +40,11 @@ from tests.support.change_queue import (
     attach_queue,
     change_rows,
     discard_job,
+    followup_edits,
     http_error,
     league_double,
     maybe_await,
+    member,
     member_interaction,
     queued_log_lines,
     restart_queue,
@@ -362,7 +364,12 @@ async def _confirm(bot: Any, *, cascade: bool = False, interaction: Any = None) 
 
     cog = ModuleCog.__new__(ModuleCog)
     cog.bot = bot
-    view = _ConfirmDisableResultsView(cog, MEMBER_ID, cascade_attendance=cascade)
+    view = _ConfirmDisableResultsView(
+        member=member(MEMBER_ID),
+        change_queue=bot.change_queue,
+        output_router=bot.output_router,
+        cascade_attendance=cascade,
+    )
     interaction = interaction or member_interaction(bot)
     await type(view).confirm(view, interaction, view.confirm)
     return interaction
@@ -1200,8 +1207,15 @@ async def test_an_outcome_after_a_restart_is_left_to_the_log_channel(tmp_path):
 
     await _run_through_a_restart(bot, steps=1)
 
+    # Nothing updates the reply. Where the press closed its panel in place (#750), its
+    # acknowledgement is a follow-up of its own: that follow-up alone, never edited.
     interaction.edit_original_response.assert_not_awaited()
-    interaction.followup.send.assert_not_awaited()
+    sent = [
+        str(call.args[0] if call.args else call.kwargs.get("content", ""))
+        for call in interaction.followup.send.await_args_list
+    ]
+    assert len(sent) <= 1 and all(_acknowledges(text) for text in sent)
+    assert followup_edits(interaction) == []
     await _line_starting(bot, f"{NAMED} | /module disable results | Success")
     await _line_starting(bot, f"{NAMED} | /module disable results | Messages removed")
 

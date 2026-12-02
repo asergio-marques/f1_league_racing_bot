@@ -3,7 +3,7 @@
 Covers:
 - PenaltyReviewState dataclass fields
 - AddPenaltyModal fields and constructor
-- AppealsReviewView button custom_ids and state=None safety
+- PenaltyReviewView, AppealsReviewView and ApprovalView button custom_ids
 - _AppealsConfirmClearView existence and button styles
 
 `_pen_label` is covered in `test_penalty_wizard_rendering.py`.
@@ -42,7 +42,6 @@ from leaguebot.results.services.review.penalty_review_views import (
     AddPenaltyModal,
 )
 from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
-from leaguebot.results.services.review.review_prompts import prompt_views_at_start
 from leaguebot.results.services.review.review_state import PenaltyReviewState, StagedPardon
 from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.models.points_config import SessionType
@@ -156,34 +155,39 @@ class TestAddPenaltyModal:
         assert "Feature Race" in modal.title
 
 
+def _review_state() -> PenaltyReviewState:
+    """Round 1's review (division 2) in submission channel 3, a Feature Race entered and nothing
+    staged."""
+    return PenaltyReviewState(
+        round_id=1,
+        division_id=2,
+        submission_channel_id=3,
+        session_types_present=[SessionType.FEATURE_RACE],
+        db_path=":memory:",
+        bot=None,
+        queue=MagicMock(), server_config=AsyncMock(return_value=None), router=MagicMock(), attendance=MagicMock(),
+    )
+
+
 # ---------------------------------------------------------------------------
-# PenaltyReviewView — state=None safety (global restart registration)
+# PenaltyReviewView — custom_ids
 # ---------------------------------------------------------------------------
 
-class TestPenaltyReviewViewStateless:
-    async def test_no_state_does_not_raise(self):
-        view = PenaltyReviewView(state=None)
-        assert view.state is None
-
+class TestPenaltyReviewView:
     @pytest.mark.parametrize(
         "cid", [_CID_ADD, _CID_CONFIRM, _CID_APPROVE], ids=["add", "confirm", "approve"]
     )
     async def test_has_each_button(self, cid):
-        view = PenaltyReviewView(state=None)
+        view = PenaltyReviewView(state=_review_state())
         cids = {item.custom_id for item in view.children if isinstance(item, discord.ui.Button)}
         assert cid in cids
 
 
 # ---------------------------------------------------------------------------
-# AppealsReviewView — custom_ids and state=None safety
+# AppealsReviewView — custom_ids
 # ---------------------------------------------------------------------------
 
 class TestAppealsReviewView:
-    async def test_no_state_does_not_raise(self):
-        """Global restart registration must not raise with state=None."""
-        view = AppealsReviewView(state=None)
-        assert view.state is None
-
     def _button_cids(self, view: AppealsReviewView) -> set[str]:
         return {
             item.custom_id
@@ -197,7 +201,7 @@ class TestAppealsReviewView:
         ids=["add", "confirm", "approve"],
     )
     async def test_has_each_ar_button(self, cid):
-        view = AppealsReviewView(state=None)
+        view = AppealsReviewView(state=_review_state())
         assert cid in self._button_cids(view)
 
     @pytest.mark.parametrize(
@@ -265,39 +269,27 @@ class TestAppealsReviewView:
 
     async def test_timeout_is_none(self):
         """Persistent views must have timeout=None."""
-        view = AppealsReviewView(state=None)
+        view = AppealsReviewView(state=_review_state())
         assert view.timeout is None
 
 
 # ---------------------------------------------------------------------------
-# ApprovalView — state=None safety
+# ApprovalView
 # ---------------------------------------------------------------------------
 
 class TestApprovalView:
-    async def test_no_state_does_not_raise(self):
-        view = ApprovalView(state=None)
-        assert view.state is None
-
     async def test_timeout_is_none(self):
-        view = ApprovalView(state=None)
+        view = ApprovalView(state=_review_state())
         assert view.timeout is None
 
 
 # ---------------------------------------------------------------------------
-# Start-up registration covers every Remove button a prompt can carry (#623)
+# Every button an old review message can carry is answered after a restart (#623, #750)
 # ---------------------------------------------------------------------------
 
 def _crowded_state(*, penalties=0, pardons=0, corrections=0) -> PenaltyReviewState:
     """A review state holding as many entries as a prompt has room to show a Remove button for."""
-    state = PenaltyReviewState(
-        round_id=1,
-        division_id=2,
-        submission_channel_id=3,
-        session_types_present=[SessionType.FEATURE_RACE],
-        db_path=":memory:",
-        bot=None,
-        queue=MagicMock(), server_config=AsyncMock(return_value=None), router=MagicMock(), attendance=MagicMock(),
-    )
+    state = _review_state()
     penalty = StagedPenalty(
         driver_user_id=2, session_type=SessionType.FEATURE_RACE, penalty_type="DSQ", penalty_seconds=None
     )
@@ -314,33 +306,58 @@ def _crowded_state(*, penalties=0, pardons=0, corrections=0) -> PenaltyReviewSta
 
 
 @pytest.mark.parametrize(
-    "view_type, prefix, state",
+    "view_type, state",
     [
-        pytest.param(PenaltyReviewView, "pw_remove_", _crowded_state(penalties=20), id="penalties"),
-        pytest.param(PenaltyReviewView, "pw_pardon_remove_", _crowded_state(pardons=20), id="pardons"),
-        pytest.param(AppealsReviewView, "ar_remove_", _crowded_state(corrections=20), id="corrections"),
+        pytest.param(
+            PenaltyReviewView, _crowded_state(penalties=20), id="penalty-prompt-penalties",
+        ),
+        pytest.param(
+            PenaltyReviewView, _crowded_state(pardons=20), id="penalty-prompt-pardons",
+        ),
+        pytest.param(
+            ApprovalView, _crowded_state(penalties=1), id="approval-message",
+        ),
+        pytest.param(
+            AppealsReviewView, _crowded_state(corrections=20), id="appeals-prompt",
+        ),
     ],
 )
-async def test_every_remove_button_a_prompt_can_carry_is_answered_after_a_restart(
-    view_type, prefix, state
+async def test_every_button_an_old_review_message_can_carry_is_answered_after_a_restart(
+    tmp_path, monkeypatch, view_type, state
 ):
-    """A review prompt standing over a restart keeps its Remove buttons on screen, and a press on
-    one is routed by Discord to a view registered at start-up, or to none: the manager then sees
-    "This interaction failed" and the log nothing. Every Remove button a prompt of twenty
-    entries can show must be an item of a persistent view the bot registers at start-up."""
-    live = [
+    """A penalty prompt, an approval message or an appeals prompt standing over a restart keeps
+    every button on screen, and no view the bot registers at start-up answers one: every button
+    such a message can show, its fixed buttons and each Remove of twenty entries alike, goes to
+    the bot's shared answer for a press no view answers, which refuses it privately with "⛔ This
+    is no longer in use. Nothing was changed." and records it (#750), rather than to a stand-in of
+    results' own saying the bot was restarted, or to nothing, which would leave the manager "This
+    interaction failed" and the log nothing. The bot is built as the entry point builds it, with
+    every view it registers at start-up."""
+    import asyncio
+    from datetime import datetime, timezone
+
+    from leaguebot.framework.utils import background, leftover_press
+    from tests.support.change_queue import built_bot
+
+    pressed = [
         item.custom_id
         for item in view_type(state).children
-        if item.custom_id is not None and item.custom_id.startswith(prefix)
+        if isinstance(item, discord.ui.Button) and item.custom_id is not None
     ]
-    assert live, "the prompt carries no Remove button, so the check proves nothing"
+    assert pressed, "the message carries no button, so the check proves nothing"
+    fallback = AsyncMock()
+    monkeypatch.setattr(leftover_press, "answer_leftover_press", fallback)
+    bot = await built_bot(tmp_path, now=datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc))
 
-    registered = {
-        item.custom_id: view
-        for view in prompt_views_at_start()
-        for item in view.children
-    }
+    for custom_id in pressed:
+        press = MagicMock()
+        press.message.id = 900
+        bot._connection._view_store.dispatch_view(
+            discord.ComponentType.button.value, custom_id, press
+        )
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if background._running:
+            await asyncio.gather(*list(background._running))
 
-    for custom_id in live:
-        assert custom_id in registered, f"{custom_id} is answered by no start-up view"
-        assert registered[custom_id].is_persistent()
+    assert fallback.await_count == len(pressed)

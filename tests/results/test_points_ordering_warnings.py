@@ -442,6 +442,8 @@ def _cog(db_path):
     cog._module_gate = AsyncMock(return_value=True)
     cog.bot.user.id = _BOT_USER_ID
     cog.bot.output_router.post_log = AsyncMock()
+    # The review panel notes itself open and ended on the queue, as the bot's bookkeeping (#750).
+    cog.bot.change_queue.ask = AsyncMock(return_value=1)
     # ``league_guild`` awaits this and then calls ``get_guild`` synchronously.
     cog.bot.config_service.get_league_server_id = AsyncMock(return_value=SERVER_ID)
     cog.bot.league_settings = cog.bot.config_service
@@ -531,15 +533,17 @@ async def test_the_review_panel_shows_the_ordering_problem_with_the_diff(db_path
     )
 
 
-def _stop_view(*_args, **kwargs) -> None:
+def _stop_view(*_args, **kwargs) -> Any:
     """Press nothing: stop the panel's view so `view.wait()` returns at once.
 
     A plain function, not a coroutine — `AsyncMock` awaits on the caller's behalf and
-    uses whatever this returns, so handing it a coroutine only leaks one.
+    uses whatever this returns, so handing it a coroutine only leaks one. It returns the message
+    sent, which a panel posted with `wait=True` is bound to (#750).
     """
     view = kwargs.get("view")
     if view is not None:
         view.stop()
+    return MagicMock(edit=AsyncMock())
 
 
 @pytest.mark.asyncio
@@ -583,15 +587,18 @@ async def test_pressing_approve_on_an_out_of_order_table_refuses_and_changes_not
     interaction = _interaction()
     press = member_interaction(bot, user=tier_member("admin", member_id=USER_ID))
 
-    async def _press_approve(*_args, **kwargs) -> None:
+    async def _press_approve(*_args, **kwargs) -> Any:
+        """Press Approve on the panel as it is sent, and return the message sent, which a panel
+        posted with `wait=True` is bound to (#750)."""
         view = kwargs.get("view")
         if view is None:
-            return
+            return None
         button = next(
             item for item in view.children
             if isinstance(item, discord.ui.Button) and "Approve" in (item.label or "")
         )
         await button.callback(press)
+        return MagicMock(edit=AsyncMock())
 
     interaction.followup.send = AsyncMock(side_effect=_press_approve)
 

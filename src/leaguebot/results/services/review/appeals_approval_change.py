@@ -39,7 +39,10 @@ one included), refused with the wording the review's controls use, that the roun
 appeal verdicts and the prompt is the current one (`appeals_stage_refusal`), and that no amendment
 holds the division. Once the first approval is done the round's status refuses any later one, so
 the corrections are applied once. It also refuses while a staging or a confirmation is still in
-hand on the round's lane (`staging_in_hand`, C56a): press Approve once the change appears.
+hand on the round's lane (`staging_in_hand`, C56a): press Approve once the change appears. The
+appeals clear saved with this approval is the one thing it lets through: the clear's
+``with_approval`` token is this payload's ``with_clear`` (#750), so another clear in hand still
+refuses it.
 
 The payload is ``round_id``, ``division_id``, ``staged`` (the corrections, each as plain data,
 `to_payload`) and ``appeals_prompt_message_id``, with ``round_number`` and ``division_name`` where
@@ -89,6 +92,7 @@ from leaguebot.results.services.review.review_state import (
     appeals_stage_refusal,
 )
 from leaguebot.results.services.submission.result_submission_service import recompute_former_drivers_for_round
+from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.review.review_prompts import _apply_staged_appeals_on, _snapshot_staged_drivers_on
 from leaguebot.results.services.round_amendment.amendment_writes import held_by_amendment
 from leaguebot.results.services.review.review_posting import (
@@ -145,7 +149,9 @@ def appeals_approval_change(
                 ctx.db_path, round_id, int(payload["division_id"]),
                 then="Approve the appeals again then.",
             )
-        if refusal is None and await staging_in_hand(ctx.db_path, round_id):
+        if refusal is None and await staging_in_hand(
+            ctx.db_path, round_id, except_clear_saved_with=payload.get("with_clear")
+        ):
             refusal = STAGING_IN_HAND
         if refusal is not None:
             return Verdict.refuse(refusal)
@@ -196,6 +202,7 @@ def appeals_approval_change(
         await db.execute(
             "UPDATE round_submission_channels SET closed = 1 WHERE round_id = ?", (round_id,)
         )
+        await drop_choices_on(db, round_id)
         await db.execute(
             "UPDATE round_amend_channels SET closed_at = ? WHERE round_id = ? AND channel_id = ?",
             (when.isoformat(), round_id, channel_id),

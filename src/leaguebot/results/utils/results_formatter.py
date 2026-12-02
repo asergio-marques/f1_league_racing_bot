@@ -23,6 +23,7 @@ See specs/039-results-image-generation/contracts/shared-rendering.md.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.models.session_result import (
@@ -177,6 +178,23 @@ class RaceRow:
     appeal_penalty: str | None
     points: int
     holds_fastest_lap: bool
+
+
+def entered_line(payload: dict[str, Any]) -> str:
+    """The line a picker is closed with once its session is entered, naming the session as the
+    pickers' lines do ("the Feature Race of round 3 (Pro)")."""
+    return (
+        f"ℹ️ This choice is closed: the {payload['label']} of round {payload['round_number']} "
+        f"({payload['division_name']}) has been entered."
+    )
+
+
+def already_entered_line(payload: dict[str, Any]) -> str:
+    """What a press on a picker whose session is entered is told, privately."""
+    return (
+        f"ℹ️ The {payload['label']} of round {payload['round_number']} "
+        f"({payload['division_name']}) has already been entered. Nothing was changed."
+    )
 
 
 def build_qualifying_rows(

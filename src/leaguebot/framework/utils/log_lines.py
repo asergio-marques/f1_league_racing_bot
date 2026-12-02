@@ -149,10 +149,11 @@ def lane_name(lane: str) -> str:
 
 def stop_line(
     job_id: int, job: str, request: str, asker: str, fault: str, lane: str = LEAGUE_LANE,
-    *, admins: int | None = None,
+    *, admins: int | None = None, discard_warning: str | None = None,
 ) -> str:
     """The log channel's line for the queue stopping at job *job_id*, *job* being what it does,
     *request* the change it belongs to, *asker* who asked and *fault* the kind of fault.
+    *discard_warning*, where the job has one (`Step.discard_warning`), is said after the Discard.
 
     *lane* is the lane it stopped: "The queue" for the league's, "The turns in <#channel>" for a
     conversation's. *admins*, where given, is the league admins' role, mentioned on a line of its
@@ -167,6 +168,8 @@ def stop_line(
         f"manager or admin may press Retry at any time, and a league admin may press Discard "
         f"to drop it."
     )
+    if discard_warning:
+        line = f"{line} {discard_warning}"
     return line if admins is None else f"{line}\n<@&{admins}>"
 
 
@@ -330,6 +333,15 @@ def abandoned_line(named: str, what: str, *, lapsed: bool, detail: str | None = 
     if detail:
         line += "".join(f"\n  {text}" for text in detail.splitlines())
     return line
+
+
+def buttons_not_removed_line(named: str, what: str) -> str:
+    """The log channel's line for the confirmation of *what*, opened by *named*, whose buttons
+    Discord would not let the bot remove: the outcome stands, and a press of one is refused."""
+    return (
+        f"{named} | {what} | ⚠️ The confirmation's buttons could not be removed; "
+        "a press of one is refused."
+    )
 
 
 def notices_block(drawn: str | None, body: Iterable[str]) -> str:

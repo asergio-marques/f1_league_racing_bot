@@ -205,16 +205,23 @@ async def test_every_config_refusal_is_recorded(tmp_path, command, run, reply, s
 async def test_a_confirmation_pressed_by_another_admin_is_recorded(tmp_path, button):
     """Admin asked to remove 100% from a season in setup; another admin, Sam, presses one of
     the confirmation's buttons. Sam is told it is not their action, nothing is removed or
-    queued, and one line records the refusal naming the button, the removal it belongs to, and
-    Sam."""
+    queued, the panel is left as it is, its buttons still Admin's to press (#750), and one line
+    records the refusal naming the button, the removal it belongs to, and Sam."""
     league = await _league(tmp_path)
-    view = _ConfirmRemoveConfigView(ResultsCog(league.bot), MEMBER_ID, CONFIG)
+    view = _ConfirmRemoveConfigView(
+        member=member(MEMBER_ID, "Admin"),
+        change_queue=league.bot.change_queue,
+        output_router=league.bot.output_router,
+        config_name=CONFIG,
+    )
     pressed = interaction(league.bot, user=member(OTHER_ADMIN, "Sam", "Sam#0001"))
     label = {"confirm": "Remove it anyway", "cancel": "Cancel"}[button]
 
     await getattr(type(view), button)(view, pressed, type("Button", (), {"label": label})())
 
     assert said(pressed) == ["⛔ Not your action."]
+    pressed.response.edit_message.assert_not_awaited()
+    assert not view.is_finished()
     [line] = await log_lines(league)
     assert line.startswith("⛔ ")
     assert label in line

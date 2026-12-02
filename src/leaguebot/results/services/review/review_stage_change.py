@@ -35,6 +35,14 @@ held in its amend channel), ``appeals`` (whether the
 item is staged for the appeals stage), ``prompt_message_id`` (the prompt it was staged against),
 ``item`` (what was staged, as plain data), ``reply`` (what the manager is told once it is staged),
 and ``log`` (the line its staging leaves in the log channel: ``what`` and ``detail``).
+
+**The appeals clear is saved with its approval** (#750). "Yes, clear and proceed" asks the appeals
+approval with the clear saved ahead of it, in one save (`ChangeQueue.ask_after`), the clear
+carrying ``with_approval``, a token that the approval carries too, as ``with_clear``. The clear
+then empties the appeals list as a job of the round's lane, whatever becomes of the approval, and
+the approval, which carries no corrections, goes ahead with the clear still in hand: each change lets the other through its check, by that token and no
+other, an amendment's clear excepted. On the round's own review, another approval of the round in hand still refuses the clear;
+an amendment's clear is not checked against its approvals at all.
 """
 from __future__ import annotations
 
@@ -66,7 +74,7 @@ __all__ = ["KIND", "review_stage_change"]
 KIND = "results.review.stage"
 
 STAGE = "stage"
-WITHDRAW_APPROVAL = "withdraw_approval"
+WITHDRAW_APPROVAL = review_posting.WITHDRAW_APPROVAL
 REDRAW = "redraw"
 
 #: What an item staged is, as the payload names it.
@@ -125,7 +133,7 @@ def _apply(state: PenaltyReviewState, payload: dict[str, Any]) -> None:
         if place is not None:
             _list_of(state, item["list"]).pop(place)
     elif item["op"] == CLEAR:
-        state.staged.clear()
+        (state.staged_appeals if payload.get("appeals") else state.staged).clear()
     elif item["op"] != MAKE_CHANGES:
         raise ValueError(f"unknown item staged: {item['op']!r}")
 
@@ -186,17 +194,6 @@ async def _redraw(ctx: StepContext) -> StepResult:
     return StepResult(result={"drawn": True})
 
 
-async def _clear_approval_on_the_row(
-    db: aiosqlite.Connection, ctx: StepContext, result: StepResult
-) -> None:
-    """The record of the withdrawal: the row no longer names the message taken down."""
-    await db.execute(
-        "UPDATE round_submission_channels SET approval_message_id = NULL "
-        "WHERE round_id = ? AND approval_message_id = ?",
-        (int(ctx.step_payload["round_id"]), int(ctx.step_payload["message_id"])),
-    )
-
-
 async def _describe_stage(ctx: StepContext) -> str:
     return "staging the item in the penalty review"
 
@@ -229,7 +226,10 @@ def review_stage_change() -> ChangeType:
         if state is None:
             return Verdict.not_due("The review this was staged in is no longer held.")
         refusal = await (
-            review_state._appeals_review_moved_on(state) if ctx.payload.get("appeals")
+            review_state._appeals_review_moved_on(
+                state, saved_with=ctx.payload.get("with_approval")
+            )
+            if ctx.payload.get("appeals")
             else review_state._review_moved_on(state)
         )
         if refusal is not None:
@@ -245,7 +245,7 @@ def review_stage_change() -> ChangeType:
     steps: dict[str, Step] = {
         STAGE: Step(STAGE, StepKind.ACT, _stage, describe=_describe_stage),
         WITHDRAW_APPROVAL: review_posting.delete_message_step(
-            WITHDRAW_APPROVAL, record=_clear_approval_on_the_row,
+            WITHDRAW_APPROVAL, record=review_posting.clear_approval_on_the_row,
         ),
         REDRAW: Step(REDRAW, StepKind.EDIT, _redraw, describe=_describe_redraw),
     }

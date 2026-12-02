@@ -603,9 +603,11 @@ would make the file's write wait on a record of it.
 - **The same change is not queued twice in a row.** A change is named by what it does, what it acts
   on and the values it sets (approving a round's appeals, reposting a division's calendar, setting a
   division's channel to a given one), and that name is its key. A request's key is compared with the
-  last change saved on its own lane, whatever became of it, and the request is turned away as a repeat where they
-  match and that change is still waiting to be taken up: a member's request is refused, a bot's
-  dropped (the core specification's "How a change is carried out" holds what a member is told, and
+  last change saved on its own lane, whatever became of it, and the request is turned away as a repeat
+  where they match and that change is still waiting to be taken up. The bot's own bookkeeping notes
+  (`ChangeType.bookkeeping`, such as a confirmation's) are passed over in finding that change, so a
+  note landing between two identical requests leaves them one request. A member's request is
+  refused, a bot's dropped (the core specification's "How a change is carried out" holds what a member is told, and
   when a request is queued again). A change of a kind that may be repeated, such as a repost, is
   never turned away as a repeat, since it reads what it posts when it runs. A change that can only
   be done once, such as approving a round's appeals, is refused by the checks once it has been done,
@@ -1249,12 +1251,13 @@ announced while on, as signup's catch-up of the holds past `held_until` does; a 
 expires or releases a conversation is never so marked, and the module's other steps are passed over.
 
 **A confirmation's lapse that changes nothing but the record of its own abandonment may be held in
-memory, and a restart drops it unrecorded.** Where a lapse writes nothing a restart would need (a
-confirmation's buttons that time out, signup's pending reason awaiting a typed answer:
-`ConfirmCloseView`'s timeout and signup's pending reason), a timer in memory is enough: the lapse
-is not a change on the queue, and what the restart drops is the abandoned request, which the member
-asks again. A lapse that changes a record a league relies on is a one-off timer that asks a change,
-as above.
+memory, and a restart drops it unrecorded, save for a private confirmation on `OneShotView`.**
+Where a lapse writes nothing a restart would need (signup's pending reason awaiting a typed
+answer), a timer in memory is enough: the lapse is not a change on
+the queue, and what the restart drops is the abandoned request, which the member asks again. A
+`OneShotView` notes itself open on the queue, so that the next start records its lapse
+(`framework.md`, "Posting to Discord"). A lapse that changes a record a league relies on is a
+one-off timer that asks a change, as above.
 
 **Start-up runs once, in one function.** discord.py can report the bot as "ready" more than once in
 a single run, after a network drop, so start-up work does not belong in the handler for that event.
@@ -1743,8 +1746,9 @@ read.
 - The scheduler's removal of one job (`SchedulerService._remove_job`): every cancel is a clean-up,
   so a job that will not go is logged on the host and left, a teardown list going on past it.
 - The results picker's put-back after a press the bot has already answered
-  (`_ConfigSelectView._put_back`) leaves the message as the press's own edit left it, because a
-  report would answer the press twice or stand in place of the fault the press is reporting.
+  (`_ConfigSelectView._put_back`, which also closes the picker in place where its session was
+  entered meanwhile) leaves the message as the press's own edit left it, because a report would
+  answer the press twice or stand in place of the fault the press is reporting.
 
 In every case it keeps the full error details for the host's log. Beyond the first place's own
 catch-all, a command catches only the errors it expects by name, and only to turn them into a
@@ -1813,6 +1817,10 @@ they cannot drift apart. The paths are today's, and move with the code:
 - **The base classes** for commands, buttons and forms: `LeagueCommandTree`, `LeagueView` and
   `LeagueModal`, in `framework/utils/league_server.py`. `tests/repository/test_one_league_server.py`
   checks that no view or form derives from discord.py's own classes directly.
+- **The base of a private panel offering one decision**: `OneShotView`, in
+  `framework/services/posting/one_shot_view.py`, which closes the panel in place whatever ends it.
+- **The answer to a press no view answers**: `LeagueViewStore` and `answer_leftover_press`, in
+  `framework/utils/leftover_press.py`, installed by the builder before any view is added.
 - **The failure path for commands, buttons and forms**: `report_failure`, in
   `framework/utils/interaction_errors.py`.
 - **The coverage floor for each module, and the single schema baseline until go-live**: CLAUDE.md,

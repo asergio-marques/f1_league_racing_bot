@@ -482,8 +482,29 @@ def _gated_press(question):
     interaction.response.send_message = AsyncMock()
     interaction.response.is_done = MagicMock(return_value=False)
     interaction.response.defer = AsyncMock()
-    interaction.followup.send = AsyncMock()
+    # A press answered by editing the message its buttons are on, as a panel closes in place.
+    interaction.response.edit_message = AsyncMock()
+    # The message a follow-up sends, which a panel posted with it is bound to and edits.
+    interaction.followup.send = AsyncMock(return_value=MagicMock(edit=AsyncMock()))
     return interaction
+
+
+def _closed_with(*edits) -> str:
+    """The text a panel was closed with, its buttons taken away, through any of *edits*: a
+    press's own response, or the edit the panel was bound to."""
+    return "\n".join(
+        str(call.kwargs.get("content"))
+        for edit in edits
+        for call in edit.await_args_list
+        if "view" in call.kwargs and call.kwargs["view"] is None
+    )
+
+
+def _season_kinds_asked(cog) -> list[str]:
+    """The kind of each change the press asked of the queue, but the confirmation's own
+    bookkeeping (#750)."""
+    return [call.args[0] for call in cog.bot.change_queue.ask.await_args_list
+            if call.args and not call.args[0].startswith("confirmation.")]
 
 
 def _said(interaction) -> str:
@@ -543,23 +564,28 @@ async def test_a_press_refused_by_a_gate_leaves_the_review_standing(tmp_path, mo
 async def test_a_press_cancelled_at_the_backup_question_leaves_the_review_standing(
     tmp_path, monkeypatch
 ):
-    """Under test mode Alex presses Approve and cancels at the backup question: he is told
-    nothing has been approved or saved, nothing is asked of the queue, and the review stands with
-    its row, to be pressed again."""
+    """Under test mode Alex presses Approve and cancels at the backup question: the question
+    itself tells him nothing has been approved or saved (#750), nothing of the season is asked of
+    the queue, and the review stands with its row, to be pressed again."""
     from leaguebot.core.services.seasons.season_review_workflows import BackupBeforeApprovalView
 
+    holder = {}
+
     async def _cancelled(self):
-        self.answer = "cancel"
+        await type(self).cancel(self, holder["press"], MagicMock())
         return True
 
     monkeypatch.setattr(BackupBeforeApprovalView, "wait", _cancelled)
     view, cog, question = await _gated_view(tmp_path, monkeypatch, test_mode=True)
     interaction = _gated_press(question)
+    holder["press"] = press = _gated_press(question)
 
     await type(view).approve(view, interaction, MagicMock())
 
-    assert "Nothing has been approved, and nothing has been saved." in _said(interaction)
-    cog.bot.change_queue.ask.assert_not_awaited()
+    assert "Nothing has been approved, and nothing has been saved." in _closed_with(
+        press.response.edit_message, interaction.followup.send.return_value.edit
+    )
+    assert _season_kinds_asked(cog) == []
     _assert_standing(cog, question)
     assert await _prompt_rows(cog) == 1
 
@@ -568,8 +594,8 @@ async def test_a_review_lapsed_at_the_backup_question_is_still_taken_down(
     tmp_path, monkeypatch
 ):
     """Under test mode Alex presses Approve and leaves the backup question unanswered until the
-    review's five minutes, counted from its question's posting, are up. He is told the review
-    expired while the backup question went unanswered; no approval is asked; and the review's
+    review's five minutes, counted from its question's posting, are up. The question itself tells
+    him the review expired while it went unanswered (#750); no approval is asked; and the review's
     take-down is asked of the queue once, ending expired and naming Q and its report, the button
     deleting and posting nothing itself."""
     from datetime import datetime, timedelta, timezone
@@ -586,7 +612,9 @@ async def test_a_review_lapsed_at_the_backup_question_is_still_taken_down(
                 ((datetime.now(timezone.utc) - timedelta(minutes=6)).isoformat(),),
             )
             await db.commit()
-        self.answer = None
+        # As Discord times a view out: its time is up, and nobody pressed.
+        await self.on_timeout()
+        self.stop()
         return True
 
     monkeypatch.setattr(BackupBeforeApprovalView, "wait", _unanswered)
@@ -596,7 +624,9 @@ async def test_a_review_lapsed_at_the_backup_question_is_still_taken_down(
 
     await type(view).approve(view, interaction, MagicMock())
 
-    assert "expired while the backup question went unanswered" in _said(interaction)
+    assert "expired while the backup question went unanswered" in _closed_with(
+        interaction.followup.send.return_value.edit
+    )
     assert _asked(cog, "season.approve") == []
     [payload] = _asked(cog, "season.review.take_down")
     assert (payload["ending"], payload["question_id"]) == ("expired", GATED_QUESTION)

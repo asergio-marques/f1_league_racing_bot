@@ -6,11 +6,10 @@ with the form and the review panel they post (`BulkAmendSessionModal`, the amend
 """
 from __future__ import annotations
 
-import logging
-
 import discord
 from discord import app_commands
 
+from leaguebot.core.models.season import Season
 from leaguebot.results.models.switch import SWITCH_KEY
 from leaguebot.results.cogs.results_group import (
     MODULE_OFF,
@@ -33,14 +32,15 @@ from leaguebot.results.services.points.points_amendment_change import (
 from leaguebot.results.services.points.points_paste import bulk_refusal, parse_bulk_lines
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
 from leaguebot.framework.utils.interaction_errors import describe
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.services.posting.output_router import OutputRouter
+from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.league_bot import bot_of
-from leaguebot.framework.utils.league_server import LeagueModal, LeagueView
+from leaguebot.framework.utils.league_server import LeagueModal
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.framework.utils.member_names import interaction_member
 from leaguebot.core.utils.season_gate import season_for_command
 from leaguebot.image.services.render.image_drawing import as_image_drawing
-
-log = logging.getLogger(__name__)
 
 #: What a Reject, and the amend review panel's lapse, leave beneath their line in the log channel.
 _NOTHING_APPROVED = (
@@ -55,6 +55,70 @@ _AMEND_REVIEW_LAPSED = (
     "\u231b This review lapsed after five minutes. Nothing has been approved. The staged "
     "changes and amendment mode remain. Run `/results amend review` again."
 )
+
+
+class _AmendReviewView(OneShotView):
+    """The amend review's panel: approve the staged changes, or reject them.
+
+    **A league admin's**, as the command that posts it is, and sent only to them. It closes in
+    place, with no buttons, on an approval asked for, a rejection and a lapse (`OneShotView`).
+    The panel is bound to the follow-up that carries it, so that its own text is what is
+    replaced: the command's token lasts fifteen minutes, and the lapse comes after five. A lapse
+    is recorded with one line naming who ran the review, and the approval is the change's from
+    the press on: every check, the approval and its replies are the queue's (#439).
+    """
+
+    def __init__(
+        self,
+        *,
+        member: discord.abc.User,
+        change_queue: ChangeQueue,
+        output_router: OutputRouter,
+        what: str,
+        season: Season,
+    ) -> None:
+        self._queue = change_queue
+        self._command = what
+        super().__init__(
+            change_queue=change_queue,
+            output_router=output_router,
+            member=member,
+            what=what,
+            lapse_detail=_NOTHING_APPROVED,
+            lapse_text=_AMEND_REVIEW_LAPSED,
+            timeout=_AMEND_REVIEW_LAPSE_SECONDS,
+        )
+        self._season = season
+
+    @discord.ui.button(label="\u2705 Approve", style=discord.ButtonStyle.success)
+    async def approve(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, "\u2705 Approval asked for. The outcome follows.")
+        # The queue's acknowledgement follows the press, whose response closing the panel has
+        # spent (#439). Every check, the approval and its replies are the change's.
+        await self._queue.ask(
+            POINTS_AMENDMENT,
+            {"season_id": self._season.id, "season_number": self._season.season_number},
+            interaction=interaction,
+            what=self._command,
+        )
+
+    @discord.ui.button(label="\u274c Reject", style=discord.ButtonStyle.danger)
+    async def reject(self, interaction: discord.Interaction, _: discord.ui.Button) -> None:
+        if not await self.claim(interaction):
+            return
+        await self.close(
+            interaction,
+            "\u2139\ufe0f Amendment rejected. Modification store and amendment mode remain active.",
+        )
+        await record_abandoned(
+            interaction.client,
+            interaction.user,
+            what=self._command,
+            lapsed=False,
+            detail=_NOTHING_APPROVED,
+        )
 
 
 class BulkAmendSessionModal(LeagueModal, title="Bulk Amend Session Points"):
@@ -373,85 +437,20 @@ class PointsAmendCommands(ResultsSubgroup):
             )
             return
 
-        # The season the panel was drawn for, bound where it is known not to be None.
-        staged_for = season
-
-        class _ReviewView(LeagueView):
-            def __init__(self_v) -> None:
-                super().__init__(timeout=_AMEND_REVIEW_LAPSE_SECONDS)
-                self_v.approved = False
-                self_v.rejected = False
-                # The interaction of the press, answered through from here on: the
-                # command's own token lasts fifteen minutes from the command.
-                self_v.pressed_by: discord.Interaction | None = None
-
-            async def on_timeout(self_v) -> None:
-                """Nobody answered in five minutes: nothing was approved, and that is recorded.
-
-                The buttons come down through the command's own interaction, whose token lasts
-                fifteen minutes, well beyond the five; the admin is told nothing was approved
-                and one lapse line names who ran the review. A panel that could not be edited
-                still records the lapse.
-                """
-                try:
-                    await interaction.edit_original_response(
-                        content=_AMEND_REVIEW_LAPSED, view=None
-                    )
-                except discord.HTTPException as exc:
-                    log.warning("could not take down the lapsed amend review panel: %s", exc)
-                await record_abandoned(
-                    self.bot,
-                    interaction.user,
-                    what=describe(interaction),
-                    lapsed=True,
-                    detail=_NOTHING_APPROVED,
-                )
-
-            @discord.ui.button(label="\u2705 Approve", style=discord.ButtonStyle.success)
-            async def approve(
-                self_v, btn_inter: discord.Interaction, _: discord.ui.Button
-            ) -> None:
-                self_v.approved = True
-                self_v.pressed_by = btn_inter
-                self_v.stop()
-                # The queue's acknowledgement is the press's response, so it is not deferred
-                # (#439). Every check, the approval and its replies are the change's.
-                await bot_of(btn_inter).change_queue.ask(
-                    POINTS_AMENDMENT,
-                    {"season_id": staged_for.id, "season_number": staged_for.season_number},
-                    interaction=btn_inter,
-                    what=describe(interaction),
-                )
-
-            @discord.ui.button(label="\u274c Reject", style=discord.ButtonStyle.danger)
-            async def reject(
-                self_v, btn_inter: discord.Interaction, _: discord.ui.Button
-            ) -> None:
-                self_v.rejected = True
-                self_v.pressed_by = btn_inter
-                self_v.stop()
-                await btn_inter.response.defer()
-
-        view = _ReviewView()
-        await interaction.followup.send(
-            f"{diff}\n\nApprove or reject these changes?", view=view, ephemeral=True
+        view = _AmendReviewView(
+            member=interaction.user,
+            change_queue=self.bot.change_queue,
+            output_router=self.bot.output_router,
+            what=describe(interaction),
+            season=season,
         )
+        posted = await interaction.followup.send(
+            f"{diff}\n\nApprove or reject these changes?",
+            view=view,
+            ephemeral=True,
+            wait=True,
+        )
+        view.bind(posted.edit)
         await self.bot.output_router.post_log(
             f"{interaction_member(interaction)} | /results amend review | Review posted"
         )
-        await view.wait()
-
-        # Every reply after the press goes through the press's own interaction (its token is
-        # fresh), the refusals through `refuse` with the command's name.
-        pressed = view.pressed_by or interaction
-        what = describe(interaction)
-
-        if view.rejected:
-            await pressed.followup.send(
-                "\u2139\ufe0f Amendment rejected. Modification store and amendment mode remain active.",
-                ephemeral=True,
-            )
-            await record_abandoned(
-                self.bot, pressed.user, what=what, lapsed=False, detail=_NOTHING_APPROVED
-            )
-            return

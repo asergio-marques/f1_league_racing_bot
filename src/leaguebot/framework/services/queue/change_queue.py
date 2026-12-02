@@ -154,7 +154,8 @@ queue's last way past a stop.
 **A request repeating a change is refused only while it could still be the same request:** where
 the last change asked for, whatever became of any other, has the same key and has not started.
 Asked again once anything else has been asked for after it, or once it has started, a change is
-queued again; a once-only change is refused by its own check once done.
+queued again; a once-only change is refused by its own check once done. The bot's own bookkeeping
+notes (`ChangeType.bookkeeping`) do not count as asked for in between.
 
 **After a restart the queue is held until the start-up sweep has asked its own.** The entry point
 calls `hold()` before the bot connects; from then on every `ask` and `ask_after` waits, before its
@@ -526,6 +527,19 @@ class ChangeQueue:
         await hold.wait()
         return True
 
+    async def wait_for_release(self, timeout: float) -> bool:
+        """Wait up to *timeout* seconds for the hold to end, and say whether the queue is not held
+        now. For a press that no view answers yet: a view registered by the start-up may take it
+        once the sweep is over (`leaguebot.framework.utils.leftover_press`)."""
+        hold = self._holding()
+        if hold is None:
+            return True
+        try:
+            await asyncio.wait_for(hold.wait(), timeout)
+        except asyncio.TimeoutError:
+            return False
+        return True
+
     @asynccontextmanager
     async def _out_the_hold(
         self, kind: str, payload: dict[str, Any], interaction: discord.Interaction | None
@@ -714,14 +728,19 @@ class ChangeQueue:
                 first_job = inserted_id(cursor)
         return change_id, first_job
 
-    @staticmethod
     async def _repeats(
-        db: aiosqlite.Connection, change_type: ChangeType, payload: dict[str, Any]
+        self, db: aiosqlite.Connection, change_type: ChangeType, payload: dict[str, Any]
     ) -> bool:
-        """Whether *change_type*'s change repeats the last asked on its lane, not yet started."""
+        """Whether *change_type*'s change repeats the last asked on its lane, not yet started.
+
+        A bookkeeping change (`ChangeType.bookkeeping`) is not "asked for after" anything: the bot
+        notes it between two identical requests of a member, which must still be one request.
+        """
+        skipped = sorted(kind for kind, known in self._types.items() if known.bookkeeping)
         cursor = await db.execute(
-            "SELECT dedup_key, state FROM queued_changes WHERE lane = ? ORDER BY id DESC LIMIT 1",
-            (change_type.lane(payload),),
+            "SELECT dedup_key, state FROM queued_changes WHERE lane = ? "
+            f"AND kind NOT IN ({', '.join('?' * len(skipped))}) ORDER BY id DESC LIMIT 1",
+            (change_type.lane(payload), *skipped),
         )
         last = await cursor.fetchone()
         return (
@@ -817,6 +836,11 @@ class ChangeQueue:
         is acknowledged. *ahead* is dropped, and *kind* asked alone, where *ahead* repeats a
         change not yet started or is no longer due.
 
+        *ahead* names no member where it is the bot's (`ChangeOrigin.BOT`), as that take-down is,
+        and names the member who asked *kind* where it is a member's (`ChangeOrigin.MEMBER`): the
+        appeals review's clear, saved ahead of the approval it is pressed with, is the member's
+        own, as that approval is.
+
         Where the queue is held (`hold`), it waits first, before its check.
         """
         async with self._out_the_hold(kind, payload, interaction):
@@ -861,7 +885,8 @@ class ChangeQueue:
                 if not await self._repeats(db, change_type, payload):
                     if ahead_due:
                         first = await self._insert(
-                            db, ahead_type, ahead.payload, origin=ahead.origin, member=None,
+                            db, ahead_type, ahead.payload, origin=ahead.origin,
+                            member=member if ahead.origin is ChangeOrigin.MEMBER else None,
                             what=ahead.what,
                         )
                     saved = await self._insert(
@@ -2213,7 +2238,8 @@ class ChangeQueue:
                 admins = await self._admins_to_notify(change["lane"])
                 message = await self._router.post_notice(
                     stop_line(job_id, job, change["what"], self._named(change), fault,
-                              change["lane"], admins=admins),
+                              change["lane"], admins=admins,
+                              discard_warning=await self._discard_warning(change, job_id)),
                     QueueStopView(self),
                     interaction=await self._answerable_in_place(change),
                     mention_role=admins,
@@ -2227,6 +2253,20 @@ class ChangeQueue:
         except Exception:  # noqa: BLE001 — the stop stands; the notice, or its save, is tried again
             log.error("could not post the stop notice of job %s (change %s)", job_id,
                       change["id"], exc_info=True)
+
+    async def _discard_warning(self, change: aiosqlite.Row, job_id: int) -> str | None:
+        """The stop notice's warning of what a Discard of the job *job_id* leaves, where its step
+        has one (`Step.discard_warning`), else None."""
+        change_type = self._types.get(change["kind"])
+        if change_type is None:
+            return None
+        async with get_connection(self._db_path) as db:
+            cursor = await db.execute(
+                "SELECT name FROM queued_change_steps WHERE id = ?", (job_id,)
+            )
+            row = await cursor.fetchone()
+        step = None if row is None else change_type.steps.get(row["name"])
+        return None if step is None else step.discard_warning
 
     async def _keep_notice(self, job_id: int, channel_id: int, message_id: int) -> None:
         """Save where the stop notice of the job *job_id* landed, on the job. Raises where the save

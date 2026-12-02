@@ -625,10 +625,13 @@ async def test_the_backup_question_is_put_after_every_gate_and_before_the_approv
 async def test_cancelling_at_the_backup_question_asks_nothing(tmp_path, monkeypatch):
     league = await _league_for(tmp_path, monkeypatch, test_mode=True)
 
-    press = await _pressed(league, backup="cancel")
+    await _pressed(league, backup="cancel")
 
-    assert "Nothing has been approved, and nothing has been saved." in reply(press)
-    assert await change_rows(league.db_path) == []
+    assert any("Nothing has been approved, and nothing has been saved." in line
+               for line in _log_lines(league))
+    # The question's own bookkeeping (`confirmation.open`) is no change of the season's.
+    assert [row for row in await change_rows(league.db_path)
+            if not row["kind"].startswith("confirmation.")] == []
     assert (await league.season())["stage"] == "PLACEMENTS"
 
 

@@ -98,6 +98,7 @@ session is in.
 3. **Do:** within two minutes, press **♻️ Restore**.
 
    **Expect:**
+   - **The question** is replaced by `♻️ Staging the restore…`, with no buttons left.
    - **Reply:**
      ```
      ✅ The backup is staged. **Restart the bot** and it will come back on the restored database — under a service it will restart itself; from a terminal, stop it and run it again. Once it is back, reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which the restart may change.
@@ -744,7 +745,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     `Track limits, lap 12`, and submit.
 
     **Expect:**
-    - The session buttons' reply is deleted.
+    - The session buttons' reply is replaced in place, with no buttons: `➕ Opened the penalty form for Feature Race.`
     - **Ack:** `Staging a penalty in the penalty review`
     - **Then:** `✅ Staged Penalty: <@9000000000000000018> | Feature Race | **+5s**`
     - **Posts:** the review is edited: its last line becomes
@@ -1487,7 +1488,8 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
     offering every session: **Sprint Qualifying**, **Sprint Race**, **Feature Qualifying**,
     **Feature Race**.
 
-    **Do:** press **Sprint Race**; in the form **Add Penalty — Sprint Race** fill driver
+    **Do:** press **Sprint Race**; the reply reads `➕ Opened the penalty form for Sprint Race.`, with
+    no buttons. In the form **Add Penalty — Sprint Race** fill driver
     `9000000000000000002`, value `+5s`, description `Forced a driver off the track at turn 1`,
     justification `Sprint race, lap 3`; submit.
 
@@ -1563,7 +1565,8 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
     **Expect:** **Reply** `Select which session to apply a correction to:`, with the four session
     buttons.
 
-    **Do:** press **Sprint Race**; in the form **Add Correction — Sprint Race** fill driver
+    **Do:** press **Sprint Race**; the reply reads `➕ Opened the correction form for Sprint Race.`,
+    with no buttons. In the form **Add Correction — Sprint Race** fill driver
     `9000000000000000002`, value `-5s`, description `Appeal upheld: a racing incident`,
     justification `Onboard footage from both cars`; submit. A correction may take off the time the
     reports added.

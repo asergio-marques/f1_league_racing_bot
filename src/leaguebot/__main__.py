@@ -23,6 +23,7 @@ from leaguebot.framework.utils.hooks import AwaitedHook, Hook, StartingHook
 from leaguebot.framework.models.change import GuildUnavailable
 from leaguebot.framework.utils.interaction_errors import start_up_failure_line
 from leaguebot.framework.utils.league_bot import LeagueBot
+from leaguebot.framework.utils.leftover_press import hand_the_queue, install_leftover_press
 from leaguebot.framework.utils.league_server import (
     league_guild,
     LeagueCommandTree,
@@ -116,6 +117,8 @@ def create_bot() -> LeagueBot:
     bot = LeagueBot(
         command_prefix="!", intents=intents, help_command=None, tree_cls=LeagueCommandTree
     )
+    # A press no view answers is answered and recorded; installed before any view is added.
+    install_leftover_press(bot)
     # Tell the host whenever the bot finds itself in more than one server.
     async def _warn_if_serving_several(*_: object) -> None:
         warn_if_serving_several(bot)
@@ -654,6 +657,7 @@ def register_change_types(bot: LeagueBot) -> None:
         log_channel_setting,
     )
     from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
+    from leaguebot.framework.services.posting.open_confirmations import open_confirmation_types
     from leaguebot.core.services.settings.division_settings import division_channel_settings
     from leaguebot.core.services.test_mode.test_mode_settings import test_mode_nationality_setting
     from leaguebot.core.services.test_mode.test_mode_former_driver_change import (
@@ -1017,6 +1021,8 @@ def register_change_types(bot: LeagueBot) -> None:
     ):
         bot.change_queue.register(setting_change(setting))
     bot.change_queue.register(channel_tell_change())
+    for confirmation_type in open_confirmation_types():
+        bot.change_queue.register(confirmation_type)
     bot.change_queue.register(clean_change())
     bot.change_queue.register(
         round_amend_change(
@@ -1165,6 +1171,7 @@ async def build(settings: Settings) -> LeagueBot:
     bot.change_queue = ChangeQueue(
         settings.db_path, bot, bot.output_router, bot.league_settings, tiers=bot.config_service
     )
+    hand_the_queue(bot, bot.change_queue)
     # The moment the bot came up, by the queue's clock, recorded here once. The wiring hands that
     # one value, as a callable, to a module's handler of a timed job and to its start-up catch-up,
     # so both tell a start missed while the bot was down from one met while it is up.
@@ -1367,7 +1374,6 @@ async def build(settings: Settings) -> LeagueBot:
         NoPreferenceTeammateView,
     )
     from leaguebot.signup.services.signup_views import AdminReviewView, CorrectionParameterView
-    from leaguebot.results.services.review.review_prompts import prompt_views_at_start
     from leaguebot.attendance.cogs.check_in_buttons import RsvpView
 
     # Each wizard view is handed the services it judges who may answer with: a league admin
@@ -1407,7 +1413,6 @@ async def build(settings: Settings) -> LeagueBot:
             change_queue=bot.change_queue, signup=bot.signup_module_service,
             config=bot.config_service,
         ),
-        *prompt_views_at_start(),
         RsvpView(),  # stub registration; the message-specific re-arm is the start-up step "RSVP views and deadlines"
     ):
         bot.add_view(_view)
@@ -1457,7 +1462,8 @@ def _sign_up_to_starting(bot: LeagueBot) -> None:
     `start_up` sweeps once, each step contained (architecture.md, "Timed work and restarts").
 
     Core's own steps come first, in the order they run: the season-review prompts a previous run
-    left standing, then the hub. Then each module's steps, the modules in the order the core
+    left standing, then the hub, then the confirmations the last run left open, recorded as lapsed.
+    Then each module's steps, the modules in the order the core
     specification lists them (signup, results, attendance, weather, image), each under its switch
     key, the name its switch reader is signed up under (`images` for the image module); a module
     that is off is passed over in its turn. The order of a module's own steps is the module's. The
@@ -1477,9 +1483,17 @@ def _sign_up_to_starting(bot: LeagueBot) -> None:
 
         await recover_hub(bot, queue=bot.change_queue, hub_options=bot.hub_options)
 
+    async def note_the_confirmations_lapsed() -> None:
+        # Each private confirmation the last run left open, recorded as lapsed in the sweep, ahead
+        # of any this run opens (the queue is held while the bot starts).
+        from leaguebot.framework.services.posting.open_confirmations import ask_lapsed_at_start
+
+        await ask_lapsed_at_start(bot.change_queue)
+
     bot.starting = StartingHook()
     bot.starting.subscribe(recover_the_review_prompts, name="expired review prompts")
     bot.starting.subscribe(recover_the_hub, name="hub")
+    bot.starting.subscribe(note_the_confirmations_lapsed, name="confirmations left open")
     bot.starting.subscribe(partial(signup_wiring.start_up_steps, bot), module="signup")
     bot.starting.subscribe(partial(results_wiring.start_up_steps, bot), module="results")
     bot.starting.subscribe(partial(attendance_wiring.start_up_steps, bot), module="attendance")

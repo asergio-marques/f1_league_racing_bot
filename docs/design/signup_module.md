@@ -236,20 +236,21 @@ configured.
 
 ### What a restart loses
 
-Two things, both held in memory under `architecture.md`'s rule on a confirmation's lapse ("Timed
-work and restarts"), each a timer in memory and no change on the queue:
+One thing is lost outright. It is held in memory under `architecture.md`'s rule on a
+confirmation's lapse ("Timed work and restarts"), a timer in memory and no change on the queue: **a
+manager's pending reason** after Reject or Request Changes, awaiting the message they type
+(`_PENDING_REASONS` in `signup_views.py`, with its five-minute lapse an asyncio task kept in the
+entry), which `/signup cancel` also reads (`reason_pending_for`) to refuse a driver a manager is
+typing a reason about, as the specification's "Wizard flow" has it. That refusal reads memory,
+so it is made at the ask and at the form's submit and never in the change's check, which reads
+only the database and the queue. A restart drops the pending reason unrecorded;
+`clear_pending_reasons` drops every entry and cancels every lapse on `/bot pack` and
+`/bot factory-reset` (`in_memory_state_cleared`;
+`test_a_reset_cancels_every_pending_lapse_and_none_fires_after`).
 
-- **a manager's pending reason** after Reject or Request Changes, awaiting the message they type
-  (`_PENDING_REASONS` in `signup_views.py`, with its five-minute lapse an asyncio task kept in the
-  entry), which `/signup cancel` also reads (`reason_pending_for`) to refuse a driver a manager is
-  typing a reason about, as the specification's "Wizard flow" has it. That refusal reads memory,
-  so it is made at the ask and at the form's submit and never in the change's check, which reads
-  only the database and the queue. A restart drops the pending reason unrecorded;
-  `clear_pending_reasons` drops every entry and cancels every lapse on `/bot pack` and
-  `/bot factory-reset` (`in_memory_state_cleared`;
-  `test_a_reset_cancels_every_pending_lapse_and_none_fires_after`);
-- **`/signup close`'s confirmation** (`ConfirmCloseView`, five minutes), whose cancel and lapse are
-  recorded and whose asking records nothing.
+`/signup close`'s confirmation (`ConfirmCloseView`, five minutes) is a `OneShotView`, so it is not
+lost: a stop that leaves it open is recorded as lapsed at the next start (`framework.md`, "Posting to
+Discord"). What it records is the signup specification's ("Signup module configuration").
 
 Everything else is a row or a queue record: the wizard's answers, its timers' moments
 (`last_activity_at`, `correction_offered_at`, `held_until`) and the close time, from which the

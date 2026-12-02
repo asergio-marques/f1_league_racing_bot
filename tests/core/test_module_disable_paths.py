@@ -110,7 +110,12 @@ async def _turn_results_off_with_the_cascade(db_path: str):
     league_queue(bot, db_path, now=NOW)
     cog = ModuleCog.__new__(ModuleCog)
     cog.bot = bot
-    view = _ConfirmDisableResultsView(cog, ACTOR_ID, cascade_attendance=True)
+    view = _ConfirmDisableResultsView(
+        member=member(ACTOR_ID),
+        change_queue=bot.change_queue,
+        output_router=bot.output_router,
+        cascade_attendance=True,
+    )
     await type(view).confirm(
         view, member_interaction(bot, user=member(ACTOR_ID)), view.confirm
     )

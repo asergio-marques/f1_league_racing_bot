@@ -28,6 +28,8 @@ be undone; a real league approving a real season is not going to restore a datab
 """
 from __future__ import annotations
 
+import asyncio
+import time
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -40,6 +42,16 @@ SERVER_ID = 13108
 
 #: The question's view, where the approval's workflow posts it from.
 _VIEW = "leaguebot.core.services.seasons.season_review_workflows.BackupBeforeApprovalView"
+
+#: The question's text once each of its buttons is pressed, its buttons taken away.
+SAVING = "💾 Saving the databases, then approving."
+SKIPPING = "✅ Approving without saving."
+CANCELLED = "❌ Cancelled. Nothing has been approved, and nothing has been saved."
+#: The question's text once the review runs out while it goes unanswered.
+EXPIRED = (
+    "⏱️ This review expired while the backup question went unanswered. Run "
+    "`/season placements-review` again. **Nothing has been approved.**"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -62,6 +74,8 @@ def _make_cog(*, test_mode: bool = True, config_missing: bool = False) -> Simple
     bot.output_router.post_log = AsyncMock()
     # The time left is read from the queue's clock, here the host's.
     bot.change_queue.now = MagicMock(side_effect=lambda: datetime.now(timezone.utc))
+    # The question notes itself open and ended on the queue, as the bot's bookkeeping (#750).
+    bot.change_queue.ask = AsyncMock(return_value=1)
     return SimpleNamespace(bot=bot)
 
 
@@ -71,7 +85,8 @@ def _interaction():
     interaction.user = MagicMock()
     interaction.user.id = 77
     interaction.followup = MagicMock()
-    interaction.followup.send = AsyncMock()
+    # The message a follow-up sends, which the question posted with it is bound to and edits.
+    interaction.followup.send = AsyncMock(return_value=MagicMock(edit=AsyncMock()))
     return interaction
 
 
@@ -88,6 +103,27 @@ def _view_of(interaction):
         if "view" in call.kwargs:
             return call.kwargs["view"]
     return None
+
+
+def _closings(*edits) -> list[str]:
+    """The texts the question was closed with, its buttons taken away, through any of *edits*:
+    a press's own response, or the edit the question was bound to."""
+    return [
+        call.kwargs.get("content")
+        for edit in edits
+        for call in edit.await_args_list
+        if "view" in call.kwargs and call.kwargs["view"] is None
+    ]
+
+
+async def _settle() -> None:
+    """Let the work the question started in the background run to its end."""
+    from leaguebot.framework.utils import background
+
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if background._running:
+            await asyncio.gather(*list(background._running), return_exceptions=True)
 
 
 def _backup_state(*, exists: bool = True, locked: bool = False):
@@ -109,6 +145,9 @@ def _answering(answer: str | None):
             self.answer = answer
             self.timeout = timeout
 
+        def bind(self, edit):
+            """Bound to the question's message once it is posted, as the real view is."""
+
         async def wait(self):
             return None
 
@@ -123,6 +162,34 @@ async def _offer(cog, interaction, *, minutes_left: float = 5, state=None, answe
         return await run_workflow(
             "offer_backup_before_approving", cog.bot, interaction, deadline=deadline
         )
+
+
+async def _asked(cog, interaction, answer: str | None, *, press=None):
+    """Put the real backup question on *interaction* with five minutes of the review left, and
+    answer it: Cancel pressed by *press* where *answer* is "cancel", or, where it is None, left
+    until the review runs out, as Discord times a view out. Returns whether the approval goes
+    on."""
+    deadline = datetime.now(timezone.utc) + timedelta(minutes=5)
+    with patch(
+        "leaguebot.core.services.upkeep.backup_service.state", return_value=_backup_state()
+    ):
+        offered = asyncio.ensure_future(run_workflow(
+            "offer_backup_before_approving", cog.bot, interaction, deadline=deadline
+        ))
+        for _ in range(50):
+            await asyncio.sleep(0)
+            if _view_of(interaction) is not None:
+                break
+        view = _view_of(interaction)
+        assert view is not None, "the question was never asked"
+        if answer == "cancel":
+            await _press(view, "cancel", press if press is not None else _button_interaction())
+        else:
+            await view.on_timeout()
+        view.stop()
+        proceed = await asyncio.wait_for(offered, 5)
+    await _settle()
+    return proceed
 
 
 # ---------------------------------------------------------------------------
@@ -200,6 +267,9 @@ async def test_the_question_inherits_what_is_left_of_the_review():
         def __init__(self, *, timeout=None, **_services):
             captured.append(timeout)
             self.answer = "skip"
+
+        def bind(self, edit):
+            """Bound to the question's message once it is posted, as the real view is."""
 
         async def wait(self):
             return None
@@ -284,49 +354,22 @@ async def test_a_decided_question_lets_the_approval_go_on(answer):
 
 
 async def test_cancelling_stops_the_approval():
+    """Cancel stops the approval, and the question itself says it was cancelled and that
+    nothing has been approved or saved, with no buttons left; no separate reply follows it
+    (#750). Silence is said differently, as an expiry naming the way back
+    (`test_a_backup_question_that_lapses_is_recorded`): one is a decision, the other a review
+    that expired while nobody was looking, and a maintainer needs to know which happened."""
     cog = _make_cog()
     interaction = _interaction()
+    press = _button_interaction()
 
-    proceed = await _offer(cog, interaction, answer="cancel")
+    proceed = await _asked(cog, interaction, "cancel", press=press)
 
     assert proceed is False
-    assert "Nothing has been approved, and nothing has been saved" in _replied(interaction)
-
-
-async def test_silence_and_cancelling_are_reported_differently():
-    """One is a decision, the other is a review that expired while nobody was looking —
-    and a maintainer needs to know which happened before they re-run the review."""
-    cog = _make_cog()
-    cancelled = _interaction()
-    lapsed = _interaction()
-
-    await _offer(cog, cancelled, answer="cancel")
-    await _offer(cog, lapsed, answer=None)
-
-    assert _replied(cancelled) != _replied(lapsed)
-
-
-@pytest.mark.parametrize("answer", [None, "cancel"])
-async def test_every_refusal_says_nothing_was_approved(answer):
-    """A maintainer who has just watched a question time out needs to know the season is
-    untouched rather than half-armed."""
-    cog = _make_cog()
-    interaction = _interaction()
-
-    await _offer(cog, interaction, answer=answer)
-
-    assert "Nothing has been approved" in _replied(interaction)
-
-
-@pytest.mark.parametrize("answer", [None, "cancel"])
-async def test_a_refusal_names_the_way_back(answer):
-    cog = _make_cog()
-    interaction = _interaction()
-
-    await _offer(cog, interaction, answer=answer)
-
-    replied = _replied(interaction)
-    assert "/season placements-review" in replied or "nothing has been saved" in replied
+    assert _closings(press.response.edit_message, interaction.followup.send.return_value.edit) == [
+        CANCELLED
+    ]
+    assert "Nothing has been approved" not in _replied(interaction)
 
 
 # ---------------------------------------------------------------------------
@@ -335,9 +378,20 @@ async def test_a_refusal_names_the_way_back(answer):
 
 
 def _button_interaction():
+    """A press on the question, reading as Discord's does: not yet answered until it is
+    deferred, replied to or its message edited, answered from then on."""
     interaction = MagicMock()
     interaction.response = MagicMock()
-    interaction.response.defer = AsyncMock()
+    answered = {"done": False}
+
+    async def _answer(*_args, **_kwargs):
+        answered["done"] = True
+
+    interaction.response.defer = AsyncMock(side_effect=_answer)
+    interaction.response.send_message = AsyncMock(side_effect=_answer)
+    # A press answered by editing the message its buttons are on, as a panel closes in place.
+    interaction.response.edit_message = AsyncMock(side_effect=_answer)
+    interaction.response.is_done = MagicMock(side_effect=lambda: answered["done"])
     interaction.followup = MagicMock()
     interaction.followup.send = AsyncMock()
     interaction.client.output_router.post_log = AsyncMock()
@@ -433,15 +487,24 @@ async def test_cancelling_is_distinguishable_from_declining_the_backup():
     assert cancelled.answer == "cancel"
 
 
-@pytest.mark.parametrize("name", ["save", "skip", "cancel"])
-async def test_every_button_stops_the_view(name):
-    """A view left running holds the approval open past the answer it already has."""
+@pytest.mark.parametrize(("name", "said"), [
+    ("save", SAVING),
+    ("skip", SKIPPING),
+    ("cancel", CANCELLED),
+], ids=["save", "skip", "cancel"])
+async def test_every_button_closes_the_panel(name, said):
+    """A view left running holds the approval open past the answer it already has: each
+    button stops it, and the question itself says what was answered, with no buttons left
+    (#750)."""
     view = await _view()
+    interaction = _button_interaction()
 
     with patch("leaguebot.core.services.upkeep.backup_service.save"):
-        await _press(view, name, _button_interaction())
+        await _press(view, name, interaction)
+    await _settle()
 
     assert view.is_finished()
+    assert _closings(interaction.response.edit_message) == [said]
 
 
 async def test_silence_leaves_no_answer():
@@ -501,6 +564,8 @@ def _alex_pressing(cog):
     interaction.response.defer = AsyncMock(side_effect=_defer)
     interaction.response.is_done = MagicMock(side_effect=lambda: answered["done"])
     interaction.response.send_message = AsyncMock()
+    # A press answered by editing the message its buttons are on, as a panel closes in place.
+    interaction.response.edit_message = AsyncMock(side_effect=_defer)
     return interaction
 
 
@@ -517,7 +582,7 @@ async def test_cancelling_the_backup_question_is_recorded():
     cog = _recording_cog()
     interaction = _alex_approving(cog)
 
-    assert await _offer(cog, interaction, answer="cancel") is False
+    assert await _asked(cog, interaction, "cancel", press=_alex_pressing(cog)) is False
 
     lines = _logged(cog)
     assert len(lines) == 1, lines
@@ -530,27 +595,37 @@ async def test_cancelling_the_backup_question_is_recorded():
 
 
 @pytest.mark.parametrize(
-    "minutes_left,answer,said",
+    "minutes_left,said",
     [
-        pytest.param(5, None, "expired while the backup question went unanswered", id="unanswered"),
-        pytest.param(-1, "save", "expired before the season could be approved", id="expired_before_asked"),
+        pytest.param(5, "expired while the backup question went unanswered", id="unanswered"),
+        pytest.param(-1, "expired before the season could be approved", id="expired_before_asked"),
     ],
 )
-async def test_a_backup_question_that_lapses_is_recorded(minutes_left, answer, said):
+async def test_a_backup_question_that_lapses_is_recorded(minutes_left, said):
     """Alex approves a test-mode season and the review runs out: either the backup question is
     left unanswered until the review's five minutes are up, or they were already up before it
     could be asked. The review is stale by then, so holding it open would approve a season the
     report no longer describes.
 
     Nothing is approved, as today, and the log gets one lapse line naming Alex as the member who
-    started the approval, with the reply's own words beneath it.
+    started the approval, with the reply's own words beneath it. A question left unanswered says
+    its expiry in itself, posted as a message it is bound to, with no buttons left and no reply
+    beside it (#750); a review that ran out before the question was asked is told so in a reply.
     """
     cog = _recording_cog()
     interaction = _alex_approving(cog)
 
-    assert await _offer(cog, interaction, minutes_left=minutes_left, answer=answer) is False
-
-    assert said in _replied(interaction)
+    if minutes_left > 0:
+        assert await _asked(cog, interaction, None) is False
+        offer = next(
+            call for call in interaction.followup.send.await_args_list if "view" in call.kwargs
+        )
+        assert offer.kwargs.get("wait") is True
+        assert _closings(interaction.followup.send.return_value.edit) == [EXPIRED]
+        assert said not in _replied(interaction)
+    else:
+        assert await _offer(cog, interaction, minutes_left=minutes_left, answer="save") is False
+        assert said in _replied(interaction)
     lines = _logged(cog)
     assert len(lines) == 1, lines
     head, *beneath = lines[0].splitlines()
@@ -583,6 +658,55 @@ async def test_a_backup_saved_before_approving_writes_its_own_line():
     head = lines[0].splitlines()[0]
     assert head.startswith("Alex (<@77>) | "), head
     assert head.endswith("/season placements-review backup | Success"), head
+
+
+async def test_a_save_that_outlasts_the_question_s_window_still_approves():
+    """Alex presses 💾 Save, then approve with half a second of the review left, and the copy runs
+    on past it. The save was his answer, so the window running out mid-copy neither stops the
+    question nor records it as lapsed: once the copy is over, the approval goes on (#750)."""
+    from discord.ui.view import ViewStore
+
+    cog = _recording_cog()
+    interaction = _alex_approving(cog)
+    press = _alex_pressing(cog)
+    window = 0.5
+    posted = interaction.followup.send.return_value
+
+    async def _send(*_args, **kwargs):
+        # Registered as discord.py registers a view sent with its message, which starts its timer.
+        if "view" in kwargs:
+            ViewStore(MagicMock()).add_view(kwargs["view"], message_id=1)
+        return posted
+
+    async def _post_log(*_args, **_kwargs):
+        await asyncio.sleep(0.05)  # a real log channel waits on Discord
+
+    def _copy(*_args, **_kwargs):
+        time.sleep(window * 2)  # the copy holds the bot until the window is over
+
+    interaction.followup.send.side_effect = _send
+    cog.bot.output_router.post_log.side_effect = _post_log
+    deadline = datetime.now(timezone.utc) + timedelta(seconds=window)
+    with patch(
+        "leaguebot.core.services.upkeep.backup_service.state", return_value=_backup_state()
+    ), patch("leaguebot.core.services.upkeep.backup_service.save", side_effect=_copy):
+        offered = asyncio.ensure_future(run_workflow(
+            "offer_backup_before_approving", cog.bot, interaction, deadline=deadline
+        ))
+        for _ in range(50):
+            await asyncio.sleep(0)
+            if _view_of(interaction) is not None:
+                break
+        view = _view_of(interaction)
+        assert view is not None, "the question was never asked"
+        await _press(view, "save", press)
+        proceed = await asyncio.wait_for(offered, 5)
+    await _settle()
+
+    assert proceed is True
+    assert view.answer == "save"
+    assert not any("lapsed" in line for line in _logged(cog))
+    assert EXPIRED not in _closings(press.response.edit_message, posted.edit)
 
 
 async def test_a_backup_refused_is_recorded_with_its_reason():

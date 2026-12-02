@@ -190,9 +190,9 @@ def resubmission_start_change(*, queue: ChangeQueue, server_config: ReadServerCo
     async def mark(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         payload = ctx.step_payload
         await db.execute(
-            "UPDATE round_submission_channels SET resubmitting = 1, resubmit_started_by = ? "
-            "WHERE round_id = ?",
-            (int(payload["started_by"]), int(payload["round_id"])),
+            "UPDATE round_submission_channels SET resubmitting = 1, resubmit_started_by = ?, "
+            "resubmission_change = ? WHERE round_id = ?",
+            (int(payload["started_by"]), ctx.change_id, int(payload["round_id"])),
         )
         # A resubmission starts from nothing, whatever an earlier attempt left.
         await db.execute(

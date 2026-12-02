@@ -1,0 +1,199 @@
+"""The base of every private panel that offers one decision: it closes in place once answered.
+
+A manager's confirmation (`/round amend`, the results disable, a restore, the backup question)
+is answered once, and then it is over. `OneShotView` makes that visible: whatever ends the panel,
+a press of one of its buttons or the lapse of its time, its text is replaced by what became of it
+with no buttons left, so that nothing offers a decision that is no longer open.
+
+**A press claims the panel first** (`claim`). A second press, arriving before the first has closed
+the panel, is refused with a reply and recorded, and does nothing: two members cannot both decide.
+A lapse after a claim does nothing either; the press owns the panel's ending.
+
+**The panel is closed through the response where the press is not yet answered, and through the
+edit it was bound to otherwise** (`bind`): a press the handler has deferred can no longer edit the
+message through its response. The edit is discord.py's `edit_original_response` of the command, or
+the `edit` of a followup posted with `wait=True`.
+
+**The view is handed what it uses** and looks nothing up on the bot: the change queue, the output
+router, the member who opened it, the command as the log line names it (`what`) and the detail of
+its lapse, and optionally the text the panel says on a lapse where "This confirmation lapsed." does
+not fit it. A panel that no command opened is `named_as_panel`: its `what` is its name, and the
+queue's notes call it that, not "<name>'s confirmation". `on_error` is the base's.
+
+**Binding notes the confirmation open, and every ending notes it ended** (`confirmation.open`,
+`confirmation.end`; `open_confirmations.py`), so that one left open at a stop is recorded as lapsed
+at the next start. Both are asked in the background, as the bot's own change and with no
+interaction, so that no acknowledgement lands on the panel; an ask that fails costs the panel
+nothing. The end is asked only after the open's ask has returned, and only after the panel has been
+closed, which answers the press: a note never delays the answer, and never overtakes its open.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import uuid
+from collections.abc import Awaitable, Callable
+
+import discord
+
+from leaguebot.framework.models.change import ChangeOrigin
+from leaguebot.framework.services.posting.open_confirmations import END, OPEN
+from leaguebot.framework.services.posting.output_router import OutputRouter
+from leaguebot.framework.services.queue.change_queue import ChangeQueue
+from leaguebot.framework.utils.background import start_background
+from leaguebot.framework.utils.league_server import LeagueView
+from leaguebot.framework.utils.log_lines import abandoned_line, buttons_not_removed_line, refuse
+from leaguebot.framework.utils.member_names import member_named
+
+log = logging.getLogger(__name__)
+
+ALREADY_ANSWERED = "ℹ️ This confirmation has already been answered."
+
+#: Replaces the panel's text and takes its buttons away, as `discord.Message.edit` takes them.
+PanelEdit = Callable[..., Awaitable[object]]
+
+
+class OneShotView(LeagueView):
+    """A private panel offering one decision, closed in place by whatever ends it."""
+
+    def __init__(
+        self,
+        *,
+        change_queue: ChangeQueue,
+        output_router: OutputRouter,
+        member: discord.abc.User,
+        what: str,
+        lapse_detail: str,
+        lapse_text: str | None = None,
+        named_as_panel: bool = False,
+        timeout: float = 120,
+    ) -> None:
+        super().__init__(timeout=timeout)
+        self._change_queue = change_queue
+        self._output_router = output_router
+        self._member = member
+        self._named = member_named(getattr(member, "display_name", None), member.id)
+        self._what = what
+        self._lapse_detail = lapse_detail
+        self._lapse_text = lapse_text or f"⏱️ This confirmation lapsed. {lapse_detail}"
+        # A panel a command opened is noted as "<command>'s confirmation"; one no command opened
+        # is noted as it is named, so that a stop notice never reads "…'s confirmation's confirmation".
+        self._note_name = what if named_as_panel else f"{what}'s confirmation"
+        self._token = uuid.uuid4().hex
+        self._edit: PanelEdit | None = None
+        self._claimed = False
+        self._open_noted: asyncio.Task[None] | None = None
+        self._end_noted = False
+
+    def bind(self, edit: PanelEdit) -> None:
+        """Bind the panel, once posted, to *edit*, the call that edits it, and note it open."""
+        self._edit = edit
+        if self._open_noted is None:
+            self._open_noted = start_background(
+                self._change_queue.ask(
+                    OPEN,
+                    {
+                        "token": self._token,
+                        "member_named": self._named,
+                        "member_id": self._member.id,
+                        "what": self._what,
+                        "detail": self._lapse_detail,
+                    },
+                    what=self._note_name,
+                    actor=self._member,
+                    origin=ChangeOrigin.BOT,
+                ),
+                name="note a confirmation open",
+            )
+
+    async def claim(self, interaction: discord.Interaction) -> bool:
+        """Claim the panel for the press *interaction*, True where it is the first.
+
+        A press on a panel already claimed is told the confirmation has been answered, seen by
+        them alone, and recorded; it does nothing.
+        """
+        if self._claimed:
+            await refuse(interaction, ALREADY_ANSWERED, what=self._what)
+            return False
+        self._claimed = True
+        return True
+
+    async def close(self, interaction: discord.Interaction | None, text: str) -> None:
+        """Replace the panel's text with *text*, take its buttons away and stop the view.
+
+        `show`, then `end`.
+        """
+        self._claimed = True
+        try:
+            await self.show(interaction, text)
+        finally:
+            self.end()
+
+    async def show(self, interaction: discord.Interaction | None, text: str) -> None:
+        """Replace the panel's text with *text* and take its buttons away, leaving the view running.
+
+        Through *interaction*'s response where it is given and not yet answered, through the bound
+        edit otherwise. An edit Discord refuses leaves the buttons on the panel, and one line in
+        the log channel says so (`buttons_not_removed_line`): a press of one is refused, and the
+        outcome stands. A panel whose press has work still to do, which the view's waiter must
+        not outrun, shows what is being done and ends once it is done.
+        """
+        self._claimed = True
+        if not await self._replace(interaction, text):
+            await self._output_router.post_log(
+                buttons_not_removed_line(self._named, self._what)
+            )
+
+    def end(self) -> None:
+        """Stop the view and note the panel ended, in the background."""
+        self.stop()
+        self._note_ended()
+
+    def _note_ended(self) -> None:
+        """Note the confirmation ended, once, in the background, behind its open's ask."""
+        if self._open_noted is None or self._end_noted:
+            return
+        self._end_noted = True
+        start_background(self._ask_ended(self._open_noted), name="note a confirmation ended")
+
+    async def _ask_ended(self, opened: asyncio.Task[None]) -> None:
+        """Ask for the end to be noted once *opened*'s ask has returned, whatever became of it."""
+        await asyncio.wait([opened])
+        await self._change_queue.ask(
+            END,
+            {"token": self._token},
+            what=self._note_name,
+            actor=self._member,
+            origin=ChangeOrigin.BOT,
+        )
+
+    async def _replace(self, interaction: discord.Interaction | None, text: str) -> bool:
+        """Edit the panel to say *text*, with no buttons; whether Discord took the edit."""
+        try:
+            if interaction is not None and not interaction.response.is_done():
+                await interaction.response.edit_message(content=text, view=None)
+            elif self._edit is not None:
+                await self._edit(content=text, view=None)
+            else:
+                log.warning("the panel of %s was closed with no edit bound to it", self._what)
+                return False
+        except discord.HTTPException:
+            log.warning("could not close the panel of %s in place", self._what, exc_info=True)
+            return False
+        return True
+
+    async def on_timeout(self) -> None:
+        """Nobody answered in time: close the panel with its lapse, and record it.
+
+        A panel a press has claimed is the press's to close, and a lapse does nothing to it.
+        """
+        if self._claimed:
+            return
+        self._claimed = True
+        await self.close(None, self._lapse_text)
+        # `post_log` keeps a line it cannot post for retry, and raises nothing the panel need
+        # answer: the lapse has already closed it.
+        await self._output_router.post_log(
+            abandoned_line(self._named, self._what, lapsed=True, detail=self._lapse_detail)
+        )

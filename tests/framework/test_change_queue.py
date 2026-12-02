@@ -514,6 +514,44 @@ async def test_a_change_is_queued_again_once_another_has_been_asked_for_after_it
     ]
 
 
+async def test_a_confirmation_s_note_between_two_identical_requests_leaves_them_one_request(env):
+    """The league's lane is stopped at a fault. Admin runs `/round amend` of round 3 and confirms
+    it (the dummy change stands for the amendment), which waits QUEUED; the bot notes that
+    confirmation ended, and the second's open and end, as its own bookkeeping (#750). Admin then
+    confirms the same amendment again: it is refused as a repeat, since the notes are the bot's and
+    nothing else was asked for in between."""
+    from leaguebot.framework.services.posting.open_confirmations import (
+        END,
+        OPEN,
+        open_confirmation_types,
+    )
+
+    api = _api()
+    holder = {"fail": api.StepFailedOnDiscord("Missing Access")}
+    _queue(env, _type("stopping", steps=[_fails_while(holder)]),
+           _type("dummy", steps=[_act("a", [])]), *open_confirmation_types())
+    await _ask(env, "stopping")
+    await run_queue(env.bot)
+    first, second = member_interaction(env.bot), member_interaction(env.bot)
+    noted = {"member_named": NAMED, "member_id": MEMBER_ID, "what": WHAT, "detail": "Nothing."}
+
+    await _ask(env, interaction=first)
+    await _ask(env, END, {"token": "first"}, origin=api.ChangeOrigin.BOT)
+    await _ask(env, OPEN, {"token": "second", **noted}, origin=api.ChangeOrigin.BOT)
+    await _ask(env, END, {"token": "second"}, origin=api.ChangeOrigin.BOT)
+    await _ask(env, interaction=second)
+
+    reason = (
+        f"{DOING} has already been asked for and has not started yet, "
+        "so it was not asked for again."
+    )
+    assert _acknowledges(acknowledgement(first))
+    assert acknowledgement(second) == f"⚠️ {reason}"
+    assert [r["kind"] for r in await change_rows(env.db_path)] == [
+        "stopping", "dummy", END, OPEN, END,
+    ]
+
+
 async def test_a_repeatable_change_is_queued_again_once_it_is_running(env):
     _queue(env, _type(steps=[_act("a", []), _act("b", [])], repeatable=True))
 

@@ -32,7 +32,6 @@ from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review.penalty_review_views import (
     PenaltyReviewView,
-    _ConfirmClearView,
     _show_approval_step,
 )
 from leaguebot.results.services.review.review_state import PenaltyReviewState, StagedPardon
@@ -266,11 +265,17 @@ async def test_no_penalties_confirm_with_only_pardons_staged_names_them(tmp_path
 
 
 async def test_clearing_the_penalties_keeps_the_pardons_on_the_approval_message(tmp_path):
-    """Confirming the clear discards the penalties and nothing else, and the message says so."""
+    """Confirming the clear discards the penalties and nothing else, and the message says so.
+    The clear confirmation is the one Alex is answered with on pressing No Penalties / Confirm
+    (#750)."""
     state = _state(await _make_db(tmp_path), pardons=_pardons())
     state.staged.append(_penalty())
     channel = _in_channel(state)
-    view = _ConfirmClearView(state)
+    asking = _interaction(state)
+    with _a_league_manager():
+        review = PenaltyReviewView(state)
+        await type(review).no_penalties_btn(review, asking, MagicMock())
+    view = asking.response.send_message.await_args.kwargs["view"]
 
     with _a_league_manager(), patch(
         "leaguebot.results.services.review.penalty_review_views._refresh_prompt", new=AsyncMock()

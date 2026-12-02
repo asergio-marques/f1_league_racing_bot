@@ -4,6 +4,8 @@ Manages the league's modules.
 """
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -13,8 +15,12 @@ from leaguebot.core.models.module_dependencies import needs, taken_down_with
 from leaguebot.core.utils.channel_guard import league_admin_only
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.interaction_errors import describe
-from leaguebot.framework.utils.league_server import LeagueView
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+
+if TYPE_CHECKING:
+    from leaguebot.framework.services.posting.output_router import OutputRouter
+    from leaguebot.framework.services.queue.change_queue import ChangeQueue
 
 
 _MODULE_CHOICES = [
@@ -42,6 +48,7 @@ _MODULE_LABEL = {
 
 #: How the change that turns results off names itself in its lines.
 _RESULTS_OFF = "`/module disable results`"
+_MODULE_DISABLE = "`/module disable`"
 
 
 # ---------------------------------------------------------------------------
@@ -93,26 +100,35 @@ def _results_disable_warning(*, season_active: bool, attendance: bool) -> str:
     return "\n\n".join(lines)
 
 
-class _ConfirmDisableResultsView(LeagueView):
+class _ConfirmDisableResultsView(OneShotView):
     """Confirm disabling results & standings before anything is written.
 
     Shown wherever the command costs the league something it cannot get back: a running
     season, whose results the disable destroys, or an enabled attendance module, which the disable
     takes with it. With neither at stake — between seasons, with attendance already off — the
     command disables results straight away.
+
+    It closes in place, with no buttons, on a confirm, a cancel and a lapse (`OneShotView`).
     """
 
     def __init__(
         self,
-        cog: "ModuleCog",
-        actor_id: int,
         *,
+        member: discord.abc.User,
+        change_queue: ChangeQueue,
+        output_router: OutputRouter,
         cascade_attendance: bool = True,
     ) -> None:
-        super().__init__(timeout=120)
-        self._cog = cog
-        self._actor_id = actor_id
         self._cascade_attendance = cascade_attendance
+        self._queue = change_queue
+        super().__init__(
+            change_queue=change_queue,
+            output_router=output_router,
+            member=member,
+            what=_MODULE_DISABLE,
+            lapse_detail=f"{self._standing} Run `/module disable` again to disable results.",
+        )
+        self._actor_id = member.id
         self.confirm.label = (
             "✅ Disable both" if cascade_attendance else "✅ Disable and delete the results"
         )
@@ -124,8 +140,10 @@ class _ConfirmDisableResultsView(LeagueView):
         if interaction.user.id != self._actor_id:
             await refuse(interaction, "⛔ Not your action.", what=describe(interaction, button))
             return
-        self.stop()
-        await self._cog.bot.change_queue.ask(
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, "✅ Confirmed. The outcome follows.")
+        await self._queue.ask(
             module_off("results"),
             {"cascade_attendance": self._cascade_attendance},
             interaction=interaction,
@@ -140,29 +158,14 @@ class _ConfirmDisableResultsView(LeagueView):
         if interaction.user.id != self._actor_id:
             await refuse(interaction, "⛔ Not your action.", what=describe(interaction, button))
             return
-        self.stop()
-        await interaction.response.send_message(
-            f"Cancelled. {self._standing}",
-            ephemeral=True,
-        )
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, f"❌ Cancelled. {self._standing}")
         await record_abandoned(
             interaction.client,
             interaction.user,
-            what="`/module disable`",
+            what=_MODULE_DISABLE,
             lapsed=False,
-            detail=f"{self._standing} Run `/module disable` again to disable results.",
-        )
-
-    async def on_timeout(self) -> None:
-        """Record that the confirmation lapsed unanswered, naming who started it.
-
-        Nothing was changed, so the line says what stands and to run the command again.
-        """
-        await record_abandoned(
-            self._cog.bot,
-            self._actor_id,
-            what="`/module disable`",
-            lapsed=True,
             detail=f"{self._standing} Run `/module disable` again to disable results.",
         )
 
@@ -402,17 +405,20 @@ class ModuleCog(commands.Cog):
         cascade_attendance = "attendance" in taken_down_with("results", enabled)
 
         if active_season is not None or cascade_attendance:
+            view = _ConfirmDisableResultsView(
+                member=interaction.user,
+                change_queue=self.bot.change_queue,
+                output_router=self.bot.output_router,
+                cascade_attendance=cascade_attendance,
+            )
             await interaction.response.send_message(
                 _results_disable_warning(
                     season_active=active_season is not None, attendance=cascade_attendance
                 ),
-                view=_ConfirmDisableResultsView(
-                    self,
-                    interaction.user.id,
-                    cascade_attendance=cascade_attendance,
-                ),
+                view=view,
                 ephemeral=True,
             )
+            view.bind(interaction.edit_original_response)
             return
 
         await self.bot.change_queue.ask(

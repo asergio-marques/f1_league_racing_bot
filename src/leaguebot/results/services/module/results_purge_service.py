@@ -547,7 +547,8 @@ async def divisions_raced_on(db: aiosqlite.Connection, accounts: Sequence[str]) 
 
 async def bot_packed_on(db: aiosqlite.Connection) -> None:
     """Clear results' rows tied to the server the bot leaves, on *db*, committing nothing: the id
-    of each submission channel's prompt and resubmit prompt, by which they are edited.
+    of each submission channel's prompt and resubmit prompt, by which they are edited, and every
+    points-configuration picker's row, the messages they name being on a server the bot has left.
 
     Core hands it the pack's connection, so that results' rows go with the rest of the pack or
     not at all (architecture.md, "The database"). Only the ids go: a prompt already posted stays
@@ -557,6 +558,7 @@ async def bot_packed_on(db: aiosqlite.Connection) -> None:
         "UPDATE round_submission_channels "
         "SET prompt_message_id = NULL, resubmit_prompt_message_id = NULL"
     )
+    await db.execute("DELETE FROM config_choices")
 
 
 async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[int, int]:
@@ -609,6 +611,7 @@ async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[
         "driver_standings_snapshots",
         "team_standings_snapshots",
         "round_submission_channels",
+        "config_choices",
     ):
         await db.execute(
             f"DELETE FROM {table} WHERE round_id IN ({placeholders})",  # noqa: S608

@@ -51,8 +51,10 @@ from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.framework.utils.member_names import interaction_member
 from leaguebot.results.services.publishing.results_post_service import _parse_ids
 from leaguebot.results.services.review.review_posting import DELETE_CHANNEL
+from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.submission.paste_reading import ParsedQualifyingRow, ParsedRaceRow, _parse_time_to_ms
 from leaguebot.results.services.points.scoring import _apply_points_in_tx
+from leaguebot.results.utils.results_formatter import already_entered_line, entered_line
 
 log = logging.getLogger(__name__)
 
@@ -251,13 +253,15 @@ async def close_submissions_on(
     nothing, and give ``(round_id, channel_id)`` for each so that its channel can be deleted.
 
     The channel's deletion is a job of its own after the save (`delete_channel`); this is the
-    save's half of a submission's closing.
+    save's half of a submission's closing, and it drops the round's picker rows (`config_choices`)
+    with it, so that none outlives its channel.
     """
     closed = [(each.round_id, each.channel_id) for each in await open_submissions_on(db, round_ids)]
     for round_id, _channel_id in closed:
         await db.execute(
             "UPDATE round_submission_channels SET closed = 1 WHERE round_id = ?", (round_id,)
         )
+        await drop_choices_on(db, round_id)
     return closed
 
 
@@ -577,7 +581,11 @@ class _ConfigSelectView(LeagueView):
     still being made, and that it has been chosen once it is (`_chosen`): the edit landed and the
     queue took the choice. The message the press edits names the press's choice, and is put back
     to the picker — its text, kept when the view is built, and its buttons — where the queue then
-    refuses the choice or fails on it.
+    refuses the choice or fails on it. **One refusal is not put back:** a press that passed the
+    first check but was caught by the entry of its session (another picker's choice, or a paste,
+    saved first) finds the session entered when the queue's ask checks again, and the message it
+    edited is closed in place with "ℹ️ This choice is closed: …" and no buttons
+    (`_entry_that_caught`), where the buttons would offer a choice that can only be refused.
 
     The claim is released wherever the choice is not made, a fault included: where the queue's
     check fails or refuses the choice, where the edit fails, and where the queue's ask, after the
@@ -587,6 +595,13 @@ class _ConfigSelectView(LeagueView):
     message is put back, so that no press chooses while the picker is being restored over it.
     A put-back that fails is logged on the host and changes nothing else (`_put_back`): a refusal
     stays the presser's one reply, and a fault in the ask is still the one the press raises.
+
+    **A picker is recorded, and taken down once its session is entered.** Each paste of a session
+    posts a picker of its own, recorded in `config_choices` with its post. Whichever choice enters
+    the session (or a pasted `CANCELLED`) closes every other picker for it in place, saying so, in
+    the save that enters it (`submission_turn_change`); the press carries its own picker's message
+    id in the payload (``choice_message_id``) so that the entry leaves that one to the press's own
+    edit.
 
     *ask* is the queue, the change's kind and its payload, the queue being the one its builder was
     handed, which the view never looks up on the bot.
@@ -664,6 +679,11 @@ class _ConfigSelectView(LeagueView):
                             f"  configuration: {_name}"
                         ),
                     }
+                    picker = interaction.message
+                    if picker is not None and isinstance(picker.id, int):
+                        # The picker's own message, which the entry of its session deletes the
+                        # row of and takes every other picker of that session down beside.
+                        payload["choice_message_id"] = picker.id
                     # Whether the choice was made. Until it is, the claim is released on every
                     # way out, a fault included: the buttons are still up, or put back, and
                     # nothing was asked, so another press may choose.
@@ -683,11 +703,14 @@ class _ConfigSelectView(LeagueView):
                             chosen = await queue.ask(
                                 kind, payload, interaction=interaction, what=what
                             ) is not None
+                            closed_by = None if chosen else await self._entry_that_caught(
+                                queue, kind, payload
+                            )
                         except Exception:
                             await self._put_back(interaction)
                             raise
                         if not chosen:
-                            await self._put_back(interaction)
+                            await self._put_back(interaction, closed_by=closed_by)
                         return
                     finally:
                         # Released only once the message is put back, so that no press chooses
@@ -709,9 +732,31 @@ class _ConfigSelectView(LeagueView):
             )
             self.add_item(button)
 
-    async def _put_back(self, interaction: discord.Interaction) -> None:
+    async def _entry_that_caught(
+        self, queue: ChangeQueue, kind: str, payload: dict[str, Any]
+    ) -> str | None:
+        """The line this picker is closed with, where the queue's ask refused the press because
+        another choice entered its session first; otherwise ``None``.
+
+        The queue's own check is asked again, the refusal being the one that says which it was.
+        A fault in it is the press's, with the picker put back first, as for a fault in the ask.
+        """
+        if not {"label", "round_number", "division_name"} <= payload.keys():
+            return None
+        verdict = await queue.check(kind, payload)
+        if verdict.kind is VerdictKind.REFUSE and verdict.reply == already_entered_line(payload):
+            return entered_line(payload)
+        return None
+
+    async def _put_back(
+        self, interaction: discord.Interaction, *, closed_by: str | None = None
+    ) -> None:
         """Edit the message pressed back to the picker, its text and its buttons, where the
         press's edit took them down but the queue did not take the choice.
+
+        Where the refusal was that another choice entered the session first, *closed_by* is the
+        line the picker is closed with instead, and it gets no buttons back: its session is
+        entered, and nothing is left to choose.
 
         Never raises: the press has already been answered, by a refusal, or is failing on the
         fault of its ask, and a failed put-back must neither give the presser a second reply nor
@@ -721,7 +766,10 @@ class _ConfigSelectView(LeagueView):
         `test_a_put_back_that_fails_after_a_refusal_gives_no_second_reply`.
         """
         try:
-            await interaction.edit_original_response(content=self._text, view=self)
+            if closed_by is not None:
+                await interaction.edit_original_response(content=closed_by, view=None)
+            else:
+                await interaction.edit_original_response(content=self._text, view=self)
         except Exception:  # noqa: BLE001 — the press is answered already; this must not answer it
             message = getattr(interaction, "message", None)
             log.error(

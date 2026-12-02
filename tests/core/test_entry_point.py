@@ -987,7 +987,7 @@ async def test_a_timed_job_s_failure_line_is_kept_when_the_log_channel_refuses_i
 
 
 #: Core's own start-up steps by name, in the order the builder signs them up to `bot.starting`.
-_CORE_STEPS = ["expired review prompts", "hub"]
+_CORE_STEPS = ["expired review prompts", "hub", "confirmations left open"]
 
 #: Each module's start-up steps by name, in its own order, keyed by its switch key, the modules in
 #: the order the builder signs them up: the core specification's.
@@ -1047,7 +1047,8 @@ async def test_the_builder_orders_the_start_up_steps(tmp_path, monkeypatch):
     """`build` on paths under `tmp_path` signs core's start-up steps and each module's up to
     `bot.starting`, and the sweep is then run over it with every module on, so the order is read
     from what start-up runs rather than from the source (architecture.md, "Timed work and
-    restarts"). Core's two come first, the expired review prompts and then the hub; then each
+    restarts"). Core's three come first, the expired review prompts, the hub and then the
+    confirmations left open at the last stop (#750); then each
     module's, the modules in the core specification's order (signup, results, attendance, weather,
     image), each module's steps in its own order. Its rules, each within one module:
 
@@ -1069,7 +1070,9 @@ async def test_the_builder_orders_the_start_up_steps(tmp_path, monkeypatch):
     sweep then runs each step's own recovery, stubbed to record what it was handed, once, for the
     bot, in the same order, so that a name cannot stand over another step's recovery: the expired
     review prompts, a review left standing, ask the bot's queue for its take-down ending `restart`;
-    the hub hands its recovery the bot, its queue and its hub options; the signup close timer's
+    the hub hands its recovery the bot, its queue and its hub options; the confirmations left open
+    ask for their lapse through `ask_lapsed_at_start` in framework's `open_confirmations`, handed
+    the bot's queue alone, so that the lapse is recorded inside the sweep; the signup close timer's
     catch-up, `recover_missed_close` in signup's `window_close`, is handed the bot and its queue,
     whose clock judges the close time; the wizards' catch-up, `recover_wizards` in signup's
     `closing_steps`, is handed the bot and its queue, whose clock judges each 24 hours; the held
@@ -1110,6 +1113,10 @@ async def test_the_builder_orders_the_start_up_steps(tmp_path, monkeypatch):
     for home, function in _RECOVERIES_OF_THE_STEPS.values():
         monkeypatch.setattr(importlib.import_module(home), function, recovery(function))
     monkeypatch.setattr(hub_service, "recover_hub", recovery("recover_hub"))
+    monkeypatch.setattr(
+        "leaguebot.framework.services.posting.open_confirmations.ask_lapsed_at_start",
+        recovery("ask_lapsed_at_start"),
+    )
     monkeypatch.setattr(season_review_changes, "take_review_down", recovery("take_review_down"))
     monkeypatch.setattr(
         "leaguebot.results.services.round_amendment.amendment_writes.schedule_amendment_sweep",
@@ -1185,6 +1192,7 @@ async def test_the_builder_orders_the_start_up_steps(tmp_path, monkeypatch):
                                                         season_review_changes.RESTART), {}),
         "hub": ("recover_hub", (bot,), {"queue": bot.change_queue,
                                         "hub_options": bot.hub_options}),
+        "confirmations left open": ("ask_lapsed_at_start", (bot.change_queue,), {}),
         "amendment sweep": ("schedule_amendment_sweep", (scheduler,), {}),
     } | {
         step: (function,
@@ -1492,25 +1500,3 @@ async def test_the_builder_signs_signup_up_to_a_confirmation_refused_after_resul
         ("signup faults",
          (bot.module_service, bot.signup_module_service, bot.config_service, 7, None), {}),
     ]
-
-
-async def test_the_builder_registers_a_view_for_every_remove_button_a_review_prompt_can_carry(
-    tmp_path,
-):
-    """`build` registers, among the bot's persistent views, one answering every Remove button of
-    the penalty and appeals review prompts (`pw_remove_`, `pw_pardon_remove_` and `ar_remove_`,
-    up to twenty each): a prompt posted before a restart keeps its buttons on screen, and one
-    that no registered view answers shows the manager "This interaction failed" and leaves the
-    log nothing. The views being right is `prompt_views_at_start`'s test; this is the builder
-    handing them to the bot."""
-    bot = await built_bot(tmp_path, now=_NOW)
-
-    registered = {
-        item.custom_id for view in bot.persistent_views for item in view.children
-    }
-    wanted = {
-        f"{prefix}{index}"
-        for prefix in ("pw_remove_", "pw_pardon_remove_", "ar_remove_")
-        for index in range(20)
-    }
-    assert sorted(wanted - registered) == []

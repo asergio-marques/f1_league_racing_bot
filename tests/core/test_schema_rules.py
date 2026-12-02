@@ -603,6 +603,7 @@ POSTED_IN = {
     ("appeal_records", "announcement_message_ids"): "announcement_channel_id",
     ("attendance_division_config", "attendance_message_id"): "attendance_message_channel_id",
     ("called_off_notes", "message_id"): "channel_id",
+    ("config_choices", "message_id"): "channel_id",
     ("classification_posts", "standings_message_id"): "standings_message_channel_id",
     ("classification_posts", "standings_message_ids"): "standings_message_channel_id",
     ("classification_posts", "constructor_standings_message_id"):

@@ -8,16 +8,19 @@ in *penalty_review_views.py*; the press plumbing both share is in *penalty_wizar
 from __future__ import annotations
 
 import logging
+import secrets
 
 import discord
 
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.services.posting.owned_channel_handler import edit_in_owned_channel
 from leaguebot.framework.db.database import get_connection
-from leaguebot.framework.models.change import StepFailedOnDiscord
+from leaguebot.framework.models.change import ChangeOrigin, StepFailedOnDiscord
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
+from leaguebot.framework.services.queue.change_types import Ahead
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.services.drivers.driver_service import current_account_map_for_division
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
 from leaguebot.framework.utils.league_server import LeagueView
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.results.services.review.penalty_wizard import (
@@ -27,10 +30,9 @@ from leaguebot.results.services.review.penalty_wizard import (
     _ask_stage,
     _button,
     _clear_confirmation,
-    _record_press,
     _require_appeals_current,
     _require_lm,
-    _take_down_confirmation,
+    stage_payload,
 )
 from leaguebot.results.services.review.penalty_review_views import _SessionSelectView, _add_remove_buttons
 from leaguebot.results.services.review.review_state import (
@@ -106,6 +108,7 @@ async def _ask_appeals_approved(
     *,
     queue: ChangeQueue,
     what: str,
+    clearing: Ahead | None = None,
 ) -> None:
     """Ask the change queue to approve the review's appeals as it stands (#439).
 
@@ -113,44 +116,47 @@ async def _ask_appeals_approved(
     survives a stop once it has been asked for. An amendment's appeals stage shares the screens
     and is a change of its own kind (`results.amendment.appeals.approve`).
 
+    Given *clearing*, the clear of the staged corrections, the approval carries none and is asked
+    with the clear saved ahead of it, in one save (`ChangeQueue.ask_after`, #750): a request the
+    queue refuses leaves the corrections staged. The approval carries the clear's ``with_approval``
+    token as ``with_clear``, which is how each of the two knows the other and no other.
+
     The queue checks the review is current, that no approval of it is in hand and that no
     amendment holds the division, and refuses in the manager's reply where one fails, naming
     *what* in the log.
     """
+    staged = [] if clearing is not None else [c.to_payload() for c in state.staged_appeals]
     if state.is_amendment:
         from leaguebot.results.services.round_amendment.amendment_stage_changes import APPEALS_KIND
 
-        await queue.ask(
-            APPEALS_KIND,
-            {
-                "round_id": state.round_id,
-                "division_id": state.division_id,
-                "round_number": state.round_number,
-                "division_name": state.division_name,
-                "session_types": [st.value for st in state.session_types_present],
-                "staged": [correction.to_payload() for correction in state.staged_appeals],
-                "pardons": [pardon.to_payload() for pardon in state.staged_pardons],
-                "appeals_prompt_message_id": state.appeals_prompt_message_id,
-            },
-            interaction=interaction,
-            what=what,
-        )
-        return
-    from leaguebot.results.services.review.appeals_approval_change import KIND
-
-    await queue.ask(
-        KIND,
-        {
+        kind = APPEALS_KIND
+        payload = {
             "round_id": state.round_id,
             "division_id": state.division_id,
             "round_number": state.round_number,
             "division_name": state.division_name,
-            "staged": [correction.to_payload() for correction in state.staged_appeals],
+            "session_types": [st.value for st in state.session_types_present],
+            "staged": staged,
+            "pardons": [pardon.to_payload() for pardon in state.staged_pardons],
             "appeals_prompt_message_id": state.appeals_prompt_message_id,
-        },
-        interaction=interaction,
-        what=what,
-    )
+        }
+    else:
+        from leaguebot.results.services.review.appeals_approval_change import KIND
+
+        kind = KIND
+        payload = {
+            "round_id": state.round_id,
+            "division_id": state.division_id,
+            "round_number": state.round_number,
+            "division_name": state.division_name,
+            "staged": staged,
+            "appeals_prompt_message_id": state.appeals_prompt_message_id,
+        }
+    if clearing is None:
+        await queue.ask(kind, payload, interaction=interaction, what=what)
+    else:
+        payload["with_clear"] = clearing.payload["with_approval"]
+        await queue.ask_after(clearing, kind, payload, interaction=interaction, what=what)
 
 
 # ---------------------------------------------------------------------------
@@ -165,12 +171,13 @@ class AppealsReviewView(LeagueView):
     - No Changes / Confirm — finalises without corrections (with confirmation when staged)
     - ✅ Approve — applies staged corrections and asks the queue for ``results.appeals.approve``
 
-    Dynamic Remove buttons are added per staged_appeals entry at construction time.
-    After a restart a Remove button of an old prompt is answered by the stand-in view
-    `_RemoveAfterRestartView`, registered at start-up, which refuses it and records the refusal.
+    Dynamic Remove buttons are added per staged_appeals entry at construction time. The view
+    needs its state and nothing registers it at start-up: after a restart every button of an old
+    prompt, the fixed ones as the Remove buttons, matches no registered view, so the shared
+    leftover-press fallback (`leftover_press`) refuses it privately and records the refusal.
     """
 
-    def __init__(self, state: PenaltyReviewState | None = None) -> None:
+    def __init__(self, state: PenaltyReviewState) -> None:
         super().__init__(timeout=None)
         self.state = state
 
@@ -178,19 +185,18 @@ class AppealsReviewView(LeagueView):
             if not isinstance(item, discord.ui.Button):
                 continue
             if item.custom_id == _CID_AR_ADD:
-                item.disabled = state is None or len(state.session_types_present) == 0
+                item.disabled = len(state.session_types_present) == 0
             elif item.custom_id == _CID_AR_APPROVE:
-                item.disabled = state is None or len(state.staged_appeals) == 0
+                item.disabled = len(state.staged_appeals) == 0
 
         # Dynamic Remove buttons — one per staged correction
-        if state is not None:
-            _add_remove_buttons(
-                self,
-                [
-                    (f"Remove #{idx + 1}", f"ar_remove_{idx}", self._make_remove_cb(idx, state))
-                    for idx in range(len(state.staged_appeals))
-                ],
-            )
+        _add_remove_buttons(
+            self,
+            [
+                (f"Remove #{idx + 1}", f"ar_remove_{idx}", self._make_remove_cb(idx, state))
+                for idx in range(len(state.staged_appeals))
+            ],
+        )
 
     def _make_remove_cb(self, idx: int, state: PenaltyReviewState):
         async def cb(interaction: discord.Interaction) -> None:
@@ -236,13 +242,6 @@ class AppealsReviewView(LeagueView):
     async def add_correction_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if self.state is None:
-            await refuse(
-                interaction,
-                "⚠️ The bot was restarted. Please wait for the appeals prompt to refresh.",
-                what=_button(button.label, None, "appeals"),
-            )
-            return
         if not await _require_lm(
             interaction, self.state, what=_button(button.label, self.state, "appeals")
         ):
@@ -251,14 +250,11 @@ class AppealsReviewView(LeagueView):
             interaction, self.state, what=_button(button.label, self.state, "appeals")
         ):
             return
-        view = _SessionSelectView(
-            state=self.state,
-            source_interaction=interaction,
-            use_appeals_staging=True,
-        )
+        view = _SessionSelectView(self.state, member=interaction.user, use_appeals_staging=True)
         await interaction.response.send_message(
             "Select which session to apply a correction to:", view=view, ephemeral=True
         )
+        view.bind(interaction.edit_original_response)
 
     @discord.ui.button(
         label="No Changes / Confirm",
@@ -269,13 +265,6 @@ class AppealsReviewView(LeagueView):
     async def no_changes_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if self.state is None:
-            await refuse(
-                interaction,
-                "⚠️ The bot was restarted. Please wait for the appeals prompt to refresh.",
-                what=_button(button.label, None, "appeals"),
-            )
-            return
         if not await _require_lm(
             interaction, self.state, what=_button(button.label, self.state, "appeals")
         ):
@@ -294,7 +283,7 @@ class AppealsReviewView(LeagueView):
             )
         else:
             # Ask for explicit confirmation before clearing
-            view = _AppealsConfirmClearView(state=self.state, posted=interaction)
+            view = _AppealsConfirmClearView(self.state, member=interaction.user)
             await interaction.response.send_message(
                 f"⚠️ You have **{len(self.state.staged_appeals)}** staged correction(s). "
                 "Clicking **Yes, clear and proceed** will discard all of them and finalise "
@@ -302,6 +291,7 @@ class AppealsReviewView(LeagueView):
                 view=view,
                 ephemeral=True,
             )
+            view.bind(interaction.edit_original_response)
 
     @discord.ui.button(
         label="✅ Approve",
@@ -312,13 +302,6 @@ class AppealsReviewView(LeagueView):
     async def approve_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if self.state is None:
-            await refuse(
-                interaction,
-                "⚠️ The bot was restarted. Please wait for the appeals prompt to refresh.",
-                what=_button(button.label, None, "appeals"),
-            )
-            return
         if not await _require_lm(
             interaction, self.state, what=_button(button.label, self.state, "appeals")
         ):
@@ -343,10 +326,13 @@ class AppealsReviewView(LeagueView):
         )
 
 
-class _AppealsConfirmClearView(LeagueView):
+class _AppealsConfirmClearView(OneShotView):
     """Two-button confirmation for clearing the staged appeals corrections list.
 
-    Going back and leaving it to lapse are each recorded (#482), as the penalty review's are.
+    It closes in place, with no buttons, on a Yes, a No, go back, a refusal for the state of the
+    review and a lapse (`OneShotView`). Going back and leaving it to lapse are each recorded
+    (#482), as the penalty review's are. *member* is the member who pressed No Changes / Confirm,
+    to whom the panel was posted.
     """
 
     _KEPT = (
@@ -354,23 +340,17 @@ class _AppealsConfirmClearView(LeagueView):
         "Press “No Changes / Confirm” again to clear it."
     )
 
-    def __init__(
-        self, state: PenaltyReviewState, *, posted: discord.Interaction | None = None
-    ) -> None:
-        super().__init__(timeout=60)
-        self.state = state
-        self._posted = posted
-
-    async def on_timeout(self) -> None:
-        """Nobody answered: the buttons come down and the lapse is recorded."""
-        await _take_down_confirmation(self._posted)
-        await record_abandoned(
-            self.state.bot,
-            None if self._posted is None else self._posted.user,
-            what=_clear_confirmation(self.state, "appeals"),
-            lapsed=True,
-            detail=self._KEPT,
+    def __init__(self, state: PenaltyReviewState, *, member: discord.abc.User) -> None:
+        super().__init__(
+            change_queue=state.queue,
+            output_router=state.router,
+            member=member,
+            what=_clear_confirmation(state, "appeals"),
+            lapse_detail=self._KEPT,
+            named_as_panel=True,
+            timeout=60,
         )
+        self.state = state
 
     @discord.ui.button(
         label="Yes, clear and proceed with no corrections",
@@ -379,29 +359,41 @@ class _AppealsConfirmClearView(LeagueView):
     async def confirm_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if not await _require_lm(
-            interaction, self.state, what=_button(button.label, self.state, "appeals")
-        ):
+        what = _button(button.label, self.state, "appeals")
+        if not await _require_lm(interaction, self.state, what=what):
             return
-        if not await _require_appeals_current(
-            interaction, self.state, what=_button(button.label, self.state, "appeals")
-        ):
+        if not await self.claim(interaction):
             return
-        # Stopped before the approval, which can run past the minute (see the penalty clear).
-        self.stop()
+        if not await _require_appeals_current(interaction, self.state, what=what, panel=self):
+            return
+        from leaguebot.results.services.review.review_stage_change import CLEAR, KIND as STAGE_KIND
+
+        # Closed before the approval, which can run past the minute (see the penalty clear).
+        await self.close(interaction, "🗑️ Clearing the staged corrections. The outcome follows.")
         cleared = await _staged_named(self.state, self.state.staged_appeals)
-        self.state.staged_appeals.clear()
-        await _record_press(
-            self.state,
-            interaction,
-            _button(button.label, self.state, "appeals"),
-            f"cleared: {cleared}",
+        # The clear is saved with the approval and carried out on the round's lane: a request the
+        # queue refuses leaves the corrections staged, and one it accepts clears them whatever
+        # then becomes of the approval (#750).
+        token = secrets.token_hex(8)
+        clear = Ahead(
+            STAGE_KIND,
+            {
+                **stage_payload(
+                    self.state,
+                    {"op": CLEAR},
+                    appeals=True,
+                    doing="Clearing the staged corrections of the appeals review",
+                    reply="🗑️ Cleared the staged corrections.",
+                    log_what=what,
+                    log_detail=[f"cleared: {cleared}"],
+                ),
+                "with_approval": token,
+            },
+            what,
+            origin=ChangeOrigin.MEMBER,
         )
         await _ask_appeals_approved(
-            interaction,
-            self.state,
-            queue=self.state.queue,
-            what=_button(button.label, self.state, "appeals"),
+            interaction, self.state, queue=self.state.queue, what=what, clearing=clear
         )
 
     @discord.ui.button(
@@ -411,12 +403,13 @@ class _AppealsConfirmClearView(LeagueView):
     async def cancel_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        await interaction.response.defer(ephemeral=True)
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, "↩️ Cancelled. The staged corrections are kept.")
         await record_abandoned(
-            self.state.bot,
+            interaction.client,
             interaction.user,
             what=_clear_confirmation(self.state, "appeals"),
             lapsed=False,
             detail=self._KEPT,
         )
-        self.stop()

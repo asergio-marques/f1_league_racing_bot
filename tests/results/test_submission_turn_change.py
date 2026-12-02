@@ -25,6 +25,7 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 
+from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import Verdict
 from leaguebot.core.models.round import RoundFormat
 from leaguebot.framework.utils.member_names import member_named
@@ -1116,3 +1117,260 @@ async def test_a_picker_asking_the_queue_is_built_with_the_text_it_is_put_back_t
         result_submission_service._ConfigSelectView(
             [HEAVY, STANDARD], None, ask=(MagicMock(), CONFIG_KIND, {}), router=MagicMock(),
         )
+
+
+# ---------------------------------------------------------------------------
+# #750 slice 3 — every picker recorded, and taken down once its session is entered
+# ---------------------------------------------------------------------------
+
+#: The session the qualifying paste's pickers are for, as their lines name it.
+QUALIFYING_OF_ROUND_3 = f"the {QUALIFYING} of round 3 (Pro)"
+#: The line a picker is closed with once its session is entered.
+ENTERED_LINE = f"ℹ️ This choice is closed: {QUALIFYING_OF_ROUND_3} has been entered."
+#: A press on a picker whose session is entered is refused with this, privately.
+ALREADY_ENTERED = (
+    f"ℹ️ {QUALIFYING_OF_ROUND_3[0].upper()}{QUALIFYING_OF_ROUND_3[1:]} has already been entered. "
+    "Nothing was changed."
+)
+
+
+def _pickers(league: SeasonLeague) -> list[Any]:
+    """Every picker standing in the submission channel with its buttons, oldest first."""
+    return sorted(
+        (message for message in league.channel(SUBMISSION_CHANNEL).messages.values()
+         if message.view is not None
+         and "Select the points configuration" in str(message.content)),
+        key=lambda message: message.id,
+    )
+
+
+async def _choice_rows(league: SeasonLeague) -> list[dict[str, Any]]:
+    """Every `config_choices` row, oldest picker first."""
+    return [dict(row) for row in await league.rows(
+        "SELECT message_id, channel_id, round_id, session_type, resubmission "
+        "FROM config_choices ORDER BY message_id"
+    )]
+
+
+async def _two_pickers(league: SeasonLeague) -> tuple[Any, Any]:
+    """The admin pastes round 3's qualifying twice, before choosing, so two pickers stand for
+    it; gives them, oldest first."""
+    await _two_configs(league)
+    for _paste in range(2):
+        await _type(league, QUALI_PASTE)
+        await run_queue(league.bot)
+    first, second = _pickers(league)
+    return first, second
+
+
+async def _press_on(league: SeasonLeague, picker: Any, label: str, *, by: int = ADMIN_ID) -> Any:
+    """*by* presses *label* on *picker*; gives the press."""
+    press = _choice(league, picker, by=by)
+    await _button(picker, label).callback(press)
+    return press
+
+
+async def test_a_picker_is_recorded_with_its_post(tmp_path, monkeypatch):
+    """The season has two points configurations attached. The admin pastes round 3's qualifying,
+    and its turn posts the picker. A `config_choices` row names the picker's message, the
+    submission channel, round 3, the qualifying and that it is not a resubmission's."""
+    league = await _league(tmp_path, monkeypatch)
+    await _two_configs(league)
+
+    await _type(league, QUALI_PASTE)
+    await run_queue(league.bot)
+
+    picker = _picker(league)
+    assert await _choice_rows(league) == [{
+        "message_id": picker.id, "channel_id": SUBMISSION_CHANNEL, "round_id": ROUND_3,
+        "session_type": "FEATURE_QUALIFYING", "resubmission": 0,
+    }]
+
+
+async def test_entering_a_session_takes_down_its_other_pickers(tmp_path, monkeypatch):
+    """The admin pastes round 3's qualifying twice before choosing, so two pickers stand for it,
+    and presses "Heavy" on the second. When the choice runs the qualifying is saved once, scored
+    by Heavy; the first picker is edited to "ℹ️ This choice is closed: the Qualifying of round 3
+    (Pro) has been entered.", its buttons taken off; no `config_choices` row is left; and the
+    lane is not stopped."""
+    league = await _league(tmp_path, monkeypatch)
+    first, second = await _two_pickers(league)
+
+    await _press_on(league, second, HEAVY)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _configs(league) == [("FEATURE_QUALIFYING", "ACTIVE", HEAVY)]
+    assert ("edit", SUBMISSION_CHANNEL, first.id) in league.events
+    assert first.content == ENTERED_LINE
+    assert first.view is None
+    assert await _choice_rows(league) == []
+
+
+async def test_a_press_on_a_picker_whose_session_is_entered_is_refused(tmp_path, monkeypatch):
+    """Two pickers stand for round 3's qualifying; the admin chooses "Heavy" on the second, and
+    the qualifying is saved. A second league manager (78) then presses "Standard" on the first.
+    He is told, seen by him alone, "ℹ️ The Qualifying of round 3 (Pro) has already been entered.
+    Nothing was changed."; the picker is not edited to "Config selected"; one refusal line names
+    him; no second choice is asked, and the qualifying stays scored by Heavy."""
+    league = await _league(tmp_path, monkeypatch)
+    league.roles_held[PRESSER] = {MANAGER_ROLE_ID}
+    first, second = await _two_pickers(league)
+    standard = _button(first, STANDARD)
+    await _press_on(league, second, HEAVY)
+    await run_queue(league.bot)
+
+    late = _choice(league, first, by=PRESSER)
+    await standard.callback(late)
+    await run_queue(league.bot)
+
+    late.response.edit_message.assert_not_awaited()
+    assert _private_texts(late) == [ALREADY_ENTERED]
+    assert len([row for row in await change_rows(league.db_path)
+                if row["kind"] == CONFIG_KIND]) == 1
+    assert await _configs(league) == [("FEATURE_QUALIFYING", "ACTIVE", HEAVY)]
+    lines = [*await queued_log_lines(league.db_path), *league.bot.log_channel.sent]
+    refused = [line for line in _presser_refusals(lines) if "has already been entered" in line]
+    assert len(refused) == 1, lines
+
+
+async def test_a_press_caught_by_the_entry_closes_its_picker(tmp_path, monkeypatch):
+    """Two pickers stand for round 3's qualifying; the admin chooses "Heavy" on the second, and
+    the qualifying is saved. A press of "Standard" on the first had already passed the queue's
+    first check (stood in for by letting that check through), and its press edits the message;
+    the ask, checking again, refuses it, the session being entered. The message is edited to
+    "ℹ️ This choice is closed: the Qualifying of round 3 (Pro) has been entered.", with no
+    buttons, not put back to the picker; no second choice is asked, and the qualifying stays
+    scored by Heavy."""
+    league = await _league(tmp_path, monkeypatch)
+    first, second = await _two_pickers(league)
+    standard = _button(first, STANDARD)
+    await _press_on(league, second, HEAVY)
+    await run_queue(league.bot)
+    _failing_once(monkeypatch, league.bot.change_queue, "check", 1, Verdict.go())
+
+    late = _choice(league, first)
+    await standard.callback(late)
+
+    late.response.edit_message.assert_awaited_once()
+    assert late.edit_original_response.await_args_list, "the message was left as Config selected"
+    closed = late.edit_original_response.await_args_list[-1]
+    assert closed.kwargs.get("content") == ENTERED_LINE, closed
+    assert "view" in closed.kwargs and closed.kwargs["view"] is None, closed
+    assert len([row for row in await change_rows(league.db_path)
+                if row["kind"] == CONFIG_KIND]) == 1
+    await run_queue(league.bot)
+    assert await _configs(league) == [("FEATURE_QUALIFYING", "ACTIVE", HEAVY)]
+
+
+async def test_a_cancelled_paste_takes_down_the_session_s_pickers(tmp_path, monkeypatch):
+    """The season has two points configurations attached. The admin pastes round 3's qualifying,
+    and its picker stands; he then types `CANCELLED` for it. When its turn comes the qualifying is
+    saved as cancelled, the picker is edited to "ℹ️ This choice is closed: the Qualifying of
+    round 3 (Pro) has been entered.", its buttons taken off, and no `config_choices` row is
+    left."""
+    league = await _league(tmp_path, monkeypatch)
+    await _two_configs(league)
+    await _type(league, QUALI_PASTE)
+    await run_queue(league.bot)
+    picker = _picker(league)
+
+    await _type(league, "CANCELLED")
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _sessions(league) == [("FEATURE_QUALIFYING", "CANCELLED")]
+    assert picker.content == ENTERED_LINE
+    assert picker.view is None
+    assert await _choice_rows(league) == []
+
+
+async def test_a_picker_already_gone_is_not_a_stop(tmp_path, monkeypatch):
+    """Two pickers stand for round 3's qualifying, and the first has been deleted from the
+    channel. The admin chooses "Heavy" on the second. The take-down of the first finds it gone
+    and completes: the lane is not stopped, the qualifying is saved scored by Heavy, and no
+    `config_choices` row is left."""
+    league = await _league(tmp_path, monkeypatch)
+    first, second = await _two_pickers(league)
+    del league.channel(SUBMISSION_CHANNEL).messages[first.id]
+
+    await _press_on(league, second, HEAVY)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _configs(league) == [("FEATURE_QUALIFYING", "ACTIVE", HEAVY)]
+    assert await _choice_rows(league) == []
+
+
+async def test_a_refused_picker_take_down_stops_the_lane(tmp_path, monkeypatch):
+    """Two pickers stand for round 3's qualifying, and Discord refuses to edit the first (Missing
+    Permissions). The admin chooses "Heavy" on the second. The qualifying is saved scored by
+    Heavy, but round 3's lane stops at the take-down of the first picker, whose row is kept and
+    whose buttons stand. Once the edit is allowed, Retry closes the first picker with "ℹ️ This
+    choice is closed: the Qualifying of round 3 (Pro) has been entered." and drops its row."""
+    league = await _league(tmp_path, monkeypatch)
+    first, second = await _two_pickers(league)
+    edit = first.edit
+    first.edit = AsyncMock(
+        side_effect=http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    )
+
+    await _press_on(league, second, HEAVY)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path, LANE) is not None
+    assert await _configs(league) == [("FEATURE_QUALIFYING", "ACTIVE", HEAVY)]
+    assert [row["message_id"] for row in await _choice_rows(league)] == [first.id]
+    assert first.view is not None
+
+    first.edit = edit
+    await retry_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert first.content == ENTERED_LINE
+    assert first.view is None
+    assert await _choice_rows(league) == []
+
+
+async def _close_by_cancellation(db: Any) -> None:
+    """Round 3's submission is closed as a cancellation closes it (`close_submissions_on`)."""
+    await result_submission_service.close_submissions_on(db, [ROUND_3])
+
+
+async def _erase_round_results(db: Any) -> None:
+    """Round 3's result rows are deleted as a round's deletion or results' erasure deletes them
+    (`results_purge_service._delete_rows`)."""
+    from leaguebot.results.services.module import results_purge_service
+
+    await results_purge_service._delete_rows(db, [ROUND_3])
+
+
+async def _pack_the_bot(db: Any) -> None:
+    """The bot leaves the server, and results' rows tied to it are cleared (`bot_packed_on`)."""
+    from leaguebot.results.services.module import results_purge_service
+
+    await results_purge_service.bot_packed_on(db)
+
+
+@pytest.mark.parametrize("close", [
+    pytest.param(_close_by_cancellation, id="closed-by-a-cancellation"),
+    pytest.param(_erase_round_results, id="results-erased"),
+    pytest.param(_pack_the_bot, id="bot-packed"),
+])
+async def test_closing_a_submission_drops_its_picker_rows(tmp_path, monkeypatch, close):
+    """The season has two points configurations attached. The admin pastes round 3's qualifying,
+    and its picker stands, recorded in `config_choices`. Round 3's submission is then closed:
+    by a cancellation, by its result rows being deleted (a round's deletion, or results switched
+    off with its data erased), or by the bot leaving the server. Once that save is committed, no
+    `config_choices` row is left, so none outlives its channel or blocks the round's deletion."""
+    league = await _league(tmp_path, monkeypatch)
+    await _two_configs(league)
+    await _type(league, QUALI_PASTE)
+    await run_queue(league.bot)
+    assert len(await _choice_rows(league)) == 1
+
+    async with get_connection(league.db_path) as db:
+        await close(db)
+        await db.commit()
+
+    assert await _choice_rows(league) == []

@@ -76,6 +76,7 @@ Discord timestamp, `<t:<unix time>:F>`, which Discord shows in your own time zon
 3. **Do:** within two minutes, press **♻️ Restore**.
 
    **Expect:**
+   - **The question** is replaced by `♻️ Staging the restore…`, with no buttons left.
    - **Reply:**
      ```
      ✅ The backup is staged. **Restart the bot** and it will come back on the restored database — under a service it will restart itself; from a terminal, stop it and run it again. Once it is back, reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which the restart may change.
@@ -367,7 +368,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
 24. **Do:** press **❌ Cancel**.
 
     **Expect:**
-    - **Reply:** `Amendment cancelled.`
+    - **The question** is replaced by `❌ Cancelled. Nothing was changed.`, with no buttons left, and nothing is sent beside it.
     - **Log:**
       ```
       ↩️ `/round amend` of round 1 cancelled by <you>
@@ -402,6 +403,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
 
     **Expect:**
     - **Reply:** the confirmation of step 25.
+    - **The question** is replaced by `✅ Confirmed. The amendment's outcome follows.`, with no buttons left.
     - **Ack** (a new message, on Confirm): `Amending round 2 in **Division 1**`
     - **Then:**
       ```
@@ -454,6 +456,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
 29. **Do:** within two minutes, press **✅ Confirm**.
 
     **Expect:**
+    - **The question** is replaced by `✅ Confirmed. The amendment's outcome follows.`, with no buttons left.
     - **Ack:** `Amending round 1 in **Division 2**`
     - **Then:**
       ```
@@ -673,6 +676,7 @@ round has started cannot be reached with a round dated a year ahead.
 44. **Do:** within two minutes, press **✅ Confirm**.
 
     **Expect:**
+    - **The question** is replaced by `✅ Confirmed. The amendment's outcome follows.`, with no buttons left.
     - **Ack:** `Amending round 1 in **Division 1**`
     - **Then:**
       ```

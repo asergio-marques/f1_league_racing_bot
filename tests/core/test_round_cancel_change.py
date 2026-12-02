@@ -63,6 +63,8 @@ from tests.support.season_league import (
     notices_handed,
     ongoing_league,
     open_submission,
+    picker_rows,
+    plant_picker,
     RENAMED_JOB,
     removed_jobs,
     rename_module_job,
@@ -1421,11 +1423,13 @@ async def test_a_round_whose_open_submission_has_accepted_nothing_is_cancelled_a
     tmp_path,
 ):
     """Round 3 of Pro waits for its results, its submission open in channel 690 with nothing
-    accepted. `/round cancel Pro 3`, the queue run: round 3 is cancelled, its submission closed,
-    and deleting its channel is the first job after the save; the channel is deleted and the
-    reply says the round was cancelled."""
+    accepted and a points-configuration picker standing in it. `/round cancel Pro 3`, the queue
+    run: round 3 is cancelled, its submission closed, and deleting its channel is the first job
+    after the save; the channel is deleted, the picker's row goes with it, and the reply says the
+    round was cancelled."""
     league = await ongoing_league(tmp_path)
     await _empty_submission(league)
+    await plant_picker(league.db_path, R3, SUBMISSION_CHANNEL)
     interaction = await _asked(league)
 
     await _done(league)
@@ -1438,6 +1442,7 @@ async def test_a_round_whose_open_submission_has_accepted_nothing_is_cancelled_a
         SUBMISSION_CHANNEL
     )
     assert _channel_deleted(league)
+    assert await picker_rows(league.db_path) == []
     assert CANCELLED in reply(interaction)
 
 

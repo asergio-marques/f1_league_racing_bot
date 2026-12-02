@@ -84,12 +84,33 @@ async def test_the_two_are_saved_together_the_one_ahead_first_and_run_in_that_or
     assert [row["kind"] for row in rows] == [AHEAD, MAIN]
     assert rows[1]["id"] == change_id and rows[0]["id"] < change_id
     assert rows[0]["origin"] == ChangeOrigin.BOT.value
+    # The bot's change ahead names no member, as an approval's take-down of its review does not.
+    assert rows[0]["actor_id"] is None
     assert "doing test.main" in acknowledgement(interaction)
     assert interaction.response.send_message.await_count == 1
 
     await run_queue(bot)
 
     assert ran == [AHEAD, MAIN]
+
+
+async def test_a_member_s_change_ahead_is_saved_naming_the_member(tmp_path):
+    """A member asks for a change with another of their own, asked as a member's, ahead of it, as
+    the appeals review's clear is saved ahead of the approval it is pressed with (#750): both are
+    saved as the member's, each naming the member who pressed."""
+    bot, db_path = await _queue(tmp_path)
+    interaction = member_interaction(bot)
+
+    await bot.change_queue.ask_after(
+        Ahead(AHEAD, {"n": 1}, "the thing ahead", origin=ChangeOrigin.MEMBER),
+        MAIN, {"n": 1}, interaction=interaction, what="the main thing",
+    )
+
+    rows = await change_rows(db_path)
+    assert [(row["kind"], row["origin"], row["actor_id"]) for row in rows] == [
+        (AHEAD, ChangeOrigin.MEMBER.value, interaction.user.id),
+        (MAIN, ChangeOrigin.MEMBER.value, interaction.user.id),
+    ]
 
 
 async def test_a_request_the_queue_refuses_at_once_leaves_nothing_ahead_of_it_queued(tmp_path):

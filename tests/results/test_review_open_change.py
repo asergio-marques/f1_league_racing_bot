@@ -60,6 +60,7 @@ from tests.support.change_queue import (
     tier_member,
 )
 from tests.support.review_league import (
+    APPROVAL,
     LEWIS,
     LEWIS_PROFILE,
     MAX,
@@ -74,6 +75,7 @@ from tests.support.review_league import (
     stopped_at,
 )
 from tests.support.mentions import NOBODY, USERS_ONLY, notified
+from tests.support.season_league import picker_rows, plant_picker
 from tests.support.teams import seed_team_instances
 
 
@@ -1232,12 +1234,18 @@ async def test_recovery_leaves_alone_a_round_whose_paste_is_queued_or_stopped(tm
 async def test_recovery_reopens_a_report_stage_through_the_queue_replacing_the_old_prompt(
     tmp_path,
 ):
-    """Round 3 was in its report stage when the bot stopped, its interim results out and its
-    prompt 8900 standing. The start-up puts the review back: one change on the league lane posts
-    the fresh prompt itself and deletes the old one; nothing is asked of the round's lane."""
+    """Round 3 was in its report stage when the bot stopped, its interim results out, its
+    prompt 8900 standing and the approval message of a staged list, 8901, saved on its row. The
+    start-up puts the review back: one change on the league lane, carrying both ids, posts the
+    fresh prompt itself and deletes the old prompt and the approval message; nothing is asked of
+    the round's lane."""
     league = await _league(tmp_path, name="recover_report", in_review=True,
                            results_posted=True, prompt=PROMPT,
                            round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE round_submission_channels SET approval_message_id = ?",
+                         (APPROVAL,))
+        await db.commit()
 
     await _recover(league)
 
@@ -1251,13 +1259,65 @@ async def test_recovery_reopens_a_report_stage_through_the_queue_replacing_the_o
     payload = json.loads(asked[0]["payload"])
     assert payload["publish"] is False
     assert payload["old_prompt_id"] == PROMPT
+    assert payload["old_approval_id"] == APPROVAL
     prompts = _prompts(league)
     assert len(prompts) == 1
     assert PROMPT not in league.channel(SUBMISSION_CHANNEL).messages
+    assert APPROVAL not in league.channel(SUBMISSION_CHANNEL).messages
     assert _at(league, "send", SUBMISSION_CHANNEL, prompts[0]) < _at(
         league, "delete", SUBMISSION_CHANNEL, PROMPT
     )
     assert league.sent_to(RESULTS_CHANNEL) == []
+
+
+@pytest.mark.parametrize("case", ["standing", "already-gone", "prompt-discarded"])
+async def test_a_put_back_deletes_the_old_approval_message_and_clears_the_row(tmp_path, case):
+    """Round 3 was in its report stage when the bot stopped, its prompt 8900 standing and the
+    approval message of a staged list, 8901, saved on its row. The start-up's put-back opens the
+    review again as the bot, with both ids (``old_prompt_id`` and ``old_approval_id``). Once the
+    fresh prompt stands, the old prompt and the approval message are both deleted, the approval
+    message after the new prompt is posted, and the row's ``approval_message_id`` is cleared. Where
+    the approval message was already deleted by hand, its deletion completes all the same: the
+    queue does not stop. Where the fresh prompt's post fails and is discarded, the review asked
+    for again carries both ids, so that both are still deleted once its prompt stands."""
+    approval_gone = case == "already-gone"
+    league = await _league(tmp_path, name="open_old_approval", in_review=True,
+                           results_posted=True, prompt=PROMPT,
+                           round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE round_submission_channels SET approval_message_id = ?",
+                         (APPROVAL,))
+        await db.commit()
+    if approval_gone:
+        del league.channel(SUBMISSION_CHANNEL).messages[APPROVAL]
+
+    if case == "prompt-discarded":
+        league.channel(SUBMISSION_CHANNEL).fail_when = (
+            lambda _content, kwargs: type(kwargs.get("view")).__name__ == "PenaltyReviewView"
+        )
+
+    await _open(league, by_bot=True, publish=False, old_prompt_id=PROMPT,
+                old_approval_id=APPROVAL)
+    if case == "prompt-discarded":
+        assert await stopped_at(league) is not None
+        await discard_job(league.bot, run=False)
+        league.channel(SUBMISSION_CHANNEL).fail_when = None
+        await run_queue(league.bot)
+        import json
+
+        again = json.loads((await changes_of(league.db_path, KIND))[-1]["payload"])
+        assert again["old_prompt_id"] == PROMPT
+        assert again["old_approval_id"] == APPROVAL
+
+    assert await stopped_at(league) is None
+    [prompt] = _prompts(league)
+    standing = league.channel(SUBMISSION_CHANNEL).messages
+    assert PROMPT not in standing and APPROVAL not in standing
+    if not approval_gone:
+        assert _at(league, "send", SUBMISSION_CHANNEL, prompt) < _at(
+            league, "delete", SUBMISSION_CHANNEL, APPROVAL
+        )
+    assert (await _channel_row(league.db_path))["approval_message_id"] is None
 
 
 async def test_recovery_reopens_a_review_whose_open_was_discarded(tmp_path):
@@ -1452,15 +1512,18 @@ async def test_an_appeals_reopening_whose_round_moved_on_is_dropped_on_retry(tmp
 
 async def test_recovery_closes_a_final_round_left_with_an_open_channel(tmp_path):
     """Only a run from before #439 can leave a final round with its channel open. It is closed,
-    with a line, rather than its dead review posted again at every restart."""
+    with a line, rather than its dead review posted again at every restart, and the row of a
+    points-configuration picker left standing in it goes with it."""
     league = await _league(tmp_path, name="recover_final", in_review=True,
                            results_posted=True, prompt=PROMPT,
                            round_status=RoundStatus.FINAL.value)
+    await plant_picker(league.db_path, ROUND_ID, SUBMISSION_CHANNEL)
 
     await _recover(league)
 
     assert len(await changes_of(league.db_path, "results.review.close_stale")) == 1
     assert ("delete_channel", SUBMISSION_CHANNEL, SUBMISSION_CHANNEL) in league.events
+    assert await picker_rows(league.db_path) == []
     assert (await _channel_row(league.db_path))["closed"] == 1
     assert _prompts(league) == []
     assert _prompts(league, "AppealsReviewView") == []

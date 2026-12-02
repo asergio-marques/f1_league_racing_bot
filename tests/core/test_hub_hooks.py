@@ -216,7 +216,11 @@ async def test_the_confirmed_results_disable_asks_the_queue_to_refresh_the_panel
     from tests.support.change_queue import run_queue
 
     cog, interaction = await _queued_results_off(tmp_path)
-    view = _ConfirmDisableResultsView(cog, actor_id=77)
+    view = _ConfirmDisableResultsView(
+        member=interaction.user,
+        change_queue=cog.bot.change_queue,
+        output_router=cog.bot.output_router,
+    )
 
     await view.confirm.callback(interaction)
     assert await _refreshes_asked(cog.bot) == []

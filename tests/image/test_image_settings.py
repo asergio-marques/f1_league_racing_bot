@@ -213,18 +213,22 @@ def _import_file(xml: str) -> Ask:
 def _confirm(time_of_day: str) -> Ask:
     """Press ✅ Confirm on the daily portrait confirmation offered for *time_of_day* UTC."""
     async def ask(league: Any) -> Any:
-        from leaguebot.image.cogs.image_cog import ImageCog
         from leaguebot.image.cogs.use_pfp_commands import PortraitTimeConfirm
 
         opened = interaction(league.bot, "images use-pfp daily-toggle")
-        view = PortraitTimeConfirm(ImageCog(league.bot), time_of_day, opened)
+        view = PortraitTimeConfirm(
+            member=opened.user,
+            change_queue=league.bot.change_queue,
+            output_router=league.bot.output_router,
+            normalised=time_of_day,
+        )
         press = interaction(league.bot)
 
-        async def _take_down(*_args: Any, **_kwargs: Any) -> None:
+        async def _closed(*_args: Any, **_kwargs: Any) -> None:
             # Editing the message the buttons sit on answers the press, as Discord's does.
             press.response.is_done = MagicMock(return_value=True)
 
-        press.response.edit_message = AsyncMock(side_effect=_take_down)
+        press.response.edit_message = AsyncMock(side_effect=_closed)
         await view.confirm.callback(press)
         return press
     return ask
@@ -752,7 +756,10 @@ async def test_the_daily_job_is_armed_by_a_job_after_the_save(tmp_path):
     assert (await log_lines(league)).count(success) == 1
 
 
-@pytest.mark.parametrize("route", ["confirm", "master-toggle"])
+@pytest.mark.parametrize(
+    "route",
+    ["confirm", "master-toggle"],
+)
 async def test_a_daily_job_that_cannot_be_armed_is_reported_as_today_and_the_lane_goes_on(
     tmp_path, route
 ):

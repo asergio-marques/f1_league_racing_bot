@@ -55,14 +55,28 @@ def _cog(*, test_mode: bool = True, db_path: str = ":memory:"):
     # The log channel takes a line, as a real one does, so a save that records itself is not
     # stopped by the test's own stand-in.
     cog.bot.output_router.post_log = AsyncMock()
+    # The question notes itself open and ended on the queue, as the bot's bookkeeping (#750).
+    cog.bot.change_queue.ask = AsyncMock(return_value=1)
     return cog
 
 
 def _interaction():
+    """A press or an approval nothing has answered yet: deferring it, replying to it or editing
+    the message its buttons are on answers it, as Discord's does."""
     interaction = MagicMock()
     interaction.guild_id = SERVER_ID
-    interaction.response.defer = AsyncMock()
-    interaction.followup.send = AsyncMock()
+    answered = {"done": False}
+
+    async def _answer(*_args, **_kwargs):
+        answered["done"] = True
+
+    interaction.response.defer = AsyncMock(side_effect=_answer)
+    interaction.response.send_message = AsyncMock(side_effect=_answer)
+    # A press answered by editing the message its buttons are on, as a panel closes in place.
+    interaction.response.edit_message = AsyncMock(side_effect=_answer)
+    interaction.response.is_done = MagicMock(side_effect=lambda: answered["done"])
+    # The message a follow-up sends, which the question posted with it is bound to and edits.
+    interaction.followup.send = AsyncMock(return_value=MagicMock(edit=AsyncMock()))
     interaction.client.output_router.post_log = AsyncMock()
     return interaction
 
@@ -108,42 +122,6 @@ async def test_an_already_expired_window_approves_nothing():
     interaction = _interaction()
 
     assert await _offer(cog, interaction, _later(-1)) is False
-    assert "Nothing has been approved" in _reply(interaction)
-
-
-async def test_silence_expires_the_approval(monkeypatch):
-    """`answer` stays None on a timeout, which is how silence is told from a spoken no."""
-    cog = _cog()
-    interaction = _interaction()
-    monkeypatch.setattr(_view_class(), "wait", AsyncMock())
-
-    assert await _offer(cog, interaction, _later(300)) is False
-    assert "expired" in _reply(interaction)
-    assert "Nothing has been approved" in _reply(interaction)
-
-
-# ── The answers ───────────────────────────────────────────────────────────
-
-
-async def _answered(cog, monkeypatch, answer: str):
-    interaction = _interaction()
-    view_class = _view_class()
-    original_init = view_class.__init__
-
-    def _set(self, *args, **kwargs):
-        original_init(self, *args, **kwargs)
-        self.answer = answer
-
-    monkeypatch.setattr(view_class, "__init__", _set)
-    monkeypatch.setattr(view_class, "wait", AsyncMock())
-    result = await _offer(cog, interaction, _later(300))
-    return result, interaction
-
-
-async def test_cancelling_approves_nothing(monkeypatch):
-    result, interaction = await _answered(_cog(), monkeypatch, "cancel")
-
-    assert result is False
     assert "Nothing has been approved" in _reply(interaction)
 
 

@@ -120,6 +120,28 @@ def test_the_cancellations_are_registered():
     assert kinds.count(DIVISION_CANCEL) == 1
 
 
+def test_the_confirmation_records_are_registered():
+    """The builder registers the three records of a one-shot panel, "confirmation.open",
+    "confirmation.end" and "confirmation.lapsed_at_start", once each, on the league's lane. Every
+    job of each may be discarded by a league admin, and none ends on its own fault: a fault stops
+    the league's lane, and a Discard loses at most one lapse line (#750, D4, D5)."""
+    from leaguebot.__main__ import register_change_types
+    from leaguebot.framework.models.change import LEAGUE_LANE
+
+    bot = MagicMock()
+    register_change_types(bot)
+
+    registered = [call.args[0] for call in bot.change_queue.register.call_args_list]
+    kinds = ("confirmation.open", "confirmation.end", "confirmation.lapsed_at_start")
+    for kind in kinds:
+        [change_type] = [each for each in registered if each.kind == kind]
+        assert change_type.lane({"token": "t-1"}) == LEAGUE_LANE, kind
+        assert change_type.on_check_fault is None, kind
+        for name, step in change_type.steps.items():
+            assert getattr(step, "undiscardable", None) is None, (kind, name)
+            assert getattr(step, "on_fault", None) is None, (kind, name)
+
+
 def test_the_round_amendment_is_registered():
     """The builder registers the amendment of a round, once, as "season.round.amend" (#439,
     slice 4b, amendment A)."""

@@ -48,6 +48,26 @@ ACTOR_ID = 4242
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 #: The opening of the line the queue writes when a job stops it.
 STOPPED_AT = "❌ The queue is stopped at job #"
+#: The admin who ran `/module disable results`, handed to its confirmation as the member it names.
+ADMIN = member(ACTOR_ID, "Admin")
+
+#: What stands once the confirmation is not given, with attendance going with results or not.
+BOTH_STAND = "Both modules remain enabled."
+RESULTS_STAND = "Results & Standings remains enabled and nothing was deleted."
+CONFIRMED = "✅ Confirmed. The outcome follows."
+
+
+def _cancelled(stands: str) -> str:
+    """The panel's text once its Cancel is pressed."""
+    return f"❌ Cancelled. {stands}"
+
+
+def _lapsed(stands: str) -> str:
+    """The panel's text once it is left for its two minutes."""
+    return (
+        f"⏱️ This confirmation lapsed. {stands} Run `/module disable` again to disable "
+        "results."
+    )
 
 
 def _acknowledges(text: str) -> bool:
@@ -129,6 +149,8 @@ async def _make_cog(db_path: str, *, attendance_enabled: bool,
     answer_switch(bot.module_service, "signup", False)
     answer_switch(bot.module_service, "images", False)
     bot.output_router.post_log = AsyncMock(return_value=None)
+    # The confirmation notes itself open and ended on the queue, as the bot's bookkeeping.
+    bot.change_queue.ask = AsyncMock(return_value=1)
     # A real one: the disable asks it whether a season is running, and then to close any round
     # only the results module could have moved (issue #167).
     bot.season_service = SeasonService(db_path)
@@ -153,8 +175,45 @@ def _make_interaction() -> MagicMock:
     interaction.response.is_done = MagicMock(side_effect=lambda: state["done"])
     interaction.response.send_message = AsyncMock(side_effect=_answer)
     interaction.response.defer = AsyncMock(side_effect=_answer)
+    # A press answered by editing the message its buttons are on, as a panel closes in place.
+    interaction.response.edit_message = AsyncMock(side_effect=_answer)
+    interaction.edit_original_response = AsyncMock()
     interaction.followup.send = AsyncMock()
     return interaction
+
+
+def _view(cog: ModuleCog, *, cascade_attendance: bool = True) -> _ConfirmDisableResultsView:
+    """The confirmation `/module disable results` shows the admin who ran it, handed the member,
+    the change queue and the router as the command hands them."""
+    return _ConfirmDisableResultsView(
+        member=ADMIN,
+        change_queue=cog.bot.change_queue,
+        output_router=cog.bot.output_router,
+        cascade_attendance=cascade_attendance,
+    )
+
+
+def _closings(*edits: AsyncMock) -> list[str]:
+    """The texts the panel was closed with, its buttons taken away, through any of *edits*: the
+    press's own response, or the edit the panel was bound to."""
+    return [
+        call.kwargs.get("content")
+        for edit in edits
+        for call in edit.await_args_list
+        if "view" in call.kwargs and call.kwargs["view"] is None
+    ]
+
+
+async def _settle() -> None:
+    """Let the work the panel started in the background run to its end."""
+    import asyncio
+
+    from leaguebot.framework.utils import background
+
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if background._running:
+            await asyncio.gather(*list(background._running), return_exceptions=True)
 
 
 def _log_lines(cog: ModuleCog) -> list[str]:
@@ -206,6 +265,8 @@ async def test_the_cascade_is_named_before_anything_is_written(tmp_path):
 
 
 async def test_the_warning_carries_a_confirmation(tmp_path):
+    """The warning carries the confirmation, bound to the command's own reply: left for its two
+    minutes, that reply itself says it lapsed and what stands, with no buttons left."""
     db_path = await _make_db(tmp_path, attendance_enabled=True)
     cog = await _make_cog(db_path, attendance_enabled=True)
     interaction = _make_interaction()
@@ -214,6 +275,9 @@ async def test_the_warning_carries_a_confirmation(tmp_path):
 
     view = interaction.response.send_message.await_args.kwargs["view"]
     assert isinstance(view, _ConfirmDisableResultsView)
+    await view.on_timeout()
+    await _settle()
+    assert _closings(interaction.edit_original_response) == [_lapsed(BOTH_STAND)]
 
 
 # ---------------------------------------------------------------------------
@@ -223,18 +287,21 @@ async def test_the_warning_carries_a_confirmation(tmp_path):
 
 async def test_cancelling_leaves_both_modules_enabled(tmp_path):
     """Cancel changes nothing, and is recorded with what stands and what to do next beneath it
-    (#482)."""
+    (#482). The panel itself says it was cancelled and that both modules remain enabled, with no
+    buttons left, and no separate reply is sent (#750)."""
     db_path = await _make_db(tmp_path, attendance_enabled=True)
     cog = await _make_cog(db_path, attendance_enabled=True)
-    view = _ConfirmDisableResultsView(cog, ACTOR_ID)
+    view = _view(cog)
     interaction = _make_interaction()
     interaction.client = cog.bot
 
     await view.cancel.callback(interaction)
+    await _settle()
 
     assert await _module_flags(db_path) == (1, 1, 1)
-    reply = interaction.response.send_message.await_args.args[0]
-    assert "remain enabled" in reply
+    assert _closings(interaction.response.edit_message) == [_cancelled(BOTH_STAND)]
+    interaction.response.send_message.assert_not_awaited()
+    assert view.is_finished()
     lines = _log_lines(cog)
     assert len(lines) == 1
     first, *beneath = lines[0].splitlines()
@@ -245,16 +312,18 @@ async def test_cancelling_leaves_both_modules_enabled(tmp_path):
 
 async def test_cancelling_a_results_only_disable_is_recorded(tmp_path):
     """With attendance off, Cancel is recorded with results still enabled and nothing
-    deleted beneath it, and what to do next (#482)."""
+    deleted beneath it, and what to do next (#482). The panel says the same in place (#750)."""
     db_path = await _make_db(tmp_path, attendance_enabled=False)
     cog = await _make_cog(db_path, attendance_enabled=False)
-    view = _ConfirmDisableResultsView(cog, ACTOR_ID, cascade_attendance=False)
+    view = _view(cog, cascade_attendance=False)
     interaction = _make_interaction()
     interaction.client = cog.bot
 
     await view.cancel.callback(interaction)
+    await _settle()
 
     assert (await _module_flags(db_path))[0] == 1
+    assert _closings(interaction.response.edit_message) == [_cancelled(RESULTS_STAND)]
     lines = _log_lines(cog)
     assert len(lines) == 1
     first, *beneath = lines[0].splitlines()
@@ -269,21 +338,19 @@ async def test_cancelling_a_results_only_disable_is_recorded(tmp_path):
 async def test_a_confirmation_left_unanswered_is_recorded_as_lapsed(tmp_path):
     """Left unanswered until it times out, the confirmation changes nothing and is recorded as
     lapsed, naming the admin who started it, with what stands and to run the command again
-    beneath it (#482)."""
+    beneath it (#482). The panel itself says it lapsed, what stands and to run the command again,
+    with no buttons left (#750)."""
     db_path = await _make_db(tmp_path, attendance_enabled=True)
     cog = await _make_cog(db_path, attendance_enabled=True)
-    guild = MagicMock()
-    guild.get_member = MagicMock(
-        side_effect=lambda member_id: (
-            MagicMock(id=ACTOR_ID, display_name="Admin") if member_id == ACTOR_ID else None
-        )
-    )
-    cog.bot.get_guild = MagicMock(return_value=guild)
-    view = _ConfirmDisableResultsView(cog, ACTOR_ID)
+    view = _view(cog)
+    edit = AsyncMock()
+    view.bind(edit)
 
     await view.on_timeout()
+    await _settle()
 
     assert await _module_flags(db_path) == (1, 1, 1)
+    assert _closings(edit) == [_lapsed(BOTH_STAND)]
     lines = _log_lines(cog)
     assert len(lines) == 1
     first, *beneath = lines[0].splitlines()
@@ -296,14 +363,19 @@ async def test_a_confirmation_left_unanswered_is_recorded_as_lapsed(tmp_path):
 
 async def test_confirming_disables_both_and_names_both(tmp_path):
     """Both modules go off, attendance keeping its per-division channels for when it is switched
-    back on (#449), and the reply names both."""
+    back on (#449), and the reply names both. The panel itself says it was confirmed and that the
+    outcome follows, with no buttons left (#750)."""
     db_path = await _make_db(tmp_path, attendance_enabled=True)
     cog = await _make_cog(db_path, attendance_enabled=True, queued=True)
-    view = _ConfirmDisableResultsView(cog, ACTOR_ID)
-    interaction = member_interaction(cog.bot, user=member(ACTOR_ID))
+    view = _view(cog)
+    interaction = member_interaction(cog.bot, user=ADMIN)
 
     await view.confirm.callback(interaction)
     await run_queue(cog.bot)
+    await _settle()
+
+    assert _closings(interaction.response.edit_message) == [CONFIRMED]
+    assert view.is_finished()
 
     results, attendance, div_rows = await _module_flags(db_path)
     assert results == 0
@@ -319,7 +391,7 @@ async def test_only_the_actor_may_confirm(tmp_path):
     """Another member's press changes nothing, is refused, and the refusal is recorded (#482)."""
     db_path = await _make_db(tmp_path, attendance_enabled=True)
     cog = await _make_cog(db_path, attendance_enabled=True)
-    view = _ConfirmDisableResultsView(cog, ACTOR_ID)
+    view = _view(cog)
     interaction = _make_interaction()
     interaction.client = cog.bot
     interaction.user.id = ACTOR_ID + 1
@@ -364,8 +436,8 @@ async def test_a_disable_whose_season_cannot_be_wound_down_says_so_in_its_line(
         )
         await db.commit()
     cog = await _make_cog(db_path, attendance_enabled=False, queued=True)
-    view = _ConfirmDisableResultsView(cog, ACTOR_ID, cascade_attendance=False)
-    interaction = member_interaction(cog.bot, user=member(ACTOR_ID))
+    view = _view(cog, cascade_attendance=False)
+    interaction = member_interaction(cog.bot, user=ADMIN)
 
     await view.confirm.callback(interaction)
     await run_queue(cog.bot)

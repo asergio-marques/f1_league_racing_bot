@@ -410,6 +410,10 @@ Every paste below is typed **as a message in the round's submission channel**, n
       **Expect**;
     - **(b) it was not:** as above, the channel cleared and opened afresh.
 
+    **A resubmission restarted with a choice standing** is not this case: its channel is not
+    deleted. The review's prompt comes back, and the choice is edited to
+    `ℹ️ This choice is closed: the resubmission ended.`, its buttons gone.
+
 20. **Do:** in the new `#s1-division-1-r1-results`, send the qualifying paste of step 16 again, and
     press **Standard** on the choice.
 
@@ -478,14 +482,16 @@ review has no timer: it does not expire.
       are not posted again.
     - **Log:** nothing. The bot puts the review back as its own change, which writes no line, and
       nothing says the staged penalty was lost.
-    - A press on the old review in the moment before its deletion acts on nothing. Its fixed
-      buttons reach a view that holds no review since the restart, and refuse:
-      - **Reply:** `⚠️ The bot was restarted. Please wait for the penalty prompt to refresh.`
-      - **Log**, for **➕ Add Penalty** (each fixed button by its own label):
-        ``⛔ the “➕ Add Penalty” button refused for <you> — The bot was restarted. Please wait for the penalty prompt to refresh.``
+    - A press on the old review in the moment before its deletion acts on nothing. No view holds
+      the old review since the restart, so the bot's fallback answers every one of its buttons,
+      **➕ Add Penalty** and **Remove #1** alike (the message is public, so it keeps its buttons):
+      - **Reply**, to you alone: `⛔ This is no longer in use. Nothing was changed.`
+      - **Log**, for **Remove #1** (each button by its own label):
+        ``⛔ a press of `Remove #1` refused for <you> — this is no longer in use``
 
-      Its **Remove #1** button is not routed at all after a restart: Discord itself says the
-      interaction failed, and nothing reaches `#bot-log`.
+    **Had an approval message been standing** (**No Penalties / Confirm** pressed after step 22,
+    before the restart), it is **deleted** too, after the old review and once the new review
+    stands, and its buttons are answered as the old review's are in the moment before.
 
 24. **The new review answers.** **Do:** step 22 again, on the new review.
 
@@ -518,9 +524,9 @@ review has no timer: it does not expire.
     - **Posts** (submission channel): a **new** appeals review at the foot of the channel, as in
       step 25, with **➕ Add Correction**, **No Changes / Confirm** and **✅ Approve**; then the
       appeals review of step 25 **deleted**.
-    - A press on the old appeals review before its deletion is refused as in step 23, the reply
-      reading `⚠️ The bot was restarted. Please wait for the appeals prompt to refresh.` and its
-      log line naming the button pressed, `the “➕ Add Correction” button` for one.
+    - A press on the old appeals review before its deletion is refused as in step 23, by the bot's
+      fallback: the reply `⛔ This is no longer in use. Nothing was changed.` and the log line
+      ``⛔ a press of `➕ Add Correction` refused for <you> — this is no longer in use``.
     - Nothing posted again in `#d1-results`, `#d1-standings` or `#d1-verdicts`: the penalty stands
       applied, and is applied once (results specification: "corrections shall be applied once,
       even where the appeals review is asked for again after a restart").
@@ -692,6 +698,7 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
     **Expect:**
     - **Reply** at the command: the panel of step 37. **Log:**
       `<you> | /results amend review | Review posted`
+    - **Panel** at the press, replaced in place with no buttons: `✅ Approval asked for. The outcome follows.`
     - **Ack** at the press: `Approving season 1's points amendment`
     - **Then:** `✅ Amendment approved. All standings recomputed and reposted.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts**, each new message posted before the one it replaces is deleted, the attendance

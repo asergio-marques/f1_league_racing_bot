@@ -94,6 +94,7 @@ from leaguebot.results.models.standings_snapshot import (
     TeamStandingsSnapshot,
 )
 from leaguebot.results.services.standings import standings_service
+from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.publishing.results_post_service import (
     DRAWN_LINES_ATTRIBUTE,
     PICTURE_FAULTS_ATTRIBUTE,
@@ -137,6 +138,23 @@ DEFAULT_NOTICE = "\U0001f3a8 Updating results and standings — one moment."
 _RESULTS_SYNC = "/results rounds sync"
 _STANDINGS_SYNC = "/results standings sync"
 _AMEND = "/results rounds amend"
+
+
+#: The job that deletes an approval message a review no longer stands behind.
+WITHDRAW_APPROVAL = "withdraw_approval"
+
+
+async def clear_approval_on_the_row(
+    db: aiosqlite.Connection, ctx: StepContext, result: StepResult
+) -> None:
+    """The record of an approval message's withdrawal: the row no longer names the message taken
+    down (a payload of ``round_id`` and ``message_id``). Shared by the staging, which withdraws
+    the message, and a put-back of the penalty review, which deletes the one a restart left."""
+    await db.execute(
+        "UPDATE round_submission_channels SET approval_message_id = NULL "
+        "WHERE round_id = ? AND approval_message_id = ?",
+        (int(ctx.step_payload["round_id"]), int(ctx.step_payload["message_id"])),
+    )
 
 
 def delete_message_step(
@@ -1339,6 +1357,7 @@ async def _record_submission_channel_gone(
         "DELETE FROM round_submission_channels WHERE round_id = ? AND channel_id = ?",
         (int(payload["round_id"]), int(payload["channel_id"])),
     )
+    await drop_choices_on(db, int(payload["round_id"]))
 
 
 def cancellation_delete_step() -> Step:
@@ -1354,6 +1373,6 @@ def cancellation_steps() -> dict[str, Step]:
 
 
 __all__ = [
-    "cancellation_steps", "cancellation_delete_step", "channel_taken_down", "NAMES", "display_names", "DEFAULT_NOTICE", "DELETE_BATCH_NOTICE", "DELETE_CHANNEL", "DELETE_MESSAGE", "POST_BATCH_NOTICE",
+    "cancellation_steps", "cancellation_delete_step", "channel_taken_down", "WITHDRAW_APPROVAL", "NAMES", "display_names", "DEFAULT_NOTICE", "DELETE_BATCH_NOTICE", "DELETE_CHANNEL", "DELETE_MESSAGE", "POST_BATCH_NOTICE",
     "POST_SESSION_RESULTS", "POST_STANDINGS", "POST_STANDINGS_AFRESH", "not_done", "plan_division_posts", "plan_posts", "posting_steps",
 ]

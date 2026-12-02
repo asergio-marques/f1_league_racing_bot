@@ -4,14 +4,11 @@ Issue #208. `ApprovalView` and `AppealsReviewView` were uncovered. Between them 
 round from "the stewards have staged their penalties" to FINAL, which is the point after which
 nothing about the round can be corrected except by amending it destructively.
 
-**A view whose state did not survive a restart says so rather than acting.** These are
-persistent views: Discord re-attaches the buttons after a restart but the wizard state is
-in-memory and is rebuilt asynchronously, so for a few seconds a button exists with `state is
-None`. Pressing one then must not raise — an unhandled exception in a component callback shows
-a league "This interaction failed" and leaves them guessing — and it must not finalise anything
-either. Every button is tested for it, by the `restarted-` cases of the refusal tests here and in
-`test_penalty_review_buttons.py`, because the guard is one `if` and it is the sort of thing a
-reader deletes as defensive clutter.
+**A button left over a restart is answered by no view of the review's.** The wizard state is
+in memory and does not outlive the process, so no view is registered at start-up for an old
+approval message or appeals prompt: every one of its buttons reaches the bot's shared answer to a
+press no view answers, which refuses and records it and finalises nothing (#750,
+`test_penalty_wizard.py`).
 
 **Only a league manager may press any of them.** The review happens in the submission channel,
 which drivers can see; a driver confirming the appeals step would finalise a round over the
@@ -36,6 +33,7 @@ removing the wrong correction — which would be invisible, because both are rem
 """
 from __future__ import annotations
 
+import json
 import os
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -45,17 +43,20 @@ import pytest
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.review.penalty_review_views import ApprovalView
-from leaguebot.results.services.review.appeals_review_views import AppealsReviewView, _AppealsConfirmClearView
+from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
 from leaguebot.results.services.review.penalty_service import StagedPenalty
-from leaguebot.results.services.review.review_prompts import prompt_views_at_start
 from leaguebot.results.services.review.review_state import PenaltyReviewState
 from tests.support.review_league import attendance_after_review_of
 from tests.support.change_queue import (
     acknowledgement,
     attach_queue,
+    change_rows,
+    lapses_at_next_start,
     league_double,
     member_interaction,
+    panel_closings,
     run_queue,
+    settle_background,
     updated_reply,
 )
 
@@ -67,6 +68,14 @@ ROUND_ID = 21
 #: own. Its buttons act on no other (#402).
 APPROVAL_MESSAGE_ID = 880401
 PRESSED_AT = datetime(2026, 2, 1, 20, 0, tzinfo=timezone.utc)
+
+#: What the clear confirmation reads once Alex presses Yes, or No, go back, or leaves it to lapse.
+CLEARING = "🗑️ Clearing the staged corrections. The outcome follows."
+CLEAR_CANCELLED = "↩️ Cancelled. The staged corrections are kept."
+CLEAR_LAPSED = (
+    "⏱️ This confirmation lapsed. Nothing was cleared; the staged list stands. "
+    "Press “No Changes / Confirm” again to clear it."
+)
 
 
 # ---------------------------------------------------------------------------
@@ -172,6 +181,11 @@ def _interaction():
     interaction.response.send_message = AsyncMock(side_effect=_answer)
     interaction.response.defer = AsyncMock(side_effect=_answer)
     interaction.response.send_modal = AsyncMock(side_effect=_answer)
+    # A press answered by closing the panel it is on in place, and the edit of the reply a panel
+    # was posted as (#750).
+    interaction.response.edit_message = AsyncMock(side_effect=_answer)
+    interaction.edit_original_response = AsyncMock()
+    interaction.delete_original_response = AsyncMock()
     interaction.followup = MagicMock()
     interaction.followup.send = AsyncMock()
     # An approval is asked of the change queue (#439), reached through the interaction's bot.
@@ -180,13 +194,19 @@ def _interaction():
     return interaction
 
 
+def _noted(call) -> bool:
+    """Whether *call* asks the queue to note a panel open or ended, the bot's bookkeeping (#750)
+    rather than a change a press asked for."""
+    return str(call.args[0]).startswith("confirmation.")
+
+
 def _asked(interaction, state=None) -> list[tuple[str, dict]]:
     """Every change asked of the queue by a press, through the interaction's bot or the
-    review's, as (kind, payload)."""
+    review's, as (kind, payload); a panel's notes of itself left out."""
     asks = list(interaction.client.change_queue.ask.await_args_list)
     if state is not None:
         asks += state.bot.change_queue.ask.await_args_list
-    return [(call.args[0], call.args[1]) for call in asks]
+    return [(call.args[0], call.args[1]) for call in asks if not _noted(call)]
 
 
 def _asked_once(interaction, state, kind: str) -> dict:
@@ -195,6 +215,7 @@ def _asked_once(interaction, state, kind: str) -> dict:
     asks = [
         call for call in interaction.client.change_queue.ask.await_args_list
         + state.bot.change_queue.ask.await_args_list
+        if not _noted(call)
     ]
     assert len(asks) == 1, asks
     (call,) = asks
@@ -254,6 +275,26 @@ def _press(view, name, interaction):
     return getattr(type(view), name)(view, interaction, MagicMock())
 
 
+async def _clear_asked(state: PenaltyReviewState, asking=None):
+    """Alex presses No Changes / Confirm on round 3's appeals review, *state*'s corrections
+    staged, through *asking* (a fresh press where none is given): gives the clear confirmation
+    posted in answer, as the review builds it, and the press that asked."""
+    asking = asking if asking is not None else _interaction()
+    p1, p2 = _refreshers()
+    with _manager(True), p1, p2:
+        await _press(AppealsReviewView(state=state), "no_changes_btn", asking)
+    return _sent_view(asking), asking
+
+
+def _pressed_after(asking):
+    """A second press by Alex, through *asking*'s bot, on the panel *asking* was answered with."""
+    press = member_interaction(asking.client, user=asking.user)
+    press.guild_id = SERVER_ID
+    press.channel_id = 700
+    press.message.id = APPROVAL_MESSAGE_ID
+    return press
+
+
 def _manager(is_manager: bool = True):
     return patch(
         "leaguebot.results.services.review.penalty_wizard._is_league_manager",
@@ -271,8 +312,7 @@ def _refreshers():
 
 
 #: (view class, button attribute) for every button of the approval step and the appeals prompt
-#: that only a league manager may press. Each is guarded against a lost state too, which the
-#: refusal tests' `restarted-` cases pin, here and in `test_penalty_review_buttons.py`.
+#: that only a league manager may press.
 MANAGER_ONLY = [
     (ApprovalView, "make_changes_btn"),
     (ApprovalView, "approve_btn"),
@@ -460,7 +500,12 @@ async def test_a_remove_button_past_the_end_is_answered(tmp_path):
 
 async def test_adding_a_correction_asks_which_session(tmp_path):
     """A round has up to four and a correction applies to one of them; the appeals flow
-    stages into its own list, not the penalty one."""
+    stages into its own list, not the penalty one.
+
+    Alex presses ➕ Add Correction on round 3's appeals review (Pro) and is offered its sessions,
+    then chooses Feature Race. The Add Correction form for Feature Race opens, and the picker
+    itself reads "➕ Opened the correction form for Feature Race.", its buttons gone, rather than
+    being deleted (#750)."""
     db_path = await _make_db(tmp_path, name="appeals_add")
     view = AppealsReviewView(state=_state(db_path))
     interaction = _interaction()
@@ -469,7 +514,54 @@ async def test_adding_a_correction_asks_which_session(tmp_path):
         await _press(view, "add_correction_btn", interaction)
 
     assert "Select which session" in _replied(interaction)
-    assert _sent_view(interaction) is not None
+    picker = _sent_view(interaction)
+    assert picker is not None
+    choice = _interaction()
+    await next(b for b in picker.children if b.label == "Feature Race").callback(choice)
+    await settle_background()
+
+    (form,) = [call.args[0] for call in choice.response.send_modal.await_args_list]
+    assert form.title == "Add Correction — Feature Race"
+    assert form.use_appeals_staging
+    assert panel_closings(choice.response.edit_message, interaction.edit_original_response) == [
+        "➕ Opened the correction form for Feature Race."
+    ]
+    interaction.delete_original_response.assert_not_awaited()
+
+
+async def test_a_correction_session_picker_left_to_lapse_is_recorded(tmp_path):
+    """Alex presses ➕ Add Correction on round 3's appeals review (Pro) and is offered its
+    sessions, then chooses none until the picker lapses. Nothing is staged, the picker itself
+    reads "⏱️ No session was chosen, so nothing was added. Press “➕ Add Correction” again to add
+    one.", its buttons gone, rather than being deleted, and exactly one lapse line records it,
+    naming the session choice of the appeals review and Alex as the one who started it, with
+    what became of it beneath (#750). The picker noted itself open on the queue as it was posted,
+    naming Alex and the session choice as its lapse line does, so that a stop while it stood
+    would have the next start record the same lapse, "It lapsed when the bot stopped." beneath
+    (#750)."""
+    db_path = await _make_db(tmp_path, name="appeals_add_lapse")
+    state = _state(db_path)
+    interaction = _interaction()
+
+    with _manager():
+        await _press(AppealsReviewView(state=state), "add_correction_btn", interaction)
+    await _sent_view(interaction).on_timeout()
+    await settle_background()
+
+    assert state.staged_appeals == []
+    assert panel_closings(interaction.edit_original_response) == [
+        "⏱️ No session was chosen, so nothing was added. Press “➕ Add Correction” again to add "
+        "one."
+    ]
+    interaction.delete_original_response.assert_not_awaited()
+    (line,) = _all_lines(interaction, state)
+    first, *detail = line.splitlines()
+    assert first == (
+        "⌛ the session choice of the appeals review of round 3 (Pro) lapsed unconfirmed "
+        "(started by Alex (<@77>))"
+    ), line
+    assert "nothing was added" in "\n".join(detail).lower(), line
+    assert lapses_at_next_start(state.queue.ask) == [f"{line}\n  It lapsed when the bot stopped."]
 
 
 async def test_confirming_with_nothing_staged_finalises_at_once(tmp_path):
@@ -557,21 +649,28 @@ async def test_the_confirmation_says_what_clearing_would_do(tmp_path):
 
 async def test_confirming_the_clear_discards_and_finalises(tmp_path):
     """Round 3's appeals review has one correction staged; Alex presses No Changes / Confirm and
-    then confirms the clear. The list is emptied and the queue is asked for
-    `results.appeals.approve` of round 3 with no corrections."""
+    then "Yes, clear and proceed with no corrections". The confirmation itself reads "🗑️ Clearing
+    the staged corrections. The outcome follows.", its buttons gone (#750), and the queue is asked
+    for `results.appeals.approve` of round 3. What becomes of the staged list, and that the
+    approval carries no corrections, `test_finalize_reviews.py` pins through a real round."""
     db_path = await _make_db(tmp_path, name="appeals_clear")
     state = _state(db_path, appeals=[_penalty()])
-    view = _AppealsConfirmClearView(state=state)
-    interaction = _interaction()
+    view, asking = await _clear_asked(state, _staging_press(state))
+    press = _pressed_after(asking)
     p1, p2 = _refreshers()
 
     with _manager(), p1, p2:
-        await _press(view, "confirm_btn", interaction)
+        await _press(view, "confirm_btn", press)
+    await settle_background()
 
-    assert state.staged_appeals == []
-    payload = _asked_once(interaction, state, "results.appeals.approve")
+    (payload,) = [
+        json.loads(row["payload"]) for row in await change_rows(db_path)
+        if row["kind"] == "results.appeals.approve"
+    ]
     assert payload["round_id"] == ROUND_ID
-    assert payload["staged"] == []
+    assert panel_closings(press.response.edit_message, asking.edit_original_response) == [
+        CLEARING
+    ]
 
 
 async def test_going_back_keeps_the_corrections(tmp_path):
@@ -580,20 +679,26 @@ async def test_going_back_keeps_the_corrections(tmp_path):
 
     Round 3's appeals review (division Pro) has one correction staged, and Alex is asked whether
     to clear it. Alex presses "No, go back". The correction stays staged, nothing is approved,
-    and exactly one cancel line records it, naming the review and Alex, with what became of the
-    list and what to do next beneath it."""
+    the confirmation itself reads "↩️ Cancelled. The staged corrections are kept.", its buttons
+    gone and no separate message sent (#750), and exactly one cancel line records it, naming the
+    review and Alex, with what became of the list and what to do next beneath it."""
     db_path = await _make_db(tmp_path, name="appeals_goback")
     state = _state(db_path, appeals=[_penalty()])
-    view = _AppealsConfirmClearView(state=state)
+    view, asking = await _clear_asked(state)
     interaction = _interaction()
 
     p1, p2 = _refreshers()
 
     with _manager(True), p1, p2:
         await _press(view, "cancel_btn", interaction)
+    await settle_background()
 
     assert len(state.staged_appeals) == 1
     assert _asked(interaction, state) == []
+    assert panel_closings(interaction.response.edit_message, asking.edit_original_response) == [
+        CLEAR_CANCELLED
+    ]
+    assert _replied(interaction) == "", "a separate message was sent"
     (line,) = _all_lines(interaction, state)
     _assert_appeals_clear_abandoned(line, "cancelled by Alex (<@77>)")
 
@@ -603,11 +708,10 @@ async def test_going_back_keeps_the_corrections(tmp_path):
 #
 # The core specification's "The record of what changed": a refusal replies as today and writes
 # one line naming the member, what was refused and why. A button names itself and the review it
-# belongs to; one pressed after a restart has no review to name.
+# belongs to.
 # ---------------------------------------------------------------------------
 
 _OF_THE_APPEALS_REVIEW = "of the appeals review of round 3 (Pro)"
-_APPEALS_RESTARTED = "⚠️ The bot was restarted. Please wait for the appeals prompt to refresh."
 _APPEALS_NOT_A_MANAGER = "⛔ Only league managers can interact with the penalty review."
 _ENTRY_GONE = "⚠️ That entry no longer exists (the list may have changed)."
 _NOTHING_TO_APPROVE = (
@@ -617,20 +721,14 @@ _APPEALS_BUTTONS = ["➕ Add Correction", "No Changes / Confirm", "✅ Approve"]
 _APPEALS_CLEAR = "Yes, clear and proceed with no corrections"
 
 
-def _appeals_refusal(case_id, kind, label, reply, *, restarted=False, manager=True,
-                     staged=1, remaining=None):
+def _appeals_refusal(case_id, kind, label, reply, *, manager=True, staged=1, remaining=None):
     return pytest.param(
-        kind, label, reply, restarted, manager, staged, remaining,
+        kind, label, reply, manager, staged, remaining,
         id=case_id,
     )
 
 
 _APPEALS_REFUSALS = [
-    *(
-        _appeals_refusal(f"restarted-{label}", "review", label, _APPEALS_RESTARTED,
-                         restarted=True)
-        for label in [*_APPEALS_BUTTONS, "Remove #1", "Remove #20"]
-    ),
     *(
         _appeals_refusal(f"not-a-manager-{label}", "review", label, _APPEALS_NOT_A_MANAGER,
                          manager=False)
@@ -645,42 +743,29 @@ _APPEALS_REFUSALS = [
 
 
 @pytest.mark.parametrize(
-    "kind, label, reply, restarted, manager, staged, remaining", _APPEALS_REFUSALS
+    "kind, label, reply, manager, staged, remaining", _APPEALS_REFUSALS
 )
 async def test_every_refused_press_of_the_appeals_review_is_recorded(
-    tmp_path, kind, label, reply, restarted, manager, staged, remaining
+    tmp_path, kind, label, reply, manager, staged, remaining
 ):
     """Alex presses a button of round 3's appeals review (division Pro, awaiting appeal
     verdicts, one correction staged) — the review itself or the clear confirmation — and is
-    refused: after a restart, without the tier, on a Remove whose correction has already gone,
-    or approving with nothing staged. The reply is today's, nothing is staged, removed or
-    approved, and exactly one line records the refusal, naming the button, the review, Alex and
-    the reason.
+    refused: without the tier, on a Remove whose correction has already gone, or approving with
+    nothing staged. The reply is today's, nothing is staged, removed or approved, and exactly one
+    line records the refusal, naming the button, the review, Alex and the reason.
 
-    After a restart the button exists with no state behind it (a Remove button's index then
-    refers to a list that no longer exists), and the press must neither raise, which shows a
-    league "This interaction failed" and nothing else, nor finalise: a round finalised from a
-    half-recovered view would publish whatever the empty state contained."""
+    A button left over a restart is answered by no view of the review's: the bot's shared answer
+    to a press no view answers refuses it (#750, `test_penalty_wizard.py`)."""
     db_path = await _make_db(tmp_path, name="appeals_refusals")
-    state = None if restarted else _state(db_path, appeals=[_penalty()] * staged)
+    state = _state(db_path, appeals=[_penalty()] * staged)
+    asking = None
     if kind == "clear":
-        view = _AppealsConfirmClearView(state=state)
+        view, asking = await _clear_asked(state)
     else:
         view = AppealsReviewView(state=state)
-    if restarted and label.startswith("Remove"):
-        # The prompt's own view is lost in a restart; Discord routes the press to the stand-in
-        # registered at start-up for it.
-        custom_id = f"ar_remove_{int(label.rsplit('#', 1)[1]) - 1}"
-        press = next(
-            item
-            for registered in prompt_views_at_start()
-            for item in registered.children
-            if item.custom_id == custom_id
-        ).callback
-    else:
-        press = next(
-            item for item in view.children if getattr(item, "label", None) == label
-        ).callback
+    press = next(
+        item for item in view.children if getattr(item, "label", None) == label
+    ).callback
     if remaining is not None:
         del state.staged_appeals[remaining:]
     interaction = _interaction()
@@ -693,21 +778,21 @@ async def test_every_refused_press_of_the_appeals_review_is_recorded(
     refresh.assert_not_awaited()
     refresh_appeals.assert_not_awaited()
     interaction.response.send_modal.assert_not_awaited()
-    if state is not None:
-        assert len(state.staged_appeals) == (staged if remaining is None else remaining)
+    assert len(state.staged_appeals) == (staged if remaining is None else remaining)
     (replied,) = [
         call.args[0] for call in interaction.response.send_message.await_args_list
     ] + [call.args[0] for call in interaction.followup.send.await_args_list]
     assert replied == reply
+    if asking is not None:
+        # Not Alex's to answer: the confirmation is left as it is, its buttons still there (#750).
+        assert panel_closings(
+            interaction.response.edit_message, asking.edit_original_response
+        ) == []
     reason = reply.split(" ", 1)[1]
     (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
-    if restarted:
-        assert line.startswith(f"⛔ the “{label}” button"), line
-        assert line.endswith(f" refused for Alex (<@77>) — {reason}"), line
-    else:
-        assert line == (
-            f"⛔ the “{label}” button {_OF_THE_APPEALS_REVIEW} refused for Alex (<@77>) — {reason}"
-        )
+    assert line == (
+        f"⛔ the “{label}” button {_OF_THE_APPEALS_REVIEW} refused for Alex (<@77>) — {reason}"
+    )
 
 
 @pytest.mark.parametrize(
@@ -721,16 +806,20 @@ async def test_every_appeals_control_refuses_once_the_appeals_are_approved(
     tmp_path, kind, label
 ):
     """**D3.** Round 3's appeals (division Pro) have been approved and the round is FINAL, but
-    the appeals prompt and its clear confirmation are still on screen with one correction
-    staged. Alex, a league manager, presses one of their buttons. It is refused: nothing is
-    staged, removed, cleared or approved, and exactly one line records the refusal, naming the
-    button, the review, Alex and the reason."""
-    db_path = await _make_db(tmp_path, name="appeals_approved", round_status="FINAL")
+    the appeals prompt and its clear confirmation, asked for before the approval, are still on
+    screen with one correction staged. Alex, a league manager, presses one of their buttons. It is
+    refused: nothing is staged, removed, cleared or approved, and exactly one line records the
+    refusal, naming the button, the review, Alex and the reason. The clear confirmation is closed
+    in place with the refusal's words, its buttons gone (#750)."""
+    db_path = await _make_db(tmp_path, name="appeals_approved")
     state = _state(db_path, appeals=[_penalty()])
-    view = (
-        _AppealsConfirmClearView(state=state) if kind == "clear"
-        else AppealsReviewView(state=state)
-    )
+    if kind == "clear":
+        view, asking = await _clear_asked(state)
+    else:
+        view = AppealsReviewView(state=state)
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE rounds SET status = 'FINAL' WHERE id = ?", (ROUND_ID,))
+        await db.commit()
     button = next(item for item in view.children if getattr(item, "label", None) == label)
     interaction = _interaction()
     p1, p2 = _refreshers()
@@ -743,11 +832,16 @@ async def test_every_appeals_control_refuses_once_the_appeals_are_approved(
     refresh_appeals.assert_not_awaited()
     assert len(state.staged_appeals) == 1
     assert _sent_view(interaction) is None
-    (replied,) = [
-        str(call.args[0])
-        for call in interaction.response.send_message.await_args_list
-        + interaction.followup.send.await_args_list
-    ]
+    if kind == "clear":
+        (replied,) = panel_closings(
+            interaction.response.edit_message, asking.edit_original_response
+        )
+    else:
+        (replied,) = [
+            str(call.args[0])
+            for call in interaction.response.send_message.await_args_list
+            + interaction.followup.send.await_args_list
+        ]
     reason = replied.splitlines()[0].split(" ", 1)[1]
     (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
     assert line == (
@@ -782,39 +876,42 @@ def _all_lines(interaction, state) -> list[str]:
 async def test_every_press_of_the_appeals_review_writes_one_line(tmp_path, kind, label):
     """Round 3's appeals review (division Pro) has two +5s corrections staged, for drivers 101
     and 102. Alex, a league manager, presses Remove #1, or "Yes, clear and proceed with no
-    corrections" (the approval itself stubbed). The press does what it does today, and exactly
-    one line records it, naming Alex, the button, the review and what was removed or cleared."""
+    corrections". Each is a change on the round's lane, which the test runs (#439, C55; #750,
+    S2-3). The press does what it does today, and exactly one line records it, naming Alex, the
+    button, the review and what was removed or cleared: the change's own line, written once the
+    queue runs it, not at the press."""
     db_path = await _make_db(tmp_path, name=f"appeals_press_{kind}")
     state = _state(db_path, appeals=[_penalty(101), _penalty(102)])
-    view = (
-        _AppealsConfirmClearView(state=state) if kind == "clear"
-        else AppealsReviewView(state=state)
-    )
+    if kind == "clear":
+        view, asking = await _clear_asked(state, _staging_press(state))
+        interaction = _pressed_after(asking)
+        # The review's lines reach the same log channel as the queue's, so a line written at the
+        # press would be seen.
+        state.router = asking.client.output_router
+    else:
+        view = AppealsReviewView(state=state)
+        interaction = _staging_press(state)
     button = next(item for item in view.children if getattr(item, "label", None) == label)
-    # A removal is staged by a change on the round's lane (#439, C55), which the test runs and
-    # whose line reaches the log channel; the clear asks the approval, stubbed.
-    queued = kind == "review"
-    interaction = _staging_press(state) if queued else _interaction()
     p1, p2 = _refreshers()
 
-    with _manager(True), p1, p2:
-        await button.callback(interaction)
-        if queued:
-            await run_queue(state.bot)
-
-    removed = ["<@101>", "<@102>"] if kind == "clear" else ["<@101>"]
-    assert [p.driver_user_id for p in state.staged_appeals] == ([] if kind == "clear" else [102])
-    if queued:
-        (line,) = [
+    def _logged() -> list[str]:
+        return [
             "\n".join(part for part in str(sent).splitlines() if part.strip("\u2015"))
             .replace("`<@", "<@").replace(">`", ">")
             for sent in state.bot.log_channel.sent
         ]
-    else:
-        assert [kind for kind, _payload in _asked(interaction, state)] == [
-            "results.appeals.approve"
-        ]
-        (line,) = _all_lines(interaction, state)
+
+    with _manager(True), p1, p2:
+        await button.callback(interaction)
+        assert not [line for line in _logged() if "+5s" in line], "recorded at the press"
+        await run_queue(state.bot)
+    await settle_background()
+
+    removed = ["<@101>", "<@102>"] if kind == "clear" else ["<@101>"]
+    assert [p.driver_user_id for p in state.staged_appeals] == ([] if kind == "clear" else [102])
+    # The clear's approval, which follows it on the queue, writes lines of its own that name no
+    # correction.
+    (line,) = [line for line in _logged() if "+5s" in line]
     assert not line.startswith(("⛔", "↩️", "⌛")), line
     for fragment in ("Alex (<@77>)", label, "appeals review of round 3 (Pro)", "+5s", *removed):
         assert fragment in line, (fragment, line)
@@ -842,23 +939,27 @@ def _assert_appeals_clear_abandoned(line: str, ending: str) -> None:
 async def test_an_appeals_clear_confirmation_left_to_lapse_is_recorded(tmp_path):
     """Round 3's appeals review (division Pro) has one correction staged. Alex presses No
     Changes / Confirm and is asked whether to clear it, then answers nothing until the question
-    lapses. The correction stays staged, nothing is approved, and exactly one lapse line records
-    it, naming the review and Alex as the one who started it, with what became of the list and
-    what to do next beneath it."""
+    lapses. The correction stays staged, nothing is approved, the confirmation itself reads
+    "⏱️ This confirmation lapsed. Nothing was cleared; the staged list stands. Press “No Changes /
+    Confirm” again to clear it.", its buttons gone (#750), and exactly one lapse line records it,
+    naming the review and Alex as the one who started it, with what became of the list and what
+    to do next beneath it. The confirmation noted itself open on the queue as it was posted,
+    naming Alex and the confirmation as its lapse line does, so that a stop while it stood would
+    have the next start record the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
     db_path = await _make_db(tmp_path, name="appeals_clear_lapse")
     state = _state(db_path, appeals=[_penalty()])
-    view = AppealsReviewView(state=state)
-    interaction = _interaction()
-    interaction.edit_original_response = AsyncMock()
+    asked, interaction = await _clear_asked(state)
 
     p1, p2 = _refreshers()
 
     with _manager(True), p1, p2:
-        await _press(view, "no_changes_btn", interaction)
-        await _sent_view(interaction).on_timeout()
+        await asked.on_timeout()
+    await settle_background()
 
     assert len(state.staged_appeals) == 1
     assert _asked(interaction, state) == []
+    assert panel_closings(interaction.edit_original_response) == [CLEAR_LAPSED]
     (line,) = _all_lines(interaction, state)
     assert line.startswith("⌛ "), line
     _assert_appeals_clear_abandoned(line, "lapsed unconfirmed (started by Alex (<@77>))")
+    assert lapses_at_next_start(state.queue.ask) == [f"{line}\n  It lapsed when the bot stopped."]

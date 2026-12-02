@@ -59,6 +59,7 @@ from tests.support.change_queue import (
     discard_job,
     http_error,
     member_interaction,
+    panel_closings,
     retry_job,
     run_queue,
     tier_member,
@@ -98,6 +99,7 @@ from tests.support.review_league import (
     stopped_at,
     verdict_headings,
 )
+from tests.support.season_league import picker_rows, plant_picker
 from tests.support.teams import seed_team_instances
 
 SERVER_ID = 13008
@@ -732,11 +734,16 @@ async def test_the_divisions_status_is_reconsidered(tmp_path):
 
 
 async def test_the_submission_channel_is_closed(tmp_path):
+    """Round 3's appeals are approved with a points-configuration picker still recorded in its
+    submission channel: the submission is closed, its channel deleted, and the picker's row
+    dropped in the same save."""
     league = await _appeals_league(tmp_path)
+    await plant_picker(league.db_path, ROUND_ID, SUBMISSION_CHANNEL)
 
     await _approve_appeals(league)
 
     assert await one(league.db_path, "SELECT closed FROM round_submission_channels") == 1
+    assert await picker_rows(league.db_path) == []
     assert ("delete_channel", SUBMISSION_CHANNEL) in [
         (kind, cid) for kind, cid, _ in league.events
     ]
@@ -861,11 +868,10 @@ async def test_every_appeals_control_refuses_while_the_appeals_are_being_approve
     are still on screen. Alex, a league manager, presses one of their buttons meanwhile. It is
     refused as the approval under way (results spec, stage two: "Once the approval is under way
     or done"): nothing is staged, removed, cleared or asked a second time, and one line records
-    the refusal, naming the button, the review, Alex and the reason."""
-    from leaguebot.results.services.review.appeals_review_views import (
-        AppealsReviewView,
-        _AppealsConfirmClearView,
-    )
+    the refusal, naming the button, the review, Alex and the reason. The clear confirmation, asked
+    for before the approval, is closed in place with the refusal's words, its buttons gone
+    (#750)."""
+    from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
     from leaguebot.results.services.review.review_state import (
         _APPEALS_BEING_APPROVED,
         PenaltyReviewState,
@@ -881,12 +887,13 @@ async def test_every_appeals_control_refuses_while_the_appeals_are_being_approve
         appeals_prompt_message_id=APPEALS_PROMPT, round_number=3, division_name="Pro",
     )
     assert await _appeals_review_moved_on(state) is None
+    asking = None
+    if kind == "clear":
+        view, asking = await _clear_confirmation(league, state)
     await _appeals_in_hand(league, how)
     assert await _appeals_review_moved_on(state) == _APPEALS_BEING_APPROVED
-    view = (
-        _AppealsConfirmClearView(state=state) if kind == "clear"
-        else AppealsReviewView(state=state)
-    )
+    if kind != "clear":
+        view = AppealsReviewView(state=state)
     button = next(item for item in view.children if getattr(item, "label", None) == label)
     interaction = member_interaction(league.bot, user=_alex())
 
@@ -901,16 +908,288 @@ async def test_every_appeals_control_refuses_while_the_appeals_are_being_approve
     refresh_appeals.assert_not_awaited()
     assert len(state.staged_appeals) == 1
     assert len(await changes_of(league.db_path, APPEALS)) == 1
-    (replied,) = [
-        str(call.args[0])
-        for call in interaction.response.send_message.await_args_list
-        + interaction.followup.send.await_args_list
-    ]
+    if asking is not None:
+        (replied,) = panel_closings(
+            interaction.response.edit_message, asking.edit_original_response
+        )
+    else:
+        (replied,) = [
+            str(call.args[0])
+            for call in interaction.response.send_message.await_args_list
+            + interaction.followup.send.await_args_list
+        ]
     assert replied == _APPEALS_BEING_APPROVED
     assert league.log().count(
         f"⛔ the “{label}” button of the appeals review of round 3 (Pro) refused for "
         f"Alex (`<@{STEWARD}>`) — {_APPEALS_BEING_APPROVED.split(' ', 1)[1]}"
     ) == 1
+
+
+# ---------------------------------------------------------------------------
+# The appeals clear is saved with its approval (#750, S2-3, S2-4, S2-6)
+#
+# "Yes, clear and proceed with no corrections" asks the appeals approval with the clear saved
+# ahead of it, in one save: a request the queue refuses as it is asked saves neither and leaves
+# the corrections staged; one it accepts clears them as a job of the round's lane, whatever then
+# becomes of the approval. Each change lets the other through its checks.
+# ---------------------------------------------------------------------------
+
+STAGE = "results.review.stage"
+
+
+def _appeals_review(league: ReviewLeague) -> Any:
+    """Round 3's appeals review (Pro) as the appeals prompt holds it, Lewis's correction staged."""
+    from leaguebot.results.services.review.review_state import PenaltyReviewState
+
+    return PenaltyReviewState(
+        round_id=ROUND_ID, division_id=DIVISION_ID, submission_channel_id=SUBMISSION_CHANNEL,
+        session_types_present=[SessionType.FEATURE_RACE], db_path=league.db_path,
+        bot=league.bot, queue=league.bot.change_queue,
+        server_config=league.bot.config_service.get_server_config,
+        router=league.bot.output_router, attendance=attendance_after_review_of(league.db_path),
+        staged_appeals=[league_penalty(LEWIS)], appeals_prompt_message_id=APPEALS_PROMPT,
+        round_number=3, division_name="Pro",
+    )
+
+
+def _pressed_by_a_manager() -> Any:
+    """Alex counts as a league manager, and the appeals prompt's redraw at the press is a stub."""
+    from contextlib import ExitStack
+
+    stack = ExitStack()
+    stack.enter_context(patch(
+        "leaguebot.results.services.review.penalty_wizard._is_league_manager",
+        new=AsyncMock(return_value=True),
+    ))
+    stack.enter_context(patch(
+        "leaguebot.results.services.review.appeals_review_views._refresh_appeals_prompt",
+        new=AsyncMock(),
+    ))
+    return stack
+
+
+async def _clear_confirmation(league: ReviewLeague, state: Any) -> tuple[Any, Any]:
+    """Alex presses No Changes / Confirm on round 3's appeals review, *state*'s corrections staged:
+    gives the clear confirmation posted in answer, as the review builds it, and the press that
+    asked."""
+    from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
+
+    view = AppealsReviewView(state=state)
+    asking = member_interaction(league.bot, user=_alex())
+    with _pressed_by_a_manager():
+        await type(view).no_changes_btn(view, asking, MagicMock())
+    return asking.response.send_message.await_args.kwargs["view"], asking
+
+
+async def _clear_and_proceed(league: ReviewLeague, state: Any) -> Any:
+    """Alex asks to clear round 3's staged corrections and presses "Yes, clear and proceed with no
+    corrections"; the queue is not yet run. Gives Alex's press."""
+    confirmation, _asking = await _clear_confirmation(league, state)
+    press = member_interaction(league.bot, user=_alex())
+    with _pressed_by_a_manager():
+        await type(confirmation).confirm_btn(confirmation, press, MagicMock())
+    return press
+
+
+async def test_an_approval_refused_as_it_is_asked_leaves_the_corrections_staged(tmp_path):
+    """**S2-4.** Round 2 of Pro is being amended, so round 3's appeals cannot be approved. Alex has
+    Lewis's correction staged on round 3's appeals review and presses "Yes, clear and proceed with
+    no corrections". The approval is refused as it is asked, the refusal recorded naming Alex:
+    neither the approval nor the clear is queued, and Lewis's correction is still staged."""
+    league = await _appeals_league(tmp_path)
+    await _amend_round_two(league.db_path)
+    state = _appeals_review(league)
+
+    await _clear_and_proceed(league, state)
+    await run_queue(league.bot)
+
+    assert await changes_of(league.db_path, APPEALS) == []
+    assert await changes_of(league.db_path, STAGE) == []
+    assert [p.driver_user_id for p in state.staged_appeals] == [LEWIS]
+    assert "Approve the appeals again then." in league.log()
+    assert f"refused for Alex (`<@{STEWARD}>`)" in league.log()
+    assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
+
+
+async def test_an_accepted_clear_runs_as_a_job_and_the_round_is_final_with_no_corrections(
+    tmp_path,
+):
+    """**S2-3, S2-6.** Alex has Lewis's correction staged on round 3's appeals review (Pro) and
+    presses "Yes, clear and proceed with no corrections". The clear and the approval are queued
+    together, the clear first and both as Alex's, the approval carrying no corrections. The queue
+    runs: the clear is carried out as a job, not refused for the approval queued behind it, and
+    empties the staged list; the round is then final with no correction applied."""
+    league = await _appeals_league(tmp_path)
+    state = _appeals_review(league)
+
+    await _clear_and_proceed(league, state)
+    (clear,) = await changes_of(league.db_path, STAGE)
+    (approval,) = await changes_of(league.db_path, APPEALS)
+    assert clear["id"] < approval["id"]
+    assert (clear["origin"], clear["actor_id"]) == ("MEMBER", STEWARD)
+    assert json.loads(approval["payload"])["staged"] == []
+    assert [p.driver_user_id for p in state.staged_appeals] == [LEWIS], "cleared at the press"
+
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    assert [row["state"] for row in await changes_of(league.db_path, STAGE)] == ["DONE"]
+    assert [row["state"] for row in await changes_of(league.db_path, APPEALS)] == ["DONE"]
+    assert state.staged_appeals == []
+    assert await round_status(league.db_path) == "FINAL"
+    assert await one(league.db_path, "SELECT COUNT(*) FROM appeal_records") == 0
+
+
+async def test_an_accepted_clear_empties_the_list_while_its_approval_waits(tmp_path):
+    """**S2-6.** The league's lane is stopped at a fault. Alex has Lewis's correction staged on
+    round 3's appeals review (Pro) and presses "Yes, clear and proceed with no corrections": the
+    approval waits behind the stop, and the clear, on the round's own lane, runs. It is not refused
+    for the approval still in hand: it is carried out and the staged list is empty, while the
+    approval is still waiting and the round not yet final."""
+    league = await _appeals_league(tmp_path)
+    await block_queue(league)
+    state = _appeals_review(league)
+
+    await _clear_and_proceed(league, state)
+    await run_queue(league.bot)
+
+    assert [row["state"] for row in await changes_of(league.db_path, STAGE)] == ["DONE"]
+    assert state.staged_appeals == []
+    assert [row["state"] for row in await changes_of(league.db_path, APPEALS)] == ["QUEUED"]
+    assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
+
+
+async def test_an_approval_goes_ahead_with_its_clear_still_in_hand(tmp_path):
+    """**S2-4.** Round 3's lane (its submission channel's) is stopped at a fault. Alex has Lewis's
+    correction staged on round 3's appeals review (Pro) and presses "Yes, clear and proceed with no
+    corrections": the clear waits on the stopped lane, still in hand, as the approval comes up on
+    the league's. The approval is not refused for it: it goes ahead, and the round is final with no
+    correction applied. The job stopping round 3's lane is then discarded: the clear, its round
+    final and its review ended, is dropped as no longer due, neither refused naming Alex nor
+    stopping the lane."""
+    lane = f"channel:{SUBMISSION_CHANNEL}"
+    league = await _appeals_league(tmp_path)
+    await block_queue(league, lane=lane)
+    state = _appeals_review(league)
+
+    await _clear_and_proceed(league, state)
+    await run_queue(league.bot)
+
+    assert [row["state"] for row in await changes_of(league.db_path, STAGE)] == ["QUEUED"]
+    assert [row["state"] for row in await changes_of(league.db_path, APPEALS)] == ["DONE"]
+    assert await round_status(league.db_path) == "FINAL"
+    assert await one(league.db_path, "SELECT COUNT(*) FROM appeal_records") == 0
+
+    await discard_job(league.bot, lane=lane)
+
+    assert [row["state"] for row in await changes_of(league.db_path, STAGE)] == ["DROPPED"]
+    assert "is no longer due: its conversation was ended" in league.log()
+    assert f"refused for Alex (`<@{STEWARD}>`)" not in league.log()
+    assert await stopped_at(league) is None
+
+
+async def test_each_check_lets_through_only_the_partner_saved_with_it(tmp_path):
+    """**#750, Gate 3 of slice 2.** Alex presses "Yes, clear and proceed with no corrections" on
+    round 3's appeals review (Pro), so the clear and the approval are saved together, tied by one
+    token. Each check lets its own partner through and no other:
+
+    - with round 3's lane stopped, the clear waits in hand. A staging check of the review made for
+      an approval carrying that token finds nothing in its way; one made for an approval carrying
+      another token, or none, finds the clear in its way;
+    - with the queue not yet run, the approval waits in hand. The clear's own check,
+      made with that token, does not find the appeals being approved; made with another token, or
+      none, it finds them being approved and refuses.
+
+    The amendment's approval check asks the same staging check, with its own payload's token."""
+    from leaguebot.results.services.review.review_confirm_change import staging_in_hand
+    from leaguebot.results.services.review.review_state import _appeals_review_moved_on
+
+    being_approved = "⏳ This round's appeals are being approved."
+    for each in ("clear_waits", "approval_waits"):
+        (tmp_path / each).mkdir()
+
+    clear_waits = await _appeals_league(tmp_path / "clear_waits")
+    await block_queue(clear_waits, lane=f"channel:{SUBMISSION_CHANNEL}")
+    await _clear_and_proceed(clear_waits, _appeals_review(clear_waits))
+    await run_queue(clear_waits.bot)
+
+    [clear] = await changes_of(clear_waits.db_path, STAGE)
+    assert clear["state"] == "QUEUED"
+    token = json.loads(clear["payload"])["with_approval"]
+    assert token
+    for other, in_the_way in ((token, False), ("another", True), (None, True)):
+        assert await staging_in_hand(
+            clear_waits.db_path, ROUND_ID, except_clear_saved_with=other
+        ) is in_the_way, other
+
+    approval_waits = await _appeals_league(tmp_path / "approval_waits")
+    state = _appeals_review(approval_waits)
+    await _clear_and_proceed(approval_waits, state)
+
+    [approval] = await changes_of(approval_waits.db_path, APPEALS)
+    assert approval["state"] == "QUEUED"
+    token = json.loads(approval["payload"])["with_clear"]
+    assert token
+    assert await _appeals_review_moved_on(state, saved_with=token) is None
+    for other in ("another", None):
+        assert await _appeals_review_moved_on(state, saved_with=other) == being_approved, other
+
+
+async def test_an_amendment_s_appeals_clear_is_saved_with_its_approval(tmp_path):
+    """**S2-4, S2-6.** Round 3's amendment (Pro) is at its appeals stage in the amendment channel,
+    Lewis's correction staged, and that channel's lane is stopped at a fault. Alex adds a
+    correction for Max, which waits on the stopped lane to be shown, then presses No Changes /
+    Confirm and "Yes, clear and proceed with no corrections": the amendment's approval is refused
+    as it is asked, for a change to the review still being shown, and neither it nor the clear is
+    queued. The stopping job is discarded and Max's correction is shown. Alex presses the two
+    again, and Discord refuses the appeals prompt's redraw: the clear runs, empties the staged
+    list and stops at its redraw, still in hand, as the approval starts. The approval is not
+    refused for it: it goes ahead, and the amendment is committed with no correction."""
+    from leaguebot.results.services.review.review_state import PenaltyReviewState
+    from tests.results.test_review_stage_change import _add_penalty
+
+    lane = f"channel:{AMENDMENT_CHANNEL}"
+    league = await amend_league(tmp_path, reports_approved=True)
+    state = PenaltyReviewState(
+        round_id=ROUND_ID, division_id=DIVISION_ID, submission_channel_id=AMENDMENT_CHANNEL,
+        session_types_present=[SessionType.FEATURE_RACE], db_path=league.db_path,
+        bot=league.bot, queue=league.bot.change_queue,
+        server_config=league.bot.config_service.get_server_config,
+        router=league.bot.output_router, attendance=attendance_after_review_of(league.db_path),
+        staged_appeals=[league_penalty(LEWIS)], appeals_prompt_message_id=AMEND_APPEALS_PROMPT,
+        round_number=3, division_name="Pro", is_amendment=True,
+    )
+    await block_queue(league, lane=lane)
+    adding = member_interaction(league.bot, user=_alex())
+    adding.channel_id = AMENDMENT_CHANNEL
+    with _pressed_by_a_manager():
+        await _add_penalty(state, adding, driver=MAX, appeals=True)
+
+    refused = await _clear_and_proceed(league, state)
+    await run_queue(league.bot)
+
+    assert await changes_of(league.db_path, AMEND_APPEALS) == []
+    [staging] = await changes_of(league.db_path, STAGE)
+    assert json.loads(staging["payload"])["item"]["op"] == "penalty"
+    assert "still being shown" in acknowledgement(refused)
+    assert [p.driver_user_id for p in state.staged_appeals] == [LEWIS]
+
+    await discard_job(league.bot, lane=lane)
+    assert [p.driver_user_id for p in state.staged_appeals] == [LEWIS, MAX]
+
+    prompt = league.channel(AMENDMENT_CHANNEL).messages[AMEND_APPEALS_PROMPT]
+    prompt.edit = AsyncMock(side_effect=http_error(status=403, text="Missing Access"))
+    await _clear_and_proceed(league, state)
+    await run_queue(league.bot)
+
+    clear = (await changes_of(league.db_path, STAGE))[-1]
+    assert json.loads(clear["payload"])["item"]["op"] == "clear"
+    assert clear["state"] != "DONE"
+    assert await stopped_at(league) == "redraw"
+    assert state.staged_appeals == []
+    assert [row["state"] for row in await changes_of(league.db_path, AMEND_APPEALS)] == ["DONE"]
+    assert "RESULT_AMENDED | Success" in league.log()
+    assert await one(league.db_path, "SELECT COUNT(*) FROM appeal_records") == 0
 
 
 async def test_a_failing_appeals_audit_does_not_stop_the_close(tmp_path):

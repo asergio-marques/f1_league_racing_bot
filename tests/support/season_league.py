@@ -1038,6 +1038,31 @@ async def open_submission(league: SeasonLeague, round_: int, *,
         league.channels[channel_id] = submission
 
 
+#: The message id a picker planted by `plant_picker` is recorded under.
+PLANTED_PICKER = 8990
+
+
+async def plant_picker(db_path: str, round_: int, channel_id: int) -> None:
+    """A points-configuration picker for round *round_*'s qualifying stands in *channel_id*,
+    recorded in `config_choices` as `PLANTED_PICKER`, as the picker's post records it (#750)."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO config_choices (message_id, channel_id, round_id, session_type, "
+            "resubmission) VALUES (?, ?, ?, 'FEATURE_QUALIFYING', 0)",
+            (PLANTED_PICKER, channel_id, round_),
+        )
+        await db.commit()
+
+
+async def picker_rows(db_path: str) -> list[int]:
+    """The message id of every `config_choices` row, lowest first."""
+    async with get_connection(db_path) as db:
+        rows = await (
+            await db.execute("SELECT message_id FROM config_choices ORDER BY message_id")
+        ).fetchall()
+    return [int(row["message_id"]) for row in rows]
+
+
 def _admin_interaction(league: SeasonLeague, command: str) -> Any:
     """Admin 77's interaction with *command*, in the league's server."""
     interaction = member_interaction(

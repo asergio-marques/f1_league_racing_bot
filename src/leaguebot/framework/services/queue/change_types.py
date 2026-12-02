@@ -212,6 +212,9 @@ class Step:
     *not_done*, where set, is the step's own words for what a league admin's Discard of it leaves
     undone, given the discarded job, or None where that job leaves nothing to say: the outcome of
     a change that carries the step reads it instead of naming the step.
+
+    *discard_warning*, where set, is a sentence the stop notice of the step's job adds after the
+    Discard it offers: what a Discard of this job leaves behind for the league to know.
     """
 
     name: str
@@ -224,6 +227,7 @@ class Step:
     undiscardable: Callable[[StepContext], Awaitable[str]] | None = None
     on_fault: Callable[[StepContext, BaseException], StepResult] | None = None
     not_done: Callable[[StepView], str | None] | None = None
+    discard_warning: str | None = None
 
 
 @dataclass(frozen=True)
@@ -273,7 +277,9 @@ class ChangeType:
     *opening* are the steps saved when the change is asked for; a step may plan more. *key* is what
     makes two requests the same. *doing* says what the change does ("Turning Results & Standings
     off"), from which the acknowledgement and the refusal of a repeat are formed. A *repeatable*
-    change is never refused as a repeat.
+    change is never refused as a repeat. A *bookkeeping* change is a note the bot keeps for itself
+    (`open_confirmations`): the repeat check passes over it, so that a note landing between two
+    identical requests leaves them one request.
 
     *lane* says, from the payload, the lane the change runs on: `LEAGUE_LANE` (the default, the
     queue as a league knows it), or a conversation's, `"channel:<id>"`, keyed by the channel it is
@@ -359,6 +365,7 @@ class ChangeType:
     tell_origin: Callable[[OutcomeContext], str | None] | None = None
     reply_taken_down: Callable[[OutcomeContext], TakenDown | None] | None = None
     on_check_fault: Callable[[str, dict[str, Any], BaseException], str] | None = None
+    bookkeeping: bool = False
 
     def opening_steps(self, payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
         """The steps saved when the change is asked for with *payload*: *opening*, or where the

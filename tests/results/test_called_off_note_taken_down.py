@@ -102,10 +102,14 @@ async def _switch_results_off(league: SeasonLeague) -> Any:
 
     cog = ModuleCog.__new__(ModuleCog)
     cog.bot = league.bot
-    view = _ConfirmDisableResultsView(cog, ADMIN_ID, cascade_attendance=False)
-    interaction = member_interaction(
-        league.bot, user=tier_member("admin", member_id=ADMIN_ID, display_name="Admin"),
+    admin = tier_member("admin", member_id=ADMIN_ID, display_name="Admin")
+    view = _ConfirmDisableResultsView(
+        member=admin,
+        change_queue=league.bot.change_queue,
+        output_router=league.bot.output_router,
+        cascade_attendance=False,
     )
+    interaction = member_interaction(league.bot, user=admin)
     interaction.guild = league.guild
     await type(view).confirm(view, interaction, view.confirm)
     await run_queue(league.bot)

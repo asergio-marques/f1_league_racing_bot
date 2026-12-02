@@ -23,12 +23,23 @@ while a turn waits in the channel is turned away at once, with a note and a line
 **The points configuration is a second change.** Where the season has several attached, the turn
 posts the picker (`post_config_choice`) and ends, saving nothing; the press asks
 `results.submission.config` on the same lane, carrying everything the paste was judged to be, and
-that change settles and saves it. The picker lives in memory, as it did when a coroutine waited on
-it: a restart leaves it dead, and the restart's own recovery clears a first paste cut short.
+that change settles and saves it. The picker's buttons live in memory: a restart leaves them
+dead, and the restart's own recovery clears a first paste cut short. What the picker stands for is
+kept in the database (below), not in the view.
 
 **The last paste hands the review to the league** (`results.review.open`, a follow-on of the save),
 the channel told with the number of its first job (results spec :382). Its ⏳ stays: the review's
 prompt change clears it once the prompt appears, the member seeing nothing else meanwhile.
+
+**Every picker is recorded, and closed once its session is entered.** The picker's post saves a
+`config_choices` row (`post_config_choice`'s record). The save that enters the session
+(`save_session`, `save_draft`, a pasted `CANCELLED` included) deletes the row of the picker whose
+press entered it and plans `take_down_choice` for every other picker of that session, each a job
+of this lane: the picker edited to "ℹ️ This choice is closed: the … has been entered.", its
+buttons off, its row deleted; one already gone completes the job, and an edit Discord refuses
+stops the lane (see `submission_steps.take_down_choice_step`). A press that had passed the
+queue's first check when the entry came is closed in place by the press itself, not put back
+(see `result_submission_service._ConfigSelectView`).
 
 **Every session cancelled** hands `results.submission.all_cancelled` to the league (a follow-on of
 the save), which posts each session's cancelled line in the results channel and asks the channel's
@@ -80,11 +91,14 @@ from leaguebot.results.services.submission.submission_changes import ALL_CANCELL
 from leaguebot.results.services.submission.submission_steps import (
     POST,
     POST_PROMPT,
+    TAKE_DOWN_CHOICE,
     post_choice_step,
     post_prompt_step,
     post_step,
+    take_down_choice_step,
 )
 from leaguebot.results.utils import results_formatter
+from leaguebot.results.utils.results_formatter import already_entered_line, entered_line
 from leaguebot.results.utils.fastest_lap import has_recorded_lap
 
 KIND = "results.submission.turn"
@@ -152,7 +166,7 @@ async def _round_held_in(db: aiosqlite.Connection, channel_id: int) -> _Held | N
 #: The tables a turn's saves may write.
 _WRITES = (
     "session_results", "qualifying_session_results", "race_session_results",
-    "round_submission_channels", "resubmission_drafts",
+    "round_submission_channels", "resubmission_drafts", "config_choices",
 )
 
 ServerConfig = Callable[[], Awaitable[Any]]
@@ -161,6 +175,75 @@ ServerConfig = Callable[[], Awaitable[Any]]
 def _label(session: SessionType, row: _Held) -> str:
     return results_formatter.format_session_label(
         session, is_sprint=row.format is RoundFormat.SPRINT
+    )
+
+
+async def _session_entered(
+    db: aiosqlite.Connection, payload: dict[str, Any], *, resubmission: bool
+) -> bool:
+    """Whether the session in *payload* is entered on *db*: a first submission's saved session, or
+    a resubmission's draft that holds a configuration or is cancelled (`save_draft`'s own test)."""
+    if resubmission:
+        found = await (
+            await db.execute(
+                "SELECT 1 FROM resubmission_drafts WHERE round_id = ? AND session_type = ? "
+                "AND (config_name IS NOT NULL OR status = 'CANCELLED')",
+                (int(payload["round_id"]), str(payload["session_type"])),
+            )
+        ).fetchone()
+    else:
+        found = await (
+            await db.execute(
+                "SELECT 1 FROM session_results WHERE round_id = ? AND session_type = ?",
+                (int(payload["round_id"]), str(payload["session_type"])),
+            )
+        ).fetchone()
+    return found is not None
+
+
+async def _picker_recorded(db: aiosqlite.Connection, payload: dict[str, Any]) -> bool:
+    """Whether the resubmission picker a choice was pressed on (``choice_message_id``) is recorded
+    for the payload's round under the resubmission now in hand (``resubmission_change``). A choice
+    that names no picker is taken as recorded."""
+    pressed = payload.get("choice_message_id")
+    if pressed is None:
+        return True
+    found = await (
+        await db.execute(
+            "SELECT 1 FROM config_choices AS c JOIN round_submission_channels AS r "
+            "ON r.round_id = c.round_id "
+            "WHERE c.message_id = ? AND c.round_id = ? AND c.resubmission = 1 "
+            "AND c.resubmission_change IS r.resubmission_change",
+            (int(pressed), int(payload["round_id"])),
+        )
+    ).fetchone()
+    return found is not None
+
+
+async def _take_down_other_pickers(
+    db: aiosqlite.Connection, payload: dict[str, Any], *, resubmission: bool
+) -> tuple[PlannedStep, ...]:
+    """Once the session in *payload* is entered, on *db*: delete the row of the picker whose press
+    entered it (``choice_message_id``, none for a pasted `CANCELLED`) and plan the closing of every
+    other picker standing for that session of the round, first submission or resubmission as
+    asked, each a job of this lane."""
+    pressed = payload.get("choice_message_id")
+    if pressed is not None:
+        await db.execute("DELETE FROM config_choices WHERE message_id = ?", (int(pressed),))
+    others = await (
+        await db.execute(
+            "SELECT message_id, channel_id FROM config_choices "
+            "WHERE round_id = ? AND session_type = ? AND resubmission = ? ORDER BY message_id",
+            (int(payload["round_id"]), str(payload["session_type"]), int(resubmission)),
+        )
+    ).fetchall()
+    text = entered_line(payload)
+    return tuple(
+        PlannedStep(TAKE_DOWN_CHOICE, {
+            "channel_id": int(other["channel_id"]), "message_id": int(other["message_id"]),
+            "text": text,
+        })
+        for other in others
     )
 
 
@@ -531,7 +614,8 @@ def turn_steps(
         ).fetchone()
         if already is not None:
             # A backstop: two pickers for one session reach the queue, and the first saved
-            # it. A second press of one picker never gets here, the view refusing it.
+            # it. A second press of one picker never gets here, the view refusing it, and a press on
+            # another picker of the session is refused by the change's check.
             return StepResult(result={"saved": False})
         saved_id = await submissions._save_session_result_in_tx(
             db, round_id, int(payload["division_id"]), session, str(payload["status"]),
@@ -545,6 +629,7 @@ def turn_steps(
         lines = tuple(
             line for line in (payload.get("accepted_line"), payload.get("choice_line")) if line
         )
+        taken = await _take_down_other_pickers(db, payload, resubmission=False)
         then: list[PlannedStep] = [_say(channel_id, str(payload["saved_text"]))]
         upcoming = await submissions.expected_session_on(db, round_id)
         if upcoming is not None:
@@ -552,7 +637,7 @@ def turn_steps(
                 POST_PROMPT,
                 {"channel_id": channel_id, "round_id": round_id, "session_type": upcoming.value},
             ))
-            return StepResult(result={"saved": True}, lines=lines, then=tuple(then))
+            return StepResult(result={"saved": True}, lines=lines, then=(*then, *taken))
         entered = await (
             await db.execute(
                 "SELECT id, session_type, status FROM session_results WHERE round_id = ?",
@@ -568,7 +653,7 @@ def turn_steps(
                 key=lambda pair: order.index(SessionType(pair[0])),
             )
             return StepResult(
-                result={"saved": True, "all_cancelled": True}, lines=lines, then=tuple(then),
+                result={"saved": True, "all_cancelled": True}, lines=lines, then=(*then, *taken),
                 follow_ons=(FollowOn(
                     ALL_CANCELLED_KIND,
                     {
@@ -593,7 +678,7 @@ def turn_steps(
         if payload.get("mark") is not None:
             asked["mark"] = payload["mark"]
         return StepResult(
-            result={"saved": True, "review_asked": True}, lines=lines, then=tuple(then),
+            result={"saved": True, "review_asked": True}, lines=lines, then=(*then, *taken),
             follow_ons=(FollowOn(
                 review_open_change.KIND, asked,
                 f"the penalty review of round {payload['round_number']}",
@@ -616,7 +701,8 @@ def turn_steps(
         ).fetchone()
         if already is not None:
             # A backstop: two pickers for one session reach the queue, and the first held
-            # it. A second press of one picker never gets here, the view refusing it.
+            # it. A second press of one picker never gets here, the view refusing it, and a press on
+            # another picker of the session is refused by the change's check.
             return StepResult(result={"saved": False})
         await db.execute(
             "INSERT OR REPLACE INTO resubmission_drafts "
@@ -631,6 +717,7 @@ def turn_steps(
         lines = tuple(
             line for line in (payload.get("accepted_line"), payload.get("choice_line")) if line
         )
+        taken = await _take_down_other_pickers(db, payload, resubmission=True)
         then: list[PlannedStep] = [_say(channel_id, str(payload["saved_text"]))]
         upcoming = await submissions.expected_resubmitted_session_on(db, round_id)
         if upcoming is not None:
@@ -641,7 +728,7 @@ def turn_steps(
                     "session_type": upcoming.value,
                 },
             ))
-            return StepResult(result={"saved": True}, lines=lines, then=tuple(then))
+            return StepResult(result={"saved": True}, lines=lines, then=(*then, *taken))
         drafted = await submissions.resubmission_drafts_on(db, round_id)
         announcement = await (
             await db.execute(
@@ -667,7 +754,7 @@ def turn_steps(
             asked["mark"] = payload["mark"]
         return StepResult(
             result={"saved": True, "review_asked": not everything_cancelled}, lines=lines,
-            then=tuple(then),
+            then=(*then, *taken),
             follow_ons=(FollowOn(
                 SWAP_KIND, asked,
                 f"replacing round {payload['round_number']}'s results with the resubmission",
@@ -692,6 +779,25 @@ def turn_steps(
             )
         return StepResult(
             result={"line": line}, then=(_say(int(payload["channel_id"]), line),)
+        )
+
+    async def record_choice(
+        db: aiosqlite.Connection, ctx: StepContext, result: StepResult
+    ) -> None:
+        """Save the picker with its post, so that entering its session, or the end of the
+        resubmission it stands in, can take it down."""
+        payload = ctx.step_payload
+        await db.execute(
+            "INSERT OR REPLACE INTO config_choices "
+            "(message_id, channel_id, round_id, session_type, resubmission, resubmission_change) "
+            "VALUES (?, ?, ?, ?, ?, "
+            "(SELECT resubmission_change FROM round_submission_channels "
+            "WHERE round_id = ? AND ?))",
+            (
+                int(result.result["message_id"]), int(payload["channel_id"]),
+                int(payload["settle"]["round_id"]), str(payload["settle"]["session_type"]),
+                int(resubmission), int(payload["settle"]["round_id"]), int(resubmission),
+            ),
         )
 
     async def choice_view(ctx: StepContext) -> discord.ui.View:
@@ -732,6 +838,26 @@ def turn_steps(
             for view in ctx.steps
         )
 
+    async def still_resubmitting(ctx: StepContext) -> bool:
+        """A resubmission's picker is posted only while the round is still being resubmitted: one
+        that Cancel or a restart ended while this job waited would stand with live buttons, after
+        the opening that closes a resubmission's pickers had read its rows.
+
+        A post already under way when that opening reads the rows is not caught: it lands after
+        the read, and its record is dropped as this is asked again at the save, so the picker
+        stands untracked with live buttons. A press on it is refused by the choice's check, which
+        refuses a resubmission's picker that is not recorded, so it cannot enter its paste into a
+        later resubmission (`_picker_recorded`). Pinned, for the waiting post, by
+        `test_a_resubmission_s_picker_is_not_posted_once_cancel_has_ended_the_resubmission`."""
+        async with get_connection(ctx.db_path) as db:
+            row = await (
+                await db.execute(
+                    "SELECT resubmitting FROM round_submission_channels WHERE channel_id = ?",
+                    (int(ctx.step_payload["channel_id"]),),
+                )
+            ).fetchone()
+        return row is not None and bool(row["resubmitting"])
+
     return {
         JUDGE: Step(JUDGE, StepKind.ACT, judge, describe=describe_judge),
         SETTLE: Step(SETTLE, StepKind.ACT, settle, describe=describe_settle),
@@ -739,9 +865,14 @@ def turn_steps(
         SAVE_DRAFT: Step(SAVE_DRAFT, StepKind.SAVE, save_draft, describe=describe_draft),
         POST: post_step(describing="posting a line in the submission channel"),
         POST_PROMPT: post_prompt_step(),
-        POST_CONFIG_CHOICE: post_choice_step(
-            POST_CONFIG_CHOICE, choice_view, describing="posting the points configuration choice"
+        POST_CONFIG_CHOICE: dataclasses.replace(
+            post_choice_step(
+                POST_CONFIG_CHOICE, choice_view,
+                describing="posting the points configuration choice", record=record_choice,
+            ),
+            still_due=still_resubmitting if resubmission else None,
         ),
+        TAKE_DOWN_CHOICE: take_down_choice_step(),
         POST_OPENING_REVIEW: Step(
             POST_OPENING_REVIEW, StepKind.ACT, post_opening_review,
             describe=describe_opening_review,
@@ -761,6 +892,20 @@ def _checking(
     A resubmission's *turn* is due while the submission stands: its judge finds a round no longer
     resubmitting and clears the paste's mark, which a check that dropped the change would leave
     on the message with no one to answer it.
+
+    A resubmission's choice is refused, as its resubmission having ended, where the picker pressed
+    is not recorded under the resubmission in hand (`_picker_recorded`). One recorded under an
+    earlier resubmission was left standing by a take-down a league admin discarded. Every picker of
+    a resubmission is recorded in the save that follows its post, so one with no row was posted as
+    Cancel or a restart ended its resubmission (or its record is still being saved, when a press is
+    refused and may be made again a moment later): it stands untracked, and without this a press on
+    it once a new resubmission has started would enter the ended one's paste into the new one.
+    Pinned by `test_a_picker_left_by_an_ended_resubmission_cannot_enter_the_next_one`.
+
+    A configuration's choice is also refused where its session is already entered (a saved session
+    of the round, or a draft that has a configuration or is cancelled): the member is told so, and
+    nothing is asked. A picker for it should have been closed (see `entered_line`); this stands
+    for the press that reached a button before it was.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -771,10 +916,14 @@ def _checking(
                     (int(ctx.payload["channel_id"]),),
                 )
             ).fetchone()
-        if row is None:
-            return Verdict.not_due("the round's submission is gone")
-        if resubmission and not turn and not row["resubmitting"]:
-            return Verdict.not_due("the resubmission has ended")
+            if row is None:
+                return Verdict.not_due("the round's submission is gone")
+            if resubmission and not turn and not row["resubmitting"]:
+                return Verdict.not_due("the resubmission has ended")
+            if not turn and await _session_entered(db, ctx.payload, resubmission=resubmission):
+                return Verdict.refuse(already_entered_line(ctx.payload))
+            if resubmission and not turn and not await _picker_recorded(db, ctx.payload):
+                return Verdict.not_due("the resubmission has ended")
         return Verdict.go()
 
     return check

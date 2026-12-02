@@ -47,6 +47,8 @@ from tests.support.season_league import (
     accept_session,
     ongoing_league,
     open_submission,
+    picker_rows,
+    plant_picker,
     round_id,
 )
 
@@ -131,13 +133,15 @@ async def _kinds(league: SeasonLeague) -> list[str]:
 
 
 async def test_a_first_paste_cut_short_is_cleared_and_reopened_as_jobs(tmp_path):
-    """Round 3's submission was open in channel 690, one session accepted, when the bot stopped.
-    At the restart the recovery asks the queue for the round's restart and does nothing itself:
-    when it returns the accepted session, the submission row and channel 690 all still stand.
-    The queue then clears the session and the row, deletes channel 690, tells the log channel to
+    """Round 3's submission was open in channel 690, one session accepted and a
+    points-configuration picker standing in it, when the bot stopped. At the restart the recovery
+    asks the queue for the round's restart and does nothing itself: when it returns the accepted
+    session, the submission row and channel 690 all still stand. The queue then clears the
+    session, the row and the picker's row, deletes channel 690, tells the log channel to
     re-submit round 3 ("R3"), and opens round 3's submission afresh: a new channel is created and
     recorded open, its opening posted."""
     league = await _league(tmp_path)
+    await plant_picker(league.db_path, ROUND_3, SUBMISSION_CHANNEL)
 
     await _restart(league, run=False)
 
@@ -156,6 +160,7 @@ async def test_a_first_paste_cut_short_is_cleared_and_reopened_as_jobs(tmp_path)
     assert "Results submission open for **Round 3** (Pro)" in league.texts(made)[0]
     assert await _kinds(league) == [KIND, OPEN_KIND]
     assert "re-submit" in league.log() and "R3" in league.log()
+    assert await picker_rows(league.db_path) == []
 
 
 async def test_a_submission_whose_turn_is_in_hand_is_left_alone_at_a_restart(tmp_path):
@@ -458,8 +463,9 @@ async def test_a_restart_closes_the_channel_of_a_round_that_ended_cancelled_and_
     submission channel 690 was closed. At the restart the recovery asks the queue, as the bot,
     only to close round 3's submission channel: no restart that would clear the cancelled
     sessions and open the submission afresh. The queue then deletes channel 690, posting no
-    closing line in it, and closes the round's submission row; the cancelled session is kept, no
-    new channel is created, and the round stays cancelled.
+    closing line in it, and closes the round's submission row, dropping the row of a
+    points-configuration picker left standing in it; the cancelled session is kept, no new channel
+    is created, and the round stays cancelled.
 
     Where the round ended cancelled after a resubmission that entered every session as not held,
     its submission row still carries the penalty review's flag; the recovery still asks only the
@@ -468,6 +474,7 @@ async def test_a_restart_closes_the_channel_of_a_round_that_ended_cancelled_and_
 
     league = await _league(tmp_path)
     await _ended_cancelled(league, in_review=in_review)
+    await plant_picker(league.db_path, ROUND_3, SUBMISSION_CHANNEL)
     before = list(league.texts(SUBMISSION_CHANNEL))
 
     await _restart(league)
@@ -481,6 +488,7 @@ async def test_a_restart_closes_the_channel_of_a_round_that_ended_cancelled_and_
     assert league.created == []
     [row] = await league.rows("SELECT status FROM rounds WHERE id = ?", ROUND_3)
     assert row["status"] == "CANCELLED"
+    assert await picker_rows(league.db_path) == []
 
 
 async def test_a_restart_closes_the_channel_of_a_round_that_ended_cancelled_whose_channel_is_gone(

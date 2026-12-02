@@ -33,6 +33,7 @@ from leaguebot.results.services.review.penalty_service import validate_penalty_i
 from leaguebot.core.utils.input_validator import STEWARD_TEXT, parse_user, parse_user_id
 from leaguebot.framework.utils.interaction_errors import describe_form
 from leaguebot.framework.utils.league_server import CallbackButton, LeagueModal, LeagueView
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.results.services.review.penalty_wizard import (
     _CID_ADD,
@@ -48,8 +49,9 @@ from leaguebot.results.services.review.penalty_wizard import (
     _clear_confirmation,
     _require_current,
     _require_lm,
+    _session_choice,
     _take_down_approval,
-    _take_down_confirmation,
+    refuse_on,
 )
 from leaguebot.results.services.review.review_state import (
     PenaltyReviewState,
@@ -204,31 +206,48 @@ async def _refresh_prompt(state: PenaltyReviewState) -> None:
 # Session selector (ephemeral, non-persistent)
 # ---------------------------------------------------------------------------
 
-class _SessionSelectView(LeagueView):
-    """One button per non-cancelled session type in the round."""
+class _SessionSelectView(OneShotView):
+    """One button per non-cancelled session type in the round.
+
+    It closes in place, with no buttons, on a choice, which opens the form and leaves the panel
+    saying so, and on a lapse, which is recorded naming the member (`OneShotView`, #750).
+    *member* is the member who pressed Add Penalty or Add Correction.
+    """
 
     def __init__(
         self,
         state: PenaltyReviewState,
-        source_interaction: discord.Interaction,
         *,
+        member: discord.abc.User,
         use_appeals_staging: bool = False,
     ) -> None:
-        super().__init__(timeout=120)
+        button = "➕ Add Correction" if use_appeals_staging else "➕ Add Penalty"
+        detail = f"No session was chosen, so nothing was added. Press “{button}” again to add one."
+        super().__init__(
+            change_queue=state.queue,
+            output_router=state.router,
+            member=member,
+            what=_session_choice(state, "appeals" if use_appeals_staging else "penalty"),
+            lapse_detail=detail,
+            lapse_text=f"⏱️ {detail}",
+            named_as_panel=True,
+            timeout=120,
+        )
         self.state = state
-        self.source_interaction = source_interaction
         self.use_appeals_staging = use_appeals_staging
         for stype in state.session_types_present:
             label = stype.value.replace("_", " ").title()
             btn = CallbackButton(
                 label=label,
                 style=discord.ButtonStyle.primary,
-                on_press=self._make_cb(stype),
+                on_press=self._make_cb(stype, label),
             )
             self.add_item(btn)
 
-    def _make_cb(self, stype: SessionType):
+    def _make_cb(self, stype: SessionType, label: str):
         async def cb(interaction: discord.Interaction) -> None:
+            if not await self.claim(interaction):
+                return
             await interaction.response.send_modal(
                 AddPenaltyModal(
                     state=self.state,
@@ -236,19 +255,9 @@ class _SessionSelectView(LeagueView):
                     use_appeals_staging=self.use_appeals_staging,
                 )
             )
-            self.stop()
-            try:
-                await self.source_interaction.delete_original_response()
-            except discord.HTTPException:
-                pass
+            form = "correction" if self.use_appeals_staging else "penalty"
+            await self.close(interaction, f"➕ Opened the {form} form for {label}.")
         return cb
-
-    async def on_timeout(self) -> None:
-        """User closed the selector without picking — delete the ephemeral."""
-        try:
-            await self.source_interaction.delete_original_response()
-        except discord.HTTPException:
-            pass
 
 
 # ---------------------------------------------------------------------------
@@ -668,12 +677,13 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
 # Confirm-clear view (used by No Penalties / Confirm when list is non-empty)
 # ---------------------------------------------------------------------------
 
-class _ConfirmClearView(LeagueView):
+class _ConfirmClearView(OneShotView):
     """Two-button confirmation for clearing the staged penalty list.
 
-    Cancelling it and leaving it to lapse are each recorded (#482), the lapse naming the member
-    who was asked (*posted* is the press that asked, whose reply the buttons come down from)
-    and the cancel the member who pressed. Neither changes the list.
+    It closes in place, with no buttons, on a Yes, a Cancel, a refusal for the state of the review
+    and a lapse (`OneShotView`). A Cancel and a lapse are each recorded (#482), the lapse naming
+    the member who was asked and the cancel the member who pressed. Neither changes the list.
+    *member* is the member who pressed No Penalties / Confirm, to whom the panel was posted.
     """
 
     _KEPT = (
@@ -681,44 +691,36 @@ class _ConfirmClearView(LeagueView):
         "Press “No Penalties / Confirm” again to clear it."
     )
 
-    def __init__(
-        self, state: PenaltyReviewState, *, posted: discord.Interaction | None = None
-    ) -> None:
-        super().__init__(timeout=60)
-        self.state = state
-        self._posted = posted
-
-    async def on_timeout(self) -> None:
-        """Nobody answered: the buttons come down and the lapse is recorded."""
-        await _take_down_confirmation(self._posted)
-        await record_abandoned(
-            self.state.bot,
-            None if self._posted is None else self._posted.user,
-            what=_clear_confirmation(self.state, "penalty"),
-            lapsed=True,
-            detail=self._KEPT,
+    def __init__(self, state: PenaltyReviewState, *, member: discord.abc.User) -> None:
+        super().__init__(
+            change_queue=state.queue,
+            output_router=state.router,
+            member=member,
+            what=_clear_confirmation(state, "penalty"),
+            lapse_detail=self._KEPT,
+            named_as_panel=True,
+            timeout=60,
         )
+        self.state = state
 
     @discord.ui.button(label="Yes, clear and proceed with no penalties", style=discord.ButtonStyle.danger)
     async def confirm_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if not await _require_lm(
-            interaction, self.state, what=_button(button.label, self.state)
-        ):
-            return
-        if not await _require_current(
-            interaction, self.state, what=_button(button.label, self.state)
-        ):
-            return
-        # Stopped before the work, not after it: the approval that follows can run past the
-        # minute, and a view still listening then would record a lapse for a list that has gone.
-        self.stop()
         what = _button(button.label, self.state)
+        if not await _require_lm(interaction, self.state, what=what):
+            return
+        if not await self.claim(interaction):
+            return
+        if not await _require_current(interaction, self.state, what=what, panel=self):
+            return
         if approval_unreachable(self.state) is not None:
             # Refused before anything is cleared: the list stands.
-            await _approval_not_posted(interaction, self.state, what=what)
+            await _approval_not_posted(interaction, self.state, what=what, panel=self)
             return
+        # Closed before the work, not after it: the approval that follows can run past the
+        # minute, and a view still listening then would record a lapse for a list that has gone.
+        await self.close(interaction, "🗑️ Clearing the staged penalties. The outcome follows.")
         cleared = await _staged_named(self.state, self.state.staged)
         queue = self.state.queue
         # Staged before the question is posted, not after: the staging withdraws any approval
@@ -746,17 +748,16 @@ class _ConfirmClearView(LeagueView):
             interaction, self.state, what=_button(button.label, self.state)
         ):
             return
-        await interaction.response.send_message(
-            "↩️ Staged penalties kept intact.", ephemeral=True
-        )
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, "↩️ Cancelled. The staged penalties are kept.")
         await record_abandoned(
-            self.state.bot,
+            interaction.client,
             interaction.user,
             what=_clear_confirmation(self.state, "penalty"),
             lapsed=False,
             detail=self._KEPT,
         )
-        self.stop()
 
 
 # ---------------------------------------------------------------------------
@@ -840,14 +841,19 @@ def approval_unreachable(state: PenaltyReviewState) -> str | None:
 
 
 async def _approval_not_posted(
-    interaction: discord.Interaction, state: PenaltyReviewState, *, what: str
+    interaction: discord.Interaction,
+    state: PenaltyReviewState,
+    *,
+    what: str,
+    panel: OneShotView | None = None,
 ) -> None:
-    """Tell the member the approval question could not be posted, and record the refusal.
+    """Tell the member the approval question could not be posted, and record the refusal; the
+    reply is the closing text of the *panel* the press is on, where there is one (`refuse_on`).
 
     Not a fault in the bot: the submission channel is gone or out of reach, as the amend
     review's is when it cannot be posted to. The review stands as it was.
     """
-    await refuse(interaction, approval_unreachable(state) or "", what=what)
+    await refuse_on(interaction, approval_unreachable(state) or "", what=what, panel=panel)
 
 
 # ---------------------------------------------------------------------------
@@ -891,50 +897,6 @@ def _add_remove_buttons(view: discord.ui.View, buttons: list[tuple]) -> None:
             on_press=callback,
         )
         view.add_item(btn)
-
-
-class _RemoveAfterRestartView(LeagueView):
-    """The stand-in for the Remove buttons of a review prompt that stood over a restart.
-
-    A Remove button exists only on a live prompt's own view, built with the review's state, so
-    the start-up registration of the static buttons does not cover it: a press on one of a
-    prompt posted before the bot stopped matched no registered view, and Discord showed "This
-    interaction failed" with nothing logged. This view carries a button for every id the prompts
-    can give a Remove button (``f"{prefix}{i}"``, up to the most a prompt holds) and refuses
-    each press as every other button of the prompt does after a restart, in the restart reply
-    and one line in the log.
-
-    It is registered with no message, as the static views are. discord.py offers a press first
-    to a view registered for the message, and only then to one registered for no message, so a
-    live prompt's own Remove button, registered for its message, answers first and this view
-    only ever sees a press the live one cannot answer. A ``discord.ui.DynamicItem`` was
-    rejected for the same job: it is matched before that per-message lookup, so a live Remove
-    would be answered by it as well as by its own button.
-    """
-
-    def __init__(self, prefix: str, label: str, review: str) -> None:
-        super().__init__(timeout=None)
-        for index in range(_REMOVE_SLOTS):
-            named = f"{label} #{index + 1}"
-            self.add_item(
-                CallbackButton(
-                    label=named,
-                    style=discord.ButtonStyle.danger,
-                    custom_id=f"{prefix}{index}",
-                    on_press=self._refusal(named, review),
-                )
-            )
-
-    @staticmethod
-    def _refusal(named: str, review: str):
-        async def press(interaction: discord.Interaction) -> None:
-            await refuse(
-                interaction,
-                f"⚠️ The bot was restarted. Please wait for the {review} prompt to refresh.",
-                what=_button(named, None, review),
-            )
-
-        return press
 
 
 async def _ask_reports_approved(
@@ -1004,14 +966,13 @@ class PenaltyReviewView(LeagueView):
     They are registered per-message (``bot.add_view(view, message_id=msg.id)``),
     and the restart loses them with the state they belong to.
 
-    Registered globally on startup via ``prompt_views_at_start()``, to catch any
-    leftover Add/Confirm/Approve clicks on old messages after restart. The Remove
-    buttons of such a message are caught by `_RemoveAfterRestartView`, registered
-    beside it: the restart reply and one line in the log, until the reopened review
-    deletes the old prompt.
+    **The view needs its state, and nothing registers it at start-up.** After a restart every
+    button of an old prompt, the fixed ones as the Remove buttons, matches no registered view and
+    reaches the shared leftover-press fallback (`leftover_press`): refused privately and recorded,
+    until the reopened review deletes the old prompt.
     """
 
-    def __init__(self, state: PenaltyReviewState | None = None) -> None:
+    def __init__(self, state: PenaltyReviewState) -> None:
         super().__init__(timeout=None)
         self.state = state
 
@@ -1020,11 +981,11 @@ class PenaltyReviewView(LeagueView):
             if not isinstance(item, discord.ui.Button):
                 continue
             if item.custom_id == _CID_ADD:
-                item.disabled = state is None or len(state.session_types_present) == 0
+                item.disabled = len(state.session_types_present) == 0
             elif item.custom_id == _CID_APPROVE:
-                item.disabled = state is None or len(state.staged) == 0
+                item.disabled = len(state.staged) == 0
 
-        if state is not None and state.is_amendment:
+        if state.is_amendment:
             # **No resubmission in an amendment** (#345). It replaces every session of the round
             # and sends it back through a first-pass review — against a round already FINAL. An
             # amendment's classification is corrected in its first stage; to start again, the
@@ -1036,17 +997,16 @@ class PenaltyReviewView(LeagueView):
         # Dynamic Remove buttons — one per staged entry (T018), then one per staged pardon: a
         # first pass's until its reports are approved (#356), an amendment's reopened from the
         # round (#345).
-        if state is not None:
-            buttons = [
-                (f"Remove #{idx + 1}", f"pw_remove_{idx}", self._make_remove_cb(idx, state))
-                for idx in range(len(state.staged))
-            ]
-            buttons += [
-                (f"Remove Pardon #{idx + 1}", f"pw_pardon_remove_{idx}",
-                 self._make_pardon_remove_cb(idx, state))
-                for idx in range(len(state.staged_pardons))
-            ]
-            _add_remove_buttons(self, buttons)
+        buttons = [
+            (f"Remove #{idx + 1}", f"pw_remove_{idx}", self._make_remove_cb(idx, state))
+            for idx in range(len(state.staged))
+        ]
+        buttons += [
+            (f"Remove Pardon #{idx + 1}", f"pw_pardon_remove_{idx}",
+             self._make_pardon_remove_cb(idx, state))
+            for idx in range(len(state.staged_pardons))
+        ]
+        _add_remove_buttons(self, buttons)
 
     def _make_remove_cb(self, idx: int, state: PenaltyReviewState):
         async def cb(interaction: discord.Interaction) -> None:
@@ -1128,13 +1088,6 @@ class PenaltyReviewView(LeagueView):
     async def add_penalty_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if self.state is None:
-            await refuse(
-                interaction,
-                "⚠️ The bot was restarted. Please wait for the penalty prompt to refresh.",
-                what=_button(button.label, None),
-            )
-            return
         if not await _require_lm(
             interaction, self.state, what=_button(button.label, self.state)
         ):
@@ -1143,10 +1096,11 @@ class PenaltyReviewView(LeagueView):
             interaction, self.state, what=_button(button.label, self.state)
         ):
             return
-        view = _SessionSelectView(state=self.state, source_interaction=interaction)
+        view = _SessionSelectView(self.state, member=interaction.user)
         await interaction.response.send_message(
             "Select which session to penalise:", view=view, ephemeral=True
         )
+        view.bind(interaction.edit_original_response)
 
     @discord.ui.button(
         label="No Penalties / Confirm",
@@ -1157,13 +1111,6 @@ class PenaltyReviewView(LeagueView):
     async def no_penalties_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if self.state is None:
-            await refuse(
-                interaction,
-                "⚠️ The bot was restarted. Please wait for the penalty prompt to refresh.",
-                what=_button(button.label, None),
-            )
-            return
         if not await _require_lm(
             interaction, self.state, what=_button(button.label, self.state)
         ):
@@ -1186,7 +1133,7 @@ class PenaltyReviewView(LeagueView):
             )
         else:
             # Ask for explicit confirmation before clearing (T019)
-            view = _ConfirmClearView(state=self.state, posted=interaction)
+            view = _ConfirmClearView(self.state, member=interaction.user)
             await interaction.response.send_message(
                 f"⚠️ You have **{len(self.state.staged)}** staged penalty(ies). "
                 "Clicking **Yes, clear and proceed** will discard all of them and finalize "
@@ -1194,6 +1141,7 @@ class PenaltyReviewView(LeagueView):
                 view=view,
                 ephemeral=True,
             )
+            view.bind(interaction.edit_original_response)
 
     @discord.ui.button(
         label="✅ Approve",
@@ -1204,13 +1152,6 @@ class PenaltyReviewView(LeagueView):
     async def approve_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if self.state is None:
-            await refuse(
-                interaction,
-                "⚠️ The bot was restarted. Please wait for the penalty prompt to refresh.",
-                what=_button(button.label, None),
-            )
-            return
         if not await _require_lm(
             interaction, self.state, what=_button(button.label, self.state)
         ):
@@ -1239,13 +1180,6 @@ class PenaltyReviewView(LeagueView):
     async def resubmit_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if self.state is None:
-            await refuse(
-                interaction,
-                "⚠️ The bot was restarted. Please wait for the penalty prompt to refresh.",
-                what=_button(button.label, None),
-            )
-            return
         if not await _require_lm(
             interaction, self.state, what=_button(button.label, self.state)
         ):
@@ -1272,13 +1206,6 @@ class PenaltyReviewView(LeagueView):
     async def pardon_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if self.state is None:
-            await refuse(
-                interaction,
-                "⚠️ The bot was restarted. Please wait for the penalty prompt to refresh.",
-                what=_button(button.label, None),
-            )
-            return
         if not await _require_lm(
             interaction, self.state, what=_button(button.label, self.state)
         ):
@@ -1321,9 +1248,11 @@ async def _require_approval_message(
 
 
 class ApprovalView(LeagueView):
-    """Two-button approval step: Make Changes or final Approve."""
+    """Two-button approval step: Make Changes or final Approve. Like the prompt's, it is built
+    with its state and registered only for the message it stands on; after a restart its buttons
+    reach the shared leftover-press fallback."""
 
-    def __init__(self, state: PenaltyReviewState | None = None) -> None:
+    def __init__(self, state: PenaltyReviewState) -> None:
         super().__init__(timeout=None)
         self.state = state
 
@@ -1335,13 +1264,6 @@ class ApprovalView(LeagueView):
     async def make_changes_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if self.state is None:
-            await refuse(
-                interaction,
-                "⚠️ The bot was restarted. Please wait for the penalty prompt to refresh.",
-                what=_button(button.label, None),
-            )
-            return
         if not await _require_lm(
             interaction, self.state, what=_button(button.label, self.state)
         ):
@@ -1376,13 +1298,6 @@ class ApprovalView(LeagueView):
     async def approve_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if self.state is None:
-            await refuse(
-                interaction,
-                "⚠️ The bot was restarted. Please wait for the penalty prompt to refresh.",
-                what=_button(button.label, None),
-            )
-            return
         if not await _require_lm(
             interaction, self.state, what=_button(button.label, self.state)
         ):

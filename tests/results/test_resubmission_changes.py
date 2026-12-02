@@ -58,6 +58,7 @@ from tests.support.change_queue import (
     discard_job,
     http_error,
     member_interaction,
+    queued_log_lines,
     restart_queue,
     retry_job,
     run_queue,
@@ -521,3 +522,230 @@ async def test_an_amended_resubmission_replaces_the_earlier_tables(tmp_path, mon
         assert message_id not in league.channel(RESULTS_CHANNEL).messages
         assert (league.events.index(("delete", RESULTS_CHANNEL, message_id))
                 > league.events.index(("send", RESULTS_CHANNEL, amended)))
+
+
+QUALI_PASTE = "1, <@102>, FER, Soft, 1:19.000, N/A\n2, <@101>, FER, Soft, 1:19.500, +0.500"
+#: The line a resubmission's picker is closed with once its session is entered.
+ENTERED_LINE = f"ℹ️ This choice is closed: the {QUALIFYING} of round 3 (Pro) has been entered."
+#: A press on a picker whose session is entered is refused with this, privately.
+ALREADY_ENTERED = (
+    f"ℹ️ The {QUALIFYING} of round 3 (Pro) has already been entered. Nothing was changed."
+)
+
+
+async def _two_configs(league: ReviewLeague) -> None:
+    """The season has two points configurations attached, "Standard" and "Heavy"."""
+    async with get_connection(league.db_path) as db:
+        for name in ("Standard", "Heavy"):
+            await db.execute(
+                "INSERT OR IGNORE INTO points_config_store (config_name) VALUES (?)", (name,)
+            )
+            await db.execute(
+                "INSERT INTO season_points_links (season_id, config_name) VALUES (?, ?)",
+                (1, name),
+            )
+        await db.commit()
+
+
+def _pickers(league: ReviewLeague) -> list[Any]:
+    """Every points-configuration picker standing in channel 702 with its buttons, oldest
+    first."""
+    return sorted(
+        (message for message in league.channel(SUBMISSION_CHANNEL).messages.values()
+         if message.view is not None
+         and "Select the points configuration" in str(message.content)),
+        key=lambda message: message.id,
+    )
+
+
+def _button(picker: Any, label: str) -> Any:
+    """The button labelled *label* on *picker*, as it stands."""
+    [button] = [item for item in picker.view.children if getattr(item, "label", None) == label]
+    return button
+
+
+async def _choose(league: ReviewLeague, picker: Any, button: Any) -> Any:
+    """Alex presses *button*, one of *picker*'s, whether or not it still stands; gives the
+    press."""
+    press = member_interaction(league.bot, user=_manager())
+    press.guild = league.guild
+    press.channel_id = SUBMISSION_CHANNEL
+    press.message = picker
+    await button.callback(press)
+    return press
+
+
+@pytest.mark.parametrize("left_by", ["race", "discarded take-down"])
+async def test_a_picker_left_by_an_ended_resubmission_cannot_enter_the_next_one(
+    tmp_path, monkeypatch, left_by,
+):
+    """The season has two points configurations attached. Alex resubmits round 3 and pastes its
+    Qualifying, and Cancel ends the resubmission with the picker left standing with live
+    buttons, in one of two ways:
+
+    - **race:** the picker landed as Cancel ended the resubmission, so its record was never kept
+      (its row is deleted here to stand for that race);
+    - **discarded take-down:** Discord refused the edit that closes it, and a league admin
+      discarded that job, so the picker keeps its buttons and its record.
+
+    Alex presses Resubmit again, and before pasting anything presses "Standard" on the old
+    picker. He is told privately that the resubmission has ended; nothing is drafted for the new
+    resubmission, and the queue is not stopped."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _two_configs(league)
+    await _press_resubmit(league)
+    await _type(league, QUALI_PASTE)
+    [stranded] = _pickers(league)
+    if left_by == "race":
+        async with get_connection(league.db_path) as db:
+            await db.execute("DELETE FROM config_choices WHERE message_id = ?", (stranded.id,))
+            await db.commit()
+    else:
+        stranded.edit = AsyncMock(
+            side_effect=http_error(discord.Forbidden, status=403, text="Missing Permissions")
+        )
+
+    view = _announcement(league).view
+    press = member_interaction(league.bot, user=_manager())
+    press.channel_id = SUBMISSION_CHANNEL
+    cancel = next(item for item in view.children if getattr(item, "label", None) == "Cancel")
+    await cancel.callback(press)
+    await run_queue(league.bot)
+    if left_by != "race":
+        assert (await stopped_job(league.db_path, LANE))["name"] == "take_down_choice"
+        await discard_job(league.bot, lane=LANE)
+        assert await _rows(league, "SELECT message_id FROM config_choices") == [
+            {"message_id": stranded.id}
+        ]
+    assert _pickers(league) == [stranded]
+
+    await _press_resubmit(league)
+    assert (await _row(league))["resubmitting"] == 1
+    late = await _choose(league, stranded, _button(stranded, "Standard"))
+    await run_queue(league.bot)
+
+    late.response.edit_message.assert_not_awaited()
+    said = [str(call.args[0] if call.args else call.kwargs.get("content", ""))
+            for call in [*late.response.send_message.await_args_list,
+                         *late.followup.send.await_args_list]
+            if call.kwargs.get("ephemeral")]
+    assert len(said) == 1 and "the resubmission has ended" in said[0], said
+    assert await _rows(league, "SELECT session_type FROM resubmission_drafts "
+                               "WHERE round_id = ?", ROUND_ID) == []
+    assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.parametrize("end", ["cancel", "restart"])
+async def test_a_resubmission_s_picker_closes_when_the_resubmission_ends(
+    tmp_path, monkeypatch, end,
+):
+    """The season has two points configurations attached, "Standard" and "Heavy". Alex resubmits
+    round 3 and pastes its Qualifying, and the picker asking which configuration scores it stands
+    in channel 702. The resubmission then ends: Alex presses Cancel on the announcement, or the
+    bot restarts and its start-up abandons the resubmission. Once the review is back, the picker
+    reads "ℹ️ This choice is closed: the resubmission ended.", its buttons taken off, no
+    `config_choices` row is left, and the queue is not stopped.
+
+    The swap's return is left out: no picker can be standing when the swap runs, since every
+    session is entered before it and entering one takes its pickers down, so the case could only
+    be set up by writing a picker's row into the database by hand."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _two_configs(league)
+    await _press_resubmit(league)
+    await _type(league, QUALI_PASTE)
+    [picker] = _pickers(league)
+
+    if end == "cancel":
+        view = _announcement(league).view
+        press = member_interaction(league.bot, user=_manager())
+        press.channel_id = SUBMISSION_CHANNEL
+        cancel = next(item for item in view.children if getattr(item, "label", None) == "Cancel")
+        await cancel.callback(press)
+        await run_queue(league.bot)
+    else:
+        await _recover(league)
+
+    assert await stopped_job(league.db_path) is None
+    assert (await _row(league))["resubmitting"] == 0
+    assert picker.content == "ℹ️ This choice is closed: the resubmission ended."
+    assert picker.view is None
+    assert await _rows(league, "SELECT message_id FROM config_choices") == []
+
+
+async def test_entering_a_resubmitted_session_takes_down_its_other_pickers(tmp_path, monkeypatch):
+    """The season has two points configurations attached. Alex resubmits round 3 and pastes its
+    Qualifying twice before choosing, so two pickers stand for it, and presses "Heavy" on the
+    second. When the choice runs, one draft of the Qualifying is held, scored by Heavy; the first
+    picker is edited to "ℹ️ This choice is closed: the Qualifying of round 3 (Pro) has been
+    entered.", its buttons taken off; no `config_choices` row is left; and the queue is not
+    stopped. Alex then presses "Standard" on the first picker's old buttons: he is told, seen by
+    him alone, "ℹ️ The Qualifying of round 3 (Pro) has already been entered. Nothing was
+    changed.", one refusal line is recorded, and the draft stays scored by Heavy."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _two_configs(league)
+    await _press_resubmit(league)
+    await _type(league, QUALI_PASTE)
+    await _type(league, QUALI_PASTE)
+    first, second = _pickers(league)
+    standard = _button(first, "Standard")
+
+    await _choose(league, second, _button(second, "Heavy"))
+    await run_queue(league.bot)
+
+    drafts = await _rows(league, "SELECT session_type, config_name FROM resubmission_drafts "
+                                 "WHERE round_id = ?", ROUND_ID)
+    assert drafts == [{"session_type": QUALIFYING_TYPE.value, "config_name": "Heavy"}]
+    assert await stopped_job(league.db_path) is None
+    assert first.content == ENTERED_LINE
+    assert first.view is None
+    assert await _rows(league, "SELECT message_id FROM config_choices") == []
+
+    late = await _choose(league, first, standard)
+    await run_queue(league.bot)
+
+    late.response.edit_message.assert_not_awaited()
+    said = [str(call.args[0] if call.args else call.kwargs.get("content", ""))
+            for call in [*late.response.send_message.await_args_list,
+                         *late.followup.send.await_args_list]
+            if call.kwargs.get("ephemeral")]
+    assert said == [ALREADY_ENTERED]
+    lines = [*await queued_log_lines(league.db_path), *league.bot.log_channel.sent]
+    assert len([line for line in lines if "has already been entered" in line]) == 1, lines
+    assert await _rows(league, "SELECT config_name FROM resubmission_drafts "
+                               "WHERE round_id = ?", ROUND_ID) == [{"config_name": "Heavy"}]
+
+
+async def test_a_resubmission_s_picker_is_not_posted_once_cancel_has_ended_the_resubmission(
+    tmp_path, monkeypatch,
+):
+    """The season has two points configurations attached, "Standard" and "Heavy". Alex resubmits
+    round 3 and pastes its Qualifying, but Discord refuses the post of the picker asking which
+    configuration scores it, so the round's lane stops at that post. Alex then presses Cancel on
+    the announcement, which opens the review and ends the resubmission. Once the fault has
+    passed, the stopped post is retried: no picker is posted, no `config_choices` row is left,
+    and no picker stands with buttons after the resubmission has ended."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    await _two_configs(league)
+    await _press_resubmit(league)
+    sub = league.channel(SUBMISSION_CHANNEL)
+    sub.fail_when = lambda content, _kwargs: "Select the points configuration" in str(content)
+    await _type(league, QUALI_PASTE)
+    stopped = await stopped_job(league.db_path, LANE)
+    assert stopped is not None and stopped["name"] == "post_config_choice"
+
+    view = _announcement(league).view
+    press = member_interaction(league.bot, user=_manager())
+    press.channel_id = SUBMISSION_CHANNEL
+    cancel = next(item for item in view.children if getattr(item, "label", None) == "Cancel")
+    await cancel.callback(press)
+    await run_queue(league.bot)
+    assert (await _row(league))["resubmitting"] == 0
+
+    sub.fail_when = None
+    await retry_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert not [message for message in sub.messages.values()
+                if "Select the points configuration" in str(message.content)]
+    assert _pickers(league) == []
+    assert await _rows(league, "SELECT message_id FROM config_choices") == []

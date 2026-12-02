@@ -324,7 +324,26 @@ CREATE TABLE round_submission_channels (
     -- approval_message_id: the report stage's approval question in the submission channel, saved
     -- with its post, so that a staging on a review built afresh withdraws it.
     approval_message_id INTEGER,
+    -- resubmission_change: the change that started the round's latest resubmission, which each of
+    -- its pickers is recorded under, so that a picker an earlier resubmission left cannot choose
+    -- in a later one.
+    resubmission_change INTEGER,
     UNIQUE (round_id)
+);
+
+-- config_choices: each points-configuration picker standing in a submission channel, saved with
+-- its post, so that entering its session takes down every other picker for it, and the end of a
+-- resubmission takes down its own. Results deletes its rows itself, with no cascade.
+CREATE TABLE config_choices (
+    message_id   INTEGER PRIMARY KEY,
+    channel_id   INTEGER NOT NULL,
+    round_id     INTEGER NOT NULL
+                     REFERENCES rounds(id),
+    session_type TEXT    NOT NULL,
+    resubmission INTEGER NOT NULL DEFAULT 0,
+    -- resubmission_change: for a resubmission's picker, the change that started that resubmission
+    -- (round_submission_channels.resubmission_change as the picker was recorded).
+    resubmission_change INTEGER
 );
 
 -- tracks
@@ -955,6 +974,20 @@ CREATE TABLE "pending_messages" (
     enqueued_at       TEXT    NOT NULL,
     retry_count       INTEGER NOT NULL DEFAULT 0,
     last_attempted_at TEXT
+);
+
+-- open_confirmations
+-- One row for each private confirmation a manager has open, noted as it is posted and deleted as
+-- it ends, so that one left open when the bot stops is recorded as lapsed at the next start. `token`
+-- is the panel's own; `member_named` is the member as the log channel names them, `what` the command
+-- as the log names it, `detail` what the lapse says became of it. Written by the queue's
+-- `confirmation.*` changes alone; a pack clears it, and a restore brings back none of it.
+CREATE TABLE open_confirmations (
+    token        TEXT    PRIMARY KEY,
+    member_named TEXT    NOT NULL,
+    member_id    INTEGER NOT NULL,
+    what         TEXT    NOT NULL,
+    detail       TEXT    NOT NULL
 );
 
 -- queued_changes

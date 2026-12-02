@@ -55,6 +55,7 @@ from tests.support.change_queue import (
     acknowledgement,
     change_rows,
     discard_job,
+    followup_edits,
     league_bot,
     league_queue,
     member,
@@ -387,9 +388,29 @@ async def _queued_cog(db_path: str) -> ModuleCog:
     return cog
 
 
+def _view(cog: ModuleCog, *, cascade: bool = False) -> _ConfirmDisableResultsView:
+    """The confirmation `/module disable results` shows the admin who ran it, handed the member,
+    the change queue and the router as the command hands them."""
+    return _ConfirmDisableResultsView(
+        member=member(ACTOR_ID),
+        change_queue=cog.bot.change_queue,
+        output_router=cog.bot.output_router,
+        cascade_attendance=cascade,
+    )
+
+
+def _changes_asked(cog: ModuleCog) -> list[str]:
+    """The kinds of change asked of the queue double, leaving out the confirmation noting itself
+    open, which is the bot's bookkeeping and changes nothing of the league's (#750)."""
+    return [
+        call.args[0] for call in cog.bot.change_queue.ask.await_args_list
+        if call.args[0] != "confirmation.open"
+    ]
+
+
 async def _turn_off(cog: ModuleCog, *, cascade: bool = False):
     """Press the confirmation, as the admin who asked, and run the queue to the end."""
-    view = _ConfirmDisableResultsView(cog, ACTOR_ID, cascade_attendance=cascade)
+    view = _view(cog, cascade=cascade)
     interaction = member_interaction(cog.bot, user=member(ACTOR_ID))
     await type(view).confirm(view, interaction, view.confirm)
     await run_queue(cog.bot)
@@ -512,18 +533,19 @@ async def test_a_running_season_is_warned_even_with_attendance_already_off(tmp_p
 
     assert _view_of(interaction) is not None
     assert await _flag(db_path) == 1  # nothing written yet
-    cog.bot.change_queue.ask.assert_not_awaited()
+    assert _changes_asked(cog) == []
 
 
 async def test_nothing_is_written_until_the_league_confirms(tmp_path):
     """The warning is shown *before* anything irreversible, so a manager who closes the
-    message loses nothing: no change is even asked for."""
+    message loses nothing: no change is even asked for, but the confirmation noting itself open
+    as the bot's bookkeeping (#750)."""
     db_path = await _make_db(tmp_path, attendance=True)
     cog = _make_cog(db_path, season=SimpleNamespace(id=3), attendance_enabled=True)
 
     await cog._disable_results(_interaction())
 
-    cog.bot.change_queue.ask.assert_not_awaited()
+    assert _changes_asked(cog) == []
     assert await _audit_types(db_path) == []
 
 
@@ -685,8 +707,9 @@ async def test_nothing_left_standing_says_nothing_of_it(tmp_path):
 async def test_a_long_list_is_split_across_replies(tmp_path):
     """A season's worth of links outruns Discord's 2,000 characters, and one reply that long
     would be refused outright — the manager would learn nothing at all. The update of the
-    acknowledgement carries the first part, and follow-ups the rest. Every removal is refused,
-    and each stops the queue until a league admin discards it.
+    acknowledgement carries the first part, and follow-ups the rest; the acknowledgement is a
+    follow-up of its own where the press closed its panel in place (#750). Every removal is
+    refused, and each stops the queue until a league admin discards it.
 
     Three rounds, the fewest whose links still outrun one reply: each refused removal is
     discarded in turn, and each discard reads every change before it, so the test's time grows
@@ -707,7 +730,7 @@ async def test_a_long_list_is_split_across_replies(tmp_path):
         str(call.args[0] if call.args else call.kwargs.get("content", ""))
         for call in interaction.edit_original_response.await_args_list
         + interaction.followup.send.await_args_list
-    ]
+    ] + followup_edits(interaction)
     assert len(links) == 45
     assert interaction.followup.send.await_count >= 1
     assert all(len(chunk) <= 2000 for chunk in sent)
@@ -814,7 +837,7 @@ async def test_only_the_admin_who_asked_may_confirm(tmp_path):
     they had not been asked about."""
     db_path = await _make_db(tmp_path)
     cog = _make_cog(db_path)
-    view = _ConfirmDisableResultsView(cog, ACTOR_ID, cascade_attendance=False)
+    view = _view(cog)
     interaction = _interaction(user_id=OTHER_ADMIN)
 
     await type(view).confirm(view, interaction, MagicMock())

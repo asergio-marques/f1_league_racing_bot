@@ -1,7 +1,7 @@
 """penalty_wizard.py — The press plumbing both stages of the penalty review share.
 
-The custom IDs of the review's buttons, the league-manager gate, the line a press records in the
-log, the labels and confirmations the two stages' buttons use, the guards that refuse a press on a
+The custom IDs of the review's buttons, the league-manager gate, the labels and confirmations the
+two stages' buttons use, the guards that refuse a press on a
 review that has moved on, the asks that put a stage's change on the queue, and the take-down of
 the review's messages.  What a review holds is in *review_state.py*; stage one's views are in
 *penalty_review_views.py* and stage two's in *appeals_review_views.py*.
@@ -11,7 +11,6 @@ the interaction role, or the league admin role, which carries it).
 """
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 import discord
@@ -21,8 +20,8 @@ from leaguebot.framework.services.posting.owned_channel_handler import delete_in
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.utils.channel_guard import is_league_manager
-from leaguebot.framework.utils.log_lines import refuse
-from leaguebot.framework.utils.member_names import interaction_member
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.utils.log_lines import record_refusal, refuse, reply_reason
 from leaguebot.results.services.review.review_state import (
     PenaltyReviewState,
     ReadServerConfig,
@@ -30,8 +29,6 @@ from leaguebot.results.services.review.review_state import (
     _review_moved_on,
     hold_review,
 )
-
-log = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -76,32 +73,14 @@ async def _is_league_manager(
     return is_league_manager(config, interaction.user)
 
 
-def _button(label: str | None, state: PenaltyReviewState | None, review: str = "penalty") -> str:
+def _button(label: str | None, state: PenaltyReviewState, review: str = "penalty") -> str:
     """Name a button of a review as the log channel should read it (#482).
 
-    "the “Remove #2” button of the penalty review of round 3 (Division 1)". A press made after a
-    restart has no state, so no review to name: the button alone. A button without a label,
-    which none of the review's has, is "a button".
+    "the “Remove #2” button of the penalty review of round 3 (Division 1)". A button without a
+    label, which none of the review's has, is "a button".
     """
     named = "a button" if label is None else f"the “{label}” button"
-    if state is None:
-        return named
     return f"{named} of the {review} review of round {state.round_number} ({state.division_name})"
-
-
-async def _record_press(
-    state: PenaltyReviewState, interaction: discord.Interaction, what: str, *detail: str
-) -> None:
-    """Write the one line a review press leaves in the log channel (#482), in the success form.
-
-    "Alex (<@77>) | the “Remove #2” button of the penalty review of round 3 (Division 1) |
-    Success", with what was staged, removed or cleared beneath it. Every press that changes a
-    review writes one, and only that one: the approval's own line is the record of an approval.
-    Written through the output router the review's state is handed.
-    """
-    lines = [f"{interaction_member(interaction)} | {what} | Success"]
-    lines += [f"  {line}" for line in detail]
-    await state.router.post_log("\n".join(lines))
 
 
 def _clear_confirmation(state: PenaltyReviewState, review: str) -> str:
@@ -115,19 +94,15 @@ def _clear_confirmation(state: PenaltyReviewState, review: str) -> str:
     )
 
 
-async def _take_down_confirmation(posted: discord.Interaction | None) -> None:
-    """Take a lapsed confirmation's buttons down, through the interaction that posted it (#482).
+def _session_choice(state: PenaltyReviewState, review: str) -> str:
+    """Name a review's session picker as the log channel should read it (#750).
 
-    Never through a message object's ``edit``: the confirmation is an ephemeral reply, which
-    only the interaction that sent it can edit. Left as it is where the interaction is not to
-    hand or Discord will not have it; the lapse is recorded either way.
+    "the session choice of the penalty review of round 3 (Division 1)".
     """
-    if posted is None:
-        return
-    try:
-        await posted.edit_original_response(view=None)
-    except discord.HTTPException:
-        log.warning("could not take down a lapsed clear confirmation", exc_info=True)
+    return (
+        f"the session choice of the {review} review of round {state.round_number} "
+        f"({state.division_name})"
+    )
 
 
 async def _require_lm(
@@ -152,19 +127,42 @@ async def _require_lm(
     return True
 
 
+async def refuse_on(
+    interaction: discord.Interaction,
+    reply: str,
+    *,
+    what: str,
+    panel: OneShotView | None = None,
+) -> None:
+    """Refuse the press for the state of what it acts on, recording it as *what* refused.
+
+    On a private panel (*panel*) the refusal is the panel's closing text, its buttons gone, and
+    the line is recorded as `refuse` records it; elsewhere it is a reply seen by the member alone.
+    """
+    if panel is None:
+        await refuse(interaction, reply, what=what)
+        return
+    await panel.close(interaction, reply)
+    await record_refusal(
+        interaction.client, interaction.user, what=what, reason=reply_reason(reply)
+    )
+
+
 async def _require_current(
     interaction: discord.Interaction,
     state: PenaltyReviewState,
     *,
     what: str,
+    panel: OneShotView | None = None,
 ) -> bool:
     """If the review has moved on, refuse, say why and return False; see :func:`_review_moved_on`.
 
-    The refusal is recorded as *what* refused, named by the caller as `_require_lm`'s is.
+    The refusal is recorded as *what* refused, named by the caller as `_require_lm`'s is. Given
+    the *panel* the press is on, the refusal closes it (`refuse_on`).
     """
     refusal = await _review_moved_on(state)
     if refusal is not None:
-        await refuse(interaction, refusal, what=what)
+        await refuse_on(interaction, refusal, what=what, panel=panel)
         return False
     return True
 
@@ -174,16 +172,48 @@ async def _require_appeals_current(
     state: PenaltyReviewState,
     *,
     what: str,
+    panel: OneShotView | None = None,
 ) -> bool:
     """If the appeals review has moved on, refuse, say why and return False (#482).
 
-    The refusal is recorded as *what* refused, named by the caller as `_require_lm`'s is.
+    The refusal is recorded as *what* refused, named by the caller as `_require_lm`'s is. Given
+    the *panel* the press is on, the refusal closes it (`refuse_on`).
     """
     refusal = await _appeals_review_moved_on(state)
     if refusal is not None:
-        await refuse(interaction, refusal, what=what)
+        await refuse_on(interaction, refusal, what=what, panel=panel)
         return False
     return True
+
+
+def stage_payload(
+    state: "PenaltyReviewState",
+    item: dict[str, Any],
+    *,
+    appeals: bool,
+    doing: str,
+    reply: str,
+    log_what: str,
+    log_detail: list[str],
+) -> dict[str, Any]:
+    """The payload of a change staging *item* in the review (`review_stage_change`), held by
+    `hold_review` for the change to find. *log_what* and *log_detail* are the line the staging
+    leaves in the log channel, written when it has happened."""
+    hold_review(state, appeals=appeals)
+    return {
+        "round_id": state.round_id,
+        "division_id": state.division_id,
+        "channel_id": state.submission_channel_id,
+        "amendment": state.is_amendment,
+        "appeals": appeals,
+        "prompt_message_id": (
+            state.appeals_prompt_message_id if appeals else state.prompt_message_id
+        ),
+        "item": item,
+        "doing": doing,
+        "reply": reply,
+        "log": {"what": log_what, "detail": log_detail},
+    }
 
 
 async def _ask_stage(
@@ -205,23 +235,12 @@ async def _ask_stage(
     leaves in the log channel, written when it has happened."""
     from leaguebot.results.services.review.review_stage_change import KIND
 
-    hold_review(state, appeals=appeals)
     await queue.ask(
         KIND,
-        {
-            "round_id": state.round_id,
-            "division_id": state.division_id,
-            "channel_id": state.submission_channel_id,
-            "amendment": state.is_amendment,
-            "appeals": appeals,
-            "prompt_message_id": (
-                state.appeals_prompt_message_id if appeals else state.prompt_message_id
-            ),
-            "item": item,
-            "doing": doing,
-            "reply": reply,
-            "log": {"what": log_what, "detail": log_detail},
-        },
+        stage_payload(
+            state, item, appeals=appeals, doing=doing, reply=reply,
+            log_what=log_what, log_detail=log_detail,
+        ),
         interaction=interaction,
         what=what,
     )

@@ -384,10 +384,21 @@ async def _count(db_path: str, table: str) -> int:
         return (await cur.fetchone())[0]
 
 
+def _view(cog: ModuleCog) -> _ConfirmDisableResultsView:
+    """The confirmation `/module disable results` shows the admin who ran it, with attendance
+    off, handed the member, the change queue and the router as the command hands them."""
+    return _ConfirmDisableResultsView(
+        member=member(ACTOR_ID, ACTOR_NAME),
+        change_queue=cog.bot.change_queue,
+        output_router=cog.bot.output_router,
+        cascade_attendance=False,
+    )
+
+
 async def _disable(cog: ModuleCog) -> MagicMock:
     """Press the confirmation, as the admin who asked, and run the change queue to the end."""
     league_queue(cog.bot, cog.bot.db_path, now=NOW)
-    view = _ConfirmDisableResultsView(cog, ACTOR_ID, cascade_attendance=False)
+    view = _view(cog)
     interaction = member_interaction(cog.bot, user=member(ACTOR_ID))
     await type(view).confirm(view, interaction, view.confirm)
     await run_queue(cog.bot)
@@ -846,18 +857,22 @@ async def test_the_warning_says_verdicts_are_taken_down(tmp_path) -> None:
 
 
 async def test_cancelling_erases_nothing(tmp_path) -> None:
+    """Cancel erases nothing, and the panel itself says that results remain enabled and nothing
+    was deleted, with no buttons left (#750)."""
     db_path, _, (round_id,) = await _seed(tmp_path, round_statuses=("AWAITING_RESULTS",))
     cog = await _make_cog(db_path)
-    view = _ConfirmDisableResultsView(
-        cog, ACTOR_ID, cascade_attendance=False
-    )
-    interaction = _make_interaction()
+    view = _view(cog)
+    interaction = member_interaction(cog.bot, user=member(ACTOR_ID, ACTOR_NAME))
 
     await view.cancel.callback(interaction)
 
     assert await _round_status(db_path, round_id) == "AWAITING_RESULTS"
     assert await _count(db_path, "session_results") == 1
-    assert "nothing was deleted" in interaction.response.send_message.await_args.args[0]
+    [closed] = interaction.response.edit_message.await_args_list
+    assert closed.kwargs["content"] == (
+        "❌ Cancelled. Results & Standings remains enabled and nothing was deleted."
+    )
+    assert closed.kwargs["view"] is None
 
 
 async def test_the_reply_names_what_was_destroyed(tmp_path) -> None:

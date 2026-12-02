@@ -20,7 +20,7 @@ Answers to `architecture.md`, "The database".
 
 ### Results' tables
 
-Results owns twenty-seven tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`),
+Results owns twenty-eight tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`),
 all declared in `framework/db/migrations/001_baseline.sql`. Every one of them is written on a
 connection the change queue or a core hook hands in: nothing in `results/` commits.
 
@@ -33,6 +33,7 @@ connection the change queue or a core hook hands in: nothing in `results/` commi
 | `resubmission_drafts` | one session's paste in a resubmission, held until the swap | keyed by round and session |
 | `amend_drafts` | one session's paste in an amendment | keyed by amendment and session; goes with its amendment by cascade |
 | `review_lock_warnings` | one "channel locked" warning waiting to be taken down | keyed by the warning's message id |
+| `config_choices` | one points-configuration picker standing in a first submission or a resubmission, waiting for its session to be entered or its resubmission to end | keyed by the picker's message id; `round_id` references `rounds` with no cascade, results deleting the rows itself |
 
 **Session results and the driver rows**
 
@@ -167,11 +168,15 @@ payload, so a stop loses none of it. `clear_held_reviews` empties the store on `
 `/bot factory-reset` (`in_memory_state_cleared`;
 `test_clearing_a_leagues_state_drops_the_penalty_reviews_held_for_staging`).
 
-A prompt standing over a restart has its buttons, Remove included, answered by views registered at
-start-up (`prompt_views_at_start`) that refuse and record, until the reopened review deletes it. The
-Remove buttons exist only on a live prompt's own view, so the stand-ins carry the ids a prompt can
-give them (`_RemoveAfterRestartView`); `test_every_remove_button_a_prompt_can_carry_is_answered_after_a_restart`
-pins that none is left out.
+A prompt or approval message standing over a restart has no view: the review's three views
+(`PenaltyReviewView`, `ApprovalView`, `AppealsReviewView`) take their state as a required argument and
+are built only for a live message, so every button of an old one, fixed or Remove, matches none after
+a restart and the framework's shared fallback answers it, until the reopened review deletes the
+prompt and, with it, the approval message (`framework.md`, "Posting to Discord"; the core
+specification's "The record of what changed"). A view that answered the fixed buttons for a state it
+no longer held would be a second place that refuses a press, which the fallback is for.
+`test_every_button_an_old_review_message_can_carry_is_answered_after_a_restart` pins that none is left
+out.
 
 The drafts are rows, and outlive a restart, but a restart ends the work that held them: a
 resubmission cut short is ended by the review's opening (results specification, "Penalties and
@@ -304,7 +309,8 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 | `results.appeals.approve` | Approve, stage two | `names`; **`apply`**: corrections and appeal records, points, snapshots, the round final with its former drivers, the division's status, the submission and amendment rows closed; the posts; the verdicts; `delete_channel`; `close`† |
 | `results.resubmission.start` | 🔄 Resubmit Initial Results | **`mark`**†; the prompt and approval question deleted; the announcement posted; `first_prompt`; on the round's lane |
 | `results.review.open` (returning cancelled) | the resubmission's Cancel | as under "A follow-on" |
-| `results.submission.config`, `results.resubmission.config`, `results.amend.config` | the configuration picker | **the session saved** (or held as a draft) under the configuration chosen |
+| `results.submission.config`, `results.resubmission.config` | the configuration picker | the check, refusing a session already entered; **the session saved** (or held as a draft) under the configuration chosen, the other pickers of the session closed in the same save (`take_down_choice`, below) |
+| `results.amend.config` | an amendment's configuration picker | the amendment's standing check; the draft saved under the configuration chosen. Its picker is not recorded: its channel and its five-minute lapse end it |
 | `results.amend.cancel` | Cancel Amendment | `names`; **`revert`**: the round put back from its snapshot, the standings recomputed, the drafts dropped, the row closed; `delete_channel` |
 | `results.amendment.reports.approve` | Approve, an amendment's report stage | **`apply`**: the superseded announcements noted, the amended sessions' verdicts written back with the points; `close`, which asks the amendment's lane for `results.amend.prompt` |
 | `results.amendment.appeals.approve` | Approve, an amendment's appeals stage | `names`; **`apply`**: the appeals, pardons, former drivers, snapshots, attendance recalculated, the snapshot and deadline released, the row closed; the division's rebuild: its verdicts, then the sheet and the sanctions, then the posts; the superseded verdicts and banners taken down; `delete_channel`; `close` |
@@ -407,7 +413,18 @@ approved on the league lane:
   refuses stops that round alone.
 - **An Approve waits for the review's lane:** it is refused while a staging or a confirmation is in
   hand there, and where the approval question it is pressed on is no longer the one the submission
-  row names (`report_approval_change`'s docstring).
+  row names (`report_approval_change`'s docstring). **The one exception is the clear saved with
+  the appeals approval** (the results specification, "Penalties and appeals are settled in the
+  submission channel", stage two). The appeals clear's Yes asks the approval through `ask_after`
+  with the clear saved ahead of it. Each check then lets the other through, and nothing else in
+  hand (an amendment's clear excepted, below): both approval checks (`appeals_approval_change`, `amendment_stage_changes.check_appeals`)
+  the clear saved with that approval, and the clear's start check (`review_stage_change`) the
+  approval saved with it. The two are tied by a token: the clear's payload carries it as
+  `with_approval` and the approval's as `with_clear`, so each check matches its own partner:
+  another clear in hand still refuses either approval, and on the round's own review another approval
+  still refuses the clear. An amendment's clear is not checked against its approvals. The approval carries no corrections in
+  its payload; the clear's `apply` empties `staged_appeals`. *Rejected:* emptying the list at the
+  press, which lost corrections for an approval the queue then refused.
 
 An amendment's review is the same review, held in the amendment's channel, with its stages
 approved by `amendment_stage_changes`.
@@ -569,6 +586,19 @@ A verdict notifies the driver it names, whether drawn or written (the results sp
 "Penalties and appeals are settled in the submission channel"). Every prompt in a submission or
 amendment channel mentions nobody; a dialogue line mentions only the roles and members its payload
 names (`submission_steps.post_step`).
+
+**A private panel of results' is a `OneShotView`** (`framework.md`, "A private panel that offers one
+decision"): config remove's confirmation, the points amendment's review, the rounds amend session
+picker, the penalty and appeals clear confirmations and the Add Penalty and Add Correction session
+picker. Each is handed the queue and router it needs (the cog's, or the review state's `queue` and
+`router`) and takes neither from `state.bot`. A subclass holds what it needs under names of its own
+and never reads or shadows the base's private ones. The base writes a lapse through the router it
+was handed and notes the panel open and ended through the queue; a cancel is recorded by the panel's
+own handler through `record_abandoned` on the interaction's bot, so a lapse is recorded wherever the
+command that opened it is. No panel keeps a take-down of its own: an edit Discord refuses leaves
+the outcome standing and the base writes one line to the log channel. The two clear confirmations
+and the session picker, which no command opened, are `named_as_panel`, so the log reads of them by
+the panel's own name.
 
 ### Posting and reposting a batch
 
@@ -785,7 +815,7 @@ exception, results' among them.
 
 | Starting point | Results' part |
 |---|---|
-| A command, button or form | the base classes and `report_failure`; no cog or view of results' has an error handler. The cog catches by name only what it turns into a refusal (`ConfigNotFoundError`, `UnicodeDecodeError`), and `points_settings.run_xml_import` an `XmlImportError`; a lapsed confirmation's buttons that cannot be taken down are logged as a warning, the lapse recorded all the same |
+| A command, button or form | the base classes and `report_failure`; no cog or view of results' has an error handler. The cog catches by name only what it turns into a refusal (`ConfigNotFoundError`, `UnicodeDecodeError`), and `points_settings.run_xml_import` an `XmlImportError`; a panel's edit that Discord refuses leaves the outcome standing and writes one line to the log channel (`framework.md`, "A private panel that offers one decision") |
 | A change | its check refuses a member's request and drops the bot's where the work is no longer due; a job that fails stops its lane, with the stop notice, Retry and Discard |
 | A timed job | the scheduler's job runner (`framework.md`, "Errors and failures"); the sweep catches each lapse it cannot ask, logs it on the host and goes on, so one amendment stuck stops none of the rest |
 | A start-up step | `RecoveryFailed`, raised once a recovery has gone through every round, which the start-up sweep reports in one line |
@@ -827,9 +857,40 @@ results specification's "Penalties and appeals are settled in the submission cha
 - **an amendment** is lapsed, the round put back where stage one had written;
 - **a round's start that passed** is opened late (above), save under test mode;
 - **the configuration picker, Cancel Amendment and the resubmission's Cancel** are not registered
-  at start-up; the work they belong to is ended or restarted by the recoveries above. The review's
-  three persistent views (`PenaltyReviewView`, `ApprovalView`, `AppealsReviewView`) and the stand-ins
-  for its Remove buttons are registered by the builder, through `prompt_views_at_start`.
+  at start-up; the work they belong to is ended or restarted by the recoveries above. No view of the
+  review is registered at start-up either: every button an old prompt left is answered by the
+  framework's fallback. The review's put-back also deletes the old approval message
+  (`withdraw_approval`, planned after the old prompt's deletion, from `old_approval_id`), since it
+  confirms a staged list the restart has lost.
+
+**A points-configuration picker is a recorded post, and closes once what it offers is gone.** What a
+league sees is the results specification's ("Submitting round results", and "Penalties and appeals
+are settled in the submission channel"); this is the mechanism. A first submission's and a
+resubmission's picker is recorded in `config_choices` with its post (`POST_CONFIG_CHOICE`'s
+`record`), so that the jobs which end its purpose can find it; an amendment's is not, its channel
+and its five-minute lapse ending it. The entry of a session (`save_session`, `save_draft`, a
+`CANCELLED` paste included) closes every other picker of that session with `take_down_choice`, an
+`EDIT` job of the round's lane; the pressed picker's row is dropped and its message left to the
+press's own edit. A resubmission's end (Cancel or a restart; the swap has none standing) comes back
+through `results.review.open`, whose opening plans `take_down_choice` for each of the round's
+resubmission pickers beside `take_down_cancel`. That opening reads the rows once, so a
+resubmission's picker is not posted once the resubmission has ended (its post's `still_due`). One
+narrow race is left: a picker whose post is already under way when the opening reads the rows lands
+after it, and its record is dropped (the post's `still_due` asked again as the record is saved), so
+it stands untracked with live buttons. A press on it is refused by the choice's check, which refuses
+any resubmission picker not recorded under the resubmission in hand
+(`round_submission_channels.resubmission_change`, the change that started it), so its paste cannot
+be entered into a later resubmission. The same holds for a picker whose take-down a league admin
+discarded, which keeps the record of the resubmission it was posted in. Each job is due only while
+its row stands, so no picker is edited twice, a picker or channel already gone completes it, and an
+edit Discord refuses stops the lane. A press on a picker whose session is entered is refused by the
+choice's check, before the picker's edit, so the picker is never edited to "Config selected" for a
+choice that cannot be saved; a press that passed the check and is caught by an entry made before the
+queue took it closes its picker in place, since its buttons would offer a choice that can only be
+refused. Every save that closes or deletes a submission calls `drop_choices_on`, and results' purge
+and the pack delete the rows with the submission's, so none outlives its channel or blocks its
+round's deletion (no cascade, per `architecture.md`, "The database"). A first submission's pickers
+get no start-up take-down: a restart deletes that channel and with it the pickers.
 
 ---
 
@@ -856,4 +917,5 @@ Each is stated where it lives and pinned by the test named.
 | An approval that applies attendance (stage one, an amendment's rebuild, a points amendment) posts its tables after its sheet and sanctions, and after its verdicts where it has any, so that the tables draw the seats as the sanctions leave them | `report_approval_change`'s, `amendment_stage_changes`' and `points_amendment_change`'s docstrings; results specification, "Penalties and appeals are settled in the submission channel", "Amending a submitted session" and "Changing points system mid-season" | `test_an_approval_posts_its_tables_after_its_verdicts_and_the_sanctions_they_trigger`, `test_the_rebuild_goes_in_the_order_a_league_reads_it`, `test_every_division_s_sheet_and_sanctions_go_before_any_repost_at_its_latest_approved_round` |
 | A sanction card marks the banner over it, which is then never taken down | the baseline's comment on `verdict_banner_messages` | `test_a_sanction_card_marks_exactly_its_banner`, `test_a_banner_heading_a_sanction_card_is_kept`, `test_a_banner_over_a_sanction_card_stays` |
 | The picker claims a choice before its edit and releases it once the message is put back | `_ConfigSelectView`'s docstring | `test_the_picker_s_claim_is_held_until_it_is_put_back` |
+| A press caught by the entry of its session closes its picker in place instead of putting its buttons back | `_ConfigSelectView`'s docstring; results specification, "Submitting round results" | `test_a_press_caught_by_the_entry_closes_its_picker` |
 | `/results`' subgroups are imported in the order a league sees them | the comment in `results_cog.py` | `test_the_results_subgroups_are_sent_in_their_listed_order` |

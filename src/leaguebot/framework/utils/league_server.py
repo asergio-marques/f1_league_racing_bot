@@ -22,6 +22,10 @@ message, so once a league has moved to another server, every button left on the 
 otherwise still act on the league's data. `tests/repository/test_one_league_server.py` holds that no
 view or modal derives from discord.py's own classes directly.
 
+**A press no view answers is admitted here too**, by `leaguebot.framework.utils.leftover_press`,
+which answers a button or menu a restart or a stopped view left behind, with the same refusals for
+a foreign server and for an unclaimed one before it answers anything else.
+
 **Upon another server the bot stays, and refuses.** It does not leave: leaving would make an
 owner's mistake silent, where a refusal and the start-up warning below make it visible.
 Autocomplete is refused by offering nothing, Discord accepting no message in reply to one.

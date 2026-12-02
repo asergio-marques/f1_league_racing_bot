@@ -70,7 +70,12 @@ def _views(asked) -> list:
 async def _press(league: Any, button: str, name: str, *, user: Any = None) -> Any:
     """Press *button* of the removal's confirmation of *name*, which Admin opened, as *user*
     (Admin by default), then run the queue."""
-    view = _ConfirmRemoveConfigView(ResultsCog(league.bot), MEMBER_ID, name)
+    view = _ConfirmRemoveConfigView(
+        member=member(MEMBER_ID, "Admin"),
+        change_queue=league.bot.change_queue,
+        output_router=league.bot.output_router,
+        config_name=name,
+    )
     pressed = interaction(league.bot, user=user)
     await getattr(view, button).callback(pressed)
     await run_queue(league.bot)
@@ -145,7 +150,9 @@ async def test_config_remove_asks_before_clearing_a_setup_link(league):
 
     assert "Season #4" in _replies(asked), "the prompt must name the season that is affected"
     assert len(_views(asked)) == 1
-    assert await change_rows(league.db_path) == []
+    # Nothing but the confirmation noting itself open, as the bot's bookkeeping (#750).
+    assert [row for row in await change_rows(league.db_path)
+            if not row["kind"].startswith("confirmation.")] == []
     assert await points_config_service.config_exists(league.db_path, "Standard") is True, (
         "nothing may be deleted before the manager answers"
     )

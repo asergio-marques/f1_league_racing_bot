@@ -251,6 +251,10 @@ async def _put_back(
             payload.update(await _restart_payload(bot, row, round_label), publish=False)
         if row["prompt_message_id"] is not None:
             payload["old_prompt_id"] = int(row["prompt_message_id"])
+        if row["approval_message_id"] is not None:
+            # The staged list it confirmed is lost with the restart: the approval message goes
+            # with the old prompt, once the new one stands.
+            payload["old_approval_id"] = int(row["approval_message_id"])
         await queue.ask(
             review_open_change.KIND, payload, origin=_BOT,
             what=f"opening the penalty review of {round_label} again",

@@ -71,8 +71,10 @@ from tests.support.change_queue import (
     acknowledgement,
     change_rows,
     http_error,
+    lapses_at_next_start,
     member,
     member_interaction,
+    panel_closings,
     reply_lost,
     run_queue,
     stopped_job,
@@ -80,8 +82,10 @@ from tests.support.change_queue import (
     updated_reply,
 )
 from tests.results.test_results_rounds_amend_gates import (
+    LAPSED,
     OPEN,
     _amend as _command,
+    _at_the_picker,
     _interaction as _command_interaction,
     _make_cog as _command_cog,
     _make_db as _command_db,
@@ -855,25 +859,10 @@ async def _left_at_the_picker(tmp_path: Any, *, lapse: bool) -> tuple[str, Any, 
     """Manager runs `/results rounds amend` of round 3 of Pro naming no session, and at the session
     picker either presses its Cancel (*lapse* False) or leaves it five minutes (*lapse* True).
     Gives the database, the cog and the command's interaction."""
-    from leaguebot.results.cogs.rounds_commands import _AmendSessionsView
-
     db_path = await _command_db(tmp_path, name="amend_picker_" + ("lapse" if lapse else "cancel"))
     cog = await _command_cog(db_path)
     interaction = _command_interaction(cog)
-
-    async def _send(*_args: Any, **kwargs: Any) -> Any:
-        view = kwargs.get("view")
-        if isinstance(view, _AmendSessionsView):
-            if lapse:
-                view.wait = AsyncMock(return_value=True)  # the five minutes pass
-            else:
-                [cancel] = [item for item in view.children
-                            if "Cancel" in str(getattr(item, "label", ""))]
-                await cancel.callback(_picker_press(cog.bot))
-        return MagicMock()
-
-    interaction.followup.send = AsyncMock(side_effect=_send)
-    await _command(cog, interaction, session=None)
+    await _at_the_picker(cog, interaction, act="lapse" if lapse else "cancel")
     return db_path, cog, interaction
 
 
@@ -911,10 +900,13 @@ async def test_cancelling_the_session_picker_is_recorded(tmp_path):
 
 async def test_a_session_picker_left_to_lapse_is_recorded_and_answered_as_a_lapse(tmp_path):
     """Manager runs `/results rounds amend` of round 3 of Pro without naming a session and leaves
-    the session picker five minutes: they are told the choice expired, nothing was amended and the
-    command may be run again — not "Amendment cancelled" — and one lapse line names them as its
-    starter, with what became of it and the next step beneath; no cancel line; nothing is asked
-    of the queue or recorded."""
+    the session picker five minutes: the picker itself reads "⌛ The choice of sessions lapsed, so
+    nothing was amended. Run `/results rounds amend` again to amend a round.", its buttons gone and
+    no separate message sent (#750), and one lapse line names them as its starter, with what became
+    of it and the next step beneath; no cancel line; no amendment is asked of the queue or recorded
+    and no channel row made; and the picker noted itself open on the queue once, naming Manager
+    and the picker as its lapse line does, so that a stop while it stood would have the next start
+    record the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
     db_path, cog, interaction = await _left_at_the_picker(tmp_path, lapse=True)
 
     head, below = _one_line(cog.bot, "⌛ ")
@@ -922,13 +914,18 @@ async def test_a_session_picker_left_to_lapse_is_recorded_and_answered_as_a_laps
     assert "lapsed unconfirmed (started by Manager (`<@77>`))" in head
     assert "nothing" in below.lower()
     assert "/results rounds amend" in below, "the line gives no next step"
-    told = str(interaction.followup.send.await_args.args[0])
-    assert "Amendment cancelled" not in told
-    assert "expired" in told.lower() or "lapsed" in told.lower()
-    assert "nothing" in told.lower()
-    assert "/results rounds amend" in told
+    message = interaction.followup.send.return_value
+    assert panel_closings(message.edit) == [LAPSED]
+    assert interaction.followup.send.await_count == 1, "a separate message was sent"
     assert not any(text.startswith("↩️ ") for text in _log_lines(cog.bot))
     assert await _nothing_opened(db_path)
+    # The line as the router writes it, its mention wrapped in backticks and a rule beneath.
+    lapse = "\n".join(
+        part for part in f"{head}\n{below}".splitlines() if part.strip("―")
+    ).replace("`<@77>`", "<@77>")
+    assert lapses_at_next_start(await change_rows(db_path)) == [
+        f"{lapse}\n  It lapsed when the bot stopped."
+    ]
 
 
 async def _continue_with_nothing_ticked(tmp_path: Any) -> tuple[Any, Any]:
