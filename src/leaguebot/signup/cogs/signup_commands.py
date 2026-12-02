@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import csv
 import io
-import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -49,7 +48,6 @@ from leaguebot.signup.services.wizard_changes import CANCELLED, END, cancellatio
 from leaguebot.utils.messages import chunk_message
 from leaguebot.utils.time_parsing import parse_time_of_day
 
-log = logging.getLogger(__name__)
 
 
 #: The days of the week a time slot is added for.
