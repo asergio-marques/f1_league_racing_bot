@@ -878,8 +878,10 @@ resubmission's picker is not posted once the resubmission has ended (its post's 
 narrow race is left: a picker whose post is already under way when the opening reads the rows lands
 after it, and its record is dropped (the post's `still_due` asked again as the record is saved), so
 it stands untracked with live buttons. A press on it is refused by the choice's check, which
-refuses any resubmission picker that is not recorded, so its paste cannot be entered into a later
-resubmission. Each job is due only while its row stands, so
+refuses any resubmission picker not recorded under the resubmission in hand
+(`round_submission_channels.resubmission_change`, the change that started it), so its paste
+cannot be entered into a later resubmission. The same holds for a picker whose take-down a league
+admin discarded, which keeps the record of the resubmission it was posted in. Each job is due only while its row stands, so
 no picker is edited twice, a picker or channel already gone completes it, and an edit Discord refuses
 stops the lane. A press on a picker whose session is entered is refused by the choice's check, before
 the picker's edit, so the picker is never edited to "Config selected" for a choice that cannot be
