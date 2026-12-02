@@ -877,20 +877,20 @@ resubmission pickers beside `take_down_cancel`. That opening reads the rows once
 resubmission's picker is not posted once the resubmission has ended (its post's `still_due`). One
 narrow race is left: a picker whose post is already under way when the opening reads the rows lands
 after it, and its record is dropped (the post's `still_due` asked again as the record is saved), so
-it stands untracked with live buttons. A press on it is refused by the choice's check, which
-refuses any resubmission picker not recorded under the resubmission in hand
-(`round_submission_channels.resubmission_change`, the change that started it), so its paste
-cannot be entered into a later resubmission. The same holds for a picker whose take-down a league
-admin discarded, which keeps the record of the resubmission it was posted in. Each job is due only while its row stands, so
-no picker is edited twice, a picker or channel already gone completes it, and an edit Discord refuses
-stops the lane. A press on a picker whose session is entered is refused by the choice's check, before
-the picker's edit, so the picker is never edited to "Config selected" for a choice that cannot be
-saved; a press that passed the check and is caught by an entry made before the queue took it closes
-its picker in place, since its buttons would offer a choice that can only be refused. Every save
-that closes or deletes a submission calls `drop_choices_on`, and results' purge and the pack delete
-the rows with the submission's, so none outlives its channel or blocks its round's deletion (no
-cascade, per `architecture.md`, "The database"). A first submission's pickers get no start-up
-take-down: a restart deletes that channel and with it the pickers.
+it stands untracked with live buttons. A press on it is refused by the choice's check, which refuses
+any resubmission picker not recorded under the resubmission in hand
+(`round_submission_channels.resubmission_change`, the change that started it), so its paste cannot
+be entered into a later resubmission. The same holds for a picker whose take-down a league admin
+discarded, which keeps the record of the resubmission it was posted in. Each job is due only while
+its row stands, so no picker is edited twice, a picker or channel already gone completes it, and an
+edit Discord refuses stops the lane. A press on a picker whose session is entered is refused by the
+choice's check, before the picker's edit, so the picker is never edited to "Config selected" for a
+choice that cannot be saved; a press that passed the check and is caught by an entry made before the
+queue took it closes its picker in place, since its buttons would offer a choice that can only be
+refused. Every save that closes or deletes a submission calls `drop_choices_on`, and results' purge
+and the pack delete the rows with the submission's, so none outlives its channel or blocks its
+round's deletion (no cascade, per `architecture.md`, "The database"). A first submission's pickers
+get no start-up take-down: a restart deletes that channel and with it the pickers.
 
 ---
 

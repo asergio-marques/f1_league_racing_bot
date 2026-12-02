@@ -895,12 +895,12 @@ def _checking(
 
     A resubmission's choice is refused, as its resubmission having ended, where the picker pressed
     is not recorded under the resubmission in hand (`_picker_recorded`). One recorded under an
-    earlier resubmission was left standing by a take-down a league admin discarded. Every picker of a resubmission is recorded in the save
-    that follows its post, so one with no row was posted as Cancel or a restart ended its
-    resubmission (or its record is still being saved, when a press is refused and may be made
-    again a moment later): it stands untracked, and without this a press on it once a new resubmission has started would enter the
-    ended one's paste into the new one. Pinned by
-    `test_a_picker_left_by_an_ended_resubmission_cannot_enter_the_next_one`.
+    earlier resubmission was left standing by a take-down a league admin discarded. Every picker of
+    a resubmission is recorded in the save that follows its post, so one with no row was posted as
+    Cancel or a restart ended its resubmission (or its record is still being saved, when a press is
+    refused and may be made again a moment later): it stands untracked, and without this a press on
+    it once a new resubmission has started would enter the ended one's paste into the new one.
+    Pinned by `test_a_picker_left_by_an_ended_resubmission_cannot_enter_the_next_one`.
 
     A configuration's choice is also refused where its session is already entered (a saved session
     of the round, or a draft that has a configuration or is cancelled): the member is told so, and
