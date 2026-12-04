@@ -226,6 +226,35 @@ async def test_a_standings_sync_deletes_each_old_table_after_its_new_one(tmp_pat
     assert deleted == [OLD_STANDINGS, OLD_LATER_STANDINGS]
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#721: there is no setting to keep only the latest round's standings yet"
+)
+async def test_a_standings_sync_with_only_the_latest_kept_leaves_only_the_latest_round_s_standings(
+    tmp_path,
+):
+    """Rounds 3 and 4 each have standings standing (8801, 8811), the league keeping only the
+    latest round's (`/results standings keep rounds:Only the latest`). The manager syncs Pro's
+    standings: round 4's alone are posted afresh, then 8801 and 8811 are both deleted after it,
+    so that the channel holds round 4's new table alone, its id saved on round 4's snapshot and
+    round 3's id cleared."""
+    league = await _league(tmp_path)
+    await _round_4_posted(league)
+    await _write(league, "UPDATE results_module_config SET standings_kept = 'LATEST' WHERE id = 1")
+
+    interaction = await _sync(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert _outcome(interaction) == "✅ Standings for **Pro** synced to the standings channel."
+    [new] = league.sent_to(STANDINGS_CHANNEL)
+    assert set(league.channel(STANDINGS_CHANNEL).messages) == {new}
+    assert await _standings_id(league, LATER_ROUND_ID) == new
+    assert await _standings_id(league, ROUND_ID) is None
+    events = _standings_events(league)
+    assert events.index(("send", new)) < events.index(("delete", OLD_STANDINGS))
+    assert events.index(("send", new)) < events.index(("delete", OLD_LATER_STANDINGS))
+
+
 async def test_a_standings_sync_with_no_standings_channel_is_refused(tmp_path):
     """The queue is stopped ahead of the sync; meanwhile Pro's standings channel is unset. Once
     the queue moves, the sync is refused in the command's own words, "❌ Division 'Pro' has no

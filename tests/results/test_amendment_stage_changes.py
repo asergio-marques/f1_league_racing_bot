@@ -985,6 +985,39 @@ async def test_the_rebuild_reposts_every_round_s_results_and_standings_in_round_
     assert OLD_ROUND_RESULTS[CANCELLED_ROUND_ID] in league.channel(RESULTS_CHANNEL).messages
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#721: there is no setting to keep only the latest round's standings yet"
+)
+async def test_an_amendment_s_rebuild_with_only_the_latest_kept_draws_no_earlier_round_s_standings(
+    tmp_path,
+):
+    """Rounds 2, 3, 4 and 7 of Pro raced, each with its standings standing, round 5 cancelled,
+    the league keeping only the latest round's standings (`/results standings keep
+    rounds:Only the latest`). Round 3's amendment is approved: every raced round's results are
+    posted again in round order, as ever, but of the standings only round 7's, the latest raced
+    round's, are posted, and every earlier round's standings come down after it, so that the
+    standings channel holds round 7's new table alone."""
+    league = await _amend_league(tmp_path, reports_approved=True)
+    await _seed_round(league, EARLIER_ROUND_ID, 2, "Bahrain")
+    await _seed_round(league, LATER_ROUND_ID, 4, "Spa")
+    await _seed_round(league, CANCELLED_ROUND_ID, 5, "Monza", status="CANCELLED")
+    await _seed_round(league, LAST_ROUND_ID, 7, "Suzuka")
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "INSERT INTO results_module_config (id, module_enabled, standings_kept) "
+            "VALUES (1, 1, 'LATEST') ON CONFLICT(id) DO UPDATE SET standings_kept = 'LATEST'"
+        )
+        await db.commit()
+    await _approve_appeals(league)
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    assert _rounds_headed(league, RESULTS_CHANNEL) == [2, 3, 4, 7]
+    [new] = league.sent_to(STANDINGS_CHANNEL)
+    assert set(league.channel(STANDINGS_CHANNEL).messages) == {new}
+    assert _rounds_headed(league, STANDINGS_CHANNEL) == [7]
+
+
 async def test_every_verdict_from_the_amended_round_on_is_announced_again_under_its_own_round(
     tmp_path,
 ):
