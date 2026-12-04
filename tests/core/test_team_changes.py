@@ -515,7 +515,7 @@ async def _ask_remove(league, name: str = "McLaren"):
         user=tier_member("admin", member_id=ADMIN_ID, display_name="Admin"),
     )
     asked.guild = league.guild
-    await undecorate(TeamCog.team_remove)(TeamCog(league.bot), asked, name=name)
+    await undecorate(TeamCog.team_remove)(TeamCog(league.bot), asked, team=name)
     return asked
 
 

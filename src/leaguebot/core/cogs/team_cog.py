@@ -279,17 +279,17 @@ class TeamCog(commands.Cog):
         name="remove",
         description="Remove a team from the server list, while no season's configuration is confirmed.",
     )
-    @app_commands.describe(name="The team's shorthand.")
+    @app_commands.describe(team="The team's shorthand.")
     @league_admin_only
     async def team_remove(
         self,
         interaction: discord.Interaction,
-        name: str,
+        team: str,
     ) -> None:
         if await self._team_list_lock(interaction, "remove", what=describe(interaction)):
             return
         # A team is named by its shorthand, offered by the autocomplete below.
-        reference = await self.bot.team_service.resolve_server_team(name)
+        reference = await self.bot.team_service.resolve_server_team(team)
         if reference.team is None:
             await refuse(interaction, f"⛔ {reference.refusal}", what=describe(interaction))
             return
@@ -299,7 +299,7 @@ class TeamCog(commands.Cog):
             interaction=interaction, what=describe(interaction),
         )
 
-    @team_remove.autocomplete("name")
+    @team_remove.autocomplete("team")
     @bounded_autocomplete()
     async def _remove_team_autocomplete(
         self, interaction: discord.Interaction, current: str
