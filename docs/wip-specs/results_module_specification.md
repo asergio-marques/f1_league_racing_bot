@@ -287,7 +287,7 @@
     - A paste carrying the withdrawn columns shall be refused, and the refusal shall say that sanctions are now reviewed rather than pasted.
 
 #### Sprint Quali and Feature 
-- The expected format for Race results is "Position, Driver, Team, Tyre, Best Lap, Gap", with each line representing a different player's result.
+- The expected format for qualifying results is "Position, Driver, Team, Tyre, Best Lap, Gap", with each line representing a different player's result.
     - An example input would be:
         1, @Just Some Guy, @Mercedes-AMG Petronas F1 Team, Soft, 1:11.606, N/A
         2, @Yet Another Guy, @Oracle Red Bull Racing, Soft, 1:11.645, +0.039
