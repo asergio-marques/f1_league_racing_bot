@@ -1451,7 +1451,7 @@ Removes the team from the server's default list and clears its role mapping. Ref
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `name` | String | ✅ | The team's shorthand — suggested as you type |
+| `team` | String | ✅ | The team's shorthand — suggested as you type |
 
 #### `/team modify` — Change a team's names or its role
 *Access: League manager*
