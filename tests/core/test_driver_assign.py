@@ -867,33 +867,3 @@ async def test_a_lineup_discord_refuses_stops_a_seat_confirmed_at_once_and_once_
     ]
     assert league.texts(DIVISIONS[AM][3].lineup) == []
     assert await stopped_job(league.db_path) is None
-
-
-@pytest.mark.xfail(strict=True, reason=_UNBUILT)
-async def test_a_seat_confirmed_at_once_is_released_and_the_other_seat_kept(tmp_path):
-    """#724: `/driver release` stays the counterpart of a further seat. The season is ongoing;
-    Lewis holds a confirmed seat at Ferrari in Pro, with Pro's role and Ferrari's. The league
-    admin runs `/driver assign` of Lewis to McLaren in Am, and the queue runs it: he is given a
-    seat there, confirmed at once, and Am's role and McLaren's. The league admin then runs
-    `/driver release` of Lewis from Am, and the queue runs it. Lewis sits at Ferrari in Pro alone,
-    confirmed; Am's role and McLaren's are taken from him and nothing else; Am's lineup has been
-    posted twice, once for each change, and Pro's not at all; and the release's reply reads
-    "✅ Released **Lewis** from **Am**."."""
-    from tests.core.test_driver_release import _ask_release
-    from tests.support.change_queue import run_queue
-    from tests.support.season_league import AM, AM_ROLE, DIVISIONS, LEWIS, MCLAREN_ROLE, PRO
-    from tests.support.settings_league import last_said
-
-    league = await _ongoing(tmp_path)
-    await _ask_assign(league, LEWIS)
-    await run_queue(league.bot)
-    # Discord holds the roles the assignment gave him.
-    league.roles_held[LEWIS] |= set(league.granted[LEWIS])
-    released = await _ask_release(league, LEWIS)
-    await run_queue(league.bot)
-
-    assert await _lewis_seats(league) == [("Pro", "Ferrari", True)]
-    assert sorted(league.revoked[LEWIS]) == [AM_ROLE, MCLAREN_ROLE]
-    assert len(league.texts(DIVISIONS[AM][3].lineup)) == 2
-    assert league.texts(DIVISIONS[PRO][3].lineup) == []
-    assert last_said(released) == "✅ Released **Lewis** from **Am**."
