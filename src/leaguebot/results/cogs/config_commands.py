@@ -287,10 +287,11 @@ class ConfigCommands(ResultsSubgroup):
         **It asks first where a season in setup stands on the configuration** (decided
         2026-09-15, issue #132). The removal takes the attachment with it — see
         `points_config_service.remove_config_on` for why that is the season's only link to the
-        points — so the season quietly stops being the season the manager built. Naming the season and waiting is the difference
-        between a deliberate teardown and a surprise found at the next `/season placements-review`.
-        With nothing attached there is nothing to lose and the command acts straight away,
-        in the manner of `module_cog._ConfirmDisableResultsView`.
+        points — so the season quietly stops being the season the manager built. Naming the
+        season and waiting is the difference between a deliberate teardown and a surprise found
+        at the next `/season placements-review`. With nothing attached there is nothing to lose
+        and the command acts straight away, in the manner of
+        `module_cog._ConfirmDisableResultsView`.
 
         **It is refused while the running season holds the configuration**, which the setting's
         check does (`points_settings._config_remove`): that season scores by its own copy and
