@@ -52,9 +52,16 @@ _MID_SIGNUP = (
     "⛔ **Mock Alpha** has a signup in progress. Finish it — approve or reject it — or cancel it "
     "first."
 )
-_KEPT = (
-    "⛔ **Mock Alpha** has raced or holds a confirmed seat. Run `/driver sack` first; a fake "
-    "driver who has raced is never removed."
+_RACED = "⛔ **Mock Alpha** has raced, and a fake driver who has raced is never removed."
+_FLAGGED = (
+    "⛔ **Mock Alpha** carries the former-driver flag, and a fake driver who carries it is never "
+    "removed."
+)
+_SEATED = "⛔ **Mock Alpha** holds a confirmed seat. Run `/driver sack` first."
+
+#: Why a refusal naming the reason a fake driver is kept fails until #738 is built.
+_ONE_TEXT_FOR_EVERY_REASON = (
+    "#738: a kept fake driver is refused in one text, whether raced, flagged or seated"
 )
 _SIGNED_UP = (
     "⛔ **Mock Alpha** has signed up, and a fake driver who has signed up is never removed."
@@ -256,6 +263,18 @@ async def _seat_confirmed(league) -> None:
     )
 
 
+async def _raced_and_seated(league) -> None:
+    """Results holds a record of Mock Alpha in Am, and their McLaren seat in Am is confirmed."""
+    await _raced(league)
+    await _seat_confirmed(league)
+
+
+async def _flagged_and_seated(league) -> None:
+    """Mock Alpha carries the former-driver flag, and their McLaren seat in Am is confirmed."""
+    await _former_driver(league)
+    await _seat_confirmed(league)
+
+
 async def _signup_kept(league, *, approved: bool) -> None:
     """Signup keeps a signup record under Mock Alpha's ID, approved or not."""
     await league.write(
@@ -311,13 +330,24 @@ async def _signed_up_meanwhile(league) -> None:
             )
         ),
         pytest.param(
-            _former_driver, MOCK_ID, _KEPT, id="a former driver",
+            _former_driver, MOCK_ID, _FLAGGED, id="a former driver",
+            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
         ),
         pytest.param(
-            _raced, MOCK_ID, _KEPT, id="a driver who raced",
+            _raced, MOCK_ID, _RACED, id="a driver who raced",
+            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
         ),
         pytest.param(
-            _seat_confirmed, MOCK_ID, _KEPT, id="a confirmed seat",
+            _seat_confirmed, MOCK_ID, _SEATED, id="a confirmed seat",
+            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
+        ),
+        pytest.param(
+            _raced_and_seated, MOCK_ID, _RACED, id="raced and in a confirmed seat",
+            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
+        ),
+        pytest.param(
+            _flagged_and_seated, MOCK_ID, _FLAGGED, id="flagged and in a confirmed seat",
+            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
         ),
         pytest.param(
             _signed_up_and_unseated, MOCK_ID, _SIGNED_UP, id="signed up and unseated",
@@ -335,13 +365,18 @@ async def test_it_is_refused_at_the_ask(league, meanwhile, user_id, refusal):
     beside Charles, a real driver; then test mode is switched off; or Mock Alpha, unseated, is
     part way through a signup, at each state of one in progress; or Mock Alpha carries the
     former-driver flag, or results holds a record of them racing in Am, or their seat is
-    confirmed; or none of these. Admin (77) runs `/test-mode roster remove` with Mock Alpha's ID,
-    an ID no driver holds, or Charles's. They are refused at once, seen by them alone: in the
-    words the command has always used, a real driver never being one test mode may remove; for a
-    signup in progress, "**Mock Alpha** has a signup in progress. Finish it — approve or reject
-    it — or cancel it first."; and for a driver who has raced or holds a confirmed seat,
-    "**Mock Alpha** has raced or holds a confirmed seat. Run `/driver sack` first; a fake driver
-    who has raced is never removed." A fake driver who holds a signup record, approved or
+    confirmed, or their seat is confirmed and they have raced or carry the flag as well; or none
+    of these. Admin (77) runs `/test-mode roster remove` with Mock Alpha's ID, an ID no driver
+    holds, or Charles's. They are refused at once, seen by them alone: in the words the command
+    has always used, a real driver never being one test mode may remove; for a signup in
+    progress, "**Mock Alpha** has a signup in progress. Finish it — approve or reject it — or
+    cancel it first."; and for a driver kept for any other reason, in the one text for the most
+    final reason that holds, `/driver sack` named only where a seat alone keeps them, sacking
+    freeing nothing else: "**Mock Alpha** has raced, and a fake driver who has raced is never
+    removed." where results holds a record of them, seat or not; "**Mock Alpha** carries the
+    former-driver flag, and a fake driver who carries it is never removed." where they carry the
+    flag without that record, seat or not; and "**Mock Alpha** holds a confirmed seat. Run
+    `/driver sack` first." where only the seat keeps them. A fake driver who holds a signup record, approved or
     rejected (unseated at Not Signed Up, unseated awaiting review, or seated and confirmed), is
     told that first, ahead of any other reason they are kept: "**Mock Alpha** has signed up, and
     a fake driver who has signed up is never removed." Nothing is queued, every driver stands as
@@ -495,7 +530,8 @@ async def _removed_meanwhile(league) -> None:
         pytest.param(_test_mode_off, _NOT_IN_TEST_MODE, id="test mode turned off"),
         pytest.param(_removed_meanwhile, _NOT_FOUND, id="the driver gone"),
         pytest.param(
-            _seat_confirmed, _KEPT, id="the seat confirmed",
+            _seat_confirmed, _SEATED, id="the seat confirmed",
+            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
         ),
         pytest.param(
             _signed_up_meanwhile, _SIGNED_UP, id="signed up meanwhile",
