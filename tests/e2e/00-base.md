@@ -1096,7 +1096,7 @@ Image render notices — <label of the next picture> — <division>, round <R>:
 46. **Do:** `/images test attendance division:Division 2 round:2`
 
     **Expect:** title `Attendance sheet`, one picture, `✅ Attendance sheet`: Division 2's 21
-    seated drivers, its two reserves included, rounds 1 and 2 filled with invented records,
+    drivers, its two reserves included, rounds 1 and 2 filled with invented records,
     round 3 empty. The driver marked sacked is drawn holding no seat, `Unseated` beside the team
     folder's fallback badge, which raises no notice. **Log:** headed
     `Image render notices — Attendance sheet — Division 2, round 2:`.

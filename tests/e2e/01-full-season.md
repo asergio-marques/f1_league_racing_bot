@@ -31,7 +31,8 @@ a moment later, as the change queue reaches it.
 picture. With no league artwork in `resources/league/`, each draws the packaged fallbacks and
 writes its **image notices** to `#bot-log` beside the step's own line;
 [`00-base.md` Part D](00-base.md) says how they read, and what each of this spec's postings
-draws. A step below writes "any notice block" for them and does not quote them again. Look at
+draws. A timed posting of this spec that posts as text, not as a picture, is a failure too. A step
+below writes "any notice block" for them and does not quote them again. Look at
 every picture as a PNG, saved off Discord, never in a browser.
 
 Wherever Division 2's pictures draw teams, `Bravo Motorsport` is drawn with no driver of its own
