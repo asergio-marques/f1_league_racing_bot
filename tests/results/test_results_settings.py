@@ -663,24 +663,6 @@ async def test_choosing_to_keep_only_the_latest_standings_saves_it_with_its_audi
 
 
 @pytest.mark.xfail(strict=True, reason=NO_STANDINGS_SETTING)
-@pytest.mark.parametrize("season", ["setup", "active", "pending"])
-async def test_the_standings_setting_is_accepted_at_every_stage_of_a_live_season(tmp_path, season):
-    """`/results standings keep rounds:Only the latest` with season 1 in setup, under way, and
-    pending completion: none is refused, unlike the commands that belong to a season being raced.
-    Each is acknowledged, and once run the league keeps only the latest, the reply confirms it
-    and its Success line is written."""
-    league = await _league(tmp_path, season=season)
-
-    asked = await CASES["standings-keep"].ask(league)
-    assert said(asked)[0].startswith(f"⏳ {CASES['standings-keep'].doing}. ")
-    await run_queue(league.bot)
-
-    assert last_said(asked).startswith(CASES["standings-keep"].reply)
-    assert await _rows(league.db_path, STANDINGS_KEPT) == [("LATEST",)]
-    assert f"{NAMED} | {CASES['standings-keep'].line}" in await log_lines(league)
-
-
-@pytest.mark.xfail(strict=True, reason=NO_STANDINGS_SETTING)
 async def test_choosing_the_standings_the_league_already_keeps_changes_nothing_and_asks_no_apply(
     tmp_path
 ):
@@ -716,10 +698,12 @@ async def test_a_changed_standings_setting_asks_one_apply_for_each_division_of_t
 ):
     """`/results standings keep rounds:Only the latest` with season 1 in setup, under way, or
     pending completion, its divisions Pro and Am, and an earlier season, completed, holding a
-    division of its own. The reply confirms the setting and says each division's standings
-    channel is being changed to match; the bot asks one change putting a standings channel right
-    for Pro and one for Am, each naming its division and "only the latest", and none for the
-    completed season's division."""
+    division of its own. None is refused, unlike the commands that belong to a season being
+    raced: each is acknowledged, and once run the league keeps only the latest and its Success
+    line is written. The reply confirms the setting and says each division's standings channel
+    is being changed to match; the bot asks one change putting a standings channel right for Pro
+    and one for Am, each naming its division and "only the latest", and none for the completed
+    season's division."""
     league = await _league(tmp_path, season=season)
     async with get_connection(league.db_path) as db:
         await db.execute(
@@ -739,12 +723,15 @@ async def test_a_changed_standings_setting_asks_one_apply_for_each_division_of_t
         await db.commit()
 
     asked = await CASES["standings-keep"].ask(league)
+    assert said(asked)[0].startswith(f"⏳ {CASES['standings-keep'].doing}. ")
     await run_queue(league.bot)
 
     assert last_said(asked) == (
         "✅ The standings channels now keep **only the latest** standings. Each division's "
         "standings channel is being changed to match."
     )
+    assert await _rows(league.db_path, STANDINGS_KEPT) == [("LATEST",)]
+    assert f"{NAMED} | {CASES['standings-keep'].line}" in await log_lines(league)
     applies = sorted(
         (payload["division_id"], payload["division_name"], payload["kept"])
         for payload in (json.loads(row["payload"]) for row in await change_rows(league.db_path)
