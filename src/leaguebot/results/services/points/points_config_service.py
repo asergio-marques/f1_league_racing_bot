@@ -198,13 +198,14 @@ async def remove_config_on(db: aiosqlite.Connection, config_name: str) -> Saved:
 
     A season **in setup** has taken no copy of the configuration yet — the snapshot runs at
     approval — so the link is the only thing that connects the two, and it is worthless once
-    the configuration is gone. A season that has been **approved** — ACTIVE, or COMPLETED
-    and kept as history — is the opposite case, and its link is deliberately left alone: it
-    scores from its own `season_points_entries` copy, taken at approval and independent of
-    the server's store from that moment, and the link is what offers that copy as a choice
-    when results are submitted. Clearing it would take a running season's points
-    configuration off the submission buttons — a live regression in place of a setup-time
-    one — and would rewrite what a finished season is recorded as having run on.
+    the configuration is gone. A season that has been **approved** is the opposite case, and its
+    link is deliberately left alone: it scores from its own `season_points_entries` copy, taken at
+    approval and independent of the server's store from that moment, and the link is what offers
+    that copy as a choice when results are submitted. Only a finished season (COMPLETED or
+    CANCELLED, kept as history) can reach this: the setting refuses the removal while the running
+    season holds the name (`running_season_holding`), so a running season's link is never left
+    without its configuration. Clearing a finished season's link would rewrite what it is
+    recorded as having run on.
 
     Pinned by ``test_remove_config_leaves_an_approved_seasons_link_alone``: the scoping is
     the whole of the decision and reads like an oversight without it.

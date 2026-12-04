@@ -112,7 +112,7 @@ async def missing_attached_configs(
 
     the attach setting's check refuses to make such a link, but two doors are still open to one: a
     database written before that refusal existed, and `/results config remove`, which takes
-    the configuration out from under any season that is not in setup. So the approval gate
+    the configuration out from under a season that has finished. So the approval gate
     reads this rather than trusting the attachment to have been checked.
 
     Sorted, so a manager fixing several typos reads them in the same order twice running.
