@@ -269,9 +269,13 @@ CATCHES = [
                  id="driver release check"),
     pytest.param(
         _placement_check(
-            "driver_assign_change", modules=MagicMock(is_enabled_on=AsyncMock(return_value=True))
+            "driver_assign_change", modules=MagicMock(is_enabled_on=AsyncMock(return_value=True)),
+            roles=MagicMock(), lineups=MagicMock(),
         ),
         id="driver assign check",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#724: the assign change is not yet handed roles and lineups"
+        ),
     ),
     pytest.param(
         _placement_check(

@@ -2,25 +2,34 @@
 
 The command is a change on the league's lane: the driver, the division and the team named at the
 ask by their ids, the queue's acknowledgement its reply, and one save (`assign_on`) writing the
-placement, its `DRIVER_ASSIGN` audit entry and its line with the queue's clock. The placement is
-uncommitted, so no role is given and no lineup posted. The guards that read templates and the
-server's test-mode flag run in the change's check, at the ask and again as it starts.
+placement, its `DRIVER_ASSIGN` audit entry and its line with the queue's clock. A driver with no
+confirmed seat is placed in Placements, or in Ongoing, placements, unconfirmed, so no role is given
+and no lineup posted. A driver who holds a confirmed seat is given a further seat mid-season, in any
+of the three ongoing states, in a division where they hold none, confirmed at once: the division's
+and the team's roles are given and the division's lineup posted, as a move does (#724). The guards
+that read templates and the server's test-mode flag run in the change's check, at the ask and again
+as it starts.
 
-These run on `season_league`'s season, in Placements: Charles alone at McLaren in Am, its second
-seat free, and Valtteri (106) approved and never placed (`approved_unplaced`). The signup module is
-off unless a test turns it on; Oscar (108, `NEWCOMER`) is a member of the server holding no profile.
+Most of these run on `season_league`'s season, in Placements: Charles alone at McLaren in Am, its
+second seat free, and Valtteri (106) approved and never placed (`approved_unplaced`). The signup
+module is off unless a test turns it on; Oscar (108, `NEWCOMER`) is a member of the server holding
+no profile. The further seats run on `test_driver_move._ongoing`'s season: Lewis and Max confirmed
+at Ferrari in Pro, Charles at McLaren in Am, two of McLaren's seats free.
 """
 from __future__ import annotations
 
 import pytest
 
-from tests.core.test_driver_move import _ADMIN
+from tests.core.test_driver_move import _ADMIN, _end_the_races, _lewis_seats, _ongoing
 
 
 _NOT_PLACING = (
     "⛔ `/driver assign` is available only while the season is in placements, or mid-season "
-    "while the drivers of a closed signup window are being placed."
+    "while the drivers of a closed signup window are being placed or for a driver who already "
+    "holds a confirmed seat."
 )
+#: Why a case fails until #724 is built.
+_UNBUILT = "#724: a driver holding a confirmed seat is not yet given a further seat mid-season"
 _NO_SEAT = "⛔ **McLaren** in this division has no available seats."
 _TEST_MODE = (
     "⛔ Test mode is active — a real driver cannot be assigned to a team. Turn it off with "
@@ -236,51 +245,74 @@ async def test_a_failed_driver_assignment_places_nothing(tmp_path):
     assert await stopped_job(league.db_path) is None
 
 
+async def _placements_and_profiles(league):
+    """Every placement and every profile, as they stand."""
+    return (
+        await league.rows("SELECT * FROM driver_season_assignments ORDER BY id"),
+        await league.rows("SELECT * FROM driver_profiles ORDER BY id"),
+    )
+
+
 @pytest.mark.parametrize(
-    "meanwhile, reply",
+    "build, user_id, meanwhile, reply",
     [
-        pytest.param(_approve_placements, _NOT_PLACING, id="the-placements-approved"),
-        pytest.param(_fill_mclaren, _NO_SEAT, id="the-last-seat-taken"),
-        pytest.param(_turn_test_mode_on, _TEST_MODE, id="test-mode-turned-on"),
-        pytest.param(_fill_the_standings, _STANDINGS_FULL, id="the-standings-template-full"),
+        pytest.param(
+            _placing, 106, _approve_placements, _NOT_PLACING, id="the-placements-approved",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#724: the stage refusal does not yet name a seated driver"
+            ),
+        ),
+        pytest.param(_placing, 106, _fill_mclaren, _NO_SEAT, id="the-last-seat-taken"),
+        pytest.param(_placing, 106, _turn_test_mode_on, _TEST_MODE, id="test-mode-turned-on"),
+        pytest.param(
+            _placing, 106, _fill_the_standings, _STANDINGS_FULL,
+            id="the-standings-template-full",
+        ),
+        pytest.param(
+            _ongoing, 101, _end_the_races, _NOT_PLACING, id="seated-the-races-ended",
+            marks=pytest.mark.xfail(strict=True, reason=_UNBUILT),
+        ),
     ],
 )
-async def test_a_driver_assignment_is_judged_again_as_it_starts(tmp_path, meanwhile, reply):
+async def test_a_driver_assignment_is_judged_again_as_it_starts(
+    tmp_path, build, user_id, meanwhile, reply
+):
     """The season is in Placements; Valtteri was approved and never placed, and McLaren's second
     seat in Am is free. The league admin runs `/driver assign` of Valtteri to McLaren in Am and is
     acknowledged; before the queue runs it, the season's placements are approved (Ongoing), Max is
     placed in McLaren's last free seat, test mode is turned on, or the image module comes to
-    answer that the driver standings template cannot draw another driver. The queue runs. The
-    assignment is refused as it starts, in the words it would meet at the ask, its acknowledgement
-    updated to them: "`/driver assign` is available only while the season is in placements, or
-    mid-season while the drivers of a closed signup window are being placed.", "**McLaren** in
-    this division has no available seats.", "Test mode is active — a real driver cannot be
-    assigned to a team. Turn it off with `/test-mode toggle` first." or the image module's own
-    words for the template's problem and its remedy, between them "The driver was **not**
-    assigned.". Valtteri sits nowhere and is still Unassigned,
-    no audit entry is written, the log channel holds the refusal alone, and the queue is not
-    stopped."""
+    answer that the driver standings template cannot draw another driver. Or the season is
+    ongoing, Lewis confirmed at Ferrari in Pro, the league admin runs `/driver assign` of Lewis to
+    McLaren in Am, and before the queue runs it the season's races end (Pending completion). The
+    queue runs. The assignment is refused as it starts, in the words it would meet at the ask, its
+    acknowledgement updated to them: "`/driver assign` is available only while the season is in
+    placements, or mid-season while the drivers of a closed signup window are being placed or for
+    a driver who already holds a confirmed seat.", "**McLaren** in this division has no available
+    seats.", "Test mode is active — a real driver cannot be assigned to a team. Turn it off with
+    `/test-mode toggle` first." or the image module's own words for the template's problem and
+    its remedy, between them "The driver was **not** assigned.". Every placement and every
+    profile stand as the meanwhile left them, no audit entry is written, no role is touched, no
+    lineup posted, the log channel holds the refusal alone, and the queue is not stopped."""
     from tests.support.change_queue import run_queue, stopped_job
+    from tests.support.season_league import AM, DIVISIONS, PRO
     from tests.support.settings_league import audit_rows, last_said, log_lines
 
-    league = await _placing(tmp_path)
-    refused = await _ask_assign(league, 106)
+    league = await build(tmp_path)
+    refused = await _ask_assign(league, user_id)
     await meanwhile(league)
+    standing = await _placements_and_profiles(league)
     await run_queue(league.bot)
 
     assert last_said(refused) == reply
-    assert await _valtteri(league) == _UNPLACED
+    assert await _placements_and_profiles(league) == standing
     assert [
         row for row in await audit_rows(league.db_path) if row["change_type"] == "DRIVER_ASSIGN"
     ] == []
     assert _assign_lines(await log_lines(league)) == [_assign_refusal(reply)]
+    assert league.granted == {} and league.revoked == {}
+    assert league.texts(DIVISIONS[AM][3].lineup) == []
+    assert league.texts(DIVISIONS[PRO][3].lineup) == []
     assert await stopped_job(league.db_path) is None
-
-
-_CONFIRMED_ELSEWHERE = (
-    "⛔ Driver already holds a confirmed placement this season. Move them with `/driver move`, or "
-    "release them from a division with `/driver release`."
-)
 
 
 async def _placing_mclaren_full(tmp_path):
@@ -298,11 +330,25 @@ async def _placing_standings_full(tmp_path):
     return league
 
 
-async def _placing_mid_season(tmp_path):
-    """`placing_league`'s season, placing mid-season: Lewis confirmed at Ferrari in Pro."""
-    from tests.support.season_league import placing_league
+async def _ongoing_unseated(tmp_path):
+    """`_placing`'s season with its placements approved (Ongoing): Valtteri approved and never
+    placed, holding no confirmed seat."""
+    league = await _placing(tmp_path)
+    await _approve_placements(league)
+    return league
 
-    return await placing_league(tmp_path)
+
+async def _ongoing_alpine(tmp_path):
+    """`test_driver_move._ongoing`'s season, with Alpine (34) in Pro holding a free seat."""
+    from tests.support.season_league import PRO
+
+    league = await _ongoing(tmp_path)
+    await league.write(
+        "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, is_reserve) "
+        "VALUES (34, ?, 'Alpine', 'BWT Alpine F1 Team', 3, 0)", PRO,
+    )
+    await league.write("INSERT INTO team_seats (team_instance_id, seat_number) VALUES (34, 1)")
+    return league
 
 
 _NOT_SIGNED_UP_REFUSED = (
@@ -360,39 +406,61 @@ async def _placing_past_account_gone(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "build, user_id, reply",
+    "build, user_id, division, team, reply",
     [
-        pytest.param(_placing_mclaren_full, 106, _NO_SEAT, id="no-free-seat"),
-        pytest.param(_placing_mid_season, 101, _CONFIRMED_ELSEWHERE, id="a-confirmed-driver"),
+        pytest.param(_placing_mclaren_full, 106, "Am", "McLaren", _NO_SEAT, id="no-free-seat"),
         pytest.param(
-            _placing_standings_full, 106, _STANDINGS_FULL, id="the-standings-template-full"
+            _ongoing_unseated, 106, "Am", "McLaren", _NOT_PLACING, id="ongoing-an-unseated-driver",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#724: the stage refusal does not yet name a seated driver"
+            ),
         ),
         pytest.param(
-            _placing_signup_on_not_signed_up, 108, _NOT_SIGNED_UP_REFUSED,
+            _ongoing_alpine, 101, "Pro", "Alpine",
+            "⛔ Driver is already assigned to a team in **Pro**.",
+            id="seated-into-a-division-held",
+            marks=pytest.mark.xfail(strict=True, reason=_UNBUILT),
+        ),
+        pytest.param(
+            _placing_standings_full, 106, "Am", "McLaren", _STANDINGS_FULL,
+            id="the-standings-template-full",
+        ),
+        pytest.param(
+            _placing_signup_on_not_signed_up, 108, "Am", "McLaren", _NOT_SIGNED_UP_REFUSED,
             id="signup-on-not-signed-up",
         ),
-        pytest.param(_placing_signup_on, 108, _NO_PROFILE, id="signup-on-no-profile"),
-        pytest.param(_placing_test_mode, 108, _TEST_MODE, id="signup-off-test-mode-no-profile"),
         pytest.param(
-            _placing_past_account_gone, _NICO_PAST, _PAST_ACCOUNT_GONE,
+            _placing_signup_on, 108, "Am", "McLaren", _NO_PROFILE, id="signup-on-no-profile"
+        ),
+        pytest.param(
+            _placing_test_mode, 108, "Am", "McLaren", _TEST_MODE,
+            id="signup-off-test-mode-no-profile",
+        ),
+        pytest.param(
+            _placing_past_account_gone, _NICO_PAST, "Am", "McLaren", _PAST_ACCOUNT_GONE,
             id="signup-off-past-account-gone",
         ),
     ],
 )
-async def test_a_driver_assignment_is_refused_at_the_ask(tmp_path, build, user_id, reply):
+async def test_a_driver_assignment_is_refused_at_the_ask(
+    tmp_path, build, user_id, division, team, reply
+):
     """The core specification's placement. Either the season is in Placements and McLaren's two
     seats in Am are both taken, and the league admin runs `/driver assign` of Valtteri to McLaren
-    in Am; or the season is placing drivers mid-season, Lewis holds a confirmed seat at Ferrari in
-    Pro, and the league admin runs `/driver assign` of Lewis to McLaren in Am; or the season is in
-    Placements with McLaren's second seat free, the image module answers that the driver standings
-    template cannot draw another driver, and the league admin runs `/driver assign` of Valtteri to
-    McLaren in Am (#140 as a league met it). They are refused at once, in today's words:
-    "**McLaren** in this division has no available seats.", "Driver already holds a confirmed
-    placement this season. Move them with `/driver move`, or release them from a division with
-    `/driver release`." or the image module's own words for the template's problem and its
-    remedy, between them "The driver was **not** assigned.", and the log channel takes the refusal as its
-    one line. Nothing is asked of the queue, nobody is placed, no audit entry is written, no
-    profile is created and no role touched.
+    in Am; or the season's placements are approved (Ongoing) and the league admin runs `/driver
+    assign` of Valtteri, who holds no confirmed seat, to McLaren in Am; or the season is ongoing,
+    Lewis holds a confirmed seat at Ferrari in Pro, and the league admin runs `/driver assign` of
+    Lewis to Alpine in Pro, a division where he already sits; or the season is in Placements with
+    McLaren's second seat free, the image module answers that the driver standings template cannot
+    draw another driver, and the league admin runs `/driver assign` of Valtteri to McLaren in Am
+    (#140 as a league met it). They are refused at once: "**McLaren** in this division has no
+    available seats.", "`/driver assign` is available only while the season is in placements, or
+    mid-season while the drivers of a closed signup window are being placed or for a driver who
+    already holds a confirmed seat.", "Driver is already assigned to a team in **Pro**." or the
+    image module's own words for the template's problem and its remedy, between them "The driver
+    was **not** assigned.", and the log channel takes the refusal as its one line. Nothing is
+    asked of the queue, nobody is placed, no audit entry is written, no profile is created and no
+    role touched.
 
     The rest are #624's, the season in Placements with McLaren's second seat free. With the signup
     module on, Oscar, Not Signed Up, is refused as he always was, his state named as the core
@@ -412,7 +480,7 @@ async def test_a_driver_assignment_is_refused_at_the_ask(tmp_path, build, user_i
     league = await build(tmp_path)
     placements = await league.rows("SELECT * FROM driver_season_assignments ORDER BY id")
     profiles = await league.rows("SELECT * FROM driver_profiles ORDER BY id")
-    asked = await _ask_assign(league, user_id)
+    asked = await _ask_assign(league, user_id, division, team)
 
     assert last_said(asked) == reply
     assert await league.rows("SELECT * FROM driver_profiles ORDER BY id") == profiles
@@ -568,5 +636,114 @@ async def test_with_signup_off_a_second_assign_of_a_member_with_no_profile_is_re
     ] == ["DRIVER_ASSIGN"]
     assert _assign_lines(await log_lines(league)) == [
         _assign_line("Oscar", NEWCOMER), _assign_refusal(refusal),
+    ]
+    assert await stopped_job(league.db_path) is None
+
+
+# ---------------------------------------------------------------------------
+# A further seat mid-season, confirmed at once (#724)
+# ---------------------------------------------------------------------------
+
+
+def _confirmed_line() -> str:
+    """`/driver assign`'s line in the log channel for Lewis given a seat at McLaren in Am
+    confirmed at once, word for word."""
+    return f"{_assign_line('Lewis', 101)}\n  confirmed at once"
+
+
+def _confirmed_reply() -> str:
+    """`/driver assign`'s reply for Lewis given a seat at McLaren in Am confirmed at once."""
+    return "✅ Assigned **Lewis** to **McLaren F1 Team** in **Am**, confirmed at once."
+
+
+@pytest.mark.xfail(strict=True, reason=_UNBUILT)
+@pytest.mark.parametrize("stage", ["ONGOING", "ONGOING_SIGNUPS", "ONGOING_PLACEMENTS"])
+async def test_a_confirmed_driver_is_given_a_further_seat_confirmed_at_once(tmp_path, stage):
+    """#724. The season is ongoing, with signups open, or with the placements of a closed signup
+    window being made; Lewis holds a confirmed seat at Ferrari in Pro, with Pro's role and
+    Ferrari's, and McLaren in Am has seats free. The league admin Admin (77) runs `/driver assign`
+    of Lewis to McLaren in Am. They are answered at once with the queue's acknowledgement,
+    "Assigning **Lewis** to **McLaren F1 Team** in **Am**", naming its first job. Once the queue
+    has run it, Lewis sits at Ferrari in Pro and at McLaren in Am, both confirmed, still
+    Assigned, and has taken part in Am; one `DRIVER_ASSIGN` audit entry, by Admin, on Am, records
+    him Assigned before and at McLaren in Am, confirmed, after; the log channel holds the success
+    line ending "confirmed at once"; Lewis is given Am's role and McLaren's and nothing is taken
+    from him; Am's lineup is posted once and Pro's not at all; and the reply reads "✅ Assigned
+    **Lewis** to **McLaren F1 Team** in **Am**, confirmed at once.\""""
+    from tests.support.change_queue import run_queue, step_rows
+    from tests.support.season_league import (
+        AM, AM_ROLE, DIVISIONS, LEWIS, MCLAREN_ROLE, PRO, SEASON_ID, profile_id,
+    )
+    from tests.support.settings_league import audit_rows, last_said, log_lines, said
+    from tests.support.setup_rounds import acknowledged
+
+    league = await _ongoing(tmp_path)
+    await league.write("UPDATE seasons SET stage = ?", stage)
+    asked = await _ask_assign(league, LEWIS)
+
+    first_job = (await step_rows(league.db_path))[0]["id"]
+    assert said(asked)[0] == (
+        f"{acknowledged(_assigning('Lewis'))} It begins with job #{first_job}."
+    )
+    await run_queue(league.bot)
+
+    assert await _lewis_seats(league) == [("Pro", "Ferrari", True), ("Am", "McLaren", True)]
+    [state] = await league.rows(
+        "SELECT current_state FROM driver_profiles WHERE id = ?", profile_id(LEWIS)
+    )
+    assert state["current_state"] == "ASSIGNED"
+    assert await league.rows(
+        "SELECT 1 FROM driver_division_memberships WHERE season_id = ? AND division_id = ? "
+        "AND driver_profile_id = ?", SEASON_ID, AM, profile_id(LEWIS),
+    )
+    [entry] = [
+        row for row in await audit_rows(league.db_path) if row["change_type"] == "DRIVER_ASSIGN"
+    ]
+    assert (entry["actor_id"], entry["division_id"]) == (77, AM)
+    assert entry["old_value"] == {"state": "ASSIGNED"}
+    assert {
+        key: entry["new_value"][key] for key in ("team", "division", "new_state", "confirmed")
+    } == {"team": "McLaren", "division": "Am", "new_state": "ASSIGNED", "confirmed": True}
+    assert _assign_lines(await log_lines(league)) == [_confirmed_line()]
+    assert sorted(league.granted[LEWIS]) == [AM_ROLE, MCLAREN_ROLE]
+    assert league.revoked == {}
+    assert len(league.texts(DIVISIONS[AM][3].lineup)) == 1
+    assert league.texts(DIVISIONS[PRO][3].lineup) == []
+    assert last_said(asked) == _confirmed_reply()
+
+
+@pytest.mark.xfail(strict=True, reason=_UNBUILT)
+async def test_a_refused_role_on_a_seat_confirmed_at_once_is_reported_and_the_seat_kept(tmp_path):
+    """#724, "as a move does": roles given after the save end on a fault rather than stopping the
+    lane. The season is ongoing; Lewis holds a confirmed seat at Ferrari in Pro, and Discord
+    refuses to give him any role (403 Missing Permissions). The league admin runs `/driver
+    assign` of Lewis to McLaren in Am, and the queue runs it. The seat stands, saved before his
+    roles were asked of Discord: Lewis sits at McLaren in Am, confirmed, and nothing is given or
+    taken from him; Am's lineup is posted once. The reply is the usual one, then "⚠️ Done, but on
+    Discord:" and a bullet, "the roles <@&802> and <@&812> could not be given to <@101>: Discord
+    refused or failed a request from the bot"; the success line carries a "not done:" line in the
+    same words, its mentions in code; and the lane is not stopped."""
+    import discord
+
+    from tests.core.test_driver_move import _as_logged
+    from tests.support.change_queue import http_error, run_queue, stopped_job
+    from tests.support.season_league import AM, AM_ROLE, DIVISIONS, LEWIS, MCLAREN_ROLE
+    from tests.support.settings_league import last_said, log_lines
+
+    league = await _ongoing(tmp_path)
+    league.grant_fails[LEWIS] = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    asked = await _ask_assign(league, LEWIS)
+    await run_queue(league.bot)
+
+    problem = (
+        f"the roles <@&{AM_ROLE}> and <@&{MCLAREN_ROLE}> could not be given to <@{LEWIS}>: "
+        "Discord refused or failed a request from the bot"
+    )
+    assert await _lewis_seats(league) == [("Pro", "Ferrari", True), ("Am", "McLaren", True)]
+    assert LEWIS not in league.granted and league.revoked == {}
+    assert len(league.texts(DIVISIONS[AM][3].lineup)) == 1
+    assert last_said(asked) == f"{_confirmed_reply()}\n⚠️ Done, but on Discord:\n• {problem}"
+    assert _assign_lines(await log_lines(league)) == [
+        f"{_confirmed_line()}\n  not done: {_as_logged(problem)}"
     ]
     assert await stopped_job(league.db_path) is None
