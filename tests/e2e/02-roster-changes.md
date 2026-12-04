@@ -301,7 +301,7 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
       No form opens.
     - **Log:** ``⛔ `/team add` refused for <you> — The team list is fixed for Season 1 now that its configuration has been confirmed. `/team add` is available again once the season has ended, or while a new season is in configuration.``
 
-17. **Do:** `/team remove name:KLO`
+17. **Do:** `/team remove team:KLO`
 
     **Expect:**
     - **Reply:** ``⛔ The team list is fixed for Season 1 now that its configuration has been confirmed. `/team remove` is available again once the season has ended, or while a new season is in configuration.``
@@ -652,19 +652,19 @@ the toggle is refused; the team list is open.
     - `LIM` is unchanged.
 
 43. **The Reserve team cannot be removed.** The autocomplete does not offer it: type it.
-    **Do:** `/team remove name:Reserve`
+    **Do:** `/team remove team:Reserve`
 
     **Expect:**
     - **Reply:** `⛔ The team name "Reserve" is protected and cannot be managed.`
     - **Log:** ``⛔ `/team remove` refused for <you> — The team name "Reserve" is protected and cannot be managed.``
 
-44. **Do:** `/team remove name:XYZ`
+44. **Do:** `/team remove team:XYZ`
 
     **Expect:**
     - **Reply:** ``⛔ No team in the server's list has the shorthand `XYZ`.``
     - **Log:** ``⛔ `/team remove` refused for <you> — No team in the server's list has the shorthand `XYZ`.``
 
-45. **Do:** `/team remove name:LIM`
+45. **Do:** `/team remove team:LIM`
 
     **Expect:**
     - **Ack:** `Removing **Lima Motorsport**`
