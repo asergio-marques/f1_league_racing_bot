@@ -15,6 +15,7 @@ reserves, and an active season scores on `Standard`.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
 from unittest.mock import AsyncMock, MagicMock
@@ -701,6 +702,55 @@ async def test_choosing_the_standings_the_league_already_keeps_changes_nothing_a
     assert len(lines) == 1
     assert lines[0].split("\n")[0] == f"{NAMED} | /results standings keep | Nothing changed"
     assert len(await change_rows(league.db_path)) == 1
+
+
+#: The second division of the live season, and a division of an earlier, completed season.
+AM = 12
+OLD_DIVISION = 13
+
+
+@pytest.mark.xfail(strict=True, reason=NO_STANDINGS_SETTING)
+@pytest.mark.parametrize("season", ["setup", "active", "pending"])
+async def test_a_changed_standings_setting_asks_one_apply_for_each_division_of_the_live_season(
+    tmp_path, season
+):
+    """`/results standings keep rounds:Only the latest` with season 1 in setup, under way, or
+    pending completion, its divisions Pro and Am, and an earlier season, completed, holding a
+    division of its own. The reply confirms the setting and says each division's standings
+    channel is being changed to match; the bot asks one change putting a standings channel right
+    for Pro and one for Am, each naming its division and "only the latest", and none for the
+    completed season's division."""
+    league = await _league(tmp_path, season=season)
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "INSERT INTO divisions (id, season_id, name, tier, status, mention_role_id) "
+            "VALUES (?, ?, 'Am', 2, ?, 556)",
+            (AM, SEASON_ID, "SETUP" if season == "setup" else "ACTIVE"),
+        )
+        await db.execute(
+            "INSERT INTO seasons (id, season_number, start_date, status, stage) "
+            "VALUES (2, 0, '2025-01-01', 'COMPLETED', 'COMPLETED')"
+        )
+        await db.execute(
+            "INSERT INTO divisions (id, season_id, name, tier, status, mention_role_id) "
+            "VALUES (?, 2, 'Old', 1, 'FINISHED', 557)",
+            (OLD_DIVISION,),
+        )
+        await db.commit()
+
+    asked = await CASES["standings-keep"].ask(league)
+    await run_queue(league.bot)
+
+    assert last_said(asked) == (
+        "✅ The standings channels now keep **only the latest** standings. Each division's "
+        "standings channel is being changed to match."
+    )
+    applies = sorted(
+        (payload["division_id"], payload["division_name"], payload["kept"])
+        for payload in (json.loads(row["payload"]) for row in await change_rows(league.db_path)
+                        if row["kind"] == "results.standings.kept_apply")
+    )
+    assert applies == [(PRO, "Pro", "LATEST"), (AM, "Am", "LATEST")]
 
 
 # ---------------------------------------------------------------------------
