@@ -686,9 +686,6 @@ async def test_a_paste_with_an_fl_line_at_both_ends_is_refused(tmp_path, monkeyp
     assert [r["fl_driver_override"] for r in rows] == [None]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#758: an FL: line in a qualifying paste is read as a result row"
-)
 async def test_a_qualifying_paste_with_an_fl_line_is_refused(tmp_path, monkeypatch):
     """#758: an `FL:` line is only for race sessions. The admin pastes the qualifying with
     "FL: <@101>" as its first line, then the qualifying without it, then the race. The first is
@@ -707,11 +704,6 @@ async def test_a_qualifying_paste_with_an_fl_line_is_refused(tmp_path, monkeypat
     assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#758: an FL: line in a qualifying paste is read as a result row, "
-    "so the reason is not given and the rows after it are numbered from 2",
-)
 async def test_a_refused_qualifying_paste_lists_its_row_errors_after_the_fl_reason(
     tmp_path, monkeypatch,
 ):

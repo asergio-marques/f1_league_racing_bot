@@ -142,9 +142,6 @@ _FL_IN_QUALIFYING = (
 )
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#758: an FL: line in a qualifying paste is read as a result row"
-)
 @pytest.mark.parametrize("session_type", [
     SessionType.FEATURE_QUALIFYING, SessionType.SPRINT_QUALIFYING,
 ])

@@ -381,9 +381,6 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
         f"FL: <@{MAX}>\n{QUALI_PASTE}",
         "An `FL:` line is only for race sessions; remove it from the qualifying paste.",
         id="fl-line-in-qualifying",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#758: an FL: line in a qualifying paste is read as a result row"
-        ),
     ),
 ])
 async def test_an_amendment_paste_with_a_refused_fl_line_is_rejected(
