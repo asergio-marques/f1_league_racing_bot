@@ -363,14 +363,14 @@ def _drawing_of(league: _League) -> Any:
     )
 
 
-async def _ask(league: _League, **kinds: Any) -> Any:
-    """Attach a queue with the posting change alone, ask it for round 3, and give the asker's
-    interaction; the queue is not yet run."""
+async def _ask(league: _League, *, round_id: int = ROUND_ID, **kinds: Any) -> Any:
+    """Attach a queue with the posting change alone, ask it for round 3 (or *round_id*), and give
+    the asker's interaction; the queue is not yet run."""
     attach_queue(league.bot, league.db_path, now=NOW,
                  types=[_posting_type(drawing=_drawing_of(league), **kinds)])
     interaction = member_interaction(league.bot)
     await league.bot.change_queue.ask(
-        KIND, {"round_id": ROUND_ID}, interaction=interaction, what="the test's republication",
+        KIND, {"round_id": round_id}, interaction=interaction, what="the test's republication",
     )
     return interaction
 
@@ -1196,6 +1196,171 @@ async def test_each_later_round_s_standings_are_headed_with_its_own_round_number
     headed = {int(number) for content in contents
               for number in re.findall(r"Pro Round (\d+) ", content)}
     assert headed == {3, 4, 7}
+
+
+# ---------------------------------------------------------------------------
+# Only the latest round's standings kept (#721)
+# ---------------------------------------------------------------------------
+
+#: Why each test of a league keeping only the latest round's standings fails until it is built.
+NO_LATEST = "#721: there is no setting to keep only the latest round's standings yet"
+
+
+async def _keep_only_the_latest(league: _League, *, raced: tuple[int, ...] = ()) -> None:
+    """The league keeping only the latest round's standings (`/results standings keep
+    rounds:Only the latest`), and each round of *raced* given an ACTIVE Feature Race of its own
+    beside round 3's, so that it counts as raced."""
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "INSERT INTO results_module_config (id, module_enabled, standings_kept) "
+            "VALUES (1, 1, 'LATEST') ON CONFLICT(id) DO UPDATE SET standings_kept = 'LATEST'"
+        )
+        for round_id in raced:
+            await db.execute(
+                "INSERT INTO session_results (round_id, division_id, session_type, status, "
+                "config_name) VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', 'Standard')",
+                (round_id, DIVISION_ID),
+            )
+        await db.commit()
+
+
+async def _not_standing(league: _League, round_id: int, message_id: int) -> None:
+    """*round_id*'s standings no longer standing: its ids cleared and its message *message_id*
+    gone from the standings channel, as a later round's post under "only the latest" leaves an
+    earlier round's, or as though they were never posted."""
+    async with get_connection(league.db_path) as db:
+        await set_standings_message_id_on(db, DIVISION_ID, round_id, None)
+        await db.commit()
+    del league.channel(STANDINGS_CHANNEL).messages[message_id]
+
+
+async def _withdrawn(league: _League, round_id: int, message_id: int) -> None:
+    """*round_id* ended cancelled after a resubmission, as the resubmission's save leaves it: the
+    round and its sessions cancelled, its standings rows deleted (`withdraw_round_standings_on`)
+    and its message *message_id* taken down."""
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", (round_id,))
+        await db.execute(
+            "UPDATE session_results SET status = 'CANCELLED' WHERE round_id = ?", (round_id,)
+        )
+        await db.execute("DELETE FROM round_standings_posts WHERE round_id = ?", (round_id,))
+        await db.execute(
+            "DELETE FROM driver_standings_snapshots WHERE round_id = ?", (round_id,)
+        )
+        await db.commit()
+    del league.channel(STANDINGS_CHANNEL).messages[message_id]
+
+
+def _headed(league: _League) -> set[int]:
+    """The round numbers the messages standing in the standings channel are headed with."""
+    import re
+
+    return {
+        int(number)
+        for message in league.channel(STANDINGS_CHANNEL).messages.values()
+        for number in re.findall(r"Pro Round (\d+) ", message.content or "")
+    }
+
+
+@pytest.mark.xfail(strict=True, reason=NO_LATEST)
+async def test_with_only_the_latest_kept_a_correction_reposts_only_the_latest_round_s_standings(
+    tmp_path
+):
+    """Rounds 2, 3, 4 and 7 of Pro raced, each with its standings posted, the league keeping only
+    the latest. Round 3 is corrected and republished with the rounds after it, as a review's
+    commit, a round's amendment or a points amendment does: round 3's results table is posted
+    again, and of the standings only round 7's, the latest raced round's, headed with its own
+    number. Neither round 3's nor round 4's standings are posted again."""
+    league = await _league(tmp_path)
+    await _seed_rounds_either_side(league)
+    await _keep_only_the_latest(
+        league, raced=(EARLIER_ROUND_ID, LATER_ROUND_ID, LAST_ROUND_ID)
+    )
+    await _ask(league, later_rounds=True)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _standings_rounds(league) == [LAST_ROUND_ID]
+    assert len(league.sent_to(RESULTS_CHANNEL)) == 1
+    assert _headed(league) == {7}
+
+
+@pytest.mark.xfail(strict=True, reason=NO_LATEST)
+@pytest.mark.parametrize("standings_only", [False, pytest.param(True, id="standings-only")])
+async def test_with_only_the_latest_kept_a_division_rebuild_plans_only_the_latest_round_s_standings(
+    tmp_path, standings_only
+):
+    """Rounds 2, 3, 4 and 7 of Pro raced, the league keeping only the latest. Pro's channels are
+    planned whole, as an amendment's rebuild, a rounds or standings sync and a channel move plan
+    them: every raced round's results in round order, as ever, and one standings job alone, for
+    round 7. With *standings_only*, as `/results standings sync` plans, no results job, and the
+    one standings job draws round 7's standings again from its results."""
+    from leaguebot.results.services.review import review_posting
+
+    league = await _league(tmp_path)
+    await _seed_rounds_either_side(league)
+    await _keep_only_the_latest(
+        league, raced=(EARLIER_ROUND_ID, LATER_ROUND_ID, LAST_ROUND_ID)
+    )
+    async with get_connection(league.db_path) as db:
+        planned = await review_posting.plan_division_posts(
+            db, DIVISION_ID, standings_only=standings_only
+        )
+
+    results = [step.payload["round_id"] for step in planned
+               if step.name == review_posting.POST_SESSION_RESULTS]
+    standings = [(step.name, step.payload["round_id"]) for step in planned
+                 if step.name != review_posting.POST_SESSION_RESULTS]
+    job = review_posting.POST_STANDINGS_AFRESH if standings_only else review_posting.POST_STANDINGS
+    assert standings == [(job, LAST_ROUND_ID)]
+    assert results == (
+        [] if standings_only else [EARLIER_ROUND_ID, ROUND_ID, LATER_ROUND_ID, LAST_ROUND_ID]
+    )
+
+
+@pytest.mark.xfail(strict=True, reason=NO_LATEST)
+async def test_with_only_the_latest_kept_a_withdrawn_latest_round_puts_the_previous_round_s_standings_back(
+    tmp_path
+):
+    """Rounds 3 and 4 of Pro raced, the league keeping only the latest, so that round 3's
+    standings came down when round 4's were posted. Round 4's resubmission ends cancelled, its
+    standings withdrawn, and the rounds after it are republished, as the resubmission's save asks:
+    round 3's standings, now the latest raced round's, are posted again in the standings channel,
+    which holds them alone, and recorded as round 3's."""
+    league = await _league(tmp_path)
+    await _keep_only_the_latest(league, raced=(LATER_ROUND_ID,))
+    await _not_standing(league, ROUND_ID, OLD_STANDINGS)
+    await _withdrawn(league, LATER_ROUND_ID, OLD_LATER_STANDINGS)
+    await _ask(league, round_id=LATER_ROUND_ID, later_rounds=True)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _standings_rounds(league) == [ROUND_ID]
+    new = league.sent_to(STANDINGS_CHANNEL)
+    assert new
+    assert set(league.channel(STANDINGS_CHANNEL).messages) == set(new)
+    assert await get_standings_message_id(league.db_path, DIVISION_ID, ROUND_ID) in new
+
+
+@pytest.mark.xfail(strict=True, reason=NO_LATEST)
+async def test_with_only_the_latest_kept_a_withdrawn_only_raced_round_leaves_the_channel_empty(
+    tmp_path
+):
+    """Round 3 the only round of Pro raced, the league keeping only the latest, and its standings
+    the only ones standing (round 4's never posted). Round 3's resubmission ends cancelled, its
+    standings withdrawn, and the rounds after it are republished: no standings are posted, and
+    the standings channel is left empty until the next round's are."""
+    league = await _league(tmp_path)
+    await _keep_only_the_latest(league)
+    await _not_standing(league, LATER_ROUND_ID, OLD_LATER_STANDINGS)
+    await _withdrawn(league, ROUND_ID, OLD_STANDINGS)
+    await _ask(league, later_rounds=True)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _standings_rounds(league) == []
+    assert league.sent_to(STANDINGS_CHANNEL) == []
+    assert league.channel(STANDINGS_CHANNEL).messages == {}
 
 
 # ---------------------------------------------------------------------------
