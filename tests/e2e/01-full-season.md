@@ -402,6 +402,70 @@ Stefan Sommer for `CHL` in Division 2.
         changes: `9000000000000000001` → tentative, `9000000000000000002` → accepted, … , `9000000000000000024` → declined
       ```
 
+33. **Do:** `/test-mode advance`
+
+    **Expect:** as step 12, for Division 2:
+    - **Reply:** ``⏩ **Phase 1** for **Division 2** — **Autodromo Nazionale Monza** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
+    - **Posts** (`#d2-weather`): the Phase 1 picture, its text `<@&<Division 2 role id>>`, the
+      track `Autodromo Nazionale Monza` and the flag of Italy where `resources/league/flags/`
+      holds it, else the packaged fallback flag, reported as an image notice. Nothing in
+      `#d1-weather`.
+    - **Log:** the success line with `phase: 1`, `division: Division 2`,
+      `track: Autodromo Nazionale Monza`, `round: 1`; then
+      `📋 **Phase 1 Calculation Log** | Round 1 in **Division 2** | Autodromo Nazionale Monza` with
+      `"mu": 0.15, "sigma": 0.03`; and any notice block headed
+      `Image render notices — round 1 in **Division 2**, phase 1:`.
+
+34. **Do:** `/test-mode advance`
+
+    **Expect:** as step 13, for Division 2:
+    - **Reply:** `📨 The **RSVP notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
+    - **Log:** as step 13, with `division: Division 2`.
+    - **Posts** (`#d2-rsvp`): `<@&<Division 2 role id>>`, the picture (`Italian Grand Prix` over
+      `Autodromo Nazionale Monza`, check-in closing at 19:00 on `<YEAR+1>-03-01`), and the embed
+      titled `Season 1 Round 1 — Autodromo Nazionale Monza`, `🏁 Event Type` `Normal`. In its
+      roster, `**Bravo Motorsport**` with the one line `  *(no drivers)*`; `**Charlie GP**` with
+      one line, `  <@9000000000000000027> (Aaron Abbott) ()`; every other team two drivers; and
+      `***(Reserve)* Reserve**` last, with Rory Reid and Stefan Sommer.
+
+35. **Do:** `/attendance test rsvp division:Division 2`, and paste:
+
+    ```
+    9000000000000000025, accept
+    9000000000000000026, accept
+    9000000000000000027, accept
+    9000000000000000028, accept
+    9000000000000000029, accept
+    9000000000000000030, tentative
+    9000000000000000031, accept
+    9000000000000000032, accept
+    9000000000000000033, accept
+    9000000000000000034, accept
+    9000000000000000035, accept
+    9000000000000000036, accept
+    9000000000000000037, accept
+    9000000000000000038, accept
+    9000000000000000039, accept
+    9000000000000000040, accept
+    9000000000000000041, accept
+    9000000000000000042, accept
+    9000000000000000043, accept
+    9000000000000000044, accept
+    9000000000000000045, accept
+    ```
+
+    Diego Duarte (`…030`) answers tentative and keeps that answer to the deadline, so the season
+    holds a call ending with a tentative answer. He races all the same.
+
+    **Expect:**
+    - **Ack:** `setting 21 test RSVP answer(s) on the check-in call of **Division 2**`
+    - **Then:** `✅ Applied 21 update(s) in **Division 2**:`, one line per entry in the order
+      pasted, each `` `<id>` → accepted`` but `` `9000000000000000030` → tentative``, then
+      `🔄 The check-in call is redrawn on the change queue.`
+    - **Posts** (`#d2-rsvp`): the call edited, `(❓)` beside Diego Duarte and `(✅)` beside every
+      other driver.
+    - **Log:** as step 14, with `division: Division 2`, `updates: 21`.
+
 ### The second forecast
 
 15. **Do:** `/test-mode advance`
@@ -426,6 +490,11 @@ Stefan Sommer for `CHL` in Division 2.
     - **Log:** as step 12, with `phase: 2`; then
       `📋 **Phase 2 Calculation Log** | Round 1 in **Division 1** | Silverstone Circuit` with its
       JSON; and any notice block headed `Image render notices — round 1 in **Division 1**, phase 2:`.
+
+36. **Do:** `/test-mode advance`
+
+    **Expect:** as step 15, with `Division 2`, `Autodromo Nazionale Monza`,
+    `#d2-weather` and the Division 2 role; the Phase 1 message of step 33 deleted.
 
 ### The last notice
 
@@ -477,6 +546,14 @@ Stefan Sommer for `CHL` in Division 2.
       other driver, both reserves included.
     - **Log:** as step 14, with `updates: 5` and
       ``changes: `9000000000000000022` → accepted, `9000000000000000001` → declined, `9000000000000000005` → accepted, `9000000000000000009` → accepted, `9000000000000000024` → accepted``.
+
+37. **Do:** `/test-mode advance`
+
+    **Expect:**
+    - **Reply:** `⏰ The **RSVP last-notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
+    - **Log:** as step 16, with `division: Division 2`.
+    - **Posts** (`#d2-rsvp`), everybody having answered, pinging nobody:
+      `✅ All drivers have responded. The race is <t:<the race>:R> — please review your attendance if anything has changed.`
 
 ### The final forecast
 
@@ -848,83 +925,6 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
 
 ### Division 2's steps up to the deadline
 
-33. **Do:** `/test-mode advance`
-
-    **Expect:** as step 12, for Division 2:
-    - **Reply:** ``⏩ **Phase 1** for **Division 2** — **Autodromo Nazionale Monza** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
-    - **Posts** (`#d2-weather`): the Phase 1 picture, its text `<@&<Division 2 role id>>`, the
-      track `Autodromo Nazionale Monza` and the flag of Italy where `resources/league/flags/`
-      holds it, else the packaged fallback flag, reported as an image notice. Nothing in
-      `#d1-weather`.
-    - **Log:** the success line with `phase: 1`, `division: Division 2`,
-      `track: Autodromo Nazionale Monza`, `round: 1`; then
-      `📋 **Phase 1 Calculation Log** | Round 1 in **Division 2** | Autodromo Nazionale Monza` with
-      `"mu": 0.15, "sigma": 0.03`; and any notice block headed
-      `Image render notices — round 1 in **Division 2**, phase 1:`.
-
-34. **Do:** `/test-mode advance`
-
-    **Expect:** as step 13, for Division 2:
-    - **Reply:** `📨 The **RSVP notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
-    - **Log:** as step 13, with `division: Division 2`.
-    - **Posts** (`#d2-rsvp`): `<@&<Division 2 role id>>`, the picture (`Italian Grand Prix` over
-      `Autodromo Nazionale Monza`, check-in closing at 19:00 on `<YEAR+1>-03-01`), and the embed
-      titled `Season 1 Round 1 — Autodromo Nazionale Monza`, `🏁 Event Type` `Normal`. In its
-      roster, `**Bravo Motorsport**` with the one line `  *(no drivers)*`; `**Charlie GP**` with
-      one line, `  <@9000000000000000027> (Aaron Abbott) ()`; every other team two drivers; and
-      `***(Reserve)* Reserve**` last, with Rory Reid and Stefan Sommer.
-
-35. **Do:** `/attendance test rsvp division:Division 2`, and paste:
-
-    ```
-    9000000000000000025, accept
-    9000000000000000026, accept
-    9000000000000000027, accept
-    9000000000000000028, accept
-    9000000000000000029, accept
-    9000000000000000030, tentative
-    9000000000000000031, accept
-    9000000000000000032, accept
-    9000000000000000033, accept
-    9000000000000000034, accept
-    9000000000000000035, accept
-    9000000000000000036, accept
-    9000000000000000037, accept
-    9000000000000000038, accept
-    9000000000000000039, accept
-    9000000000000000040, accept
-    9000000000000000041, accept
-    9000000000000000042, accept
-    9000000000000000043, accept
-    9000000000000000044, accept
-    9000000000000000045, accept
-    ```
-
-    Diego Duarte (`…030`) answers tentative and keeps that answer to the deadline, so the season
-    holds a call ending with a tentative answer. He races all the same.
-
-    **Expect:**
-    - **Ack:** `setting 21 test RSVP answer(s) on the check-in call of **Division 2**`
-    - **Then:** `✅ Applied 21 update(s) in **Division 2**:`, one line per entry in the order
-      pasted, each `` `<id>` → accepted`` but `` `9000000000000000030` → tentative``, then
-      `🔄 The check-in call is redrawn on the change queue.`
-    - **Posts** (`#d2-rsvp`): the call edited, `(❓)` beside Diego Duarte and `(✅)` beside every
-      other driver.
-    - **Log:** as step 14, with `division: Division 2`, `updates: 21`.
-
-36. **Do:** `/test-mode advance`
-
-    **Expect:** as step 15, with `Division 2`, `Autodromo Nazionale Monza`,
-    `#d2-weather` and the Division 2 role; the Phase 1 message of step 33 deleted.
-
-37. **Do:** `/test-mode advance`
-
-    **Expect:**
-    - **Reply:** `⏰ The **RSVP last-notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
-    - **Log:** as step 16, with `division: Division 2`.
-    - **Posts** (`#d2-rsvp`), everybody having answered, pinging nobody:
-      `✅ All drivers have responded. The race is <t:<the race>:R> — please review your attendance if anything has changed.`
-
 38. **Do:** `/test-mode advance`
 
     **Expect:** as step 18, with `Division 2`, `Autodromo Nazionale Monza`,
@@ -1284,6 +1284,59 @@ before the team with an empty seat.
       Victor Vance and Xavier Xu, `(✅)` beside every other driver.
     - **Log:** as step 14, with `updates: 21`.
 
+75. **Do:** `/test-mode advance`
+
+    **Expect:**
+    - **Reply:** ``⏩ **Phase 1** for **Division 2** — **Circuit de Spa-Francorchamps** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
+    - **Posts** (`#d2-weather`): the Phase 1 picture, the track `Circuit de Spa-Francorchamps` and
+      the flag of Belgium where `resources/league/flags/` holds it, else the packaged fallback
+      flag, reported as an image notice.
+    - **Log:** as step 33, with `track: Circuit de Spa-Francorchamps`, `round: 2`.
+
+76. **Do:** `/test-mode advance`
+
+    **Expect:**
+    - **Reply:** `📨 The **RSVP notice** for **Division 2** — **Round 2** (**Circuit de Spa-Francorchamps**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
+    - **Posts** (`#d2-rsvp`): as step 34, the embed titled
+      `Season 1 Round 2 — Circuit de Spa-Francorchamps`, `🏁 Event Type` `Sprint`.
+    - **Log:** as step 34, with `round: 2`.
+
+77. **Do:** `/attendance test rsvp division:Division 2`, and paste:
+
+    ```
+    9000000000000000025, accept
+    9000000000000000026, accept
+    9000000000000000027, accept
+    9000000000000000028, accept
+    9000000000000000029, accept
+    9000000000000000030, accept
+    9000000000000000031, accept
+    9000000000000000032, accept
+    9000000000000000033, accept
+    9000000000000000034, accept
+    9000000000000000035, accept
+    9000000000000000036, accept
+    9000000000000000038, accept
+    9000000000000000039, decline
+    9000000000000000040, accept
+    9000000000000000041, accept
+    9000000000000000042, accept
+    9000000000000000043, accept
+    9000000000000000044, accept
+    ```
+
+    Kai Kimura (`…037`) is left out: he never answers. Stefan Sommer (`…045`) answers after the
+    last notice.
+
+    **Expect:**
+    - **Ack:** `setting 19 test RSVP answer(s) on the check-in call of **Division 2**`
+    - **Then:** `✅ Applied 19 update(s) in **Division 2**:`, one line per entry in the order
+      pasted, each `` `<id>` → accepted`` but `` `9000000000000000039` → declined``, then
+      `🔄 The check-in call is redrawn on the change queue.`
+    - **Posts** (`#d2-rsvp`): the call edited: `(❌)` beside Marco Moretti, `()` beside Kai Kimura
+      and Stefan Sommer, `(✅)` beside every other driver, Diego Duarte included.
+    - **Log:** as step 14, with `division: Division 2`, `updates: 19`.
+
 57. **Do:** `/test-mode advance`
 
     **Expect:**
@@ -1292,6 +1345,11 @@ before the team with an empty seat.
       `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying`, `Feature Race`. The Phase 1 message
       of step 53 is deleted.
     - **Log:** as step 53, with `phase: 2`.
+
+78. **Do:** `/test-mode advance`
+
+    **Expect:** as step 57, for `Division 2`, `Circuit de Spa-Francorchamps` and
+    `#d2-weather`: four sessions; the Phase 1 message of step 75 deleted.
 
 58. **Do:** `/test-mode advance`
 
@@ -1322,6 +1380,26 @@ before the team with an empty seat.
     - **Posts** (`#d1-rsvp`): the call edited, `(✅)` now beside Xavier Xu.
     - **Log:** as step 14, with `updates: 1` and
       ``changes: `9000000000000000024` → accepted``.
+
+79. **Do:** `/test-mode advance`
+
+    **Expect:**
+    - **Reply:** `⏰ The **RSVP last-notice** for **Division 2** — **Round 2** (**Circuit de Spa-Francorchamps**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
+    - **Log:** as step 37, with `round: 2`.
+    - **Posts** (`#d2-rsvp`):
+      ```
+      ⏰ **RSVP Reminder** — the race is <t:<the race>:R>. Please confirm your attendance:
+      <@9000000000000000037> (Kai Kimura)
+      ```
+
+80. **Do:** `/attendance test rsvp division:Division 2`, and paste:
+
+    ```
+    9000000000000000045, accept
+    ```
+
+    **Expect:** as step 59, for **Division 2** and
+    `` `9000000000000000045` → accepted``: `(✅)` now beside Stefan Sommer.
 
 60. **Do:** `/test-mode advance`
 
@@ -1617,84 +1695,6 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
       ```
 
 ### Division 2
-
-75. **Do:** `/test-mode advance`
-
-    **Expect:**
-    - **Reply:** ``⏩ **Phase 1** for **Division 2** — **Circuit de Spa-Francorchamps** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
-    - **Posts** (`#d2-weather`): the Phase 1 picture, the track `Circuit de Spa-Francorchamps` and
-      the flag of Belgium where `resources/league/flags/` holds it, else the packaged fallback
-      flag, reported as an image notice.
-    - **Log:** as step 33, with `track: Circuit de Spa-Francorchamps`, `round: 2`.
-
-76. **Do:** `/test-mode advance`
-
-    **Expect:**
-    - **Reply:** `📨 The **RSVP notice** for **Division 2** — **Round 2** (**Circuit de Spa-Francorchamps**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
-    - **Posts** (`#d2-rsvp`): as step 34, the embed titled
-      `Season 1 Round 2 — Circuit de Spa-Francorchamps`, `🏁 Event Type` `Sprint`.
-    - **Log:** as step 34, with `round: 2`.
-
-77. **Do:** `/attendance test rsvp division:Division 2`, and paste:
-
-    ```
-    9000000000000000025, accept
-    9000000000000000026, accept
-    9000000000000000027, accept
-    9000000000000000028, accept
-    9000000000000000029, accept
-    9000000000000000030, accept
-    9000000000000000031, accept
-    9000000000000000032, accept
-    9000000000000000033, accept
-    9000000000000000034, accept
-    9000000000000000035, accept
-    9000000000000000036, accept
-    9000000000000000038, accept
-    9000000000000000039, decline
-    9000000000000000040, accept
-    9000000000000000041, accept
-    9000000000000000042, accept
-    9000000000000000043, accept
-    9000000000000000044, accept
-    ```
-
-    Kai Kimura (`…037`) is left out: he never answers. Stefan Sommer (`…045`) answers after the
-    last notice.
-
-    **Expect:**
-    - **Ack:** `setting 19 test RSVP answer(s) on the check-in call of **Division 2**`
-    - **Then:** `✅ Applied 19 update(s) in **Division 2**:`, one line per entry in the order
-      pasted, each `` `<id>` → accepted`` but `` `9000000000000000039` → declined``, then
-      `🔄 The check-in call is redrawn on the change queue.`
-    - **Posts** (`#d2-rsvp`): the call edited: `(❌)` beside Marco Moretti, `()` beside Kai Kimura
-      and Stefan Sommer, `(✅)` beside every other driver, Diego Duarte included.
-    - **Log:** as step 14, with `division: Division 2`, `updates: 19`.
-
-78. **Do:** `/test-mode advance`
-
-    **Expect:** as step 57, for `Division 2`, `Circuit de Spa-Francorchamps` and
-    `#d2-weather`: four sessions; the Phase 1 message of step 75 deleted.
-
-79. **Do:** `/test-mode advance`
-
-    **Expect:**
-    - **Reply:** `⏰ The **RSVP last-notice** for **Division 2** — **Round 2** (**Circuit de Spa-Francorchamps**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
-    - **Log:** as step 37, with `round: 2`.
-    - **Posts** (`#d2-rsvp`):
-      ```
-      ⏰ **RSVP Reminder** — the race is <t:<the race>:R>. Please confirm your attendance:
-      <@9000000000000000037> (Kai Kimura)
-      ```
-
-80. **Do:** `/attendance test rsvp division:Division 2`, and paste:
-
-    ```
-    9000000000000000045, accept
-    ```
-
-    **Expect:** as step 59, for **Division 2** and
-    `` `9000000000000000045` → accepted``: `(✅)` now beside Stefan Sommer.
 
 81. **Do:** `/test-mode advance`
 
@@ -2016,6 +2016,56 @@ the round's reports are approved. Both reserves decline, so none is placed.
        Wouters and Xavier Xu, `(✅)` beside every other driver.
      - **Log:** as step 14, with `updates: 23`.
 
+114. **Do:** `/test-mode advance`
+
+     **Expect:** as step 33, with **Circuit Zandvoort**, the flag of the Netherlands where
+     `resources/league/flags/` holds it, else the packaged fallback flag, reported as an image
+     notice, and `round: 3`.
+
+115. **Do:** `/test-mode advance`
+
+     **Expect:** as step 34, with `**Round 3** (**Circuit Zandvoort**)`, the embed
+     titled `Season 1 Round 3 — Circuit Zandvoort`, `🏁 Event Type` `Normal`, and `round: 3`.
+
+116. **Do:** `/attendance test rsvp division:Division 2`, and paste:
+
+     ```
+     9000000000000000025, accept
+     9000000000000000026, accept
+     9000000000000000027, accept
+     9000000000000000028, accept
+     9000000000000000029, accept
+     9000000000000000030, accept
+     9000000000000000031, accept
+     9000000000000000032, accept
+     9000000000000000033, accept
+     9000000000000000034, accept
+     9000000000000000035, accept
+     9000000000000000036, accept
+     9000000000000000038, accept
+     9000000000000000039, accept
+     9000000000000000040, accept
+     9000000000000000041, accept
+     9000000000000000042, accept
+     9000000000000000043, accept
+     9000000000000000044, accept
+     ```
+
+     Kai Kimura (`…037`) is left out again; Stefan Sommer (`…045`) answers after the last notice.
+
+     **Expect:**
+     - **Ack:** `setting 19 test RSVP answer(s) on the check-in call of **Division 2**`
+     - **Then:** `✅ Applied 19 update(s) in **Division 2**:`, one line per entry, each
+       `` `<id>` → accepted``, then `🔄 The check-in call is redrawn on the change queue.`
+     - **Posts** (`#d2-rsvp`): the call edited: `()` beside Kai Kimura and Stefan Sommer, `(✅)`
+       beside every other driver, Marco Moretti included.
+     - **Log:** as step 14, with `division: Division 2`, `updates: 19`.
+
+117. **Do:** `/test-mode advance`
+
+     **Expect:** as step 36, with `Circuit Zandvoort` and the Normal round's two
+     sessions; the Phase 1 message of step 114 deleted.
+
 102. **Do:** `/test-mode advance`
 
      **Expect:** as step 58, with `**Round 3** (**Mystery**)` and `round: 3`, the
@@ -2024,6 +2074,19 @@ the round's reports are approved. Both reserves decline, so none is placed.
      ⏰ **RSVP Reminder** — the race is <t:<the race>:R>. Please confirm your attendance:
      <@9000000000000000016> (Pim Prasert)
      ```
+
+118. **Do:** `/test-mode advance`
+
+     **Expect:** as step 79, with `**Round 3** (**Circuit Zandvoort**)` and `round: 3`:
+     the reminder names Kai Kimura alone.
+
+119. **Do:** `/attendance test rsvp division:Division 2`, and paste:
+
+     ```
+     9000000000000000045, accept
+     ```
+
+     **Expect:** as step 80.
 
 103. **Do:** `/test-mode advance`
 
@@ -2224,69 +2287,6 @@ the auto-sack. The two thresholds cannot both be active, so the auto-reserve goe
 Division 2's last round crosses the auto-sack threshold: Kai Kimura, on 3 after his pardon in
 Round 2, never answers again and does not race, for 5 more. Its race paste is refused once for
 its order, and its fastest lap goes to a driver outside the first fifteen, so nobody scores it.
-
-114. **Do:** `/test-mode advance`
-
-     **Expect:** as step 33, with **Circuit Zandvoort**, the flag of the Netherlands where
-     `resources/league/flags/` holds it, else the packaged fallback flag, reported as an image
-     notice, and `round: 3`.
-
-115. **Do:** `/test-mode advance`
-
-     **Expect:** as step 34, with `**Round 3** (**Circuit Zandvoort**)`, the embed
-     titled `Season 1 Round 3 — Circuit Zandvoort`, `🏁 Event Type` `Normal`, and `round: 3`.
-
-116. **Do:** `/attendance test rsvp division:Division 2`, and paste:
-
-     ```
-     9000000000000000025, accept
-     9000000000000000026, accept
-     9000000000000000027, accept
-     9000000000000000028, accept
-     9000000000000000029, accept
-     9000000000000000030, accept
-     9000000000000000031, accept
-     9000000000000000032, accept
-     9000000000000000033, accept
-     9000000000000000034, accept
-     9000000000000000035, accept
-     9000000000000000036, accept
-     9000000000000000038, accept
-     9000000000000000039, accept
-     9000000000000000040, accept
-     9000000000000000041, accept
-     9000000000000000042, accept
-     9000000000000000043, accept
-     9000000000000000044, accept
-     ```
-
-     Kai Kimura (`…037`) is left out again; Stefan Sommer (`…045`) answers after the last notice.
-
-     **Expect:**
-     - **Ack:** `setting 19 test RSVP answer(s) on the check-in call of **Division 2**`
-     - **Then:** `✅ Applied 19 update(s) in **Division 2**:`, one line per entry, each
-       `` `<id>` → accepted``, then `🔄 The check-in call is redrawn on the change queue.`
-     - **Posts** (`#d2-rsvp`): the call edited: `()` beside Kai Kimura and Stefan Sommer, `(✅)`
-       beside every other driver, Marco Moretti included.
-     - **Log:** as step 14, with `division: Division 2`, `updates: 19`.
-
-117. **Do:** `/test-mode advance`
-
-     **Expect:** as step 36, with `Circuit Zandvoort` and the Normal round's two
-     sessions; the Phase 1 message of step 114 deleted.
-
-118. **Do:** `/test-mode advance`
-
-     **Expect:** as step 79, with `**Round 3** (**Circuit Zandvoort**)` and `round: 3`:
-     the reminder names Kai Kimura alone.
-
-119. **Do:** `/attendance test rsvp division:Division 2`, and paste:
-
-     ```
-     9000000000000000045, accept
-     ```
-
-     **Expect:** as step 80.
 
 120. **Do:** `/test-mode advance`
 
