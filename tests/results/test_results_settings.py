@@ -27,7 +27,7 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.framework.utils.interaction_errors import failure_reply
 from leaguebot.core.utils.season_gate import stage_refusal
-from tests.support.change_queue import MEMBER_ID, change_rows, run_queue
+from tests.support.change_queue import MEMBER_ID, change_rows, panel_closings, run_queue
 from tests.support.settings_league import (
     audit_rows,
     fault_in,
@@ -844,6 +844,46 @@ async def test_a_removal_asked_without_confirmation_is_refused_when_a_setup_seas
     assert last_said(asked) == reply
     assert await log_lines(league) == [_refused("`/results config remove`", reply)]
     assert await _rows(league.db_path, STORE) == [(CONFIG,)]
+
+
+@pytest.mark.xfail(strict=True, reason="#782: a removal confirmed for a setup season still runs "
+                                       "once that season is approved")
+async def test_a_removal_confirmed_before_the_season_was_approved_is_refused_when_it_runs(
+    tmp_path
+):
+    """`/results config remove Standard` while season 1, in setup, stands on it: Admin presses
+    ✅ Remove it anyway, and before the removal runs season 1 is approved, so it now scores by
+    Standard. The panel reads "✅ Confirmed. The outcome follows."; the outcome is the refusal
+    naming Season #1 as under way, one refusal line records it, and Standard stays in the store,
+    still attached to season 1, with no audit entry."""
+    league = await _league(tmp_path, season="setup")
+    asked = await CASES["config-remove"].ask(league)
+    sent = asked.response.send_message.await_args_list + asked.followup.send.await_args_list
+    view = next(call.kwargs["view"] for call in sent if call.kwargs.get("view") is not None)
+    button = next(item for item in view.children
+                  if isinstance(item, discord.ui.Button) and "Remove it anyway" in item.label)
+    press = interaction(league.bot)
+    await button.callback(press)
+    await _write(
+        league.db_path, "UPDATE seasons SET status = 'ACTIVE', stage = 'ONGOING' WHERE id = ?",
+        SEASON_ID,
+    )
+    await run_queue(league.bot)
+
+    reply = (
+        f"❌ **{CONFIG}** cannot be removed: Season #1 is under way and scores by it. "
+        "It can be removed once that season has ended."
+    )
+    assert panel_closings(press.response.edit_message) == ["✅ Confirmed. The outcome follows."]
+    assert last_said(press) == reply
+    [line] = await log_lines(league)
+    assert line.startswith("⛔ ")
+    assert "Remove it anyway" in line
+    assert "`/results config remove`" in line
+    assert line.endswith(f"refused for {NAMED} — {reply.removeprefix('❌ ')}")
+    assert await _rows(league.db_path, STORE) == [(CONFIG,)]
+    assert await _rows(league.db_path, LINKS) == [(SEASON_ID, CONFIG)]
+    assert await audit_rows(league.db_path) == []
 
 
 async def test_an_approval_in_hand_refuses_a_staging_asked_before_it_when_it_runs(tmp_path):

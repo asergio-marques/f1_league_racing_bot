@@ -81,6 +81,16 @@ async def _remove_gone_meanwhile(league: Any, asked: Any) -> None:
     await run_queue(league.bot)
 
 
+async def _remove_held_by_running_season(league: Any, asked: Any) -> None:
+    """Attach CONFIG to the running season 1, then ask its removal."""
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "INSERT INTO season_points_links (season_id, config_name) VALUES (1, ?)", (CONFIG,)
+        )
+        await db.commit()
+    await undecorate(ResultsCog.config_remove)(ResultsCog(league.bot), asked, CONFIG)
+
+
 _MENTION_REFUSAL = (
     "A mention of a member in the configuration name would notify them wherever it is "
     "posted. Remove it, then try again."
@@ -111,6 +121,16 @@ def _case(case_id, command, run, reply, *, season_status="SETUP", at_once=True, 
         _case(
             "remove-gone-meanwhile", "results config remove", _remove_gone_meanwhile,
             f"❌ Config **{CONFIG}** not found.", at_once=False,
+        ),
+        _case(
+            "remove-held-by-running-season", "results config remove",
+            _remove_held_by_running_season,
+            f"❌ **{CONFIG}** cannot be removed: Season #1 is under way and scores by it. "
+            "It can be removed once that season has ended.",
+            season_status="ACTIVE",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#782: a running season's configuration can be removed"
+            ),
         ),
         _case(
             "session-not-found", "results config session",

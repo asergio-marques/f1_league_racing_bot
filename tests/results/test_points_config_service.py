@@ -198,6 +198,44 @@ async def test_setup_seasons_linking_is_empty_when_nothing_stands_on_it(db_path)
     assert await setup_seasons_linking(db_path, "Standard") == []
 
 
+@pytest.mark.xfail(strict=True, reason="#782: running_season_holding is not written yet")
+@pytest.mark.asyncio
+async def test_running_season_holding_names_the_approved_season(db_path):
+    """What `/results config remove` refuses on: the running season scores by the name."""
+    from leaguebot.results.services.points.points_config_service import running_season_holding
+
+    await create_config(db_path, config_name="Standard")
+    await _make_season(db_path, season_id=2, status="ACTIVE", number=2)
+    await _link(db_path, 2, "Standard")
+
+    assert await running_season_holding(db_path, "Standard") == (2, 2)
+
+
+@pytest.mark.xfail(strict=True, reason="#782: running_season_holding is not written yet")
+@pytest.mark.parametrize(
+    ("status", "linked_to"),
+    [
+        ("SETUP", "Standard"),
+        ("COMPLETED", "Standard"),
+        ("CANCELLED", "Standard"),
+        ("ACTIVE", "Half Points"),
+    ],
+    ids=["setup", "completed", "cancelled", "active-on-another-name"],
+)
+@pytest.mark.asyncio
+async def test_running_season_holding_names_no_season_not_under_way(db_path, status, linked_to):
+    """A season in setup is asked about instead, a finished one keeps its record, and a running
+    season on another name holds nothing of this one: none of them stops the removal."""
+    from leaguebot.results.services.points.points_config_service import running_season_holding
+
+    await create_config(db_path, config_name="Standard")
+    await create_config(db_path, config_name="Half Points")
+    await _make_season(db_path, season_id=1, status=status)
+    await _link(db_path, 1, linked_to)
+
+    assert await running_season_holding(db_path, "Standard") is None
+
+
 @pytest.mark.asyncio
 async def test_config_exists_answers_by_name(db_path):
     """A configuration added is in the store under its name. A name already taken is the
