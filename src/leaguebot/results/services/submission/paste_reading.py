@@ -293,8 +293,9 @@ def extract_fl_override(lines: list[str]) -> tuple[int | None, list[str], str | 
     Returns ``(fl_driver_id, remaining_lines, refusal)``.  If neither end matches, returns
     ``(None, lines, None)`` with *lines* unchanged.  A line at both ends names no holder: both
     are stripped and the refusal says only one may be given.  A paste of the one line counts it
-    once.  Only meaningful for race sessions: `extract_current_fl_override` refuses the line in
-    a qualifying session before it reaches here.
+    once.  Only meaningful for race sessions: for a qualifying session
+    `extract_current_fl_override` uses it only to find and strip the line, then refuses it
+    with its own reason.
     """
     last = next((i for i in range(len(lines) - 1, -1, -1) if lines[i].strip()), None)
     if last is None:
