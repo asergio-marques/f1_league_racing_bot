@@ -14,8 +14,9 @@ and driver, and its conventions for the acknowledgement and the log line.
 
 A fake driver is created, at Not Signed Up, and removed **in any stage of the season** while test
 mode is on (`test_roster_changes.standing_refusal_on`). What the roster keeps is a fake driver who
-has ever signed up, which nothing frees, one who has raced or holds a
-confirmed seat, which only `/driver sack` frees, and one part way through a signup. The base
+has ever signed up, which nothing frees, one who has raced or carries the former-driver flag,
+which nothing frees either, one who holds a confirmed seat, which only `/driver sack` frees, and
+one part way through a signup. The base
 ends with Season #1 approved and ongoing, every Fixture driver signed up and in a confirmed seat,
 so the restored base is where those refusals are shown (Part B).
 
@@ -209,7 +210,7 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
    - **Reply:** `⛔ **Division 1** holds fake drivers who have signed up: **Adam Archer**, **Bruno Bianchi**, **Carlos Cortes**, **Dirk Dekker**, **Emil Engel**, **Felix Fournier**, **Gabriel Gomes**, **Hiro Hayashi**, **Ian Irwin**, **Jari Jokinen**, **Kevin Keller**, **Liam Lavoie**, **Mateo Morales**, **Niels Nygaard**, **Olivier Orsini**, **Pim Prasert**, **Quinn Quayle**, **Rafael Rossi**, **Samuel Shaw**, **Tomas Torres**, **Ugo Ulivi**, **Victor Vance**, **Willem Wouters**, **Xavier Xu**. A fake driver who has signed up is never removed.`
    - **Log:** ``⛔ `/test-mode roster clear` refused for <you> — **Division 1** holds fake drivers who have signed up: **Adam Archer**, **Bruno Bianchi**, **Carlos Cortes**, **Dirk Dekker**, **Emil Engel**, **Felix Fournier**, **Gabriel Gomes**, **Hiro Hayashi**, **Ian Irwin**, **Jari Jokinen**, **Kevin Keller**, **Liam Lavoie**, **Mateo Morales**, **Niels Nygaard**, **Olivier Orsini**, **Pim Prasert**, **Quinn Quayle**, **Rafael Rossi**, **Samuel Shaw**, **Tomas Torres**, **Ugo Ulivi**, **Victor Vance**, **Willem Wouters**, **Xavier Xu**. A fake driver who has signed up is never removed.``
    - Every one of the 24 has signed up, so all are named in this one sentence, each once, and no
-     sentence of drivers who raced or hold a seat follows it.
+     sentence of drivers who raced, carry the former-driver flag or hold a seat follows it.
 
 9. **`/test-mode set-former-driver` takes a mention or an ID**, a fake driver's included. **Do:**
    `/test-mode set-former-driver user:1234 value:True`
@@ -236,12 +237,13 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
         former_driver: False -> True
       ```
 
-11. **A driver who has raced.** The flag counts as racing. **Do:**
+11. **A driver who carries the former-driver flag.** The flag counts as racing, but no result is
+    recorded for Zoe Zimmer, so the reply names the flag and gives no `/driver sack` advice. **Do:**
     `/test-mode roster remove user_id:9000000000000000101`
 
     **Expect:**
-    - **Reply:** ``⛔ **Zoe Zimmer** has raced or holds a confirmed seat. Run `/driver sack` first; a fake driver who has raced is never removed.``
-    - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — **Zoe Zimmer** has raced or holds a confirmed seat. Run `/driver sack` first; a fake driver who has raced is never removed.``
+    - **Reply:** ``⛔ **Zoe Zimmer** carries the former-driver flag, and a fake driver who carries it is never removed.``
+    - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — **Zoe Zimmer** carries the former-driver flag, and a fake driver who carries it is never removed.``
     - Zoe Zimmer is never removed: the season's end keeps every fake driver (step 31).
 
 12. **A driver nobody placed.** **Do:** `/test-mode roster remove user_id:9000000000000000046`

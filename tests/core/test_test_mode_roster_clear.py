@@ -55,13 +55,27 @@ _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enable
 _NO_DIVISION = "⛔ Division 'Gold' not found in the active season."
 
 
-def _kept(names: str) -> str:
-    """The refusal of a clear of Am holding the fake drivers *names* who have raced or hold a
-    confirmed seat."""
+def _raced(names: str) -> str:
+    """The refusal of a clear of Am holding the fake drivers *names* who have raced."""
     return (
-        f"⛔ **Am** holds fake drivers who have raced or hold a confirmed seat: {names}. "
-        "Run `/driver sack` first; a fake driver who has raced is never removed."
+        f"⛔ **Am** holds fake drivers who have raced: {names}. A fake driver who has raced is "
+        "never removed."
     )
+
+
+def _flagged(names: str) -> str:
+    """The refusal of a clear of Am holding the fake drivers *names* who carry the former-driver
+    flag, with no record of racing."""
+    return (
+        f"⛔ **Am** holds fake drivers who carry the former-driver flag: {names}. A fake driver "
+        "who carries it is never removed."
+    )
+
+
+def _seated(names: str) -> str:
+    """The refusal of a clear of Am holding the fake drivers *names* kept only by a confirmed
+    seat."""
+    return f"⛔ **Am** holds fake drivers in a confirmed seat: {names}. Run `/driver sack` first."
 
 
 def _signed_up_kept(names: str) -> str:
@@ -324,16 +338,48 @@ async def _alpha_confirmed(league) -> None:
     )
 
 
-async def _both_raced(league) -> None:
-    """Mock Alpha carries the former-driver flag, as a driver sacked after racing does, and
-    results holds a record of Mock Beta in Am: the modules, asked which divisions an account
-    raced in, name Am for Mock Beta's ID and none for any other."""
+async def _alpha_flagged(league) -> None:
+    """Mock Alpha carries the former-driver flag, as a driver sacked after racing does."""
     await league.write(
         "UPDATE driver_profiles SET former_driver = 1 WHERE discord_user_id = ?", ALPHA
     )
 
+
+async def _alpha_flagged_and_beta_raced(league) -> None:
+    """Mock Alpha carries the former-driver flag, and results holds a record of Mock Beta in Am:
+    the modules, asked which divisions an account raced in, name Am for Mock Beta's ID and none
+    for any other."""
+    await _alpha_flagged(league)
+
     async def raced_in(db, accounts):
         return {AM} if BETA in accounts else set()
+
+    league.bot.divisions_raced_read.subscribe(raced_in)
+
+
+async def _alpha_flagged_and_beta_confirmed(league) -> None:
+    """Mock Alpha carries the former-driver flag, and Mock Beta's McLaren seat in Am is confirmed;
+    neither has a record of racing."""
+    await _alpha_flagged(league)
+    await league.write(
+        "UPDATE driver_season_assignments SET committed = 1 WHERE driver_profile_id = "
+        "(SELECT id FROM driver_profiles WHERE discord_user_id = ?)",
+        BETA,
+    )
+
+
+async def _alpha_raced_and_both_confirmed(league) -> None:
+    """Results holds a record of Mock Alpha in Am, and Mock Alpha's and Mock Beta's McLaren seats
+    in Am are both confirmed; Mock Beta has no record of racing."""
+    await _alpha_confirmed(league)
+    await league.write(
+        "UPDATE driver_season_assignments SET committed = 1 WHERE driver_profile_id = "
+        "(SELECT id FROM driver_profiles WHERE discord_user_id = ?)",
+        BETA,
+    )
+
+    async def raced_in(db, accounts):
+        return {AM} if ALPHA in accounts else set()
 
     league.bot.divisions_raced_read.subscribe(raced_in)
 
@@ -371,17 +417,29 @@ async def _alpha_signed_up_and_both_confirmed(league) -> None:
         pytest.param(_test_mode_off, "Am", _NOT_IN_TEST_MODE, id="test mode off"),
         pytest.param(None, "Gold", _NO_DIVISION, id="a division the season does not hold"),
         pytest.param(
-            _alpha_confirmed, "Am", _kept("**Mock Alpha**"), id="a confirmed seat",
+            _alpha_confirmed, "Am", _seated("**Mock Alpha**"), id="a confirmed seat",
         ),
         pytest.param(
-            _both_raced, "Am", _kept("**Mock Alpha**, **Mock Beta**"), id="two who raced",
+            _alpha_flagged_and_beta_raced, "Am",
+            f"{_raced('**Mock Beta**')} {_flagged('**Mock Alpha**')[2:]}",
+            id="one who raced and one flagged",
+        ),
+        pytest.param(
+            _alpha_flagged_and_beta_confirmed, "Am",
+            f"{_flagged('**Mock Alpha**')} {_seated('**Mock Beta**')[2:]}",
+            id="one flagged and one in a confirmed seat",
+        ),
+        pytest.param(
+            _alpha_raced_and_both_confirmed, "Am",
+            f"{_raced('**Mock Alpha**')} {_seated('**Mock Beta**')[2:]}",
+            id="one who raced in a confirmed seat and one in a confirmed seat",
         ),
         pytest.param(
             _alpha_signed_up, "Am", _signed_up_kept("**Mock Alpha**"), id="one who signed up",
         ),
         pytest.param(
             _alpha_signed_up_and_both_confirmed, "Am",
-            f"{_signed_up_kept('**Mock Alpha**')} {_kept('**Mock Beta**')[2:]}",
+            f"{_signed_up_kept('**Mock Alpha**')} {_seated('**Mock Beta**')[2:]}",
             id="one who signed up and one confirmed who never did",
         ),
     ],
@@ -390,18 +448,25 @@ async def test_it_is_refused_at_the_ask(league, meanwhile, division, refusal):
     """Run against a live season this would delete real drivers. The season is in Placements
     under test mode, Mock Alpha and Mock Beta fake drivers at McLaren in Am; then test mode is
     switched off; or Mock Alpha's seat is confirmed; or Mock Alpha carries the former-driver flag
-    and results holds a record of Mock Beta racing in Am; or none of these. Admin (77) runs
-    `/test-mode roster clear` of Am, or of Gold, which the season does not hold. They are refused
-    at once, seen by them alone: in the words the command has always used; or, for Am holding a
-    fake driver who has raced or holds a confirmed seat, the whole division refused, "**Am**
-    holds fake drivers who have raced or hold a confirmed seat: **Mock Alpha**[, **Mock Beta**].
-    Run `/driver sack` first; a fake driver who has raced is never removed.", naming every such
-    driver and no other. Where Mock Alpha holds a signup record, approved or rejected, the reply
-    names them first, and once, in a sentence of its own: "**Am** holds fake drivers who have
-    signed up: **Mock Alpha**. A fake driver who has signed up is never removed.";
-    where Mock Beta, who never signed up, holds a confirmed seat beside Mock Alpha's, the same
-    line goes on to name Mock Beta alone in today's sentence, without a second ⛔. Nothing is
-    queued, every driver stands, Mock Beta included
+    and results holds a record of Mock Beta racing in Am, or Mock Beta's seat is confirmed; or
+    results holds a record of Mock Alpha racing in Am and both seats are confirmed; or none of
+    these. Admin (77) runs `/test-mode roster clear` of Am, or of Gold, which the season
+    does not hold. They are refused at once, seen by them alone: in the words the command has
+    always used; or, for Am holding a fake driver who is kept, the whole division refused, naming
+    every such driver and no other, each once, grouped by the reason that keeps them, one
+    sentence for each reason that holds, in the order raced, flag, seat, whatever order the
+    drivers were created in, a driver kept for several reasons named in the first of them alone,
+    so that Mock Alpha, raced and seated, is named among those who have raced and Mock Beta alone
+    in the seat's sentence: "**Am** holds fake drivers who have raced: **Mock Beta**. A fake
+    driver who has raced is never removed."; "**Am** holds fake drivers who carry the
+    former-driver flag: **Mock Alpha**. A fake driver who carries it is never removed."; and
+    "**Am** holds fake drivers in a confirmed seat: **Mock Alpha**. Run `/driver sack` first.",
+    `/driver sack` named only for a seat. Where Mock Alpha holds a signup record, approved or
+    rejected, the reply names them first, and once, in a sentence of its own: "**Am** holds fake
+    drivers who have signed up: **Mock Alpha**. A fake driver who has signed up is never
+    removed."; where Mock Beta, who never signed up, holds a confirmed seat beside Mock Alpha's,
+    the same line goes on to name Mock Beta alone in the seat's sentence. Only the first
+    sentence carries ⛔. Nothing is queued, every driver stands, Mock Beta included
     where only Mock Alpha is named, the bot's delete hook is not called, nothing is audited, and
     the log channel takes the refusal line."""
     if meanwhile is not None:
@@ -426,7 +491,7 @@ async def test_it_is_refused_at_the_ask(league, meanwhile, division, refusal):
     [
         pytest.param(_test_mode_off, _NOT_IN_TEST_MODE, id="test mode turned off"),
         pytest.param(
-            _alpha_confirmed, _kept("**Mock Alpha**"), id="a seat confirmed",
+            _alpha_confirmed, _seated("**Mock Alpha**"), id="a seat confirmed",
         ),
     ],
 )

@@ -32,6 +32,7 @@ once it is discarded says nobody was added.
 from __future__ import annotations
 
 import json
+from enum import Enum
 from typing import Any
 
 import aiosqlite
@@ -85,6 +86,15 @@ SAVE = "save"
 #: `/test-mode roster add` as the line names it.
 ADD_COMMAND = "/test-mode roster add"
 
+
+class KeptReason(Enum):
+    """Why a fake driver is kept, in the order the reasons are told: the most final first."""
+
+    RACED = "raced"
+    FORMER_DRIVER = "former driver"
+    CONFIRMED_SEAT = "confirmed seat"
+
+
 #: What `roster remove` answers a fake driver who has signed up, ahead of every other reason, a
 #: signup once made being kept for good.
 SIGNED_UP_REMOVAL = (
@@ -92,23 +102,47 @@ SIGNED_UP_REMOVAL = (
     "removed."
 )
 
-#: What `roster remove` answers a fake driver part way through a signup, and what it and `roster
-#: clear` answer one who has raced or holds a confirmed seat, which only `/driver sack` undoes.
+#: What `roster remove` answers a fake driver part way through a signup.
 SIGNUP_UNDER_WAY = (
     "⛔ **{driver_name}** has a signup in progress. Finish it — approve or reject it — or cancel "
     "it first."
 )
-KEPT_REMOVAL = (
-    "⛔ **{driver_name}** has raced or holds a confirmed seat. Run `/driver sack` first; a fake "
-    "driver who has raced is never removed."
-)
-KEPT_CLEARING = (
-    "⛔ **{division}** holds fake drivers who have raced or hold a confirmed seat: {names}. "
-    "Run `/driver sack` first; a fake driver who has raced is never removed."
-)
+
+#: What `roster remove` answers a fake driver kept for the reason that holds, the most final one.
+#: Only a confirmed seat is undone by `/driver sack`, so only its text says to run it.
+KEPT_REMOVAL = {
+    KeptReason.RACED: (
+        "⛔ **{driver_name}** has raced, and a fake driver who has raced is never removed."
+    ),
+    KeptReason.FORMER_DRIVER: (
+        "⛔ **{driver_name}** carries the former-driver flag, and a fake driver who carries it is "
+        "never removed."
+    ),
+    KeptReason.CONFIRMED_SEAT: (
+        "⛔ **{driver_name}** holds a confirmed seat. Run `/driver sack` first."
+    ),
+}
+
+#: What `roster clear` answers a division holding fake drivers kept for each reason, one sentence
+#: per reason in the order of `KeptReason`, each driver named in the sentence of the reason that
+#: holds of it alone.
+KEPT_CLEARING = {
+    KeptReason.RACED: (
+        "⛔ **{division}** holds fake drivers who have raced: {names}. A fake driver who has "
+        "raced is never removed."
+    ),
+    KeptReason.FORMER_DRIVER: (
+        "⛔ **{division}** holds fake drivers who carry the former-driver flag: {names}. A fake "
+        "driver who carries it is never removed."
+    ),
+    KeptReason.CONFIRMED_SEAT: (
+        "⛔ **{division}** holds fake drivers in a confirmed seat: {names}. "
+        "Run `/driver sack` first."
+    ),
+}
 
 #: What `roster clear` answers, first and in a sentence of its own, a division holding fake drivers
-#: who have signed up; the sentence of those who raced or hold a confirmed seat follows it.
+#: who have signed up; the sentences of those kept for each other reason follow it.
 SIGNED_UP_CLEARING = (
     "⛔ **{division}** holds fake drivers who have signed up: {names}. A fake driver who has "
     "signed up is never removed."
@@ -164,26 +198,30 @@ async def standing_refusal_on(db: aiosqlite.Connection) -> str | None:
     return None
 
 
-async def has_raced_or_holds_a_confirmed_seat(
+async def why_kept_on(
     db: aiosqlite.Connection, driver: FakeDriver, divisions_raced_read: AwaitedHook
-) -> bool:
-    """Whether the fake driver has raced or holds a confirmed seat. Has raced: the former-driver
-    flag is set, or a module asked through *divisions_raced_read* holds a record of them in some
-    division. Holds a confirmed seat: they hold a committed placement now. A membership row a
-    confirmed placement once left is neither: a driver `/driver sack` freed without their racing
-    is removable. Such a driver is undone only by `/driver sack`, never removed. A placement of a
-    finished season is that season's record, not a seat held now, so a fake driver kept from one is
-    judged by the live season's placements alone."""
+) -> KeptReason | None:
+    """Why the fake driver is never removed, or `None` where it may be. The reasons are tried in
+    the order of `KeptReason`, and **the first that holds is the one returned**, so that the most
+    final wins and `/driver sack` is advised only where it frees the driver: it frees a confirmed
+    seat and nothing else. Raced: a module asked through *divisions_raced_read* holds a record of
+    them in some division. Former driver: the flag is set, which counts as having raced and may be
+    set by hand. Confirmed seat: they hold a committed placement now. A membership row a
+    confirmed placement once left is no reason: a driver `/driver sack` freed without their racing
+    is removable. A placement of a finished season is that season's record, not a seat held now,
+    so a fake driver kept from one is judged by the live season's placements alone."""
+    if any(await divisions_raced_read.call(db, [driver.discord_user_id])):
+        return KeptReason.RACED
     if driver.former_driver:
-        return True
+        return KeptReason.FORMER_DRIVER
     cursor = await db.execute(
         "SELECT 1 FROM driver_season_assignments WHERE driver_profile_id = ? AND committed = 1 "
         "AND season_id IN (SELECT id FROM seasons WHERE status IN ('ACTIVE', 'SETUP'))",
         (driver.profile_id,),
     )
     if await cursor.fetchone() is not None:
-        return True
-    return any(await divisions_raced_read.call(db, [driver.discord_user_id]))
+        return KeptReason.CONFIRMED_SEAT
+    return None
 
 
 def test_roster_add_change(*, signed_up_read: AwaitedHook) -> ChangeType:
@@ -400,7 +438,8 @@ def test_roster_remove_change(
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
     not on, no fake driver holding the id (a real driver's id is one), a driver who has signed up
     (never removed, whatever else holds of them, so said first), a signup in progress
-    (finish it, or cancel it, first), and a driver who has raced or holds a confirmed seat, which
+    (finish it, or cancel it, first), and a driver kept for the most final reason that holds: it
+    has raced, carries the former-driver flag or holds a confirmed seat, which alone
     `/driver sack` undoes first. **One SAVE** judges once more on its own connection, deletes the driver, keeping
     their history, and writes the `TEST_DRIVER_REMOVED` audit entry, on the division they were
     seated in, and the line; a driver who holds no seat has no team, which the reply, the line and
@@ -418,8 +457,9 @@ def test_roster_remove_change(
             return SIGNED_UP_REMOVAL.format(driver_name=found.display_name)
         if found.state in SIGNUP_IN_PROGRESS:
             return SIGNUP_UNDER_WAY.format(driver_name=found.display_name)
-        if await has_raced_or_holds_a_confirmed_seat(db, found, divisions_raced_read):
-            return KEPT_REMOVAL.format(driver_name=found.display_name)
+        kept = await why_kept_on(db, found, divisions_raced_read)
+        if kept is not None:
+            return KEPT_REMOVAL[kept].format(driver_name=found.display_name)
         return found
 
     async def fill(ctx: CheckContext) -> None:
@@ -509,13 +549,15 @@ def test_roster_clear_change(
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
     not on, no such division in the live season, and a fake driver in it who has signed up (never
-    removed, so named first, in a sentence of its own) or has raced or holds a
-    confirmed seat (`/driver sack` undoing it first), which refuses the whole division and names
-    them, each driver once, in one reply. **One SAVE** judges once more on its
-    own connection, deletes every fake driver seated in the division, keeping their history, and
-    writes a `TEST_DRIVER_REMOVED` audit entry for each, in the order they were created, and the
-    line. A division holding no fake driver is an ordinary answer: it is said, and the line says
-    nothing changed, with no audit entry. A fault in the save stops the lane.
+    removed, so named first, in a sentence of its own) or is kept for another reason, which
+    refuses the whole division. The others follow in one sentence per reason, in `KeptReason`'s
+    order (raced, former-driver flag, confirmed seat), each driver named once, under the first
+    reason that holds of it; only the confirmed-seat sentence advises `/driver sack`. **One SAVE**
+    judges once more on its own connection, deletes every fake driver seated in the division,
+    keeping their history, and writes a `TEST_DRIVER_REMOVED` audit entry for each, in the order
+    they were created, and the line. A division holding no fake driver is an ordinary answer: it
+    is said, and the line says nothing changed, with no audit entry. A fault in the save stops
+    the lane.
     """
 
     async def judge(
@@ -534,12 +576,14 @@ def test_roster_clear_change(
             db, signed_up_read, [str(driver.discord_user_id) for driver in drivers]
         )
         signed_up_names = [d for d in drivers if str(d.discord_user_id) in signed_up]
-        kept = [
-            driver for driver in drivers
-            if str(driver.discord_user_id) not in signed_up
-            and await has_raced_or_holds_a_confirmed_seat(db, driver, divisions_raced_read)
-        ]
-        if signed_up_names or kept:
+        kept: dict[KeptReason, list[FakeDriver]] = {reason: [] for reason in KeptReason}
+        for driver in drivers:
+            if str(driver.discord_user_id) in signed_up:
+                continue
+            reason = await why_kept_on(db, driver, divisions_raced_read)
+            if reason is not None:
+                kept[reason].append(driver)
+        if signed_up_names or any(kept.values()):
             sentences = []
             if signed_up_names:
                 sentences.append(
@@ -548,12 +592,13 @@ def test_roster_clear_change(
                         names=", ".join(f"**{d.display_name}**" for d in signed_up_names),
                     )
                 )
-            if kept:
-                sentence = KEPT_CLEARING.format(
-                    division=division_name,
-                    names=", ".join(f"**{driver.display_name}**" for driver in kept),
-                )
-                sentences.append(sentence[2:] if sentences else sentence)
+            for reason, held in kept.items():
+                if held:
+                    sentence = KEPT_CLEARING[reason].format(
+                        division=division_name,
+                        names=", ".join(f"**{driver.display_name}**" for driver in held),
+                    )
+                    sentences.append(sentence[2:] if sentences else sentence)
             return " ".join(sentences)
         return division_id, drivers
 
