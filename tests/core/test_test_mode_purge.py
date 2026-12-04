@@ -111,6 +111,18 @@ async def _core_messages(db) -> frozenset[int]:
     return frozenset({1001, 1011, 1012, 1021, 1022, 1031, 1032, 1033, 1041})
 
 
+async def _weather_messages(db) -> frozenset[int]:
+    """Weather's: each forecast, every part of one posted in parts, and the one message of a
+    forecast recorded before parts were kept."""
+    await db.execute(
+        "INSERT INTO forecast_messages (round_id, division_id, phase_number, message_id, "
+        "posted_at, channel_id, message_ids) VALUES "
+        "(1, 1, 1, 2001, ?, 800, '[2001, 2002]'), (2, 2, 2, 2011, ?, 801, NULL)",
+        (_POSTED_AT, _POSTED_AT),
+    )
+    return frozenset({2001, 2002, 2011})
+
+
 #: Each part that holds messages: the module and function the purge's hook asks it through,
 #: and the seeding of every message column the part owns, handing back the ids it should hold.
 #: Every part's columns are seeded in every case, so that a reader is seen to answer for its own
@@ -118,11 +130,15 @@ async def _core_messages(db) -> frozenset[int]:
 _PARTS = {
     "core": ("leaguebot.core.services.test_mode.test_mode_purge", "core_held_messages",
              _core_messages),
+    "weather": ("leaguebot.weather.services.forecast_cleanup_service", "held_messages",
+                _weather_messages),
 }
 
 _HELD_CASES = [
     pytest.param("core", id="core", marks=pytest.mark.xfail(
         strict=True, reason="#753: core has no reader of the messages it holds yet")),
+    pytest.param("weather", id="weather", marks=pytest.mark.xfail(
+        strict=True, reason="#753: weather has no reader of the forecasts it holds yet")),
 ]
 
 
