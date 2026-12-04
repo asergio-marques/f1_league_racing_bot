@@ -59,10 +59,6 @@ _FLAGGED = (
 )
 _SEATED = "⛔ **Mock Alpha** holds a confirmed seat. Run `/driver sack` first."
 
-#: Why a refusal naming the reason a fake driver is kept fails until #738 is built.
-_ONE_TEXT_FOR_EVERY_REASON = (
-    "#738: a kept fake driver is refused in one text, whether raced, flagged or seated"
-)
 _SIGNED_UP = (
     "⛔ **Mock Alpha** has signed up, and a fake driver who has signed up is never removed."
 )
@@ -336,30 +332,12 @@ async def _signed_up_meanwhile(league) -> None:
                 "AWAITING_CORRECTION_PARAMETER", "PENDING_DRIVER_CORRECTION",
             )
         ),
-        pytest.param(
-            _former_driver, MOCK_ID, _FLAGGED, id="a former driver",
-            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
-        ),
-        pytest.param(
-            _raced, MOCK_ID, _RACED, id="a driver who raced",
-            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
-        ),
-        pytest.param(
-            _seat_confirmed, MOCK_ID, _SEATED, id="a confirmed seat",
-            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
-        ),
-        pytest.param(
-            _raced_and_seated, MOCK_ID, _RACED, id="raced and in a confirmed seat",
-            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
-        ),
-        pytest.param(
-            _raced_and_flagged, MOCK_ID, _RACED, id="raced and flagged",
-            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
-        ),
-        pytest.param(
-            _flagged_and_seated, MOCK_ID, _FLAGGED, id="flagged and in a confirmed seat",
-            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
-        ),
+        pytest.param(_former_driver, MOCK_ID, _FLAGGED, id="a former driver"),
+        pytest.param(_raced, MOCK_ID, _RACED, id="a driver who raced"),
+        pytest.param(_seat_confirmed, MOCK_ID, _SEATED, id="a confirmed seat"),
+        pytest.param(_raced_and_seated, MOCK_ID, _RACED, id="raced and in a confirmed seat"),
+        pytest.param(_raced_and_flagged, MOCK_ID, _RACED, id="raced and flagged"),
+        pytest.param(_flagged_and_seated, MOCK_ID, _FLAGGED, id="flagged and in a confirmed seat"),
         pytest.param(
             _signed_up_and_unseated, MOCK_ID, _SIGNED_UP, id="signed up and unseated",
         ),
@@ -540,10 +518,7 @@ async def _removed_meanwhile(league) -> None:
     [
         pytest.param(_test_mode_off, _NOT_IN_TEST_MODE, id="test mode turned off"),
         pytest.param(_removed_meanwhile, _NOT_FOUND, id="the driver gone"),
-        pytest.param(
-            _seat_confirmed, _SEATED, id="the seat confirmed",
-            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
-        ),
+        pytest.param(_seat_confirmed, _SEATED, id="the seat confirmed"),
         pytest.param(
             _signed_up_meanwhile, _SIGNED_UP, id="signed up meanwhile",
         ),

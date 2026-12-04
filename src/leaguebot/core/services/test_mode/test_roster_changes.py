@@ -86,6 +86,15 @@ SAVE = "save"
 #: `/test-mode roster add` as the line names it.
 ADD_COMMAND = "/test-mode roster add"
 
+
+class KeptReason(Enum):
+    """Why a fake driver is kept, in the order the reasons are told: the most final first."""
+
+    RACED = "raced"
+    FORMER_DRIVER = "former driver"
+    CONFIRMED_SEAT = "confirmed seat"
+
+
 #: What `roster remove` answers a fake driver who has signed up, ahead of every other reason, a
 #: signup once made being kept for good.
 SIGNED_UP_REMOVAL = (
@@ -93,16 +102,26 @@ SIGNED_UP_REMOVAL = (
     "removed."
 )
 
-#: What `roster remove` answers a fake driver part way through a signup, and what it and `roster
-#: clear` answer one who has raced or holds a confirmed seat, which only `/driver sack` undoes.
+#: What `roster remove` answers a fake driver part way through a signup.
 SIGNUP_UNDER_WAY = (
     "⛔ **{driver_name}** has a signup in progress. Finish it — approve or reject it — or cancel "
     "it first."
 )
-KEPT_REMOVAL = (
-    "⛔ **{driver_name}** has raced or holds a confirmed seat. Run `/driver sack` first; a fake "
-    "driver who has raced is never removed."
-)
+
+#: What `roster remove` answers a fake driver kept for the reason that holds, the most final one.
+#: Only a confirmed seat is undone by `/driver sack`, so only its text says to run it.
+KEPT_REMOVAL = {
+    KeptReason.RACED: (
+        "⛔ **{driver_name}** has raced, and a fake driver who has raced is never removed."
+    ),
+    KeptReason.FORMER_DRIVER: (
+        "⛔ **{driver_name}** carries the former-driver flag, and a fake driver who carries it is "
+        "never removed."
+    ),
+    KeptReason.CONFIRMED_SEAT: (
+        "⛔ **{driver_name}** holds a confirmed seat. Run `/driver sack` first."
+    ),
+}
 KEPT_CLEARING = (
     "⛔ **{division}** holds fake drivers who have raced or hold a confirmed seat: {names}. "
     "Run `/driver sack` first; a fake driver who has raced is never removed."
@@ -163,14 +182,6 @@ async def standing_refusal_on(db: aiosqlite.Connection) -> str | None:
     if config is None or not config["test_mode_active"]:
         return NOT_IN_TEST_MODE
     return None
-
-
-class KeptReason(Enum):
-    """Why a fake driver is kept, in the order the reasons are told: the most final first."""
-
-    RACED = "raced"
-    FORMER_DRIVER = "former driver"
-    CONFIRMED_SEAT = "confirmed seat"
 
 
 async def why_kept_on(
@@ -413,7 +424,8 @@ def test_roster_remove_change(
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
     not on, no fake driver holding the id (a real driver's id is one), a driver who has signed up
     (never removed, whatever else holds of them, so said first), a signup in progress
-    (finish it, or cancel it, first), and a driver who has raced or holds a confirmed seat, which
+    (finish it, or cancel it, first), and a driver kept for the most final reason that holds: it
+    has raced, carries the former-driver flag or holds a confirmed seat, which alone
     `/driver sack` undoes first. **One SAVE** judges once more on its own connection, deletes the driver, keeping
     their history, and writes the `TEST_DRIVER_REMOVED` audit entry, on the division they were
     seated in, and the line; a driver who holds no seat has no team, which the reply, the line and
@@ -431,8 +443,9 @@ def test_roster_remove_change(
             return SIGNED_UP_REMOVAL.format(driver_name=found.display_name)
         if found.state in SIGNUP_IN_PROGRESS:
             return SIGNUP_UNDER_WAY.format(driver_name=found.display_name)
-        if await why_kept_on(db, found, divisions_raced_read) is not None:
-            return KEPT_REMOVAL.format(driver_name=found.display_name)
+        kept = await why_kept_on(db, found, divisions_raced_read)
+        if kept is not None:
+            return KEPT_REMOVAL[kept].format(driver_name=found.display_name)
         return found
 
     async def fill(ctx: CheckContext) -> None:
