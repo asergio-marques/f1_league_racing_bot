@@ -208,7 +208,10 @@ follows as the queue reaches it. A forecast is three jobs of one change
 (`weather/services/forecast_changes.py`): the draw, saved with its calculation line; the post; and,
 from Phase 2 on, the deletion of the forecast it replaces. A restart between them carries the
 change on from the first job not done. The weather and check-in posts themselves are
-`01-full-season.md`'s to check; here only what a restart does to them is.
+`01-full-season.md`'s to check; here only what a restart does to them is. Division 2 races an hour
+after Division 1, so its Phase 1, call, Phase 2 and last notice each come after Division 1's, as
+they would fire (`01-full-season.md`, "How the advance walks the season"); they are advanced
+without a restart.
 
 ### A forecast cut off
 
@@ -287,6 +290,21 @@ change on from the first job not done. The weather and check-in posts themselves
         changes: `9000000000000000001` → accepted
       ```
 
+### Division 2's first forecast and check-in call
+
+13. **Do:** `/test-mode advance`, twice, waiting for each reply before the next. No restart.
+
+    **Expect**, in this order, each **Reply** as `01-full-season.md` gives it, and each with its
+    `<you> | /test-mode advance | Success` line in `#bot-log`:
+
+    | Advance | Reply | 01's step |
+    |---|---|---|
+    | 1 | ``⏩ **Phase 1** for **Division 2** — **Autodromo Nazionale Monza** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` | 15 |
+    | 2 | `📨 The **RSVP notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` | 16 |
+
+    Division 2's Phase 1 goes to `#d2-weather` and its call to `#d2-rsvp`; nothing in `#d1-weather`
+    or `#d1-rsvp` changes.
+
 ### A forecast that replaces another, cut off
 
 14. **Do:** `/test-mode advance`, and **restart the bot** the moment its reply appears.
@@ -307,24 +325,28 @@ change on from the first job not done. The weather and check-in posts themselves
 
 ### To the result submission
 
-15. **Do:** `/test-mode advance`, three times, waiting for each reply before the next. No restart.
+15. **Do:** `/test-mode advance`, five times, waiting for each reply before the next. No restart.
 
     **Expect**, in this order, each **Reply** as `01-full-season.md` gives it, and each with its
     `<you> | /test-mode advance | Success` line in `#bot-log`:
 
     | Advance | Reply | 01's step |
     |---|---|---|
-    | 1 | `⏰ The **RSVP last-notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 20 |
-    | 2 | ``⏩ **Phase 3** for **Division 1** — **Silverstone Circuit** is on the change queue: …`` | 23 |
-    | 3 | `🏁 The **RSVP deadline** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 24 |
+    | 1 | ``⏩ **Phase 2** for **Division 2** — **Autodromo Nazionale Monza** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` | 19 |
+    | 2 | `⏰ The **RSVP last-notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` | 20 |
+    | 3 | `⏰ The **RSVP last-notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` | 22 |
+    | 4 | ``⏩ **Phase 3** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` | 23 |
+    | 5 | `🏁 The **RSVP deadline** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` | 24 |
 
-    The last notice names every Division 1 racing driver but Adam Archer, who answered at step
-    12. Phase 3 replaces Phase 2 in `#d1-weather`. The deadline takes the call's buttons down and
-    posts, in `#d1-rsvp`,
+    Division 2's Phase 2 replaces its Phase 1 in `#d2-weather`. Division 1's last notice names
+    every Division 1 racing driver but Adam Archer, who answered at step 12; Division 2's names
+    every Division 2 racing driver, nobody having answered there. Phase 3 replaces Phase 2 in
+    `#d1-weather`. Division 1's deadline takes the call's buttons down and posts, in `#d1-rsvp`,
     `⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. Still short: **Alpha Racing**, **Bravo Motorsport**, **Charlie GP**, **Delta Racing**, **Echo Racing**, **Foxtrot Motorsport**, **Golf GP**, **Hotel Racing**, **India Motorsport**, **Juliett GP**, **Kilo Racing**.`
     (`rsvp_service.no_reserve_notice`): no reserve accepted, so nobody is placed, and every team is
     named, each having a driver who never answered (Adam Archer's team included, for its other
-    driver).
+    driver). Division 2's Phase 3 and deadline are not reached: the next advance opens Division 1's
+    result submission ahead of them.
 
 16. **Do:** `/test-mode advance`
 
@@ -862,6 +884,7 @@ catch-up runs on the base, which has nothing to catch up.
 
 Discord is not restored with the database. Left behind by this spec, for you to delete by hand if
 you wish: the forecast, check-in call, step 15's last notice and reserve distribution notice, and
+Division 2's Phase 2 forecast, check-in call and last notice (steps 13 and 15), and
 the results and standings pictures of Division 1's round 1 (Parts C to G), Rafael Rossi's verdict
 in `#d1-verdicts`, the attendance sheet in `#d1-attendance`, and any accepted second copy; the
 `⏱️ … your review expired while the bot was restarting …` notice of step 45 in `#bot-commands`; and the cancellation notices and cancelled
