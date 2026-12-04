@@ -2,8 +2,9 @@
 
 Builds a test league from no database file: every module on, eleven racing teams and the
 Reserve team, a two-division test season of three rounds each with forty-five fake drivers
-signed up through its signup window and seated, approved and ready to run. Ends by
-saving that state as a locked backup, which every later spec restores. Read
+signed up through its signup window and seated, approved and ready to run. Saves that
+state as a locked backup, which every later spec restores, and ends by previewing every
+picture kind once, as a league setting up its first season would. Read
 [the README](README.md) first for the step format and how to report a failure.
 
 ## Fixture
@@ -955,17 +956,16 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       ```
     - **Log:** nothing; it is a view.
 
-The base is built. Season #1 is ongoing in test mode, its signup window closed, nothing has been
-advanced, and the locked backup holds this moment for every later spec to restore.
-
 ---
 
 ## Part D — The pictures
 
-Every image output is on, so every timed posting of the season went out as a picture. This part
-says what each step drew and where, how its image notices read, and then previews each kind on
-demand. The previews change nothing, so they may be run at any point of the season; they are
-written here for after the amendment, before the completion.
+Every image output is on (step 14), so every timed posting of a season goes out as a picture.
+This part says how a picture's image notices read and what each of the season's postings draws,
+and then previews each kind on demand, once, as a league setting up its first season would. The
+previews change nothing, the backup included, so they run here, after it, and steps 38 to 41,
+which every later spec cites, keep their numbers. They may be run again at any point of a later
+spec.
 
 ### Artwork and image notices
 
@@ -1001,7 +1001,7 @@ picture **reports** what it fell back on, as image notices:
   amendment, a results sync, a standings sync, an attendance sync, `/attendance post-check-in`, a
   mid-season attendance penalty change) ends its reply with `⚠️ **Image notices**`, each
   picture under its name with a *see them in the log* link and its notices beneath, as
-  `00-base.md` steps 35 and 37 say.
+  steps 35 and 37 say.
 - **A preview** ends its reply with the same `⚠️ **Image notices**` section, each picture under its
   name and a link to the same block in `#bot-log`.
 
@@ -1010,7 +1010,9 @@ drawn (for example `… | ⚠️ Weather image — …`) is a failure: report it
 
 ### What each step drew
 
-The subject is how a picture's notices are headed in `#bot-log`.
+The postings below are a season's as [`01-full-season.md`](01-full-season.md) runs it: the steps
+and the Part the table names are that spec's, the approval excepted. The subject is how a
+picture's notices are headed in `#bot-log`.
 
 | Step | Picture | Channel | Message text with it | Notices headed |
 |---|---|---|---|---|
@@ -1039,8 +1041,8 @@ there is one. Its reply, in every step below:
 
 ⚠️ **Image notices**
   **<label> — <division>, round <R>** ([see them in the log](<link to the #bot-log message>))
-  Artwork not supplied by the league ×<n>
-    • <detail> (×<n>)
+    Artwork not supplied by the league ×<n>
+      • <detail> (×<n>)
 ```
 
 with `, round <R>` left out for the calendar and the lineup. No line saying the season's
@@ -1067,9 +1069,9 @@ Image render notices — <label of the next picture> — <division>, round <R>:
 
     **Expect:** title `Lineup`, one picture, `✅ Lineup`: eleven team blocks and a reserve block;
     `Bravo Motorsport` with both seats blank, `Charlie GP` with `Aaron Abbott` and a blank seat,
-    `Hotel Racing` with `Jonas Janssen` and a blank seat since Kai Kimura was sacked (step
-    130), and `Rory Reid` and `Stefan Sommer` in the reserve block: the lineup draws seats, not a round's
-    placements. **Log:** headed `Image render notices — Lineup — Division 2:`.
+    every other racing team with both its drivers (`Hotel Racing` with `Jonas Janssen` and
+    `Kai Kimura`), and `Rory Reid` and `Stefan Sommer` in the reserve block: the division as
+    step 37 posted it. **Log:** headed `Image render notices — Lineup — Division 2:`.
 
 44. **Do:** `/images test results division:Division 2 round:2`
 
@@ -1083,15 +1085,20 @@ Image render notices — <label of the next picture> — <division>, round <R>:
 
     **Expect:** title `Standings`, two pictures, `✅ Standings — drivers` and
     `✅ Standings — constructors`, each with the season's three rounds as a grid and an invented
-    classification up to round 2. The constructors list all eleven racing teams, `Bravo
-    Motorsport` among them. **Log:** one block per picture, headed
+    classification up to round 2. The drivers list Division 2's 19 racing drivers and one
+    reserve driver, the first of the reserve block, who stood in for a race; one racing
+    driver is drawn holding no seat, `Unseated` beside the team folder's fallback badge,
+    which raises no notice. The constructors list all eleven racing teams,
+    `Bravo Motorsport` among them. **Log:** one block per picture, headed
     `Image render notices — Standings — drivers — Division 2, round 2:` and
     `Image render notices — Standings — constructors — Division 2, round 2:`.
 
 46. **Do:** `/images test attendance division:Division 2 round:2`
 
-    **Expect:** title `Attendance sheet`, one picture, `✅ Attendance sheet`: Division 2's racing
-    drivers, rounds 1 and 2 filled with invented records, round 3 empty. **Log:** headed
+    **Expect:** title `Attendance sheet`, one picture, `✅ Attendance sheet`: Division 2's 21
+    seated drivers, its two reserves included, rounds 1 and 2 filled with invented records,
+    round 3 empty. The driver marked sacked is drawn holding no seat, `Unseated` beside the team
+    folder's fallback badge, which raises no notice. **Log:** headed
     `Image render notices — Attendance sheet — Division 2, round 2:`.
 
 47. **Do:** `/images test rsvp division:Division 2 round:2`
@@ -1105,11 +1112,12 @@ Image render notices — <label of the next picture> — <division>, round <R>:
     **Expect:** title `Verdict`, five pictures, one per sanction, in this order:
     `✅ Verdict 1 — 5 seconds added`, `✅ Verdict 2 — 10 seconds added`,
     `✅ Verdict 3 — 3 seconds removed`, `✅ Verdict 4 — Disqualified`,
-    `✅ Verdict 5 — No further action`, each for the same driver of the division.
+    `✅ Verdict 5 — No further action`, each for the same driver: Yuki Yamada of `Alpha Racing`,
+    the division's first seat.
     **Log:** one block per picture, headed `Image render notices — Verdict 1 — 5 seconds added —
     Division 2, round 2:` and so on for verdicts 2 to 5.
-    > UNVERIFIED: which driver is drawn (`context.drivers[0]`, in the order the preview reads the
-    > division's seats).
+    > UNVERIFIED: the driver, read from `src/` (`context.drivers[0]`, the teams in the order they
+    > were made, the seats by number). Confirm it on the PNG.
 
 49. **Do:** `/images test verdict-banner division:Division 2 round:2`
 
@@ -1150,3 +1158,6 @@ Image render notices — <label of the next picture> — <division>, round <R>:
     - **Log:** nothing.
 
 Nothing posts in any league channel during these steps.
+
+The base is built. Season #1 is ongoing in test mode, its signup window closed, nothing has been
+advanced, and the locked backup holds this moment for every later spec to restore.
