@@ -278,8 +278,8 @@ one never signed up.
     minutes, press **✅ Confirm configuration** on the question.
 
     **Expect:** as `02-roster-changes.md` steps 53 and 54: `Standard` attached; the review
-    posted with nothing at fault, its acknowledgement updated to `✅ Configuration review posted.`
-    as `00-base.md` step 21 records; then, on the press:
+    posted with nothing at fault, its acknowledgement left standing (believed a bot defect, as
+    `00-base.md` records of its own review); then, on the press:
     - **Ack:** `Confirming season 2's configuration`
     - **Then:** ``✅ Season #2's configuration is confirmed. The season now waits for its signup window — open it with `/signup open`.``
     - **Log:**
