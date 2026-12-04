@@ -67,7 +67,7 @@ no step for them and the advance passes them by. It has a forecast clean-up, whi
 notice down a day after the round.
 
 **Paste a round's results before advancing past it.** A round whose submission channel is open
-and holds no results is offered again, and refused (step 22), until its first
+and holds no results is offered again, and refused (step 27), until its first
 session is in.
 
 ---
@@ -372,7 +372,7 @@ Stefan Sommer for `CHL` in Division 2.
     ```
 
     Victor Vance (`…022`) is left out on purpose: the last notice is to name him. Four answers
-    here are changed again at step 17, to rehearse a check-in shifting before its deadline: Adam
+    here are changed again at step 21, to rehearse a check-in shifting before its deadline: Adam
     Archer (`…001`) tentative, then declined; Emil Engel (`…005`) declined, then accepted; Ian
     Irwin (`…009`) tentative, then accepted; and the reserve Xavier Xu (`…024`) declined, then
     accepted.
@@ -402,7 +402,7 @@ Stefan Sommer for `CHL` in Division 2.
         changes: `9000000000000000001` → tentative, `9000000000000000002` → accepted, … , `9000000000000000024` → declined
       ```
 
-33. **Do:** `/test-mode advance`
+15. **Do:** `/test-mode advance`
 
     **Expect:** as step 12, for Division 2:
     - **Reply:** ``⏩ **Phase 1** for **Division 2** — **Autodromo Nazionale Monza** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
@@ -416,7 +416,7 @@ Stefan Sommer for `CHL` in Division 2.
       `"mu": 0.15, "sigma": 0.03`; and any notice block headed
       `Image render notices — round 1 in **Division 2**, phase 1:`.
 
-34. **Do:** `/test-mode advance`
+16. **Do:** `/test-mode advance`
 
     **Expect:** as step 13, for Division 2:
     - **Reply:** `📨 The **RSVP notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
@@ -428,7 +428,7 @@ Stefan Sommer for `CHL` in Division 2.
       one line, `  <@9000000000000000027> (Aaron Abbott) ()`; every other team two drivers; and
       `***(Reserve)* Reserve**` last, with Rory Reid and Stefan Sommer.
 
-35. **Do:** `/attendance test rsvp division:Division 2`, and paste:
+17. **Do:** `/attendance test rsvp division:Division 2`, and paste:
 
     ```
     9000000000000000025, accept
@@ -468,7 +468,7 @@ Stefan Sommer for `CHL` in Division 2.
 
 ### The second forecast
 
-15. **Do:** `/test-mode advance`
+18. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** ``⏩ **Phase 2** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
@@ -491,14 +491,14 @@ Stefan Sommer for `CHL` in Division 2.
       `📋 **Phase 2 Calculation Log** | Round 1 in **Division 1** | Silverstone Circuit` with its
       JSON; and any notice block headed `Image render notices — round 1 in **Division 1**, phase 2:`.
 
-36. **Do:** `/test-mode advance`
+19. **Do:** `/test-mode advance`
 
-    **Expect:** as step 15, with `Division 2`, `Autodromo Nazionale Monza`,
-    `#d2-weather` and the Division 2 role; the Phase 1 message of step 33 deleted.
+    **Expect:** as step 18, with `Division 2`, `Autodromo Nazionale Monza`,
+    `#d2-weather` and the Division 2 role; the Phase 1 message of step 15 deleted.
 
 ### The last notice
 
-16. **Do:** `/test-mode advance`
+20. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `⏰ The **RSVP last-notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
@@ -516,7 +516,7 @@ Stefan Sommer for `CHL` in Division 2.
       ```
       No reserve is named: a reserve is asked, not required.
 
-17. **Do:** `/attendance test rsvp division:Division 1`, and paste:
+21. **Do:** `/attendance test rsvp division:Division 1`, and paste:
 
     ```
     9000000000000000022, accept
@@ -547,23 +547,23 @@ Stefan Sommer for `CHL` in Division 2.
     - **Log:** as step 14, with `updates: 5` and
       ``changes: `9000000000000000022` → accepted, `9000000000000000001` → declined, `9000000000000000005` → accepted, `9000000000000000009` → accepted, `9000000000000000024` → accepted``.
 
-37. **Do:** `/test-mode advance`
+22. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `⏰ The **RSVP last-notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
-    - **Log:** as step 16, with `division: Division 2`.
+    - **Log:** as step 20, with `division: Division 2`.
     - **Posts** (`#d2-rsvp`), everybody having answered, pinging nobody:
       `✅ All drivers have responded. The race is <t:<the race>:R> — please review your attendance if anything has changed.`
 
 ### The final forecast
 
-18. **Do:** `/test-mode advance`
+23. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** ``⏩ **Phase 3** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
     - **Posts** (`#d1-weather`): the Phase 3 picture, its text `<@&<Division 1 role id>>`, headed
       `Final session forecast`, each session with its weather slot by slot — `Qualifying` up to
-      two slots, `Race` up to three. Then the Phase 2 message of step 15 is deleted.
+      two slots, `Race` up to three. Then the Phase 2 message of step 18 is deleted.
       As text, which is a failure here:
       ```
       <@&<Division 1 role id>> 🏁 **Weather Forecast — Final session forecast**
@@ -579,7 +579,7 @@ Stefan Sommer for `CHL` in Division 2.
 
 ### The deadline
 
-19. **Do:** `/test-mode advance`
+24. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `🏁 The **RSVP deadline** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
@@ -591,7 +591,7 @@ Stefan Sommer for `CHL` in Division 2.
         round: 1
       ```
     - **Posts** (`#d1-rsvp`):
-      - the call edited: its three buttons gone, the answers as step 17 left them;
+      - the call edited: its three buttons gone, the answers as step 21 left them;
       - a new message, the reserve announcement:
         ```
         📋 **Reserve Distribution Results**
@@ -600,7 +600,7 @@ Stefan Sommer for `CHL` in Division 2.
         ```
         Willem Wouters takes Adam Archer's place, `ALP` being the one team with a driver who
         declined; every other team accepted in full, so Xavier Xu has no team. Willem Wouters is
-        placed first because he accepted first: Xavier Xu's acceptance is the later, at step 17.
+        placed first because he accepted first: Xavier Xu's acceptance is the later, at step 21.
 
 ### The result submission
 
@@ -615,7 +615,7 @@ the fastest lap where its holder finishes in the first fifteen (`seed_test_confi
 of a Normal or Mystery format is labelled `Qualifying` and `Race`; a Sprint round's four
 sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature Race`.
 
-20. **Do:** `/test-mode advance`
+25. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `⏩ The result submission of **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: its submission channel appears as soon as the queue reaches it.`
@@ -645,7 +645,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         ```
     - The opening writes no log line of its own: the advance's line above is the only one.
 
-21. **Do:** `/test-mode review`
+26. **Do:** `/test-mode review`
 
     **Expect:**
     - **Reply:** under `**Division 1**`, the `Round 1` line now reads `P1: ✅  P2: ✅  P3: ✅` and
@@ -653,14 +653,14 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       `Results: ⚠️`: the advance took the round's results job down, and no session's results stand.
     - **Log:** nothing; it is a view.
 
-22. **A refusal: the open submission holds the advance.** **Do:** `/test-mode advance`
+27. **A refusal: the open submission holds the advance.** **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `⏸️ Result submission for **Division 1** — **Round 1** is already in progress. Please submit results in the submission channel before advancing.`
     - **Log:** ``⛔ `/test-mode advance` refused for <you> — Result submission for **Division 1** — **Round 1** is already in progress. Please submit results in the submission channel before advancing.``
     - Nothing posted.
 
-23. **Do:** in `#s1-division-1-r1-results`, send this message as it stands:
+28. **Do:** in `#s1-division-1-r1-results`, send this message as it stands:
 
     ```
     1, <@9000000000000000008>, DLT, Soft, 1:27.100, N/A
@@ -696,7 +696,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       Two configurations are attached to the season, so the bot asks.
     - **Log:** nothing yet.
 
-24. **Do:** press **Standard**.
+29. **Do:** press **Standard**.
 
     **Expect:**
     - The choice is edited to `🔧 Config selected: **Standard**`, its buttons gone.
@@ -723,7 +723,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         configuration: Standard
       ```
 
-25. **Do:** in the submission channel, send:
+30. **Do:** in the submission channel, send:
 
     ```
     1, <@9000000000000000011>, FOX, 1:25:12.345, 1:29.100, N/A
@@ -753,9 +753,9 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     Kevin Keller (`FOX`) wins and holds the fastest lap, Hiro Hayashi (`DLT`) second; Niels Nygaard
     is a lap down; Dirk Dekker and Victor Vance retire.
 
-    **Expect:** your message marked ⏳, then the choice as in step 23.
+    **Expect:** your message marked ⏳, then the choice as in step 28.
 
-26. **Do:** press **Standard**.
+31. **Do:** press **Standard**.
 
     **Expect:**
     - The choice edited to `🔧 Config selected: **Standard**`.
@@ -766,8 +766,8 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         `⏳ The penalty review is being opened (job #<n: the review's first job>).`;
       - `#d1-results`: two pictures, captioned `**Season 1 Division 1 Round 1 — Qualifying**` and
         `**Season 1 Division 1 Round 1 — Race**`, each with `Provisional Results` on the line
-        beneath: the qualifying in step 23's order, the race in step
-        25's, Kevin Keller first with the fastest lap marked;
+        beneath: the qualifying in step 28's order, the race in step
+        30's, Kevin Keller first with the fastest lap marked;
       - `#d1-standings`: two pictures, drivers and teams, each captioned
         `**Season 1 Division 1 Round 1 — Race**` with `Provisional Results` beneath. Drivers: Kevin
         Keller 34, Hiro Hayashi 30, Rafael Rossi 25, Emil Engel 21, Bruno Bianchi 18, Samuel Shaw
@@ -796,7 +796,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         **Staged Penalties:** *(none — click Add Penalty to stage one)*
         ```
         the attendees being the 22 drivers pasted, each by mention and name.
-    - **Log:** the `RESULT_SUBMISSION_ACCEPTED` line as in step 24, with
+    - **Log:** the `RESULT_SUBMISSION_ACCEPTED` line as in step 29, with
       `session: FEATURE_RACE`; the `“Standard” button … for the Race of round 1 (Division 1)`
       line; any notice blocks; and, once the review is up:
       ```
@@ -804,7 +804,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         round 1 (Division 1)
       ```
 
-27. **A refusal: a round in its review cannot be amended.** **Do:**
+32. **A refusal: a round in its review cannot be amended.** **Do:**
     `/results rounds amend division_name:Division 1 round_number:1 session:Feature Race`
 
     **Expect:**
@@ -812,7 +812,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     - **Log:** ``⛔ `/results rounds amend` refused for <you> — This round cannot be amended yet. Round results must reach **FINAL** status (approved through the full penalty review and appeals process) before they can be amended.``
     - Nothing created, nothing posted.
 
-28. **Stage a penalty.** **Do:** press **➕ Add Penalty** on the review.
+33. **Stage a penalty.** **Do:** press **➕ Add Penalty** on the review.
 
     **Expect:**
     - **Reply**, with two buttons, **Feature Qualifying** and **Feature Race**:
@@ -822,7 +822,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     The buttons name the sessions by their stored type, though the review calls them
     `Qualifying` and `Race`.
 
-29. **Do:** press **Feature Race**. In the form **Add Penalty — Feature Race**,
+34. **Do:** press **Feature Race**. In the form **Add Penalty — Feature Race**,
     fill **Driver (@mention or user ID)** `9000000000000000018`, **Penalty value** `+5s`,
     **Penalty description** `Gained an advantage leaving the track at Copse`, **Justification**
     `Track limits, lap 12`, and submit.
@@ -844,7 +844,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         staged: Penalty +5s for <@9000000000000000018> in Feature Race
       ```
 
-30. **Approve the reports.** **Do:** press **✅ Approve** on the review.
+35. **Approve the reports.** **Do:** press **✅ Approve** on the review.
 
     **Expect:**
     - **Ack:** `Approving round 1's reports (Division 1)`
@@ -865,9 +865,9 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         seconds (+9.000 against Emil Engel's +6.500);
       - `#d1-standings`: drivers and teams again, labelled `Post-Race Penalty Results`, the old
         pair deleted. Drivers: Kevin Keller 34, Hiro Hayashi 30, Emil Engel 24, Rafael Rossi 22,
-        Bruno Bianchi 18, the rest as step 26. Teams: Foxtrot Motorsport 37,
+        Bruno Bianchi 18, the rest as step 31. Teams: Foxtrot Motorsport 37,
         Delta Racing 32, Charlie GP 24, India Motorsport 23, Alpha Racing 22, the rest as step
-        26;
+        31;
       - submission channel: the penalty review deleted, and the appeals review posted, with
         **➕ Add Correction**, **No Changes / Confirm** and **✅ Approve**:
         ```
@@ -891,7 +891,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       replaces the opening one, which is deleted: a division keeps one sheet, each round's
       replacing the last.
 
-31. **Close the appeals.** **Do:** press **No Changes / Confirm** on the appeals review.
+36. **Close the appeals.** **Do:** press **No Changes / Confirm** on the appeals review.
 
     **Expect:**
     - **Ack:** `Approving round 1's appeals (Division 1)`
@@ -901,7 +901,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         posts are up;
       - `#d1-results`: both pictures again, labelled `Final Results`, the Post-Race ones deleted;
       - `#d1-standings`: drivers and teams again, labelled `Final Results`, as in step
-        30;
+        35;
       - nothing in `#d1-verdicts`: no correction was staged;
       - the channel `#s1-division-1-r1-results` is **deleted**.
     - **Log:**
@@ -913,7 +913,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         new=<JSON>
       ```
 
-32. **Do:** `/test-mode review`
+37. **Do:** `/test-mode review`
 
     **Expect:**
     - **Reply:** Division 1's `Round 1` line reads `Results: ✅ finalized`.
@@ -927,14 +927,14 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
 
 38. **Do:** `/test-mode advance`
 
-    **Expect:** as step 18, with `Division 2`, `Autodromo Nazionale Monza`,
-    `#d2-weather`; the Phase 2 message of step 36 deleted.
+    **Expect:** as step 23, with `Division 2`, `Autodromo Nazionale Monza`,
+    `#d2-weather`; the Phase 2 message of step 19 deleted.
 
 39. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `🏁 The **RSVP deadline** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
-    - **Log:** as step 19, with `division: Division 2`.
+    - **Log:** as step 24, with `division: Division 2`.
     - **Posts** (`#d2-rsvp`): the call's buttons gone, and:
       ```
       📋 **Reserve Distribution Results**
@@ -959,7 +959,7 @@ Division 2's result submission is not offered yet: Division 1's clean-up jobs co
 
     **Expect:**
     - **Reply:** ``🧹 The **forecast cleanup** for **Division 1** — **Round 1** is on the change queue: it deletes the Phase 3 forecast as soon as the queue reaches it.``
-    - **Posts:** the Phase 3 message of step 18 is deleted from `#d1-weather`, which
+    - **Posts:** the Phase 3 message of step 23 is deleted from `#d1-weather`, which
       is now empty.
     - **Log:**
       ```
@@ -996,9 +996,9 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
 
     **Expect:**
     - **Reply:** `⏩ The result submission of **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: its submission channel appears as soon as the queue reaches it.`
-    - **Log:** as step 20, with `division: Division 2`.
+    - **Log:** as step 25, with `division: Division 2`.
     - **Posts:** the channel `s1-division-2-r1-results`, with the opening and the `Qualifying`
-      prompt as in step 20, reading `(Division 2)`.
+      prompt as in step 25, reading `(Division 2)`.
 
 43. **Do:** in `#s1-division-2-r1-results`, send the following, then press
     **Standard** on the choice:
@@ -1029,8 +1029,8 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
 
     Twenty-one drivers: every Division 2 racing driver, and the two reserves in their places.
 
-    **Expect:** the choice as in step 23; on **Standard**, as step
-    24, with `(Division 2)` and `division: 'Division 2'`, and the Race prompt.
+    **Expect:** the choice as in step 28; on **Standard**, as step
+    29, with `(Division 2)` and `division: 'Division 2'`, and the Race prompt.
 
 44. **Do:** in the submission channel, send the following, then press **Standard**:
 
@@ -1065,7 +1065,7 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
     the three scores; each still counts as having raced for his attendance, a row in any session
     being enough.
 
-    **Expect:** as step 26, for Division 2:
+    **Expect:** as step 31, for Division 2:
     - `#d2-results`: the two pictures, `Provisional Results`.
     - `#d2-standings`: drivers — Yuki Yamada 32, Finn Fischer 30, Aaron Abbott 26, Bastien Blanc
       21, Lucas Lambert 19, Diego Duarte 15, Hugo Hartley 13, Jonas Janssen 11, Noah Novak 9, Pablo
@@ -1078,7 +1078,7 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
       (`compute_team_standings_on`).
     - the penalty review, `🏁 **Penalty Review — Round 1 | Division 2**`, with
       `**Preliminary Attendees (21):**`.
-    - **Log:** as step 26, with `round 1 (Division 2)`.
+    - **Log:** as step 31, with `round 1 (Division 2)`.
 
 45. **A disqualification in qualifying.** **Do:** press **➕ Add Penalty** on the review, then
     **Feature Qualifying**. In the form **Add Penalty — Feature Qualifying**, fill **Driver
@@ -1142,7 +1142,7 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
     **Expect:**
     - **Ack:** `Approving round 1's reports (Division 2)`
     - **Then:** `✅ Round 1's reports are approved (Division 2): 4 penalties applied. Its appeals review is posted below.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
-    - **Posts:** as step 30 for Division 2:
+    - **Posts:** as step 35 for Division 2:
       - `#d2-verdicts`: the verdict banner, then **four** verdicts, one per penalty in the order
         staged, each a picture with the text `<@<driver id>>`: Lucas Lambert `Disqualified` in
         the Qualifying, Bastien Blanc `5 seconds added`, Diego Duarte `3 seconds removed` and
@@ -1167,7 +1167,7 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
 
 50. **Do:** press **No Changes / Confirm** on the appeals review.
 
-    **Expect:** as step 31 for Division 2:
+    **Expect:** as step 36 for Division 2:
     no update to the acknowledgement, and in `#bot-commands` `✅ Round 1 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
     `Final Results` in `#d2-results` and `#d2-standings`, `Bravo Motorsport` still last on 0; the
     submission channel deleted; the `APPEALS_REVIEW_APPROVED | Success` line with
@@ -1284,24 +1284,24 @@ before the team with an empty seat.
       Victor Vance and Xavier Xu, `(✅)` beside every other driver.
     - **Log:** as step 14, with `updates: 21`.
 
-75. **Do:** `/test-mode advance`
+57. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** ``⏩ **Phase 1** for **Division 2** — **Circuit de Spa-Francorchamps** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
     - **Posts** (`#d2-weather`): the Phase 1 picture, the track `Circuit de Spa-Francorchamps` and
       the flag of Belgium where `resources/league/flags/` holds it, else the packaged fallback
       flag, reported as an image notice.
-    - **Log:** as step 33, with `track: Circuit de Spa-Francorchamps`, `round: 2`.
+    - **Log:** as step 15, with `track: Circuit de Spa-Francorchamps`, `round: 2`.
 
-76. **Do:** `/test-mode advance`
+58. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `📨 The **RSVP notice** for **Division 2** — **Round 2** (**Circuit de Spa-Francorchamps**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
-    - **Posts** (`#d2-rsvp`): as step 34, the embed titled
+    - **Posts** (`#d2-rsvp`): as step 16, the embed titled
       `Season 1 Round 2 — Circuit de Spa-Francorchamps`, `🏁 Event Type` `Sprint`.
-    - **Log:** as step 34, with `round: 2`.
+    - **Log:** as step 16, with `round: 2`.
 
-77. **Do:** `/attendance test rsvp division:Division 2`, and paste:
+59. **Do:** `/attendance test rsvp division:Division 2`, and paste:
 
     ```
     9000000000000000025, accept
@@ -1337,7 +1337,7 @@ before the team with an empty seat.
       and Stefan Sommer, `(✅)` beside every other driver, Diego Duarte included.
     - **Log:** as step 14, with `division: Division 2`, `updates: 19`.
 
-57. **Do:** `/test-mode advance`
+60. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** as step 53, with `**Phase 2**`.
@@ -1346,16 +1346,16 @@ before the team with an empty seat.
       of step 53 is deleted.
     - **Log:** as step 53, with `phase: 2`.
 
-78. **Do:** `/test-mode advance`
+61. **Do:** `/test-mode advance`
 
-    **Expect:** as step 57, for `Division 2`, `Circuit de Spa-Francorchamps` and
-    `#d2-weather`: four sessions; the Phase 1 message of step 75 deleted.
+    **Expect:** as step 60, for `Division 2`, `Circuit de Spa-Francorchamps` and
+    `#d2-weather`: four sessions; the Phase 1 message of step 57 deleted.
 
-58. **Do:** `/test-mode advance`
+62. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `⏰ The **RSVP last-notice** for **Division 1** — **Round 2** (**Hungaroring**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
-    - **Log:** as step 16, with `round: 2`.
+    - **Log:** as step 20, with `round: 2`.
     - **Posts** (`#d1-rsvp`), naming the two full-time drivers still silent, in seat order, on one
       line; no reserve is named:
       ```
@@ -1363,7 +1363,7 @@ before the team with an empty seat.
       <@9000000000000000016> (Pim Prasert) <@9000000000000000022> (Victor Vance)
       ```
 
-59. **Do:** `/attendance test rsvp division:Division 1`, and paste:
+63. **Do:** `/attendance test rsvp division:Division 1`, and paste:
 
     ```
     9000000000000000024, accept
@@ -1381,39 +1381,39 @@ before the team with an empty seat.
     - **Log:** as step 14, with `updates: 1` and
       ``changes: `9000000000000000024` → accepted``.
 
-79. **Do:** `/test-mode advance`
+64. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `⏰ The **RSVP last-notice** for **Division 2** — **Round 2** (**Circuit de Spa-Francorchamps**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
-    - **Log:** as step 37, with `round: 2`.
+    - **Log:** as step 22, with `round: 2`.
     - **Posts** (`#d2-rsvp`):
       ```
       ⏰ **RSVP Reminder** — the race is <t:<the race>:R>. Please confirm your attendance:
       <@9000000000000000037> (Kai Kimura)
       ```
 
-80. **Do:** `/attendance test rsvp division:Division 2`, and paste:
+65. **Do:** `/attendance test rsvp division:Division 2`, and paste:
 
     ```
     9000000000000000045, accept
     ```
 
-    **Expect:** as step 59, for **Division 2** and
+    **Expect:** as step 63, for **Division 2** and
     `` `9000000000000000045` → accepted``: `(✅)` now beside Stefan Sommer.
 
-60. **Do:** `/test-mode advance`
+66. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** as step 53, with `**Phase 3**`.
     - **Posts** (`#d1-weather`): the Phase 3 picture, `Final session forecast`, the four sessions
-      slot by slot. The Phase 2 message of step 57 is deleted.
+      slot by slot. The Phase 2 message of step 60 is deleted.
     - **Log:** as step 53, with `phase: 3`.
 
-61. **Do:** `/test-mode advance`
+67. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `🏁 The **RSVP deadline** for **Division 1** — **Round 2** (**Hungaroring**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
-    - **Log:** as step 19, with `round: 2`.
+    - **Log:** as step 24, with `round: 2`.
     - **Posts** (`#d1-rsvp`): the call's buttons gone, and:
       ```
       📋 **Reserve Distribution Results**
@@ -1426,11 +1426,11 @@ before the team with an empty seat.
       whose Ian Irwin is tentative (tier 6), is next in line with no reserve left. Dirk Dekker
       accepted, so `Bravo Motorsport` is owed none.
 
-62. **Do:** `/test-mode advance`
+68. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `⏩ The result submission of **Division 1** — **Round 2** (**Hungaroring**) is on the change queue: its submission channel appears as soon as the queue reaches it.`
-    - **Log:** as step 20, with `round: Round 2`.
+    - **Log:** as step 25, with `round: Round 2`.
     - **Posts:** the channel `s1-division-1-r2-results`, opening
       ```
       ✅ Results submission open for **Round 2** (Division 1) - Sprint. Sessions: Sprint Qualifying, Sprint Race, Feature Qualifying, Feature Race. <@&<League Manager role id>>
@@ -1438,13 +1438,13 @@ before the team with an empty seat.
       Submit results one driver per line (comma-separated), or type `CANCELLED` to skip a session.
       ```
       then ``📋 Submit **Sprint Qualifying** results (one driver per line), or type `CANCELLED`.``
-      with the qualifying format lines of step 20.
+      with the qualifying format lines of step 25.
 
 **The pastes of this round.** Twenty drivers race: neither Pim Prasert, Dirk Dekker nor Ian Irwin;
 Xavier Xu for `HTL`; Victor Vance for `KLO`, Willem Wouters, placed there, not racing (a team takes
 two drivers). The sprint sessions and the feature sessions take the same two pastes.
 
-63. **Do:** in `#s1-division-1-r2-results`, send the following, and press **Standard**:
+69. **Do:** in `#s1-division-1-r2-results`, send the following, and press **Standard**:
 
     ```
     1, <@9000000000000000008>, DLT, Soft, 1:27.100, N/A
@@ -1474,11 +1474,11 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
     - **Then:** `✅ The Sprint Qualifying of round 2 is saved, scored by **Standard**.`
     - **Posts:** `✅ **Sprint Qualifying** results saved.`, then
       ``📋 Submit **Sprint Race** results (one driver per line), or type `CANCELLED`.`` with the
-      race format lines of step 24.
-    - **Log:** as step 24, with `round: 2, session: SPRINT_QUALIFYING` and
+      race format lines of step 29.
+    - **Log:** as step 29, with `round: 2, session: SPRINT_QUALIFYING` and
       `the Sprint Qualifying of round 2 (Division 1)`.
 
-64. **Do:** send the following, and press **Standard**:
+70. **Do:** send the following, and press **Standard**:
 
     ```
     1, <@9000000000000000011>, FOX, 1:25:12.345, 1:29.100, N/A
@@ -1505,18 +1505,18 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
 
     Kevin Keller wins and holds the fastest lap; Niels Nygaard is a lap down; Victor Vance retires.
 
-    **Expect:** as step 63, for `Sprint Race` (`session: SPRINT_RACE`), the next
+    **Expect:** as step 69, for `Sprint Race` (`session: SPRINT_RACE`), the next
     prompt being `Feature Qualifying`'s, with the qualifying format lines. The lap scores nothing
     (a sprint carries no bonus), yet Kevin Keller's fastest-lap time is drawn in the fastest-lap
     colour in the picture, with the fastest-lap block naming him, and his points column shows no
     bonus.
 
-65. **Do:** send step 63's qualifying again, and press **Standard**.
+71. **Do:** send step 69's qualifying again, and press **Standard**.
 
-    **Expect:** as step 63, for `Feature Qualifying` (`session: FEATURE_QUALIFYING`),
+    **Expect:** as step 69, for `Feature Qualifying` (`session: FEATURE_QUALIFYING`),
     the next prompt being `Feature Race`'s.
 
-66. **Do:** send step 64's race again, and press **Standard**.
+72. **Do:** send step 70's race again, and press **Standard**.
 
     **Expect:**
     - **Then:** `✅ The Feature Race of round 2 is saved, scored by **Standard**.`
@@ -1539,7 +1539,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
       line, any notice blocks, and `<you> | Penalty review opened | Success` with
       `  round 2 (Division 1)`.
 
-67. **Do:** press **No Penalties / Confirm** on the review.
+73. **Do:** press **No Penalties / Confirm** on the review.
 
     **Expect:**
     - **Ack:** `Posting the approval question in the penalty review`
@@ -1552,7 +1552,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
         posted the approval question: no penalties staged
       ```
 
-68. **The question withdrawn.** **Do:** press **✏️ Make Changes** on the
+74. **The question withdrawn.** **Do:** press **✏️ Make Changes** on the
     approval question: a penalty was owed after all.
 
     **Expect:**
@@ -1566,7 +1566,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
         withdrew the approval question; the staged list is intact
       ```
 
-69. **A penalty in the sprint.** **Do:** press **➕ Add Penalty**.
+75. **A penalty in the sprint.** **Do:** press **➕ Add Penalty**.
 
     **Expect:** **Reply** `Select which session to penalise:`, with **four** buttons, a Sprint round
     offering every session: **Sprint Qualifying**, **Sprint Race**, **Feature Qualifying**,
@@ -1589,7 +1589,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
         staged: Penalty +5s for <@9000000000000000002> in Sprint Race
       ```
 
-70. **A refusal: a pardon of the wrong kind.** **Do:** press
+76. **A refusal: a pardon of the wrong kind.** **Do:** press
     **🏳️ Attendance Pardon**. In the form **Attendance Pardon** fill **Driver Discord User ID**
     `9000000000000000009`, **Pardon Type** `NO_SHOW`, **Justification** `Family emergency`; submit.
 
@@ -1599,7 +1599,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
     - Nothing staged. Ian Irwin answered tentative and missed the race: his is an absence, which
       this round leaves to stand.
 
-71. **A no-show pardoned.** **Do:** press **🏳️ Attendance Pardon**; driver
+77. **A no-show pardoned.** **Do:** press **🏳️ Attendance Pardon**; driver
     `9000000000000000023`, type `NO_SHOW`, justification `Placed for Victor Vance, who raced after all`;
     submit.
 
@@ -1620,7 +1620,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
         justification: Placed for Victor Vance, who raced after all
       ```
 
-72. **Do:** press **✅ Approve** on the review.
+78. **Do:** press **✅ Approve** on the review.
 
     **Expect:**
     - **Ack:** `Approving round 2's reports (Division 1)`
@@ -1636,14 +1636,14 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
         Bruno Bianchi drops from fifth to sixth (`+16.000` against Samuel Shaw's `+14.250`);
         the other three sessions as they were;
       - `#d1-standings`: drivers and teams again, `Post-Race Penalty Results`: Bruno Bianchi 41,
-        Samuel Shaw 36, the rest as step 66; teams: Alpha Racing 50, Juliett GP 36, the rest
+        Samuel Shaw 36, the rest as step 72; teams: Alpha Racing 50, Juliett GP 36, the rest
         unchanged;
       - the appeals review `⚖️ **Appeals Review — Round 2 | Division 1**`.
     - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success` with `round: 2 (Division 1)` and
       `penalties: 1`. The pardon is not listed there; its staging line (step
-      71) records it.
+      77) records it.
 
-73. **An appeal upheld.** **Do:** press **➕ Add Correction** on the appeals
+79. **An appeal upheld.** **Do:** press **➕ Add Correction** on the appeals
     review.
 
     **Expect:** **Reply** `Select which session to apply a correction to:`, with the four session
@@ -1670,7 +1670,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
         staged: Correction -5s for <@9000000000000000002> in Sprint Race
       ```
 
-74. **Do:** press **✅ Approve** on the appeals review. With a correction staged it
+80. **Do:** press **✅ Approve** on the appeals review. With a correction staged it
     approves at once.
 
     **Expect:**
@@ -1679,10 +1679,10 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
     - **Posts:**
       - `#d1-results`: the four pictures again, `Final Results`: Bruno Bianchi back to fifth in the
         Sprint Race;
-      - `#d1-standings`: `Final Results`: Bruno Bianchi 42, Samuel Shaw 35, as step 66;
+      - `#d1-standings`: `Final Results`: Bruno Bianchi 42, Samuel Shaw 35, as step 72;
       - `#d1-verdicts`: the correction's verdict, Bruno Bianchi `5 seconds removed` in the Sprint
         Race;
-        it comes under a banner of its own, posted above it, not under step 72's;
+        it comes under a banner of its own, posted above it, not under step 78's;
       - the submission channel deleted.
     - **Log:**
       ```
@@ -1698,8 +1698,8 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
 
 81. **Do:** `/test-mode advance`
 
-    **Expect:** as step 60, for `Division 2`, `Circuit de Spa-Francorchamps` and
-    `#d2-weather`; the Phase 2 message of step 78 deleted.
+    **Expect:** as step 66, for `Division 2`, `Circuit de Spa-Francorchamps` and
+    `#d2-weather`; the Phase 2 message of step 61 deleted.
 
 82. **Do:** `/test-mode advance`
 
@@ -1724,7 +1724,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
 83. **Do:** `/test-mode advance`
 
     **Expect:** as step 40, with `**Round 2**` and `round: 2`: the Phase 3
-    message of step 60 deleted.
+    message of step 66 deleted.
 
 84. **Do:** `/test-mode advance`
 
@@ -1734,7 +1734,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
 
 85. **Do:** `/test-mode advance`
 
-    **Expect:** as step 62: the reply naming
+    **Expect:** as step 68: the reply naming
     `**Division 2** — **Round 2** (**Circuit de Spa-Francorchamps**)`, the channel
     `s1-division-2-r2-results`, the opening reading `(Division 2) - Sprint`.
 
@@ -1766,7 +1766,7 @@ same two pastes.
     19, <@9000000000000000045>, IND, Hard, 1:22.100, +2.000
     ```
 
-    **Expect:** as step 63, for round 2 of Division 2: `✅ **Sprint Qualifying** results saved.`,
+    **Expect:** as step 69, for round 2 of Division 2: `✅ **Sprint Qualifying** results saved.`,
     then the Sprint Race prompt.
 
 87. **Do:** send the following, and press **Standard**:
@@ -1795,13 +1795,13 @@ same two pastes.
 
     Aaron Abbott, third, sets the fastest lap (`1:21.000`).
 
-    **Expect:** as step 64, for Division 2; then the Feature Qualifying prompt. The sprint scores
+    **Expect:** as step 70, for Division 2; then the Feature Qualifying prompt. The sprint scores
     no bonus, yet Aaron Abbott's fastest-lap time is drawn in the fastest-lap colour in the
     picture, with the fastest-lap block naming him.
 
 88. **Do:** send step 86's qualifying again, and press **Standard**.
 
-    **Expect:** as step 65, for Division 2; then the Feature Race prompt.
+    **Expect:** as step 71, for Division 2; then the Feature Race prompt.
 
 89. **A paste gone wrong.** **Do:** send step 87's race again **with its first two
     lines' driver and team swapped**, so that it opens
@@ -1814,7 +1814,7 @@ same two pastes.
     and every other line is as step 87's, and press **Standard**. The paste is valid,
     so the bot takes it: it is the manager who has the winner wrong.
 
-    **Expect:** as step 66, for Division 2: four pictures in `#d2-results`, `Provisional
+    **Expect:** as step 72, for Division 2: four pictures in `#d2-results`, `Provisional
     Results`, the Feature Race won by Finn Fischer; the standings in `#d2-standings`; the penalty
     review `🏁 **Penalty Review — Round 2 | Division 2**`, with `**Preliminary Attendees (19):**`.
 
@@ -1873,7 +1873,7 @@ same two pastes.
       **Staged Attendance Pardons (1):**
         • <@9000000000000000037> (Kai Kimura) — **NO_RSVP** *(justification logged)*  ← Remove Pardon #1 below
       ```
-    - **Log:** as step 71, with `pardon: NO_RSVP`,
+    - **Log:** as step 77, with `pardon: NO_RSVP`,
       `driver: <@9000000000000000037> | round: 2 (Division 2)` and the justification.
 
     A `NO_RSVP` pardon waives the no-RSVP penalty alone: Kai Kimura did not race, and his absent
@@ -1894,7 +1894,7 @@ same two pastes.
 
 94. **Do:** press **No Penalties / Confirm** on the review.
 
-    **Expect:** as step 67, for round 2 of Division 2, but the question, with **✏️ Make
+    **Expect:** as step 73, for round 2 of Division 2, but the question, with **✏️ Make
     Changes** and **✅ Approve**, lists what its Approve grants:
     ```
     ✅ **No penalties staged.**
@@ -1920,7 +1920,7 @@ same two pastes.
 
 96. **Do:** press **No Changes / Confirm** on the appeals review.
 
-    **Expect:** as step 31, for round 2 of Division 2: no update to the acknowledgement, and in `#bot-commands` `✅ Round 2 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
+    **Expect:** as step 36, for round 2 of Division 2: no update to the acknowledgement, and in `#bot-commands` `✅ Round 2 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
     the four results and the standings as `Final Results`; the channel deleted.
 
 ### Division 2's clean-ups
@@ -2016,18 +2016,18 @@ the round's reports are approved. Both reserves decline, so none is placed.
        Wouters and Xavier Xu, `(✅)` beside every other driver.
      - **Log:** as step 14, with `updates: 23`.
 
-114. **Do:** `/test-mode advance`
+102. **Do:** `/test-mode advance`
 
-     **Expect:** as step 33, with **Circuit Zandvoort**, the flag of the Netherlands where
+     **Expect:** as step 15, with **Circuit Zandvoort**, the flag of the Netherlands where
      `resources/league/flags/` holds it, else the packaged fallback flag, reported as an image
      notice, and `round: 3`.
 
-115. **Do:** `/test-mode advance`
+103. **Do:** `/test-mode advance`
 
-     **Expect:** as step 34, with `**Round 3** (**Circuit Zandvoort**)`, the embed
+     **Expect:** as step 16, with `**Round 3** (**Circuit Zandvoort**)`, the embed
      titled `Season 1 Round 3 — Circuit Zandvoort`, `🏁 Event Type` `Normal`, and `round: 3`.
 
-116. **Do:** `/attendance test rsvp division:Division 2`, and paste:
+104. **Do:** `/attendance test rsvp division:Division 2`, and paste:
 
      ```
      9000000000000000025, accept
@@ -2061,38 +2061,38 @@ the round's reports are approved. Both reserves decline, so none is placed.
        beside every other driver, Marco Moretti included.
      - **Log:** as step 14, with `division: Division 2`, `updates: 19`.
 
-117. **Do:** `/test-mode advance`
+105. **Do:** `/test-mode advance`
 
-     **Expect:** as step 36, with `Circuit Zandvoort` and the Normal round's two
-     sessions; the Phase 1 message of step 114 deleted.
+     **Expect:** as step 19, with `Circuit Zandvoort` and the Normal round's two
+     sessions; the Phase 1 message of step 102 deleted.
 
-102. **Do:** `/test-mode advance`
+106. **Do:** `/test-mode advance`
 
-     **Expect:** as step 58, with `**Round 3** (**Mystery**)` and `round: 3`, the
+     **Expect:** as step 62, with `**Round 3** (**Mystery**)` and `round: 3`, the
      reminder naming Pim Prasert alone:
      ```
      ⏰ **RSVP Reminder** — the race is <t:<the race>:R>. Please confirm your attendance:
      <@9000000000000000016> (Pim Prasert)
      ```
 
-118. **Do:** `/test-mode advance`
+107. **Do:** `/test-mode advance`
 
-     **Expect:** as step 79, with `**Round 3** (**Circuit Zandvoort**)` and `round: 3`:
+     **Expect:** as step 64, with `**Round 3** (**Circuit Zandvoort**)` and `round: 3`:
      the reminder names Kai Kimura alone.
 
-119. **Do:** `/attendance test rsvp division:Division 2`, and paste:
+108. **Do:** `/attendance test rsvp division:Division 2`, and paste:
 
      ```
      9000000000000000045, accept
      ```
 
-     **Expect:** as step 80.
+     **Expect:** as step 65.
 
-103. **Do:** `/test-mode advance`
+109. **Do:** `/test-mode advance`
 
      **Expect:**
      - **Reply:** `🏁 The **RSVP deadline** for **Division 1** — **Round 3** (**Mystery**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
-     - **Log:** as step 19, with `round: 3`.
+     - **Log:** as step 24, with `round: 3`.
      - **Posts** (`#d1-rsvp`): the call's buttons gone, and, no reserve having accepted:
        `⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. Still short: **Hotel Racing**.`
        `Hotel Racing` is named because Pim Prasert never answered and no reserve accepted; every
@@ -2101,16 +2101,16 @@ the round's reports are approved. Both reserves decline, so none is placed.
      No Phase 2 or Phase 3 came between these steps: the mystery round's timers for them stand in
      the scheduler, but weather hands back no step for them and the advance passes them by.
 
-104. **Do:** `/test-mode advance`
+110. **Do:** `/test-mode advance`
 
      **Expect:**
      - **Reply:** `⏩ The result submission of **Division 1** — **Round 3** (**Mystery**) is on the change queue: its submission channel appears as soon as the queue reaches it.`
-     - **Log:** as step 20, with `round: Round 3`.
+     - **Log:** as step 25, with `round: Round 3`.
      - **Posts:** the channel `s1-division-1-r3-results`, opening
        ``✅ Results submission open for **Round 3** (Division 1) - Mystery. Sessions: Qualifying, Race. <@&<League Manager role id>>``
-       and the `Qualifying` prompt of step 20.
+       and the `Qualifying` prompt of step 25.
 
-105. **Do:** in `#s1-division-1-r3-results`, send the following, and press **Standard**:
+111. **Do:** in `#s1-division-1-r3-results`, send the following, and press **Standard**:
 
      ```
      1, <@9000000000000000008>, DLT, Soft, 1:27.100, N/A
@@ -2139,10 +2139,10 @@ the round's reports are approved. Both reserves decline, so none is placed.
 
      All twenty-two racing drivers, Pim Prasert among them.
 
-     **Expect:** as step 24, for round 3 of Division 1: `✅ **Qualifying** results saved.`
+     **Expect:** as step 29, for round 3 of Division 1: `✅ **Qualifying** results saved.`
      and the Race prompt.
 
-106. **Do:** send the following, and press **Standard**:
+112. **Do:** send the following, and press **Standard**:
 
      ```
      1, <@9000000000000000011>, FOX, 1:25:12.345, 1:29.100, N/A
@@ -2172,16 +2172,16 @@ the round's reports are approved. Both reserves decline, so none is placed.
      Kevin Keller wins and holds the fastest lap; Emil Engel's teammate Felix Fournier takes
      fifteenth from Quinn Quayle.
 
-     **Expect:** as step 26, for round 3 of Division 1: two pictures in `#d1-results`,
+     **Expect:** as step 31, for round 3 of Division 1: two pictures in `#d1-results`,
      `Provisional Results`; the standings in `#d1-standings`, as step 132 gives them; the
      penalty review `🏁 **Penalty Review — Round 3 | Division 1**`, `**Preliminary Attendees (22):**`.
      > UNVERIFIED: what the results pictures draw in place of a track for a mystery round.
 
-107. **Do:** press **No Penalties / Confirm** on the review.
+113. **Do:** press **No Penalties / Confirm** on the review.
 
-     **Expect:** as step 67, for round 3 of Division 1.
+     **Expect:** as step 73, for round 3 of Division 1.
 
-108. **The threshold crossed.** **Do:** press **✅ Approve** on the question.
+114. **The threshold crossed.** **Do:** press **✅ Approve** on the question.
 
      **Expect:**
      - **Ack:** `Approving round 3's reports (Division 1)`
@@ -2208,9 +2208,9 @@ the round's reports are approved. Both reserves decline, so none is placed.
        `ATTENDANCE_AUTORESERVE | <@9000000000000000016> (Pim Prasert) | driver_profile_id=<id: Pim Prasert's profile> | total=7 >= threshold=6 → moved to Reserve`;
        and any notice blocks. The first sheet is deleted when the second is posted.
 
-109. **Do:** press **No Changes / Confirm** on the appeals review.
+115. **Do:** press **No Changes / Confirm** on the appeals review.
 
-     **Expect:** as step 31, for round 3 of Division 1: no update to the acknowledgement, and in `#bot-commands` `✅ Round 3 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
+     **Expect:** as step 36, for round 3 of Division 1: no update to the acknowledgement, and in `#bot-commands` `✅ Round 3 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
      `Final Results`; the channel deleted. Division 1 is done: no sanction is judged at the appeals.
 
 ### The thresholds switched, and a recalculation
@@ -2218,7 +2218,7 @@ the round's reports are approved. Both reserves decline, so none is placed.
 Division 2's last round is to cross a threshold too, and to see the other sanction it is to be
 the auto-sack. The two thresholds cannot both be active, so the auto-reserve goes first.
 
-110. **A refusal: the two thresholds are not combined.** **Do:**
+116. **A refusal: the two thresholds are not combined.** **Do:**
      `/attendance config autosack points:6`
 
      **Expect:**
@@ -2226,7 +2226,7 @@ the auto-sack. The two thresholds cannot both be active, so the auto-reserve goe
      - **Log:** ``⛔ `/attendance config autosack` refused for <you> — Cannot set auto-sack while auto-reserve is active. Disable auto-reserve first (`/attendance config autoreserve 0`).``
      - Nothing changed.
 
-111. **Do:** `/attendance config autoreserve points:0`
+117. **Do:** `/attendance config autoreserve points:0`
 
      **Expect:**
      - **Ack:** `Setting the auto-reserve threshold to disabled`
@@ -2238,7 +2238,7 @@ the auto-sack. The two thresholds cannot both be active, so the auto-reserve goe
        ```
      Pim Prasert stays in Reserve: switching the threshold off undoes no sanction.
 
-112. **Do:** `/attendance config autosack points:6`
+118. **Do:** `/attendance config autosack points:6`
 
      **Expect:**
      - **Ack:** `Setting the auto-sack threshold to 6 point(s)`
@@ -2253,7 +2253,7 @@ the auto-sack. The two thresholds cannot both be active, so the auto-reserve goe
          auto-sack threshold: 6 point(s) (was disabled)
        ```
 
-113. **Do:** `/attendance sync division:Division 1 round:1`
+119. **Do:** `/attendance sync division:Division 1 round:1`
 
      It recalculates the division's attendance from the round named on, and applies any sanction
      now owed. A threshold judges nobody when it is set; a sync judges the new one at once. Pim
@@ -2271,7 +2271,7 @@ the auto-sack. The two thresholds cannot both be active, so the auto-reserve goe
        followed, where the sheet drew with notices, by a blank line and a `⚠️ **Image notices**`
        section naming it with a *see them in the log* link and its notices beneath.
      - **Posts** (`#d1-attendance`): the attendance sheet posted again, the previous one deleted,
-       its totals as step 108 left them, its plate now `SACKED AT 6`, Pim Prasert (7) drawing the
+       its totals as step 114 left them, its plate now `SACKED AT 6`, Pim Prasert (7) drawing the
        limit-reached mark and still marked `Moved to Reserve`: a sanction stands on every later
        sheet of the division until the driver is seated again in it.
      - **Log:**
@@ -2291,7 +2291,7 @@ its order, and its fastest lap goes to a driver outside the first fifteen, so no
 120. **Do:** `/test-mode advance`
 
      **Expect:** as step 38, with `Circuit Zandvoort`; the Phase 2 message of step
-     117 deleted.
+     105 deleted.
 
 121. **Do:** `/test-mode advance`
 
@@ -2357,7 +2357,7 @@ of phase 0: the notice of step 99 is the one message in `#d1-weather`.
      Twenty drivers: every racing driver but Kai Kimura, Stefan Sommer for `HTL` and Rory Reid
      for `BRV`.
 
-     **Expect:** as step 24, for round 3 of Division 2: `✅ **Qualifying** results saved.`
+     **Expect:** as step 29, for round 3 of Division 2: `✅ **Qualifying** results saved.`
      and the Race prompt.
 
 126. **A refusal: a round is still to be finalised.** **Do:** `/season complete`
@@ -2456,7 +2456,7 @@ of phase 0: the notice of step 99 is the one message in `#d1-weather`.
 
 129. **Do:** press **No Penalties / Confirm** on the review.
 
-     **Expect:** as step 67, for round 3 of Division 2.
+     **Expect:** as step 73, for round 3 of Division 2.
 
 130. **The threshold crossed again.** **Do:** press **✅ Approve** on the question.
 
@@ -2488,7 +2488,7 @@ of phase 0: the notice of step 99 is the one message in `#d1-weather`.
 
 131. **Do:** press **No Changes / Confirm** on the appeals review.
 
-     **Expect:** as step 31, for round 3 of Division 2: no update to the acknowledgement, and in `#bot-commands` `✅ Round 3 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
+     **Expect:** as step 36, for round 3 of Division 2: no update to the acknowledgement, and in `#bot-commands` `✅ Round 3 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
      `Final Results`; the channel deleted. With this, every round of both divisions is final, and
      the season moves on to its **Pending completion** stage of itself: nothing posts and nothing is
      logged for it (no placement was pending to turn down).
@@ -2550,7 +2550,7 @@ Keller (`FOX`) and Hiro Hayashi (`DLT`), takes the correction through the amendm
 stages, and checks the division is rebuilt.
 
 `/results rounds amend` is a **league admin's** command and opens only a round at **FINAL**
-(step 27). The round stays FINAL throughout, but its report and appeals
+(step 32). The round stays FINAL throughout, but its report and appeals
 stages are replayed in the amendment's own channel and both must be approved again before
 anything is published.
 
@@ -2590,7 +2590,7 @@ paste of step 137 ready before step 136.
      - **Log:** nothing: opening an amendment writes no line of its own.
 
 137. **Do:** within five minutes of the prompt, in `#amend-s1-division-1-r1`, send step
-     25's race with its first two lines' driver and team swapped, every time and lap
+     30's race with its first two lines' driver and team swapped, every time and lap
      left where it stands:
 
      ```

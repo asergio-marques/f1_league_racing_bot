@@ -295,7 +295,7 @@ change on from the first job not done. The weather and check-in posts themselves
     - **Reply:** ``⏩ **Phase 2** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
     - Once the bot is back and has gone quiet, whichever of the three jobs the stop fell after:
       - **Posts** (`#d1-weather`): **one** message, the Phase 2 forecast, as `01-full-season.md`
-        step 15. **The Phase 1 forecast of step 9 is deleted**, whether before the stop or after
+        step 18. **The Phase 1 forecast of step 9 is deleted**, whether before the stop or after
         the start.
       - **Log:** the advance's line, as step 9 with `phase: 2`, once; **one**
         `📋 **Phase 2 Calculation Log** | Round 1 in **Division 1** | Silverstone Circuit`.
@@ -314,9 +314,9 @@ change on from the first job not done. The weather and check-in posts themselves
 
     | Advance | Reply | 01's step |
     |---|---|---|
-    | 1 | `⏰ The **RSVP last-notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 16 |
-    | 2 | ``⏩ **Phase 3** for **Division 1** — **Silverstone Circuit** is on the change queue: …`` | 18 |
-    | 3 | `🏁 The **RSVP deadline** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 19 |
+    | 1 | `⏰ The **RSVP last-notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 20 |
+    | 2 | ``⏩ **Phase 3** for **Division 1** — **Silverstone Circuit** is on the change queue: …`` | 23 |
+    | 3 | `🏁 The **RSVP deadline** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 24 |
 
     The last notice names every Division 1 racing driver but Adam Archer, who answered at step
     12. Phase 3 replaces Phase 2 in `#d1-weather`. The deadline takes the call's buttons down and
@@ -331,7 +331,7 @@ change on from the first job not done. The weather and check-in posts themselves
     **Expect:**
     - **Reply:** `⏩ The result submission of **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: its submission channel appears as soon as the queue reaches it.`
     - **Posts:** the channel **`s1-division-1-r1-results`**, with its opening pinging
-      `@League Manager` and the **Qualifying** prompt, as `01-full-season.md` step 20.
+      `@League Manager` and the **Qualifying** prompt, as `01-full-season.md` step 25.
     - **Log:**
       ```
       <you> | /test-mode advance | Success
@@ -354,7 +354,7 @@ paste cut short: its sessions are cleared, its channel deleted and the submissio
 Every paste below is typed **as a message in the round's submission channel**, not as a command.
 
 16. **Do:** in `#s1-division-1-r1-results`, send the qualifying paste of `01-full-season.md`
-    step 23, as it stands (22 lines, `1, <@9000000000000000008>, DLT, Soft, 1:27.100, N/A` first).
+    step 28, as it stands (22 lines, `1, <@9000000000000000008>, DLT, Soft, 1:27.100, N/A` first).
 
     **Expect:**
     - **Posts** (submission channel): your message marked ⏳, then the choice, with **Half Points**
@@ -363,7 +363,7 @@ Every paste below is typed **as a message in the round's submission channel**, n
 
 17. **Do:** press **Standard**.
 
-    **Expect:** as `01-full-season.md` step 24:
+    **Expect:** as `01-full-season.md` step 29:
     - the choice edited to `🔧 Config selected: **Standard**`;
     - **Ack:** `Saving the Qualifying of round 1 with the Standard configuration`
     - **Then:** `✅ The Qualifying of round 1 is saved, scored by **Standard**.`
@@ -373,7 +373,7 @@ Every paste below is typed **as a message in the round's submission channel**, n
       `<you> | the “Standard” button of the points-configuration choice for the Qualifying of round 1 (Division 1) | Success`
       line.
 
-18. **Do:** in the submission channel, send the race paste of `01-full-season.md` step 25, as it
+18. **Do:** in the submission channel, send the race paste of `01-full-season.md` step 30, as it
     stands (22 lines, `1, <@9000000000000000011>, FOX, 1:25:12.345, 1:29.100, N/A` first).
 
     **Expect:** your message marked ⏳, then the choice, as in step 16. **Do not press it.**
@@ -395,7 +395,7 @@ Every paste below is typed **as a message in the round's submission channel**, n
         it;
       - a **new** channel `s1-division-1-r1-results`, in the same category and seen by the same
         roles, with the opening pinging `@League Manager` and the **Qualifying** prompt, as
-        `01-full-season.md` step 20. Qualifying, not Race: the Qualifying saved at step 17 was
+        `01-full-season.md` step 25. Qualifying, not Race: the Qualifying saved at step 17 was
         cleared with the rest.
     - Nothing in `#d1-results` or `#d1-standings`: no result is published before the review.
 
@@ -422,14 +422,14 @@ Every paste below is typed **as a message in the round's submission channel**, n
 
 21. **Do:** send the race paste of step 18 again, and press **Standard** on the choice.
 
-    **Expect:** as `01-full-season.md` step 26:
+    **Expect:** as `01-full-season.md` step 31:
     - the choice edited to `🔧 Config selected: **Standard**`;
     - **Ack:** `Saving the Race of round 1 with the Standard configuration`
     - **Then:** `✅ The Race of round 1 is saved, scored by **Standard**.`
     - **Posts**, in this order: in the submission channel `✅ **Race** results saved.` and
       `⏳ The penalty review is being opened (job #<n: the review's first job>).`; in `#d1-results`
       the two pictures of round 1, `Provisional Results`; in `#d1-standings` drivers and teams,
-      `Provisional Results`, the totals of `01-full-season.md` step 26 (Kevin Keller 34, Hiro
+      `Provisional Results`, the totals of `01-full-season.md` step 31 (Kevin Keller 34, Hiro
       Hayashi 30, …); in the submission channel the penalty review,
       `🏁 **Penalty Review — Round 1 | Division 1**`, with `**Preliminary Attendees (22):**` and
       `**Staged Penalties:** *(none — click Add Penalty to stage one)*`.
@@ -452,12 +452,12 @@ restart the review is posted afresh and the old prompt deleted once the new one 
 review has no timer: it does not expire.
 
 22. **Stage a penalty.** **Do:** press **➕ Add Penalty** on the review, then **Feature Race**, and
-    fill the form **Add Penalty — Feature Race** as `01-full-season.md` step 29: **Driver**
+    fill the form **Add Penalty — Feature Race** as `01-full-season.md` step 34: **Driver**
     `9000000000000000018`, **Penalty value** `+5s`, **Penalty description**
     `Gained an advantage leaving the track at Copse`, **Justification** `Track limits, lap 12`.
     Submit.
 
-    **Expect:** as `01-full-season.md` steps 28 and 29:
+    **Expect:** as `01-full-season.md` steps 33 and 34:
     - **Ack:** `Staging a penalty in the penalty review`
     - **Then:** `✅ Staged Penalty: <@9000000000000000018> | Feature Race | **+5s**`
     - **Posts:** the review edited, its last line
@@ -499,7 +499,7 @@ review has no timer: it does not expire.
 
 25. **Do:** press **✅ Approve** on the review.
 
-    **Expect:** as `01-full-season.md` step 30, but for the attendance sheet:
+    **Expect:** as `01-full-season.md` step 35, but for the attendance sheet:
     - **Ack:** `Approving round 1's reports (Division 1)`
     - **Then:** `✅ Round 1's reports are approved (Division 1): 1 penalty applied. Its appeals review is posted below.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts:** the verdict banner and Rafael Rossi's verdict in `#d1-verdicts`; an attendance
@@ -534,7 +534,7 @@ review has no timer: it does not expire.
 
 27. **Do:** press **No Changes / Confirm** on the new appeals review.
 
-    **Expect:** as `01-full-season.md` step 31:
+    **Expect:** as `01-full-season.md` step 36:
     - **Ack:** `Approving round 1's appeals (Division 1)`
     - **Then:** no update to the acknowledgement: its channel is deleted by this press. In `#bot-commands` in its place, `✅ Round 1 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.`; where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts:** the results and standings again, `Final Results`; nothing in `#d1-verdicts`; the
@@ -709,7 +709,7 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
         fourth. Hiro Hayashi first would mean step 33 did not put the round back: a failure;
       - `#d1-standings`: drivers and teams again, `Final Results`. Drivers: Kevin Keller **39**,
         Hiro Hayashi 30, Emil Engel 24, Rafael Rossi 22, Bruno Bianchi 18, the rest as
-        `01-full-season.md` step 26. Teams: Foxtrot Motorsport **42**, Delta Racing 32, Charlie GP 24,
+        `01-full-season.md` step 31. Teams: Foxtrot Motorsport **42**, Delta Racing 32, Charlie GP 24,
         India Motorsport 23, Alpha Racing 22, Juliett GP 15, Hotel Racing 13, Echo Racing 11,
         Golf GP 9, Bravo Motorsport 7, Kilo Racing 5;
       - nothing in any Division 2 channel;

@@ -561,7 +561,7 @@ is named, and attendance's cascade is shown in Part J instead.
 
 37. **A round waiting on its results.** **Do:** `/test-mode advance`
 
-    **Expect:** as `01-full-season.md` step 20: the result submission of Division 1's Round 1,
+    **Expect:** as `01-full-season.md` step 25: the result submission of Division 1's Round 1,
     nothing of weather or the check-in being left to come before it.
     - **Reply:** `⏩ The result submission of **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: its submission channel appears as soon as the queue reaches it.`
     - **Log:**
@@ -573,7 +573,7 @@ is named, and attendance's cascade is shown in Part J instead.
       ```
     - **Posts:** the channel `#s1-division-1-r1-results`, in the category of `#bot-commands`,
       with the opening and the first prompt `📋 Submit **Qualifying** results …` as
-      `01-full-season.md` step 20 quotes them. Paste nothing into it.
+      `01-full-season.md` step 25 quotes them. Paste nothing into it.
 
 38. **Do:** `/module disable module_name:results`
 

@@ -637,7 +637,7 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
 
 An amendment of the season's points rescores the rounds already raced, so one round is raced
 first. This part takes Division 1's round 1 through `/test-mode advance` to its result submission
-and pastes the results of `01-full-season.md` steps 23 and 25 unchanged, scored by **Standard**,
+and pastes the results of `01-full-season.md` steps 28 and 30 unchanged, scored by **Standard**,
 with no penalty and no appeal. The weather and check-in posts along the way are
 `01-full-season.md`'s to check; here nobody answers the check-in call, which changes nothing in the
 points: with no reserve having accepted, the deadline places nobody and posts no reserve
@@ -652,10 +652,10 @@ announcement, and a reserve may still race for any team.
     |---|---|---|
     | 1 | ``⏩ **Phase 1** for **Division 1** — **Silverstone Circuit** is on the change queue: …`` | 12 |
     | 2 | `📨 The **RSVP notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 13 |
-    | 3 | ``⏩ **Phase 2** for **Division 1** — **Silverstone Circuit** is on the change queue: …`` | 15 |
-    | 4 | `⏰ The **RSVP last-notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 16 |
-    | 5 | ``⏩ **Phase 3** for **Division 1** — **Silverstone Circuit** is on the change queue: …`` | 18 |
-    | 6 | `🏁 The **RSVP deadline** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 19 |
+    | 3 | ``⏩ **Phase 2** for **Division 1** — **Silverstone Circuit** is on the change queue: …`` | 18 |
+    | 4 | `⏰ The **RSVP last-notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 20 |
+    | 5 | ``⏩ **Phase 3** for **Division 1** — **Silverstone Circuit** is on the change queue: …`` | 23 |
+    | 6 | `🏁 The **RSVP deadline** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 24 |
 
     The last notice (advance 4) names every one of Division 1's 22 racing drivers, nobody having
     answered; the deadline (advance 6) takes the call's buttons down and posts in `#d1-rsvp`
@@ -668,7 +668,7 @@ announcement, and a reserve may still race for any team.
     **Expect:**
     - **Reply:** `⏩ The result submission of **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: its submission channel appears as soon as the queue reaches it.`
     - **Posts:** the channel **`s1-division-1-r1-results`**, with its opening and the
-      **Qualifying** prompt, as `01-full-season.md` step 20.
+      **Qualifying** prompt, as `01-full-season.md` step 25.
     - **Log:**
       ```
       <you> | /test-mode advance | Success
@@ -678,7 +678,7 @@ announcement, and a reserve may still race for any team.
       ```
 
 48. **Do:** in `#s1-division-1-r1-results`, send the qualifying paste of `01-full-season.md`
-    step 23, as it stands (22 lines, `1, <@9000000000000000008>, DLT, Soft, 1:27.100, N/A` first).
+    step 28, as it stands (22 lines, `1, <@9000000000000000008>, DLT, Soft, 1:27.100, N/A` first).
 
     **Expect:**
     - **Posts** (submission channel): your message marked ⏳, then the choice, with two buttons,
@@ -697,9 +697,9 @@ announcement, and a reserve may still race for any team.
     - **Posts** (submission channel): `✅ **Qualifying** results saved.`, then the **Race** prompt.
     - **Log:** the `RESULT_SUBMISSION_ACCEPTED` line and the
       `<you> | the “Standard” button of the points-configuration choice for the Qualifying of round 1 (Division 1) | Success`
-      line, as `01-full-season.md` step 24.
+      line, as `01-full-season.md` step 29.
 
-50. **Do:** in the submission channel, send the race paste of `01-full-season.md` step 25, as it
+50. **Do:** in the submission channel, send the race paste of `01-full-season.md` step 30, as it
     stands (22 lines, `1, <@9000000000000000011>, FOX, 1:25:12.345, 1:29.100, N/A` first).
 
     **Expect:** your message marked ⏳, then the choice as in step 48.
@@ -715,7 +715,7 @@ announcement, and a reserve may still race for any team.
         `⏳ The penalty review is being opened (job #<n: the review's first job>).`;
       - `#d1-results`: the two pictures, `**Season 1 Division 1 Round 1 — Qualifying**` and
         `**Season 1 Division 1 Round 1 — Race**`, each `Provisional Results`;
-      - `#d1-standings`: drivers and teams, `Provisional Results`, as `01-full-season.md` step 26
+      - `#d1-standings`: drivers and teams, `Provisional Results`, as `01-full-season.md` step 31
         gives them. Drivers: Kevin Keller 34 (qualifying 2, race 30, fastest lap 2), Hiro Hayashi
         30 (3 and 27), Rafael Rossi 25, Emil Engel 21, Bruno Bianchi 18, Samuel Shaw 15, Olivier
         Orsini 13, Ian Irwin 11, Mateo Morales 9, Carlos Cortes 7, Ugo Ulivi 5, Willem Wouters 4,
