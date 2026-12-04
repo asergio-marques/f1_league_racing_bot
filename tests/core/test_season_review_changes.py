@@ -786,6 +786,57 @@ async def test_a_review_posted_with_nothing_at_fault_says_so_in_the_reviewer_s_r
     assert updated_reply(interaction) == said
 
 
+@pytest.mark.parametrize(("refused", "job", "said"), [
+    pytest.param(
+        {QUESTION}, "post_question",
+        "⚠️ The review's question was not posted, so it cannot be answered: run "
+        "`/season placements-review` again.",
+        id="question"),
+    pytest.param(
+        {REPORT[1]}, "post_report",
+        "✅ Placements review posted.\n⚠️ A section of the review was not posted.",
+        id="report_section"),
+    pytest.param(
+        {"\U0001f3ce️ **Lineup**", PICTURES[1]["text"]}, "draw_and_post",
+        "✅ Placements review posted.\n⚠️ **Pro lineup** was not drawn and posted.",
+        id="picture"),
+])
+async def test_a_review_whose_posting_job_was_discarded_names_what_was_not_done(
+        posting, refused, job, said):
+    """Discord fails every post of one part of Alex's placements review in channel 700: its
+    question, the second section of its report, or Pro's lineup (as a picture and as text
+    alike). The queue stops at that job and a league admin discards it, and the rest of the
+    review runs on. Alex's reply, which said the review was under way, is updated to name what
+    was not done: a discarded question says it was not posted and cannot be answered, and to run
+    `/season placements-review` again, with no "✅ Placements review posted."; a discarded report
+    section or picture follows "✅ Placements review posted." with a line saying that section, or
+    that picture by name, was not posted. The line saying the review was stopped stands above
+    it."""
+    _attach(posting)
+    send = posting.channel.send.side_effect
+
+    async def _refusing(content: str = "", **kwargs: Any) -> Any:
+        if content in refused:
+            raise http_error(status=500, text="Discord failed")
+        return await send(content, **kwargs)
+
+    posting.channel.send = AsyncMock(side_effect=_refusing)
+    interaction = await _review(posting)
+    await run_queue(posting.bot)
+
+    stopped = await stopped_job(posting.db_path)
+    assert stopped is not None and stopped["name"] == job
+    await discard_job(posting.bot)
+
+    assert await stopped_job(posting.db_path) is None
+    [change] = await _changes(posting, POST)
+    assert change["state"] == "DONE"
+    # The reply said the review was stopped, then was updated to its outcome beneath.
+    stopped_line, outcome = updated_reply(interaction).split("\n", 1)
+    assert stopped_line.startswith("\u274c Posting the placements review is stopped")
+    assert outcome == said
+
+
 @pytest.mark.parametrize(("view", "withheld"), [
     ("mid_season", "the placements are **not** offered for confirmation"),
     ("configuration", "the configuration is **not** offered for confirmation"),
