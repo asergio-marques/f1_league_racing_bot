@@ -1310,10 +1310,6 @@ async def _discarded_opening(league: ReviewLeague) -> str:
     return updated_reply(interaction)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#588: a discarded opening of the amendment leaves the manager's reply empty",
-)
 async def test_a_discarded_plan_of_the_amendment_is_worded_in_the_managers_reply(
     tmp_path, monkeypatch,
 ):

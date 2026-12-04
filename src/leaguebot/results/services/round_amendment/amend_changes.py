@@ -417,6 +417,10 @@ def amend_open_change(
                     made = result
             elif not discarded:
                 continue
+            elif view.name == PLAN_OPEN:
+                lines.append(
+                    "⚠️ The amendment was not opened: run `/results rounds amend` again."
+                )
             elif view.name == DELETE_STALE:
                 lines.append(
                     f"⚠️ The finished amendment's channel <#{channel}> was not deleted, and no "
