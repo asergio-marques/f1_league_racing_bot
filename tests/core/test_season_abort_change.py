@@ -110,7 +110,6 @@ WORDS = {
 }
 #: Why each test of a season ended before it is raced fails until #740 is built.
 CANCEL_NOT_YET = "#740: /season cancel does not yet end a season in Signups or Placements"
-ABORT_NOT_YET = "#740: /season abort is not yet limited to Configuration and Waiting"
 ABANDONED_NOT_YET = "#740: a second end of the season being set up is not yet told it is abandoned"
 NOTICE_DISCARDED = f"<@{SIGNING_UP}> — their signup channel was closed without its notice"
 WINDOW_OPEN = (
@@ -688,11 +687,7 @@ _PRESS_REFUSALS = {
 }
 
 
-@pytest.mark.parametrize("case", [
-    case if case == "the word"
-    else pytest.param(case, marks=pytest.mark.xfail(strict=True, reason=ABORT_NOT_YET))
-    for case in sorted(_PRESS_REFUSALS)
-])
+@pytest.mark.parametrize("case", sorted(_PRESS_REFUSALS))
 async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
     """`/season abort` is refused at once, with nothing asked of the queue, the season standing
     and Lewis still placed: without the exact word, with no season, or with the season past its
@@ -727,8 +722,7 @@ def _overtaken() -> str:
 
 @pytest.mark.parametrize(("command", "stage", "moved", "refused"), [
     pytest.param("abort", "WAITING", _window_opened, lambda: ONLY_BEFORE,
-                 id="an abort overtaken by the window opening",
-                 marks=pytest.mark.xfail(strict=True, reason=ABORT_NOT_YET)),
+                 id="an abort overtaken by the window opening"),
     pytest.param("cancel", "PLACEMENTS", _confirmed, _overtaken,
                  id="a cancel overtaken by the placements' confirmation",
                  marks=pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)),

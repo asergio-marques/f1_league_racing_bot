@@ -56,10 +56,6 @@ _ABORT_REFUSED = (
         ),
         pytest.param(
             None, "CONFIRM", _ABORT_REFUSED, id="abort-with-no-season",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#740: /season abort's refusal does not yet name the signup "
-                "window"
-            ),
         ),
     ],
 )

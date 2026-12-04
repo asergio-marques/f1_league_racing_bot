@@ -38,7 +38,7 @@ from leaguebot.core.services.seasons.season_setup_change import KIND as SEASON_S
 from leaguebot.core.services.seasons.season_review_changes import POST as SEASON_REVIEW_POST, REVIEW_WINDOW
 from leaguebot.core.services.seasons.season_end_changes import (
     ABORT_ONLY_BEFORE,
-    PRE_CONFIRMATION,
+    ABORT_STAGES,
     SEASON_ABORT,
     SEASON_COMPLETE,
     season_end_in_hand,
@@ -1192,7 +1192,7 @@ class SeasonCog(commands.Cog):
                 what=describe(interaction),
             )
             return
-        if season.stage not in PRE_CONFIRMATION:
+        if season.stage not in ABORT_STAGES:
             await refuse(interaction, ABORT_ONLY_BEFORE, what=describe(interaction))
             return
 

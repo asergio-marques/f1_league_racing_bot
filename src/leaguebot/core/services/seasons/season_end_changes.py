@@ -189,8 +189,8 @@ SEASON_ENDED_REASON = "Season ended"
 NO_SEASON = "❌ No season is being raced, so there is none to complete."
 
 ABORT_ONLY_BEFORE = (
-    "❌ `/season abort` is available only before a season's placements are first confirmed. An "
-    "ongoing season is cancelled with `/season cancel`."
+    "❌ `/season abort` is available only before the season's signup window first opens. From "
+    "then on the season is cancelled with `/season cancel`."
 )
 ABORTED = (
     "✅ The season has been aborted. Nothing of it remains, and a new season may be set up with "
@@ -200,10 +200,14 @@ ABORT_END_DISCARDED = (
     "Nothing was aborted: the season stands as it was. Run `/season abort` again."
 )
 
-#: The stages before a season's placements are first confirmed, when it may be aborted.
-PRE_CONFIRMATION = frozenset({
+#: The stages before a season's signup window first opens, when it may be aborted.
+ABORT_STAGES = frozenset({
     SeasonStage.CONFIGURATION,
     SeasonStage.WAITING,
+})
+#: The stages from the window's first opening until the placements are first confirmed, when a
+#: season not yet raced may be cancelled.
+CANCEL_BEFORE_RACED_STAGES = frozenset({
     SeasonStage.SIGNUPS,
     SeasonStage.PLACEMENTS,
 })
@@ -849,7 +853,7 @@ def season_abort_change(
                 return Verdict.refuse(
                     season_end_refusal(SEASON_ABORT, hand, season.season_number)
                 )
-        if season.stage not in PRE_CONFIRMATION:
+        if season.stage not in ABORT_STAGES:
             return Verdict.refuse(ABORT_ONLY_BEFORE)
         return Verdict.go()
 
@@ -863,7 +867,7 @@ def season_abort_change(
         if (
             season is None
             or season["status"] != "SETUP"
-            or SeasonStage(season["stage"]) not in PRE_CONFIRMATION
+            or SeasonStage(season["stage"]) not in ABORT_STAGES
         ):
             return StepResult(result={"refused": ABORT_ONLY_BEFORE})
 
