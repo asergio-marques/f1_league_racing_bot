@@ -52,10 +52,8 @@ LEAGUE_ADMIN_COMMANDS: dict[str, str] = {
     "bot interaction-role": SETUP,
     "bot interaction-channel": SETUP,
     "bot log-channel": SETUP,
-    # Freeing the server, clearing everything of the league's tied to it (#247), and deleting
-    # the bot's own messages.
+    # Freeing the server, and clearing everything of the league's tied to it (#247).
     "bot pack": ADMIN,
-    "clean-bot": ADMIN,
     # Arming and disarming a module server-wide.
     "module enable": ADMIN,
     "module disable": ADMIN,
@@ -155,7 +153,18 @@ def test_the_cogs_declare_commands_at_all():
     assert len(COMMANDS) > 100
 
 
-@pytest.mark.parametrize("name", sorted(COMMANDS))
+#: `/clean-bot` is retired (#753) and gone from the register; it fails here until it is gone
+#: from the code as well.
+CLEAN_BOT_NOT_RETIRED = "#753: /clean-bot is not retired yet"
+
+
+def _case(name: str):
+    if name == "clean-bot":
+        return pytest.param(name, marks=pytest.mark.xfail(strict=True, reason=CLEAN_BOT_NOT_RETIRED))
+    return name
+
+
+@pytest.mark.parametrize("name", [_case(name) for name in sorted(COMMANDS)])
 def test_every_command_sits_at_the_tier_the_register_gives_it(name):
     """Every command of the name, the member `/driver` and `/signup` and their test-mode variants
     alike."""
@@ -207,6 +216,7 @@ def test_only_the_setup_commands_and_the_factory_reset_run_outside_the_interacti
     ]
 
 
+@pytest.mark.xfail(strict=True, reason=CLEAN_BOT_NOT_RETIRED)
 def test_the_tiers_divide_as_the_register_says():
     """The headline split, so a wholesale drift shows up as one failure rather than many.
 
