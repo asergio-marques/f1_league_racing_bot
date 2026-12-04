@@ -620,6 +620,23 @@ async def test_toggling_reserve_visibility_records_it_against_the_division(tmp_p
     assert audit["old_value"] != audit["new_value"]
 
 
+@pytest.mark.xfail(strict=True, reason="#721: there is no standings setting to read yet")
+@pytest.mark.parametrize("row", ["results on", "no row"])
+async def test_a_league_that_never_chose_keeps_every_round_s_standings(tmp_path, row):
+    """A league that never ran `/results standings keep` reads "every round", as every league
+    behaves today: with results on and the setting never written, and with no
+    `results_module_config` row at all."""
+    from leaguebot.results.models.standings_kept import StandingsKept
+    from leaguebot.results.services.standings.standings_settings import standings_kept_on
+
+    league = await _league(tmp_path)
+    if row == "no row":
+        await _write(league.db_path, "DELETE FROM results_module_config")
+
+    async with get_connection(league.db_path) as db:
+        assert await standings_kept_on(db) is StandingsKept.EVERY_ROUND
+
+
 # ---------------------------------------------------------------------------
 # On the queue
 # ---------------------------------------------------------------------------
