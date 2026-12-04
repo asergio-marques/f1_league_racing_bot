@@ -109,6 +109,10 @@ def _config_add(modules: "ModuleService") -> Setting:
 def _config_remove(modules: "ModuleService") -> Setting:
     """`/results config remove`, straight or by its confirmation button.
 
+    The removal is refused, confirmed or not, while the running season holds the configuration:
+    the check runs when the command is asked and again when it comes up to run, so a season
+    approved while the confirmation was open is caught as well.
+
     A request not yet confirmed is refused where a season in setup now stands on the
     configuration: the command asks first when one does (`confirmed` False means none stood when
     it was asked), and a season that took the configuration up meanwhile has not been asked about.
@@ -120,6 +124,12 @@ def _config_remove(modules: "ModuleService") -> Setting:
         name = str(ctx.payload["config"])
         if not await points_config_service.config_exists(ctx.db_path, name):
             return Verdict.refuse(_not_found(name))
+        running = await points_config_service.running_season_holding(ctx.db_path, name)
+        if running is not None:
+            return Verdict.refuse(
+                f"❌ **{name}** cannot be removed: Season #{running[1]} is under way and scores "
+                "by it. It can be removed once that season has ended."
+            )
         if not ctx.payload.get("confirmed"):
             standing = await points_config_service.setup_seasons_linking(ctx.db_path, name)
             if standing:

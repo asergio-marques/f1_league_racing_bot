@@ -128,9 +128,6 @@ def _case(case_id, command, run, reply, *, season_status="SETUP", at_once=True, 
             f"❌ **{CONFIG}** cannot be removed: Season #1 is under way and scores by it. "
             "It can be removed once that season has ended.",
             season_status="ACTIVE",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#782: a running season's configuration can be removed"
-            ),
         ),
         _case(
             "session-not-found", "results config session",
