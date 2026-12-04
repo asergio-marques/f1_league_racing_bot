@@ -156,6 +156,31 @@ async def setup_seasons_linking(
         return await setup_seasons_linking_on(db, config_name)
 
 
+async def running_season_holding(db_path: str, config_name: str) -> tuple[int, int] | None:
+    """The ``(season_id, season_number)`` of the running season attached to this name, or None.
+
+    A season is running while it is ACTIVE, Pending completion included: it has taken its own
+    copy of the configuration and still scores by it, and its link is what offers that copy when
+    results are submitted. `/results config remove` is refused while one holds the name, so the
+    server's store never lacks a configuration a running season scores by. A season in setup is
+    asked about instead (`setup_seasons_linking`), and a finished one keeps its link.
+
+    The season is read through core's `live_season_on`; only ``season_points_links`` is queried
+    here, so the read of the ``seasons`` table stays with its owner.
+    """
+    async with get_connection(db_path) as db:
+        live = await live_season_on(db)
+        if live is None or live.status is not SeasonStatus.ACTIVE:
+            return None
+        cursor = await db.execute(
+            "SELECT 1 FROM season_points_links WHERE season_id = ? AND config_name = ?",
+            (live.id, config_name),
+        )
+        if await cursor.fetchone() is None:
+            return None
+        return (live.id, live.season_number)
+
+
 async def remove_config_on(db: aiosqlite.Connection, config_name: str) -> Saved:
     """Delete the points configuration *config_name* on *db*, committing nothing.
 

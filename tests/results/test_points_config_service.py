@@ -198,7 +198,6 @@ async def test_setup_seasons_linking_is_empty_when_nothing_stands_on_it(db_path)
     assert await setup_seasons_linking(db_path, "Standard") == []
 
 
-@pytest.mark.xfail(strict=True, reason="#782: running_season_holding is not written yet")
 @pytest.mark.parametrize("stage", ["ONGOING", "PENDING_COMPLETION"])
 @pytest.mark.asyncio
 async def test_running_season_holding_names_the_approved_season(db_path, stage):
@@ -216,7 +215,6 @@ async def test_running_season_holding_names_the_approved_season(db_path, stage):
     assert await running_season_holding(db_path, "Standard") == (2, 2)
 
 
-@pytest.mark.xfail(strict=True, reason="#782: running_season_holding is not written yet")
 @pytest.mark.parametrize(
     ("status", "linked_to"),
     [
