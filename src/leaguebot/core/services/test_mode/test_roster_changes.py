@@ -32,6 +32,7 @@ once it is discarded says nobody was added.
 from __future__ import annotations
 
 import json
+from enum import Enum
 from typing import Any
 
 import aiosqlite
@@ -164,26 +165,38 @@ async def standing_refusal_on(db: aiosqlite.Connection) -> str | None:
     return None
 
 
-async def has_raced_or_holds_a_confirmed_seat(
+class KeptReason(Enum):
+    """Why a fake driver is kept, in the order the reasons are told: the most final first."""
+
+    RACED = "raced"
+    FORMER_DRIVER = "former driver"
+    CONFIRMED_SEAT = "confirmed seat"
+
+
+async def why_kept_on(
     db: aiosqlite.Connection, driver: FakeDriver, divisions_raced_read: AwaitedHook
-) -> bool:
-    """Whether the fake driver has raced or holds a confirmed seat. Has raced: the former-driver
-    flag is set, or a module asked through *divisions_raced_read* holds a record of them in some
-    division. Holds a confirmed seat: they hold a committed placement now. A membership row a
-    confirmed placement once left is neither: a driver `/driver sack` freed without their racing
-    is removable. Such a driver is undone only by `/driver sack`, never removed. A placement of a
-    finished season is that season's record, not a seat held now, so a fake driver kept from one is
-    judged by the live season's placements alone."""
+) -> KeptReason | None:
+    """Why the fake driver is never removed, or `None` where it may be. The reasons are tried in
+    the order of `KeptReason`, and **the first that holds is the one returned**, so that the most
+    final wins and `/driver sack` is advised only where it frees the driver: it frees a confirmed
+    seat and nothing else. Raced: a module asked through *divisions_raced_read* holds a record of
+    them in some division. Former driver: the flag is set, which counts as having raced and may be
+    set by hand. Confirmed seat: they hold a committed placement now. A membership row a
+    confirmed placement once left is no reason: a driver `/driver sack` freed without their racing
+    is removable. A placement of a finished season is that season's record, not a seat held now,
+    so a fake driver kept from one is judged by the live season's placements alone."""
+    if any(await divisions_raced_read.call(db, [driver.discord_user_id])):
+        return KeptReason.RACED
     if driver.former_driver:
-        return True
+        return KeptReason.FORMER_DRIVER
     cursor = await db.execute(
         "SELECT 1 FROM driver_season_assignments WHERE driver_profile_id = ? AND committed = 1 "
         "AND season_id IN (SELECT id FROM seasons WHERE status IN ('ACTIVE', 'SETUP'))",
         (driver.profile_id,),
     )
     if await cursor.fetchone() is not None:
-        return True
-    return any(await divisions_raced_read.call(db, [driver.discord_user_id]))
+        return KeptReason.CONFIRMED_SEAT
+    return None
 
 
 def test_roster_add_change(*, signed_up_read: AwaitedHook) -> ChangeType:
@@ -418,7 +431,7 @@ def test_roster_remove_change(
             return SIGNED_UP_REMOVAL.format(driver_name=found.display_name)
         if found.state in SIGNUP_IN_PROGRESS:
             return SIGNUP_UNDER_WAY.format(driver_name=found.display_name)
-        if await has_raced_or_holds_a_confirmed_seat(db, found, divisions_raced_read):
+        if await why_kept_on(db, found, divisions_raced_read) is not None:
             return KEPT_REMOVAL.format(driver_name=found.display_name)
         return found
 
@@ -537,7 +550,7 @@ def test_roster_clear_change(
         kept = [
             driver for driver in drivers
             if str(driver.discord_user_id) not in signed_up
-            and await has_raced_or_holds_a_confirmed_seat(db, driver, divisions_raced_read)
+            and await why_kept_on(db, driver, divisions_raced_read) is not None
         ]
         if signed_up_names or kept:
             sentences = []
