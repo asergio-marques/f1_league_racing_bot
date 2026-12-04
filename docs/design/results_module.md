@@ -340,7 +340,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 | Kind | Asked by | Jobs |
 |---|---|---|
 | `results.submission.open` | the round's `results` job, through `ask_round_start` | `start_round`†, the round off Not run through core's writer, or, with results off, the round FINAL and the wind-down asked; `create_channel`†, the channel recorded with its mark; `post_opening`; the first prompt |
-| `results.amend.lapse` | the `amend_lapse` timer, the amendment sweep, or a restart | `names`; **`revert`**, as the cancel's, which plans `record_lapse`; `delete_channel`, where a restart finds the amendment already closed plans `forget_channel` alone, and where the sweep finds it claimed plans nothing. Repeatable |
+| `results.amend.lapse` | the `amend_lapse` timer, the amendment sweep, or a restart | `names`; **`revert`**, as the cancel's, which plans `record_lapse` then `delete_channel` or, where a restart finds the amendment already closed, `forget_channel` alone, and, where the sweep finds it claimed, nothing. Repeatable |
 | `results.review.lock.clear` | the `review_lock_clear` timer | `delete_warning`, its record deleting the row |
 
 **A restart**
