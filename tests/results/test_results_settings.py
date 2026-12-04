@@ -1,11 +1,11 @@
 """The results settings on the change queue (#439, slice 7).
 
 Every `/results config` command that changes a points configuration, every `/results amend`
-command that stages one, and `/results reserves toggle` ask one settings change: acknowledged at
-once naming what is being set, checked at the ask and again as it runs, and saving the value, its
-audit entry and its log line in one save (core specification, "The record of what changed" and
-"How a change is carried out"; results specification :159-217, :575-582). A fault in the save
-saves nothing, tells the member so, and the lane goes on.
+command that stages one, `/results reserves toggle` and `/results standings keep` ask one
+settings change: acknowledged at once naming what is being set, checked at the ask and again as it
+runs, and saving the value, its audit entry and its log line in one save (core specification,
+"The record of what changed" and "How a change is carried out"; results specification :159-217,
+:575-582). A fault in the save saves nothing, tells the member so, and the lane goes on.
 
 Each test drives the real command, form or button past its tier guard, on a database built by the
 migrations, with the real queue and "now" pinned, and runs the queue. The league holds the points
@@ -47,6 +47,9 @@ CONFIG = "Standard"
 SEASON_ID = 1
 PRO = 11
 FEATURE_RACE = app_commands.Choice(name="Feature Race", value="FEATURE_RACE")
+ONLY_THE_LATEST = app_commands.Choice(name="Only the latest", value="LATEST")
+#: Why each test of the standings setting fails until it is built.
+NO_STANDINGS_SETTING = "#721: there is no /results standings keep setting yet"
 MODULE_OFF = "❌ The Results & Standings module is not enabled on this server."
 NOT_ACTIVE = "❌ Amendment mode is not active."
 PASTE_NOT_SAVED = "Nothing from the paste was saved. Paste it again to retry."
@@ -163,6 +166,7 @@ MODE = "SELECT amendment_active, modified_flag FROM season_amendment_state"
 STAGED = "SELECT position, points FROM season_modification_entries ORDER BY position"
 STAGED_FL = "SELECT fl_points, fl_position_limit FROM season_modification_fl"
 RESERVES = "SELECT reserves_in_standings FROM division_results_config WHERE division_id = 11"
+STANDINGS_KEPT = "SELECT standings_kept FROM results_module_config"
 
 
 # ---------------------------------------------------------------------------
@@ -449,6 +453,15 @@ CASES: dict[str, Case] = {
         RESERVES, [(0,)],
         ACTIVE,
     ),
+    "standings-keep": Case(
+        _slash("standings_keep", "results standings keep", rounds=ONLY_THE_LATEST),
+        "Setting the standings channels to keep **only the latest** standings",
+        "✅ The standings channels now keep **only the latest** standings.",
+        "/results standings keep | Success\n  standings_kept: latest",
+        (("STANDINGS_KEPT_SET", {"standings_kept": "EVERY_ROUND"},
+          {"standings_kept": "LATEST"}),),
+        STANDINGS_KEPT, [("LATEST",)],
+    ),
 }
 
 
@@ -637,6 +650,59 @@ async def test_a_league_that_never_chose_keeps_every_round_s_standings(tmp_path,
         assert await standings_kept_on(db) is StandingsKept.EVERY_ROUND
 
 
+@pytest.mark.xfail(strict=True, reason=NO_STANDINGS_SETTING)
+async def test_choosing_to_keep_only_the_latest_standings_saves_it_with_its_audit_entry_and_line(
+    tmp_path
+):
+    """`/results standings keep rounds:Only the latest`, with no season and the league keeping
+    every round's standings: the league now keeps only the latest, one `STANDINGS_KEPT_SET`
+    entry from every round to the latest, and its Success line naming the value. With no season
+    live there is no channel to change, so the reply only confirms the setting."""
+    await _saves_with_record(tmp_path, CASES["standings-keep"])
+
+
+@pytest.mark.xfail(strict=True, reason=NO_STANDINGS_SETTING)
+@pytest.mark.parametrize("season", ["setup", "active", "pending"])
+async def test_the_standings_setting_is_accepted_at_every_stage_of_a_live_season(tmp_path, season):
+    """`/results standings keep rounds:Only the latest` with season 1 in setup, under way, and
+    pending completion: none is refused, unlike the commands that belong to a season being raced.
+    Each is acknowledged, and once run the league keeps only the latest, the reply confirms it
+    and its Success line is written."""
+    league = await _league(tmp_path, season=season)
+
+    asked = await CASES["standings-keep"].ask(league)
+    assert said(asked)[0].startswith(f"⏳ {CASES['standings-keep'].doing}. ")
+    await run_queue(league.bot)
+
+    assert last_said(asked).startswith(CASES["standings-keep"].reply)
+    assert await _rows(league.db_path, STANDINGS_KEPT) == [("LATEST",)]
+    assert f"{NAMED} | {CASES['standings-keep'].line}" in await log_lines(league)
+
+
+@pytest.mark.xfail(strict=True, reason=NO_STANDINGS_SETTING)
+async def test_choosing_the_standings_the_league_already_keeps_changes_nothing_and_asks_no_apply(
+    tmp_path
+):
+    """`/results standings keep rounds:Only the latest` with season 1 under way and the league
+    already keeping only the latest: answered that nothing changed, with one "Nothing changed"
+    line, no audit entry, and no change asked of any division's standings channel."""
+    league = await _league(tmp_path, **ACTIVE)
+    await _write(league.db_path, "UPDATE results_module_config SET standings_kept = 'LATEST'")
+
+    asked = await CASES["standings-keep"].ask(league)
+    await run_queue(league.bot)
+
+    reply = last_said(asked)
+    assert reply.startswith("ℹ️ Nothing changed: "), reply
+    assert "already keep **only the latest**" in reply
+    assert await _rows(league.db_path, STANDINGS_KEPT) == [("LATEST",)]
+    assert await audit_rows(league.db_path) == []
+    lines = await log_lines(league)
+    assert len(lines) == 1
+    assert lines[0].split("\n")[0] == f"{NAMED} | /results standings keep | Nothing changed"
+    assert len(await change_rows(league.db_path)) == 1
+
+
 # ---------------------------------------------------------------------------
 # On the queue
 # ---------------------------------------------------------------------------
@@ -685,18 +751,30 @@ async def test_a_configuration_removed_ahead_of_a_points_change_refuses_it_when_
     assert await _rows(league.db_path, POINTS) == []
 
 
-async def test_a_setting_asked_before_results_is_turned_off_and_run_after_is_refused(tmp_path):
-    """`/results config add Sprint` asked while results is on, the module turned off before it
-    runs: refused when it runs with the module refusal, Sprint not added."""
-    league = await _league(tmp_path)
+@pytest.mark.parametrize(
+    "route",
+    ["config-add",
+     pytest.param("standings-keep",
+                  marks=pytest.mark.xfail(strict=True, reason=NO_STANDINGS_SETTING))],
+)
+async def test_a_setting_asked_before_results_is_turned_off_and_run_after_is_refused(
+    tmp_path, route
+):
+    """`/results config add Sprint`, or `/results standings keep rounds:Only the latest`, asked
+    while results is on, the module turned off before it runs: refused when it runs with the
+    module refusal, Sprint not added and the league still keeping every round's standings."""
+    case = CASES[route]
+    league = await _league(tmp_path, **case.setup)
+    before = await _rows(league.db_path, case.query)
 
-    asked = await CASES["config-add"].ask(league)
+    asked = await case.ask(league)
     await switch(league.bot, ("results",), on=False)
     await run_queue(league.bot)
 
+    command = case.line.split(" | ")[0]
     assert last_said(asked) == MODULE_OFF
-    assert await log_lines(league) == [_refused("`/results config add`", MODULE_OFF)]
-    assert await _rows(league.db_path, STORE) == [(CONFIG,)]
+    assert await log_lines(league) == [_refused(f"`{command}`", MODULE_OFF)]
+    assert await _rows(league.db_path, case.query) == before
     assert await audit_rows(league.db_path) == []
 
 
@@ -999,6 +1077,8 @@ async def test_a_fault_in_an_import_s_save_says_run_the_import_again_and_the_lan
         "config-xml-import-file",
         "config-xml-import-form",
         "reserves-toggle",
+        pytest.param("standings-keep",
+                     marks=pytest.mark.xfail(strict=True, reason=NO_STANDINGS_SETTING)),
     ],
 )
 async def test_the_results_settings_are_acknowledged_naming_what_is_set(tmp_path, route):
