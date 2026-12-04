@@ -394,6 +394,48 @@ async def test_an_apply_overtaken_by_a_later_switch_is_dropped(tmp_path):
     assert {OLD_STANDINGS, OLD_LATER_STANDINGS} <= _standing(league)
 
 
+async def _results_switched_off(league: ReviewLeague) -> None:
+    """A league admin switches the Results & Standings module off."""
+    await _write(league, "UPDATE results_module_config SET module_enabled = 0 WHERE id = 1")
+    answer_switch(league.bot.module_service, "results", False)
+
+
+async def _division_removed(league: ReviewLeague) -> None:
+    """Division Pro is no longer in the database."""
+    async with get_connection(league.db_path) as db:
+        await db.execute("PRAGMA foreign_keys = OFF")
+        await db.execute("DELETE FROM divisions WHERE id = ?", (DIVISION_ID,))
+        await db.commit()
+
+
+@pytest.mark.xfail(strict=True, reason=NO_APPLY)
+@pytest.mark.parametrize("meanwhile", [
+    pytest.param(_results_switched_off, id="results switched off"),
+    pytest.param(_division_removed, id="division removed"),
+])
+async def test_an_apply_reached_with_results_off_or_its_division_gone_is_dropped(
+    tmp_path, meanwhile,
+):
+    """The league's lane is stopped at a job of another change. The league switches to "Only the
+    latest", and the bot asks Pro's apply, which waits behind the stop; meanwhile a league admin
+    switches the Results & Standings module off, or division Pro is removed. Once the stop is
+    retried and the queue moves, the apply is dropped, as no longer due: it posts and deletes
+    nothing in Pro's standings channel, and 8801 and 8811 still stand."""
+    league = await _league(tmp_path)
+    await _round_4_posted(league)
+    holder = await block_queue(league)
+    await _apply(league)
+    await meanwhile(league)
+
+    holder["fail"] = False
+    await retry_job(league.bot)
+
+    assert await _applies(league) == ["DROPPED"]
+    assert league.sent_to(STANDINGS_CHANNEL) == []
+    assert league.deleted_in(STANDINGS_CHANNEL) == []
+    assert {OLD_STANDINGS, OLD_LATER_STANDINGS} <= _standing(league)
+
+
 @pytest.mark.xfail(strict=True, reason=NO_APPLY)
 async def test_an_apply_whose_standings_channel_is_gone_stops_the_queue(tmp_path):
     """The league's lane is stopped at a job of another change. The league switches to "Only the
