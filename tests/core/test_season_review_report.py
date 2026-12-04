@@ -656,15 +656,17 @@ async def test_test_mode_promises_no_points_on_approval(db_path):
     assert "auto-seeded" not in _public(messages) + _private(messages)
 
 
+@pytest.mark.xfail(strict=True, reason="#741: the review's head still says team names cannot become lineup fields")
 async def test_a_team_name_that_cannot_be_a_lineup_field_is_named(db_path):
     cog = _cog(db_path, name_problems=["'Red/Blue' contains a character no field id may"])
     messages = await _review(cog, _interaction())
 
     public = _public(messages)
-    assert "Team names" in public
+    assert "\u274c **Team names** \u2014 these break the naming rules, and block approval:" in public
     assert "Red/Blue" in public
 
 
+@pytest.mark.xfail(strict=True, reason="#741: the private note still says team names cannot be artwork filenames")
 async def test_a_team_name_that_cannot_be_a_lineup_field_withholds_approval(db_path):
     """The review calls it blocking, and the confirmation refuses on it (#396). The team
     list is fixed by then, so the one remedy named is to cancel the season, which in
@@ -673,7 +675,7 @@ async def test_a_team_name_that_cannot_be_a_lineup_field_withholds_approval(db_p
     messages = await _review(cog, _interaction())
 
     assert not _offered(cog)
-    assert "cannot be used as artwork filenames" in _private(messages)
+    assert "Some team names break the naming rules." in _private(messages)
     assert "`/season cancel`" in _private(messages)
     assert "`/season abort`" not in _private(messages)
 
@@ -916,9 +918,9 @@ _ORDERING_REPLY = (
     "the tables with `/results config session`, then run `/season placements-review` "
     "again."
 )
-#: The review's private reply on a team name no lineup field may carry.
+#: The review's private reply on team names breaking the naming rules (#741).
 _NAMES_REPLY = (
-    "\u26d4 **Some team names cannot be used as artwork filenames.** Each is "
+    "\u26d4 **Some team names break the naming rules.** Each is "
     "named at the head of the review. The season is **not** offered for "
     "approval while that stands. The team list is fixed once the "
     "configuration is confirmed, so the season must be cancelled with "
@@ -931,6 +933,7 @@ def _private_replies(messages) -> list[str]:
     return [text for text, ephemeral in messages if ephemeral]
 
 
+@pytest.mark.xfail(strict=True, reason="#741: the private note still says team names cannot be artwork filenames")
 async def test_a_phantom_points_configuration_withholds_approval(db_path):
     """Each private reply whole, and in the order a manager reads them: the image module's, then
     the points configurations', then the team names' (#283: results' replies move into results
@@ -953,6 +956,7 @@ async def test_a_phantom_points_configuration_withholds_approval(db_path):
     pytest.param(False, id="a season"),
     pytest.param(True, id="a test season"),
 ])
+@pytest.mark.xfail(strict=True, reason="#741: the private note still says team names cannot be artwork filenames")
 async def test_a_season_with_no_points_attached_withholds_approval(db_path, test_mode):
     """The regression for #409. The approval refuses a season with nothing attached, and
     `/results config detach` stays open in Placements, so the review has to say so too. Test

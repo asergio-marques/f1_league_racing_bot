@@ -923,9 +923,13 @@ async def _a_past_round(db_path, monkeypatch):
     return _cog(db_path), "already gone by", None
 
 
+#: Why the team-name refusal cases fail until #741 rewords the approval's reply.
+_OLD_NAMES_REFUSAL = "#741: the approval still says team names cannot become lineup template fields"
+
+
 async def _an_unusable_team_name(db_path, monkeypatch):
     cog = _cog(db_path, team_name_problems=AsyncMock(return_value=["Team ✱ cannot be a field"]))
-    return cog, "cannot become", None
+    return cog, "these team names break the naming rules", None
 
 
 async def _a_lineup_too_small(db_path, monkeypatch):
@@ -961,7 +965,10 @@ async def _a_review_expired_at_the_backup_question(db_path, monkeypatch):
         _a_wrongly_ordered_points_table,
         pytest.param(_no_signup_channel, id="no_signup_channel"),
         _a_past_round,
-        _an_unusable_team_name,
+        pytest.param(
+            _an_unusable_team_name, id="an_unusable_team_name",
+            marks=pytest.mark.xfail(strict=True, reason=_OLD_NAMES_REFUSAL),
+        ),
         _a_lineup_too_small,
         _an_image_fault,
         _a_review_expired_at_the_backup_question,
@@ -1116,7 +1123,7 @@ async def _gate_2d_a_round_already_run(db_path, monkeypatch):
 
 async def _gate_3a_an_unusable_team_name(db_path, monkeypatch):
     cog = _cog(db_path, team_name_problems=AsyncMock(return_value=["Team ✱ cannot be a field"]))
-    return cog, "cannot become"
+    return cog, "\u274c Season cannot be approved \u2014 these team names break the naming rules:"
 
 
 async def _gate_4a_a_lineup_too_small(db_path, monkeypatch):
@@ -1145,7 +1152,10 @@ async def _gate_4b_an_image_fault(db_path, monkeypatch):
         pytest.param(_gate_2b_signup_channel_gone, id="2b_signup_channel_gone"),
         pytest.param(_gate_2b_signup_channel_unusable, id="2b_signup_channel_unusable"),
         _gate_2d_a_round_already_run,
-        _gate_3a_an_unusable_team_name,
+        pytest.param(
+            _gate_3a_an_unusable_team_name, id="3a_an_unusable_team_name",
+            marks=pytest.mark.xfail(strict=True, reason=_OLD_NAMES_REFUSAL),
+        ),
         _gate_4a_a_lineup_too_small,
         _gate_4b_an_image_fault,
     ],
