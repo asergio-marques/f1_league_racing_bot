@@ -208,7 +208,10 @@ follows as the queue reaches it. A forecast is three jobs of one change
 (`weather/services/forecast_changes.py`): the draw, saved with its calculation line; the post; and,
 from Phase 2 on, the deletion of the forecast it replaces. A restart between them carries the
 change on from the first job not done. The weather and check-in posts themselves are
-`01-full-season.md`'s to check; here only what a restart does to them is.
+`01-full-season.md`'s to check; here only what a restart does to them is. Division 2 races an hour
+after Division 1, so its Phase 1, call, Phase 2 and last notice each come after Division 1's, as
+they would fire (`01-full-season.md`, "How the advance walks the season"); they are advanced
+without a restart.
 
 ### A forecast cut off
 
@@ -236,7 +239,7 @@ change on from the first job not done. The weather and check-in posts themselves
      the same rain probability: the draw was saved once, and the post ran again. Two different
      probabilities, or two calculation lines, are a phase drawn twice: a failure. Of an
      accepted pair, the bot records the **later** copy, the one its post made again after the
-     start; the earlier is not recorded (step 13 says what becomes of each).
+     start; the earlier is not recorded (step 14 says what becomes of each).
 
 10. **Do:** `/test-mode review`
 
@@ -287,15 +290,30 @@ change on from the first job not done. The weather and check-in posts themselves
         changes: `9000000000000000001` → accepted
       ```
 
+### Division 2's first forecast and check-in call
+
+13. **Do:** `/test-mode advance`, twice, waiting for each reply before the next. No restart.
+
+    **Expect**, in this order, each **Reply** as `01-full-season.md` gives it, and each with its
+    `<you> | /test-mode advance | Success` line in `#bot-log`:
+
+    | Advance | Reply | 01's step |
+    |---|---|---|
+    | 1 | ``⏩ **Phase 1** for **Division 2** — **Autodromo Nazionale Monza** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` | 15 |
+    | 2 | `📨 The **RSVP notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` | 16 |
+
+    Division 2's Phase 1 goes to `#d2-weather` and its call to `#d2-rsvp`; nothing in `#d1-weather`
+    or `#d1-rsvp` changes.
+
 ### A forecast that replaces another, cut off
 
-13. **Do:** `/test-mode advance`, and **restart the bot** the moment its reply appears.
+14. **Do:** `/test-mode advance`, and **restart the bot** the moment its reply appears.
 
     **Expect:**
     - **Reply:** ``⏩ **Phase 2** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
     - Once the bot is back and has gone quiet, whichever of the three jobs the stop fell after:
       - **Posts** (`#d1-weather`): **one** message, the Phase 2 forecast, as `01-full-season.md`
-        step 15. **The Phase 1 forecast of step 9 is deleted**, whether before the stop or after
+        step 18. **The Phase 1 forecast of step 9 is deleted**, whether before the stop or after
         the start.
       - **Log:** the advance's line, as step 9 with `phase: 2`, once; **one**
         `📋 **Phase 2 Calculation Log** | Round 1 in **Division 1** | Silverstone Circuit`.
@@ -303,35 +321,39 @@ change on from the first job not done. The weather and check-in posts themselves
       restart: a failure. Unless step 9 left an accepted second copy: the earlier of the two
       Phase 1 messages is not recorded and stays; delete it by hand. A pair of Phase 2 forecasts
       is the accepted second copy (step 9): delete the **earlier** copy by hand: the bot recorded
-      the later one, and step 14 deletes that.
+      the later one, and step 15 deletes that.
 
 ### To the result submission
 
-14. **Do:** `/test-mode advance`, three times, waiting for each reply before the next. No restart.
+15. **Do:** `/test-mode advance`, five times, waiting for each reply before the next. No restart.
 
     **Expect**, in this order, each **Reply** as `01-full-season.md` gives it, and each with its
     `<you> | /test-mode advance | Success` line in `#bot-log`:
 
     | Advance | Reply | 01's step |
     |---|---|---|
-    | 1 | `⏰ The **RSVP last-notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 16 |
-    | 2 | ``⏩ **Phase 3** for **Division 1** — **Silverstone Circuit** is on the change queue: …`` | 18 |
-    | 3 | `🏁 The **RSVP deadline** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 19 |
+    | 1 | ``⏩ **Phase 2** for **Division 2** — **Autodromo Nazionale Monza** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` | 19 |
+    | 2 | `⏰ The **RSVP last-notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` | 20 |
+    | 3 | `⏰ The **RSVP last-notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` | 22 |
+    | 4 | ``⏩ **Phase 3** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` | 23 |
+    | 5 | `🏁 The **RSVP deadline** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` | 24 |
 
-    The last notice names every Division 1 racing driver but Adam Archer, who answered at step
-    12. Phase 3 replaces Phase 2 in `#d1-weather`. The deadline takes the call's buttons down and
-    posts, in `#d1-rsvp`,
+    Division 2's Phase 2 replaces its Phase 1 in `#d2-weather`. Division 1's last notice names
+    every Division 1 racing driver but Adam Archer, who answered at step 12; Division 2's names
+    every Division 2 racing driver, nobody having answered there. Phase 3 replaces Phase 2 in
+    `#d1-weather`. Division 1's deadline takes the call's buttons down and posts, in `#d1-rsvp`,
     `⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. Still short: **Alpha Racing**, **Bravo Motorsport**, **Charlie GP**, **Delta Racing**, **Echo Racing**, **Foxtrot Motorsport**, **Golf GP**, **Hotel Racing**, **India Motorsport**, **Juliett GP**, **Kilo Racing**.`
     (`rsvp_service.no_reserve_notice`): no reserve accepted, so nobody is placed, and every team is
     named, each having a driver who never answered (Adam Archer's team included, for its other
-    driver).
+    driver). Division 2's Phase 3 and deadline are not reached: the next advance opens Division 1's
+    result submission ahead of them.
 
-15. **Do:** `/test-mode advance`
+16. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `⏩ The result submission of **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: its submission channel appears as soon as the queue reaches it.`
     - **Posts:** the channel **`s1-division-1-r1-results`**, with its opening pinging
-      `@League Manager` and the **Qualifying** prompt, as `01-full-season.md` step 20.
+      `@League Manager` and the **Qualifying** prompt, as `01-full-season.md` step 25.
     - **Log:**
       ```
       <you> | /test-mode advance | Success
@@ -353,17 +375,17 @@ paste cut short: its sessions are cleared, its channel deleted and the submissio
 
 Every paste below is typed **as a message in the round's submission channel**, not as a command.
 
-16. **Do:** in `#s1-division-1-r1-results`, send the qualifying paste of `01-full-season.md`
-    step 23, as it stands (22 lines, `1, <@9000000000000000008>, DLT, Soft, 1:27.100, N/A` first).
+17. **Do:** in `#s1-division-1-r1-results`, send the qualifying paste of `01-full-season.md`
+    step 28, as it stands (22 lines, `1, <@9000000000000000008>, DLT, Soft, 1:27.100, N/A` first).
 
     **Expect:**
     - **Posts** (submission channel): your message marked ⏳, then the choice, with **Half Points**
       and **Standard**: `🔧 Select the points configuration for this session:`.
     - **Log:** nothing yet.
 
-17. **Do:** press **Standard**.
+18. **Do:** press **Standard**.
 
-    **Expect:** as `01-full-season.md` step 24:
+    **Expect:** as `01-full-season.md` step 29:
     - the choice edited to `🔧 Config selected: **Standard**`;
     - **Ack:** `Saving the Qualifying of round 1 with the Standard configuration`
     - **Then:** `✅ The Qualifying of round 1 is saved, scored by **Standard**.`
@@ -373,12 +395,12 @@ Every paste below is typed **as a message in the round's submission channel**, n
       `<you> | the “Standard” button of the points-configuration choice for the Qualifying of round 1 (Division 1) | Success`
       line.
 
-18. **Do:** in the submission channel, send the race paste of `01-full-season.md` step 25, as it
+19. **Do:** in the submission channel, send the race paste of `01-full-season.md` step 30, as it
     stands (22 lines, `1, <@9000000000000000011>, FOX, 1:25:12.345, 1:29.100, N/A` first).
 
-    **Expect:** your message marked ⏳, then the choice, as in step 16. **Do not press it.**
+    **Expect:** your message marked ⏳, then the choice, as in step 17. **Do not press it.**
 
-19. **Do:** with the choice of step 18 standing, **restart the bot**.
+20. **Do:** with the choice of step 19 standing, **restart the bot**.
 
     **Expect**, once the bot is back:
     - **Host log:** `Recovery: asking the queue to clear and reopen round <round id>'s submission`.
@@ -395,7 +417,7 @@ Every paste below is typed **as a message in the round's submission channel**, n
         it;
       - a **new** channel `s1-division-1-r1-results`, in the same category and seen by the same
         roles, with the opening pinging `@League Manager` and the **Qualifying** prompt, as
-        `01-full-season.md` step 20. Qualifying, not Race: the Qualifying saved at step 17 was
+        `01-full-season.md` step 25. Qualifying, not Race: the Qualifying saved at step 18 was
         cleared with the rest.
     - Nothing in `#d1-results` or `#d1-standings`: no result is published before the review.
 
@@ -406,7 +428,7 @@ Every paste below is typed **as a message in the round's submission channel**, n
       whose review, or whose submission, a change is carrying out is left alone"), and the host log
       says `Recovery: round <round id>'s review is in hand on the queue, left to it`. No line in
       `#bot-log`, the channel stays, and the choice appears in it once the queue starts. Skip step
-      20 and step 21's paste: press **Standard** on that choice and carry on from step 21's
+      21 and step 22's paste: press **Standard** on that choice and carry on from step 22's
       **Expect**;
     - **(b) it was not:** as above, the channel cleared and opened afresh.
 
@@ -414,22 +436,22 @@ Every paste below is typed **as a message in the round's submission channel**, n
     deleted. The review's prompt comes back, and the choice is edited to
     `ℹ️ This choice is closed: the resubmission ended.`, its buttons gone.
 
-20. **Do:** in the new `#s1-division-1-r1-results`, send the qualifying paste of step 16 again, and
+21. **Do:** in the new `#s1-division-1-r1-results`, send the qualifying paste of step 17 again, and
     press **Standard** on the choice.
 
-    **Expect:** as steps 16 and 17. The choice's buttons answer: they belong to a choice posted
+    **Expect:** as steps 17 and 18. The choice's buttons answer: they belong to a choice posted
     since the restart.
 
-21. **Do:** send the race paste of step 18 again, and press **Standard** on the choice.
+22. **Do:** send the race paste of step 19 again, and press **Standard** on the choice.
 
-    **Expect:** as `01-full-season.md` step 26:
+    **Expect:** as `01-full-season.md` step 31:
     - the choice edited to `🔧 Config selected: **Standard**`;
     - **Ack:** `Saving the Race of round 1 with the Standard configuration`
     - **Then:** `✅ The Race of round 1 is saved, scored by **Standard**.`
     - **Posts**, in this order: in the submission channel `✅ **Race** results saved.` and
       `⏳ The penalty review is being opened (job #<n: the review's first job>).`; in `#d1-results`
       the two pictures of round 1, `Provisional Results`; in `#d1-standings` drivers and teams,
-      `Provisional Results`, the totals of `01-full-season.md` step 26 (Kevin Keller 34, Hiro
+      `Provisional Results`, the totals of `01-full-season.md` step 31 (Kevin Keller 34, Hiro
       Hayashi 30, …); in the submission channel the penalty review,
       `🏁 **Penalty Review — Round 1 | Division 1**`, with `**Preliminary Attendees (22):**` and
       `**Staged Penalties:** *(none — click Add Penalty to stage one)*`.
@@ -451,13 +473,13 @@ restart the review is posted afresh and the old prompt deleted once the new one 
 (`review_recovery`, `results.review.open` and `results.appeals.open`, asked as the bot's own). A
 review has no timer: it does not expire.
 
-22. **Stage a penalty.** **Do:** press **➕ Add Penalty** on the review, then **Feature Race**, and
-    fill the form **Add Penalty — Feature Race** as `01-full-season.md` step 29: **Driver**
+23. **Stage a penalty.** **Do:** press **➕ Add Penalty** on the review, then **Feature Race**, and
+    fill the form **Add Penalty — Feature Race** as `01-full-season.md` step 34: **Driver**
     `9000000000000000018`, **Penalty value** `+5s`, **Penalty description**
     `Gained an advantage leaving the track at Copse`, **Justification** `Track limits, lap 12`.
     Submit.
 
-    **Expect:** as `01-full-season.md` steps 28 and 29:
+    **Expect:** as `01-full-season.md` steps 33 and 34:
     - **Ack:** `Staging a penalty in the penalty review`
     - **Then:** `✅ Staged Penalty: <@9000000000000000018> | Feature Race | **+5s**`
     - **Posts:** the review edited, its last line
@@ -467,18 +489,18 @@ review has no timer: it does not expire.
       `review: penalty review of round 1 (Division 1)` and
       `staged: Penalty +5s for <@9000000000000000018> in Feature Race` beneath.
 
-23. **Do:** with the staged penalty showing, **restart the bot**.
+24. **Do:** with the staged penalty showing, **restart the bot**.
 
     **Expect**, once the bot is back:
     - **Host log:** `Recovery: asked the queue to put back the report of round <round id>`.
     - **Posts** (submission channel), in this order:
-      - a **new** penalty review at the foot of the channel, as step 21 left it:
+      - a **new** penalty review at the foot of the channel, as step 22 left it:
         `🏁 **Penalty Review — Round 1 | Division 1**`, `**Preliminary Attendees (22):**`, and
         `**Staged Penalties:** *(none — click Add Penalty to stage one)*`, with **➕ Add Penalty**,
         **No Penalties / Confirm**, **✅ Approve** (greyed out), **🔄 Resubmit Initial Results** and
         **🏳️ Attendance Pardon**. **Rafael Rossi's +5s is gone**: it was staged, not saved;
-      - then the review of step 22 **deleted**.
-    - Nothing in `#d1-results` or `#d1-standings`: the interim results stand from step 21 and
+      - then the review of step 23 **deleted**.
+    - Nothing in `#d1-results` or `#d1-standings`: the interim results stand from step 22 and
       are not posted again.
     - **Log:** nothing. The bot puts the review back as its own change, which writes no line, and
       nothing says the staged penalty was lost.
@@ -489,17 +511,17 @@ review has no timer: it does not expire.
       - **Log**, for **Remove #1** (each button by its own label):
         ``⛔ a press of `Remove #1` refused for <you> — this is no longer in use``
 
-    **Had an approval message been standing** (**No Penalties / Confirm** pressed after step 22,
+    **Had an approval message been standing** (**No Penalties / Confirm** pressed after step 23,
     before the restart), it is **deleted** too, after the old review and once the new review
     stands, and its buttons are answered as the old review's are in the moment before.
 
-24. **The new review answers.** **Do:** step 22 again, on the new review.
+25. **The new review answers.** **Do:** step 23 again, on the new review.
 
-    **Expect:** as step 22.
+    **Expect:** as step 23.
 
-25. **Do:** press **✅ Approve** on the review.
+26. **Do:** press **✅ Approve** on the review.
 
-    **Expect:** as `01-full-season.md` step 30, but for the attendance sheet:
+    **Expect:** as `01-full-season.md` step 35, but for the attendance sheet:
     - **Ack:** `Approving round 1's reports (Division 1)`
     - **Then:** `✅ Round 1's reports are approved (Division 1): 1 penalty applied. Its appeals review is posted below.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts:** the verdict banner and Rafael Rossi's verdict in `#d1-verdicts`; an attendance
@@ -517,14 +539,14 @@ review has no timer: it does not expire.
     - **Log:** `<you> | PENALTY_REVIEW_APPROVED | Success` with `round: 1 (Division 1)` and
       `penalties: 1` beneath, and any notice blocks.
 
-26. **Do:** with the appeals review standing, **restart the bot**.
+27. **Do:** with the appeals review standing, **restart the bot**.
 
     **Expect**, once the bot is back:
     - **Host log:** `Recovery: asked the queue to put back the appeals of round <round id>`.
     - **Posts** (submission channel): a **new** appeals review at the foot of the channel, as in
-      step 25, with **➕ Add Correction**, **No Changes / Confirm** and **✅ Approve**; then the
-      appeals review of step 25 **deleted**.
-    - A press on the old appeals review before its deletion is refused as in step 23, by the bot's
+      step 26, with **➕ Add Correction**, **No Changes / Confirm** and **✅ Approve**; then the
+      appeals review of step 26 **deleted**.
+    - A press on the old appeals review before its deletion is refused as in step 24, by the bot's
       fallback: the reply `⛔ This is no longer in use. Nothing was changed.` and the log line
       ``⛔ a press of `➕ Add Correction` refused for <you> — this is no longer in use``.
     - Nothing posted again in `#d1-results`, `#d1-standings` or `#d1-verdicts`: the penalty stands
@@ -532,9 +554,9 @@ review has no timer: it does not expire.
       even where the appeals review is asked for again after a restart").
     - **Log:** nothing.
 
-27. **Do:** press **No Changes / Confirm** on the new appeals review.
+28. **Do:** press **No Changes / Confirm** on the new appeals review.
 
-    **Expect:** as `01-full-season.md` step 31:
+    **Expect:** as `01-full-season.md` step 36:
     - **Ack:** `Approving round 1's appeals (Division 1)`
     - **Then:** no update to the acknowledgement: its channel is deleted by this press. In `#bot-commands` in its place, `✅ Round 1 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.`; where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts:** the results and standings again, `Final Results`; nothing in `#d1-verdicts`; the
@@ -542,7 +564,7 @@ review has no timer: it does not expire.
     - **Log:** `<you> | APPEALS_REVIEW_APPROVED | Success` with `round: 1 (Division 1)` and
       `corrections: none` beneath.
 
-28. **Do:** `/test-mode review`
+29. **Do:** `/test-mode review`
 
     **Expect:** Division 1's `Round 1` line reads `Results: ✅ finalized`. No log line.
 
@@ -556,10 +578,10 @@ asked in the catch-up, before the scheduler resumes and ahead of any request mad
 start (`amend_end_changes.recover_orphaned_amend_channels`): its channel
 deleted and the round put back where its corrected results had been recorded. What the log
 channel says turns on whether there was anything to put back. The amendment's own five-minute
-timer for a paste is a one-off timer with no lateness limit; step 30 lets it fall due while the
+timer for a paste is a one-off timer with no lateness limit; step 31 lets it fall due while the
 bot is down.
 
-29. **Do:** `/results rounds amend division_name:Division 1 round_number:1 session:Feature Race`
+30. **Do:** `/results rounds amend division_name:Division 1 round_number:1 session:Feature Race`
 
     **Expect:** as `01-full-season.md` step 136:
     - **Ack:** `Opening an amendment of a round's results`
@@ -569,12 +591,12 @@ bot is down.
       **Race** prompt.
     - **Log:** nothing.
 
-30. **Nothing pasted, and the five minutes run out while the bot is down.** **Do:** **within five
+31. **Nothing pasted, and the five minutes run out while the bot is down.** **Do:** **within five
     minutes of the prompt**, without pasting anything, stop the bot; start it once six minutes
     have passed since the prompt. A stop after the five minutes lets the timer end the amendment
-    with the bot running: the acknowledgement of step 29 updated to
+    with the bot running: the acknowledgement of step 30 updated to
     ``⏱️ Amendment expired — no answer came within 5 minutes, so it has been closed and nothing was written. Run `/results rounds amend` again to start over.``
-    and a `⌛ … lapsed unconfirmed` line. Run steps 29 and 30 again.
+    and a `⌛ … lapsed unconfirmed` line. Run steps 30 and 31 again.
 
     **Expect**, once the bot is back:
     - **Posts:** the channel `#amend-s1-division-1-r1` **deleted**. Nothing in any league channel.
@@ -593,12 +615,12 @@ bot is down.
       followed by `, so it was not asked for: the amendment has ended` or
       `, so it was dropped: the amendment has ended`, as the race between the two fell.
 
-31. **Do:** step 29 again.
+32. **Do:** step 30 again.
 
-    **Expect:** as step 29: a new channel `amend-s1-division-1-r1` with its opening and **Race**
-    prompt. The amendment of step 29 is closed, and a round takes a new one.
+    **Expect:** as step 30: a new channel `amend-s1-division-1-r1` with its opening and **Race**
+    prompt. The amendment of step 30 is closed, and a round takes a new one.
 
-32. **Do:** within five minutes of the prompt, in `#amend-s1-division-1-r1`, send the corrected
+33. **Do:** within five minutes of the prompt, in `#amend-s1-division-1-r1`, send the corrected
     race of `01-full-season.md` step 137, as it stands (22 lines,
     `1, <@9000000000000000008>, DLT, 1:25:12.345, 1:29.100, N/A` first): Hiro Hayashi and Kevin
     Keller swapped.
@@ -617,7 +639,7 @@ bot is down.
       ```
     - Nothing in the league's channels.
 
-33. **The corrected results recorded, and a restart.** **Do:** with the report stage standing,
+34. **The corrected results recorded, and a restart.** **Do:** with the report stage standing,
     **restart the bot**.
 
     **Expect**, once the bot is back:
@@ -629,7 +651,7 @@ bot is down.
         Sessions: Feature Race
         Amendment channel being deleted, and the round put back as it was. Please re-run /results rounds amend.
       ```
-    - The round is as step 27 left it, Kevin Keller its winner. Part G shows it, posting the
+    - The round is as step 28 left it, Kevin Keller its winner. Part G shows it, posting the
       round's results again.
 
 ---
@@ -641,7 +663,7 @@ keeps it. The panel `/results amend review` shows is another matter: it is a rep
 with buttons the bot holds in memory for five minutes (`points_amend_commands.amend_review`), and
 a restart loses them. The panel is not one of the reviews the start-up takes down.
 
-34. **Do:** `/results amend toggle`
+35. **Do:** `/results amend toggle`
 
     **Expect:**
     - **Ack:** `Turning amendment mode on`
@@ -652,7 +674,7 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
         amendment_mode: enabled
       ```
 
-35. **Do:** `/results amend session name:Standard session:Feature Race position:1 points:35`
+36. **Do:** `/results amend session name:Standard session:Feature Race position:1 points:35`
 
     **Expect:** as `04-points-and-syncs.md` step 59:
     - **Ack:** `Staging **Standard** Feature Race P1 → 35 pts`
@@ -664,12 +686,12 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
         session: Feature Race, position: 1, points: 35
       ```
 
-36. **Do:** **restart the bot**.
+37. **Do:** **restart the bot**.
 
     **Expect:** nothing in `#bot-log`, nothing posted. The staged change is not something the
     catch-up takes up: it waits in the database for the review.
 
-37. **The staged change survived.** **Do:** `/results amend review`
+38. **The staged change survived.** **Do:** `/results amend review`
 
     **Expect:**
     - **Reply**, seen by you alone, with **✅ Approve** and **❌ Reject**:
@@ -681,10 +703,10 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
       ```
     - **Log:** `<you> | /results amend review | Review posted`
 
-38. **The panel across a restart.** **Do:** with the panel of step 37 open, **restart the bot**.
-    Once it is back, and **within five minutes of step 37**, press **✅ Approve** on that panel.
+39. **The panel across a restart.** **Do:** with the panel of step 38 open, **restart the bot**.
+    Once it is back, and **within five minutes of step 38**, press **✅ Approve** on that panel.
     Past the five minutes the panel would have lapsed in any case, and the press would show
-    nothing of the restart: run steps 37 and 38 again.
+    nothing of the restart: run steps 38 and 39 again.
 
     **Expect:**
     - Discord itself says the interaction failed: no part of the bot holds the panel's buttons
@@ -693,10 +715,10 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
       the panel: its five minutes were counted in memory, so no line records its end, as one
       does when the panel lapses with the bot running. Run the review again.
 
-39. **Do:** `/results amend review`, and within five minutes press **✅ Approve** on the panel.
+40. **Do:** `/results amend review`, and within five minutes press **✅ Approve** on the panel.
 
     **Expect:**
-    - **Reply** at the command: the panel of step 37. **Log:**
+    - **Reply** at the command: the panel of step 38. **Log:**
       `<you> | /results amend review | Review posted`
     - **Panel** at the press, replaced in place with no buttons: `✅ Approval asked for. The outcome follows.`
     - **Ack** at the press: `Approving season 1's points amendment`
@@ -706,10 +728,10 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
       - `#d1-attendance`: the attendance sheet again, unchanged: points move no attendance;
       - `#d1-results`: the two pictures of round 1 again, `Final Results`. **Kevin Keller first**,
         with the fastest lap, on 37 (35, and the fastest lap's 2); Hiro Hayashi second; Rafael Rossi
-        fourth. Hiro Hayashi first would mean step 33 did not put the round back: a failure;
+        fourth. Hiro Hayashi first would mean step 34 did not put the round back: a failure;
       - `#d1-standings`: drivers and teams again, `Final Results`. Drivers: Kevin Keller **39**,
         Hiro Hayashi 30, Emil Engel 24, Rafael Rossi 22, Bruno Bianchi 18, the rest as
-        `01-full-season.md` step 26. Teams: Foxtrot Motorsport **42**, Delta Racing 32, Charlie GP 24,
+        `01-full-season.md` step 31. Teams: Foxtrot Motorsport **42**, Delta Racing 32, Charlie GP 24,
         India Motorsport 23, Alpha Racing 22, Juliett GP 15, Hotel Racing 13, Echo Racing 11,
         Golf GP 9, Bravo Motorsport 7, Kilo Racing 5;
       - nothing in any Division 2 channel;
@@ -741,13 +763,13 @@ opens. So this part ends Season #1 the one way that keeps the saved backup, `/se
 sets up Season #2 to configuration, as `02-roster-changes.md` does. It restores the base first, so
 that the cancellation reads as that spec gives it.
 
-40. **Do:** steps 1 to 3 again: `/test-mode backup status`, `/test-mode backup restore` and
+41. **Do:** steps 1 to 3 again: `/test-mode backup status`, `/test-mode backup restore` and
     **♻️ Restore**, restart the bot and reload Discord.
 
     **Expect:** as steps 1 to 3. `bot.prerestore.db` and `scheduler.prerestore.db` now hold the
     season as Part G left it.
 
-41. **Do:** `/season cancel confirm:CONFIRM`
+42. **Do:** `/season cancel confirm:CONFIRM`
 
     **Expect:** as `02-roster-changes.md` step 31: `Cancelling season 1`, `✅ Season cancelled.`,
     the cancellation notices in each division's channels, and `<you> | /season cancel | Success`.
@@ -755,7 +777,7 @@ that the cancellation reads as that spec gives it.
     there is nothing to reload for. Test mode is off and the fake drivers kept, at Not Signed Up; `bot.bkup.db`, `scheduler.bkup.db` and
     `backup.lock` remain.
 
-42. **Do:** `/season setup game_edition:25`, then `/test-mode toggle`, then
+43. **Do:** `/season setup game_edition:25`, then `/test-mode toggle`, then
     `/results config append name:Standard`, each once the last has answered.
 
     **Expect:** as `02-roster-changes.md` steps 47, 49 and 53: Season #2 (F1 25) set up, test
@@ -765,21 +787,21 @@ that the cancellation reads as that spec gives it.
 
 ### A review standing, and its five minutes run out while the bot is down
 
-43. **Do:** `/season config-review`
+44. **Do:** `/season config-review`
 
     **Expect:** as `02-roster-changes.md` step 54: the review in `#bot-commands`, headed
     `**Configuration Review (Season #2 — F1 25)**`, its question last with
     **✅ Confirm configuration**, and `<you> | /season config-review | Review posted`. The
     acknowledgement stands unchanged, as `00-base.md` step 21 records.
 
-44. **Do:** with the question standing, stop the bot **within five minutes of the question** (at
+45. **Do:** with the question standing, stop the bot **within five minutes of the question** (at
     once is best), then wait until six minutes have passed since the question, and **start the
     bot**. A stop after the five minutes lets the timer take the review down with the bot running
     (`review_expiry_timer`): `⏱️ <@<your id>> your review has expired …` and a lapse line without
-    the restart's wording. That is a re-run of steps 43 and 44, not a failure.
+    the restart's wording. That is a re-run of steps 44 and 45, not a failure.
 
     **Expect**, once the bot is back:
-    - **Posts** (`#bot-commands`): every message of the review of step 43 **deleted**, the question
+    - **Posts** (`#bot-commands`): every message of the review of step 44 **deleted**, the question
       first; then, pinging you alone:
       ```
       ⏱️ <@<your id>> your review expired while the bot was restarting and can no longer be answered. Run `/season config-review` again.
@@ -798,7 +820,7 @@ that the cancellation reads as that spec gives it.
 
 ### A review cut off while it is being posted
 
-45. **Do:** `/season config-review`, and **restart the bot** the moment the acknowledgement
+46. **Do:** `/season config-review`, and **restart the bot** the moment the acknowledgement
     appears.
 
     **Expect:**
@@ -807,7 +829,7 @@ that the cancellation reads as that spec gives it.
     - Which outcome you see turns on whether the question's job was marked done before the stop.
       A stop between the question's post and its mark posts it a second time after the start: the
       first question's button is dead, and the second is the live one, as in (b). Either:
-      - **(a) the question was up before the stop:** once the bot is back, as step 44: the review
+      - **(a) the question was up before the stop:** once the bot is back, as step 45: the review
         deleted, the notice pinging you, and the lapse line. `<you> | /season config-review | Review posted`
         was written before the stop.
       - **(b) the stop came before the question:** once the bot is back, the review carries on
@@ -821,7 +843,7 @@ that the cancellation reads as that spec gives it.
       - **Reply:** ``⛔ This review is being taken down, so it can no longer be answered. **Nothing has been confirmed by this one.** If it was not confirmed, run `/season config-review` again.``
       - **Log:** ``⛔ the ✅ Confirm configuration button of `/season config-review` refused for <you> — the review was being taken down``
 
-46. **Only in (b): the button answers after the restart.** **Do:** within five minutes of the
+47. **Only in (b): the button answers after the restart.** **Do:** within five minutes of the
     question, press **✅ Confirm configuration**.
 
     **Expect:** as `02-roster-changes.md` step 55:
@@ -829,7 +851,7 @@ that the cancellation reads as that spec gives it.
     - **Then:** ``✅ Season #2's configuration is confirmed. The season now waits for its signup window — open it with `/signup open`.``
       The signup module is on, so the season waits for its window, test mode or not
       (`configuration_confirm_change`).
-    - **Posts:** every message of step 45's review deleted from `#bot-commands`.
+    - **Posts:** every message of step 46's review deleted from `#bot-commands`.
     - **Log:**
       ```
       <you> | /season config-review | Confirmed
@@ -848,25 +870,26 @@ Season #2 is left in configuration or waiting for its signup window, test mode o
 itself a restart: the staged files are swapped in as the bot starts, before the catch-up, so the
 catch-up runs on the base, which has nothing to catch up.
 
-47. **Do:** steps 1 to 3 again: `/test-mode backup status`, `/test-mode backup restore` and
+48. **Do:** steps 1 to 3 again: `/test-mode backup status`, `/test-mode backup restore` and
     **♻️ Restore**, restart the bot and reload Discord.
 
-    **Expect:** as steps 1 to 3: still `Readable: yes` and locked, the cancellation of step 41
+    **Expect:** as steps 1 to 3: still `Readable: yes` and locked, the cancellation of step 42
     having kept the backup; `Started on a restored database.` in the host log; and nothing in
     `#bot-log` on the start.
 
-48. **Do:** `/test-mode review`
+49. **Do:** `/test-mode review`
 
     **Expect:** as step 4: Season #1 ongoing again, every mark of every round `⏳`. Season #2, the
     cancellation and everything Parts B to G did are gone from the bot. No log line.
 
 Discord is not restored with the database. Left behind by this spec, for you to delete by hand if
-you wish: the forecast, check-in call, step 14's last notice and reserve distribution notice, and
+you wish: the forecast, check-in call, step 15's last notice and reserve distribution notice, and
+Division 2's Phase 2 forecast, check-in call and last notice (steps 13 and 15), and
 the results and standings pictures of Division 1's round 1 (Parts C to G), Rafael Rossi's verdict
 in `#d1-verdicts`, the attendance sheet in `#d1-attendance`, and any accepted second copy; the
-`⏱️ … your review expired while the bot was restarting …` notice of step 44 in `#bot-commands`; and the cancellation notices and cancelled
-calendars of step 41 in every division channel, as `02-roster-changes.md` leaves them. The
-calendars `00-base.md` step 37 posted, which the base still records, were deleted at step 41; a
+`⏱️ … your review expired while the bot was restarting …` notice of step 45 in `#bot-commands`; and the cancellation notices and cancelled
+calendars of step 42 in every division channel, as `02-roster-changes.md` leaves them. The
+calendars `00-base.md` step 37 posted, which the base still records, were deleted at step 42; a
 later spec that posts a calendar again finds the recorded one gone and carries on
 (`standing_posts` passes over a message already deleted).
 

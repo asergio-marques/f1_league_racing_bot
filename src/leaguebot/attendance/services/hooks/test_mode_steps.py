@@ -8,12 +8,15 @@ keeps and the check-in changes still in hand on the change queue; core hands it 
 reads them and orders what comes back.
 
 Attendance's steps of a round are the check-in call (5) while none is posted and the check-in has
-not been taken down, then, once it stands, its last notice (6) until it is sent (never where the
-league set it to 0), the deadline (7) until it has run, and the clean-up (9) while the call
-stands. A step already asked of the change queue and not yet run is not handed back: the advance
-that asked for it cancelled the scheduler's job, so the database alone would offer it again.
-Attendance passes nothing over, and while it is off nothing of it is armed and nothing is handed
-back.
+not been taken down, then, once it stands or is in hand on the change queue, its last notice (6)
+until it is sent (never where the league set it to 0), the deadline (7) until it has run, and the
+clean-up (9) while the call stands. A step already asked of the change queue and not yet run is
+not handed back: the advance that asked for it cancelled the scheduler's job, so the database alone
+would offer it again. But it counts as done when judging the steps after it, as the change queue
+runs the check-in's changes one at a time in the order asked: otherwise a call still waiting there
+would leave its last notice and deadline looking stale to core, which would pass their jobs over
+and offer later steps first. Attendance passes nothing over, and while it is off nothing of it is
+armed and nothing is handed back.
 
 The review's marks of a round come through core's `review_marks_read` hook: its check-in call, last
 notice (left out where the league set it to 0), deadline and clean-up, each done (✅), pending with
@@ -121,7 +124,11 @@ async def pending_steps(
     db_path: str, rounds: Sequence[ActiveRound], *, now: datetime
 ) -> ModuleSteps:
     """Attendance's pending steps of *rounds*. It passes nothing over, so *now* judges nothing;
-    nothing is handed back while attendance is off."""
+    nothing is handed back while attendance is off.
+
+    A step in hand on the change queue is not handed back, but counts as done when judging the
+    steps after it: a call in hand is followed by its last notice, deadline and clean-up, as a
+    fresh call is."""
     round_ids = [r.round_id for r in rounds]
     state = await _check_in_state(db_path, round_ids)
     if state is None:
@@ -140,12 +147,19 @@ async def pending_steps(
         if call is None:
             # A round whose check-in has been taken down has no call recorded either, and is not
             # owed one.
-            if rid not in cleared:
+            if rid in cleared:
+                continue
+            if (rid, 5) not in in_hand:
                 add(rid, 5)
-            continue
-        if last_notice_on and not call[1]:
+                continue
+            # The call is in hand on the change queue and runs before anything asked after it:
+            # what follows is what follows a fresh call, no last notice sent and no deadline run.
+            last_notice_sent, deadline_run = False, False
+        else:
+            last_notice_sent, deadline_run = bool(call[1]), _deadline_has_run(call)
+        if last_notice_on and not last_notice_sent:
             add(rid, 6)
-        if not _deadline_has_run(call):
+        if not deadline_run:
             add(rid, 7)
         add(rid, 9)
     return ModuleSteps(pending=pending)

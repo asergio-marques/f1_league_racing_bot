@@ -406,9 +406,12 @@ async def get_next_pending_phase(
     hands back no step for is stale and passed over, but only after every earlier round (and for a
     clean-up, which falls a day after its round, its own) is checked for a step the job store
     cannot see: one its job misfired or was evicted, or never armed for a past-dated round, or
-    one that never has a job, such as result submission. Once the job store has nothing, the
-    rounds are walked in order for the first step of each, and the clean-ups come last: with
-    nothing else pending anywhere, whatever is still standing is what remains to take down.
+    one that never has a job, such as result submission. An earlier round whose first step still
+    has its job queued waits for that job, which fires later: taken from database state ahead of
+    it, a division racing first would run its whole chain before the next division's call. Once
+    the job store has nothing, the rounds are walked in order for the first step of each, and the
+    clean-ups come last: with nothing else pending anywhere, whatever is still standing is what
+    remains to take down.
 
     A step's place within its round is `STEP_ORDER`.
     """
@@ -442,7 +445,9 @@ async def get_next_pending_phase(
         )
         return None if step is None else _entry(rnd, step)
 
-    for job in round_jobs.get_pending_advance_jobs({rnd.round_id for rnd in rounds}):
+    jobs = round_jobs.get_pending_advance_jobs({rnd.round_id for rnd in rounds})
+    held = {(job["round_id"], job["kind"]) for job in jobs}
+    for job in jobs:
         phase = job["phase_number"]
         job_kind = job["kind"]
         index = next((i for i, rnd in enumerate(rounds) if rnd.round_id == job["round_id"]), None)
@@ -451,7 +456,7 @@ async def get_next_pending_phase(
         is_cleanup = phase in CLEAN_UP_PHASES
         for rnd in rounds[: index + 1 if is_cleanup else index]:
             entry = first(rnd, clean_up=False)
-            if entry is not None:
+            if entry is not None and (rnd.round_id, entry["kind"]) not in held:
                 return entry
         job_step = next((s for s in steps[job["round_id"]] if s.kind == job_kind), None)
         if job_step is None:
