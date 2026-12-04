@@ -782,7 +782,7 @@ that the cancellation reads as that spec gives it.
 
     **Expect:** as `02-roster-changes.md` steps 47, 49 and 53: Season #2 (F1 25) set up, test
     mode on with no configurations seeded, and `Standard` attached. The toggle's reply ends with the
-    reload notice (step 50 there quotes it); no later step of this spec uses `/driver` or
+    reload notice (step 49 there quotes it); no later step of this spec uses `/driver` or
     `/signup`, so a reload is owed only before the next spec's first.
 
 ### A review standing, and its five minutes run out while the bot is down
