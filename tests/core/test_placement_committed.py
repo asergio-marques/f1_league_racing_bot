@@ -202,7 +202,6 @@ async def _confirm_at_once(db_path) -> dict:
     return placed
 
 
-@pytest.mark.xfail(strict=True, reason="#724: a seat cannot yet be saved confirmed at once")
 @pytest.mark.parametrize("test_driver", [False, True], ids=["real-driver", "test-driver"])
 async def test_a_seat_given_a_confirmed_driver_is_saved_confirmed_with_its_roles_and_lineup(
     tmp_path, test_driver
@@ -240,7 +239,6 @@ async def test_a_seat_given_a_confirmed_driver_is_saved_confirmed_with_its_roles
     assert placed["audit"]["new_value"]["confirmed"] is True
 
 
-@pytest.mark.xfail(strict=True, reason="#724: a seat cannot yet be saved confirmed at once")
 @pytest.mark.parametrize("committed", [None, 0], ids=["never-placed", "placed-unconfirmed"])
 async def test_a_seat_confirmed_at_once_is_refused_a_driver_holding_no_confirmed_seat(
     tmp_path, committed
