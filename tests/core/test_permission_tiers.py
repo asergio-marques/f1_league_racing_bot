@@ -682,7 +682,7 @@ def test_a_command_annotation_resolves_against_this_module():
     `functools.wraps` copies a function's identity but not its namespace, so
     `wrapper.__globals__` is `leaguebot.core.utils.channel_guard`'s. Cogs run under
     `from __future__ import annotations`, so a parameter annotated
-    `app_commands.Range[int, 1, 10]` arrives at discord.py as a string and
+    `app_commands.Range[int, 1, 9999]` arrives at discord.py as a string and
     `_extract_parameters_from_callback` resolves it against `callback.__globals__` — here.
 
     `app_commands` therefore has to be importable in the guard module even though nothing in
@@ -690,15 +690,15 @@ def test_a_command_annotation_resolves_against_this_module():
     'app_commands' is not defined` at *class body* time in every cog that annotates a
     parameter with it — an import-time explosion a long way from its cause.
 
-    `/clean-bot` is the live example: `count: app_commands.Range[int, 1, 10]`.
+    `/season setup` is the live example: `game_edition: app_commands.Range[int, 1, 9999]`.
     """
-    from leaguebot.core.cogs.clean_cog import CleanCog
+    from leaguebot.core.cogs.season_cog import SeasonCog
 
-    callback = CleanCog.clean_bot.callback
+    callback = SeasonCog.season_setup.callback
     assert "app_commands" in callback.__globals__
     assert "discord" in callback.__globals__
 
     # And the parameter really did resolve, rather than being skipped.
-    count = next(p for p in CleanCog.clean_bot.parameters if p.name == "count")
-    assert count.min_value == 1
-    assert count.max_value == 10
+    game_edition = next(p for p in SeasonCog.season_setup.parameters if p.name == "game_edition")
+    assert game_edition.min_value == 1
+    assert game_edition.max_value == 9999
