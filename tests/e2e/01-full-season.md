@@ -2,9 +2,9 @@
 
 Restores the base and runs Season #1 to its end through `/test-mode advance`, in the order the
 bot itself offers its steps: every weather phase, every check-in, every result submission and
-every clean-up of both divisions' three rounds, then an amendment, the pictures and the
-completion. Read [the README](README.md) first for the step format and how to report a failure,
-and run [`00-base.md`](00-base.md) first: this spec reuses its **Fixture** throughout, every
+every clean-up of both divisions' three rounds, then an amendment and the completion. Read
+[the README](README.md) first for the step format and how to report a failure, and run
+[`00-base.md`](00-base.md) first: this spec reuses its **Fixture** throughout, every
 name, value and driver, and its conventions for the acknowledgement and the log line.
 
 **Run it once per base.** Completing the season deletes the saved backup (Part H), so this spec
@@ -29,9 +29,14 @@ a moment later, as the change queue reaches it.
 
 **Pictures.** Every image output is on (`00-base.md` step 14), so every timed posting is a
 picture. With no league artwork in `resources/league/`, each draws the packaged fallbacks and
-writes its **image notices** to `#bot-log` beside the step's own line; Part G says how they read.
-A step below writes "any notice block" for them and does not quote them again. Look at every
-picture as a PNG, saved off Discord, never in a browser.
+writes its **image notices** to `#bot-log` beside the step's own line;
+[`00-base.md` Part D](00-base.md) says how they read, and what each of this spec's postings
+draws. A step below writes "any notice block" for them and does not quote them again. Look at
+every picture as a PNG, saved off Discord, never in a browser.
+
+Wherever Division 2's pictures draw teams, `Bravo Motorsport` is drawn with no driver of its own
+and `Charlie GP` with one, and, from the end of Round 3, `Hotel Racing` with one in each
+division; a standings picture still lists `Bravo Motorsport`, on zero.
 
 ## How the advance walks the season
 
@@ -2720,203 +2725,6 @@ paste of step 137 ready before step 136.
      - **Reply:** Division 1's `Round 1` line still reads `Results: ✅ finalized`: an amendment
        leaves the round final.
      - **Log:** nothing; it is a view.
-
----
-
-## Part G — The pictures
-
-Every image output is on, so every timed posting of the season went out as a picture. This part
-says what each step drew and where, how its image notices read, and then previews each kind on
-demand. The previews change nothing, so they may be run at any point of the season; they are
-written here for after the amendment, before the completion.
-
-### Artwork and image notices
-
-The base ships no league artwork: `resources/league/` may hold none. Where it holds none, every
-picture draws the **packaged fallbacks** — `resources/defaults/<class>/fallback.svg`
-for a flag, a team badge, a track or a driver portrait — and the bot's own closed-set files for
-the markers, weather icons and tyres. That is no fault, and nothing posts as text for it, but each
-picture **reports** what it fell back on, as image notices:
-
-- **A timed posting** (a forecast, a check-in call, a results table, a standings picture, an
-  attendance sheet, a verdict, a banner, a final classification) writes its notices to `#bot-log`
-  as one line of its job, opening as every line of the log does with whoever caused it (`the bot`
-  where nobody did) and the change it ran for, in one message for the whole job:
-  ```
-  <you or the bot> | <the change> | Image render notices — <what was drawn>:
-    Artwork not supplied by the league ×<n: how many>
-      • no `flag` image is supplied for “<a nationality>”; the directory's fallback was drawn instead. (×<n>)
-      • no `team` image is supplied for “<a team>”; the directory's fallback was drawn instead. (×<n>)
-  ```
-  Each kind of notice is headed in plain words and never by a code, and no line names a template
-  by its key: `Font substituted`, `Text set smaller`, `Artwork not supplied by the league`,
-  `Packaged artwork stretched`, `Field left empty`, `Crop point off the canvas` and `Tier colours
-  not applied`. A notice met once names its field (``• `<field id>` — …``) and the heading carries
-  no count; one met many times is counted (`(×<n>)`), and a heading over several carries their total
-  (`×<n>`). A closed-set class drawn from the bot's own file sits under the same
-  `Artwork not supplied by the league` heading and reads instead
-  ``the configured `<class>` directory has no image for “<datum>”; the bot's own `<slug>.svg` was drawn instead.``
-  A division logo's fallback is blank by design and raises no notice.
-  > UNVERIFIED: which postings carry which change in the line's opening, each `<datum>` as drawn,
-  > and any notice of another kind (`Font substituted`, `Text set smaller`), which depends on the
-  > host's fonts. Record what appears.
-- **A command that draws** (a review, the approval, the completion, a results approval or
-  amendment, a results sync, a standings sync, an attendance sync, `/attendance post-check-in`, a
-  mid-season attendance penalty change) ends its reply with `⚠️ **Image notices**`, each
-  picture under its name with a *see them in the log* link and its notices beneath, as
-  `00-base.md` steps 35 and 37 say.
-- **A preview** ends its reply with the same `⚠️ **Image notices**` section, each picture under its
-  name and a link to the same block in `#bot-log`.
-
-No picture should post as text in this spec. A line in `#bot-log` naming a picture which was not
-drawn (for example `… | ⚠️ Weather image — …`) is a failure: report it.
-
-### What each step drew
-
-The subject is how a picture's notices are headed in `#bot-log`.
-
-| Step | Picture | Channel | Message text with it | Notices headed |
-|---|---|---|---|---|
-| Approval (`00-base.md` step 37) | Calendar, lineup, opening standings (drivers, constructors), opening attendance sheet | `#dN-calendar`, `#dN-lineup`, `#dN-standings`, `#dN-attendance` | as `00-base.md` step 37 | the approval's reply |
-| Weather Phase 1, 2, 3 | The forecast, one per phase, the last superseding the one before; a Sprint round's on the sprint templates | `#dN-weather` | `<@&<Division N role id>>` alone | `round <R> in **Division N**, phase <P>` |
-| Mystery notice | The mystery notice | `#d1-weather` | none | `round 3 in **Division 1**, the mystery round notice` |
-| Check-in call | The check-in picture, with the call's embed and buttons | `#dN-rsvp` | `<@&<Division N role id>>` | `check-in call of round <R> in Season 1 **Division N**` |
-| Results, each session | One per session: two for a Normal or Mystery round, four for a Sprint | `#dN-results` | `**Season 1 Division N Round <R> — <session>**`, then `Provisional Results`, `Post-Race Penalty Results` or `Final Results` | `Season 1 Division N round <R> — <session>` |
-| Standings, after each round | Drivers, then constructors | `#dN-standings` | `**Season 1 Division N Round <R> — <last session>**`, then the label | `Season 1 Division N round <R> — drivers standings` (and `— constructors standings`) |
-| Attendance, at each report approval and at `/attendance sync` | The attendance sheet; posted twice where a threshold is crossed, the second marking the driver sanctioned | `#dN-attendance` | `**Attendance Standings**` | `Season 1 Division N — attendance after round <R>` |
-| Verdicts, where a penalty or a correction is applied | A banner over the batch, then one verdict per penalty, no further action included | `#dN-verdicts` | the verdict: `<@<driver id>>` | `Season 1 · Division N · Round <R> · <session> · <driver>`; the banner `Season 1 · Division N · Round <R> · Verdict banner` |
-| A threshold crossed (Division 1 Round 3, Division 2 Round 3) | The sanction's card, then the lineup again | `#dN-verdicts`, `#dN-lineup` | see steps 108 and 130 | not settled from `src/`: record it |
-| Completion (Part H) | Final standings (drivers, constructors), final attendance sheet | `#dN-standings`, `#dN-attendance` | none | `Season 1 Division N — Final Classification — drivers standings`; `Season 1 Division N — attendance, Final Classification` |
-
-Wherever Division 2's pictures draw teams, `Bravo Motorsport` is drawn with no driver of its own
-and `Charlie GP` with one, and, from the end of Round 3, `Hotel Racing` with one in each
-division; a standings picture still lists `Bravo Motorsport`, on zero.
-
-### Previews
-
-A preview draws the league's own season and answers you alone, after a moment, with the pictures
-attached. It writes no log line of its own: `#bot-log` receives only its notice block, where
-there is one. Its reply, in every step below:
-
-```
-**Preview — <title>** for `<division>`, round <R> — season 1
-✅ <label of the first picture>
-✅ <label of the next picture>
-…
-
-⚠️ **Image notices**
-  **<label> — <division>, round <R>** ([see them in the log](<link to the #bot-log message>))
-  Artwork not supplied by the league ×<n>
-    • <detail> (×<n>)
-```
-
-with `, round <R>` left out for the calendar and the lineup. No line saying the season's
-placements are yet to be confirmed, none saying the division has no seated driver, none about
-drivers recording no nationality, and no `⚠️ **Asset directories**` section. A `❌ <label>: …`
-line in place of a `✅` is a failure. Its **Log**, where it has notices, is one message opening with you and the
-preview's command, named by its name alone (``<you> | `/images test <kind>` |``), then a block for
-each picture that has notices, each headed by the picture's label:
-
-```
-<you> | `/images test <kind>` | Image render notices — <label> — <division>, round <R>:
-  Artwork not supplied by the league ×<n>
-    • <detail> (×<n>)
-Image render notices — <label of the next picture> — <division>, round <R>:
-  …
-```
-
-141. **Do:** `/images test calendar division:Division 2`
-
-     **Expect:** title `Calendar`, one picture, `✅ Calendar`: Division 2's three rounds on their
-     dates. **Log:** the notice block, headed `Image render notices — Calendar — Division 2:`.
-
-142. **Do:** `/images test lineup division:Division 2`
-
-     **Expect:** title `Lineup`, one picture, `✅ Lineup`: eleven team blocks and a reserve block;
-     `Bravo Motorsport` with both seats blank, `Charlie GP` with `Aaron Abbott` and a blank seat,
-     `Hotel Racing` with `Jonas Janssen` and a blank seat since Kai Kimura was sacked (step
-     130), and `Rory Reid` and `Stefan Sommer` in the reserve block: the lineup draws seats, not a round's
-     placements. **Log:** headed `Image render notices — Lineup — Division 2:`.
-
-143. **Do:** `/images test results division:Division 2 round:2`
-
-     **Expect:** title `Results`, four pictures, in this order: `✅ Results — Sprint Qualifying`,
-     `✅ Results — Sprint Race`, `✅ Results — Feature Qualifying`, `✅ Results — Feature Race`. Each
-     draws Division 2's own drivers by name, reserves left out, in an invented finishing order.
-     **Log:** one block per picture, headed `Image render notices — Results — Sprint Qualifying —
-     Division 2, round 2:`, then the same for `Sprint Race`, `Feature Qualifying` and `Feature Race`.
-
-144. **Do:** `/images test standings division:Division 2 round:2`
-
-     **Expect:** title `Standings`, two pictures, `✅ Standings — drivers` and
-     `✅ Standings — constructors`, each with the season's three rounds as a grid and an invented
-     classification up to round 2. The constructors list all eleven racing teams, `Bravo
-     Motorsport` among them. **Log:** one block per picture, headed
-     `Image render notices — Standings — drivers — Division 2, round 2:` and
-     `Image render notices — Standings — constructors — Division 2, round 2:`.
-
-145. **Do:** `/images test attendance division:Division 2 round:2`
-
-     **Expect:** title `Attendance sheet`, one picture, `✅ Attendance sheet`: Division 2's racing
-     drivers, rounds 1 and 2 filled with invented records, round 3 empty. **Log:** headed
-     `Image render notices — Attendance sheet — Division 2, round 2:`.
-
-146. **Do:** `/images test rsvp division:Division 2 round:2`
-
-     **Expect:** title `Check-in call`, one picture, `✅ Check-in call`, naming Circuit de
-     Spa-Francorchamps and the round's date. **Log:** headed
-     `Image render notices — Check-in call — Division 2, round 2:`.
-
-147. **Do:** `/images test verdict division:Division 2 round:2`
-
-     **Expect:** title `Verdict`, five pictures, one per sanction, in this order:
-     `✅ Verdict 1 — 5 seconds added`, `✅ Verdict 2 — 10 seconds added`,
-     `✅ Verdict 3 — 3 seconds removed`, `✅ Verdict 4 — Disqualified`,
-     `✅ Verdict 5 — No further action`, each for the same driver of the division.
-     **Log:** one block per picture, headed `Image render notices — Verdict 1 — 5 seconds added —
-     Division 2, round 2:` and so on for verdicts 2 to 5.
-     > UNVERIFIED: which driver is drawn (`context.drivers[0]`, in the order the preview reads the
-     > division's seats).
-
-148. **Do:** `/images test verdict-banner division:Division 2 round:2`
-
-     **Expect:** title `Verdict banner`, one picture, `✅ Verdict banner`: Season 1, Division 2,
-     Round 2 and its grand prix. **Log:** headed
-     `Image render notices — Verdict banner — Division 2, round 2:`, where it has notices.
-
-149. **Do**, in turn: `/images test weather-p1 division:Division 2 round:2`, then
-     `/images test weather-p2 division:Division 2 round:2`, then
-     `/images test weather-p3 division:Division 2 round:2`.
-
-     **Expect**, for each: titles `Weather — phase 1`, `Weather — phase 2`, `Weather — phase 3`,
-     one picture each (`✅ Weather — phase <P>`); phases 2 and 3 drawn on the sprint templates, with
-     the four sessions. **Log:** headed `Image render notices — Weather — phase <P> — Division 2, round 2:`.
-
-150. **Do:** `/images test weather-mystery division:Division 1 round:3`
-
-     **Expect:** title `Mystery notice`, one picture, `✅ Mystery notice`, naming no circuit.
-     **Log:** headed `Image render notices — Mystery notice — Division 1, round 3:`, where it has
-     notices.
-
-151. **A refusal.** **Do:** `/images test weather-mystery division:Division 2 round:2`
-
-     **Expect:**
-     - **Reply:** ``⛔ Round 2 of `Division 2` is not a mystery round, so there is no mystery notice to draw.``
-     - **Log:** nothing: a preview's refusal is answered and not recorded.
-
-152. **A refusal.** **Do:** `/images test weather-p1 division:Division 1 round:3`
-
-     **Expect:**
-     - **Reply:** ``⛔ Round 3 of `Division 1` is a mystery round, which carries no forecast. Use `/images test weather-mystery` for its notice.``
-     - **Log:** nothing.
-
-153. **A refusal.** **Do:** `/images test results division:Division 2 round:4`
-
-     **Expect:**
-     - **Reply:** ``⛔ `Division 2` has no round 4. It holds rounds: 1, 2, 3.``
-     - **Log:** nothing.
-
-Nothing posts in any league channel during these steps.
 
 ---
 
