@@ -549,10 +549,11 @@ def test_roster_clear_change(
 
     **The refusals are the check's**, judged at the ask and again as the change starts: test mode
     not on, no such division in the live season, and a fake driver in it who has signed up (never
-    removed, so named first, in a sentence of its own) or has raced or holds a
-    confirmed seat (`/driver sack` undoing it first), which refuses the whole division and names
-    them, each driver once, in one reply. **One SAVE** judges once more on its
-    own connection, deletes every fake driver seated in the division, keeping their history, and
+    removed, so named first, in a sentence of its own) or is kept for another reason, which
+    refuses the whole division. The others follow in one sentence per reason, in `KeptReason`'s
+    order (raced, former-driver flag, confirmed seat), each driver named once, under the first
+    reason that holds of it; only the confirmed-seat sentence advises `/driver sack`. **One SAVE**
+    judges once more on its own connection, deletes every fake driver seated in the division, keeping their history, and
     writes a `TEST_DRIVER_REMOVED` audit entry for each, in the order they were created, and the
     line. A division holding no fake driver is an ordinary answer: it is said, and the line says
     nothing changed, with no audit entry. A fault in the save stops the lane.
