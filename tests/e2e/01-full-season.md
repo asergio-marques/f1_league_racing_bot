@@ -7,7 +7,7 @@ every clean-up of both divisions' three rounds, then an amendment and the comple
 [`00-base.md`](00-base.md) first: this spec reuses its **Fixture** throughout, every
 name, value and driver, and its conventions for the acknowledgement and the log line.
 
-**Run it once per base.** Completing the season deletes the saved backup (Part H), so this spec
+**Run it once per base.** Completing the season deletes the saved backup (Part G), so this spec
 cannot be restored once it is done: run `00-base.md` again before the next run.
 
 ## Conventions in this spec
@@ -2728,13 +2728,13 @@ paste of step 137 ready before step 136.
 
 ---
 
-## Part H — Completing the season
+## Part G — Completing the season
 
 Every round of both divisions is final and every clean-up advanced. Completing the season ends
-test mode: from step 155 on, none of `/test-mode`'s commands run, and the saved
+test mode: from step 142 on, none of `/test-mode`'s commands run, and the saved
 backup is gone.
 
-154. **Do:** `/test-mode advance`
+141. **Do:** `/test-mode advance`
 
      **Expect:**
      - **Reply:**
@@ -2750,7 +2750,7 @@ backup is gone.
      Any other reply — a step on the change queue, or a `⏸️` refusal naming a round — means a
      round or a clean-up is still outstanding: go back and finish it first.
 
-155. **Do:** `/season complete`
+142. **Do:** `/season complete`
 
      It takes no option and asks no confirmation.
 
@@ -2801,7 +2801,7 @@ backup is gone.
      part in, switched test mode off — which keeps every fake driver — and marked the season
      completed, last.
 
-156. **Check the history on the host.** From the bot host folder, with the bot running or not,
+143. **Check the history on the host.** From the bot host folder, with the bot running or not,
      and the `sqlite3` command-line tool installed on the host:
 
      ```
@@ -2821,34 +2821,34 @@ backup is gone.
 
      No command shows a driver's history on Discord; this is where to read it.
 
-157. **Do:** `/test-mode advance`
+144. **Do:** `/test-mode advance`
 
      **Expect:**
      - **Reply:** ``ℹ️ Test mode is not active. Use `/test-mode toggle` to enable it first.``
      - **Log:** ``⛔ `/test-mode advance` refused for <you> — Test mode is not active. Use `/test-mode toggle` to enable it first.``
 
-158. **Do:** `/test-mode review`
+145. **Do:** `/test-mode review`
 
      **Expect:**
      - **Reply:** ``ℹ️ Test mode is not active. Use `/test-mode toggle` to enable it first.``
      - **Log:** nothing; it is a view.
 
-159. **Do:** `/test-mode backup status`
+146. **Do:** `/test-mode backup status`
 
      **Expect:**
      - **Reply:** ``⛔ The backup commands run only while the server is in **test mode**. They copy and replace the whole database, which is not something to do to a league that is running. Turn test mode on with `/test-mode toggle` first.``
      - **Log:** nothing; a view records no refusal.
 
-160. **Do:** `/test-mode backup restore`
+147. **Do:** `/test-mode backup restore`
 
      **Expect:**
-     - **Reply:** as step 159.
+     - **Reply:** as step 146.
      - **Log:** ``⛔ `/test-mode backup restore` refused for <you> — The backup commands run only while the server is in **test mode**. They copy and replace the whole database, which is not something to do to a league that is running. Turn test mode on with `/test-mode toggle` first.``
 
      The base cannot be restored from here: run `00-base.md` again before the next spec, or go back
      to a copy of the two backup files (see the README).
 
-161. **A refusal.** **Do:** `/season complete`
+148. **A refusal.** **Do:** `/season complete`
 
      **Expect:**
      - **Reply:** `❌ No season is being raced, so there is none to complete.`
