@@ -91,8 +91,15 @@ def _round():
 
 @pytest.mark.parametrize("state, pending", [
     pytest.param({}, [(5, "rsvp_notice")], id="no call posted"),
-    pytest.param({"in_hand": ("attendance.check_in.call",)}, [],
+    pytest.param({"in_hand": ("attendance.check_in.call",)}, [(6, "rsvp_last_notice"),
+                 (7, "rsvp_deadline"), (9, "rsvp_cleanup")],
                  id="the call in hand on the change queue"),
+    pytest.param({"in_hand": ("attendance.check_in.call",), "last_notice_hours": 0},
+                 [(7, "rsvp_deadline"), (9, "rsvp_cleanup")],
+                 id="the call in hand, with no last notice set"),
+    pytest.param({"in_hand": ("attendance.check_in.call", "attendance.check_in.last_notice")},
+                 [(7, "rsvp_deadline"), (9, "rsvp_cleanup")],
+                 id="the call and its last notice both in hand"),
     pytest.param({"call": True}, [(6, "rsvp_last_notice"), (7, "rsvp_deadline"),
                  (9, "rsvp_cleanup")], id="the call posted"),
     pytest.param({"call": True, "last_notice_hours": 0}, [(7, "rsvp_deadline"),
@@ -122,8 +129,9 @@ async def test_attendance_hands_back_its_own_pending_steps(tmp_path, state, pend
     back the check-in call while none is posted and the check-in has not been taken down; once it
     is posted, the last notice until it is sent (never where the league set it to 0), the
     deadline until it has run (marked, or its announcement posted) and the clean-up while the
-    call stands; never a step already asked of the change queue. It passes nothing over, and
-    while it is off it hands back nothing."""
+    call stands; never a step already asked of the change queue, though such a step counts as
+    done when judging the steps after it, so a call in hand is followed by its last notice,
+    deadline and clean-up. It passes nothing over, and while it is off it hands back nothing."""
     from leaguebot.attendance.services.hooks.test_mode_steps import pending_steps
 
     db_path = str(tmp_path / "attendance_steps.db")
