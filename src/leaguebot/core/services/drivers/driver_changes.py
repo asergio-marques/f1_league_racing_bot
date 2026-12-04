@@ -5,8 +5,10 @@
 Each is a change type of its own on the league lane, registered by the builder. Move, sack and
 release are for a committed driver while the season is ongoing: moved to a team of the same
 division or another, sacked from every seat, or released from one division and keeping the rest.
-Assign and unassign are for a driver whose placement is not yet confirmed, while drivers are being
-placed: assigned to a team of a division, or taken out of one. The driver, the season and the
+Unassign is for a driver whose placement is not yet confirmed, while drivers are being placed:
+taken out of a division. Assign is for the same driver, placed in a team of a division, and, during
+the season, for a driver holding a confirmed seat, given a further seat in a division where they
+hold none, confirmed at once. The driver, the season and the
 divisions are named by their ids at the ask, a team by its shorthand. A change is four kinds of
 job, in this order:
 
@@ -45,10 +47,14 @@ a driver's account changed (signup's held channel), and the replaced account's p
 The roles and the modules' jobs end on a fault as a role does for a move, and are reported with the
 line.
 
-An assignment and an unassignment have no job after the save: the placement they write or remove
-is never confirmed, so it holds no role and posts no lineup, which follow when placements are
-confirmed. Both are refused a driver holding a confirmed placement, whom `/driver move` and
-`/driver release` change instead.
+An unassignment has no job after the save, and nor has an assignment of a driver holding no
+confirmed seat: the placement they write or remove is never confirmed, so it holds no role and
+posts no lineup, which follow when placements are confirmed. Both are refused a driver holding a
+confirmed placement in the division asked, whom `/driver move` and `/driver release` change
+instead. An assignment of a driver holding a confirmed seat, into a division where they hold none,
+writes a seat confirmed at once, and plans the roles and the lineup as a move does. The check reads
+whether the driver is seated, and the save reads it again, and the stage, on its own connection,
+refusing where either no longer agrees with the stage the driver is placed in.
 
 **A fault in the save stops the lane**, as a failed job does, for the reason `/division delete`'s
 does: a league admin exists to discard the job and clear the stop, and nothing of the change is
@@ -202,6 +208,13 @@ NOTHING_UNASSIGNED = (
 
 _NOT_ONGOING = "⛔ `{command}` is available only while the season is ongoing."
 
+#: What `/driver assign` and `/driver assign-bulk` answer outside the stages they are made in.
+ASSIGN_STAGE_REFUSAL = (
+    "⛔ `{command}` is available only while the season is in placements, or mid-season "
+    "while the drivers of a closed signup window are being placed or for a driver who already "
+    "holds a confirmed seat."
+)
+
 #: What a command that places drivers answers outside the stages it is made in.
 NOT_PLACING_REFUSAL = (
     "⛔ `{command}` is available only while the season is in placements, or mid-season "
@@ -240,7 +253,7 @@ class _Kind:
     check: Callable[[CheckContext], Awaitable[Verdict]]
     apply: Callable[[aiosqlite.Connection, StepContext], Awaitable[_Saved]]
     #: Whether the roles and lineups the save plans have jobs of their own: not for a change
-    #: that writes only an unconfirmed placement.
+    #: that writes only unconfirmed placements (an unassignment).
     afterwards: bool = True
     #: What Discord's audit log is given for the roles the change takes.
     role_reason: str = PLACEMENT_REASON
@@ -256,14 +269,21 @@ async def ongoing_refusal(db_path: str, season_id: int, command: str) -> Verdict
     return None
 
 
-async def placing_refusal(db_path: str, season_id: int, command: str) -> Verdict | None:
-    """The refusal of *command* where season *season_id* is not in a stage drivers are placed in,
-    else None."""
+async def placing_refusal(
+    db_path: str,
+    season_id: int,
+    command: str,
+    *,
+    stages: frozenset[SeasonStage] = PLACEMENT_STAGES,
+    refusal: str = NOT_PLACING_REFUSAL,
+) -> Verdict | None:
+    """The refusal of *command* where season *season_id* is not in a stage drivers are placed in
+    (*stages*), else None. *refusal* is what it answers, with *command* set in it."""
     async with get_connection(db_path) as db:
         cursor = await db.execute("SELECT stage FROM seasons WHERE id = ?", (season_id,))
         row = await cursor.fetchone()
-    if row is None or SeasonStage(row["stage"]) not in PLACEMENT_STAGES:
-        return Verdict.refuse(NOT_PLACING_REFUSAL.format(command=command))
+    if row is None or SeasonStage(row["stage"]) not in stages:
+        return Verdict.refuse(refusal.format(command=command))
     return None
 
 
@@ -686,18 +706,31 @@ def driver_release_change(
 
 
 def driver_assign_change(
-    *, placement: PlacementService, modules: ModuleService, now: Callable[[], datetime]
+    *,
+    placement: PlacementService,
+    modules: ModuleService,
+    roles: TeamRoleService,
+    lineups: LineupPoster,
+    now: Callable[[], datetime],
 ) -> ChangeType:
     """The `core.driver_assign` change type, for the builder to register: *placement* is what the
-    check judges the assignment through and the save assigns the driver through, and *modules*
-    is read for the signup module's switch, on the connection the check or the save holds.
+    check judges the assignment through and the save assigns the driver through, *modules*
+    is read for the signup module's switch, on the connection the check or the save holds, and
+    *roles* and *lineups* give the roles and post the lineup of a seat confirmed at once.
 
     The payload names the driver (`driver_profile_id`, `discord_user_id`, `driver_name`), the
     season (`season_id`), the division (`division_id`, with its name as typed, `division`) and
     the team (`team_name`, the shorthand, and `team_full_name`). With the signup module off the
     driver may be a member holding no profile (`driver_profile_id` None), who is given one, Not
     Signed Up, by the save that places them; with it on, such a member is refused as one with no
-    profile. The placement is written unconfirmed, so the save plans no role and no lineup.
+    profile.
+
+    A driver holding no confirmed seat is placed unconfirmed while drivers are being placed
+    (`PLACEMENT_STAGES`), so the save plans no role and no lineup. A driver holding one is given a
+    further seat while the season is ongoing (`ONGOING_STAGES`), confirmed at once: the save plans
+    the division's role and the team's, and the division's lineup, as a move does. The save reads
+    whether the driver is seated and the stage again, on its own connection, and raises `Refused`
+    where the stage is not the one that driver is placed in, rather than take the other branch.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -715,8 +748,15 @@ def driver_assign_change(
                 driver_profile_id = await existing_profile_for_placement_on(
                     db, str(payload["discord_user_id"])
                 )
+            seated = driver_profile_id is not None and await placement.holds_confirmed_seat_on(
+                db, driver_profile_id=driver_profile_id, season_id=season_id
+            )
         refused = (
-            await placing_refusal(ctx.db_path, season_id, ASSIGN_COMMAND)
+            await placing_refusal(
+                ctx.db_path, season_id, ASSIGN_COMMAND,
+                stages=ONGOING_STAGES if seated else PLACEMENT_STAGES,
+                refusal=ASSIGN_STAGE_REFUSAL,
+            )
             or await division_refusal(
                 ctx.db_path, season_id, [(division_id, payload["division"])]
             )
@@ -733,8 +773,8 @@ def driver_assign_change(
             async with get_connection(ctx.db_path) as db:
                 await placement.judge_assign_on(
                     db, driver_profile_id=driver_profile_id, division_id=division_id,
-                    team_name=team_name, season_id=season_id, uncommitted_only=True,
-                    signup_off=signup_off,
+                    team_name=team_name, season_id=season_id, uncommitted_only=not seated,
+                    confirmed=seated, signup_off=signup_off,
                 )
         except Refused as refusal:
             return Verdict.refuse(f"⛔ {refusal}")
@@ -742,6 +782,7 @@ def driver_assign_change(
 
     async def apply(db: aiosqlite.Connection, ctx: StepContext) -> _Saved:
         payload = ctx.payload
+        season_id = int(payload["season_id"])
         signup_off = not await modules.is_enabled_on(db, "signup")
         if payload["driver_profile_id"] is not None:
             driver_profile_id = int(payload["driver_profile_id"])
@@ -751,18 +792,30 @@ def driver_assign_change(
             )
         else:
             raise Refused(f"No driver profile found for **{payload['driver_name']}**.")
+        seated = await placement.holds_confirmed_seat_on(
+            db, driver_profile_id=driver_profile_id, season_id=season_id
+        )
+        cursor = await db.execute("SELECT stage FROM seasons WHERE id = ?", (season_id,))
+        row = await cursor.fetchone()
+        stages = ONGOING_STAGES if seated else PLACEMENT_STAGES
+        if row is None or SeasonStage(row["stage"]) not in stages:
+            raise Refused(ASSIGN_STAGE_REFUSAL.format(command=ASSIGN_COMMAND).removeprefix("⛔ "))
         assigned = await placement.assign_on(
             db, driver_profile_id=driver_profile_id,
             division_id=int(payload["division_id"]), team_name=str(payload["team_name"]),
-            season_id=int(payload["season_id"]), uncommitted_only=True, signup_off=signup_off,
+            season_id=season_id, uncommitted_only=not seated, confirmed=seated,
+            signup_off=signup_off,
         )
         audit = assigned["audit"]
+        record = AuditRecord(
+            "DRIVER_ASSIGN", audit["old_value"], audit["new_value"], audit["division_id"]
+        )
+        result = {key: assigned[key] for key in ("team_name", "division_name")}
+        if not seated:
+            return _Saved(result=result, audit=record, user_id=int(payload["discord_user_id"]))
         return _Saved(
-            result={key: assigned[key] for key in ("team_name", "division_name")},
-            audit=AuditRecord(
-                "DRIVER_ASSIGN", audit["old_value"], audit["new_value"], audit["division_id"]
-            ),
-            user_id=int(payload["discord_user_id"]),
+            result={**result, "confirmed": True}, audit=record, user_id=assigned["user_id"],
+            grant=assigned["grant"], lineups=assigned["lineups"],
         )
 
     def doing(payload: dict[str, Any]) -> str:
@@ -774,7 +827,7 @@ def driver_assign_change(
     def done(payload: dict[str, Any], saved: dict[str, Any], _roles_refused: bool) -> str:
         return (
             f"✅ Assigned **{payload['driver_name']}** to **{saved['team_name']}** in "
-            f"**{saved['division_name']}**."
+            f"**{saved['division_name']}**{', confirmed at once' if saved.get('confirmed') else ''}."
         )
 
     def details(payload: dict[str, Any], saved: dict[str, Any]) -> str:
@@ -782,15 +835,15 @@ def driver_assign_change(
             f"\n  user: {payload['driver_name']} (<@{payload['discord_user_id']}>)"
             f"\n  team: {saved['team_name']}"
             f"\n  division: {saved['division_name']}"
+            + ("\n  confirmed at once" if saved.get("confirmed") else "")
         )
 
     return _change(
         _Kind(
             kind=DRIVER_ASSIGN, command=ASSIGN_COMMAND, doing=doing,
             nothing_done=NOTHING_ASSIGNED, done=done, details=details, check=check, apply=apply,
-            afterwards=False,
         ),
-        now,
+        now, roles, lineups,
     )
 
 
@@ -1215,10 +1268,11 @@ def _problems(ctx: OutcomeContext) -> list[str]:
 
 __all__ = [
     "DRIVER_ASSIGN", "DRIVER_MOVE", "DRIVER_REASSIGN", "DRIVER_REJECT", "DRIVER_RELEASE",
-    "DRIVER_SACK", "DRIVER_UNASSIGN", "NO_ACCOUNT_CHANGED", "NOBODY_SACKED", "NOBODY_TURNED_DOWN",
+    "DRIVER_SACK", "DRIVER_UNASSIGN", "ASSIGN_STAGE_REFUSAL", "NO_ACCOUNT_CHANGED", "NOBODY_SACKED", "NOBODY_TURNED_DOWN",
     "NOBODY_TURNED_DOWN_SIGNUP_OFF", "NO_UNCONFIRMED_REFUSAL", "NOT_PLACING_REFUSAL",
     "NOT_UNASSIGNED_REFUSAL", "PAST_ACCOUNT_REFUSAL", "NOTHING_ASSIGNED",
     "NOTHING_MOVED", "NOTHING_RELEASED", "NOTHING_UNASSIGNED", "driver_assign_change",
-    "driver_move_change", "driver_reassign_change", "driver_reject_change",
+    "driver_move_change", "driver_reassign_change", "driver_reject_change", "not_done",
+    "steps_after_save",
     "driver_release_change", "driver_sack_change", "driver_unassign_change",
 ]

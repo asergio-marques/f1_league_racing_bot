@@ -34,8 +34,10 @@ _PAYLOAD = {
 
 
 def _faulty_placement() -> MagicMock:
-    """A placement service whose every guard and judge raises a bug's `ValueError`."""
+    """A placement service whose every guard and judge raises a bug's `ValueError`, and which
+    finds no driver holding a confirmed seat."""
     placement = MagicMock()
+    placement.holds_confirmed_seat_on = AsyncMock(return_value=False)
     for name in (
         "guard_move", "guard_assign", "judge_move_on", "judge_sack_on",
         "judge_release_on", "judge_assign_on", "judge_unassign_on",
@@ -273,9 +275,6 @@ CATCHES = [
             roles=MagicMock(), lineups=MagicMock(),
         ),
         id="driver assign check",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#724: the assign change is not yet handed roles and lineups"
-        ),
     ),
     pytest.param(
         _placement_check(

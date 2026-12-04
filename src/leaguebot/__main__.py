@@ -728,6 +728,7 @@ def register_change_types(bot: LeagueBot) -> None:
     bot.change_queue.register(
         driver_assign_change(
             placement=bot.placement_service, modules=bot.module_service,
+            roles=bot.team_role_service, lineups=bot.lineup_poster,
             now=lambda: bot.change_queue.now(),
         )
     )

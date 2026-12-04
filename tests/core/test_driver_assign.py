@@ -29,8 +29,6 @@ _NOT_PLACING = (
     "while the drivers of a closed signup window are being placed or for a driver who already "
     "holds a confirmed seat."
 )
-#: Why a case fails until #724 is built.
-_UNBUILT = "#724: a driver holding a confirmed seat is not yet given a further seat mid-season"
 _NO_SEAT = "⛔ **McLaren** in this division has no available seats."
 _TEST_MODE = (
     "⛔ Test mode is active — a real driver cannot be assigned to a team. Turn it off with "
@@ -259,9 +257,6 @@ async def _placements_and_profiles(league):
     [
         pytest.param(
             _placing, 106, _approve_placements, _NOT_PLACING, id="the-placements-approved",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#724: the stage refusal does not yet name a seated driver"
-            ),
         ),
         pytest.param(_placing, 106, _fill_mclaren, _NO_SEAT, id="the-last-seat-taken"),
         pytest.param(_placing, 106, _turn_test_mode_on, _TEST_MODE, id="test-mode-turned-on"),
@@ -271,7 +266,6 @@ async def _placements_and_profiles(league):
         ),
         pytest.param(
             _ongoing, 101, _end_the_races, _NOT_PLACING, id="seated-the-races-ended",
-            marks=pytest.mark.xfail(strict=True, reason=_UNBUILT),
         ),
     ],
 )
@@ -435,28 +429,21 @@ async def _placing_past_account_gone(tmp_path):
         pytest.param(_placing_mclaren_full, 106, "Am", "McLaren", _NO_SEAT, id="no-free-seat"),
         pytest.param(
             _ongoing_unseated, 106, "Am", "McLaren", _NOT_PLACING, id="ongoing-an-unseated-driver",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#724: the stage refusal does not yet name a seated driver"
-            ),
         ),
         pytest.param(
             _ongoing_alpine, 101, "Pro", "Alpine",
             "⛔ Driver is already assigned to a team in **Pro**.",
             id="seated-into-a-division-held",
-            marks=pytest.mark.xfail(strict=True, reason=_UNBUILT),
         ),
         pytest.param(
             _ongoing_mclaren_full, 101, "Am", "McLaren", _NO_SEAT, id="seated-no-free-seat",
-            marks=pytest.mark.xfail(strict=True, reason=_UNBUILT),
         ),
         pytest.param(
             _ongoing_test_mode, 101, "Am", "McLaren", _TEST_MODE, id="seated-test-mode-real-driver",
-            marks=pytest.mark.xfail(strict=True, reason=_UNBUILT),
         ),
         pytest.param(
             _ongoing_standings_full, 101, "Am", "McLaren", _STANDINGS_FULL,
             id="seated-the-standings-template-full",
-            marks=pytest.mark.xfail(strict=True, reason=_UNBUILT),
         ),
         pytest.param(
             _placing_standings_full, 106, "Am", "McLaren", _STANDINGS_FULL,
@@ -698,7 +685,6 @@ def _confirmed_reply() -> str:
     return "✅ Assigned **Lewis** to **McLaren F1 Team** in **Am**, confirmed at once."
 
 
-@pytest.mark.xfail(strict=True, reason=_UNBUILT)
 @pytest.mark.parametrize("stage", ["ONGOING", "ONGOING_SIGNUPS", "ONGOING_PLACEMENTS"])
 async def test_a_confirmed_driver_is_given_a_further_seat_confirmed_at_once(tmp_path, stage):
     """#724. The season is ongoing, with signups open, or with the placements of a closed signup
@@ -754,7 +740,6 @@ async def test_a_confirmed_driver_is_given_a_further_seat_confirmed_at_once(tmp_
     assert last_said(asked) == _confirmed_reply()
 
 
-@pytest.mark.xfail(strict=True, reason=_UNBUILT)
 async def test_a_refused_role_on_a_seat_confirmed_at_once_is_reported_and_the_seat_kept(tmp_path):
     """#724, "as a move does": roles given after the save end on a fault rather than stopping the
     lane. The season is ongoing; Lewis holds a confirmed seat at Ferrari in Pro, and Discord
@@ -791,7 +776,6 @@ async def test_a_refused_role_on_a_seat_confirmed_at_once_is_reported_and_the_se
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_UNBUILT)
 async def test_a_driver_who_left_the_server_is_given_a_seat_confirmed_at_once_without_roles(
     tmp_path,
 ):
@@ -820,7 +804,6 @@ async def test_a_driver_who_left_the_server_is_given_a_seat_confirmed_at_once_wi
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_UNBUILT)
 async def test_a_lineup_discord_refuses_stops_a_seat_confirmed_at_once_and_once_discarded_is_named(
     tmp_path,
 ):

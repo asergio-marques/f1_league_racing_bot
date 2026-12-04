@@ -30,6 +30,7 @@ import discord
 
 from leaguebot.core.models.season import ONGOING_STAGES, SeasonStage
 from leaguebot.core.services.drivers.driver_changes import (
+    ASSIGN_STAGE_REFUSAL,
     DRIVER_ASSIGN,
     DRIVER_MOVE,
     DRIVER_REASSIGN,
@@ -143,10 +144,10 @@ async def assign(
     """Assign a driver to a team and division."""
     # Resolve season, and the stage placements may be made in
     season = await bot.season_service.get_setup_or_active_season()
-    if season is None or season.stage not in _PLACING_STAGES:
+    if season is None or season.stage not in _PLACING_STAGES | ONGOING_STAGES:
         await refuse(
             interaction,
-            NOT_PLACING_REFUSAL.format(command="/driver assign"),
+            ASSIGN_STAGE_REFUSAL.format(command="/driver assign"),
             what=describe(interaction),
         )
         return
