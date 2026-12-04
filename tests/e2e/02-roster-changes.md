@@ -773,7 +773,7 @@ cancelled, so this is Season #2.
 54. **Do:** `/season config-review`
 
     **Expect:** as `00-base.md`'s `/season config-review`, with `Season #2 — F1 25` in the first
-    message's heading and with the same remark on the acknowledgement left standing. In particular
+    message's heading and the acknowledgement updated to `✅ Configuration review posted.`. In particular
     no message opening `⛔ **The configuration cannot be confirmed yet.**`: without step 53 it
     would carry ``No points configuration is attached to this season — `/results config append`.``
     The results section reads `**Points Configs:** Standard`, where `00-base.md` had both

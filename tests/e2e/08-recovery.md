@@ -792,7 +792,7 @@ that the cancellation reads as that spec gives it.
     **Expect:** as `02-roster-changes.md` step 54: the review in `#bot-commands`, headed
     `**Configuration Review (Season #2 — F1 25)**`, its question last with
     **✅ Confirm configuration**, and `<you> | /season config-review | Review posted`. The
-    acknowledgement stands unchanged, as `00-base.md` step 21 records.
+    acknowledgement is updated to `✅ Configuration review posted.`, as `00-base.md` step 21 records.
 
 45. **Do:** with the question standing, stop the bot **within five minutes of the question** (at
     once is best), then wait until six minutes have passed since the question, and **start the

@@ -845,9 +845,8 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
     **Expect:** the mid-season review, of the placements alone (`SeasonCog._review_mid_season_placements`).
     - **Ack:** `Posting the review of /season placements-review`
-    - **Then:** as `00-base.md` step 35: the acknowledgement updated with an image notices section
-      where the lineup drew with notices, else left standing, with the ERROR in the host's log
-      that step records.
+    - **Then:** as `00-base.md` step 35: the acknowledgement updated to `✅ Placements review posted.`,
+      with an image notices section beneath where the lineup drew with notices.
     - **Posts** (`#bot-commands`, public), in this order:
       - `🎨 Drawing the graphics for this review — one moment.`, deleted once the picture is up;
       - the report, opening:
