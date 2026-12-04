@@ -698,8 +698,13 @@ def season_review_post_change(
         faults = _faults(ctx)
         section = drawn_notices_section(drawn_notices_of(ctx.steps, DRAW_AND_POST))
         if not faults:
-            # A review that drew with notices says it was posted, so that the section has a reply.
-            return f"\u2705 Review posted.\n\n{section}" if section else ""
+            # Discord refuses an empty edit, so a review always says it was posted, naming which.
+            posted = (
+                "\u2705 Configuration review posted."
+                if str(ctx.payload.get("view", "approve")) == "configuration"
+                else "\u2705 Placements review posted."
+            )
+            return f"{posted}\n\n{section}" if section else posted
         body = "\n".join(f"\u2022 **{name}**: {fault}" for name, fault, _ in faults)
         # The review's family words what is withheld: a season's approval, or the placements'
         # (or the configuration's) confirmation, as the review's other faults say.
