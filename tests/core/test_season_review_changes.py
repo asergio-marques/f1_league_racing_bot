@@ -766,6 +766,40 @@ async def test_a_picture_that_will_not_draw_withholds_the_button_and_is_told_in_
         assert (await cursor.fetchone())[0] == 0
 
 
+@pytest.mark.xfail(strict=True, reason=EMPTY_REVIEW_REPLY)
+@pytest.mark.parametrize(("view", "review", "pictures", "question", "said"), [
+    pytest.param("approve", PLACEMENTS, PICTURES, QUESTION, "\u2705 Placements review posted.",
+                 id="approve"),
+    pytest.param("mid_season", PLACEMENTS, PICTURES, QUESTION,
+                 "\u2705 Placements review posted.", id="mid_season"),
+    pytest.param("configuration", "/season config-review", [], QUESTION,
+                 "\u2705 Configuration review posted.", id="configuration"),
+    pytest.param("configuration", "/season config-review", [], None,
+                 "\u2705 Configuration review posted.", id="configuration_with_report_faults"),
+])
+async def test_a_review_posted_with_nothing_at_fault_says_so_in_the_reviewer_s_reply(
+        posting, view, review, pictures, question, said):
+    """Alex's review of season 1 is posted with no picture that will not draw and no image
+    notices: a placements review before approval or mid-season, carrying Pro's calendar and
+    lineup, or a configuration review, which draws nothing, offered for confirmation or, its
+    report holding a fault, posted with no question. Once the queue runs, Alex's reply, which
+    said the review was under way, is updated to exactly "✅ Placements review posted." or
+    "✅ Configuration review posted.", never left as it was (#588)."""
+    _attach(posting)
+    interaction = member_interaction(posting.bot, user=_alex())
+    interaction.channel_id = REVIEW_CHANNEL
+    await posting.bot.change_queue.ask(
+        POST,
+        {**_payload(), "view": view, "review": review, "pictures": pictures,
+         "question": question},
+        interaction=interaction, what="posting the review",
+    )
+    await run_queue(posting.bot)
+
+    assert await stopped_job(posting.db_path) is None
+    assert updated_reply(interaction) == said
+
+
 @pytest.mark.parametrize(("view", "withheld"), [
     ("mid_season", "the placements are **not** offered for confirmation"),
     ("configuration", "the configuration is **not** offered for confirmation"),
@@ -941,7 +975,19 @@ async def test_the_builder_s_drawing_of_a_review_lineup_that_will_not_draw_keeps
         assert raised.value.source is FaultSource.LEAGUE
 
 
-@pytest.mark.parametrize("outcome", ["posted", "refused-then-retried", "lineup-not-drawn"])
+#: Why the notices test's cases whose pictures were all posted fail until #588 is built.
+POSTED_NOT_NAMED = (
+    "#588: a review posted with notices opens its reply with \"✅ Review posted.\", not naming "
+    "the review"
+)
+
+
+@pytest.mark.parametrize("outcome", [
+    pytest.param("posted", marks=pytest.mark.xfail(strict=True, reason=POSTED_NOT_NAMED)),
+    pytest.param("refused-then-retried",
+                 marks=pytest.mark.xfail(strict=True, reason=POSTED_NOT_NAMED)),
+    "lineup-not-drawn",
+])
 async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_posting_job(
         posting, monkeypatch, tmp_path, outcome):
     """The real change types are registered, as the builder registers them, and the drawing the
@@ -966,7 +1012,8 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
     In every case Alex's reply ends in one "Image notices" section listing each picture's grouped
     notices under the picture's name, "Pro calendar" and "Pro lineup", linked to the log channel's message
     holding it (Constitution XIV.4; image spec, render notices). Where both pictures were posted,
-    the reply opens "✅ Review posted." and the section follows; where the lineup was not drawn,
+    the reply opens "✅ Placements review posted." and the section follows after a blank line;
+    where the lineup was not drawn,
     the fault block comes first and the section after it."""
     from leaguebot.core.services.modules.image_drawing import LineupPicture
     from tests.support.calendar_drawing import CalendarDrawingStub, draw_calendars_with
@@ -1048,7 +1095,7 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
         assert told.index("⛔ **A graphic could not be drawn for this review.**") < told.index(
             "\n\n⚠️ **Image notices**\n"), told
     else:
-        assert "✅ Review posted.\n\n⚠️ **Image notices**\n" in told, told
+        assert "✅ Placements review posted.\n\n⚠️ **Image notices**\n" in told, told
 
 
 async def test_a_review_picture_s_repeated_notice_is_counted_once_in_the_log_and_the_reply(
