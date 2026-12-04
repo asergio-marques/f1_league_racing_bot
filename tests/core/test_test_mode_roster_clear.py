@@ -374,6 +374,22 @@ async def _alpha_flagged_and_beta_confirmed(league) -> None:
     )
 
 
+async def _alpha_raced_and_both_confirmed(league) -> None:
+    """Results holds a record of Mock Alpha in Am, and Mock Alpha's and Mock Beta's McLaren seats
+    in Am are both confirmed; Mock Beta has no record of racing."""
+    await _alpha_confirmed(league)
+    await league.write(
+        "UPDATE driver_season_assignments SET committed = 1 WHERE driver_profile_id = "
+        "(SELECT id FROM driver_profiles WHERE discord_user_id = ?)",
+        BETA,
+    )
+
+    async def raced_in(db, accounts):
+        return {AM} if ALPHA in accounts else set()
+
+    league.bot.divisions_raced_read.subscribe(raced_in)
+
+
 async def _signup_kept(league, user_id: str, *, approved: bool) -> None:
     """Signup keeps a signup record under *user_id*, approved or not."""
     await league.write(
@@ -423,6 +439,12 @@ async def _alpha_signed_up_and_both_confirmed(league) -> None:
             marks=pytest.mark.xfail(strict=True, reason=_ONE_SENTENCE_FOR_EVERY_REASON),
         ),
         pytest.param(
+            _alpha_raced_and_both_confirmed, "Am",
+            f"{_raced('**Mock Alpha**')} {_seated('**Mock Beta**')[2:]}",
+            id="one who raced in a confirmed seat and one in a confirmed seat",
+            marks=pytest.mark.xfail(strict=True, reason=_ONE_SENTENCE_FOR_EVERY_REASON),
+        ),
+        pytest.param(
             _alpha_signed_up, "Am", _signed_up_kept("**Mock Alpha**"), id="one who signed up",
         ),
         pytest.param(
@@ -438,12 +460,15 @@ async def test_it_is_refused_at_the_ask(league, meanwhile, division, refusal):
     under test mode, Mock Alpha and Mock Beta fake drivers at McLaren in Am; then test mode is
     switched off; or Mock Alpha's seat is confirmed; or Mock Alpha carries the former-driver flag
     and results holds a record of Mock Beta racing in Am, or Mock Beta's seat is confirmed; or
-    none of these. Admin (77) runs `/test-mode roster clear` of Am, or of Gold, which the season
+    results holds a record of Mock Alpha racing in Am and both seats are confirmed; or none of
+    these. Admin (77) runs `/test-mode roster clear` of Am, or of Gold, which the season
     does not hold. They are refused at once, seen by them alone: in the words the command has
     always used; or, for Am holding a fake driver who is kept, the whole division refused, naming
     every such driver and no other, each once, grouped by the reason that keeps them, one
     sentence for each reason that holds, in the order raced, flag, seat, whatever order the
-    drivers were created in: "**Am** holds fake drivers who have raced: **Mock Beta**. A fake
+    drivers were created in, a driver kept for several reasons named in the first of them alone,
+    so that Mock Alpha, raced and seated, is named among those who have raced and Mock Beta alone
+    in the seat's sentence: "**Am** holds fake drivers who have raced: **Mock Beta**. A fake
     driver who has raced is never removed."; "**Am** holds fake drivers who carry the
     former-driver flag: **Mock Alpha**. A fake driver who carries it is never removed."; and
     "**Am** holds fake drivers in a confirmed seat: **Mock Alpha**. Run `/driver sack` first.",
