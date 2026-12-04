@@ -1270,7 +1270,8 @@ async def test_with_only_the_latest_kept_a_correction_reposts_only_the_latest_ro
     the latest. Round 3 is corrected and republished with the rounds after it, as a review's
     commit, a round's amendment or a points amendment does: round 3's results table is posted
     again, and of the standings only round 7's, the latest raced round's, headed with its own
-    number. Neither round 3's nor round 4's standings are posted again."""
+    number. Neither round 3's nor round 4's standings are posted again, and the standings channel
+    holds round 7's alone."""
     league = await _league(tmp_path)
     await _seed_rounds_either_side(league)
     await _keep_only_the_latest(
@@ -1282,6 +1283,8 @@ async def test_with_only_the_latest_kept_a_correction_reposts_only_the_latest_ro
     assert await stopped_job(league.db_path) is None
     assert await _standings_rounds(league) == [LAST_ROUND_ID]
     assert len(league.sent_to(RESULTS_CHANNEL)) == 1
+    latest = await get_standings_message_id(league.db_path, DIVISION_ID, LAST_ROUND_ID)
+    assert set(league.channel(STANDINGS_CHANNEL).messages) == {latest}
     assert _headed(league) == {7}
 
 
