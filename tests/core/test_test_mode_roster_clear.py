@@ -78,12 +78,6 @@ def _seated(names: str) -> str:
     return f"⛔ **Am** holds fake drivers in a confirmed seat: {names}. Run `/driver sack` first."
 
 
-#: Why a refusal grouping the kept fake drivers by reason fails until #738 is built.
-_ONE_SENTENCE_FOR_EVERY_REASON = (
-    "#738: a clear's kept fake drivers are named in one sentence, whether raced, flagged or seated"
-)
-
-
 def _signed_up_kept(names: str) -> str:
     """The refusal of a clear of Am holding the fake drivers *names* who have signed up."""
     return (
@@ -424,25 +418,21 @@ async def _alpha_signed_up_and_both_confirmed(league) -> None:
         pytest.param(None, "Gold", _NO_DIVISION, id="a division the season does not hold"),
         pytest.param(
             _alpha_confirmed, "Am", _seated("**Mock Alpha**"), id="a confirmed seat",
-            marks=pytest.mark.xfail(strict=True, reason=_ONE_SENTENCE_FOR_EVERY_REASON),
         ),
         pytest.param(
             _alpha_flagged_and_beta_raced, "Am",
             f"{_raced('**Mock Beta**')} {_flagged('**Mock Alpha**')[2:]}",
             id="one who raced and one flagged",
-            marks=pytest.mark.xfail(strict=True, reason=_ONE_SENTENCE_FOR_EVERY_REASON),
         ),
         pytest.param(
             _alpha_flagged_and_beta_confirmed, "Am",
             f"{_flagged('**Mock Alpha**')} {_seated('**Mock Beta**')[2:]}",
             id="one flagged and one in a confirmed seat",
-            marks=pytest.mark.xfail(strict=True, reason=_ONE_SENTENCE_FOR_EVERY_REASON),
         ),
         pytest.param(
             _alpha_raced_and_both_confirmed, "Am",
             f"{_raced('**Mock Alpha**')} {_seated('**Mock Beta**')[2:]}",
             id="one who raced in a confirmed seat and one in a confirmed seat",
-            marks=pytest.mark.xfail(strict=True, reason=_ONE_SENTENCE_FOR_EVERY_REASON),
         ),
         pytest.param(
             _alpha_signed_up, "Am", _signed_up_kept("**Mock Alpha**"), id="one who signed up",
@@ -451,7 +441,6 @@ async def _alpha_signed_up_and_both_confirmed(league) -> None:
             _alpha_signed_up_and_both_confirmed, "Am",
             f"{_signed_up_kept('**Mock Alpha**')} {_seated('**Mock Beta**')[2:]}",
             id="one who signed up and one confirmed who never did",
-            marks=pytest.mark.xfail(strict=True, reason=_ONE_SENTENCE_FOR_EVERY_REASON),
         ),
     ],
 )
@@ -503,7 +492,6 @@ async def test_it_is_refused_at_the_ask(league, meanwhile, division, refusal):
         pytest.param(_test_mode_off, _NOT_IN_TEST_MODE, id="test mode turned off"),
         pytest.param(
             _alpha_confirmed, _seated("**Mock Alpha**"), id="a seat confirmed",
-            marks=pytest.mark.xfail(strict=True, reason=_ONE_SENTENCE_FOR_EVERY_REASON),
         ),
     ],
 )

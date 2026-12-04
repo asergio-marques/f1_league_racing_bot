@@ -122,13 +122,27 @@ KEPT_REMOVAL = {
         "⛔ **{driver_name}** holds a confirmed seat. Run `/driver sack` first."
     ),
 }
-KEPT_CLEARING = (
-    "⛔ **{division}** holds fake drivers who have raced or hold a confirmed seat: {names}. "
-    "Run `/driver sack` first; a fake driver who has raced is never removed."
-)
+
+#: What `roster clear` answers a division holding fake drivers kept for each reason, one sentence
+#: per reason in the order of `KeptReason`, each driver named in the sentence of the reason that
+#: holds of it alone.
+KEPT_CLEARING = {
+    KeptReason.RACED: (
+        "⛔ **{division}** holds fake drivers who have raced: {names}. A fake driver who has "
+        "raced is never removed."
+    ),
+    KeptReason.FORMER_DRIVER: (
+        "⛔ **{division}** holds fake drivers who carry the former-driver flag: {names}. A fake "
+        "driver who carries it is never removed."
+    ),
+    KeptReason.CONFIRMED_SEAT: (
+        "⛔ **{division}** holds fake drivers in a confirmed seat: {names}. "
+        "Run `/driver sack` first."
+    ),
+}
 
 #: What `roster clear` answers, first and in a sentence of its own, a division holding fake drivers
-#: who have signed up; the sentence of those who raced or hold a confirmed seat follows it.
+#: who have signed up; the sentences of those kept for each other reason follow it.
 SIGNED_UP_CLEARING = (
     "⛔ **{division}** holds fake drivers who have signed up: {names}. A fake driver who has "
     "signed up is never removed."
@@ -560,12 +574,14 @@ def test_roster_clear_change(
             db, signed_up_read, [str(driver.discord_user_id) for driver in drivers]
         )
         signed_up_names = [d for d in drivers if str(d.discord_user_id) in signed_up]
-        kept = [
-            driver for driver in drivers
-            if str(driver.discord_user_id) not in signed_up
-            and await why_kept_on(db, driver, divisions_raced_read) is not None
-        ]
-        if signed_up_names or kept:
+        kept: dict[KeptReason, list[FakeDriver]] = {reason: [] for reason in KeptReason}
+        for driver in drivers:
+            if str(driver.discord_user_id) in signed_up:
+                continue
+            reason = await why_kept_on(db, driver, divisions_raced_read)
+            if reason is not None:
+                kept[reason].append(driver)
+        if signed_up_names or any(kept.values()):
             sentences = []
             if signed_up_names:
                 sentences.append(
@@ -574,12 +590,13 @@ def test_roster_clear_change(
                         names=", ".join(f"**{d.display_name}**" for d in signed_up_names),
                     )
                 )
-            if kept:
-                sentence = KEPT_CLEARING.format(
-                    division=division_name,
-                    names=", ".join(f"**{driver.display_name}**" for driver in kept),
-                )
-                sentences.append(sentence[2:] if sentences else sentence)
+            for reason, held in kept.items():
+                if held:
+                    sentence = KEPT_CLEARING[reason].format(
+                        division=division_name,
+                        names=", ".join(f"**{driver.display_name}**" for driver in held),
+                    )
+                    sentences.append(sentence[2:] if sentences else sentence)
             return " ".join(sentences)
         return division_id, drivers
 
