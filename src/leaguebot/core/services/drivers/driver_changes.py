@@ -315,7 +315,7 @@ def _roles_refused(ctx: OutcomeContext) -> bool:
     return any(view.name == MOVE_ROLES and (view.result or {}).get("problem") for view in ctx.steps)
 
 
-def _not_done(ctx: OutcomeContext) -> list[str]:
+def not_done(ctx: OutcomeContext) -> list[str]:
     """What the jobs after the save left undone, in the order they ran: a role Discord refused,
     which the role step ended on, then each lineup or deletion a league admin discarded."""
     lines: list[str] = []
@@ -339,6 +339,19 @@ async def _division_names(db: aiosqlite.Connection, division_ids: Sequence[int])
         row = await cursor.fetchone()
         names.append(str(row["name"]) if row is not None else str(division_id))
     return names
+
+
+def steps_after_save(
+    roles: TeamRoleService, lineups: LineupPoster, now: Callable[[], datetime], reason: str
+) -> dict[str, Step]:
+    """The jobs a driver change's save plans after it, by name: the member's roles (*reason* is
+    what Discord's audit log is given for them), each lineup, and the lineup it replaces, deleted
+    after it. *now* is the queue's clock, which stamps the lineup's audit."""
+    return {
+        MOVE_ROLES: role_move_step(roles, reason=reason),
+        POST_LINEUP: lineup_posting.lineup_step(lineups, now=now),
+        standing_posts.DELETE_REPLACED: standing_posts.delete_replaced_step(),
+    }
 
 
 def _change(
@@ -386,7 +399,7 @@ def _change(
         line = (
             f"{ctx.named} | {kind.command} | Success"
             f"{kind.details(ctx.payload, result)}"
-            + "".join(f"\n  not done: {each}" for each in _not_done(ctx))
+            + "".join(f"\n  not done: {each}" for each in not_done(ctx))
         )
         return StepResult(result={"closed": True}, lines=(line,))
 
@@ -400,7 +413,7 @@ def _change(
             if callable(nothing_done):
                 return nothing_done(ctx.payload)
             return nothing_done.format(**ctx.payload)
-        problems = _not_done(ctx)
+        problems = not_done(ctx)
         reply = kind.done(ctx.payload, result, _roles_refused(ctx))
         if problems:
             reply += "\n⚠️ Done, but on Discord:\n" + "\n".join(f"• {each}" for each in problems)
@@ -416,9 +429,7 @@ def _change(
                 f"{kind.kind} gives roles and posts lineups and is handed no team-role service "
                 "or lineup poster"
             )
-        steps[MOVE_ROLES] = role_move_step(roles, reason=kind.role_reason)
-        steps[POST_LINEUP] = lineup_posting.lineup_step(lineups, now=now)
-        steps[standing_posts.DELETE_REPLACED] = standing_posts.delete_replaced_step()
+        steps.update(steps_after_save(roles, lineups, now, kind.role_reason))
     return ChangeType(
         kind=kind.kind,
         opening=(PlannedStep(SAVE), PlannedStep(CLOSE)),
