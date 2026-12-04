@@ -41,26 +41,34 @@ division; a standings picture still lists `Bravo Motorsport`, on zero.
 
 ## How the advance walks the season
 
-`/test-mode advance` runs the one next step and no other. The steps of a round, at the league's
-default lead times, fall in this order (`STEP_ORDER` in
-`core/services/test_mode/test_mode_service.py`): **Phase 1** (a mystery round's **notice** in its
-place), the **check-in call**, **Phase 2**, the **last notice**, **Phase 3**, the **deadline**, then
-the **result submission**, and a day after the round the **forecast clean-up** and the
-**check-in clean-up**.
+`/test-mode advance` runs the one next step and no other, taking the jobs the scheduler holds in
+the order they would fire: by time, then by round, then by phase (`get_next_pending_phase` in
+`core/services/test_mode/test_mode_service.py`). At the league's default lead times a round's
+**Phase 1** (a mystery round's **notice** in its place) and **check-in call** fall five days before
+the race, **Phase 2** two days before, the **last notice** a day before, **Phase 3** and the
+**deadline** two hours before, and the **forecast clean-up** and the **check-in clean-up** a day
+after. Division 2 races an hour after Division 1, so each of its steps falls an hour after
+Division 1's and the two divisions' steps interleave.
 
-Rounds are taken by race time, then by division. Before the advance offers any job the
-scheduler holds, it offers what is still pending on every earlier round, so each round is walked
-through to its result submission before the next round's first step. The clean-ups are the
-exception: a clean-up's job checks only the rounds up to its own, and the result submission is
-never a job, so **Division 2's result submission comes after Division 1's clean-ups** of the same
-day (`get_next_pending_phase`). Each round of the season therefore runs:
+The **result submission** is never a job. Before the advance offers a job, it offers what an
+earlier round still has pending that the job store cannot see, so Division 1's result submission
+comes as soon as its deadline has run, ahead of Division 2's Phase 3 and deadline. A step of an
+earlier round whose job is still queued waits for that job. A clean-up's job checks only the
+rounds up to its own, so **Division 2's result submission comes after Division 1's clean-ups** of
+the same day. Each round of the season therefore runs:
 
 | Order | Steps |
 |---|---|
-| 1 | Division 1: Phase 1 (or the notice), the call, Phase 2, the last notice, Phase 3, the deadline, the result submission |
-| 2 | Division 2: Phase 1, the call, Phase 2, the last notice, Phase 3, the deadline |
-| 3 | Division 1: the forecast clean-up, the check-in clean-up |
-| 4 | Division 2: the result submission, the forecast clean-up, the check-in clean-up |
+| 1 | Division 1: Phase 1 (or the notice), the call |
+| 2 | Division 2: Phase 1, the call |
+| 3 | Division 1: Phase 2 |
+| 4 | Division 2: Phase 2 |
+| 5 | Division 1: the last notice |
+| 6 | Division 2: the last notice |
+| 7 | Division 1: Phase 3, the deadline, the result submission |
+| 8 | Division 2: Phase 3, the deadline |
+| 9 | Division 1: the forecast clean-up, the check-in clean-up |
+| 10 | Division 2: the result submission, the forecast clean-up, the check-in clean-up |
 
 A mystery round has no Phase 2 or 3: their timers stand in the scheduler, but weather hands back
 no step for them and the advance passes them by. It has a forecast clean-up, which takes its
@@ -249,7 +257,7 @@ nothing is recalculated.
 
 ---
 
-## Part B — Round 1, Division 1: Silverstone Circuit
+## Part B — Round 1: Silverstone Circuit and Autodromo Nazionale Monza, to Division 1's results
 
 **The check-in, and why these answers.** Reserves are placed at the deadline
 (`rsvp_service.reserve_distribution_on`), team by team in tiers: **1** a team with no driver at
@@ -402,14 +410,19 @@ Stefan Sommer for `CHL` in Division 2.
         changes: `9000000000000000001` → tentative, `9000000000000000002` → accepted, … , `9000000000000000024` → declined
       ```
 
+### Division 2's first forecast and check-in call
+
+Division 2 races an hour after Division 1, so its Phase 1 and its call come next, before Division
+1's Phase 2.
+
 15. **Do:** `/test-mode advance`
 
     **Expect:** as step 12, for Division 2:
     - **Reply:** ``⏩ **Phase 1** for **Division 2** — **Autodromo Nazionale Monza** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
     - **Posts** (`#d2-weather`): the Phase 1 picture, its text `<@&<Division 2 role id>>`, the
       track `Autodromo Nazionale Monza` and the flag of Italy where `resources/league/flags/`
-      holds it, else the packaged fallback flag, reported as an image notice. Nothing in
-      `#d1-weather`.
+      holds it, else the packaged fallback flag, reported as an image notice. Nothing new in
+      `#d1-weather`, where Division 1's Phase 1 still stands.
     - **Log:** the success line with `phase: 1`, `division: Division 2`,
       `track: Autodromo Nazionale Monza`, `round: 1`; then
       `📋 **Phase 1 Calculation Log** | Round 1 in **Division 2** | Autodromo Nazionale Monza` with
@@ -466,7 +479,7 @@ Stefan Sommer for `CHL` in Division 2.
       other driver.
     - **Log:** as step 14, with `division: Division 2`, `updates: 21`.
 
-### The second forecast
+### The second forecasts
 
 18. **Do:** `/test-mode advance`
 
@@ -496,7 +509,7 @@ Stefan Sommer for `CHL` in Division 2.
     **Expect:** as step 18, with `Division 2`, `Autodromo Nazionale Monza`,
     `#d2-weather` and the Division 2 role; the Phase 1 message of step 15 deleted.
 
-### The last notice
+### The last notices
 
 20. **Do:** `/test-mode advance`
 
@@ -651,9 +664,14 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     - **Reply:** under `**Division 1**`, the `Round 1` line now reads `P1: ✅  P2: ✅  P3: ✅` and
       `RSVP: ✅  Last: ✅  Deadline: ✅`, with `Cleanup: ⏳` and `Cleared: ⏳` still to come, and
       `Results: ⚠️`: the advance took the round's results job down, and no session's results stand.
+      Under `**Division 2**`, its `Round 1` line reads `P1: ✅  P2: ✅  P3: ⏳` and
+      `RSVP: ✅  Last: ✅  Deadline: ⏳`: its Phase 3 and deadline come after Division 1's results.
     - **Log:** nothing; it is a view.
 
 27. **A refusal: the open submission holds the advance.** **Do:** `/test-mode advance`
+
+    Division 2's Phase 3 is not offered while Division 1's round, which races first, waits for
+    its results.
 
     **Expect:**
     - **Reply:** `⏸️ Result submission for **Division 1** — **Round 1** is already in progress. Please submit results in the submission channel before advancing.`
@@ -921,9 +939,12 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
 
 ---
 
-## Part C — Round 1, Division 2: Autodromo Nazionale Monza, and the clean-ups
+## Part C — Round 1: Division 2's deadline, the clean-ups and Division 2's results
 
-### Division 2's steps up to the deadline
+### Division 2's final forecast and deadline
+
+Division 1's round is final, and Division 2's Phase 3 and deadline, two hours before its race,
+come next.
 
 38. **Do:** `/test-mode advance`
 
@@ -1216,7 +1237,9 @@ an `ABSENT` pardon. Rory Reid accepts first and goes to `Bravo Motorsport`; Stef
 after the last notice and goes to `India Motorsport`, a team with a driver who declined coming
 before the team with an empty seat.
 
-### Division 1
+### The forecasts and check-ins
+
+As in Round 1, Division 2's Phase 1, call, Phase 2 and last notice each follow Division 1's.
 
 53. **Do:** `/test-mode advance`
 
@@ -1425,6 +1448,8 @@ before the team with an empty seat.
       takes Willem Wouters, the first to accept; `Hotel Racing` takes Xavier Xu. `Echo Racing`,
       whose Ian Irwin is tentative (tier 6), is next in line with no reserve left. Dirk Dekker
       accepted, so `Bravo Motorsport` is owed none.
+
+### Division 1's result submission
 
 68. **Do:** `/test-mode advance`
 
@@ -1694,7 +1719,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
         new=<JSON>
       ```
 
-### Division 2
+### Division 2's final forecast and deadline
 
 81. **Do:** `/test-mode advance`
 
@@ -1944,7 +1969,14 @@ It is where a threshold is first crossed: Pim Prasert, on 5 attendance points af
 never answers again and races, for 2 more, and his 7 reaches the auto-reserve threshold of 6 as
 the round's reports are approved. Both reserves decline, so none is placed.
 
-### Division 1: the mystery round
+Division 2's last round crosses the auto-sack threshold: Kai Kimura, on 3 after his pardon in
+Round 2, never answers again and does not race, for 5 more. Its race paste is refused once for
+its order, and its fastest lap goes to a driver outside the first fifteen, so nobody scores it.
+
+### The forecasts and check-ins
+
+Division 1's mystery round has no Phase 2 or 3, so Division 2's Phase 2 follows Division 2's call,
+before Division 1's last notice.
 
 99. **Do:** `/test-mode advance`
 
@@ -2098,8 +2130,11 @@ the round's reports are approved. Both reserves decline, so none is placed.
        `Hotel Racing` is named because Pim Prasert never answered and no reserve accepted; every
        other team has all its drivers accepted.
 
-     No Phase 2 or Phase 3 came between these steps: the mystery round's timers for them stand in
-     the scheduler, but weather hands back no step for them and the advance passes them by.
+     No Phase 2 or Phase 3 of Division 1's came between its call and its deadline: the mystery
+     round's timers for them stand in the scheduler, but weather hands back no step for them and
+     the advance passes them by.
+
+### Division 1's result submission
 
 110. **Do:** `/test-mode advance`
 
@@ -2282,11 +2317,7 @@ the auto-sack. The two thresholds cannot both be active, so the auto-reserve goe
          sanctions applied: 0
        ```
 
-### Division 2: Circuit Zandvoort
-
-Division 2's last round crosses the auto-sack threshold: Kai Kimura, on 3 after his pardon in
-Round 2, never answers again and does not race, for 5 more. Its race paste is refused once for
-its order, and its fastest lap goes to a driver outside the first fifteen, so nobody scores it.
+### Division 2's final forecast and deadline
 
 120. **Do:** `/test-mode advance`
 
