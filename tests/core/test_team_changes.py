@@ -1040,9 +1040,6 @@ async def test_a_team_modify_its_row_mapping_audit_entries_and_line_are_one_save
             '⛔ "McLaren, Woking" may hold only letters, digits, spaces, _ and -, and at least one '
             "letter or digit.",
             _STANDING, id="a-full-name-outside-the-character-set",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#741: a full name is not yet held to the character rule"
-            ),
         ),
         pytest.param(
             None, {"shorthand": "Ferrari", "role_id": ALPINE_ROLE},

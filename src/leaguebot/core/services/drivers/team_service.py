@@ -178,11 +178,19 @@ def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> s
     """Why *full_name* cannot be a team's **full name**, or None where it can.
 
     The full name is what every post and graphic shows. It is never typed to name a
-    team, so it holds no rule of a reference: only the rules every name a league types is held
-    to (``NAME``), a length, uniqueness — two teams showing the same name could not be told
-    apart in a standings table — and that it is not ``UNSEATED_TEAM_NAME``, in any case, which is
-    what the standings and the attendance sheet show for a driver holding no seat. A name merely
-    containing that word is a name.
+    team, so it holds no rule of a reference, but it is held to the shorthand's character rule
+    (``_characters_refusal``) all the same, so that both names read alike. The rules are checked
+    in this order, the first to fail answering:
+
+    1. not empty;
+    2. at most ``FULL_NAME_MAX`` characters;
+    3. the character rule: only letters, digits, spaces, ``_`` and ``-``, and one letter or
+       digit at least;
+    4. no underscore formatting (``NAME``): ``__Red Bull__`` passes the character rule yet
+       Discord shows it underlined;
+    5. not ``UNSEATED_TEAM_NAME``, in any case, which is what the standings and the attendance
+       sheet show for a driver holding no seat. A name merely containing that word is a name;
+    6. unique — two teams showing the same name could not be told apart in a standings table.
 
     *taken* maps an already-taken full name, casefolded, to the full name that holds it, the
     Reserve team's included. Omit it to check only the properties of the name itself.
@@ -198,6 +206,10 @@ def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> s
             f"The full name is {len(trimmed)} characters long. A full name may be at most "
             f"{FULL_NAME_MAX}."
         )
+
+    refusal = _characters_refusal(trimmed)
+    if refusal is not None:
+        return refusal
 
     refusal = NAME.check("full name", trimmed).refusal
     if refusal is not None:

@@ -75,7 +75,6 @@ def test_a_shorthand_outside_the_character_set_is_refused(name, shown):
     assert validate_team_name(name) == _refused(shown)
 
 
-@pytest.mark.xfail(strict=True, reason="#741: the full name is not yet held to the character rule")
 @pytest.mark.parametrize(
     "full_name, shown",
     [
