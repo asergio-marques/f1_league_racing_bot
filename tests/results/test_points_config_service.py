@@ -199,13 +199,18 @@ async def test_setup_seasons_linking_is_empty_when_nothing_stands_on_it(db_path)
 
 
 @pytest.mark.xfail(strict=True, reason="#782: running_season_holding is not written yet")
+@pytest.mark.parametrize("stage", ["ONGOING", "PENDING_COMPLETION"])
 @pytest.mark.asyncio
-async def test_running_season_holding_names_the_approved_season(db_path):
-    """What `/results config remove` refuses on: the running season scores by the name."""
+async def test_running_season_holding_names_the_approved_season(db_path, stage):
+    """What `/results config remove` refuses on: the running season scores by the name. A
+    season pending completion has not ended, and an amendment may still score by it."""
     from leaguebot.results.services.points.points_config_service import running_season_holding
 
     await create_config(db_path, config_name="Standard")
     await _make_season(db_path, season_id=2, status="ACTIVE", number=2)
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE seasons SET stage = ? WHERE id = 2", (stage,))
+        await db.commit()
     await _link(db_path, 2, "Standard")
 
     assert await running_season_holding(db_path, "Standard") == (2, 2)
