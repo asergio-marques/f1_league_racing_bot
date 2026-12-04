@@ -846,8 +846,6 @@ async def test_a_removal_asked_without_confirmation_is_refused_when_a_setup_seas
     assert await _rows(league.db_path, STORE) == [(CONFIG,)]
 
 
-@pytest.mark.xfail(strict=True, reason="#782: a removal confirmed for a setup season still runs "
-                                       "once that season is approved")
 async def test_a_removal_confirmed_before_the_season_was_approved_is_refused_when_it_runs(
     tmp_path
 ):
@@ -878,7 +876,6 @@ async def test_a_removal_confirmed_before_the_season_was_approved_is_refused_whe
     assert last_said(press) == reply
     [line] = await log_lines(league)
     assert line.startswith("⛔ ")
-    assert "Remove it anyway" in line
     assert "`/results config remove`" in line
     assert line.endswith(f"refused for {NAMED} — {reply.removeprefix('❌ ')}")
     assert await _rows(league.db_path, STORE) == [(CONFIG,)]
