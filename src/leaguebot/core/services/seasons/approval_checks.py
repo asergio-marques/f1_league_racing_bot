@@ -31,7 +31,9 @@ from leaguebot.core.services.seasons.confirmation_refusals import Confirmation, 
 from leaguebot.core.services.modules.image_drawing import DivisionTeams, ImageDrawing, TeamSeats
 from leaguebot.framework.services.switches.module_service import ModuleService, SwitchNotSignedUp
 from leaguebot.core.services.seasons.season_service import SeasonService, round_holding
-from leaguebot.core.services.drivers.team_service import TeamService, validate_team_name
+from leaguebot.core.services.drivers.team_service import (
+    TeamService, validate_full_name, validate_team_name,
+)
 from leaguebot.core.utils.asset_slug import normalise
 from leaguebot.utils.messages import discord_ts
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -422,45 +424,57 @@ def duplicate_round_times(
 
 
 async def team_name_problems(team_service: TeamService, season_id: int | None) -> list[str]:
-    """Every team whose name cannot become an asset filename.
+    """Every team whose shorthand or full name breaks the rules a team's names are held to.
 
     Checks the server's team configuration and every division of the season under
     setup, naming **every** offending team rather than stopping at the first — a
-    manager fixing them one review at a time is a manager the check is failing.
+    manager fixing them one review at a time is a manager the check is failing. Each
+    team's shorthand is held to ``validate_team_name`` against the shorthands of its scope
+    and its full name to ``validate_full_name`` against the full names of its scope, the
+    Reserve team left out of both; a full name's line names its team by its shorthand,
+    so that where two full names are alike the league knows which team to rename.
 
-    **Not gated on the image module.** The normalised team name is the filename under
+    **Not gated on the image module.** The normalised shorthand is the filename under
     which every graphic that draws a badge seeks that team's image, and Principle IX
-    governs it as a structural invariant of teams rather than as an image-module
-    concern. The rule stands on the filename alone.
+    governs both names as a structural invariant of teams rather than as an image-module
+    concern.
 
     Only a season in SETUP reaches here, so an already-approved season is never
     re-validated.
 
     A stated exception (architecture.md, "A catch-all error handler"): the check only keeps a
-    team name from becoming a bad artwork filename, so where the teams cannot be read it finds
+    team's names from breaking the naming rules, so where the teams cannot be read it finds
     nothing wrong, and each review and confirmation that checks the names carries on with them
     unchecked. The fault goes to the host's log alone.
     """
     problems: list[str] = []
     try:
-        scopes: list[tuple[str, list[str]]] = [(
+        scopes: list[tuple[str, list[tuple[str, str]]]] = [(
             "the server's team list",
-            [team.name for team in await team_service.get_default_teams() if not team.is_reserve],
+            [
+                (team.name, team.full_name)
+                for team in await team_service.get_default_teams() if not team.is_reserve
+            ],
         )]
         if season_id is not None:
             scopes.extend(
                 (f"division **{division_name}**", names)
                 for division_name, names in await team_service.division_race_team_names(season_id)
             )
-        for label, names in scopes:
+        for label, teams in scopes:
             seen: dict[str, str] = {}
-            for name in names:
+            seen_full: dict[str, str] = {}
+            for name, full_name in teams:
                 fault = validate_team_name(name, seen)
                 if fault is not None:
                     problems.append(f"{label}: {fault}")
                 key = normalise(name or "")
                 if key:
                     seen.setdefault(key, name)
+                fault = validate_full_name(full_name, seen_full)
+                if fault is not None:
+                    problems.append(f"{label}: the full name of team {name}: {fault}")
+                seen_full.setdefault((full_name or "").strip().casefold(), full_name)
     except Exception as exc:  # noqa: BLE001 — a stated exception, see the docstring
         log.error("season: team name check failed: %s", exc, exc_info=True)
         return []

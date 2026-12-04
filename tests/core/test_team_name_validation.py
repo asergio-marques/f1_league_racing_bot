@@ -340,7 +340,6 @@ async def test_season_review_catches_two_teams_normalising_alike(tmp_path):
     assert "red_bull" in problems[0]
 
 
-@pytest.mark.xfail(strict=True, reason="#741: the season review checks shorthands alone")
 @pytest.mark.asyncio
 async def test_season_review_names_every_full_name_breaking_the_rules(tmp_path):
     """Constitution IX: the review fails a season any team of which breaks the naming rules,
