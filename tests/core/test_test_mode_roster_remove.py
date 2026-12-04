@@ -269,6 +269,13 @@ async def _raced_and_seated(league) -> None:
     await _seat_confirmed(league)
 
 
+async def _raced_and_flagged(league) -> None:
+    """Mock Alpha carries the former-driver flag, and results holds a record of them in Am, as a
+    driver who raced and was then sacked does."""
+    await _former_driver(league)
+    await _raced(league)
+
+
 async def _flagged_and_seated(league) -> None:
     """Mock Alpha carries the former-driver flag, and their McLaren seat in Am is confirmed."""
     await _former_driver(league)
@@ -346,6 +353,10 @@ async def _signed_up_meanwhile(league) -> None:
             marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
         ),
         pytest.param(
+            _raced_and_flagged, MOCK_ID, _RACED, id="raced and flagged",
+            marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
+        ),
+        pytest.param(
             _flagged_and_seated, MOCK_ID, _FLAGGED, id="flagged and in a confirmed seat",
             marks=pytest.mark.xfail(strict=True, reason=_ONE_TEXT_FOR_EVERY_REASON),
         ),
@@ -361,26 +372,26 @@ async def _signed_up_meanwhile(league) -> None:
     ],
 )
 async def test_it_is_refused_at_the_ask(league, meanwhile, user_id, refusal):
-    """The season is in Placements under test mode, Mock Alpha a fake driver at McLaren in Am
-    beside Charles, a real driver; then test mode is switched off; or Mock Alpha, unseated, is
-    part way through a signup, at each state of one in progress; or Mock Alpha carries the
-    former-driver flag, or results holds a record of them racing in Am, or their seat is
-    confirmed, or their seat is confirmed and they have raced or carry the flag as well; or none
-    of these. Admin (77) runs `/test-mode roster remove` with Mock Alpha's ID, an ID no driver
-    holds, or Charles's. They are refused at once, seen by them alone: in the words the command
-    has always used, a real driver never being one test mode may remove; for a signup in
-    progress, "**Mock Alpha** has a signup in progress. Finish it — approve or reject it — or
-    cancel it first."; and for a driver kept for any other reason, in the one text for the most
-    final reason that holds, `/driver sack` named only where a seat alone keeps them, sacking
-    freeing nothing else: "**Mock Alpha** has raced, and a fake driver who has raced is never
-    removed." where results holds a record of them, seat or not; "**Mock Alpha** carries the
+    """The season is in Placements under test mode, Mock Alpha a fake driver at McLaren in Am beside
+    Charles, a real driver; then test mode is switched off; or Mock Alpha, unseated, is part way
+    through a signup, at each state of one in progress; or Mock Alpha carries the former-driver
+    flag, or results holds a record of them racing in Am, or their seat is confirmed, or their seat
+    is confirmed and they have raced or carry the flag as well, or they have raced and carry the
+    flag; or none of these. Admin (77) runs `/test-mode roster remove` with Mock Alpha's ID, an ID
+    no driver holds, or Charles's. They are refused at once, seen by them alone: in the words the
+    command has always used, a real driver never being one test mode may remove; for a signup in
+    progress, "**Mock Alpha** has a signup in progress. Finish it — approve or reject it — or cancel
+    it first."; and for a driver kept for any other reason, in the one text for the most final
+    reason that holds, `/driver sack` named only where a seat alone keeps them, sacking freeing
+    nothing else: "**Mock Alpha** has raced, and a fake driver who has raced is never removed."
+    where results holds a record of them, flag or seat or not; "**Mock Alpha** carries the
     former-driver flag, and a fake driver who carries it is never removed." where they carry the
-    flag without that record, seat or not; and "**Mock Alpha** holds a confirmed seat. Run
-    `/driver sack` first." where only the seat keeps them. A fake driver who holds a signup record, approved or
-    rejected (unseated at Not Signed Up, unseated awaiting review, or seated and confirmed), is
-    told that first, ahead of any other reason they are kept: "**Mock Alpha** has signed up, and
-    a fake driver who has signed up is never removed." Nothing is queued, every driver stands as
-    they were, any seat kept, the bot's delete hook is not called, nothing is audited, and the log
+    flag without that record, seat or not; and "**Mock Alpha** holds a confirmed seat. Run `/driver
+    sack` first." where only the seat keeps them. A fake driver who holds a signup record, approved
+    or rejected (unseated at Not Signed Up, unseated awaiting review, or seated and confirmed), is
+    told that first, ahead of any other reason they are kept: "**Mock Alpha** has signed up, and a
+    fake driver who has signed up is never removed." Nothing is queued, every driver stands as they
+    were, any seat kept, the bot's delete hook is not called, nothing is audited, and the log
     channel takes the refusal line."""
     if meanwhile is not None:
         await meanwhile(league)
