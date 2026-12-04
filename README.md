@@ -1097,7 +1097,7 @@ It makes no signup channel, wizard or review panel, grants no role and posts not
 |-----------|------|----------|-------------|
 | `user_id` | String | ✅ | Synthetic user ID, as shown by `roster add` or `roster list` |
 
-**Refused, changing nothing, when** the fake driver has ever signed up: any signup record of it is kept, approved or rejected, in any season and whatever the signup module's switch says, and it is never removed. That is the reply given first, whatever else holds of it. Otherwise, when its signup is in progress (finish it — approve or reject it — or cancel it first), or it has raced or holds a confirmed seat in the live season: run [`/driver sack`](#driver-commands) first, and a fake driver who has raced is never removed. With the signup module on, almost every seated fake driver has signed up, and so is never removed.
+**Refused, changing nothing, when** the fake driver has ever signed up: any signup record of it is kept, approved or rejected, in any season and whatever the signup module's switch says, and it is never removed. That is the reply given first, whatever else holds of it. Otherwise, when its signup is in progress (finish it — approve or reject it — or cancel it first), or it is held for one of three reasons, of which the reply names the first that holds: it has raced, and a fake driver who has raced is never removed; it carries the former-driver flag, which counts as racing, and is never removed either; or it holds a confirmed seat in the live season, the only one of the three that the reply says to free by running [`/driver sack`](#driver-commands) first. With the signup module on, almost every seated fake driver has signed up, and so is never removed.
 
 #### `/test-mode roster list` — List the fake drivers
 *Access: League admin · Requires test mode active*
@@ -1115,7 +1115,7 @@ Prints each fake driver with their synthetic user ID, their state, the nationali
 |-----------|------|----------|-------------|
 | `division` | String | ✅ | Division name |
 
-Clears the fake drivers seated in the division. It is refused as a whole, naming them, where any is held as `roster remove` holds it: it has signed up, which is named first in a sentence of its own, or it has raced or holds a confirmed seat in the live season. Each driver is named once.
+Clears the fake drivers seated in the division. It is refused as a whole, naming them, where any is held as `roster remove` holds it: it has signed up, which is named first in a sentence of its own, or it has raced, carries the former-driver flag or holds a confirmed seat in the live season. After the signed-up sentence come one sentence each for the drivers who have raced, those who carry the flag and those in a confirmed seat, in that order, and only the last advises `/driver sack` first. Each driver is named once, under the first reason that holds.
 
 > **Setting check-in answers.** The attendance module's own test tool, [`/attendance test rsvp`](#attendance-test-rsvp--bulk-set-rsvp-statuses), opens a form for setting the RSVP status of the test drivers in a division's open check-in. It is described with the attendance module's commands. It is a league admin's, as every command here is, and it is refused while test mode is off.
 
