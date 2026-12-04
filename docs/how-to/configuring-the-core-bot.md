@@ -218,7 +218,7 @@ Each module then has its own configuration, which is not covered here. Start fro
 
 | | What it is for |
 |---|---|
-| **Shorthand** — `RBR` | What you **type**: commands and the team column of a results submission. It is also the filename of the team's badge. At most 16 characters, and no comma. |
+| **Shorthand** — `RBR` | What you **type**: commands and the team column of a results submission. It is also the filename of the team's badge. At most 16 characters. |
 | **Full name** — `Oracle Red Bull Racing` | What is **shown**: every post, every graphic, every reply. At most 32 characters, no two teams may share one, and none may be `Unseated`, the word the standings and the attendance sheet show for a driver holding no seat. |
 | **Role** — `@Red Bull` | Granted to a driver when you seat them, taken away when you do not. |
 
@@ -226,7 +226,7 @@ A team belongs to the **server**, not to a season, so you do this once and it ca
 
 > **You never type a role to name a team.** Every command that takes a team suggests the shorthands as you type, showing the full name beside each, and a role mention typed in its place is refused.
 
-The rules for a team's names are checked the moment you set them, and are listed in full under [the team commands](../../README.md#team-commands). The short version: a **shorthand** has to stay distinct from every other team's once punctuation and accents are stripped, so `Red Bull` and `Red  Bull!` cannot both exist — they would draw the same badge file. It may start with a digit; `2 Fast` is fine. Neither name may hold an emoji, Discord formatting, a role mention, a mention of a member, `@everyone` or `@here`: a picture cannot show them the way a message does.
+The rules for a team's names are checked the moment you set them, and are listed in full under [the team commands](../../README.md#team-commands). The short version: both names may hold only letters (accented letters included), digits, spaces, `_` and `-`, with at least one letter or digit, so no comma, emoji, mention or other punctuation, and no name wrapped in underscores such as `__RB__`: a picture cannot show them the way a message does. A **shorthand** also has to stay distinct from every other team's once accents are stripped and spaces and hyphens become underscores, so `Red Bull` and `Red-Bull` cannot both exist — they would draw the same badge file. It may start with a digit; `2 Fast` is fine.
 
 > **These rules apply whether or not you ever use pictures.** A name is only cheap to fix at the moment you set it, so the bot constrains it then, rather than leaving you stuck with a name you cannot correct without losing that team's history.
 
