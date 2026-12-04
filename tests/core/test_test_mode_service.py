@@ -539,6 +539,55 @@ async def test_earlier_misfired_round_beats_later_scheduler_job(tmp_path) -> Non
     assert result["kind"] == "weather_p1"
 
 
+@pytest.mark.parametrize(
+    "spa_phase_1_done,phase,kind",
+    [
+        pytest.param(False, 1, "weather_p1", id="Spa's Phase 1 next"),
+        pytest.param(True, 5, "rsvp_notice", id="Spa's call next"),
+    ],
+)
+async def test_an_earlier_round_s_step_whose_job_is_queued_waits_for_that_job(
+    tmp_path, paused_round_jobs, spa_phase_1_done, phase, kind
+) -> None:
+    """Weather, the check-in and results are on. Division A's round 1 (Monaco) races a week
+    ahead and Division B's round 2 (Spa) an hour after it, every job of both armed as approval
+    arms them. Advance has run round 1's Phase 1 and its check-in call, and where
+    *spa_phase_1_done* round 2's Phase 1 too, taking their jobs down. The next job by fire time
+    is round 2's Phase 1, then its call, both five days before Spa (Phase 1 first, as the store
+    breaks a tie by phase): advance offers it with its own job. Round 1's Phase 2 waits for its
+    job, two days before Monaco, rather than being taken from database state ahead of it; only
+    a step the job store cannot see is."""
+    db_path = str(tmp_path / "two_divisions.db")
+    await run_migrations(db_path)
+    week = NOW + timedelta(days=7)
+    await _seed_with_attendance(db_path, [
+        {"track_name": "Monaco", "scheduled_at": week.isoformat(), "phase1_done": 1},
+        {"track_name": "Spa", "division_id": 2,
+         "scheduled_at": (week + timedelta(hours=1)).isoformat(),
+         "phase1_done": int(spa_phase_1_done)},
+    ])
+    async with get_connection(db_path) as db:
+        await db.execute("INSERT INTO results_module_config (id, module_enabled) VALUES (1, 1)")
+        await db.execute(
+            "INSERT INTO rsvp_embed_messages "
+            "(round_id, division_id, message_id, channel_id, posted_at) "
+            "VALUES (1, 1, 'call1', 'ch1', '2026-01-01T00:00:00')"
+        )
+        await db.commit()
+    await _arm(db_path, paused_round_jobs, [1, 2])
+    paused_round_jobs.cancel_round(1, only=frozenset({"weather_p1", "rsvp_notice"}))
+    if spa_phase_1_done:
+        paused_round_jobs.cancel_round(2, only=frozenset({"weather_p1"}))
+
+    result = await get_next_pending_phase(
+        db_path, paused_round_jobs, now=NOW, pending_steps_read=pending_steps_read(),
+    )
+
+    assert result is not None
+    assert (result["round_id"], result["phase_number"]) == (2, phase)
+    assert str(result["job_id"]).startswith(f"{kind}_")
+
+
 # ---------------------------------------------------------------------------
 # The two cleanups a day after the round (#425)
 # ---------------------------------------------------------------------------
