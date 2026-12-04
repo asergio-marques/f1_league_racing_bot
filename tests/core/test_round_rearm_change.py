@@ -5,8 +5,9 @@ its save. Where the save then refuses the cancellation (a session accepted on th
 submission meanwhile), each round still to be run or awaiting its results is armed again by a
 change of its own, `season.round.rearm`, asked by the bot: it is judged as the round stands when
 it runs, arms the round's timed work as an amended round's arming does, and catches up what fell
-due meanwhile; a round already raced has its next-day clean-ups armed again alone. Neither its
-judging nor its arming can be discarded.
+due meanwhile; a round already raced has its next-day clean-ups armed again alone. A league
+manager asks the same change through `/round rearm` (#718). Its judging and its arming may be
+discarded, a Discard naming `/round rearm` as what puts the round right.
 
 Every test drives the real queue through `tests/support/season_league.py`'s `ongoing_league`,
 with "now" pinned, and asks the re-arming directly as the refused cancellation asks it. Pro's
@@ -15,18 +16,19 @@ round 3 (id 213) is NOT_RUN 90 days out unless a test moves it.
 from __future__ import annotations
 
 from datetime import timedelta, timezone
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
 
 from tests.support.change_queue import (
-    acknowledgement,
     change_rows,
     discard_job,
-    retry_job,
+    member_interaction,
     run_queue,
     stopped_job,
+    tier_member,
 )
 from tests.support.season_league import (
     CALL_MESSAGES,
@@ -35,6 +37,7 @@ from tests.support.season_league import (
     ongoing_league,
     posted_forecast,
     leads_armed,
+    reply,
     round_id,
     run_at_once,
 )
@@ -50,10 +53,22 @@ CLEAN_UPS_ARMED_AGAIN = (
     "⏱️ The next-day clean-ups of round 3 in **Pro** are armed again, `/round cancel` having been "
     "refused"
 )
-CANNOT_DISCARD = (
-    "⛔ This job can't be discarded: without it round 3 in **Pro** would be left with no timed "
-    "work, never run. Fix what stopped it and press **Retry**."
+#: The league manager who asks `/round rearm` in these tests, and how the log names them.
+MANAGER_ID = 78
+MANAGER_NAMED = "Manager (`<@78>`)"
+#: What a stopped re-arming's notice says a Discard of its judging or arming leaves (#718).
+DISCARD_WARNING = (
+    "A Discard leaves this round's timed work as it stands, perhaps with none: run `/round rearm` "
+    "for it once the fault is cleared."
 )
+#: How the reply (a manager's) or the log line (the bot's) names a re-arming whose judging or
+#: arming a league admin discarded (#718).
+NOT_ARMED_DISCARDED = (
+    "the timed work of round 3 in **Pro** was not armed again, and a league admin discarded it; "
+    "run `/round rearm` once the fault is cleared"
+)
+DISCARDABLE_NOT_YET = "#718: a re-arming's judging and arming cannot yet be discarded"
+MANAGER_NOT_YET = "#718: a manager's `/round rearm` has no reply, log line or season gate of its own"
 
 
 # ── Helpers ─────────────────────────────────────────────────────────────────────────
@@ -76,6 +91,40 @@ async def _ask_rearm(league: Any, rid: int = R3, number: int = 3, *,
         REARM_KIND, payload, what=f"arming the timed work of round {number} in **Pro** again",
         origin=ChangeOrigin.BOT,
     )
+
+
+async def _manager_rearm(league: Any, rid: int = R3, number: int = 3) -> Any:
+    """Ask, as league manager 78 through `/round rearm`, for round *number* of Pro (id *rid*) to
+    be armed again, with the payload the command gives (no `cleanups_only`: the change judges
+    what the round owes when it runs). The queue is not run. Gives the interaction."""
+    interaction = member_interaction(
+        league.bot, user=tier_member("manager", member_id=MANAGER_ID, display_name="Manager"),
+    )
+    interaction.guild = league.guild
+    interaction.command = SimpleNamespace(qualified_name="round rearm")
+    await league.bot.change_queue.ask(
+        REARM_KIND,
+        {"round_id": rid, "round_number": number, "division_id": PRO, "division_name": "Pro",
+         "command": "/round rearm"},
+        interaction=interaction, what=f"arming round {number} in **Pro** again",
+    )
+    return interaction
+
+
+async def _asked_by(league: Any, asker: str, rid: int = R3, number: int = 3) -> Any:
+    """The re-arming of round *number* of Pro asked by *asker*: "bot", as a refused `/round
+    cancel` asks it, or "manager", through `/round rearm`. Gives the manager's interaction, or
+    None for the bot's; either way the change is asked."""
+    if asker == "bot":
+        assert await _ask_rearm(league, rid, number) is not None
+        return None
+    interaction = await _manager_rearm(league, rid, number)
+    assert len(await _rearmings(league)) == 1, reply(interaction)
+    return interaction
+
+
+def _stop_notice(league: Any) -> str:
+    return next(line for line in league.bot.log_channel.sent if "is stopped at job" in line)
 
 
 async def _rearmings(league: Any) -> list[dict[str, Any]]:
@@ -213,23 +262,28 @@ async def test_a_re_arming_whose_round_can_no_longer_be_cancelled_is_dropped(tmp
     assert league.armed == []
 
 
-# ── It cannot be discarded ──────────────────────────────────────────────────────────
+# ── It can be discarded, naming the remedy ─────────────────────────────────────────
 
 
-@pytest.mark.parametrize("job", [
-    pytest.param("judge"),
-    pytest.param("arm"),
-])
-async def test_the_re_arming_cannot_be_discarded(tmp_path, job, monkeypatch):
-    """Pro's round 3's re-arming stops the queue: (judge) the windows it is judged by cannot be
-    read, or (arm) the scheduler refuses to arm it. A league admin's Discard on the stopped job is
-    refused, saying round 3 in **Pro** would be left with no timed work, never run; the queue
-    stays stopped at it and nothing is armed. Once the fault is mended, a Retry arms the round."""
+@pytest.mark.xfail(strict=True, reason=DISCARDABLE_NOT_YET)
+@pytest.mark.parametrize("asker", ["bot", "manager"])
+@pytest.mark.parametrize("job", ["judge", "arm"])
+async def test_a_stopped_re_arming_can_be_discarded_and_names_the_remedy(
+    tmp_path, job, asker, monkeypatch,
+):
+    """Pro's round 3's re-arming, asked by the bot after a refused `/round cancel` or by a league
+    manager's `/round rearm`, stops the queue: (judge) the windows it is judged by cannot be
+    read, or (arm) the scheduler refuses to arm it. The stop notice says a Discard leaves the
+    round's timed work as it stands, perhaps with none, and to run `/round rearm` once the fault
+    is cleared. A league admin's Discard goes through: the queue moves on and nothing is armed (a
+    discarded judging arms nothing). The bot's log line, or the manager's reply, says the timed
+    work of round 3 in **Pro** was not armed again, a league admin having discarded it, and to
+    run `/round rearm` once the fault is cleared. Takes the place of
+    `test_the_re_arming_cannot_be_discarded`."""
     league = await ongoing_league(tmp_path)
-    assert await _ask_rearm(league) is not None
+    interaction = await _asked_by(league, asker)
     from leaguebot.weather.services import weather_config_service
 
-    reading = weather_config_service.get_weather_pipeline_config
     if job == "judge":
         async def _unreadable(_db_path: str) -> Any:
             raise RuntimeError("database is locked")
@@ -240,28 +294,26 @@ async def test_the_re_arming_cannot_be_discarded(tmp_path, job, monkeypatch):
     await run_queue(league.bot)
     stopped = await stopped_job(league.db_path)
     assert stopped is not None and stopped["name"] == job
+    assert DISCARD_WARNING in _stop_notice(league)
 
-    refused = await discard_job(league.bot)
-
-    assert acknowledgement(refused) == CANNOT_DISCARD
-    assert (await stopped_job(league.db_path))["id"] == stopped["id"]
-    assert league.armed == []
-
-    monkeypatch.setattr(weather_config_service, "get_weather_pipeline_config", reading)
-    league.arming_fails = None
-    await retry_job(league.bot)
+    await discard_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert [row["state"] for row in await _rearmings(league)] == ["DONE"]
-    assert league.armed == [("results", [R3])]
+    assert league.armed == []
+    if asker == "bot":
+        assert any(NOT_ARMED_DISCARDED in line for line in league.bot.log_channel.sent), (
+            league.bot.log_channel.sent
+        )
+    else:
+        assert NOT_ARMED_DISCARDED in reply(interaction)
 
 
-async def test_a_re_arming_stopped_at_its_check_cannot_be_discarded_whole(tmp_path):
+@pytest.mark.xfail(strict=True, reason=DISCARDABLE_NOT_YET)
+async def test_a_re_arming_stopped_at_its_check_is_discarded_whole(tmp_path):
     """Pro's round 3's re-arming is asked; when it comes up, the rounds cannot be read, so its
-    check fails and the queue stops on it before any job has run. A league admin's Discard, which
-    would drop the whole change, is refused as a Discard of its first job is: the queue stays
-    stopped on it and nothing is armed. Once the rounds can be read again, a Retry arms the
-    round."""
+    check fails and the queue stops on it before any job has run. A league admin's Discard drops
+    the whole change: it is recorded as discarded, the queue moves on and nothing is armed. Takes
+    the place of `test_a_re_arming_stopped_at_its_check_cannot_be_discarded_whole`."""
     league = await ongoing_league(tmp_path)
     assert await _ask_rearm(league) is not None
     await league.write("ALTER TABLE rounds RENAME TO rounds_unreadable")
@@ -269,41 +321,47 @@ async def test_a_re_arming_stopped_at_its_check_cannot_be_discarded_whole(tmp_pa
     stopped = await stopped_job(league.db_path)
     assert stopped is not None and stopped["name"] == "judge"
 
-    refused = await discard_job(league.bot)
-
-    assert "can't be discarded" in acknowledgement(refused)
-    assert (await stopped_job(league.db_path))["id"] == stopped["id"]
-    assert [row["state"] for row in await _rearmings(league)] != ["DISCARDED"]
-    assert league.armed == []
-
-    await league.write("ALTER TABLE rounds_unreadable RENAME TO rounds")
-    await retry_job(league.bot)
+    await discard_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert [row["state"] for row in await _rearmings(league)] == ["DONE"]
-    assert league.armed == [("results", [R3])]
+    assert [row["state"] for row in await _rearmings(league)] == ["DISCARDED"]
+    assert league.armed == []
 
 
-async def test_a_discarded_catch_up_of_a_re_arming_is_named_in_the_log(tmp_path, phases):
+PHASE_1_NOT_DRAWN = (
+    "**Pro** — Phase 1 forecast: not drawn, and a league admin discarded it; it is drawn when the "
+    "bot next starts, while the round is still to be run"
+)
+
+
+@pytest.mark.parametrize("asker", [
+    pytest.param("bot"),
+    pytest.param("manager", marks=pytest.mark.xfail(strict=True, reason=MANAGER_NOT_YET)),
+])
+async def test_a_discarded_catch_up_of_a_re_arming_is_named_in_the_log(tmp_path, phases, asker):
     """Weather on (horizons 5 days, 2 days, 2 hours). Pro's round 3 is three days out, its Phase 1
     never drawn, so its re-arming draws Phase 1 at once; the draw fails on a fault of the bot's
-    own and a league admin discards it. The log channel says, in one line, that the timed work of
-    round 3 in **Pro** is armed again, `/round cancel` having been refused, and names the Phase 1
-    forecast as not drawn, to be drawn when the bot next starts."""
+    own and a league admin discards it. (bot) The log channel says, in one line, that the timed
+    work of round 3 in **Pro** is armed again, `/round cancel` having been refused, and names the
+    Phase 1 forecast as not drawn, to be drawn when the bot next starts. (manager) Asked through
+    `/round rearm`, the manager's reply names the same forecast under "⚠️ **Not done**"."""
     league = await ongoing_league(tmp_path, weather=True, horizons=HORIZONS)
     await _place(league, days=3)
     phases.failing[1] = RuntimeError("forecast could not be drawn")
-    await _ask_rearm(league)
+    interaction = await _asked_by(league, asker)
     await run_queue(league.bot)
     assert await _stopped_at(league) == "draw_forecast"
 
     await discard_job(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    lines = [line for line in league.bot.log_channel.sent if ARMED_AGAIN in line]
-    assert len(lines) == 1, league.bot.log_channel.sent
-    assert ("**Pro** — Phase 1 forecast: not drawn, and a league admin discarded it; it is drawn "
-            "when the bot next starts, while the round is still to be run") in lines[0]
+    if asker == "bot":
+        lines = [line for line in league.bot.log_channel.sent if ARMED_AGAIN in line]
+        assert len(lines) == 1, league.bot.log_channel.sent
+        assert PHASE_1_NOT_DRAWN in lines[0]
+    else:
+        assert "⚠️ **Not done**" in reply(interaction)
+        assert PHASE_1_NOT_DRAWN in reply(interaction).split("⚠️ **Not done**", 1)[1]
 
 
 # ── A round already raced ───────────────────────────────────────────────────────────
