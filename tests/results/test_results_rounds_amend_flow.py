@@ -369,23 +369,36 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
     assert "AMEND_REJECTED" not in league.log()
 
 
-async def test_an_amendment_paste_with_an_fl_line_at_both_ends_is_rejected(
-    tmp_path, monkeypatch,
+@pytest.mark.parametrize("session, paste, reason", [
+    pytest.param(
+        "FEATURE_RACE",
+        f"FL: <@{LEWIS}>\n{RACE_PASTE}\nFL: <@{MAX}>",
+        "Only one `FL:` line may be given — the first line or the last, not both.",
+        id="race-fl-at-both-ends",
+    ),
+    pytest.param(
+        "FEATURE_QUALIFYING",
+        f"FL: <@{MAX}>\n{QUALI_PASTE}",
+        "An `FL:` line is only for race sessions; remove it from the qualifying paste.",
+        id="fl-line-in-qualifying",
+    ),
+])
+async def test_an_amendment_paste_with_a_refused_fl_line_is_rejected(
+    tmp_path, monkeypatch, session, paste, reason,
 ):
-    """Alex's amended Feature Race has "FL: <@101>" as its first line and "FL: <@102>" as its
-    last. Once its turn runs, nothing is written, Lewis still ahead; the amendment channel is told
-    validation errors were found, the log channel says only one `FL:` line may be given, and the
-    amendment is ended: its channel deleted and its row closed."""
-    league = await _league(tmp_path, monkeypatch)
-    await _ask_open(league)
+    """Alex amends round 3's Feature Race with "FL: <@101>" as its first line and "FL: <@102>"
+    as its last, or its Feature Qualifying with "FL: <@102>" as its first line (#758: the line
+    is only for race sessions). Once its turn runs, nothing is written, Lewis still ahead; the
+    amendment channel is told validation errors were found, the log channel gives the reason,
+    and the amendment is ended: its channel deleted and its row closed."""
+    league = await _league(tmp_path, monkeypatch, qualifying=session == "FEATURE_QUALIFYING")
+    await _ask_open(league, sessions=(session,))
 
-    await _type(league, f"FL: <@{LEWIS}>\n{RACE_PASTE}\nFL: <@{MAX}>")
+    await _type(league, paste)
 
     assert await _winner(league) == LEWIS
     assert any("validation errors were found" in text for text in _texts(league))
-    assert (
-        "Only one `FL:` line may be given — the first line or the last, not both."
-    ) in league.log()
+    assert reason in league.log()
     assert _deleted(league)
     [row] = await _amendment_rows(league)
     assert row["closed_at"] is not None

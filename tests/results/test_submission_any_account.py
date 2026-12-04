@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import os
 
+import pytest
+
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.submission.paste_reading import (
@@ -135,8 +137,23 @@ def test_an_fl_override_naming_a_past_account_names_the_current_one():
     assert (override, rest, refusal) == (NOW, ["row"], None)
 
 
-def test_a_qualifying_paste_carries_no_override_to_map():
-    lines = [f"FL: <@{PAST}>"]
-    assert extract_current_fl_override(
-        lines, SessionType.FEATURE_QUALIFYING, {PAST: NOW}
-    ) == (None, lines, None)
+_FL_IN_QUALIFYING = (
+    "An `FL:` line is only for race sessions; remove it from the qualifying paste."
+)
+
+
+@pytest.mark.parametrize("session_type", [
+    SessionType.FEATURE_QUALIFYING, SessionType.SPRINT_QUALIFYING,
+])
+@pytest.mark.parametrize("lines", [
+    pytest.param([f"FL: <@{PAST}>", "row"], id="first line"),
+    pytest.param(["row", f"FL: <@{PAST}>"], id="last line"),
+    pytest.param([f"FL: <@{PAST}>", "row", f"FL: <@{NOW}>"], id="both ends"),
+])
+def test_an_fl_line_in_a_qualifying_paste_is_refused(lines, session_type):
+    """#758: a qualifying paste carrying `FL: <@PAST>` as its first line, its last, or at both
+    ends, is refused for that alone: no override, the line stripped so only the row is left to
+    validate, and the qualifying reason, not the race-only "only one" reason."""
+    assert extract_current_fl_override(lines, session_type, {PAST: NOW}) == (
+        None, ["row"], _FL_IN_QUALIFYING,
+    )

@@ -283,6 +283,7 @@ def _validate_race_row_wizard(line: str, is_first: bool) -> ParsedRaceRow | str:
 # ---------------------------------------------------------------------------
 
 _BOTH_FL_LINES = "Only one `FL:` line may be given — the first line or the last, not both."
+_FL_IN_QUALIFYING = "An `FL:` line is only for race sessions; remove it from the qualifying paste."
 
 
 def extract_fl_override(lines: list[str]) -> tuple[int | None, list[str], str | None]:
@@ -292,8 +293,9 @@ def extract_fl_override(lines: list[str]) -> tuple[int | None, list[str], str | 
     Returns ``(fl_driver_id, remaining_lines, refusal)``.  If neither end matches, returns
     ``(None, lines, None)`` with *lines* unchanged.  A line at both ends names no holder: both
     are stripped and the refusal says only one may be given.  A paste of the one line counts it
-    once.  Only meaningful for race sessions; callers should ignore the override for
-    qualifying submissions.
+    once.  Only meaningful for race sessions: for a qualifying session
+    `extract_current_fl_override` uses it only to find and strip the line, then refuses it
+    with its own reason.
     """
     last = next((i for i in range(len(lines) - 1, -1, -1) if lines[i].strip()), None)
     if last is None:
@@ -316,10 +318,16 @@ def extract_current_fl_override(
 
     The rows of the paste are moved onto current accounts by `validate_submission_block`, so
     the override has to be moved the same way or `FL: <@old>` would not be found among rows
-    that now read `<@new>` (issue #243). A qualifying session carries no override.
+    that now read `<@new>` (issue #243). A qualifying session carries no override, so an `FL:`
+    line at either end, or at both, is stripped and refused with `_FL_IN_QUALIFYING` alone; the
+    rows left are still validated, so their own errors follow it.  A qualifying paste with no
+    `FL:` line is returned as it came.
     """
     if session_type.is_qualifying:
-        return None, lines, None
+        fl_override, stripped, refusal = extract_fl_override(lines)
+        if fl_override is None and refusal is None:
+            return None, lines, None
+        return None, stripped, _FL_IN_QUALIFYING
     fl_override, lines, refusal = extract_fl_override(lines)
     if fl_override is not None:
         fl_override = current_of.get(fl_override, fl_override)

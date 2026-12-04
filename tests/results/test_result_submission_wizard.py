@@ -686,6 +686,49 @@ async def test_a_paste_with_an_fl_line_at_both_ends_is_refused(tmp_path, monkeyp
     assert [r["fl_driver_override"] for r in rows] == [None]
 
 
+async def test_a_qualifying_paste_with_an_fl_line_is_refused(tmp_path, monkeypatch):
+    """#758: an `FL:` line is only for race sessions. The admin pastes the qualifying with
+    "FL: <@101>" as its first line, then the qualifying without it, then the race. The first is
+    refused as failing validation, saying the line is only for race sessions, and not as a
+    malformed row; the qualifying is asked again and both sessions are saved."""
+    league = await _paste_league(tmp_path, monkeypatch)
+
+    await _paste(league, "FL: <@101>\n" + QUALI_PASTE, QUALI_PASTE, RACE_PASTE)
+
+    said = _sub_said(league)
+    assert "Validation failed" in said
+    assert (
+        "• An `FL:` line is only for race sessions; remove it from the qualifying paste."
+    ) in said
+    assert "Expected 6 comma-separated fields" not in said
+    assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
+
+
+async def test_a_refused_qualifying_paste_lists_its_row_errors_after_the_fl_reason(
+    tmp_path, monkeypatch,
+):
+    """#758: the admin pastes the qualifying with "FL: <@101>" as its first line and its first
+    row one field short, then the qualifying as it should be, then the race. The first is refused
+    in one reply: the `FL:` reason first, then the short row's own error, numbered as the first
+    row of results; the qualifying is asked again and both sessions are saved."""
+    league = await _paste_league(tmp_path, monkeypatch)
+    short = "1, <@101>, FER, Soft, 1:19.000"
+
+    await _paste(
+        league,
+        f"FL: <@101>\n{short}\n2, <@102>, FER, Soft, 1:19.500, +0.500",
+        QUALI_PASTE, RACE_PASTE,
+    )
+
+    assert (
+        "❌ Validation failed:\n"
+        "• An `FL:` line is only for race sessions; remove it from the qualifying paste.\n"
+        f"• Row 1: Expected 6 comma-separated fields, got 5: `{short}`\n"
+        "Please correct and resubmit."
+    ) in _sub_said(league)
+    assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
+
+
 # ---------------------------------------------------------------------------
 # Cancelled sessions
 # ---------------------------------------------------------------------------
