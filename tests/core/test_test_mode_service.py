@@ -1284,6 +1284,62 @@ async def test_a_check_in_step_in_hand_on_the_queue_is_not_offered_again(
     assert again is None or (again["round_id"], again["phase_number"]) != (1, phase)
 
 
+@pytest.mark.parametrize(
+    "done,in_hand,phase,kind",
+    [
+        pytest.param(
+            (1, 2), ("attendance.check_in.call",), 6, "rsvp_last_notice", id="last notice next"
+        ),
+        pytest.param(
+            (1, 2, 3), ("attendance.check_in.call", "attendance.check_in.last_notice"), 7,
+            "rsvp_deadline", id="deadline next",
+        ),
+    ],
+)
+async def test_a_check_in_step_still_on_the_queue_counts_as_done_when_choosing_the_next(
+    tmp_path, paused_round_jobs, done, in_hand, phase, kind
+) -> None:
+    """Weather, the check-in and results are on, and round 1 (Monaco), a week ahead, is armed as
+    approval arms it. Advance has been asked in quick succession: the weather phases in *done*
+    have run, and the check-in steps in *in_hand* were asked of the change queue and wait there
+    unrun, every one of their scheduler jobs cancelled by the advance that asked for it. The next
+    advance offers the check-in's next step with its own job, in the order the jobs would have
+    fired: the last notice before Phase 3, and the deadline before result submission. Counted
+    as not done, the call in hand once left its last notice and deadline looking stale, and
+    Phase 3 and then result submission came first."""
+    import json
+
+    db_path = str(tmp_path / "check_in_behind_the_queue.db")
+    await run_migrations(db_path)
+    await _seed_with_attendance(
+        db_path, [{"track_name": "Monaco", **{f"phase{n}_done": 1 for n in done}}]
+    )
+    async with get_connection(db_path) as db:
+        await db.execute("INSERT INTO results_module_config (id, module_enabled) VALUES (1, 1)")
+        for change in in_hand:
+            await db.execute(
+                "INSERT INTO queued_changes (kind, dedup_key, payload, origin, state, what) "
+                "VALUES (?, ?, ?, 'BOT', 'QUEUED', 'a check-in step')",
+                (change, f"{change}:1", json.dumps({"round_id": 1})),
+            )
+        await db.commit()
+    await _arm(db_path, paused_round_jobs, [1])
+    asked = {f"weather_p{n}" for n in done} | {
+        {"attendance.check_in.call": "rsvp_notice",
+         "attendance.check_in.last_notice": "rsvp_last_notice"}[change]
+        for change in in_hand
+    }
+    paused_round_jobs.cancel_round(1, only=frozenset(asked))
+
+    result = await get_next_pending_phase(
+        db_path, paused_round_jobs, now=NOW, pending_steps_read=pending_steps_read(),
+    )
+
+    assert result is not None
+    assert (result["round_id"], result["phase_number"]) == (1, phase)
+    assert str(result["job_id"]).startswith(f"{kind}_")
+
+
 # ---------------------------------------------------------------------------
 # A weather step of a round whose race has been run (#439)
 # ---------------------------------------------------------------------------
