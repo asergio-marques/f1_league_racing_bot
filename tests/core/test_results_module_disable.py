@@ -638,10 +638,12 @@ async def test_the_reply_counts_what_was_destroyed(tmp_path):
     assert "8 session result(s)" in replied
 
 
+@pytest.mark.xfail(strict=True, reason="#721: the switch-off reply does not yet name the standings setting as kept")
 async def test_the_reply_says_what_survived_the_purge(tmp_path):
-    """The points configurations are kept, which a manager would otherwise go looking for. The
-    verdicts are not: they go with the results (decided 2026-09-21, #189), and a reply still
-    saying they remain would send the manager looking for them."""
+    """The points configurations, the division channels and the standings setting are kept,
+    which a manager would otherwise go looking for. The verdicts are not: they go with the results
+    (decided 2026-09-21, #189), and a reply still saying they remain would send the manager
+    looking for them."""
     db_path = await _make_db(tmp_path)
     await _season(db_path, rounds=4)
     cog = await _queued_cog(db_path)
@@ -650,7 +652,9 @@ async def test_the_reply_says_what_survived_the_purge(tmp_path):
 
     replied = updated_reply(interaction)
     assert "Verdicts already announced remain" not in replied
-    assert "Points configurations and division channels are kept" in replied
+    assert (
+        "Points configurations, division channels and the standings setting are kept." in replied
+    )
 
 
 async def test_the_reply_counts_the_verdicts_removed(tmp_path):
