@@ -36,9 +36,6 @@ def _refused(shown: str) -> str:
     )
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#741: a name with no letter or digit is refused in other words"
-)
 @pytest.mark.parametrize(
     "name, shown",
     [
@@ -53,7 +50,6 @@ def test_a_shorthand_with_no_letter_or_digit_is_refused(name, shown):
     assert validate_team_name(name) == _refused(shown)
 
 
-@pytest.mark.xfail(strict=True, reason="#741: the shorthand is not yet held to the character rule")
 @pytest.mark.parametrize(
     "name, shown",
     [

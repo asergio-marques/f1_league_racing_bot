@@ -296,9 +296,6 @@ def _unmanaged(league):
             '⛔ "A,B" may hold only letters, digits, spaces, _ and -, and at least one letter or '
             "digit.",
             id="a-shorthand-outside-the-character-set",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#741: a shorthand with a comma is refused in other words"
-            ),
         ),
     ],
 )
