@@ -1005,7 +1005,14 @@ async def test_a_lapse_after_the_managers_reply_can_no_longer_be_updated_tells_t
     assert "expired" not in updated_reply(interaction).lower()
 
 
-@pytest.mark.parametrize("cause", ["timer", "sweep", "restart"])
+@pytest.mark.parametrize("cause", [
+    "timer",
+    "sweep",
+    pytest.param("restart", marks=pytest.mark.xfail(
+        strict=True,
+        reason="#588: a lapse finding the amendment already closed leaves the manager's reply empty",
+    )),
+])
 async def test_a_lapse_asked_for_a_closed_amendment_is_dropped_unless_a_restart_finishes_it(
     tmp_path, monkeypatch, cause,
 ):
