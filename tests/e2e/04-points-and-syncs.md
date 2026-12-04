@@ -553,13 +553,18 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
         config: Test Ladder
       ```
 
-37. **A refusal: removing a configuration the running season scores by.** **Do:**
+37. **Removing a configuration the running season scores by.** **Do:**
     `/results config remove name:Half Points`
 
-    **Expect:** refused at once, with no question: the season is approved and holds it, and
-    nothing is deleted.
-    - **Reply:** `❌ **Half Points** cannot be removed: Season #1 is under way and scores by it. It can be removed once that season has ended.`
-    - **Log:** ``⛔ `/results config remove` refused for <you> — **Half Points** cannot be removed: Season #1 is under way and scores by it. It can be removed once that season has ended.``
+    **Expect:** no question first either: the question is asked only for a season in setup, and an
+    approved season keeps its own copy and its attachment.
+    - **Ack:** `Removing points configuration **Half Points**`
+    - **Then:** `✅ Config **Half Points** removed.`
+    - **Log:**
+      ```
+      <you> | /results config remove | Success
+        config: Half Points
+      ```
 
 38. **Do:** `/results config list scope:Server`
 
@@ -568,21 +573,18 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
       ```
       **Points configurations — this server**
 
-      **Half Points**
-        Sprint Qualifying, Sprint Race, Feature Qualifying, Feature Race
       **Standard**
         Sprint Qualifying, Sprint Race, Feature Qualifying, Feature Race
 
-      2 configurations.
+      1 configuration.
       ```
-      As step 4: step 37 deleted nothing.
     - **Log:** nothing.
 
 39. **Do:** `/results config list scope:Season`
 
     **Expect:**
-    - **Reply:** as step 5: `Half Points` and `Standard`, `2 configurations.` The season scores
-      by `Half Points`, and its result submissions offer it (step 48).
+    - **Reply:** as step 5: `Half Points` and `Standard`, `2 configurations.` The season still
+      scores by `Half Points`, and its result submissions still offer it (step 48).
     - **Log:** nothing.
 
 40. **A refusal: removing what is not there.** **Do:** `/results config remove name:Nope`
@@ -690,7 +692,8 @@ reserve may still race for any team.
     - **Posts** (submission channel): your message marked ⏳, then the choice, with two buttons,
       **Half Points** and **Standard**, the season's attachments in name order
       (`get_attached_config_names`): `🔧 Select the points configuration for this session:`.
-      **Half Points** is offered: the season holds it, and step 37 refused its removal.
+      **Half Points** is offered though step 37 removed it from the server: the season keeps its
+      attachment and its own copy.
     - **Log:** nothing yet.
 
 49. **Do:** press **Standard**.
@@ -1077,7 +1080,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
 
 78. **Do:** `/results amend session name:Half Points session:Feature Race position:1 points:16`
 
-    **Expect:** `Half Points` is the season's, and the server still holds it (step 37).
+    **Expect:** `Half Points` is still the season's, though the server no longer holds it (step 37).
     - **Ack:** `Staging **Half Points** Feature Race P1 → 16 pts`
     - **Then:** `✅ Updated in modification store: **Half Points** Feature Race P1 → 16 pts.`
     - **Log:**
