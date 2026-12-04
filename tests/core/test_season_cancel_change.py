@@ -104,10 +104,16 @@ ACK = (
     "the log channel will say so. It begins with job #"
 )
 WORD = "❌ Type exactly `CONFIRM` in the `confirm` field to proceed."
-NO_SEASON = (
-    "❌ No season is being raced, so there is none to cancel. A season whose placements are yet "
-    "to be confirmed is abandoned with `/season abort`."
+NO_SEASON = "❌ There is no season to cancel."
+ONLY_ONCE_OPEN = (
+    "❌ `/season cancel` is available only once the season's signup window has opened. Until then "
+    "the season is abandoned with `/season abort`."
 )
+#: Why each test of `/season cancel` before its season's signup window opens, or with no season,
+#: fails until #740 is built.
+NOT_YET_REFUSED = "#740: /season cancel does not yet refuse in the words of the new rule"
+#: Why each test of a season being set up whose end is in hand fails until #740 is built.
+ABANDONED_NOT_YET = "#740: an end of the season being set up is not yet said to be abandoned"
 NOT_ONGOING = (
     "❌ Every division of this season is done. Complete it with `/season complete` instead."
 )
@@ -183,7 +189,7 @@ IN_HAND = {
     ),
     SEASON_ABORT_KIND: (
         {"season_id": SEASON_ID},
-        "⏳ The season being set up is being aborted (job #{job}), so this cannot be done until "
+        "⏳ The season being set up is being abandoned (job #{job}), so this cannot be done until "
         "that is finished. If it has stopped, press Retry or Discard on its notice in the log "
         "channel.",
     ),
@@ -892,10 +898,21 @@ async def _round_in_review(league: Any) -> None:
     await accept_session(league, R2)
 
 
+def _setting_up(stage: str) -> Any:
+    """The season is still being set up, its placements never confirmed, and stands at *stage*,
+    before its signup window first opens."""
+    async def _set(league: Any) -> None:
+        await league.write("UPDATE seasons SET status = 'SETUP', stage = ? WHERE id = ?",
+                           stage, SEASON_ID)
+    return _set
+
+
 #: Each refusal at the press: what sets it up, the confirmation word, and today's reply.
 _PRESS_REFUSALS = {
     "the word": (_nothing, "confirm", WORD),
     "no season": (_no_season, "CONFIRM", NO_SEASON),
+    "a season in configuration": (_setting_up("CONFIGURATION"), "CONFIRM", ONLY_ONCE_OPEN),
+    "a season waiting for its signups": (_setting_up("WAITING"), "CONFIRM", ONLY_ONCE_OPEN),
     "pending completion": (_pending_completion, "CONFIRM", NOT_ONGOING),
     "an amendment open": (_amendment_open, "CONFIRM", AMENDED),
     "an accepted submission": (_session_accepted, "CONFIRM", _accepted(3)),
@@ -903,8 +920,20 @@ _PRESS_REFUSALS = {
 }
 
 
-@pytest.mark.parametrize("case", sorted(_PRESS_REFUSALS))
+#: The cases of the press's refusals that fail until #740 is built.
+_REFUSED_ONCE_BUILT = ("no season", "a season in configuration", "a season waiting for its signups")
+
+
+@pytest.mark.parametrize("case", [
+    pytest.param(case, marks=pytest.mark.xfail(strict=True, reason=NOT_YET_REFUSED))
+    if case in _REFUSED_ONCE_BUILT else case
+    for case in sorted(_PRESS_REFUSALS)
+])
 async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
+    """`/season cancel` is refused at once, nothing asked of the queue and nothing touched:
+    without the exact word; with no season; with the season being set up in Configuration or
+    Waiting, before its signup window first opens, which is told to use `/season abort`; or for
+    a season pending completion, a round being amended, or results accepted."""
     setup, word, text = _PRESS_REFUSALS[case]
     league = await ongoing_league(tmp_path, attendance=True)
     await setup(league)
@@ -964,7 +993,11 @@ async def test_a_refusal_found_when_the_cancellation_runs_updates_the_reply_and_
     assert await _status(league) == "ACTIVE"
 
 
-@pytest.mark.parametrize("kind", [SEASON_COMPLETE_KIND, SEASON_ABORT_KIND])
+@pytest.mark.parametrize("kind", [
+    SEASON_COMPLETE_KIND,
+    pytest.param(SEASON_ABORT_KIND,
+                 marks=pytest.mark.xfail(strict=True, reason=ABANDONED_NOT_YET)),
+])
 @pytest.mark.parametrize("stopped", [False, True], ids=["waiting", "stopped"])
 async def test_a_cancellation_is_refused_at_once_while_another_end_of_the_season_is_in_hand(
     tmp_path, kind, stopped,
