@@ -1,6 +1,7 @@
 """`/season abort` — a season whose placements were never confirmed, left as if it never was (#220).
 
-Available only in Configuration, Waiting, Signups and Placements. The season is deleted with every
+Available only in Configuration and Waiting, before the season's signup window first opens (#740);
+from then on the season is cancelled with `/season cancel`. The season is deleted with every
 record of it, its signups included, and takes no number; its drivers go through the driver pass,
 its window is closed and test mode is switched off.
 """
@@ -40,8 +41,8 @@ def _interaction():
 
 
 _ABORT_REFUSED = (
-    "\u274c `/season abort` is available only before a season's placements are first confirmed. "
-    "An ongoing season is cancelled with `/season cancel`."
+    "\u274c `/season abort` is available only before the season's signup window first opens. "
+    "From then on the season is cancelled with `/season cancel`."
 )
 
 
@@ -53,7 +54,13 @@ _ABORT_REFUSED = (
             "\u274c Type exactly `CONFIRM` in the `confirm` field to proceed.",
             id="abort-without-the-confirmation-word",
         ),
-        pytest.param(None, "CONFIRM", _ABORT_REFUSED, id="abort-with-no-season"),
+        pytest.param(
+            None, "CONFIRM", _ABORT_REFUSED, id="abort-with-no-season",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#740: /season abort's refusal does not yet name the signup "
+                "window"
+            ),
+        ),
     ],
 )
 async def test_every_season_abort_refusal_is_recorded(stage, word, reply):
