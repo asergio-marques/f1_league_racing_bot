@@ -351,15 +351,20 @@ def pytest_runtest_call(item):
     started no queue, closed all the same.
 
     A test whose call went through is then failed where a member's reply was left empty
-    (`no_member_reply_left_empty`).
+    (`no_member_reply_left_empty`); one whose call failed already is reported for that failure
+    alone, the empty reply forgotten, rather than failed a second time at its teardown.
     """
     before = set(threading.enumerate())
+    called = False
     try:
         result = yield
+        called = True
     finally:
         queues = sys.modules.get("tests.support.change_queue")
         if queues is not None:
             queues.stop_started_queues(started_before=before)
+            if not called:
+                queues.forget_refused_empty_replies()
         else:
             close_lent_connections()
     _fail_on_a_member_reply_left_empty()
