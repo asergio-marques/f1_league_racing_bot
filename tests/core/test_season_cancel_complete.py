@@ -193,3 +193,35 @@ def test_the_complete_command_s_description_is_in_british_english():
     assert "finalised" in description
     assert "finalized" not in description
     assert len(description) <= 100
+
+
+@pytest.mark.parametrize(
+    ("command", "description"),
+    [
+        pytest.param(
+            "season_abort",
+            "Abandon a season before its signup window first opens, leaving nothing of it.",
+            id="abort",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#740: /season abort is still described as for a season whose placements "
+                "were never confirmed",
+            ),
+        ),
+        pytest.param(
+            "season_cancel",
+            "Cancel the season once its signup window has opened (league admin only, irreversible).",
+            id="cancel",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#740: /season cancel is still described as for the season being raced",
+            ),
+        ),
+    ],
+)
+def test_abort_and_cancel_describe_when_each_ends_a_season(command, description):
+    """A league admin reading Discord's command list is told which command ends the season when:
+    `/season abort` before its signup window first opens, `/season cancel` from then on, raced
+    or not. Each fits Discord's 100-character limit."""
+    assert getattr(SeasonCog, command).description == description
+    assert len(description) <= 100
