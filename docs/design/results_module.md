@@ -300,7 +300,7 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 | `module.on:results` | core's `/module enable results` | a `Setting`: before it, `check_kept_channels`; then **the flag, the clear of each channel another setting took, and the audit entries**; then the hub's refresh and the sweep armed, each an `After` step |
 | `module.off:results` | core's `/module disable results` | **`switch_off`**: the season erased, the flag down, attendance off where cascaded, the rounds waiting on results closed; `disarm_sweep`; one `take_down` for each message or channel; **`close`** |
 | `results.rounds.sync`, `results.standings.sync` | `/results rounds sync`, `/results standings sync` | each round's posts, each followed by the deletion of what it replaces; `close`. Repeatable |
-| `results.amend.open` | `/results rounds amend` | `plan_open`, which plans `delete_stale` (where a finished amendment's channel stands) and the channel's creation; the channel made and recorded, which plans `post_opening`, the first prompt and `arm_lapse` |
+| `results.amend.open` | `/results rounds amend` | `plan_open`, which plans `delete_stale` (where a finished amendment's row stands) and the channel's creation; the channel made and recorded, which plans `post_opening`, the first prompt and `arm_lapse` |
 | `results.submission.open` | `/test-mode advance`, through `advance_step` | as under "A timer" |
 
 **A button**
