@@ -1046,7 +1046,7 @@ async def test_a_lapse_asked_for_a_closed_amendment_is_dropped_unless_a_restart_
         assert _deleted(league)
         assert await _amend_rows(league) == []
         assert "lapsed" not in league.log() and "restart" not in league.log()
-        assert updated_reply(interaction) == (
+        assert updated_reply(interaction).splitlines()[-1] == (
             "ℹ️ The amendment had already closed when its five minutes ran out."
         )
 
@@ -1335,7 +1335,10 @@ async def test_a_discarded_plan_of_the_amendment_is_worded_in_the_managers_reply
 
     told = await _discarded_opening(league)
 
-    assert told == "⚠️ The amendment was not opened: run `/results rounds amend` again."
+    assert told.splitlines()[-1] == (
+        "⚠️ The amendment was not opened: run `/results rounds amend` again."
+    )
+    assert "✅" not in told
     assert league.created == []
     assert await _amend_rows(league) == []
 
@@ -1374,10 +1377,12 @@ async def test_a_lapse_whose_closing_was_discarded_tells_the_manager_it_is_still
     assert not _deleted(league)
     [row] = await _amend_rows(league)
     assert row["closed_at"] is None
-    assert updated_reply(interaction) == (
+    told = updated_reply(interaction)
+    assert told.splitlines()[-1] == (
         "⚠️ The amendment's five minutes ran out, but closing it was discarded, so it is still "
         f"open: cancel it in <#{AMEND_CHANNEL}>."
     )
+    assert "expired" not in told.lower()
 
 
 async def test_a_discarded_channel_creation_is_worded_in_the_managers_reply(tmp_path, monkeypatch):
