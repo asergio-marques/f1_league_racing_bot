@@ -34,12 +34,16 @@ from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISIONS,
     PRO,
+    SEASON_CANCEL_KIND,
+    SEASON_END_IN_HAND,
+    SEASON_ID,
     ongoing_league,
     posted_forecast,
     leads_armed,
     reply,
     round_id,
     run_at_once,
+    seed_season_end,
 )
 
 PRO_CH = DIVISIONS[PRO][3]
@@ -76,14 +80,16 @@ MANAGER_NOT_YET = "#718: a manager's `/round rearm` has no reply, log line or se
 
 
 async def _ask_rearm(league: Any, rid: int = R3, number: int = 3, *,
-                     cleanups_only: bool = False) -> int | None:
+                     cleanups_only: bool = False, command: str = "/round cancel") -> int | None:
     """Ask, as the bot, for round *number* of Pro (id *rid*) to be armed again, as a refused
-    `/round cancel` asks it; with *cleanups_only*, its clean-ups alone, as for a raced round."""
+    `/round cancel` asks it; with *cleanups_only*, its clean-ups alone, as for a raced round. With
+    *command* "/round rearm", as a request to re-arm a division's or the season's rounds asks it
+    for each round (#718)."""
     from leaguebot.framework.models.change import ChangeOrigin
 
     payload: dict[str, Any] = {
         "round_id": rid, "round_number": number, "division_id": PRO, "division_name": "Pro",
-        "command": "/round cancel",
+        "command": command,
     }
     if cleanups_only:
         payload["cleanups_only"] = True
@@ -121,6 +127,17 @@ async def _asked_by(league: Any, asker: str, rid: int = R3, number: int = 3) -> 
     interaction = await _manager_rearm(league, rid, number)
     assert len(await _rearmings(league)) == 1, reply(interaction)
     return interaction
+
+
+def _manager_lines(league: Any, outcome: str) -> list[str]:
+    """The log channel's lines for the manager's `/round rearm` ending in *outcome*."""
+    head = f"{MANAGER_NAMED} | /round rearm | {outcome}"
+    return [line for line in league.bot.log_channel.sent if head in line]
+
+
+def _refusal_lines(league: Any) -> list[str]:
+    return [line for line in league.bot.log_channel.sent
+            if line.startswith(f"⛔ `/round rearm` refused for {MANAGER_NAMED} — ")]
 
 
 def _stop_notice(league: Any) -> str:
@@ -178,13 +195,15 @@ def phases(monkeypatch):
 # ── A round still to be run ─────────────────────────────────────────────────────────
 
 
+@pytest.mark.parametrize("asker", ["bot", "manager"])
 async def test_a_re_arming_arms_the_round_as_it_stands_and_catches_up_the_phases_and_the_call_that_fell_due(
-    tmp_path, phases, monkeypatch,
+    tmp_path, phases, monkeypatch, asker,
 ):
     """Weather on (horizons 5 days, 2 days, 2 hours) and attendance on (the call five days before
     the round, the deadline two hours before). Pro's round 3 is a day and 23 hours out, no phase
     drawn and no call standing: its Phase 1 and Phase 2 horizons and its call's moment passed
-    while its timed work stood removed, its Phase 3 and its deadline still ahead. Its re-arming
+    while its timed work stood removed, its Phase 3 and its deadline still ahead. Its re-arming,
+    asked by the bot after a refused `/round cancel` or by a league manager's `/round rearm`,
     runs: its forecasts and its check-in are armed again, Phases 1 and 2 are drawn at once, the
     call is posted and recorded, and nothing stops the queue."""
     league = await ongoing_league(tmp_path, weather=True, attendance=True, horizons=HORIZONS)
@@ -192,7 +211,7 @@ async def test_a_re_arming_arms_the_round_as_it_stands_and_catches_up_the_phases
     await league.write("DELETE FROM rsvp_embed_messages WHERE round_id = ?", R3)
     await _place(league, days=1, hours=23)
 
-    assert await _ask_rearm(league) is not None
+    await _asked_by(league, asker)
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
@@ -240,18 +259,30 @@ async def test_a_re_arming_under_test_mode_runs_no_results_submission_at_once(tm
     pytest.param("cancelled"),
     pytest.param("results entered"),
     pytest.param("gone"),
+    pytest.param("called off, asked for /round rearm"),
+    pytest.param("season completed, asked for /round rearm"),
+    pytest.param("season cancelled, asked for /round rearm"),
 ])
 async def test_a_re_arming_whose_round_can_no_longer_be_cancelled_is_dropped(tmp_path, case):
-    """Pro's round 4's re-arming is asked; before it runs, (cancelled) a later cancellation
-    records the round cancelled, (results entered) its results are entered and it awaits its
-    report verdicts, or (gone) the round is deleted. When the queue runs, the re-arming is
-    dropped as no longer due: nothing is armed and nothing stops the queue."""
+    """Pro's round 4's re-arming is asked by the bot, after a refused `/round cancel`, or (asked
+    for /round rearm) as a request to re-arm Pro's rounds asks it for each round. Before it runs,
+    (cancelled, called off) a later cancellation records the round cancelled, (results entered)
+    its results are entered and it awaits its report verdicts, (gone) the round is deleted, or
+    (season completed, season cancelled) the round ends final and season 3 is completed, or
+    cancelled. When the queue runs, the re-arming is dropped as no longer due: nothing is armed
+    and nothing stops the queue."""
     league = await ongoing_league(tmp_path)
-    assert await _ask_rearm(league, R4, 4) is not None
-    if case == "cancelled":
+    command = "/round rearm" if "/round rearm" in case else "/round cancel"
+    assert await _ask_rearm(league, R4, 4, command=command) is not None
+    if case.startswith(("cancelled", "called off")):
         await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", R4)
     elif case == "results entered":
         await league.write("UPDATE rounds SET status = 'AWAITING_REPORT_VERDICTS' WHERE id = ?", R4)
+    elif case.startswith("season"):
+        ended = "COMPLETED" if case.startswith("season completed") else "CANCELLED"
+        await league.write("UPDATE rounds SET status = 'FINAL' WHERE id = ?", R4)
+        await league.write("UPDATE seasons SET status = ?, stage = ? WHERE id = ?",
+                           ended, ended, SEASON_ID)
     else:
         await league.write("DELETE FROM rounds WHERE id = ?", R4)
 
@@ -260,6 +291,140 @@ async def test_a_re_arming_whose_round_can_no_longer_be_cancelled_is_dropped(tmp
     assert await stopped_job(league.db_path) is None
     assert [row["state"] for row in await _rearmings(league)] == ["DROPPED"]
     assert league.armed == []
+
+
+# ── A league manager's `/round rearm` ───────────────────────────────────────────────
+
+
+@pytest.mark.xfail(strict=True, reason=MANAGER_NOT_YET)
+@pytest.mark.parametrize("case", ["still to be run", "raced", "called off"])
+async def test_a_manager_s_re_arming_replies_and_logs_what_it_armed(tmp_path, case):
+    """Weather and attendance on. A league manager runs `/round rearm` for Pro's round 3, which
+    is (still to be run) Not run, 90 days out; (raced) final, raced two hours ago; or (called
+    off) cancelled, its sessions never entered as not held. What it owes is judged when it runs:
+    (still to be run) its whole timed work is armed, and the reply reads "✅ The timed work of
+    round 3 in **Pro** is armed again."; (raced) its next-day clean-ups alone, "✅ The next-day
+    clean-ups of round 3 in **Pro** are armed again."; (called off) nothing, "✅ Round 3 in
+    **Pro** had no timed work left to arm. Nothing was changed.". The log channel has one line
+    for it: "Manager | /round rearm | Success" naming the round and what was armed, or "Nothing
+    changed" with the reason "no timed work left to arm". Nothing stops the queue."""
+    league = await ongoing_league(tmp_path, weather=True, attendance=True, horizons=HORIZONS)
+    if case == "raced":
+        await league.write("UPDATE rounds SET status = 'FINAL' WHERE id = ?", R3)
+        await _place(league, hours=-2)
+    elif case == "called off":
+        await league.write("UPDATE rounds SET status = 'CANCELLED', not_held = 0 WHERE id = ?", R3)
+
+    interaction = await _manager_rearm(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    if case == "still to be run":
+        assert "✅ The timed work of round 3 in **Pro** is armed again." in reply(interaction)
+        assert ("weather", [R3]) in league.armed and ("attendance", [R3]) in league.armed
+        [line] = _manager_lines(league, "Success")
+        assert "armed: timed work" in line
+    elif case == "raced":
+        assert ("✅ The next-day clean-ups of round 3 in **Pro** are armed again."
+                in reply(interaction))
+        assert league.armed == [("cleanups", [R3])]
+        [line] = _manager_lines(league, "Success")
+        assert "armed: next-day clean-ups" in line
+    else:
+        assert ("✅ Round 3 in **Pro** had no timed work left to arm. Nothing was changed."
+                in reply(interaction))
+        assert league.armed == []
+        [line] = _manager_lines(league, "Nothing changed")
+        assert "reason: no timed work left to arm" in line
+    assert f"round_id: {R3}" in line
+
+
+async def _season_ended(league: Any, ended: str) -> None:
+    """Season 3 ended *ended* ("COMPLETED" or "CANCELLED"), archived, while the request waited."""
+    await league.write("UPDATE seasons SET status = ?, stage = ? WHERE id = ?",
+                       ended, ended, SEASON_ID)
+
+
+@pytest.mark.xfail(strict=True, reason=MANAGER_NOT_YET)
+@pytest.mark.parametrize("case", [
+    "season's cancellation in hand", "season completed while waiting",
+    "season cancelled while waiting", "round deleted while waiting",
+])
+async def test_a_manager_s_re_arming_is_refused_by_the_season_or_the_round(tmp_path, case):
+    """A league manager runs `/round rearm` for Pro's round 4, Not run. (season's cancellation in
+    hand) Season 3's cancellation waits on the queue: the request is refused at once with the
+    season's own words naming the job, and nothing is asked. Otherwise the request is asked and,
+    before it runs, season 3 is completed or cancelled (archived), or the round is deleted: it is
+    refused when it comes up, the deleted round's in the words "⛔ That round no longer exists.
+    **Nothing has been changed.**". Either way the reply says nothing was armed again, one
+    refusal line naming `/round rearm` and the manager is logged, the queue is not stopped and
+    nothing is armed."""
+    league = await ongoing_league(tmp_path)
+    job = None
+    if case == "season's cancellation in hand":
+        job = await seed_season_end(league.db_path, SEASON_CANCEL_KIND)
+
+    interaction = await _manager_rearm(league, R4, 4)
+    if case == "season completed while waiting":
+        await _season_ended(league, "COMPLETED")
+    elif case == "season cancelled while waiting":
+        await _season_ended(league, "CANCELLED")
+    elif case == "round deleted while waiting":
+        await league.write("DELETE FROM rounds WHERE id = ?", R4)
+    await run_queue(league.bot)
+
+    if job is not None:
+        assert reply(interaction) == SEASON_END_IN_HAND[SEASON_CANCEL_KIND].format(job=job)
+        assert await _rearmings(league) == []
+    elif case == "round deleted while waiting":
+        assert "⛔ That round no longer exists. **Nothing has been changed.**" in reply(interaction)
+    assert "armed again." not in reply(interaction)
+    assert len(_refusal_lines(league)) == 1, league.bot.log_channel.sent
+    assert await stopped_job(league.db_path) is None
+    assert league.armed == []
+
+
+@pytest.mark.xfail(strict=True, reason=MANAGER_NOT_YET)
+async def test_a_manager_s_re_arming_in_pending_completion_arms_the_last_round_s_clean_ups(
+    tmp_path,
+):
+    """Weather and attendance on. Every round of season 3 is over and the season is pending
+    completion; Pro's round 3 was raced two hours ago and is final, its timed work lost. A league
+    manager's `/round rearm` for it goes through: its forecast's and check-in's next-day
+    clean-ups alone are armed, and the reply reads "✅ The next-day clean-ups of round 3 in
+    **Pro** are armed again."."""
+    league = await ongoing_league(tmp_path, weather=True, attendance=True, horizons=HORIZONS)
+    await league.write("UPDATE rounds SET status = 'FINAL' WHERE status != 'CANCELLED'")
+    await league.write("UPDATE seasons SET stage = 'PENDING_COMPLETION' WHERE id = ?", SEASON_ID)
+    await _place(league, hours=-2)
+
+    interaction = await _manager_rearm(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert "✅ The next-day clean-ups of round 3 in **Pro** are armed again." in reply(interaction)
+    assert league.armed == [("cleanups", [R3])]
+
+
+@pytest.mark.xfail(strict=True, reason="#718: a re-arming arms over the round's standing jobs "
+                   "without taking them down")
+async def test_a_re_arming_takes_down_a_job_left_under_the_round_s_old_number(tmp_path):
+    """Pro's round 3, Not run, still has jobs standing from when it was armed under another
+    number (a division renumbered since). Its re-arming takes every job of the round down by the
+    round's id first, whatever its kind, and only then arms its timed work, so no step is left
+    to fire twice."""
+    league = await ongoing_league(tmp_path)
+    assert await _ask_rearm(league) is not None
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    calls = [(name, call) for name, *_rest in league.bot.round_jobs.mock_calls
+             for call in [_rest] if name in ("cancel_round", "arm_leads")]
+    names = [name for name, _call in calls]
+    assert names[:1] == ["cancel_round"] and "arm_leads" in names, names
+    (args, kwargs) = calls[0][1]
+    assert args == (R3,) and kwargs.get("only") is None
+    assert league.unarmed == [R3]
 
 
 # ── It can be discarded, naming the remedy ─────────────────────────────────────────
