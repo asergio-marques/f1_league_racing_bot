@@ -1363,6 +1363,132 @@ async def test_with_only_the_latest_kept_a_withdrawn_only_raced_round_leaves_the
     assert league.channel(STANDINGS_CHANNEL).messages == {}
 
 
+OPENING_DRIVERS = 4000
+OPENING_TEAMS = 4001
+FINAL_DRIVERS = 4100
+FINAL_TEAMS = 4101
+
+
+async def _classification_posted(
+    league: _League, occasion: str, drivers: int, teams: int
+) -> None:
+    """Pro's *occasion* classification (`SEASON_OPENING` or `SEASON_FINAL`) posted in the
+    standings channel, the drivers' table as message *drivers* and the teams' as *teams*,
+    recorded as results records it."""
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "INSERT INTO classification_posts (division_id, occasion, standings_message_id, "
+            "constructor_standings_message_id, standings_message_ids, "
+            "constructor_standings_message_ids) VALUES (?, ?, ?, ?, ?, ?)",
+            (DIVISION_ID, occasion, drivers, teams, json.dumps([drivers]), json.dumps([teams])),
+        )
+        await db.commit()
+    league.channel(STANDINGS_CHANNEL).seed(drivers, f"{occasion} drivers")
+    league.channel(STANDINGS_CHANNEL).seed(teams, f"{occasion} teams")
+
+
+async def _classification_ids(db_path: str, occasion: str) -> tuple[Any, ...] | None:
+    """The ids recorded of Pro's *occasion* classification, or None where it has no row."""
+    async with get_connection(db_path) as db:
+        row = await (await db.execute(
+            "SELECT standings_message_id, constructor_standings_message_id, "
+            "standings_message_ids, constructor_standings_message_ids FROM classification_posts "
+            "WHERE division_id = ? AND occasion = ?",
+            (DIVISION_ID, occasion),
+        )).fetchone()
+    return None if row is None else tuple(row)
+
+
+def _first_touched(league: _League, message_id: int | None) -> int:
+    """Where in the events *message_id* was first posted or edited in the standings channel."""
+    return next(
+        index for index, (kind, channel, mid) in enumerate(league.events)
+        if channel == STANDINGS_CHANNEL and mid == message_id and kind in ("send", "edit")
+    )
+
+
+@pytest.mark.xfail(strict=True, reason=NO_LATEST)
+async def test_with_only_the_latest_kept_a_round_s_standings_replace_the_previous_round_s(
+    tmp_path
+):
+    """Rounds 3 and 4 of Pro raced, round 3's standings posted as message 8801 and round 4's as
+    8802, the league keeping only the latest. Round 4 is republished, as its approval does: round
+    4's standings go up before round 3's message comes down, by a `delete_message` job of its own
+    in the channel it stood in, and round 3's standings ids are cleared. The standings channel
+    holds round 4's standings alone, and round 3's results table is left standing."""
+    league = await _league(tmp_path)
+    await _keep_only_the_latest(league, raced=(LATER_ROUND_ID,))
+    await _ask(league, round_id=LATER_ROUND_ID)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    latest = await get_standings_message_id(league.db_path, DIVISION_ID, LATER_ROUND_ID)
+    assert latest is not None
+    assert _first_touched(league, latest) < league.events.index(
+        ("delete", STANDINGS_CHANNEL, OLD_STANDINGS)
+    )
+    deleted = [json.loads(row["payload"]) for row in await step_rows(league.db_path)
+               if row["name"] == "delete_message" and row["done_at"] is not None]
+    assert any(job["message_id"] == OLD_STANDINGS and job["channel_id"] == STANDINGS_CHANNEL
+               for job in deleted)
+    assert set(league.channel(STANDINGS_CHANNEL).messages) == {latest}
+    assert await get_standings_message_id(league.db_path, DIVISION_ID, ROUND_ID) is None
+    assert await get_standings_message_ids(league.db_path, DIVISION_ID, ROUND_ID) is None
+    assert OLD_RESULTS in league.channel(RESULTS_CHANNEL).messages
+
+
+@pytest.mark.xfail(strict=True, reason=NO_LATEST)
+async def test_with_only_the_latest_kept_the_first_round_s_standings_replace_the_opening_classification(
+    tmp_path
+):
+    """Round 3 the first round of Pro raced (round 4's standings never posted), Pro's opening
+    classification posted as messages 4000 (drivers) and 4001 (teams), the league keeping only
+    the latest. Round 3 is republished: its standings go up before both opening messages come
+    down, the opening classification's ids are cleared, and the standings channel holds round
+    3's standings alone."""
+    league = await _league(tmp_path)
+    await _keep_only_the_latest(league)
+    await _not_standing(league, LATER_ROUND_ID, OLD_LATER_STANDINGS)
+    await _classification_posted(league, "SEASON_OPENING", OPENING_DRIVERS, OPENING_TEAMS)
+    await _ask(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    latest = await get_standings_message_id(league.db_path, DIVISION_ID, ROUND_ID)
+    assert latest is not None
+    for opening in (OPENING_DRIVERS, OPENING_TEAMS):
+        assert _first_touched(league, latest) < league.events.index(
+            ("delete", STANDINGS_CHANNEL, opening)
+        )
+    assert set(league.channel(STANDINGS_CHANNEL).messages) == {latest}
+    ids = await _classification_ids(league.db_path, "SEASON_OPENING")
+    assert ids is None or all(value is None for value in ids)
+
+
+@pytest.mark.xfail(strict=True, reason=NO_LATEST)
+async def test_with_only_the_latest_kept_the_final_classification_is_left_standing(tmp_path):
+    """Round 3 the last round of Pro raced (round 4's standings never posted), Pro's final
+    classification posted beside its standings as messages 4100 (drivers) and 4101 (teams), the
+    league keeping only the latest. Round 3 is republished: its standings go up, and neither
+    final classification message is deleted or loses its recorded ids."""
+    league = await _league(tmp_path)
+    await _keep_only_the_latest(league)
+    await _not_standing(league, LATER_ROUND_ID, OLD_LATER_STANDINGS)
+    await _classification_posted(league, "SEASON_FINAL", FINAL_DRIVERS, FINAL_TEAMS)
+    await _ask(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    latest = await get_standings_message_id(league.db_path, DIVISION_ID, ROUND_ID)
+    assert set(league.channel(STANDINGS_CHANNEL).messages) == {
+        latest, FINAL_DRIVERS, FINAL_TEAMS,
+    }
+    assert not {FINAL_DRIVERS, FINAL_TEAMS} & set(league.deleted_in(STANDINGS_CHANNEL))
+    assert await _classification_ids(league.db_path, "SEASON_FINAL") == (
+        FINAL_DRIVERS, FINAL_TEAMS, json.dumps([FINAL_DRIVERS]), json.dumps([FINAL_TEAMS]),
+    )
+
+
 # ---------------------------------------------------------------------------
 # What a republished table shows
 # ---------------------------------------------------------------------------
