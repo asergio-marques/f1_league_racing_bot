@@ -1816,9 +1816,12 @@ follows."*, *"❌ Cancelled. **Name** is untouched and still attached."*, or, le
 `/results config remove` again to remove it."* A cancel and a lapse are each recorded in the
 log channel.
 
-A season already **approved** keeps its attachment. It holds its own copy of the points,
-taken at approval, and that copy is what its results are scored from and what the
-submission buttons offer.
+Where the running season — one already **approved** and not yet completed or cancelled —
+holds the configuration, the removal is refused at once and nothing is deleted:
+*"❌ **Name** cannot be removed: Season #N is under way and scores by it. It can be removed
+once that season has ended."* The refusal is recorded in the log channel, and so is one that
+comes up when a season in setup was approved while the question was open. Once the season
+has ended, the configuration can be removed, and the season keeps its record of it.
 
 ##### `/results config session` — Set points for a finishing position
 *Access: League manager*
