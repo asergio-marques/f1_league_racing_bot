@@ -222,6 +222,14 @@ TREE = (
      'Force a results repost for all rounds in a division.',
      (('division', 'Division name', 'string', True, ()),)),
     ('results standings', 'group', 'Standings commands', ()),
+    ('results standings keep',
+     'command',
+     "Choose whether the standings channels keep every round's standings or only the latest.",
+     (('rounds',
+       "Which rounds' standings each standings channel keeps",
+       'string',
+       True,
+       (('Every round', 'EVERY_ROUND'), ('Only the latest', 'LATEST'))),)),
     ('results standings sync',
      'command',
      'Force a standings repost for a division.',
@@ -256,6 +264,7 @@ def _read(cog: ResultsCog) -> list[tuple]:
     return rows
 
 
+@pytest.mark.xfail(strict=True, reason="#721: there is no /results standings keep command yet")
 def test_the_results_command_tree_is_what_a_league_sees():
     """Every command and group keeps its name, description and options as listed."""
     assert _read(ResultsCog(MagicMock())) == list(TREE)
