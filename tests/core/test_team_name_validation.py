@@ -1,12 +1,13 @@
-"""Unit tests for team-name validation — T026, T027.
+"""Unit tests for team-name validation — T026, T027, #741.
 
-A lineup template addresses a team's block by the **normalised** team name
-(Constitution XIV.11), and that form must serve as an XML `@id`. Principle IX therefore
-constrains the name at the moment it is set — and does so **whether or not the image
-module is enabled** (FR-012), which is the point most of these tests exist to pin.
+A team's shorthand names its artwork file once normalised (Constitution XIV.13), and both its
+names are posted as text and drawn on graphics. Principle IX therefore constrains both names at
+the moment they are set, and does so **whether or not the image module is enabled** (FR-012).
 
-Covers the four rejection rules, the two deliberate exemptions, and the ten shipped
-default team names surviving all of it.
+Since #741 both names may hold only letters (of any script, accented included), digits, spaces,
+`_` and `-`, and at least one letter or digit, and one reply covers every fault of that rule. A
+name wrapped in underscores is still refused as formatting. The season review holds every team's
+shorthand and full name to the same rules.
 """
 from __future__ import annotations
 
@@ -23,11 +24,91 @@ def test_an_empty_name_is_refused(name):
     assert validate_team_name(name) is not None
 
 
-@pytest.mark.parametrize("name", ["!!!", "---", "()", "  @#$  "])
-def test_a_name_normalising_to_nothing_is_refused(name):
-    problem = validate_team_name(name)
-    assert problem is not None
-    assert "letter or digit" in problem
+# ── Rule 2: the characters a name may hold (#741) ─────────────────────────
+
+
+def _refused(shown: str) -> str:
+    """The one reply to a name breaking the character rule (#741), *shown* being the name as the
+    reply quotes it: trimmed, and escaped so that Discord shows it exactly as typed."""
+    return (
+        f'"{shown}" may hold only letters, digits, spaces, _ and -, and at least one letter or '
+        "digit."
+    )
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#741: a name with no letter or digit is refused in other words"
+)
+@pytest.mark.parametrize(
+    "name, shown",
+    [
+        ("---", "---"),
+        ("_ _", "\\_ \\_"),
+        (" - ", "-"),
+        # A letter by Unicode, so it passes the character rule, yet it leaves no filename.
+        ("\u037a", "\u037a"),
+    ],
+)
+def test_a_shorthand_with_no_letter_or_digit_is_refused(name, shown):
+    assert validate_team_name(name) == _refused(shown)
+
+
+@pytest.mark.xfail(strict=True, reason="#741: the shorthand is not yet held to the character rule")
+@pytest.mark.parametrize(
+    "name, shown",
+    [
+        ("Red,Bull", "Red,Bull"),
+        ("(Alpha)", "(Alpha)"),
+        ("!!!", "!!!"),
+        ("Red Bull!", "Red Bull!"),
+        ("R.B.", "R.B."),
+        ("**Red** Bull", "\\*\\*Red\\*\\* Bull"),
+        ("Red Bull \U0001F402", "Red Bull \U0001F402"),
+        ("<@&98> RB", "\\<\\@&98> RB"),
+        ("@here RB", "\\@here RB"),
+        ("<@4002>", "\\<\\@4002>"),
+        ("RB <@!4002>", "RB \\<\\@!4002>"),
+        ("Red_Bull!", "Red\\_Bull!"),
+    ],
+)
+def test_a_shorthand_outside_the_character_set_is_refused(name, shown):
+    """A shorthand is typed into the comma-separated rows of a results submission and names the
+    team's artwork file, and is posted as text: anything but letters, digits, spaces, `_` and `-`
+    gets the one reply, the name quoted exactly as typed. Each case is short enough that the length
+    rule cannot answer first."""
+    assert validate_team_name(name) == _refused(shown)
+
+
+@pytest.mark.xfail(strict=True, reason="#741: the full name is not yet held to the character rule")
+@pytest.mark.parametrize(
+    "full_name, shown",
+    [
+        ("Visa Cash App RB, Faenza", "Visa Cash App RB, Faenza"),
+        ("**Red** Bull", "\\*\\*Red\\*\\* Bull"),
+        ("Red Bull \U0001F402", "Red Bull \U0001F402"),
+        ("@everyone Racing", "\\@everyone Racing"),
+        ("Red Bull <@4002>", "Red Bull \\<\\@4002>"),
+        ("Brawn & Co", "Brawn & Co"),
+        ("---", "---"),
+    ],
+)
+def test_a_full_name_outside_the_character_set_is_refused(full_name, shown):
+    """The full name is held to the shorthand's character rule (#741), a comma and a name of
+    punctuation alone included."""
+    assert validate_full_name(full_name) == _refused(shown)
+
+
+def test_underscore_formatting_is_still_refused_in_either_name():
+    """A name wrapped in underscores passes the character rule, yet Discord shows it in italics or
+    underlined: it keeps the formatting refusal (decided 2026-12-04)."""
+    assert validate_team_name("_RB_") == (
+        "The formatting `` _RB_ `` in the shorthand reads differently as text and on a graphic. "
+        "Remove it, then try again."
+    )
+    assert validate_full_name("__Red Bull__") == (
+        "The formatting `` __Red Bull__ `` in the full name reads differently as text and on a "
+        "graphic. Remove it, then try again."
+    )
 
 
 # ── Withdrawn: the name had to begin with a letter ────────────────────────
@@ -43,16 +124,11 @@ def test_a_name_beginning_with_a_digit_is_admitted(name):
     assert validate_team_name(name) is None
 
 
-def test_leading_punctuation_is_still_stripped():
-    """`(Alpha)` normalises to `alpha`. Unchanged by the relaxation above."""
-    assert validate_team_name("(Alpha)") is None
-
-
 # ── Rule 3: unique within scope ───────────────────────────────────────────
 
 
 def test_a_name_colliding_after_normalisation_is_refused():
-    problem = validate_team_name("Red  Bull!", {"red_bull": "Red Bull"})
+    problem = validate_team_name("red-bull", {"red_bull": "Red Bull"})
     assert problem is not None
     assert "Red Bull" in problem
     assert "red_bull" in problem
@@ -71,7 +147,7 @@ def test_uniqueness_is_only_judged_against_the_scope_supplied():
 # ── Rule 4: the reserved word ─────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("name", ["Reserve", "reserve", "  RESERVE  ", "Reserve!"])
+@pytest.mark.parametrize("name", ["Reserve", "reserve", "  RESERVE  ", "-Reserve-"])
 def test_a_name_reducing_to_the_reserved_word_is_refused(name):
     problem = validate_team_name(name)
     assert problem is not None
@@ -116,11 +192,18 @@ def test_every_shipped_default_team_name_passes():
 @pytest.mark.parametrize(
     "name,key",
     [
-        ("Force India (B)", "force_india_b"),
+        ("Force India B", "force_india_b"),
         ("Scuderia Ferrari", "scuderia_ferrari"),
         ("Sauber-Alfa", "sauber_alfa"),
         ("Åland Racing", "aland_racing"),
         ("Team 42", "team_42"),
+        ("\u00c9quipe_Rouge-2", "equipe_rouge_2"),
+        # The same name typed decomposed: the E and its accent as two characters.
+        ("E\u0301quipe_Rouge-2", "equipe_rouge_2"),
+        # An accent with no precomposed form, after a letter.
+        ("Saq\u0303 Racing", "saq_racing"),
+        # Letters of any script.
+        ("\u041c\u043e\u0441\u043a\u0432\u0430 2", "\u043c\u043e\u0441\u043a\u0432\u0430_2"),
     ],
 )
 def test_reasonable_names_are_accepted_and_key_as_expected(name, key):
@@ -128,6 +211,15 @@ def test_reasonable_names_are_accepted_and_key_as_expected(name, key):
 
     assert validate_team_name(name) is None
     assert normalise(name) == key
+
+
+@pytest.mark.parametrize(
+    "full_name",
+    ["Scuderia S\u00e3o Paulo 2", "Mercedes-AMG_F1 Team", "E\u0301quipe N\u0303andu\u0301"],
+)
+def test_a_full_name_of_letters_digits_spaces_underscores_and_hyphens_is_accepted(full_name):
+    """The last is typed decomposed, each accent a character of its own after its letter."""
+    assert validate_full_name(full_name) is None
 
 
 def test_the_key_and_the_asset_filename_come_from_one_rule():
@@ -149,16 +241,33 @@ def test_the_key_and_the_asset_filename_come_from_one_rule():
 # feature rewrote.
 # ══════════════════════════════════════════════════════════════════════════
 
+import itertools  # noqa: E402
 import logging  # noqa: E402
 
 from leaguebot.framework.db.database import get_connection, run_migrations  # noqa: E402
 from leaguebot.core.services.drivers.team_service import TeamService  # noqa: E402
 
 
+def _named(teams, numbered):
+    """Each team as its (shorthand, full name) pair: one given as a shorthand alone takes the sound
+    full name `Team <n>`, *numbered* counting across the seed."""
+    pairs = []
+    for team in teams:
+        if isinstance(team, tuple):
+            pairs.append(team)
+        else:
+            pairs.append((team, f"Team {next(numbered)}"))
+    return pairs
+
+
 async def _seed(path, server_teams, division_teams):
     """Season 1 in setup, its one division Elite (id 10), and the two team lists.
 
-    The names are the shorthands under review, so each is its own full name too."""
+    A team is given as its shorthand alone, taking a sound full name of its own, or as a
+    (shorthand, full name) pair."""
+    numbered = itertools.count(1)
+    server_teams = _named(server_teams, numbered)
+    division_teams = _named(division_teams, numbered)
     await run_migrations(str(path))
     async with get_connection(str(path)) as db:
         await db.execute(
@@ -168,14 +277,14 @@ async def _seed(path, server_teams, division_teams):
             "INSERT INTO divisions (id, season_id, name, mention_role_id, tier) "
             "VALUES (10, 1, 'Elite', 3001, 1)"
         )
-        for name in server_teams:
+        for name, full_name in server_teams:
             await db.execute(
-                "INSERT INTO default_teams (name, full_name) VALUES (?, ?)", (name, name)
+                "INSERT INTO default_teams (name, full_name) VALUES (?, ?)", (name, full_name)
             )
-        for name in division_teams:
+        for name, full_name in division_teams:
             await db.execute(
                 "INSERT INTO team_instances (division_id, name, full_name) VALUES (10, ?, ?)",
-                (name, name),
+                (name, full_name),
             )
         await db.commit()
 
@@ -194,6 +303,11 @@ async def _review_problems(tmp_path, server_teams, division_teams):
         pytest.param(["Red Bull", "Ferrari"], ["Haas"], id="sound"),
         # FR-031 reaching the review, not the command alone.
         pytest.param(["2Fast Motorsport"], ["9ers"], id="digit-led"),
+        pytest.param(
+            [("RB-2", "Scuderia S\u00e3o Paulo 2")],
+            [("\u00c9quipe_1", "Mercedes-AMG_F1 Team")],
+            id="letters-digits-spaces-underscores-hyphens",
+        ),
     ],
 )
 @pytest.mark.asyncio
@@ -225,17 +339,44 @@ async def test_season_review_reports_the_scope_a_fault_was_found_in(tmp_path):
 @pytest.mark.asyncio
 async def test_season_review_catches_two_teams_normalising_alike(tmp_path):
     """No longer fatal at render (047), so the review is where it must be caught."""
-    problems = await _review_problems(tmp_path, [], ["Red Bull", "Red  Bull!"])
+    problems = await _review_problems(tmp_path, [], ["Red Bull", "Red-Bull"])
 
     assert len(problems) == 1
     assert "red_bull" in problems[0]
 
 
+@pytest.mark.xfail(strict=True, reason="#741: the season review checks shorthands alone")
+@pytest.mark.asyncio
+async def test_season_review_names_every_full_name_breaking_the_rules(tmp_path):
+    """Constitution IX: the review fails a season any team of which breaks the naming rules,
+    naming every offending team. A full-name line names its team by its shorthand, so the league
+    knows which to rename where two full names are alike. RBX holds "Red Bull" first, by name, so
+    RBY is the one at fault."""
+    problems = await _review_problems(
+        tmp_path,
+        [("RBR", "Red Bull, Racing")],
+        [("HAA", "Haas & Co"), ("ALP", "__Alpine__"), ("UNS", "unseated"),
+         ("RBX", "Red Bull"), ("RBY", "RED BULL")],
+    )
+
+    assert len(problems) == 5
+    expected = [
+        ("the server's team list", "RBR", _refused("Red Bull, Racing")),
+        ("Elite", "HAA", _refused("Haas & Co")),
+        ("Elite", "ALP", "The formatting `` __Alpine__ `` in the full name"),
+        ("Elite", "UNS", "holds no seat"),
+        ("Elite", "RBY", '"Red Bull" is already the full name of a team.'),
+    ]
+    for scope, shorthand, fault in expected:
+        assert any(
+            scope in p and shorthand in p and fault in p for p in problems
+        ), (scope, shorthand, fault)
+
 
 @pytest.mark.asyncio
 async def test_a_team_name_check_that_cannot_read_the_teams_stands_aside(tmp_path, caplog):
     """A stated exception (architecture.md, "A catch-all error handler"): the check only keeps
-    a team name from becoming a bad artwork filename, so where the teams cannot be read it finds
+    a team's names from breaking the naming rules, so where the teams cannot be read it finds
     nothing wrong, and the review and the approval carry on with the names unchecked. The fault
     goes to the host's log and nowhere else."""
     from leaguebot.core.services.seasons import approval_checks
@@ -251,35 +392,8 @@ async def test_a_team_name_check_that_cannot_read_the_teams_stands_aside(tmp_pat
         for record in caplog.records
     )
 
-# ── The rules every typed name is held to (#362) ──────────────────────────
 
-
-@pytest.mark.parametrize(
-    "name", ["**Red** Bull", "Red Bull \U0001F402", "<@&987654321098765432> Racing", "@here Racing",
-             "_Scuderia_"]
-)
-def test_a_team_name_with_markup_an_emoji_or_a_group_mention_is_refused(name):
-    """A team's name is posted as text and drawn on graphics, so it is held to the rules every
-    name a league types is held to."""
-    problem = validate_team_name(name)
-
-    assert problem is not None
-    assert "shorthand" in problem
-
-
-# ── A shorthand is short, and typed into comma-separated rows (#381) ───────
-
-
-def test_shorthand_refuses_a_comma():
-    """A shorthand is typed into the rows of a results submission, which are split on commas: one
-    inside it would split the row in the wrong place. The test roster carries no team (#600), so
-    the refusal names the submission alone."""
-    problem = validate_team_name("Red,Bull")
-
-    assert problem == (
-        '"Red,Bull" holds a comma. A shorthand is typed into the comma-separated rows of a '
-        "results submission, so it cannot hold one."
-    )
+# ── A shorthand is short (#381) ───────────────────────────────────────────
 
 
 def test_shorthand_refuses_seventeen_characters():
@@ -311,20 +425,6 @@ def test_full_name_refuses_thirty_three_characters():
     assert "32" in problem
 
 
-def test_a_full_name_may_hold_what_a_shorthand_may_not():
-    """A full name is never typed as a reference, so a comma is its own business; it is only
-    ever shown."""
-    assert validate_full_name("Visa Cash App RB, Faenza") is None
-
-
-@pytest.mark.parametrize("full_name", ["**Red** Bull", "Red Bull \U0001F402", "@everyone Racing"])
-def test_a_full_name_with_markup_an_emoji_or_a_group_mention_is_refused(full_name):
-    problem = validate_full_name(full_name)
-
-    assert problem is not None
-    assert "full name" in problem
-
-
 def test_full_name_must_be_unique_ignoring_case():
     """Two teams showing the same name could not be told apart in a table."""
     taken = {"oracle red bull racing": "Oracle Red Bull Racing"}
@@ -347,16 +447,3 @@ def test_the_word_drawn_for_a_driver_with_no_seat_is_refused_as_a_full_name(full
     assert validate_full_name("Unseated GP") is None
 
 
-@pytest.mark.parametrize("name", ["<@4002>", "RB <@!4002>"])
-def test_shorthand_refuses_a_user_mention(name):
-    problem = validate_team_name(name)
-
-    assert problem is not None
-    assert "member" in problem
-
-
-def test_full_name_refuses_a_user_mention():
-    problem = validate_full_name("Red Bull, driven by <@4002>")
-
-    assert problem is not None
-    assert "member" in problem

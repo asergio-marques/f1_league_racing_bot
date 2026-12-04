@@ -291,6 +291,15 @@ def _unmanaged(league):
             "only.",
             id="a-full-name-taken",
         ),
+        pytest.param(
+            None, "A,B", "Alpha Bravo", ALPINE_ROLE,
+            '⛔ "A,B" may hold only letters, digits, spaces, _ and -, and at least one letter or '
+            "digit.",
+            id="a-shorthand-outside-the-character-set",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#741: a shorthand with a comma is refused in other words"
+            ),
+        ),
     ],
 )
 async def test_a_team_add_is_refused_at_the_ask(tmp_path, setup, shorthand, full_name, role_id,
@@ -299,7 +308,8 @@ async def test_a_team_add_is_refused_at_the_ask(tmp_path, setup, shorthand, full
     done: once the season's configuration is confirmed, the form having been opened before (the
     season Waiting, in Signups, in Placements or Ongoing); with a role managed
     by an integration; with Ferrari's role, 811; under the Reserve team's name; under Ferrari's
-    shorthand; or under Ferrari's full name. They are refused at once, in today's words, and the
+    shorthand; under Ferrari's full name; or under the shorthand "A,B", which holds a character a
+    team's name may not (#741). They are refused at once, in today's words, and the
     log channel takes the refusal, naming the form, as its one line. Nothing is asked of the queue,
     the server's list and its role mappings stand, and no audit entry is written. Takes the place
     of `test_team_cog.py`'s mocked "refused once the configuration is confirmed", "duplicate name"
@@ -1029,6 +1039,15 @@ async def test_a_team_modify_its_row_mapping_audit_entries_and_line_are_one_save
             _STANDING, id="a-full-name-taken",
         ),
         pytest.param(
+            None, {"full_name": "McLaren, Woking"},
+            '⛔ "McLaren, Woking" may hold only letters, digits, spaces, _ and -, and at least one '
+            "letter or digit.",
+            _STANDING, id="a-full-name-outside-the-character-set",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#741: a full name is not yet held to the character rule"
+            ),
+        ),
+        pytest.param(
             None, {"shorthand": "Ferrari", "role_id": ALPINE_ROLE},
             '⛔ A default team named "Ferrari" already exists.', _STANDING,
             id="a-shorthand-taken-with-a-new-role",
@@ -1044,7 +1063,8 @@ async def test_a_team_modify_is_refused_at_the_ask(tmp_path, meanwhile, fields, 
     form is submitted where it cannot be done: McLaren taken off the list while the form stood open;
     a full name changed, with Alpine's role, once the season's configuration was confirmed while it
     stood open, which writes not even the role; Alpine's role, which an integration manages;
-    Ferrari's role, 811; Ferrari's shorthand; Ferrari's full name; Ferrari's shorthand together with
+    Ferrari's role, 811; Ferrari's shorthand; Ferrari's full name; the full name "McLaren, Woking",
+    which holds a character a team's name may not (#741); Ferrari's shorthand together with
     Alpine's role, which #490 saw save the role though the names were refused; or Alpine's role once
     every division is done (the season Pending completion while the form stood open). They are
     refused at once, in today's words, and the log channel takes the refusal, naming the form, as
