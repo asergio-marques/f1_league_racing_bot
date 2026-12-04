@@ -636,32 +636,40 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
 ## Part C — One round raced: Division 1, round 1
 
 An amendment of the season's points rescores the rounds already raced, so one round is raced
-first. This part takes Division 1's round 1 through `/test-mode advance` to its result submission
-and pastes the results of `01-full-season.md` steps 28 and 30 unchanged, scored by **Standard**,
-with no penalty and no appeal. The weather and check-in posts along the way are
-`01-full-season.md`'s to check; here nobody answers the check-in call, which changes nothing in the
-points: with no reserve having accepted, the deadline places nobody and posts no reserve
-announcement, and a reserve may still race for any team.
+first. This part takes Division 1's round 1 through `/test-mode advance` to its result submission,
+Division 2's steps that fall between taken in their turn, and pastes the results of
+`01-full-season.md` steps 28 and 30 unchanged, scored by **Standard**, with no penalty and no
+appeal. The weather and check-in posts along the way are `01-full-season.md`'s to check; here
+nobody answers either division's check-in call, which changes nothing in the points: with no
+reserve having accepted, the deadline places nobody and posts no reserve announcement, and a
+reserve may still race for any team.
 
-46. **Do:** `/test-mode advance`, six times, waiting for each reply before the next.
+46. **Do:** `/test-mode advance`, ten times, waiting for each reply before the next.
 
     **Expect**, in this order, each **Reply** as `01-full-season.md` gives it, and each with its
-    `<you> | /test-mode advance | Success` line in `#bot-log`:
+    `<you> | /test-mode advance | Success` line in `#bot-log`. Division 2 races an hour after
+    Division 1, so its Phase 1, call, Phase 2 and last notice each follow Division 1's, as they
+    would fire (`01-full-season.md`, "How the advance walks the season"):
 
     | Advance | Reply | 01's step |
     |---|---|---|
-    | 1 | ``⏩ **Phase 1** for **Division 1** — **Silverstone Circuit** is on the change queue: …`` | 12 |
-    | 2 | `📨 The **RSVP notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 13 |
-    | 3 | ``⏩ **Phase 2** for **Division 1** — **Silverstone Circuit** is on the change queue: …`` | 18 |
-    | 4 | `⏰ The **RSVP last-notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 20 |
-    | 5 | ``⏩ **Phase 3** for **Division 1** — **Silverstone Circuit** is on the change queue: …`` | 23 |
-    | 6 | `🏁 The **RSVP deadline** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: …` | 24 |
+    | 1 | ``⏩ **Phase 1** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` | 12 |
+    | 2 | `📨 The **RSVP notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` | 13 |
+    | 3 | ``⏩ **Phase 1** for **Division 2** — **Autodromo Nazionale Monza** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` | 15 |
+    | 4 | `📨 The **RSVP notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` | 16 |
+    | 5 | ``⏩ **Phase 2** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` | 18 |
+    | 6 | ``⏩ **Phase 2** for **Division 2** — **Autodromo Nazionale Monza** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` | 19 |
+    | 7 | `⏰ The **RSVP last-notice** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` | 20 |
+    | 8 | `⏰ The **RSVP last-notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` | 22 |
+    | 9 | ``⏩ **Phase 3** for **Division 1** — **Silverstone Circuit** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.`` | 23 |
+    | 10 | `🏁 The **RSVP deadline** for **Division 1** — **Round 1** (**Silverstone Circuit**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.` | 24 |
 
-    The last notice (advance 4) names every one of Division 1's 22 racing drivers, nobody having
-    answered; the deadline (advance 6) takes the call's buttons down and posts in `#d1-rsvp`
+    Each last notice names every racing driver of its division, nobody having answered.
+    Division 1's deadline (advance 10) takes the call's buttons down and posts in `#d1-rsvp`
     `⚠️ **Reserve Distribution** — No reserve accepted, so none was placed. Still short: **Alpha Racing**, **Bravo Motorsport**, **Charlie GP**, **Delta Racing**, **Echo Racing**, **Foxtrot Motorsport**, **Golf GP**, **Hotel Racing**, **India Motorsport**, **Juliett GP**, **Kilo Racing**.`: no
     reserve accepted, so nobody is placed, and every team of the division is named, each having
-    drivers who never answered.
+    drivers who never answered. Division 2's Phase 3 and deadline are not reached: the next
+    advance opens Division 1's result submission ahead of them.
 
 47. **Do:** `/test-mode advance`
 
