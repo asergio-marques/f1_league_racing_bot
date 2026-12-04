@@ -1604,7 +1604,7 @@ SEASON_END_IN_HAND = {
         "finished. If it has stopped, press Retry or Discard on its notice in the log channel."
     ),
     SEASON_ABORT_KIND: (
-        "⏳ The season being set up is being aborted (job #{job}), so this cannot be done until "
+        "⏳ The season being set up is being abandoned (job #{job}), so this cannot be done until "
         "that is finished. If it has stopped, press Retry or Discard on its notice in the log "
         "channel."
     ),

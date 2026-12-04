@@ -389,9 +389,10 @@ async def _completed(tmp_path, test_mode: bool):
 
 
 async def _aborted(tmp_path, test_mode: bool):
+    """The season being set up, waiting for its signups, where `/season abort` ends it."""
     from tests.support.season_league import abort_season, setup_league
 
-    league = await setup_league(tmp_path, test_mode=test_mode)
+    league = await setup_league(tmp_path, stage="WAITING", test_mode=test_mode)
     return league, abort_season
 
 
