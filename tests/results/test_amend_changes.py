@@ -42,6 +42,7 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.services.seasons.season_service import SeasonService
+from leaguebot.results.services.round_amendment import amendment_writes
 from leaguebot.results.services.submission import result_submission_service, paste_reading
 from leaguebot.results.services.submission.paste_reading import DivisionValidationData
 from tests.results.test_appeals_approval_change import _reply_errors, _told
@@ -1019,11 +1020,12 @@ async def test_a_lapse_asked_for_a_closed_amendment_is_dropped_unless_a_restart_
     """An amendment that ended but whose channel could not be deleted is kept, closed, for a
     restart to finish. Asked for that closed amendment's lapse, the timer and the sweep find it not
     due and ask nothing; a restart asks it, and when it runs the channel is deleted and the row
-    forgotten, with nothing said in the log channel."""
+    forgotten, with nothing said in the log channel. Alex's reply, which the lapse took over from
+    his opening while it could still be updated, then says the amendment had already closed."""
     from leaguebot.results.services.round_amendment.amend_end_changes import ask_lapse
 
     league = await _league(tmp_path, monkeypatch)
-    await _ask_open(league)
+    interaction = await _ask_open(league)
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE round_amend_channels SET closed_at = ?", (NOW.isoformat(),))
         await db.commit()
@@ -1044,6 +1046,9 @@ async def test_a_lapse_asked_for_a_closed_amendment_is_dropped_unless_a_restart_
         assert _deleted(league)
         assert await _amend_rows(league) == []
         assert "lapsed" not in league.log() and "restart" not in league.log()
+        assert updated_reply(interaction) == (
+            "ℹ️ The amendment had already closed when its five minutes ran out."
+        )
 
 
 async def test_a_paste_typed_after_the_five_minutes_is_not_taken(tmp_path, monkeypatch):
@@ -1303,6 +1308,76 @@ async def _discarded_opening(league: ReviewLeague) -> str:
     await discard_job(league.bot, lane="league")
     assert await stopped_job(league.db_path) is None
     return updated_reply(interaction)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#588: a discarded opening of the amendment leaves the manager's reply empty",
+)
+async def test_a_discarded_plan_of_the_amendment_is_worded_in_the_managers_reply(
+    tmp_path, monkeypatch,
+):
+    """The amendment's first job, which plans the rest, cannot read the league's roles and
+    channels, so the league lane stops at it, and an admin discards it. Nothing is planned after
+    it: no channel is created and no amendment recorded, and Alex's reply, which would otherwise
+    stay at "under way" for good, says the amendment was not opened and that he may run the
+    command again."""
+    league = await _league(tmp_path, monkeypatch)
+    read = league.bot.config_service.get_server_config_on
+    faults = [RuntimeError("the league's settings could not be read")]
+
+    async def _read_once(db: Any) -> Any:
+        if faults:
+            raise faults.pop()
+        return await read(db)
+
+    league.bot.config_service.get_server_config_on = _read_once
+
+    told = await _discarded_opening(league)
+
+    assert told == "⚠️ The amendment was not opened: run `/results rounds amend` again."
+    assert league.created == []
+    assert await _amend_rows(league) == []
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#588: a lapse whose closing is discarded leaves the manager's reply empty",
+)
+async def test_a_lapse_whose_closing_was_discarded_tells_the_manager_it_is_still_open(
+    tmp_path, monkeypatch,
+):
+    """Alex opens the amendment and types nothing. Its five minutes run out and the timer asks
+    the lapse, but putting the round back fails, so the league lane stops at that job, and an
+    admin discards it. The amendment is not closed and its channel stands, and Alex's reply says
+    the five minutes ran out but the amendment is still open, sending him to cancel it in its
+    channel; it does not say the amendment expired."""
+    league = await _league(tmp_path, monkeypatch)
+    interaction = await _ask_open(league)
+    revert = amendment_writes.revert_abandoned_amendment_on
+    faults = [RuntimeError("the round could not be put back")]
+
+    async def _revert_once(*args: Any, **kwargs: Any) -> Any:
+        if faults:
+            raise faults.pop()
+        return await revert(*args, **kwargs)
+
+    monkeypatch.setattr(amendment_writes, "revert_abandoned_amendment_on", _revert_once)
+
+    await _fire(league)
+    await run_queue(league.bot)
+    stopped = await stopped_job(league.db_path, "league")
+    assert stopped is not None and stopped["name"] == "revert"
+    await discard_job(league.bot, lane="league")
+
+    assert await stopped_job(league.db_path) is None
+    assert not _deleted(league)
+    [row] = await _amend_rows(league)
+    assert row["closed_at"] is None
+    assert updated_reply(interaction) == (
+        "⚠️ The amendment's five minutes ran out, but closing it was discarded, so it is still "
+        f"open: cancel it in <#{AMEND_CHANNEL}>."
+    )
 
 
 async def test_a_discarded_channel_creation_is_worded_in_the_managers_reply(tmp_path, monkeypatch):
