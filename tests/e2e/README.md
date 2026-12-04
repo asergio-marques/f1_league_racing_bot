@@ -24,7 +24,7 @@ read-only helper bot, the logs and the reports kept on the host in `~/e2e-tests/
 
 | Spec | What it does |
 |---|---|
-| [00-base.md](00-base.md) | Builds the base from no database file: the server's roles and channels, every module on, teams, and a two-division test season taken through its signup window — fake drivers signed up in bulk, then seated with one `/driver assign-bulk` — with its calendar, approved. Ends by saving that state as a **locked backup**. |
+| [00-base.md](00-base.md) | Builds the base from no database file: the server's roles and channels, every module on, teams, and a two-division test season taken through its signup window — fake drivers signed up in bulk, then seated with one `/driver assign-bulk` — with its calendar, approved. Saves that state as a **locked backup**, then previews every picture kind once, as a league setting up its first season would. |
 | `01-full-season.md` | Restores the base and runs the season to completion. |
 | `02-roster-changes.md` | Restores the base and makes roster and team changes in test mode. |
 | `03-calendar-changes.md` | Restores the base and changes the calendar and the divisions mid-season. |
