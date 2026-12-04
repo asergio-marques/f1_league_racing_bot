@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import pytest
@@ -436,19 +436,39 @@ async def test_an_apply_reached_with_results_off_or_its_division_gone_is_dropped
     assert {OLD_STANDINGS, OLD_LATER_STANDINGS} <= _standing(league)
 
 
+def _channel_deleted(league: ReviewLeague) -> dict[int, Any]:
+    """Pro's standings channel 701 is deleted from the server, though still set; gives the
+    messages it held."""
+    return league.channels.pop(STANDINGS_CHANNEL).messages
+
+
+def _cannot_send(league: ReviewLeague) -> dict[int, Any]:
+    """Send Messages revoked on Pro's standings channel 701, which still stands; gives the
+    messages it holds. Revoked by name: a bare `MagicMock` grants every permission."""
+    denied = MagicMock()
+    denied.send_messages = False
+    standings = league.channel(STANDINGS_CHANNEL)
+    standings.permissions_for = MagicMock(return_value=denied)
+    return standings.messages
+
+
 @pytest.mark.xfail(strict=True, reason=NO_APPLY)
-async def test_an_apply_whose_standings_channel_is_gone_stops_the_queue(tmp_path):
+@pytest.mark.parametrize("meanwhile", [
+    pytest.param(_channel_deleted, id="channel gone"),
+    pytest.param(_cannot_send, id="send messages revoked"),
+])
+async def test_an_apply_whose_standings_channel_is_gone_stops_the_queue(tmp_path, meanwhile):
     """The league's lane is stopped at a job of another change. The league switches to "Only the
     latest", and the bot asks Pro's apply, which waits behind the stop; meanwhile Pro's standings
-    channel 701 is deleted from the server, though still set. Once the stop is retried and the
-    queue moves, the apply is refused at its check, stopping the league's lane at it, for the
-    league to set the channel again and Retry: it is neither done nor dropped, and nothing is
-    posted."""
+    channel 701 is deleted from the server, though still set, or the bot loses Send Messages in
+    it. Once the stop is retried and the queue moves, the apply is refused at its check, stopping
+    the league's lane at it, for the league to put the channel right and Retry: it is neither done
+    nor dropped, nothing is posted, and round 3's standings (8801) are still held."""
     league = await _league(tmp_path)
     await _round_4_posted(league)
     holder = await block_queue(league)
     await _apply(league)
-    gone = league.channels.pop(STANDINGS_CHANNEL)
+    held = meanwhile(league)
 
     holder["fail"] = False
     await retry_job(league.bot)
@@ -460,4 +480,4 @@ async def test_an_apply_whose_standings_channel_is_gone_stops_the_queue(tmp_path
     assert job is not None and job["change_id"] == apply["id"], job
     assert not [mid for kind, ch, mid in league.events
                 if ch == STANDINGS_CHANNEL and kind == "send"]
-    assert OLD_STANDINGS in gone.messages
+    assert OLD_STANDINGS in held
