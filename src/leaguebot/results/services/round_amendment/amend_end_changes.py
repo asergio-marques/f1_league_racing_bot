@@ -587,6 +587,17 @@ def amend_lapse_change(
         ):
             lines.append(EXPIRED)
         for view in ctx.steps:
+            if view.name != REVERT:
+                continue
+            result = view.result or {}
+            if "discarded" in result:
+                lines.append(
+                    "⚠️ The amendment's five minutes ran out, but closing it was discarded, so "
+                    f"it is still open: cancel it in <#{ctx.payload['channel_id']}>."
+                )
+            elif result.get("already_closed"):
+                lines.append("ℹ️ The amendment had already closed when its five minutes ran out.")
+        for view in ctx.steps:
             if view.name in (DELETE_CHANNEL, FORGET_CHANNEL) and "discarded" in (view.result or {}):
                 lines.append(
                     f"⚠️ The amendment channel <#{view.payload.get('channel_id')}> was not "

@@ -1009,10 +1009,7 @@ async def test_a_lapse_after_the_managers_reply_can_no_longer_be_updated_tells_t
 @pytest.mark.parametrize("cause", [
     "timer",
     "sweep",
-    pytest.param("restart", marks=pytest.mark.xfail(
-        strict=True,
-        reason="#588: a lapse finding the amendment already closed leaves the manager's reply empty",
-    )),
+    "restart",
 ])
 async def test_a_lapse_asked_for_a_closed_amendment_is_dropped_unless_a_restart_finishes_it(
     tmp_path, monkeypatch, cause,
@@ -1339,10 +1336,6 @@ async def test_a_discarded_plan_of_the_amendment_is_worded_in_the_managers_reply
     assert await _amend_rows(league) == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#588: a lapse whose closing is discarded leaves the manager's reply empty",
-)
 async def test_a_lapse_whose_closing_was_discarded_tells_the_manager_it_is_still_open(
     tmp_path, monkeypatch,
 ):
