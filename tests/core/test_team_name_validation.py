@@ -404,6 +404,11 @@ def test_shorthand_refuses_seventeen_characters():
 
     assert problem is not None
     assert "16" in problem
+    # The length is judged first: an over-long name breaking the character rule is told its
+    # length, not its characters (#741).
+    assert validate_team_name("Red Bull Racing!!") == (
+        '"Red Bull Racing!!" is 17 characters long. A shorthand may be at most 16.'
+    )
 
 
 # ── A full name is what is shown (#381) ────────────────────────────────────
@@ -423,6 +428,10 @@ def test_full_name_refuses_thirty_three_characters():
 
     assert problem is not None
     assert "32" in problem
+    # The length is judged first, before the character rule (#741).
+    assert validate_full_name("Visa Cash App RB, Faenza (Italy)!") == (
+        "The full name is 33 characters long. A full name may be at most 32."
+    )
 
 
 def test_full_name_must_be_unique_ignoring_case():
