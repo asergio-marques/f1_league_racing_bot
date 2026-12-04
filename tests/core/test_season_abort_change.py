@@ -860,8 +860,14 @@ async def test_every_real_driver_returned_loses_the_driver_role_and_a_test_drive
 
 @pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_test_mode_is_switched_off_and_its_saved_state_kept(tmp_path):
+    """Under test mode, admin 77 runs `/season cancel` in the season's placements and the queue
+    runs: test mode is off, the fake driver back at Not Signed Up, the saved backup kept, the
+    season gone, and the reply ends with the notice to reload Discord, the `/driver` and
+    `/signup` commands having been swapped back."""
+    from leaguebot.core.services.test_mode.driver_commands import RELOAD
+
     league = await setup_league(tmp_path, test_mode=True)
-    await _asked(league, "cancel")
+    interaction = await _asked(league, "cancel")
 
     await run_queue(league.bot)
 
@@ -870,6 +876,7 @@ async def test_test_mode_is_switched_off_and_its_saved_state_kept(tmp_path):
     assert backup_saved(league)
     assert "discard_backup" not in await _names(league)
     assert not await _season_stands(league)
+    assert reply(interaction).endswith(f"\n\n{RELOAD}")
 
 
 @pytest.mark.parametrize(("command", "stage"), _ASKED_AT)
