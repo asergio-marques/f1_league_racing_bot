@@ -161,15 +161,30 @@ async def test_the_round_goes_back_to_penalty_review_as_a_resubmission(tmp_path,
     assert not back.get("returning")
 
 
-async def test_a_refused_paste_is_answered_and_the_session_asked_again(tmp_path, monkeypatch):
-    """Alex types "garbage" for Qualifying. Its turn answers in channel 702 that validation
-    failed, and nothing is saved; Qualifying's and the race's results typed after it are taken."""
+@pytest.mark.parametrize("paste, said", [
+    pytest.param("garbage", "Validation failed", id="garbage"),
+    pytest.param(
+        "FL: <@102>\n" + QUALI_PASTE,
+        "• An `FL:` line is only for race sessions; remove it from the qualifying paste.",
+        id="fl-line-in-qualifying",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#758: an FL: line in a qualifying paste is read as a result row"
+        ),
+    ),
+])
+async def test_a_refused_paste_is_answered_and_the_session_asked_again(
+    tmp_path, monkeypatch, paste, said,
+):
+    """Alex types "garbage" for Qualifying, or the qualifying with "FL: <@102>" as its first line
+    (#758: the line is only for race sessions). Its turn answers in channel 702 that validation
+    failed, with the reason, and nothing is saved; Qualifying's and the race's results typed after
+    it are taken."""
     league = await _reviewing(tmp_path, monkeypatch)
     await _press_resubmit(league)
 
-    await _type(league, "garbage")
+    await _type(league, paste)
 
-    assert any("Validation failed" in text for text in _texts(league))
+    assert any("Validation failed" in text and said in text for text in _texts(league))
     assert await _drafts(league) == []
 
     await _type(league, QUALI_PASTE)

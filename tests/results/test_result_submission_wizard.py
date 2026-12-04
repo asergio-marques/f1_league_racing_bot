@@ -686,6 +686,27 @@ async def test_a_paste_with_an_fl_line_at_both_ends_is_refused(tmp_path, monkeyp
     assert [r["fl_driver_override"] for r in rows] == [None]
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#758: an FL: line in a qualifying paste is read as a result row"
+)
+async def test_a_qualifying_paste_with_an_fl_line_is_refused(tmp_path, monkeypatch):
+    """#758: an `FL:` line is only for race sessions. The admin pastes the qualifying with
+    "FL: <@101>" as its first line, then the qualifying without it, then the race. The first is
+    refused as failing validation, saying the line is only for race sessions, and not as a
+    malformed row; the qualifying is asked again and both sessions are saved."""
+    league = await _paste_league(tmp_path, monkeypatch)
+
+    await _paste(league, "FL: <@101>\n" + QUALI_PASTE, QUALI_PASTE, RACE_PASTE)
+
+    said = _sub_said(league)
+    assert "Validation failed" in said
+    assert (
+        "• An `FL:` line is only for race sessions; remove it from the qualifying paste."
+    ) in said
+    assert "Expected 6 comma-separated fields" not in said
+    assert [s[0] for s in await _entered(league)] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
+
+
 # ---------------------------------------------------------------------------
 # Cancelled sessions
 # ---------------------------------------------------------------------------
