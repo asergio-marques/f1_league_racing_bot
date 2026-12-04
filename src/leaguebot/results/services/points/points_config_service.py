@@ -156,6 +156,31 @@ async def setup_seasons_linking(
         return await setup_seasons_linking_on(db, config_name)
 
 
+async def running_season_holding(db_path: str, config_name: str) -> tuple[int, int] | None:
+    """The ``(season_id, season_number)`` of the running season attached to this name, or None.
+
+    A season is running while it is ACTIVE, Pending completion included: it has taken its own
+    copy of the configuration and still scores by it, and its link is what offers that copy when
+    results are submitted. `/results config remove` is refused while one holds the name, so the
+    server's store never lacks a configuration a running season scores by. A season in setup is
+    asked about instead (`setup_seasons_linking`), and a finished one keeps its link.
+
+    The season is read through core's `live_season_on`; only ``season_points_links`` is queried
+    here, so the read of the ``seasons`` table stays with its owner.
+    """
+    async with get_connection(db_path) as db:
+        live = await live_season_on(db)
+        if live is None or live.status is not SeasonStatus.ACTIVE:
+            return None
+        cursor = await db.execute(
+            "SELECT 1 FROM season_points_links WHERE season_id = ? AND config_name = ?",
+            (live.id, config_name),
+        )
+        if await cursor.fetchone() is None:
+            return None
+        return (live.id, live.season_number)
+
+
 async def remove_config_on(db: aiosqlite.Connection, config_name: str) -> Saved:
     """Delete the points configuration *config_name* on *db*, committing nothing.
 
@@ -173,13 +198,14 @@ async def remove_config_on(db: aiosqlite.Connection, config_name: str) -> Saved:
 
     A season **in setup** has taken no copy of the configuration yet — the snapshot runs at
     approval — so the link is the only thing that connects the two, and it is worthless once
-    the configuration is gone. A season that has been **approved** — ACTIVE, or COMPLETED
-    and kept as history — is the opposite case, and its link is deliberately left alone: it
-    scores from its own `season_points_entries` copy, taken at approval and independent of
-    the server's store from that moment, and the link is what offers that copy as a choice
-    when results are submitted. Clearing it would take a running season's points
-    configuration off the submission buttons — a live regression in place of a setup-time
-    one — and would rewrite what a finished season is recorded as having run on.
+    the configuration is gone. A season that has been **approved** is the opposite case, and its
+    link is deliberately left alone: it scores from its own `season_points_entries` copy, taken at
+    approval and independent of the server's store from that moment, and the link is what offers
+    that copy as a choice when results are submitted. Only a finished season (COMPLETED or
+    CANCELLED, kept as history) can reach this: the setting refuses the removal while the running
+    season holds the name (`running_season_holding`), so a running season's link is never left
+    without its configuration. Clearing a finished season's link would rewrite what it is
+    recorded as having run on.
 
     Pinned by ``test_remove_config_leaves_an_approved_seasons_link_alone``: the scoping is
     the whole of the decision and reads like an oversight without it.
