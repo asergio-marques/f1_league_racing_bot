@@ -33,7 +33,7 @@ A step gives that line as **Log:**. A refusal of a form names the form instead:
 from, and a reply that says `Searched:` names an absolute path under it.
 
 **A preview** answers you alone, after a moment, with its pictures attached, in the shape
-[`01-full-season.md` Part G, "Previews"](01-full-season.md) gives: a header
+[`00-base.md` Part D, "Previews"](00-base.md) gives: a header
 `**Preview — <title>** for `<division>`, round <R> — season 1` (no round for the calendar and the
 lineup), a `✅ <label>` line per picture, and, where the render fell back on anything, a
 `⚠️ **Image notices**` section, each picture under its name with a link, the same block being
