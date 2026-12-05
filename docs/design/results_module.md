@@ -103,9 +103,13 @@ module docstring).
 
 **A link to a configuration is a bare name**, and removing a configuration takes only the links of
 a season in setup with it, for the reasons `points_config_service.remove_config_on`'s docstring
-gives (`test_remove_config_leaves_an_approved_seasons_link_alone`). **The season scores from its own
-copy**, taken by `snapshot_configs_to_season_on` inside the approval's save; only the approval of a
-points amendment replaces it (`season_points_service.install_staged_points_on`).
+gives (`test_remove_config_leaves_an_approved_seasons_link_alone`). `/results config remove`'s
+setting (`points_settings._config_remove`) refuses the removal while the running season holds the
+name (the results specification, "Adding, removing, modifying point configurations";
+`points_config_service.running_season_holding`), so only a finished season's link outlives the
+store row. **The season scores from its own copy**, taken by `snapshot_configs_to_season_on` inside
+the approval's save; only the approval of a points amendment replaces it
+(`season_points_service.install_staged_points_on`).
 
 **Results' settings**
 

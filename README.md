@@ -1119,7 +1119,7 @@ Clears the fake drivers seated in the division. It is refused as a whole, naming
 
 > **Setting check-in answers.** The attendance module's own test tool, [`/attendance test rsvp`](#attendance-test-rsvp--bulk-set-rsvp-statuses), opens a form for setting the RSVP status of the test drivers in a division's open check-in. It is described with the attendance module's commands. It is a league admin's, as every command here is, and it is refused while test mode is off.
 
-> Turning test mode **off** — by the toggle in configuration, or by the season ending, completed, cancelled or aborted — **keeps** every fake driver on the server, across all divisions: each is left at Not Signed Up, as a real driver is, with its history still linked to it, and a completed or cancelled season keeps its seats. A kept fake driver appears in no command, list or picture while test mode is off, and is there as before once it is on again. The seeded points configurations are **not** deleted either — they are ordinary configurations of the server, and `/results config remove` takes them away if you do not want them. Turning it **on** creates the Standard and Half Points configurations and attaches them to the current season only where the server holds no points configuration at all, and is refused outright while the server holds real drivers.
+> Turning test mode **off** — by the toggle in configuration, or by the season ending, completed, cancelled or aborted — **keeps** every fake driver on the server, across all divisions: each is left at Not Signed Up, as a real driver is, with its history still linked to it, and a completed or cancelled season keeps its seats. A kept fake driver appears in no command, list or picture while test mode is off, and is there as before once it is on again. The seeded points configurations are **not** deleted either — they are ordinary configurations of the server, and `/results config remove` takes them away if you do not want them, once no running season holds them. Turning it **on** creates the Standard and Half Points configurations and attaches them to the current season only where the server holds no points configuration at all, and is refused outright while the server holds real drivers.
 
 > While test mode is on, no real driver may sign up or be placed: the Sign Up button, `/driver assign` and `/driver assign-bulk` refuse them, and only a league admin's [`/signup start`](#signup-start--start-a-fake-drivers-signup) signs a fake driver up. Every `/driver` command acts on a fake driver as on a real one, named by mention or ID (see [Driver Commands](#driver-commands)).
 
@@ -1816,9 +1816,12 @@ follows."*, *"❌ Cancelled. **Name** is untouched and still attached."*, or, le
 `/results config remove` again to remove it."* A cancel and a lapse are each recorded in the
 log channel.
 
-A season already **approved** keeps its attachment. It holds its own copy of the points,
-taken at approval, and that copy is what its results are scored from and what the
-submission buttons offer.
+Where the running season — one already **approved** and not yet completed or cancelled —
+holds the configuration, the removal is refused at once and nothing is deleted:
+*"❌ **Name** cannot be removed: Season #N is under way and scores by it. It can be removed
+once that season has ended."* The refusal is recorded in the log channel, and so is one that
+comes up when a season in setup was approved while the question was open. Once the season
+has ended, the configuration can be removed, and the season keeps its record of it.
 
 ##### `/results config session` — Set points for a finishing position
 *Access: League manager*
