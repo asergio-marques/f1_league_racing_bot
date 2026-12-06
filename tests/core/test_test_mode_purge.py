@@ -273,3 +273,84 @@ async def test_each_part_hands_the_purge_the_messages_it_holds(tmp_path, part):
 
     assert await reader(path) == held[part]
     assert held[part] <= await held_on(path)
+
+
+#: Every column of the schema that records a message the bot posted, by (table, column), and the
+#: part whose reader hands it to the purge. `round_amend_channels.superseded_announcements` is
+#: named by hand: it keeps an amendment's superseded announcements as JSON under a name no pattern
+#: finds. A column added, renamed or dropped breaks the guard below until it is named here and its
+#: part's seeding above, and so its reader, answers for it.
+_MESSAGE_COLUMNS = {
+    ("server_configs", "hub_message_id"): "core",
+    ("divisions", "lineup_message_id"): "core",
+    ("divisions", "calendar_message_id"): "core",
+    ("season_review_prompts", "message_id"): "core",
+    ("season_review_prompts", "report_message_ids"): "core",
+    ("queued_change_steps", "notice_message_id"): "core",
+    ("forecast_messages", "message_id"): "weather",
+    ("forecast_messages", "message_ids"): "weather",
+    ("session_results", "results_message_id"): "results",
+    ("session_results", "results_message_ids"): "results",
+    ("round_standings_posts", "standings_message_id"): "results",
+    ("round_standings_posts", "constructor_standings_message_id"): "results",
+    ("round_standings_posts", "standings_message_ids"): "results",
+    ("round_standings_posts", "constructor_standings_message_ids"): "results",
+    ("classification_posts", "standings_message_id"): "results",
+    ("classification_posts", "constructor_standings_message_id"): "results",
+    ("classification_posts", "standings_message_ids"): "results",
+    ("classification_posts", "constructor_standings_message_ids"): "results",
+    ("called_off_notes", "message_id"): "results",
+    ("round_submission_channels", "prompt_message_id"): "results",
+    ("round_submission_channels", "resubmit_prompt_message_id"): "results",
+    ("round_submission_channels", "appeals_prompt_message_id"): "results",
+    ("round_submission_channels", "approval_message_id"): "results",
+    ("config_choices", "message_id"): "results",
+    ("penalty_records", "announcement_message_id"): "results",
+    ("penalty_records", "announcement_message_ids"): "results",
+    ("appeal_records", "announcement_message_id"): "results",
+    ("appeal_records", "announcement_message_ids"): "results",
+    ("verdict_banner_messages", "message_id"): "results",
+    ("round_amend_channels", "superseded_announcements"): "results",
+    ("review_lock_warnings", "message_id"): "results",
+    ("rsvp_embed_messages", "message_id"): "attendance",
+    ("rsvp_embed_messages", "last_notice_msg_id"): "attendance",
+    ("rsvp_embed_messages", "distribution_msg_id"): "attendance",
+    ("attendance_division_config", "attendance_message_id"): "attendance",
+    ("signup_module_config", "signup_button_message_id"): "signup",
+    ("signup_module_config", "signup_closed_message_id"): "signup",
+    ("signup_wizard_records", "review_panel_message_id"): "signup",
+}
+
+
+async def test_every_column_that_records_a_message_is_held_from_the_purge(tmp_path):
+    """Every column of the migrated schema whose name records a message (`message_id` or
+    `msg_id` in it), and the amendment's superseded announcements, is one a part answers for, and
+    that part's seeding gives it a value, so that the reader's case above shows the purge leaving
+    it. Seeded part by part, each column is empty until its own part's seeding fills it."""
+    path = str(tmp_path / "league.db")
+    await run_migrations(path)
+    async with get_connection(path) as db:
+        cursor = await db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        tables = [row[0] for row in await cursor.fetchall()]
+        found = set()
+        for table in tables:
+            cursor = await db.execute(f'PRAGMA table_info("{table}")')
+            found |= {
+                (table, row[1]) for row in await cursor.fetchall()
+                if "message_id" in row[1] or "msg_id" in row[1]
+            }
+        found.add(("round_amend_channels", "superseded_announcements"))
+
+        assert found == set(_MESSAGE_COLUMNS)
+        assert set(_MESSAGE_COLUMNS.values()) == set(_PARTS)
+
+        await _seed_league(db)
+        for part, (_, _, seed) in _PARTS.items():
+            own = [key for key, owner in _MESSAGE_COLUMNS.items() if owner == part]
+            for table, column in own:
+                cursor = await db.execute(f'SELECT COUNT("{column}") FROM "{table}"')
+                assert (await cursor.fetchone())[0] == 0, f"{table}.{column} filled before {part}"
+            await seed(db)
+            for table, column in own:
+                cursor = await db.execute(f'SELECT COUNT("{column}") FROM "{table}"')
+                assert (await cursor.fetchone())[0] > 0, f"{part} leaves {table}.{column} empty"
