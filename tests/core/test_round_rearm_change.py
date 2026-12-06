@@ -356,9 +356,10 @@ async def test_a_manager_s_re_arming_is_refused_by_the_season_or_the_round(tmp_p
     season's own words naming the job, and nothing is asked. Otherwise the request is asked and,
     before it runs, season 3 is completed or cancelled (archived), or the round is deleted: it is
     refused when it comes up, the deleted round's in the words "⛔ That round no longer exists.
-    **Nothing has been changed.**". Either way the reply says nothing was armed again, one
-    refusal line naming `/round rearm` and the manager is logged, the queue is not stopped and
-    nothing is armed."""
+    **Nothing has been changed.**". Either way the reply is a refusal (a line of it begins ⛔, ❌
+    or, for the season's end in hand, ⏳) and does not say the round is armed again, one refusal
+    line naming `/round rearm` and the manager is logged, the queue is not stopped and nothing is
+    armed."""
     league = await ongoing_league(tmp_path)
     job = None
     if case == "season's cancellation in hand":
@@ -378,6 +379,10 @@ async def test_a_manager_s_re_arming_is_refused_by_the_season_or_the_round(tmp_p
         assert await _rearmings(league) == []
     elif case == "round deleted while waiting":
         assert "⛔ That round no longer exists. **Nothing has been changed.**" in reply(interaction)
+    else:
+        assert any(line.startswith(("⛔", "❌")) for line in reply(interaction).splitlines()), (
+            reply(interaction)
+        )
     assert "armed again." not in reply(interaction)
     assert len(_refusal_lines(league)) == 1, league.bot.log_channel.sent
     assert await stopped_job(league.db_path) is None

@@ -184,9 +184,10 @@ async def test_a_request_to_re_arm_rounds_is_refused_by_the_season(tmp_path, cas
     once in the season's own words naming the job, and nothing is asked. (season not yet racing)
     Season 3 is still having its drivers placed: the request is refused at once. Otherwise it is
     asked and, before it runs, season 3 is completed or cancelled (archived): it is refused when
-    it comes up. Either way the reply says nothing is being armed, one refusal line naming the
-    command and the member is logged, no round's re-arming is asked, the queue is not stopped
-    and nothing is armed."""
+    it comes up. Either way the reply is a refusal (a line of it begins ⛔ or ❌, or for the
+    season's end in hand ⏳) and does not say any round is being armed, one refusal line naming
+    the command and the member is logged, no round's re-arming is asked, the queue is not
+    stopped and nothing is armed."""
     league = await ongoing_league(tmp_path)
     command, named = COMMANDS[form]
     job = None
@@ -205,6 +206,10 @@ async def test_a_request_to_re_arm_rounds_is_refused_by_the_season(tmp_path, cas
 
     if job is not None:
         assert reply(interaction) == SEASON_END_IN_HAND[SEASON_CANCEL_KIND].format(job=job)
+    else:
+        assert any(line.startswith(("⛔", "❌")) for line in reply(interaction).splitlines()), (
+            reply(interaction)
+        )
     if not case.endswith("while waiting"):
         assert await _kind_rows(league, ROUNDS_KIND) == []
     assert "Arming the timed work" not in reply(interaction)
