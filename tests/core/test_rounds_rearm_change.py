@@ -1,0 +1,248 @@
+"""Arming the timed work of a division's rounds, or of the whole season's, again (#718).
+
+A league manager's `/round rearm` for a division, or a league admin's `/season rearm`, asks one
+change, `season.rounds.rearm`. It is judged against the season as `/round rearm` for one round
+is, at the ask and again when it runs; when it runs, it reads the rounds, asks one re-arming
+(`season.round.rearm`) of each round still owing timed work, and replies once, naming the rounds
+being armed and those with nothing left. Each round's re-arming then logs its own line as it is
+armed.
+
+Every test drives the real queue through `tests/support/season_league.py`'s `ongoing_league`,
+with "now" pinned, and asks the change directly as the command asks it. Pro's round 1 is final
+and its round 2 awaits its report verdicts; its rounds 3 and 4, and Am's four, are Not run.
+"""
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from tests.support.change_queue import (
+    change_rows,
+    discard_job,
+    member_interaction,
+    run_queue,
+    stopped_job,
+    tier_member,
+)
+from tests.support.season_league import (
+    ADMIN_ID,
+    AM,
+    PRO,
+    SEASON_CANCEL_KIND,
+    SEASON_END_IN_HAND,
+    SEASON_ID,
+    SEASON_NUMBER,
+    ongoing_league,
+    reply,
+    round_id,
+    seed_season_end,
+)
+
+R1, R2, R3, R4 = (round_id(PRO, number) for number in range(1, 5))
+AM_ROUNDS = tuple(round_id(AM, number) for number in range(1, 5))
+ROUNDS_KIND = "season.rounds.rearm"
+REARM_KIND = "season.round.rearm"
+MANAGER_ID = 78
+MANAGER_NAMED = "Manager (`<@78>`)"
+ADMIN_NAMED = "Admin (`<@77>`)"
+#: Each form's command, as the log channel names it, and who asks it.
+COMMANDS = {"division": ("/round rearm", MANAGER_NAMED), "season": ("/season rearm", ADMIN_NAMED)}
+#: What the reply says of a request whose reading of the rounds a league admin discarded.
+NOT_ARMED_DISCARDED = (
+    "the timed work of the rounds of **Pro** was not armed again, and a league admin discarded "
+    "it; run `/round rearm` once the fault is cleared"
+)
+NOT_YET = "#718: there is no request to re-arm a division's or the season's rounds"
+
+
+# ── Helpers ─────────────────────────────────────────────────────────────────────────
+
+
+async def _ask_rounds(league: Any, form: str = "division") -> Any:
+    """Ask, as the command asks it, for the rounds of Pro (*form* "division", league manager 78
+    through `/round rearm`) or of season 3 (*form* "season", league admin 77 through `/season
+    rearm`) to be armed again. The queue is not run. Gives the interaction."""
+    if form == "division":
+        user = tier_member("manager", member_id=MANAGER_ID, display_name="Manager")
+        command, division, what = "round rearm", (PRO, "Pro"), "arming the rounds of **Pro** again"
+    else:
+        user = tier_member("admin", member_id=ADMIN_ID, display_name="Admin")
+        command, division, what = "season rearm", (None, None), (
+            f"arming the rounds of season {SEASON_NUMBER} again"
+        )
+    interaction = member_interaction(league.bot, user=user)
+    interaction.guild = league.guild
+    interaction.command = SimpleNamespace(qualified_name=command)
+    await league.bot.change_queue.ask(
+        ROUNDS_KIND,
+        {"season_id": SEASON_ID, "season_number": SEASON_NUMBER, "division_id": division[0],
+         "division_name": division[1]},
+        interaction=interaction, what=what,
+    )
+    return interaction
+
+
+async def _kind_rows(league: Any, kind: str) -> list[dict[str, Any]]:
+    return [row for row in await change_rows(league.db_path) if row["kind"] == kind]
+
+
+async def _rearmed_rounds(league: Any) -> list[int]:
+    """The round of each re-arming asked, in the order asked."""
+    import json
+
+    return [json.loads(row["payload"])["round_id"]
+            for row in await _kind_rows(league, REARM_KIND)]
+
+
+def _armed_rounds(league: Any) -> set[int]:
+    return {rid for _which, ids in league.armed for rid in ids}
+
+
+def _lines(league: Any, head: str) -> list[str]:
+    return [line for line in league.bot.log_channel.sent if line.startswith(head)]
+
+
+async def _called_off(league: Any, *round_ids: int) -> None:
+    """*round_ids* called off, their sessions never entered as not held: nothing left to arm."""
+    for rid in round_ids:
+        await league.write("UPDATE rounds SET status = 'CANCELLED', not_held = 0 WHERE id = ?", rid)
+
+
+# ── A division's rounds, and the season's ───────────────────────────────────────────
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
+async def test_re_arming_a_division_asks_one_re_arming_for_each_round_that_owes_work(tmp_path):
+    """Results on. Pro's rounds 1 and 2 are called off; its rounds 3 and 4 are Not run. A league
+    manager's `/round rearm` for Pro runs: it asks one re-arming of round 3 and one of round 4,
+    none of rounds 1 and 2 and none of Am's, and replies once, "✅ Arming the timed work of 2
+    rounds of **Pro** again: round 3, round 4. Nothing was left to arm for round 1, round 2.",
+    with no further reply for each round. The log channel gets one line for the request, "Manager
+    | /round rearm | Success" naming both lists, then one line for each round as it is armed,
+    naming the round and "armed: timed work". Both re-armings run to their end, rounds 3 and 4
+    alone are armed, and nothing stops the queue."""
+    league = await ongoing_league(tmp_path)
+    await _called_off(league, R1, R2)
+
+    interaction = await _ask_rounds(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert ("✅ Arming the timed work of 2 rounds of **Pro** again: round 3, round 4. Nothing was "
+            "left to arm for round 1, round 2.") in reply(interaction)
+    assert "is armed again." not in reply(interaction)
+    assert [row["state"] for row in await _kind_rows(league, ROUNDS_KIND)] == ["DONE"]
+    assert await _rearmed_rounds(league) == [R3, R4]
+    assert [row["state"] for row in await _kind_rows(league, REARM_KIND)] == ["DONE", "DONE"]
+    assert _armed_rounds(league) == {R3, R4}
+    [summary] = [line for line in _lines(league, f"{MANAGER_NAMED} | /round rearm | Success")
+                 if "round 3, round 4" in line]
+    assert "round 1, round 2" in summary
+    for rid in (R3, R4):
+        armed = [line for line in league.bot.log_channel.sent
+                 if f"round_id: {rid}" in line and "armed: timed work" in line]
+        assert len(armed) == 1, league.bot.log_channel.sent
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
+async def test_re_arming_the_season_arms_every_division_s_rounds(tmp_path):
+    """Results on. Pro's rounds 1 and 2 are called off; Pro's rounds 3 and 4 and Am's four are
+    Not run. A league admin's `/season rearm` runs: it asks one re-arming of each of the six
+    rounds still to be run, across both divisions, and replies once, beginning "✅ Arming the
+    timed work of 6 rounds of season 3 again". The log channel gets one line for the request,
+    "Admin | /season rearm | Success". All six rounds are armed, none of the called-off ones, and
+    nothing stops the queue."""
+    league = await ongoing_league(tmp_path)
+    await _called_off(league, R1, R2)
+
+    interaction = await _ask_rounds(league, "season")
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert "✅ Arming the timed work of 6 rounds of season 3 again" in reply(interaction)
+    assert sorted(await _rearmed_rounds(league)) == sorted((R3, R4, *AM_ROUNDS))
+    assert _armed_rounds(league) == {R3, R4, *AM_ROUNDS}
+    assert len(_lines(league, f"{ADMIN_NAMED} | /season rearm | Success")) == 1, (
+        league.bot.log_channel.sent
+    )
+
+
+# ── Refused by the season ───────────────────────────────────────────────────────────
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
+@pytest.mark.parametrize("form", ["division", "season"])
+@pytest.mark.parametrize("case", [
+    "season's cancellation in hand", "season not yet racing",
+    "season completed while waiting", "season cancelled while waiting",
+])
+async def test_a_request_to_re_arm_rounds_is_refused_by_the_season(tmp_path, case, form):
+    """A league manager's `/round rearm` for Pro, or a league admin's `/season rearm`. (season's
+    cancellation in hand) Season 3's cancellation waits on the queue: the request is refused at
+    once in the season's own words naming the job, and nothing is asked. (season not yet racing)
+    Season 3 is still having its drivers placed: the request is refused at once. Otherwise it is
+    asked and, before it runs, season 3 is completed or cancelled (archived): it is refused when
+    it comes up. Either way the reply says nothing is being armed, one refusal line naming the
+    command and the member is logged, no round's re-arming is asked, the queue is not stopped
+    and nothing is armed."""
+    league = await ongoing_league(tmp_path)
+    command, named = COMMANDS[form]
+    job = None
+    if case == "season's cancellation in hand":
+        job = await seed_season_end(league.db_path, SEASON_CANCEL_KIND)
+    elif case == "season not yet racing":
+        await league.write("UPDATE seasons SET status = 'SETUP', stage = 'PLACEMENTS' WHERE id = ?",
+                           SEASON_ID)
+
+    interaction = await _ask_rounds(league, form)
+    if case.endswith("while waiting"):
+        ended = "COMPLETED" if "completed" in case else "CANCELLED"
+        await league.write("UPDATE seasons SET status = ?, stage = ? WHERE id = ?",
+                           ended, ended, SEASON_ID)
+    await run_queue(league.bot)
+
+    if job is not None:
+        assert reply(interaction) == SEASON_END_IN_HAND[SEASON_CANCEL_KIND].format(job=job)
+    if not case.endswith("while waiting"):
+        assert await _kind_rows(league, ROUNDS_KIND) == []
+    assert "Arming the timed work" not in reply(interaction)
+    assert len(_lines(league, f"⛔ `{command}` refused for {named} — ")) == 1, (
+        league.bot.log_channel.sent
+    )
+    assert await _kind_rows(league, REARM_KIND) == []
+    assert await stopped_job(league.db_path) is None
+    assert league.armed == []
+
+
+# ── Discarded ───────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
+async def test_a_discarded_request_to_re_arm_rounds_is_answered_that_nothing_was_armed(
+    tmp_path, monkeypatch,
+):
+    """A league manager's `/round rearm` for Pro stops the queue when it comes to read Pro's
+    rounds: the judging of what each round owes fails on a fault of the bot's own. A league
+    admin's Discard goes through: the queue moves on, no round's re-arming is asked and nothing
+    is armed, and the manager's reply says the timed work of the rounds of **Pro** was not armed
+    again, a league admin having discarded it, and to run `/round rearm` once the fault is
+    cleared."""
+    from leaguebot.core.services.rounds import round_rearm_requests
+
+    def _faulty(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("rounds could not be judged")
+
+    monkeypatch.setattr(round_rearm_requests, "rearm_owed", _faulty)
+    league = await ongoing_league(tmp_path)
+    interaction = await _ask_rounds(league)
+    await run_queue(league.bot)
+    assert await stopped_job(league.db_path) is not None
+
+    await discard_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _kind_rows(league, REARM_KIND) == []
+    assert league.armed == []
+    assert NOT_ARMED_DISCARDED in reply(interaction)
