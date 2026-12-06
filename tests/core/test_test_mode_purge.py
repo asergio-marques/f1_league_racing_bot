@@ -634,3 +634,273 @@ async def test_a_purge_refuses_a_channel_it_cannot_clear_when_named_and_passes_i
     assert 102 in swept.passed_over
     assert swept.counts.get(100) == 2
     assert 102 not in swept.counts and 101 not in swept.counts
+
+
+# ── The change that carries a purge out ───────────────────────────────────
+
+_KIND = "core.test_mode_purge"
+#: The bot's own account in the change's league, its clock, and when the purge was confirmed.
+_BOT = Account(1)
+_NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+#: The two channels the change's league holds messages in.
+_PURGED, _OTHER = 700, 701
+
+
+@pytest.fixture
+async def purge_league(tmp_path):
+    """The league's server in test mode, its interaction channel 100 and log channel 101, on the
+    bot the entry point builds, its change queue's "now" pinned to `_NOW`; and channels 700 and
+    701 on its server, empty until a test posts in them, where the bot may manage messages."""
+    from tests.support.change_queue import (
+        Clock,
+        INTERACTION_CHANNEL_ID,
+        LOG_CHANNEL_ID,
+        league_bot,
+        league_queue,
+        seed_server,
+        set_user,
+    )
+
+    path = str(tmp_path / "purge.db")
+    await run_migrations(path)
+    await seed_server(path)
+    async with get_connection(path) as db:
+        await db.execute("UPDATE server_configs SET test_mode_active = 1")
+        await db.commit()
+    bot = await league_bot(path, real_config=True)
+    set_user(bot, _BOT)
+    purged, other = _cleared(_PURGED), _cleared(_OTHER)
+    known = {LOG_CHANNEL_ID: bot.log_channel, INTERACTION_CHANNEL_ID: bot.interaction_channel,
+             _PURGED: purged, _OTHER: other}
+    guild = MagicMock(spec=discord.Guild)
+    guild.id = 12408
+    guild.me = _BOT
+    guild.get_channel = MagicMock(side_effect=known.get)
+    purged.guild = other.guild = guild
+    bot.get_channel = MagicMock(side_effect=known.get)
+    bot.get_guild = MagicMock(return_value=guild)
+    league_queue(bot, path, now=Clock(_NOW))
+    return SimpleNamespace(bot=bot, db_path=path, purged=purged, other=other, guild=guild)
+
+
+def _cleared(channel_id: int) -> Any:
+    """A channel whose messages stand newest first in `messages`, each one deleted kept in
+    `deleted`, read back as Discord's history reads it: only what was posted strictly before the
+    time, or the snowflake, it is handed."""
+    from tests.support.change_queue import history_channel
+
+    channel = history_channel(channel_id)
+
+    async def _history(*, limit: int | None = 100, before: Any = None, **_kwargs: Any) -> Any:
+        standing = list(channel.messages)
+        if before is not None:
+            cut = getattr(before, "created_at", before)
+            standing = [message for message in standing if message.created_at < cut]
+        for message in standing if limit is None else standing[:limit]:
+            yield message
+
+    channel.history = _history
+    return channel
+
+
+def _stale(channel: Any, *, fails: Exception | None = None) -> Any:
+    """A message of the bot's posted in *channel* the day before the purge, carrying no button;
+    `fails` refuses its deletion."""
+    from tests.support.change_queue import post_in
+
+    message = post_in(channel, _BOT, fails=fails)
+    message.created_at = _NOW - timedelta(days=1)
+    message.components = []
+    return message
+
+
+def _payload(*channel_ids: int, sweep: bool = False) -> dict[str, Any]:
+    """What a confirmed purge asks the change with: the channels previewed, the channel named, or
+    "all" for a purge naming none, and when it was confirmed."""
+    return {
+        "channel_ids": list(channel_ids),
+        "channel": "all" if sweep else channel_ids[0],
+        "before": _NOW.isoformat(),
+    }
+
+
+async def _purge(league: Any, payload: dict[str, Any]) -> tuple[Any, int | None]:
+    """Admin confirms a purge asked with *payload*; the queue is not run. Gives Admin's
+    interaction and the change's id, None where it was refused."""
+    from tests.support.change_queue import member_interaction
+
+    interaction = member_interaction(league.bot)
+    interaction.command = SimpleNamespace(qualified_name="test-mode purge")
+    change_id = await league.bot.change_queue.ask(
+        _KIND, payload, interaction=interaction, what="/test-mode purge"
+    )
+    return interaction, change_id
+
+
+def _told(interaction: Any) -> str:
+    """Everything Admin was told, the first answer and every update of it, as one text."""
+    from tests.support.change_queue import updated_reply
+
+    first = [str(c.args[0]) if c.args else str(c.kwargs.get("content", ""))
+             for c in interaction.response.send_message.await_args_list]
+    return "\n".join([*first, updated_reply(interaction)])
+
+
+async def _purges(league: Any) -> list[dict[str, Any]]:
+    from tests.support.change_queue import change_rows
+
+    return [row for row in await change_rows(league.db_path) if row["kind"] == _KIND]
+
+
+def _purge_lines(league: Any) -> list[str]:
+    """The lines the log channel was sent recording a purge's success."""
+    sent = [str(c.args[0]) if c.args else str(c.kwargs.get("content", ""))
+            for c in league.bot.log_channel.send.await_args_list]
+    return [line for line in sent if "/test-mode purge | Success" in line]
+
+
+@pytest.mark.xfail(strict=True, reason="#753: there is no core.test_mode_purge change yet")
+async def test_a_purge_is_refused_at_its_turn_once_test_mode_is_off(purge_league):
+    """Channel 700 holds a stale message of the bot's. Admin confirms a purge of 700 while test
+    mode is on; before its turn comes test mode is switched off. At its turn the purge is
+    refused, saying test mode is off, and nothing is deleted."""
+    from tests.support.change_queue import run_queue
+
+    _stale(purge_league.purged)
+    interaction, change_id = await _purge(purge_league, _payload(_PURGED))
+    async with get_connection(purge_league.db_path) as db:
+        await db.execute("UPDATE server_configs SET test_mode_active = 0")
+        await db.commit()
+    await run_queue(purge_league.bot)
+
+    assert change_id is not None
+    [change] = await _purges(purge_league)
+    assert change["state"] == "REFUSED"
+    assert "test mode" in _told(interaction)
+    assert purge_league.purged.deleted == []
+
+
+@pytest.mark.xfail(strict=True, reason="#753: there is no core.test_mode_purge change yet")
+async def test_a_purge_is_refused_where_the_bot_may_not_manage_messages_when_named(purge_league):
+    """Channel 700 holds a stale message of the bot's, but the bot may not manage messages
+    there. Admin confirms a purge naming 700: it is refused at once, the refusal naming the
+    channel, nothing is saved and the message stands."""
+    from tests.support.change_queue import run_queue
+
+    message = _stale(purge_league.purged)
+    purge_league.purged.permissions_for = MagicMock(return_value=SimpleNamespace(
+        view_channel=True, read_message_history=True, manage_messages=False,
+    ))
+    interaction, change_id = await _purge(purge_league, _payload(_PURGED))
+    await run_queue(purge_league.bot)
+
+    assert change_id is None
+    assert await _purges(purge_league) == []
+    assert "<#700>" in _told(interaction)
+    assert purge_league.purged.messages == [message]
+
+
+@pytest.mark.parametrize("unreachable", [
+    pytest.param("gone", id="gone"),
+    pytest.param("no-manage-messages", id="no-manage-messages"),
+])
+@pytest.mark.xfail(strict=True, reason="#753: there is no core.test_mode_purge change yet")
+async def test_a_purge_naming_no_channel_passes_over_one_it_cannot_clear_and_names_it(
+    purge_league, unreachable
+):
+    """Channels 700 and 701 each hold a stale message of the bot's. Admin confirms a purge naming
+    no channel, which previewed both; by its turn 701 is gone from the server, or one where the
+    bot may not manage messages. The purge goes ahead: 700's message is deleted, 701's stands,
+    and both Admin's reply and the log line name 701 as passed over."""
+    from tests.support.change_queue import run_queue
+
+    _stale(purge_league.purged)
+    kept = _stale(purge_league.other)
+    interaction, change_id = await _purge(purge_league, _payload(_PURGED, _OTHER, sweep=True))
+    if unreachable == "gone":
+        purge_league.guild.get_channel = MagicMock(side_effect={
+            _PURGED: purge_league.purged,
+        }.get)
+        known = purge_league.bot.get_channel.side_effect
+        purge_league.bot.get_channel = MagicMock(
+            side_effect=lambda channel_id: None if channel_id == _OTHER else known(channel_id)
+        )
+    else:
+        purge_league.other.permissions_for = MagicMock(return_value=SimpleNamespace(
+            view_channel=True, read_message_history=True, manage_messages=False,
+        ))
+    await run_queue(purge_league.bot)
+
+    assert change_id is not None
+    [change] = await _purges(purge_league)
+    assert change["state"] == "DONE"
+    assert len(purge_league.purged.deleted) == 1
+    assert purge_league.other.messages == [kept]
+    assert "<#701>" in _told(interaction)
+    [line] = _purge_lines(purge_league)
+    assert "<#701>" in line
+
+
+@pytest.mark.xfail(strict=True, reason="#753: there is no core.test_mode_purge change yet")
+async def test_a_purge_writes_one_log_line_with_its_counts_and_names_a_discarded_delete(
+    purge_league,
+):
+    """Channel 700 holds two stale messages of the bot's, A and then B; Discord refuses to delete
+    A. Admin confirms a purge of 700: B is deleted and the queue stops at A's delete job, one job
+    per message. Admin discards it: the purge completes with A standing, Admin's reply names A
+    as not deleted, and the log channel is sent one line for it naming Admin, the command and
+    its success, channel 700, one message deleted and one that could not be."""
+    from tests.support.change_queue import (
+        discard_job,
+        http_error,
+        run_queue,
+        step_rows,
+        stopped_job,
+        updated_reply,
+    )
+
+    a = _stale(purge_league.purged,
+               fails=http_error(discord.Forbidden, status=403, text="Missing Permissions"))
+    b = _stale(purge_league.purged)
+    interaction, _ = await _purge(purge_league, _payload(_PURGED))
+    await run_queue(purge_league.bot)
+
+    job = await stopped_job(purge_league.db_path)
+    assert job is not None and job["name"] == "delete_message"
+    assert purge_league.purged.deleted == [b]
+
+    await discard_job(purge_league.bot)
+    await run_queue(purge_league.bot)
+
+    [change] = await _purges(purge_league)
+    assert change["state"] == "DONE"
+    names = [step["name"] for step in await step_rows(purge_league.db_path, change["id"])]
+    assert names.count("delete_message") == 2
+    assert purge_league.purged.messages == [a]
+    assert str(a.id) in updated_reply(interaction)
+    [line] = _purge_lines(purge_league)
+    assert "Admin" in line
+    assert "<#700>" in line
+    assert "deleted: 1" in line
+    assert "could not delete: 1" in line
+
+
+@pytest.mark.xfail(strict=True, reason="#753: there is no core.test_mode_purge change yet")
+async def test_a_second_purge_of_the_same_channels_is_a_repeat_but_of_another_is_not(
+    purge_league,
+):
+    """Admin confirms a purge of 700, which waits its turn. Asking the same purge of 700 again
+    is refused as a repeat, nothing more saved; a purge of 701 is not a repeat, and is saved to
+    run after it."""
+    _stale(purge_league.purged)
+    _stale(purge_league.other)
+
+    _, first = await _purge(purge_league, _payload(_PURGED))
+    again, repeat = await _purge(purge_league, _payload(_PURGED))
+    _, another = await _purge(purge_league, _payload(_OTHER))
+
+    assert first is not None
+    assert repeat is None
+    assert "already" in _told(again).lower()
+    assert another is not None
+    assert len(await _purges(purge_league)) == 2
