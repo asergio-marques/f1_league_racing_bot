@@ -915,7 +915,15 @@ _PRESS_REFUSALS = {
 }
 
 
-@pytest.mark.parametrize("case", sorted(_PRESS_REFUSALS))
+#: The cases of the press's refusals that fail until #740 is built.
+_REFUSED_ONCE_BUILT = ("no season", "a season in configuration", "a season waiting for its signups")
+
+
+@pytest.mark.parametrize("case", [
+    pytest.param(case)
+    if case in _REFUSED_ONCE_BUILT else case
+    for case in sorted(_PRESS_REFUSALS)
+])
 async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
     """`/season cancel` is refused at once, nothing asked of the queue and nothing touched:
     without the exact word; with no season; with the season being set up in Configuration or
@@ -982,7 +990,7 @@ async def test_a_refusal_found_when_the_cancellation_runs_updates_the_reply_and_
 
 @pytest.mark.parametrize("kind", [
     SEASON_COMPLETE_KIND,
-    SEASON_ABORT_KIND,
+    pytest.param(SEASON_ABORT_KIND),
 ])
 @pytest.mark.parametrize("stopped", [False, True], ids=["waiting", "stopped"])
 async def test_a_cancellation_is_refused_at_once_while_another_end_of_the_season_is_in_hand(
