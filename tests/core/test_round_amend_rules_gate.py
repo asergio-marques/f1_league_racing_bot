@@ -1240,7 +1240,6 @@ _SEASON_ENDS_IN_HAND = [
         "that is finished. If it has stopped, press Retry or Discard on its notice in the log "
         "channel.",
         id="abort",
-        marks=pytest.mark.xfail(strict=True, reason="#740: an end of the season being set up is not yet said to be abandoned"),
     ),
 ]
 

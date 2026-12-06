@@ -42,23 +42,27 @@ A job a league admin discards is dropped and the rest run on; the reply and the 
 not done and what to do by hand. A season whose `end` is discarded is not completed, and says to
 run the command again.
 
-**Aborting** (`season_abort_change`) is the same change over a season whose placements were never
-confirmed. `/season abort` checks its confirmation word and finds that season at the press, then
-asks the queue. The change is checked when asked and again when it runs, in the words the command
-used: no season set up or active, or one past the confirmation of its placements. Its jobs:
+**Aborting and cancelling before the season is raced** (`season_abort_change`) is the same change
+over a season whose placements were never confirmed, one change kind for two commands: the
+payload's `command` says which asked, and the stages taken and the words are that command's.
+`/season abort` takes a season in Configuration or Waiting, before its signup window first opens;
+`/season cancel` takes one in Signups or Placements, from that opening on. Each checks its
+confirmation word and finds that season at the press, then asks the queue. The change is checked
+when asked and again when it runs, in the words the command used: no season set up or active, or
+one at a stage the command does not take. Its jobs:
 `close_window` (the signup close timer cancelled, the window closed), `flush_forecasts` where
 test mode is on, then `end`, one save that runs the driver pass (no history is written, the season
 having none), switches test mode off and deletes the season, **last**. After that save, where test mode
 was on, the `/driver` and `/signup` swap runs (as in the completion's fifth step), then each driver the pass reaches has their signup channel's notice and lock or their driver role as jobs of their
 own, and the portraits of the drivers deleted are discarded. The saved test-mode state is kept,
-a season aborted being one abandoned. The save deletes the season's signup records with it, but a
+a season ended before it is raced being one abandoned. The save deletes the season's signup records with it, but a
 signup channel is found through the wizard's record, which is kept by account, so a channel is
 still held after the save.
 """
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -179,6 +183,7 @@ CLOSE = "close"
 
 _COMMAND = "`/season complete`"
 _ABORT_COMMAND = "`/season abort`"
+_CANCEL_COMMAND = "`/season cancel`"
 
 #: What a signup channel is told where the driver pass closes its signup as the season ends.
 SEASON_ENDED_NOTICE = (
@@ -199,6 +204,21 @@ ABORTED = (
 ABORT_END_DISCARDED = (
     "Nothing was aborted: the season stands as it was. Run `/season abort` again."
 )
+CANCEL_ONLY_ONCE_OPEN = (
+    "❌ `/season cancel` is available only once the season's signup window has opened. Until "
+    "then the season is abandoned with `/season abort`."
+)
+CANCELLED_BEFORE_RACED = (
+    "✅ The season has been cancelled. Nothing of it remains, and a new season may be set up "
+    "with `/season setup`."
+)
+CANCEL_END_DISCARDED = (
+    "Nothing was cancelled: the season stands as it was. Run `/season cancel` again."
+)
+CANCEL_OVERTAKEN = (
+    "❌ Nothing was cancelled: the season was no longer in its signups or placements when this "
+    "came to run. Run `/season cancel` again."
+)
 
 #: The stages before a season's signup window first opens, when it may be aborted.
 ABORT_STAGES = frozenset({
@@ -211,6 +231,52 @@ CANCEL_BEFORE_RACED_STAGES = frozenset({
     SeasonStage.SIGNUPS,
     SeasonStage.PLACEMENTS,
 })
+
+#: What the payload's ``command`` says of a season being set up that is ended before it is raced:
+#: ``/season abort`` before its signup window first opens, ``/season cancel`` from then on.
+BY_ABORT = "abort"
+BY_CANCEL = "cancel"
+
+
+@dataclass(frozen=True)
+class _Ending:
+    """One command's way of ending the season being set up: the stages it takes and its words."""
+
+    stages: frozenset[SeasonStage]
+    command: str
+    doing: str
+    done: str
+    discarded: str
+    describe_end: str
+    describe_close: str
+
+
+_ENDINGS = {
+    BY_ABORT: _Ending(
+        ABORT_STAGES, _ABORT_COMMAND, "Aborting the season being set up", ABORTED,
+        ABORT_END_DISCARDED, "aborting the season being set up",
+        "recording the abort of the season being set up",
+    ),
+    BY_CANCEL: _Ending(
+        CANCEL_BEFORE_RACED_STAGES, _CANCEL_COMMAND, "Cancelling the season being set up",
+        CANCELLED_BEFORE_RACED, CANCEL_END_DISCARDED, "cancelling the season being set up",
+        "recording the cancellation of the season being set up",
+    ),
+}
+
+
+def _ending_of(payload: Mapping[str, Any]) -> _Ending:
+    """The way the payload's command ends the season; a payload naming none is an abort's."""
+    return _ENDINGS[str(payload.get("command", BY_ABORT))]
+
+
+def _stage_refusal(payload: Mapping[str, Any], stage: SeasonStage | None) -> str:
+    """The refusal of a season not at a stage the payload's command takes, the abort's in its own
+    words and the cancel's saying whether the window has yet to open or the season moved on while
+    the cancel waited; *stage* is None where there is no season being set up."""
+    if payload.get("command", BY_ABORT) == BY_ABORT:
+        return ABORT_ONLY_BEFORE
+    return CANCEL_ONLY_ONCE_OPEN if stage in ABORT_STAGES else CANCEL_OVERTAKEN
 
 COMPLETED = "✅ Season marked as complete."
 SETTLE_DISCARDED = (
@@ -251,10 +317,11 @@ def cancellation_in_hand_refusal(season_number: Any, job: int) -> str:
 
 
 def abort_in_hand_refusal(job: int) -> str:
-    """The refusal of a second `/season abort` while the first is in hand."""
+    """The refusal of a second `/season abort` or `/season cancel` of the season being set up
+    while the first is in hand."""
     named = f" (job #{job})" if job else ""
     return (
-        f"⏳ The season being set up is already being aborted{named}. If it has stopped, press "
+        f"⏳ The season being set up is already being abandoned{named}. If it has stopped, press "
         "Retry or Discard on its notice in the log channel."
     )
 
@@ -283,7 +350,7 @@ def season_end_refusal(own: str | None, hand: tuple[str, int], season_number: An
         return f"⏳ Season {season_number} is being completed{named}{tail}"
     if kind == SEASON_CANCEL:
         return f"⏳ Season {season_number} is being cancelled{named}{tail}"
-    return f"⏳ The season being set up is being aborted{named}{tail}"
+    return f"⏳ The season being set up is being abandoned{named}{tail}"
 
 
 async def season_end_in_hand(
@@ -827,8 +894,8 @@ def season_abort_change(
 ) -> ChangeType:
     """The change that aborts the season being set up; see the module.
 
-    The payload is ``{"season_id"}``: a season set up has no number until its placements are
-    confirmed. The builder hands in the *seasons* service (the season the check reads), the
+    The payload is ``{"season_id", "command"}``, *command* being `BY_ABORT` (the default) or
+    `BY_CANCEL`: a season set up has no number until its placements are confirmed. The builder hands in the *seasons* service (the season the check reads), the
     *scheduler* (whose job store holds the saved test-mode state's scheduler half), the
     the team-role service, *roles* (which takes back roles), the hooks the modules sign up to
     (*season_end_closes*, *drivers_returned*, *driver_returned_jobs*, *season_end_steps*,
@@ -841,20 +908,20 @@ def season_abort_change(
     async def check(ctx: CheckContext) -> Verdict:
         season = await seasons.get_setup_or_active_season()
         if season is None or season.id != int(ctx.payload["season_id"]):
-            return Verdict.refuse(ABORT_ONLY_BEFORE)
+            return Verdict.refuse(_stage_refusal(ctx.payload, None))
 
         # **Another end of the season in hand**: refused at once, naming the job, ahead of the
-        # stage gate, whatever stage the season is in: a second abort, or a cancellation or
-        # completion of a season past its placements. Only as it is asked: as the change runs, it
-        # would find itself.
+        # stage gate, whatever stage the season is in: a second abort or cancel, or a
+        # cancellation or completion of a season past its placements. Only as it is asked: as
+        # the change runs, it would find itself.
         if ctx.change_id is None:
             hand = await season_end_in_hand(ctx.db_path, season.id)
             if hand is not None:
                 return Verdict.refuse(
                     season_end_refusal(SEASON_ABORT, hand, season.season_number)
                 )
-        if season.stage not in ABORT_STAGES:
-            return Verdict.refuse(ABORT_ONLY_BEFORE)
+        if season.stage not in _ending_of(ctx.payload).stages:
+            return Verdict.refuse(_stage_refusal(ctx.payload, season.stage))
         return Verdict.go()
 
     async def end(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
@@ -864,12 +931,13 @@ def season_abort_change(
             "SELECT status, stage FROM seasons WHERE id = ?", (season_id,)
         )
         season = await cursor.fetchone()
+        stage = SeasonStage(season["stage"]) if season is not None else None
         if (
             season is None
             or season["status"] != "SETUP"
-            or SeasonStage(season["stage"]) not in ABORT_STAGES
+            or stage not in _ending_of(ctx.payload).stages
         ):
-            return StepResult(result={"refused": ABORT_ONLY_BEFORE})
+            return StepResult(result={"refused": _stage_refusal(ctx.payload, stage)})
 
         test_mode = await test_mode_on(db)
         driver_pass = await run_driver_pass_on(
@@ -927,13 +995,17 @@ def season_abort_change(
         if refused is not None:
             return StepResult(
                 result=result,
-                lines=(refusal_line(ctx.named, _ABORT_COMMAND, reply_reason(refused)),),
+                lines=(
+                    refusal_line(
+                        ctx.named, _ending_of(ctx.payload).command, reply_reason(refused)
+                    ),
+                ),
             )
         if not _aborted(ctx):
             return StepResult(result=result)
         counts = _end_result(ctx)
         line = (
-            f"{ctx.named} | /season abort | Success\n"
+            f"{ctx.named} | {_ending_of(ctx.payload).command.strip('`')} | Success\n"
             f"  drivers returned to Not Signed Up: {counts.get('drivers_returned', 0)}\n"
             f"  drivers deleted: {counts.get('drivers_deleted', 0)}"
             + "".join(f"\n  not done: {each}" for each in shared_not_done(ctx, steps))
@@ -945,20 +1017,21 @@ def season_abort_change(
         refused = _refused(ctx)
         if refused is not None:
             return refused
+        ending = _ending_of(ctx.payload)
         if not _aborted(ctx):
-            return ABORT_END_DISCARDED
+            return ending.discarded
         return (
-            ABORTED
+            ending.done
             + not_done_reply(shared_not_done(ctx, steps), discarded=anything_discarded(ctx))
             + swap_not_done_reply(ctx.steps)
             + reload_reply(ctx.steps)
         )
 
-    async def describe_end(_ctx: StepContext) -> str:
-        return "aborting the season being set up"
+    async def describe_end(ctx: StepContext) -> str:
+        return _ending_of(ctx.payload).describe_end
 
-    async def describe_close(_ctx: StepContext) -> str:
-        return "recording the abort of the season being set up"
+    async def describe_close(ctx: StepContext) -> str:
+        return _ending_of(ctx.payload).describe_close
 
     async def fill(ctx: CheckContext) -> None:
         """Ask the modules, as the abort is asked, for the jobs that clear what test mode posted,
@@ -996,6 +1069,6 @@ def season_abort_change(
         steps=steps,
         check=check,
         key=lambda payload: f"{SEASON_ABORT}:{payload['season_id']}",
-        doing=lambda payload: "Aborting the season being set up",
+        doing=lambda payload: _ending_of(payload).doing,
         outcome=outcome,
     )

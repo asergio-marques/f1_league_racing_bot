@@ -110,7 +110,6 @@ WORDS = {
 }
 #: Why each test of a season ended before it is raced fails until #740 is built.
 CANCEL_NOT_YET = "#740: /season cancel does not yet end a season in Signups or Placements"
-ABANDONED_NOT_YET = "#740: a second end of the season being set up is not yet told it is abandoned"
 NOTICE_DISCARDED = f"<@{SIGNING_UP}> — their signup channel was closed without its notice"
 WINDOW_OPEN = (
     "The signup window could not be closed. Close it with `/signup close`. "
@@ -588,8 +587,7 @@ async def test_the_admin_is_told_at_once_naming_the_job_and_the_reply_is_updated
     pytest.param("stopped", id="stopped at its own job"),
 ])
 @pytest.mark.parametrize(("command", "stage"), [
-    pytest.param("abort", "WAITING", id="abort in waiting",
-                 marks=pytest.mark.xfail(strict=True, reason=ABANDONED_NOT_YET)),
+    pytest.param("abort", "WAITING", id="abort in waiting"),
     pytest.param("cancel", "SIGNUPS", id="cancel in signups",
                  marks=pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)),
 ])

@@ -944,8 +944,7 @@ async def test_a_second_completion_is_refused_at_once_naming_the_job(tmp_path, h
 
 @pytest.mark.parametrize("kind", [
     SEASON_CANCEL_KIND,
-    pytest.param(SEASON_ABORT_KIND,
-                 marks=pytest.mark.xfail(strict=True, reason="#740: an end of the season being set up is not yet said to be abandoned")),
+    SEASON_ABORT_KIND,
 ])
 @pytest.mark.parametrize("stopped", [False, True], ids=["waiting", "stopped"])
 async def test_a_completion_is_refused_at_once_while_another_end_of_the_season_is_in_hand(

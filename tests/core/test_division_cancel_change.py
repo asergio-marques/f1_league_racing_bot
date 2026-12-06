@@ -354,8 +354,7 @@ async def test_a_second_cancel_of_the_division_is_refused_at_once_naming_the_job
     pytest.param(SEASON_COMPLETE_KIND, "PENDING_COMPLETION",
                  id="its completion, the season pending completion"),
     pytest.param(SEASON_CANCEL_KIND, "ONGOING", id="its cancellation"),
-    pytest.param(SEASON_ABORT_KIND, "ONGOING", id="its abort",
-                 marks=pytest.mark.xfail(strict=True, reason="#740: an end of the season being set up is not yet said to be abandoned")),
+    pytest.param(SEASON_ABORT_KIND, "ONGOING", id="its abort"),
 ])
 async def test_a_division_cancel_is_refused_at_once_while_its_season_s_end_is_in_hand(
     tmp_path, kind, stage,

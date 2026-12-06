@@ -112,8 +112,6 @@ ONLY_ONCE_OPEN = (
 #: Why each test of `/season cancel` before its season's signup window opens, or with no season,
 #: fails until #740 is built.
 NOT_YET_REFUSED = "#740: /season cancel does not yet refuse in the words of the new rule"
-#: Why each test of a season being set up whose end is in hand fails until #740 is built.
-ABANDONED_NOT_YET = "#740: an end of the season being set up is not yet said to be abandoned"
 NOT_ONGOING = (
     "❌ Every division of this season is done. Complete it with `/season complete` instead."
 )
@@ -995,8 +993,7 @@ async def test_a_refusal_found_when_the_cancellation_runs_updates_the_reply_and_
 
 @pytest.mark.parametrize("kind", [
     SEASON_COMPLETE_KIND,
-    pytest.param(SEASON_ABORT_KIND,
-                 marks=pytest.mark.xfail(strict=True, reason=ABANDONED_NOT_YET)),
+    SEASON_ABORT_KIND,
 ])
 @pytest.mark.parametrize("stopped", [False, True], ids=["waiting", "stopped"])
 async def test_a_cancellation_is_refused_at_once_while_another_end_of_the_season_is_in_hand(
