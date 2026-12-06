@@ -211,6 +211,22 @@ async def _attendance_messages(db) -> frozenset[int]:
     return frozenset({4001, 4002, 4003, 4011, 4021, 4031})
 
 
+async def _signup_messages(db) -> frozenset[int]:
+    """Signup's: the signup button and the closed message in the signup channel, and the review
+    panel of each driver who has one (the second driver's wizard has posted none)."""
+    await db.execute(
+        "INSERT INTO signup_module_config (id, signup_channel_id, signup_button_message_id, "
+        "signup_closed_message_id) VALUES (1, 860, 5001, 5002)"
+    )
+    await db.execute(
+        "INSERT INTO signup_wizard_records (discord_user_id, signup_channel_id, last_activity_at, "
+        "created_at, review_panel_message_id) VALUES ('77', 861, ?, ?, 5011), "
+        "('78', 862, ?, ?, NULL)",
+        (_POSTED_AT, _POSTED_AT, _POSTED_AT, _POSTED_AT),
+    )
+    return frozenset({5001, 5002, 5011})
+
+
 #: Each part that holds messages: the module and function the purge's hook asks it through,
 #: and the seeding of every message column the part owns, handing back the ids it should hold.
 #: Every part's columns are seeded in every case, so that a reader is seen to answer for its own
@@ -224,6 +240,8 @@ _PARTS = {
                 _results_messages),
     "attendance": ("leaguebot.attendance.services.hooks.attendance_hooks", "held_messages",
                    _attendance_messages),
+    "signup": ("leaguebot.signup.services.signup_module_service", "held_messages",
+               _signup_messages),
 }
 
 _HELD_CASES = [
@@ -235,6 +253,8 @@ _HELD_CASES = [
         strict=True, reason="#753: results has no reader of the posts it holds yet")),
     pytest.param("attendance", id="attendance", marks=pytest.mark.xfail(
         strict=True, reason="#753: attendance has no reader of the check-in posts it holds yet")),
+    pytest.param("signup", id="signup", marks=pytest.mark.xfail(
+        strict=True, reason="#753: signup has no reader of the posts it holds yet")),
 ]
 
 
