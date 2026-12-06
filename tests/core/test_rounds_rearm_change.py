@@ -13,6 +13,7 @@ and its round 2 awaits its report verdicts; its rounds 3 and 4, and Am's four, a
 """
 from __future__ import annotations
 
+from datetime import timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
 
@@ -35,6 +36,7 @@ from tests.support.season_league import (
     SEASON_ID,
     SEASON_NUMBER,
     ongoing_league,
+    pending_completion_league,
     reply,
     round_id,
     seed_season_end,
@@ -167,6 +169,31 @@ async def test_re_arming_the_season_arms_every_division_s_rounds(tmp_path):
     assert len(_lines(league, f"{ADMIN_NAMED} | /season rearm | Success")) == 1, (
         league.bot.log_channel.sent
     )
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
+async def test_re_arming_a_division_in_pending_completion_arms_its_rounds_clean_ups(tmp_path):
+    """Weather and attendance on. Every round of season 3 is final and the season is pending
+    completion; Pro's round 4 was raced two hours ago, its rounds 1 to 3 weeks before. A league
+    manager's `/round rearm` for Pro goes through: it asks one re-arming of each of Pro's four
+    rounds, which owe their next-day clean-ups, and none of Am's, and replies once, "✅ Arming
+    the timed work of 4 rounds of **Pro** again: round 1, round 2, round 3, round 4.". Each
+    re-arming runs to its end, round 4's clean-ups are armed, and nothing stops the queue."""
+    league = await pending_completion_league(tmp_path, weather=True, attendance=True)
+    await league.write(
+        "UPDATE rounds SET scheduled_at = ? WHERE id = ?",
+        (league.clock.now - timedelta(hours=2)).astimezone(timezone.utc).isoformat(), R4,
+    )
+
+    interaction = await _ask_rounds(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert ("✅ Arming the timed work of 4 rounds of **Pro** again: round 1, round 2, round 3, "
+            "round 4.") in reply(interaction)
+    assert await _rearmed_rounds(league) == [R1, R2, R3, R4]
+    assert [row["state"] for row in await _kind_rows(league, REARM_KIND)] == ["DONE"] * 4
+    assert ("cleanups", [R4]) in league.armed
 
 
 # ── Refused by the season ───────────────────────────────────────────────────────────

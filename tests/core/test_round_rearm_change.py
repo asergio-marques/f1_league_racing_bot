@@ -353,13 +353,15 @@ async def _season_ended(league: Any, ended: str) -> None:
 
 @pytest.mark.xfail(strict=True, reason=MANAGER_NOT_YET)
 @pytest.mark.parametrize("case", [
-    "season's cancellation in hand", "season completed while waiting",
+    "season's cancellation in hand", "season not yet racing", "season completed while waiting",
     "season cancelled while waiting", "round deleted while waiting",
 ])
 async def test_a_manager_s_re_arming_is_refused_by_the_season_or_the_round(tmp_path, case):
     """A league manager runs `/round rearm` for Pro's round 4, Not run. (season's cancellation in
     hand) Season 3's cancellation waits on the queue: the request is refused at once with the
-    season's own words naming the job, and nothing is asked. Otherwise the request is asked and,
+    season's own words naming the job, and nothing is asked. (season not yet racing) Season 3 is
+    still having its drivers placed: the request is refused at once, and nothing is asked.
+    Otherwise the request is asked and,
     before it runs, season 3 is completed or cancelled (archived), or the round is deleted: it is
     refused when it comes up, the deleted round's in the words "⛔ That round no longer exists.
     **Nothing has been changed.**". Either way the reply is a refusal (a line of it begins ⛔, ❌
@@ -370,6 +372,9 @@ async def test_a_manager_s_re_arming_is_refused_by_the_season_or_the_round(tmp_p
     job = None
     if case == "season's cancellation in hand":
         job = await seed_season_end(league.db_path, SEASON_CANCEL_KIND)
+    elif case == "season not yet racing":
+        await league.write("UPDATE seasons SET status = 'SETUP', stage = 'PLACEMENTS' WHERE id = ?",
+                           SEASON_ID)
 
     interaction = await _manager_rearm(league, R4, 4)
     if case == "season completed while waiting":
@@ -380,9 +385,10 @@ async def test_a_manager_s_re_arming_is_refused_by_the_season_or_the_round(tmp_p
         await league.write("DELETE FROM rounds WHERE id = ?", R4)
     await run_queue(league.bot)
 
+    if case in ("season's cancellation in hand", "season not yet racing"):
+        assert await _rearmings(league) == []
     if job is not None:
         assert reply(interaction) == SEASON_END_IN_HAND[SEASON_CANCEL_KIND].format(job=job)
-        assert await _rearmings(league) == []
     elif case == "round deleted while waiting":
         assert "⛔ That round no longer exists. **Nothing has been changed.**" in reply(interaction)
     else:
