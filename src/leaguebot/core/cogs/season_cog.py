@@ -771,8 +771,8 @@ class SeasonCog(commands.Cog):
                 "\u26d4 **Some team names cannot be used as artwork filenames.** Each is "
                 "named at the head of the review. The season is **not** offered for "
                 "approval while that stands. The team list is fixed once the "
-                "configuration is confirmed, so the season must be aborted with "
-                "`/season abort` and configured again.",
+                "configuration is confirmed, so the season must be cancelled with "
+                "`/season cancel` and configured again.",
                 ephemeral=True,
             )
         if unsettled:

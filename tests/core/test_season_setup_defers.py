@@ -387,8 +387,7 @@ async def test_a_failed_first_setup_save_leaves_no_setup_behind(tmp_path):
 @pytest.mark.parametrize(
     "standing, stage, reply",
     [
-        pytest.param("SETUP", "PLACEMENTS", IN_PROGRESS, id="setup-while-one-is-in-progress",
-                     marks=pytest.mark.xfail(strict=True, reason="#740: /season setup's refusal does not yet name /season cancel")),
+        pytest.param("SETUP", "PLACEMENTS", IN_PROGRESS, id="setup-while-one-is-in-progress"),
         pytest.param("ACTIVE", "ONGOING", RACED, id="setup-while-a-season-is-being-raced"),
     ],
 )
@@ -416,8 +415,7 @@ async def test_every_season_setup_refusal_is_recorded(tmp_path, standing, stage,
 @pytest.mark.parametrize(
     "meanwhile, reply",
     [
-        pytest.param("second setup", IN_PROGRESS, id="a-second-setup-asked-before-the-first-ran",
-                     marks=pytest.mark.xfail(strict=True, reason="#740: /season setup's refusal does not yet name /season cancel")),
+        pytest.param("second setup", IN_PROGRESS, id="a-second-setup-asked-before-the-first-ran"),
         pytest.param("season raced", RACED, id="a-season-raced-by-the-time-it-runs"),
     ],
 )

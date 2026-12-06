@@ -665,7 +665,6 @@ async def test_a_team_name_that_cannot_be_a_lineup_field_is_named(db_path):
     assert "Red/Blue" in public
 
 
-@pytest.mark.xfail(strict=True, reason="#740: the review's team-names refusal does not yet name /season cancel")
 async def test_a_team_name_that_cannot_be_a_lineup_field_withholds_approval(db_path):
     """The review calls it blocking, and the confirmation refuses on it (#396). The team
     list is fixed by then, so the one remedy named is to cancel the season, which in
@@ -932,7 +931,6 @@ def _private_replies(messages) -> list[str]:
     return [text for text, ephemeral in messages if ephemeral]
 
 
-@pytest.mark.xfail(strict=True, reason="#740: the review's team-names refusal does not yet name /season cancel")
 async def test_a_phantom_points_configuration_withholds_approval(db_path):
     """Each private reply whole, and in the order a manager reads them: the image module's, then
     the points configurations', then the team names' (#283: results' replies move into results
@@ -951,7 +949,6 @@ async def test_a_phantom_points_configuration_withholds_approval(db_path):
     assert "Standrad" in _public(messages)
 
 
-@pytest.mark.xfail(strict=True, reason="#740: the review's team-names refusal does not yet name /season cancel")
 @pytest.mark.parametrize("test_mode", [
     pytest.param(False, id="a season"),
     pytest.param(True, id="a test season"),
