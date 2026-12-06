@@ -9,11 +9,18 @@ channels are chosen, and the change that carries the deletions out.
 from __future__ import annotations
 
 import importlib
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import MagicMock
 
+import discord
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
-from tests.support.held_messages import held_on
+from tests.support.change_queue import Account, button_rows
+from tests.support.channel_uses import setting_channels_given
+from tests.support.held_messages import held_messages_given, held_on
 
 # ── The stop notices still standing ───────────────────────────────────────
 
@@ -354,3 +361,276 @@ async def test_every_column_that_records_a_message_is_held_from_the_purge(tmp_pa
             for table, column in own:
                 cursor = await db.execute(f'SELECT COUNT("{column}") FROM "{table}"')
                 assert (await cursor.fetchone())[0] > 0, f"{part} leaves {table}.{column} empty"
+
+
+# ── Which messages a purge takes ──────────────────────────────────────────
+
+#: The bot's own account, and a member's.
+_ME = Account(1)
+_MEMBER = Account(4242)
+#: When the purge was confirmed: what it takes was posted before it.
+_CONFIRMED = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+
+
+def _reachable(channel_id: int, *, manage: bool = True) -> Any:
+    """A text channel the bot may read back, and may manage messages in unless *manage* is
+    False, holding no messages until `_posted` gives it some. Its history reads what stands,
+    newest first, and as Discord's does it gives only what was posted strictly before the time,
+    or the snowflake, it is handed."""
+    channel = MagicMock(spec=discord.TextChannel)
+    channel.id = channel_id
+    channel.mention = f"<#{channel_id}>"
+    channel.messages = []
+    channel.read = []
+    channel.permissions_for = MagicMock(return_value=SimpleNamespace(
+        view_channel=True, read_message_history=True, manage_messages=manage,
+    ))
+
+    async def _history(*, limit: int | None = 100, before: Any = None, **_kwargs: Any) -> Any:
+        channel.read.append(before)
+        standing = sorted(channel.messages, key=lambda message: message.id, reverse=True)
+        if before is not None:
+            cut = getattr(before, "created_at", before)
+            standing = [message for message in standing if message.created_at < cut]
+        for message in standing if limit is None else standing[:limit]:
+            yield message
+
+    channel.history = _history
+    return channel
+
+
+def _posted(channel: Any, message_id: int, author: Any, *, at: datetime,
+            view: discord.ui.View | None = None) -> Any:
+    """A message *author* posted in *channel* at *at*, carrying *view*'s buttons where given."""
+    message = MagicMock(spec=discord.Message)
+    message.id = message_id
+    message.author = author
+    message.channel = channel
+    message.created_at = at
+    message.components = button_rows(view)
+    channel.messages.append(message)
+    return message
+
+
+async def _taken(channel: Any, *, held: frozenset[int] = frozenset()) -> set[int]:
+    """The ids of the messages a purge confirmed at `_CONFIRMED` would take from *channel*."""
+    from leaguebot.core.services.test_mode.test_mode_purge import purgeable
+
+    return {message.id for message in await purgeable(channel, _ME, held, _CONFIRMED)}
+
+
+@pytest.mark.xfail(strict=True, reason="#753: there is no purge choosing the messages to delete yet")
+async def test_a_purge_deletes_only_the_bot_s_messages():
+    """Channel 700 holds, oldest first, the bot's stale message 11, a member's message 12 and the
+    bot's stale message 13, all posted the day before the purge was confirmed. The purge takes 11
+    and 13, and never the member's."""
+    channel = _reachable(700)
+    yesterday = _CONFIRMED - timedelta(days=1)
+    _posted(channel, 11, _ME, at=yesterday)
+    _posted(channel, 12, _MEMBER, at=yesterday)
+    _posted(channel, 13, _ME, at=yesterday)
+
+    assert await _taken(channel) == {11, 13}
+
+
+@pytest.mark.xfail(strict=True, reason="#753: there is no purge choosing the messages to delete yet")
+async def test_a_purge_leaves_the_posts_the_bot_relies_on():
+    """Channel 700 holds three of the bot's messages from the day before: 21, a post some part of
+    the bot still holds a record of (a lineup, say); 22, a post still carrying a button (as a
+    driver's signup buttons do, whose ids are kept nowhere); and 23, a stale post. The purge,
+    handed 21 as held, takes 23 alone."""
+    channel = _reachable(700)
+    yesterday = _CONFIRMED - timedelta(days=1)
+    _posted(channel, 21, _ME, at=yesterday)
+    view = discord.ui.View()
+    view.add_item(discord.ui.Button(label="Sign up", custom_id="signup:start"))
+    _posted(channel, 22, _ME, at=yesterday, view=view)
+    _posted(channel, 23, _ME, at=yesterday)
+
+    assert await _taken(channel, held=frozenset({21})) == {23}
+
+
+@pytest.mark.xfail(strict=True, reason="#753: there is no purge choosing the messages to delete yet")
+async def test_a_purge_spares_what_was_posted_after_it_was_confirmed():
+    """Channel 700 holds the bot's message 31, posted a minute before the purge was confirmed,
+    32 posted the moment it was confirmed (its own acknowledgement, say) and 33 a minute after.
+    The purge takes 31 alone."""
+    channel = _reachable(700)
+    _posted(channel, 31, _ME, at=_CONFIRMED - timedelta(minutes=1))
+    _posted(channel, 32, _ME, at=_CONFIRMED)
+    _posted(channel, 33, _ME, at=_CONFIRMED + timedelta(minutes=1))
+
+    assert await _taken(channel) == {31}
+
+
+# ── Which channels a purge covers ─────────────────────────────────────────
+
+
+async def _seed_channels(db) -> None:
+    """Every kind of channel the bot holds, over two seasons (`_seed_league`'s): the server's
+    interaction 100, log 101 and hub 102; the completed season's division 1 with lineup 110,
+    calendar 111 and forecast 112, and its results 130, standings 131 and verdicts 132; the live
+    season's division 2 with lineup 120, calendar 121 and forecast 122, and its check-in 140 and
+    attendance 141; a check-in call posted in 142 before attendance's channel moved; signup's
+    channel 150; a season review prompt posted in 170. And the channels the bot created: a
+    driver's signup wizard 151, a round's submission channel 160 and its amendment channel 161."""
+    await db.execute(
+        "INSERT INTO server_configs (id, interaction_channel_id, log_channel_id, hub_channel_id) "
+        "VALUES (1, 100, 101, 102)"
+    )
+    for division_id, lineup, calendar, forecast in ((1, 110, 111, 112), (2, 120, 121, 122)):
+        await db.execute(
+            "UPDATE divisions SET lineup_channel_id = ?, calendar_channel_id = ?, "
+            "forecast_channel_id = ? WHERE id = ?",
+            (lineup, calendar, forecast, division_id),
+        )
+    await db.execute(
+        "INSERT INTO division_results_config (division_id, results_channel_id, "
+        "standings_channel_id, penalty_channel_id) VALUES (1, 130, 131, '132')"
+    )
+    await db.execute(
+        "INSERT INTO attendance_division_config (division_id, rsvp_channel_id, "
+        "attendance_channel_id) VALUES (2, '140', '141')"
+    )
+    await db.execute(
+        "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
+        "posted_at) VALUES (2, 2, '4011', '142', ?)",
+        (_POSTED_AT,),
+    )
+    await db.execute("INSERT INTO signup_module_config (id, signup_channel_id) VALUES (1, 150)")
+    await db.execute(
+        "INSERT INTO signup_wizard_records (discord_user_id, signup_channel_id, last_activity_at, "
+        "created_at) VALUES ('77', 151, ?, ?)",
+        (_POSTED_AT, _POSTED_AT),
+    )
+    await db.execute(
+        "INSERT INTO round_submission_channels (round_id, channel_id, created_at) "
+        "VALUES (2, 160, ?)",
+        (_POSTED_AT,),
+    )
+    await db.execute(
+        "INSERT INTO round_amend_channels (round_id, channel_id, session_types, created_at) "
+        "VALUES (1, 161, '[\"RACE\"]', ?)",
+        (_POSTED_AT,),
+    )
+    await db.execute(
+        "INSERT INTO season_review_prompts (message_id, season_id, channel_id, reviewer_id, "
+        "review, posted_at) VALUES (1031, 1, 170, 700, 'placements', ?)",
+        (_POSTED_AT,),
+    )
+
+
+@pytest.mark.xfail(strict=True, reason="#753: there is no purge choosing its channels yet")
+async def test_a_purge_with_no_channel_covers_every_configured_channel_but_the_log(tmp_path):
+    """The league holds every kind of channel `_seed_channels` gives, over a completed season and
+    a live one. A purge naming no channel covers every one of them the bot posts to or reads
+    from, in either season, core's and each module's alike, and the channels it posted in since
+    moved; it leaves out the log channel 101, and the wizard, submission and amendment channels
+    151, 160 and 161 the bot created, which only naming them reaches."""
+    from leaguebot.core.services.test_mode.test_mode_purge import purge_channels
+
+    path = str(tmp_path / "league.db")
+    await run_migrations(path)
+    async with get_connection(path) as db:
+        await _seed_league(db)
+        await _seed_channels(db)
+        await db.commit()
+
+    covered = await purge_channels(path, **setting_channels_given(path))
+
+    assert set(covered) == {
+        100, 102, 110, 111, 112, 120, 121, 122, 130, 131, 132, 140, 141, 142, 150, 170,
+    }
+
+
+# ── The preview ───────────────────────────────────────────────────────────
+
+
+def _server(*channels: Any) -> Any:
+    """The league's server, holding *channels* and no other, the bot in it as `_ME`."""
+    known = {channel.id: channel for channel in channels}
+    guild = MagicMock(spec=discord.Guild)
+    guild.me = _ME
+    guild.get_channel = MagicMock(side_effect=known.get)
+    return guild
+
+
+async def _server_league(tmp_path) -> str:
+    """A league whose server's interaction channel is 100, its log channel 101 and its hub 102,
+    and which holds no season yet."""
+    path = str(tmp_path / "league.db")
+    await run_migrations(path)
+    async with get_connection(path) as db:
+        await db.execute(
+            "INSERT INTO server_configs (id, interaction_channel_id, log_channel_id, "
+            "hub_channel_id) VALUES (1, 100, 101, 102)"
+        )
+        await db.commit()
+    return path
+
+
+async def _preview(path: str, guild: Any, *, channel_id: int | None) -> Any:
+    """What a league admin is shown before confirming a purge of *channel_id*, or of every
+    channel it covers for None, asked of the purge's one service call."""
+    from leaguebot.core.services.test_mode.test_mode_purge import preview
+
+    return await preview(
+        path, guild, _ME, channel_id=channel_id, before=_CONFIRMED,
+        **setting_channels_given(path), **held_messages_given(path),
+    )
+
+
+@pytest.mark.xfail(strict=True, reason="#753: there is no purge preview to refuse the log channel")
+async def test_a_purge_naming_the_log_channel_is_refused(tmp_path):
+    """The log channel 101 holds a stale message of the bot's. A league admin asks to purge 101
+    by name: the preview refuses it, saying it is the log channel, counts nothing, and never
+    reads the log channel back."""
+    path = await _server_league(tmp_path)
+    log = _reachable(101)
+    _posted(log, 51, _ME, at=_CONFIRMED - timedelta(days=1))
+
+    outcome = await _preview(path, _server(log), channel_id=101)
+
+    assert outcome.refusal is not None and "log channel" in outcome.refusal
+    assert not outcome.counts
+    assert log.read == []
+
+
+#: The ways the hub channel 102 can be out of the purge's reach: gone from the server, or one
+#: where the bot may not manage messages.
+_UNREACHABLE = [
+    pytest.param(None, id="gone"),
+    pytest.param(False, id="no-manage-messages"),
+]
+
+
+@pytest.mark.parametrize("manage", _UNREACHABLE)
+@pytest.mark.xfail(strict=True, reason="#753: there is no purge preview to pass a channel over")
+async def test_a_purge_refuses_a_channel_it_cannot_clear_when_named_and_passes_it_over_in_a_sweep(
+    tmp_path, manage
+):
+    """The interaction channel 100 holds two stale messages of the bot's; the hub channel 102 is
+    gone from the server, or one where the bot may not manage messages. Named outright, 102 is
+    refused, the refusal naming it. In a purge naming no channel, 102 is passed over and named as
+    passed over, and the purge goes ahead with 100's two messages counted; the log channel 101 is
+    counted in neither."""
+    path = await _server_league(tmp_path)
+    interaction = _reachable(100)
+    yesterday = _CONFIRMED - timedelta(days=1)
+    _posted(interaction, 61, _ME, at=yesterday)
+    _posted(interaction, 62, _ME, at=yesterday)
+    log = _reachable(101)
+    channels = [interaction, log]
+    if manage is not None:
+        channels.append(_reachable(102, manage=manage))
+    guild = _server(*channels)
+
+    named = await _preview(path, guild, channel_id=102)
+    swept = await _preview(path, guild, channel_id=None)
+
+    assert named.refusal is not None and "<#102>" in named.refusal
+    assert not named.counts
+    assert swept.refusal is None
+    assert 102 in swept.passed_over
+    assert swept.counts.get(100) == 2
+    assert 102 not in swept.counts and 101 not in swept.counts
