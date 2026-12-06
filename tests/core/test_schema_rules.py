@@ -439,7 +439,6 @@ async def test_a_classification_post_s_occasions_match_the_enum(db_path):
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#721: results_module_config has no standings_kept column and no StandingsKept enum yet")
 async def test_the_standings_kept_choices_match_the_enum(db_path):
     """How many rounds' standings a standings channel keeps is written twice, in the CHECK list
     on `results_module_config.standings_kept` and in results' `StandingsKept`, and must not

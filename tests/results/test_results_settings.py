@@ -634,7 +634,6 @@ async def test_toggling_reserve_visibility_records_it_against_the_division(tmp_p
     assert audit["old_value"] != audit["new_value"]
 
 
-@pytest.mark.xfail(strict=True, reason="#721: there is no standings setting to read yet")
 @pytest.mark.parametrize("row", ["results on", "no row"])
 async def test_a_league_that_never_chose_keeps_every_round_s_standings(tmp_path, row):
     """A league that never ran `/results standings keep` reads "every round", as every league
