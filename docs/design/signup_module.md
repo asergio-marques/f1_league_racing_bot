@@ -77,8 +77,9 @@ Records are inserted, never overwritten, save that a correction updates the one 
 
 **A signup outlives the driver who made it, and the account it is kept under may be taken again.**
 A signup is kept by account and is never deleted with its driver, only when its season is deleted,
-an abort included. No path in the bot deletes a fake driver who has signed up: core's roster refuses
-to remove one, and no way out of test mode deletes a fake driver. A database the bot did not write
+an abort or a cancel before the season is raced included. No path in the bot deletes a fake driver
+who has signed up: core's roster refuses to remove one, and no way out of test mode deletes a fake
+driver. A database the bot did not write
 under that refusal may still carry a signup under an account no driver holds, though, and a new fake
 driver given that account would show it. Signup therefore says, on request, which accounts hold any
 signup record (`signed_up_on`), which core asks so as to give no such account to a new fake driver
