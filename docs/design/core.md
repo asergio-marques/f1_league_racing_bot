@@ -971,8 +971,7 @@ in three passes, each naming every fault of its kind: the text at the form (`par
 a line that is not `<@id>, division, team`); the names by the command (the driver, the division, the
 team, the profile); and the seats, the drivers' states, test mode and the capacity by the change.
 Between the first and the second, before any line is looked up, the command refuses the whole list
-once where the stage places no drivers (every ongoing stage places a driver already holding a
-confirmed seat) or the season is archived; the change judges the stage, and the profile, again. Each group hands `AssignBulkModal` a `Resolver` for the mention on a line: the
+once where the stage places no drivers or the season is archived; the change judges the stage, and the profile, again. Each group hands `AssignBulkModal` a `Resolver` for the mention on a line: the
 member group's checks that the account is in the server and swaps a past account for the current
 one, as a single `/driver assign` does; the test-mode group's goes through `resolve_driver`. The core
 specification's "Placement into a division and team" and "Fake drivers and rosters" give the rule.
@@ -1002,16 +1001,13 @@ but that save's own connection"), so a trial write inside the save could not ask
 the capacity refusals.
 
 Whether a line's driver holds a confirmed seat is read in the third pass (`_judged`) with the stage,
-and marks the line `confirmed` where the season is ongoing: the line is then judged and saved as
-`/driver assign` judges and saves a further seat, `uncommitted_only` off. A line for a driver
-holding none is refused by its number where the stage is ongoing but not placing, so the list
-stays all or nothing. A confirmed line's grant and division are gathered while the save writes and
-planned after it, in a fixed order: one role job per account, the grants of its lines joined and
-without repeats (a fake driver's being empty, it plans none), then one lineup per division, in the
-order first touched, each followed by the deletion of the one it replaces (`steps_after_save`, which
-`_change` plans a move's with). One job per driver rather than per line keeps a driver listed twice
-from being granted a role twice, and a lineup once per division keeps a list from posting the
-same lineup as often as it has lines in it.
+and marks the line `confirmed`: the line is then judged and saved as `/driver assign` judges and
+saves a further seat, `uncommitted_only` off, so the list stays all or nothing (the core
+specification's "Placement into a division and team" gives the rules for which lines are refused and
+what follows a confirmed one). A confirmed line's grant and division are gathered while the save
+writes and handed back as the jobs to plan after it, in a fixed order: the grants of an account's
+lines joined without repeats, then the divisions in the order first touched, planned with
+`steps_after_save`, which `_change` plans a move's with.
 
 **A driver's history outlives the profile.** `driver_history_entries` names the driver by account
 and lets go of the profile on delete. `delete_driver_profiles` (`season_lifecycle_service`) is the
