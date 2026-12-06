@@ -123,6 +123,77 @@ async def _weather_messages(db) -> frozenset[int]:
     return frozenset({2001, 2002, 2011})
 
 
+async def _results_messages(db) -> frozenset[int]:
+    """Results': each session's results post and its parts, a round's standings and a season's
+    classification posts and their parts, a called-off note, a submission channel's four prompts,
+    a config choice, a penalty's and an appeal's announcement and parts, a verdict banner, the
+    announcements an amendment superseded and noted, and a review lock warning. The ids some of
+    these keep as text are held as ids all the same."""
+    await db.execute(
+        "INSERT INTO session_results (round_id, division_id, session_type, results_message_id, "
+        "results_message_ids) VALUES (1, 1, 'RACE', 3001, '[3001, 3002]'), "
+        "(2, 2, 'QUALIFYING', 3011, NULL)"
+    )
+    await db.execute(
+        "INSERT INTO round_standings_posts (round_id, division_id, standings_message_id, "
+        "constructor_standings_message_id, standings_message_ids, "
+        "constructor_standings_message_ids) VALUES (2, 2, 3021, 3022, '[3021, 3023]', "
+        "'[3022, 3024]')"
+    )
+    await db.execute(
+        "INSERT INTO classification_posts (division_id, occasion, standings_message_id, "
+        "constructor_standings_message_id, standings_message_ids, "
+        "constructor_standings_message_ids) VALUES (1, 'SEASON_FINAL', 3031, 3032, "
+        "'[3031, 3033]', '[3032, 3034]')"
+    )
+    await db.execute(
+        "INSERT INTO called_off_notes (division_id, round_id, channel_id, message_id) "
+        "VALUES (2, 2, '900', '3041')"
+    )
+    await db.execute(
+        "INSERT INTO round_submission_channels (round_id, channel_id, created_at, "
+        "prompt_message_id, resubmit_prompt_message_id, appeals_prompt_message_id, "
+        "approval_message_id) VALUES (2, 901, ?, 3051, 3052, 3053, 3054)",
+        (_POSTED_AT,),
+    )
+    await db.execute(
+        "INSERT INTO config_choices (message_id, channel_id, round_id, session_type) "
+        "VALUES (3061, 901, 2, 'RACE')"
+    )
+    await db.execute(
+        "INSERT INTO penalty_records (penalty_type, description, justification, applied_by, "
+        "applied_at, announcement_channel_id, announcement_message_id, announcement_message_ids) "
+        "VALUES ('TIME', 'a penalty', 'a reason', '700', ?, '902', '3071', '[3071, 3072]')",
+        (_POSTED_AT,),
+    )
+    await db.execute(
+        "INSERT INTO appeal_records (penalty_type, description, justification, submitted_by, "
+        "submitted_at, announcement_channel_id, announcement_message_id, "
+        "announcement_message_ids) VALUES ('TIME', 'an appeal', 'a reason', '700', ?, '902', "
+        "'3081', '[3081, 3082]')",
+        (_POSTED_AT,),
+    )
+    await db.execute(
+        "INSERT INTO verdict_banner_messages (round_id, channel_id, message_id, posted_at) "
+        "VALUES (2, '902', '3091', ?)",
+        (_POSTED_AT,),
+    )
+    await db.execute(
+        "INSERT INTO round_amend_channels (round_id, channel_id, session_types, created_at, "
+        "superseded_announcements) VALUES (1, 903, '[\"RACE\"]', ?, ?)",
+        (_POSTED_AT, '[{"anchor": "3101", "chunks": "[3101, 3102]", "channel_id": "902", '
+                     '"driver_user_id": 77}]'),
+    )
+    await db.execute(
+        "INSERT INTO review_lock_warnings (message_id, channel_id, due_at) VALUES (3111, 904, ?)",
+        (_POSTED_AT,),
+    )
+    return frozenset({
+        3001, 3002, 3011, 3021, 3022, 3023, 3024, 3031, 3032, 3033, 3034, 3041,
+        3051, 3052, 3053, 3054, 3061, 3071, 3072, 3081, 3082, 3091, 3101, 3102, 3111,
+    })
+
+
 #: Each part that holds messages: the module and function the purge's hook asks it through,
 #: and the seeding of every message column the part owns, handing back the ids it should hold.
 #: Every part's columns are seeded in every case, so that a reader is seen to answer for its own
@@ -132,6 +203,8 @@ _PARTS = {
              _core_messages),
     "weather": ("leaguebot.weather.services.forecast_cleanup_service", "held_messages",
                 _weather_messages),
+    "results": ("leaguebot.results.services.module.results_purge_service", "held_messages",
+                _results_messages),
 }
 
 _HELD_CASES = [
@@ -139,6 +212,8 @@ _HELD_CASES = [
         strict=True, reason="#753: core has no reader of the messages it holds yet")),
     pytest.param("weather", id="weather", marks=pytest.mark.xfail(
         strict=True, reason="#753: weather has no reader of the forecasts it holds yet")),
+    pytest.param("results", id="results", marks=pytest.mark.xfail(
+        strict=True, reason="#753: results has no reader of the posts it holds yet")),
 ]
 
 
