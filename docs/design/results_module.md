@@ -300,7 +300,7 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 | `module.on:results` | core's `/module enable results` | a `Setting`: before it, `check_kept_channels`; then **the flag, the clear of each channel another setting took, and the audit entries**; then the hub's refresh and the sweep armed, each an `After` step |
 | `module.off:results` | core's `/module disable results` | **`switch_off`**: the season erased, the flag down, attendance off where cascaded, the rounds waiting on results closed; `disarm_sweep`; one `take_down` for each message or channel; **`close`** |
 | `results.rounds.sync`, `results.standings.sync` | `/results rounds sync`, `/results standings sync` | each round's posts, each followed by the deletion of what it replaces; `close`. Repeatable |
-| `results.amend.open` | `/results rounds amend` | `delete_stale`, the channel made and recorded, `post_opening`, the first prompt, `arm_lapse` |
+| `results.amend.open` | `/results rounds amend` | `plan_open`, which plans `delete_stale` (where a finished amendment's row stands) and the channel's creation; the channel made and recorded, which plans `post_opening`, the first prompt and `arm_lapse` |
 | `results.submission.open` | `/test-mode advance`, through `advance_step` | as under "A timer" |
 
 **A button**
@@ -340,7 +340,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 | Kind | Asked by | Jobs |
 |---|---|---|
 | `results.submission.open` | the round's `results` job, through `ask_round_start` | `start_round`†, the round off Not run through core's writer, or, with results off, the round FINAL and the wind-down asked; `create_channel`†, the channel recorded with its mark; `post_opening`; the first prompt |
-| `results.amend.lapse` | the `amend_lapse` timer, the amendment sweep, or a restart | `names`; **`revert`**, as the cancel's; `delete_channel`; `record_lapse`. Repeatable |
+| `results.amend.lapse` | the `amend_lapse` timer, the amendment sweep, or a restart | `names`; **`revert`**, as the cancel's, which plans `record_lapse` then `delete_channel` or, where a restart finds the amendment already closed, `forget_channel` alone, and, where the sweep finds it claimed, nothing. Repeatable |
 | `results.review.lock.clear` | the `review_lock_clear` timer | `delete_warning`, its record deleting the row |
 
 **A restart**

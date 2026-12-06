@@ -76,6 +76,7 @@ PLACEMENTS = "/season placements-review"
 TAKE_DOWN = "season.review.take_down"
 BOT_USER = SimpleNamespace(id=1, name="LeagueBot")
 
+
 def _alex() -> Any:
     alex = MagicMock()
     alex.id = REVIEWER
@@ -752,6 +753,90 @@ async def test_a_picture_that_will_not_draw_withholds_the_button_and_is_told_in_
         assert (await cursor.fetchone())[0] == 0
 
 
+@pytest.mark.parametrize(("view", "review", "pictures", "question", "said"), [
+    pytest.param("approve", PLACEMENTS, PICTURES, QUESTION, "\u2705 Placements review posted.",
+                 id="approve"),
+    pytest.param("mid_season", PLACEMENTS, PICTURES, QUESTION,
+                 "\u2705 Placements review posted.", id="mid_season"),
+    pytest.param("configuration", "/season config-review", [], QUESTION,
+                 "\u2705 Configuration review posted.", id="configuration"),
+    pytest.param("configuration", "/season config-review", [], None,
+                 "\u2705 Configuration review posted.", id="configuration_with_report_faults"),
+])
+async def test_a_review_posted_with_nothing_at_fault_says_so_in_the_reviewer_s_reply(
+        posting, view, review, pictures, question, said):
+    """Alex's review of season 1 is posted with no picture that will not draw and no image
+    notices: a placements review before approval or mid-season, carrying Pro's calendar and
+    lineup, or a configuration review, which draws nothing, offered for confirmation or, its
+    report holding a fault, posted with no question. Once the queue runs, Alex's reply, which
+    said the review was under way, is updated to exactly "✅ Placements review posted." or
+    "✅ Configuration review posted.", never left as it was (#588)."""
+    _attach(posting)
+    interaction = member_interaction(posting.bot, user=_alex())
+    interaction.channel_id = REVIEW_CHANNEL
+    await posting.bot.change_queue.ask(
+        POST,
+        {**_payload(), "view": view, "review": review, "pictures": pictures,
+         "question": question},
+        interaction=interaction, what="posting the review",
+    )
+    await run_queue(posting.bot)
+
+    assert await stopped_job(posting.db_path) is None
+    assert updated_reply(interaction) == said
+
+
+@pytest.mark.parametrize(("refused", "job", "said"), [
+    pytest.param(
+        {QUESTION}, "post_question",
+        "⚠️ The review's question was not posted, so it cannot be answered: run "
+        "`/season placements-review` again.",
+        id="question"),
+    pytest.param(
+        {REPORT[1]}, "post_report",
+        "✅ Placements review posted.\n⚠️ A section of the review was not posted.",
+        id="report_section"),
+    pytest.param(
+        {"\U0001f3ce️ **Lineup**", PICTURES[1]["text"]}, "draw_and_post",
+        "✅ Placements review posted.\n⚠️ **Pro lineup** was not drawn and posted.",
+        id="picture"),
+])
+async def test_a_review_whose_posting_job_was_discarded_names_what_was_not_done(
+        posting, refused, job, said):
+    """Discord fails every post of one part of Alex's placements review in channel 700: its
+    question, the second section of its report, or Pro's lineup (as a picture and as text
+    alike). The queue stops at that job and a league admin discards it, and the rest of the
+    review runs on. Alex's reply, which said the review was under way, is updated to name what
+    was not done: a discarded question says it was not posted and cannot be answered, and to run
+    `/season placements-review` again, with no "✅ Placements review posted."; a discarded report
+    section or picture follows "✅ Placements review posted." with a line saying that section, or
+    that picture by name, was not posted. The line saying the review was stopped stands above
+    it."""
+    _attach(posting)
+    send = posting.channel.send.side_effect
+
+    async def _refusing(content: str = "", **kwargs: Any) -> Any:
+        if content in refused:
+            raise http_error(status=500, text="Discord failed")
+        return await send(content, **kwargs)
+
+    posting.channel.send = AsyncMock(side_effect=_refusing)
+    interaction = await _review(posting)
+    await run_queue(posting.bot)
+
+    stopped = await stopped_job(posting.db_path)
+    assert stopped is not None and stopped["name"] == job
+    await discard_job(posting.bot)
+
+    assert await stopped_job(posting.db_path) is None
+    [change] = await _changes(posting, POST)
+    assert change["state"] == "DONE"
+    # The reply said the review was stopped, then was updated to its outcome beneath.
+    stopped_line, outcome = updated_reply(interaction).split("\n", 1)
+    assert stopped_line.startswith("\u274c Posting the placements review is stopped")
+    assert outcome == said
+
+
 @pytest.mark.parametrize(("view", "withheld"), [
     ("mid_season", "the placements are **not** offered for confirmation"),
     ("configuration", "the configuration is **not** offered for confirmation"),
@@ -926,7 +1011,11 @@ async def test_the_builder_s_drawing_of_a_review_lineup_that_will_not_draw_keeps
         assert raised.value.source is FaultSource.LEAGUE
 
 
-@pytest.mark.parametrize("outcome", ["posted", "refused-then-retried", "lineup-not-drawn"])
+@pytest.mark.parametrize("outcome", [
+    "posted",
+    "refused-then-retried",
+    "lineup-not-drawn",
+])
 async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_posting_job(
         posting, monkeypatch, tmp_path, outcome):
     """The real change types are registered, as the builder registers them, and the drawing the
@@ -951,7 +1040,8 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
     In every case Alex's reply ends in one "Image notices" section listing each picture's grouped
     notices under the picture's name, "Pro calendar" and "Pro lineup", linked to the log channel's message
     holding it (Constitution XIV.4; image spec, render notices). Where both pictures were posted,
-    the reply opens "✅ Review posted." and the section follows; where the lineup was not drawn,
+    the reply opens "✅ Placements review posted." and the section follows after a blank line;
+    where the lineup was not drawn,
     the fault block comes first and the section after it."""
     from leaguebot.core.services.modules.image_drawing import LineupPicture
     from tests.support.calendar_drawing import CalendarDrawingStub, draw_calendars_with
@@ -1033,7 +1123,7 @@ async def test_a_review_s_lineup_and_calendar_notices_reach_the_log_once_in_its_
         assert told.index("⛔ **A graphic could not be drawn for this review.**") < told.index(
             "\n\n⚠️ **Image notices**\n"), told
     else:
-        assert "✅ Review posted.\n\n⚠️ **Image notices**\n" in told, told
+        assert "✅ Placements review posted.\n\n⚠️ **Image notices**\n" in told, told
 
 
 async def test_a_review_picture_s_repeated_notice_is_counted_once_in_the_log_and_the_reply(

@@ -11,7 +11,10 @@ change where it stood for `restart_queue` to carry on.
 
 `league_double` and `member_interaction` are the Discord side the queue's own tests need: a bot whose
 log channel records what it is sent, and a member's interaction recording its reply and the updates
-to it.
+to it. The interaction refuses an empty message as Discord does (#588): an edit of the reply, a
+follow-up, or an edit of the follow-up, with no text and nothing else to show, raises
+`400 Bad Request (error code: 50006)` and is noted in `refused_empty_replies`, which
+`tests/conftest.py` fails the test on.
 
 `posted_earlier` stands a message the bot posted earlier in a channel, with the buttons it carries,
 and `read_back` gives the channel a history to read it back by.
@@ -45,7 +48,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import DEFAULT, AsyncMock, MagicMock
 
 import discord
 
@@ -514,10 +517,13 @@ def post_in(channel: Any, author: Any, *, fails: Exception | None = None) -> Any
 
 
 def http_error(cls: type[discord.HTTPException] = discord.HTTPException, *, status: int = 500,
-               text: str = "Discord failed") -> discord.HTTPException:
-    """An exception of *cls* as discord.py raises it."""
+               text: str = "Discord failed", code: int | None = None) -> discord.HTTPException:
+    """An exception of *cls* as discord.py raises it, carrying Discord's JSON error *code* where
+    one is given."""
     response = MagicMock(status=status, reason=text)
-    return cls(response, text)
+    if code is None:
+        return cls(response, text)
+    return cls(response, {"code": code, "message": text})
 
 
 async def seed_server(db_path: str) -> None:
@@ -784,12 +790,60 @@ def member_interaction(bot: Any, *, user: Any = None, created_at: datetime | Non
     # A press answered by editing the message its buttons are on, as a panel closes in place.
     interaction.response.edit_message = AsyncMock(side_effect=_answer)
     interaction.response.is_done = MagicMock(side_effect=lambda: answered["done"])
-    interaction.edit_original_response = AsyncMock()
+    interaction.edit_original_response = AsyncMock(
+        side_effect=_refusing_empty("edit_original_response", edit=True))
     # A follow-up sent with `wait=True` is a message the queue edits, as Discord's is.
     followed = MagicMock()
-    followed.edit = AsyncMock()
-    interaction.followup.send = AsyncMock(return_value=followed)
+    followed.edit = AsyncMock(side_effect=_refusing_empty("followup message edit", edit=True))
+    interaction.followup.send = AsyncMock(
+        side_effect=_refusing_empty("followup.send", edit=False), return_value=followed)
     return interaction
+
+
+#: Discord's JSON error code for a message with nothing in it.
+EMPTY_MESSAGE_CODE = 50006
+#: What Discord says with it.
+EMPTY_MESSAGE_TEXT = "Cannot send an empty message"
+#: What a member's interaction refused as empty since the test began, as "<what>: <content>".
+_REFUSED_EMPTY: list[str] = []
+#: What else than text can fill a message, so that one carrying it is not empty.
+_SHOWN_OTHERWISE = ("embed", "embeds", "file", "files", "attachments", "view")
+
+
+def _refusing_empty(what: str, *, edit: bool) -> Any:
+    """A side effect refusing an empty message as Discord does: `400 Bad Request (error code:
+    50006)`. A send is empty where it carries no text and nothing else to show; an edit, where it
+    sets the text to nothing and adds nothing else, an edit leaving the text alone being no
+    change to it. The refusal is noted in `refused_empty_replies`."""
+
+    def _check(*args: Any, **kwargs: Any) -> Any:
+        if args:
+            content: Any = args[0]
+        elif "content" in kwargs:
+            content = kwargs["content"]
+        elif edit:
+            return DEFAULT
+        else:
+            content = None
+        if any(kwargs.get(name) for name in _SHOWN_OTHERWISE):
+            return DEFAULT
+        if content is not None and str(content).strip():
+            return DEFAULT
+        _REFUSED_EMPTY.append(f"{what}: {content!r}")
+        raise http_error(status=400, text=EMPTY_MESSAGE_TEXT, code=EMPTY_MESSAGE_CODE)
+
+    return _check
+
+
+def refused_empty_replies() -> list[str]:
+    """Every empty message a member's interaction refused since the test began, oldest first."""
+    return list(_REFUSED_EMPTY)
+
+
+def forget_refused_empty_replies() -> None:
+    """Forget the empty messages refused so far, as each test begins and as a test that refuses
+    one on purpose ends."""
+    _REFUSED_EMPTY.clear()
 
 
 def panel_closings(*edits: Any) -> list[str]:

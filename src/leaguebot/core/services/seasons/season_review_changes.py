@@ -694,12 +694,58 @@ def season_review_post_change(
     async def describe_arm(ctx: StepContext) -> str:
         return "arming the five minutes of the review's question"
 
+    def not_done(ctx: OutcomeContext) -> list[str]:
+        """A line for each job an admin discarded (a discarded job is done with a ``discarded``
+        result and no fault), saying what was not done."""
+        review, channel = str(ctx.payload["review"]), ctx.payload["channel_id"]
+        lines: list[str] = []
+        for view in ctx.steps:
+            if "discarded" not in (view.result or {}):
+                continue
+            if view.name == POST_DRAWING_NOTICE:
+                lines.append(
+                    "\u26a0\ufe0f The notice that the review is being drawn was not posted."
+                )
+            elif view.name == DRAW_AND_POST:
+                picture = str(view.payload.get("picture", {}).get("name", "A picture"))
+                lines.append(f"\u26a0\ufe0f **{picture}** was not drawn and posted.")
+            elif view.name == DELETE_DRAWING_NOTICE:
+                lines.append(
+                    f"\u26a0\ufe0f The drawing notice was not deleted from <#{channel}>: delete "
+                    "it by hand."
+                )
+            elif view.name == POST_REPORT:
+                lines.append("\u26a0\ufe0f A section of the review was not posted.")
+            elif view.name == POST_QUESTION:
+                lines.append(
+                    "\u26a0\ufe0f The review's question was not posted, so it cannot be "
+                    f"answered: run `{review}` again."
+                )
+            elif view.name == ARM_EXPIRY:
+                lines.append(
+                    "\u26a0\ufe0f The five minutes of the review's question were not armed, so "
+                    "it does not expire on its own."
+                )
+        return lines
+
     def outcome(ctx: OutcomeContext) -> str:
         faults = _faults(ctx)
         section = drawn_notices_section(drawn_notices_of(ctx.steps, DRAW_AND_POST))
+        undone = not_done(ctx)
         if not faults:
-            # A review that drew with notices says it was posted, so that the section has a reply.
-            return f"\u2705 Review posted.\n\n{section}" if section else ""
+            # Discord refuses an empty edit, so a review always says what became of it: posted,
+            # naming which, unless its question was discarded, then what was not done.
+            posted = (
+                "\u2705 Configuration review posted."
+                if str(ctx.payload.get("view", "approve")) == "configuration"
+                else "\u2705 Placements review posted."
+            )
+            question_discarded = any(
+                view.name == POST_QUESTION and "discarded" in (view.result or {})
+                for view in ctx.steps
+            )
+            text = "\n".join(undone if question_discarded else [posted, *undone])
+            return f"{text}\n\n{section}" if section else text
         body = "\n".join(f"\u2022 **{name}**: {fault}" for name, fault, _ in faults)
         # The review's family words what is withheld: a season's approval, or the placements'
         # (or the configuration's) confirmation, as the review's other faults say.
@@ -715,6 +761,8 @@ def season_review_post_change(
             f"while that stands, so no question was posted. "
             f"{_remedies(faults, str(ctx.payload['review']))}"
         )
+        if undone:
+            text = "\n".join([text, *undone])
         return f"{text}\n\n{section}" if section else text
 
     return ChangeType(

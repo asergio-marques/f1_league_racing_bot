@@ -349,16 +349,40 @@ def pytest_runtest_call(item):
     The connections the bot keeps idle to lend again are closed here too, before that wait, which
     would otherwise wait on each of their threads (`stop_started_queues`); and where the test
     started no queue, closed all the same.
+
+    A test whose call went through is then failed where a member's reply was left empty
+    (`no_member_reply_left_empty`); one whose call failed already is reported for that failure
+    alone, the empty reply forgotten, rather than failed a second time at its teardown.
     """
     before = set(threading.enumerate())
+    called = False
     try:
-        return (yield)
+        result = yield
+        called = True
     finally:
         queues = sys.modules.get("tests.support.change_queue")
         if queues is not None:
             queues.stop_started_queues(started_before=before)
+            if not called:
+                queues.forget_refused_empty_replies()
         else:
             close_lent_connections()
+    _fail_on_a_member_reply_left_empty()
+    return result
+
+
+def _fail_on_a_member_reply_left_empty() -> None:
+    """Fail the test where a member's interaction refused an empty message during it."""
+    queues = sys.modules.get("tests.support.change_queue")
+    refused = queues.refused_empty_replies() if queues is not None else []
+    if refused:
+        queues.forget_refused_empty_replies()
+        pytest.fail(
+            "a member's reply was edited or followed with an empty message, which Discord "
+            "refuses, leaving it at what it said before (no_member_reply_left_empty): "
+            + "; ".join(refused),
+            pytrace=False,
+        )
 
 
 @pytest.hookimpl(wrapper=True)
@@ -416,3 +440,41 @@ def _no_review_marks_carried_over():
     forget_presses()
     yield
     forget_presses()
+
+
+@pytest.fixture(autouse=True)
+def no_member_reply_left_empty():
+    """Fail any test that leaves a member's reply empty (#588).
+
+    A change a member asks for is acknowledged at once and the acknowledgement updated with the
+    change's outcome. Discord refuses a message with nothing in it (`400 Bad Request`, error code
+    50006), so an outcome of `""` leaves the member's reply at "⏳ … This message will be updated
+    when it is done" for good, and the queue only logs that it could not update the reply. The
+    rule is that **every change type a member can ask for words a non-empty outcome**, for each
+    way its change can end, a discarded job included. It is held here, by the test suite, and not
+    by a refusal in the queue: a refusal at run time would leave the reply at ⏳ all the same, so
+    it would diagnose rather than mend.
+
+    A member's interaction (`tests.support.change_queue.member_interaction`) refuses an empty
+    edit or follow-up as Discord does and notes it. This fixture forgets what an earlier test
+    noted, and the failure is raised once the test's call has gone through
+    (`pytest_runtest_call`), in the call itself, so that an `xfail` mark holds it as it holds any
+    other failure of the test; what a test leaves refused after its call fails at teardown. A
+    test refusing an empty message on purpose forgets it itself
+    (`test_a_member_s_change_whose_outcome_is_empty_is_refused_as_discord_refuses_it`). The guard
+    covers only what the suite runs.
+    """
+    queues = sys.modules.get("tests.support.change_queue")
+    if queues is not None:
+        queues.forget_refused_empty_replies()
+    yield
+    queues = sys.modules.get("tests.support.change_queue")
+    refused = queues.refused_empty_replies() if queues is not None else []
+    if queues is not None:
+        queues.forget_refused_empty_replies()
+    if refused:
+        pytest.fail(
+            "a member's reply was left empty after the test's call (no_member_reply_left_empty): "
+            + "; ".join(refused),
+            pytrace=False,
+        )

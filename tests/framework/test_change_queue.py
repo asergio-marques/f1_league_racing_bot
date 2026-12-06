@@ -23,6 +23,7 @@ import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from tests.support.change_queue import (
+    EMPTY_MESSAGE_CODE,
     LOG_CHANNEL_WARNING,
     MEMBER_ID,
     Clock,
@@ -30,12 +31,14 @@ from tests.support.change_queue import (
     attach_queue,
     change_rows,
     discard_job,
+    forget_refused_empty_replies,
     http_error,
     league_double,
     maybe_await,
     member,
     member_interaction,
     queued_log_lines,
+    refused_empty_replies,
     register,
     reply_lost,
     restart_queue,
@@ -611,6 +614,36 @@ async def test_the_acknowledgement_is_updated_with_the_outcome(env):
     await run_queue(env.bot)
 
     assert updated_reply(interaction) == "✅ The dummy thing is done."
+
+
+async def test_a_member_s_change_whose_outcome_is_empty_is_refused_as_discord_refuses_it(
+    env, caplog,
+):
+    """A member asks for a dummy change whose outcome is "", and it runs to its end. Discord, as
+    the double stands it in, refuses the edit of the reply with 400, error code 50006: the reply
+    is left at its ⏳ acknowledgement, the change is done all the same, and the queue logs that it
+    could not update the reply. The refusal is noted for the suite's guard
+    (`no_member_reply_left_empty` in `tests/conftest.py`), which would fail the test; this one
+    refuses on purpose, so it forgets the note itself."""
+    _queue(env, _type(steps=[_act("a", [])], outcome=""))
+    interaction = member_interaction(env.bot)
+
+    try:
+        with caplog.at_level(logging.ERROR):
+            await _ask(env, interaction=interaction)
+            await run_queue(env.bot)
+        refused = refused_empty_replies()
+    finally:
+        forget_refused_empty_replies()
+
+    assert await _states(env) == ["DONE"]
+    assert _acknowledges(acknowledgement(interaction))
+    assert updated_reply(interaction) == ""
+    [record] = [r for r in _host_errors(caplog) if "could not update the reply" in r.getMessage()]
+    fault = record.exc_info[1]
+    assert isinstance(fault, discord.HTTPException)
+    assert (fault.status, fault.code) == (400, EMPTY_MESSAGE_CODE)
+    assert refused == ["edit_original_response: ''"]
 
 
 async def test_an_outcome_after_fourteen_minutes_is_left_to_the_log_channel(env):
