@@ -270,7 +270,7 @@ Worth a look now rather than mid-way through building a calendar, because the na
 
 The game edition is the year of the F1 game you are racing on — `25` for F1 25. The bot numbers the season for you, and dates its start to today's date in UTC.
 
-It answers at once that it is starting the season setup, and updates that reply once the season is begun. It is refused while another season is live — one still being set up names `/season abort`, the way to throw it away — and is judged again as it starts, so a season begun in the meantime refuses it then.
+It answers at once that it is starting the season setup, and updates that reply once the season is begun. It is refused while another season is live — one still being set up names `/season abort` (before its signup window opens) and `/season cancel`, the ways to throw it away — and is judged again as it starts, so a season begun in the meantime refuses it then.
 
 The season is now **in configuration**. Nothing you do from here is live until its placements are confirmed.
 
@@ -543,7 +543,7 @@ The review ends by asking whether you accept the season, with a **✅ Approve** 
 | Division tiers are not 1, 2, 3… with no gaps | `/division amend` the tiers |
 | A division has no rounds at all | Add one, or delete the division |
 | Two rounds in a division share a date and time | Reschedule one |
-| A team's shorthand cannot be used | The team list is fixed once the configuration is confirmed, so only `/season abort` and configuring the season again clears it. `/season config-review` refuses such a shorthand, so a season rarely gets this far with one |
+| A team's shorthand cannot be used | The team list is fixed once the configuration is confirmed, so only `/season cancel` and configuring the season again clears it. `/season config-review` refuses such a shorthand, so a season rarely gets this far with one |
 | A division is missing a channel it posts to — its calendar or lineup channel, or one an enabled module needs — or one has been deleted from the server, or the bot lacks a permission it needs in one | Step 9 — the message names the division, the channel, the command and any permission missing |
 | A signup is unsettled | Step 10 |
 | The signup channel is unset, deleted from the server or missing a permission the bot needs there (module on) | The message names which. `/signup channel` sets or replaces one that is unset or gone; where the permissions are missing, give the bot them, since `/signup channel` is refused once the configuration is confirmed unless the channel is gone from the server |
@@ -739,7 +739,25 @@ An archived season cannot be edited. Start the next one with `/season setup` and
 
 **You cannot build next season while this one is still live.** A server holds one live season at a time, whatever its stage, so the season has to be completed, cancelled or aborted before `/season setup` will start another. Archived seasons are not live and never get in the way: every completed and cancelled season you have ever run stays in the database, with its rounds, results, standings and driver histories intact, and the stats commands keep reading them.
 
-If you need to stop a season rather than finish it, which command depends on whether its placements were ever confirmed.
+If you need to stop a season rather than finish it, which command depends on whether its signup window has opened: `/season abort` before, `/season cancel` from then on.
+
+A season in configuration or waiting for its signup window is abandoned with `/season abort`:
+
+```
+/season abort confirm:CONFIRM
+```
+
+> ⚠️ **`/season abort` keeps nothing.** The season is deleted with its divisions, rounds and every
+> signup made for it, and it leaves no history, nor a season number: it never raced. It is
+> acknowledged at once and carried out on the change queue: the forecasts posted under test mode are
+> cleared; then, in one save, every driver returns to Not Signed Up, those who never raced are
+> deleted, test mode is switched off, and the season is deleted, last; then each driver's signup
+> channel is closed or their driver role taken back. Any job that fails stops the queue, and a
+> second `/season abort` or `/season cancel` is refused naming the job. It is a league admin's, and
+> it frees the server for a new `/season setup` once the queue has finished it. Once the signup
+> window has opened it is refused, and the season is cancelled instead.
+
+A season from its signup window on, in signups, placements or ongoing, is cancelled:
 
 ```
 /season cancel confirm:CONFIRM
@@ -769,23 +787,10 @@ If you need to stop a season rather than finish it, which command depends on whe
 > What you lose is the ending: no final classification is posted. If a league admin discards the
 > second save, the divisions and rounds stand cancelled but the season does not: run `/season cancel`
 > again to finish it (nobody is told twice), or, if the season has since moved to pending completion,
-> complete it with `/season complete`. It is available only while the season is ongoing, and not while a round's results are
+> complete it with `/season complete`. As a season being raced it is available only while the season is ongoing, and not while a round's results are
 > being amended — finish or cancel that amendment first, or the history would carry its corrections.
 
-A season whose placements were never confirmed — one in configuration, waiting, signups or placements — is abandoned instead:
-
-```
-/season abort confirm:CONFIRM
-```
-
-> ⚠️ **`/season abort` keeps nothing.** The season is deleted with its divisions, rounds and every
-> signup made for it, and it leaves no history — it never raced. It is acknowledged at once and
-> carried out on the change queue: an open signup window is closed and the forecasts posted under
-> test mode are cleared; then, in one save, every driver returns to Not Signed Up, those who never
-> raced are deleted, test mode is switched off, and the season is deleted, last; then each driver's signup channel is closed or their driver role taken
-> back. Any job that fails stops the queue, and a
-> second `/season abort` is refused naming the job. It is a league admin's, and it frees the server
-> for a new `/season setup` once the queue has finished it.
+A season cancelled in signups or placements, before it is raced, is ended exactly as an abort ends one, and the account above is of a season being raced: the season and its signups are deleted, it leaves no history and takes no number, an open signup window is closed, each signup in progress is cancelled with its channel deleted 24 hours on, and nothing is announced to the divisions. Its reply reads "The season has been cancelled". A season still in configuration or waiting is refused by `/season cancel`: abort it. The server's one live season is freed once the queue has finished.
 
 ---
 
@@ -800,7 +805,7 @@ Your drivers, past seasons, team list, points configurations and module settings
 you. The old server's channels and roles do not, so you set those again on the new one.
 
 1. **Finish the season you are running.** `/bot pack` is refused while a season is current — at
-   any stage short of completed or cancelled. Complete it, or cancel or abort it.
+   any stage short of completed or cancelled. Complete it, or cancel it, or abort it before its signup window has opened.
    `/bot pack` is refused too while any lane of the change queue holds a job, naming it and its lane. Let the queue
    finish; if it is stopped at a job, press Retry on that job's notice in the log channel, or
    Discard if you are a league admin, as in [When a job stops the queue](#when-a-job-stops-the-queue).
