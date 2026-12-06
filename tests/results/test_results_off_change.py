@@ -1182,7 +1182,6 @@ async def test_a_cascade_with_attendance_already_off_turns_off_results_alone(tmp
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#721: the switch-off reply does not yet name the standings setting as kept")
 async def test_the_admin_is_told_at_once_and_the_reply_is_updated_with_what_went(tmp_path):
     seeded = await _seed(tmp_path)
     bot = _league(seeded.db_path)

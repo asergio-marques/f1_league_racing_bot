@@ -638,7 +638,6 @@ async def test_the_reply_counts_what_was_destroyed(tmp_path):
     assert "8 session result(s)" in replied
 
 
-@pytest.mark.xfail(strict=True, reason="#721: the switch-off reply does not yet name the standings setting as kept")
 async def test_the_reply_says_what_survived_the_purge(tmp_path):
     """The points configurations, the division channels and the standings setting are kept,
     which a manager would otherwise go looking for. The verdicts are not: they go with the results

@@ -274,7 +274,7 @@ def results_off_change(
                 f"result(s) and {counts['standings']} standings row(s) deleted, "
                 f"{taken['messages']} results and standings message(s) and "
                 f"{taken['verdicts']} verdict(s) removed" + tail
-                + "\nPoints configurations and division channels are kept."
+                + "\nPoints configurations, division channels and the standings setting are kept."
             )
         if any((view.result or {}).get("discarded") for view in ctx.steps):
             reply += "\n⚠️ " + SWITCHED_OFF_THEN_FAULTED
