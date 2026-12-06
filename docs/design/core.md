@@ -995,7 +995,11 @@ the capacity guard runs after, on the lines judged sound. Neither can run in a s
 connection"), so both run in the check alone: the capacity guard reads templates off the loop, and
 the test-mode guard opens a connection of its own. The save judges every line again on its own
 connection and then writes (`assign_on`, `profile_for_placement_on`), one `DRIVER_ASSIGN` audit
-entry per driver, as an audit entry carries one division.
+entry per driver, as an audit entry carries one division. *Rejected:* judging the list by writing it
+inside a SAVEPOINT and rolling back on a fault: a check is a read (`CheckContext`), and a save waits
+on nothing but its own connection (`architecture.md`, "While a save is open, the bot waits on nothing
+but that save's own connection"), so a trial write inside the save could not ask the templates for
+the capacity refusals.
 
 Whether a line's driver holds a confirmed seat is read in the third pass (`_judged`) with the stage,
 and marks the line `confirmed` where the season is ongoing: the line is then judged and saved as
@@ -1007,11 +1011,7 @@ without repeats (a fake driver's being empty, it plans none), then one lineup pe
 order first touched, each followed by the deletion of the one it replaces (`steps_after_save`, which
 `_change` plans a move's with). One job per driver rather than per line keeps a driver listed twice
 from being granted a role twice, and a lineup once per division keeps a list from posting the
-same lineup as often as it has lines in it. *Rejected:* judging the list by writing it
-inside a SAVEPOINT and rolling back on a fault: a check is a read (`CheckContext`), and a save waits
-on nothing but its own connection (`architecture.md`, "While a save is open, the bot waits on nothing
-but that save's own connection"), so a trial write inside the save could not ask the templates for
-the capacity refusals.
+same lineup as often as it has lines in it.
 
 **A driver's history outlives the profile.** `driver_history_entries` names the driver by account
 and lets go of the profile on delete. `delete_driver_profiles` (`season_lifecycle_service`) is the
