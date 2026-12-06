@@ -458,7 +458,6 @@ async def test_a_results_enable_that_cannot_be_written_says_the_module_is_still_
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#721: results_module_config has no standings_kept column, and the switches rewrite the row whole")
 async def test_turning_results_off_and_on_keeps_the_standings_kept_setting(tmp_path):
     """Results on, no season, the league keeping only the latest round's standings.
     `/module disable results` runs, then `/module enable results`: the league still keeps only

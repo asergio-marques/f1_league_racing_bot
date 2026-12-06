@@ -155,8 +155,11 @@ def module_on_results(
 
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         named, taken, details = found_in(payload)
+        # An upsert, not a replacement: the row also holds the league's standings setting, which
+        # switching results on must find as it stood.
         await db.execute(
-            "INSERT OR REPLACE INTO results_module_config (id, module_enabled) VALUES (1, 1)"
+            "INSERT INTO results_module_config (id, module_enabled) VALUES (1, 1) "
+            "ON CONFLICT (id) DO UPDATE SET module_enabled = 1"
         )
         audits = [
             AuditRecord(

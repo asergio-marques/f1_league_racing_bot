@@ -152,8 +152,11 @@ def results_off_change(
         if ctx.actor_id is None or ctx.actor_name is None:
             raise RuntimeError("turning results off is the act of a member, and none is recorded")
         erased = await erase_season_on(db)
+        # An upsert, not a replacement: the row also holds the league's standings setting, which
+        # is kept while results is off.
         await db.execute(
-            "INSERT OR REPLACE INTO results_module_config (id, module_enabled) VALUES (1, 0)"
+            "INSERT INTO results_module_config (id, module_enabled) VALUES (1, 0) "
+            "ON CONFLICT (id) DO UPDATE SET module_enabled = 0"
         )
         cascaded = False
         if ctx.payload.get("cascade_attendance"):
