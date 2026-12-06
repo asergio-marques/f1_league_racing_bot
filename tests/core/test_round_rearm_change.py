@@ -297,19 +297,25 @@ async def test_a_re_arming_whose_round_can_no_longer_be_cancelled_is_dropped(tmp
 
 
 @pytest.mark.xfail(strict=True, reason=MANAGER_NOT_YET)
-@pytest.mark.parametrize("case", ["still to be run", "raced", "called off"])
+@pytest.mark.parametrize("case", [
+    "still to be run", "raced", "called off", "raced, no clean-up to arm",
+])
 async def test_a_manager_s_re_arming_replies_and_logs_what_it_armed(tmp_path, case):
-    """Weather and attendance on. A league manager runs `/round rearm` for Pro's round 3, which
-    is (still to be run) Not run, 90 days out; (raced) final, raced two hours ago; or (called
-    off) cancelled, its sessions never entered as not held. What it owes is judged when it runs:
+    """Weather and attendance on, save (raced, no clean-up to arm) where both are off. A league
+    manager runs `/round rearm` for Pro's round 3, which is (still to be run) Not run, 90 days
+    out; (raced, and raced with no clean-up to arm) final, raced two hours ago; or (called off)
+    cancelled, its sessions never entered as not held. What it owes is judged when it runs:
     (still to be run) its whole timed work is armed, and the reply reads "✅ The timed work of
     round 3 in **Pro** is armed again."; (raced) its next-day clean-ups alone, "✅ The next-day
-    clean-ups of round 3 in **Pro** are armed again."; (called off) nothing, "✅ Round 3 in
-    **Pro** had no timed work left to arm. Nothing was changed.". The log channel has one line
-    for it: "Manager | /round rearm | Success" naming the round and what was armed, or "Nothing
-    changed" with the reason "no timed work left to arm". Nothing stops the queue."""
-    league = await ongoing_league(tmp_path, weather=True, attendance=True, horizons=HORIZONS)
-    if case == "raced":
+    clean-ups of round 3 in **Pro** are armed again."; (called off) nothing, and (raced, no
+    clean-up to arm) its clean-ups, of which no module switched on has any, so nothing either:
+    "✅ Round 3 in **Pro** had no timed work left to arm. Nothing was changed.". The log channel
+    has one line for it: "Manager | /round rearm | Success" naming the round and what was armed,
+    or "Nothing changed" with the reason "no timed work left to arm". Nothing stops the queue."""
+    modules_on = case != "raced, no clean-up to arm"
+    league = await ongoing_league(tmp_path, weather=modules_on, attendance=modules_on,
+                                  horizons=HORIZONS)
+    if case.startswith("raced"):
         await league.write("UPDATE rounds SET status = 'FINAL' WHERE id = ?", R3)
         await _place(league, hours=-2)
     elif case == "called off":
