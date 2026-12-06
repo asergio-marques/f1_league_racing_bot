@@ -194,6 +194,23 @@ async def _results_messages(db) -> frozenset[int]:
     })
 
 
+async def _attendance_messages(db) -> frozenset[int]:
+    """Attendance's: each round's check-in call, with the last notice and the distribution
+    posted beneath it where there were any, and each division's attendance sheet. The ids it
+    keeps as text are held as ids all the same."""
+    await db.execute(
+        "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
+        "posted_at, last_notice_msg_id, distribution_msg_id) VALUES "
+        "(1, 1, '4001', '850', ?, '4002', '4003'), (2, 2, '4011', '851', ?, NULL, NULL)",
+        (_POSTED_AT, _POSTED_AT),
+    )
+    await db.execute(
+        "INSERT INTO attendance_division_config (division_id, attendance_channel_id, "
+        "attendance_message_id) VALUES (1, '852', '4021'), (2, '853', '4031'), (3, '854', NULL)"
+    )
+    return frozenset({4001, 4002, 4003, 4011, 4021, 4031})
+
+
 #: Each part that holds messages: the module and function the purge's hook asks it through,
 #: and the seeding of every message column the part owns, handing back the ids it should hold.
 #: Every part's columns are seeded in every case, so that a reader is seen to answer for its own
@@ -205,6 +222,8 @@ _PARTS = {
                 _weather_messages),
     "results": ("leaguebot.results.services.module.results_purge_service", "held_messages",
                 _results_messages),
+    "attendance": ("leaguebot.attendance.services.hooks.attendance_hooks", "held_messages",
+                   _attendance_messages),
 }
 
 _HELD_CASES = [
@@ -214,6 +233,8 @@ _HELD_CASES = [
         strict=True, reason="#753: weather has no reader of the forecasts it holds yet")),
     pytest.param("results", id="results", marks=pytest.mark.xfail(
         strict=True, reason="#753: results has no reader of the posts it holds yet")),
+    pytest.param("attendance", id="attendance", marks=pytest.mark.xfail(
+        strict=True, reason="#753: attendance has no reader of the check-in posts it holds yet")),
 ]
 
 
