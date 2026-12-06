@@ -48,18 +48,25 @@ def _as_typed(text: str) -> str:
     return "".join("\\" + ch if ch in _DISCORD_SPECIALS else ch for ch in text)
 
 
+def _is_letter_or_digit(ch: str) -> bool:
+    """Whether *ch* is a letter of any script or a decimal digit. A modifier letter (category
+    ``Lm``: ``ʼ``, ``ˆ`` and the like) is not a letter here: it is a mark that looks like
+    punctuation, and would let a name carry it past the character rule."""
+    category = unicodedata.category(ch)
+    return (category.startswith("L") and category != "Lm") or category == "Nd"
+
+
 def _holds_only_allowed_characters(name: str) -> bool:
     """Whether every character of *name*, read in its composed (NFC) form, is a letter of any
-    script, a digit, a plain space, ``_`` or ``-``, a combining mark being allowed straight after
-    a letter, a digit or another mark: an accent with no precomposed form (``q`` and U+0303) is
-    still an accent on a letter. Only the plain space counts as space: a tab or a no-break space
-    is not allowed."""
+    script (a modifier letter excepted, see ``_is_letter_or_digit``), a digit, a plain space,
+    ``_`` or ``-``, a combining mark being allowed straight after a letter, a digit or another
+    mark: an accent with no precomposed form (``q`` and U+0303) is still an accent on a letter.
+    Only the plain space counts as space: a tab or a no-break space is not allowed."""
     follows_base = False
     for ch in unicodedata.normalize("NFC", name):
-        category = unicodedata.category(ch)
-        if category.startswith("L") or category == "Nd":
+        if _is_letter_or_digit(ch):
             follows_base = True
-        elif category.startswith("M") and follows_base:
+        elif unicodedata.category(ch).startswith("M") and follows_base:
             continue
         elif ch in " _-":
             follows_base = False
@@ -69,10 +76,7 @@ def _holds_only_allowed_characters(name: str) -> bool:
 
 
 def _holds_a_letter_or_digit(name: str) -> bool:
-    return any(
-        unicodedata.category(ch).startswith("L") or unicodedata.category(ch) == "Nd"
-        for ch in unicodedata.normalize("NFC", name)
-    )
+    return any(_is_letter_or_digit(ch) for ch in unicodedata.normalize("NFC", name))
 
 
 def _characters_reply(trimmed: str) -> str:
@@ -86,9 +90,10 @@ def _characters_reply(trimmed: str) -> str:
 def _characters_refusal(trimmed: str) -> str | None:
     """The one reply to a name, already trimmed, that breaks the character rule (#741), or None.
 
-    A name may hold only letters (of any script, accented included), digits, spaces, ``_`` and
-    ``-``, and at least one letter or digit. The name is quoted as typed (``_as_typed``). The
-    reply carries no ``⛔``, which the caller that shows it adds."""
+    A name may hold only letters (of any script, accented included; a modifier letter, which only
+    looks like punctuation, is not one), digits, spaces, ``_`` and ``-``, and at least one letter
+    or digit. The name is quoted as typed (``_as_typed``). The reply carries no ``⛔``, which the
+    caller that shows it adds."""
     if _holds_only_allowed_characters(trimmed) and _holds_a_letter_or_digit(trimmed):
         return None
     return _characters_reply(trimmed)
