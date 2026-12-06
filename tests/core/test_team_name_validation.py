@@ -44,6 +44,8 @@ def _refused(shown: str) -> str:
         (" - ", "-"),
         # A letter by Unicode, so it passes the character rule, yet it leaves no filename.
         ("\u037a", "\u037a"),
+        # A modifier letter: a letter by Unicode, yet it only looks like punctuation.
+        ("\u02bc", "\u02bc"),
     ],
 )
 def test_a_shorthand_with_no_letter_or_digit_is_refused(name, shown):
@@ -65,6 +67,7 @@ def test_a_shorthand_with_no_letter_or_digit_is_refused(name, shown):
         ("<@4002>", "\\<\\@4002>"),
         ("RB <@!4002>", "RB \\<\\@!4002>"),
         ("Red_Bull!", "Red\\_Bull!"),
+        ("R\u02bcs", "R\u02bcs"),
     ],
 )
 def test_a_shorthand_outside_the_character_set_is_refused(name, shown):
@@ -85,6 +88,7 @@ def test_a_shorthand_outside_the_character_set_is_refused(name, shown):
         ("Red Bull <@4002>", "Red Bull \\<\\@4002>"),
         ("Brawn & Co", "Brawn & Co"),
         ("---", "---"),
+        ("Red Bull\u02c6", "Red Bull\u02c6"),
     ],
 )
 def test_a_full_name_outside_the_character_set_is_refused(full_name, shown):
