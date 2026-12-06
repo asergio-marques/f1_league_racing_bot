@@ -109,9 +109,6 @@ ONLY_ONCE_OPEN = (
     "❌ `/season cancel` is available only once the season's signup window has opened. Until then "
     "the season is abandoned with `/season abort`."
 )
-#: Why each test of `/season cancel` before its season's signup window opens, or with no season,
-#: fails until #740 is built.
-NOT_YET_REFUSED = "#740: /season cancel does not yet refuse in the words of the new rule"
 NOT_ONGOING = (
     "❌ Every division of this season is done. Complete it with `/season complete` instead."
 )
@@ -918,15 +915,7 @@ _PRESS_REFUSALS = {
 }
 
 
-#: The cases of the press's refusals that fail until #740 is built.
-_REFUSED_ONCE_BUILT = ("no season", "a season in configuration", "a season waiting for its signups")
-
-
-@pytest.mark.parametrize("case", [
-    pytest.param(case, marks=pytest.mark.xfail(strict=True, reason=NOT_YET_REFUSED))
-    if case in _REFUSED_ONCE_BUILT else case
-    for case in sorted(_PRESS_REFUSALS)
-])
+@pytest.mark.parametrize("case", sorted(_PRESS_REFUSALS))
 async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
     """`/season cancel` is refused at once, nothing asked of the queue and nothing touched:
     without the exact word; with no season; with the season being set up in Configuration or

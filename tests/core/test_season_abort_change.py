@@ -108,8 +108,6 @@ WORDS = {
     "abort": (ABORT_ACK, ABORTED, ABORT_SUCCESS, ABORT_REFUSAL, ABORT_END_DISCARDED),
     "cancel": (CANCEL_ACK, CANCELLED, CANCEL_SUCCESS, CANCEL_REFUSAL, CANCEL_END_DISCARDED),
 }
-#: Why each test of a season ended before it is raced fails until #740 is built.
-CANCEL_NOT_YET = "#740: /season cancel does not yet end a season in Signups or Placements"
 NOTICE_DISCARDED = f"<@{SIGNING_UP}> — their signup channel was closed without its notice"
 WINDOW_OPEN = (
     "The signup window could not be closed. Close it with `/signup close`. "
@@ -166,7 +164,6 @@ async def _forecast_in_two_parts(tmp_path: Any) -> Any:
     return league
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_a_forecast_posted_in_two_parts_is_deleted_whole_when_the_season_is_aborted(
     tmp_path,
 ):
@@ -184,7 +181,6 @@ async def test_a_forecast_posted_in_two_parts_is_deleted_whole_when_the_season_i
     assert not {9400, 9401} & set(league.channel(DIVISIONS[PRO][3].forecast).messages)
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_a_discarded_deletion_of_a_forecast_s_earlier_part_is_named_with_its_link(tmp_path):
     """As above, but Discord refuses to delete the first part (9400). The queue stops at
     weather's own deletion of that part (`delete_forecast_part`); a league admin discards it. The
@@ -415,7 +411,6 @@ async def _driver_role_held(league: Any) -> None:
 # ── Defect 5: every failure stops the queue ─────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_a_signup_window_that_cannot_be_closed_stops_the_queue(tmp_path):
     """The signup window is open and the cancel queued; recording the window closed fails. The
     queue stops at `post_closed`, whose record writes the window's close, with the season still
@@ -435,7 +430,6 @@ async def test_a_signup_window_that_cannot_be_closed_stops_the_queue(tmp_path):
     assert not await _season_stands(league)
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 @pytest.mark.parametrize("where", [
     pytest.param("the flush"),
     pytest.param("the switch-off"),
@@ -465,7 +459,6 @@ async def test_test_mode_that_cannot_be_switched_off_stops_the_queue(tmp_path, m
     assert await _test_mode(league) == 0
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_a_close_timer_that_cannot_be_cancelled_stops_the_queue(tmp_path):
     """Signups are open and the season is cancelled in its placements. Disarming the signup close timer fails, the job
     store locked: the queue stops with the season still standing. Retried with the store free,
@@ -493,7 +486,6 @@ async def test_a_close_timer_that_cannot_be_cancelled_stops_the_queue(tmp_path):
     assert not await _season_stands(league)
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_a_signup_channel_the_driver_pass_cannot_close_stops_the_queue(tmp_path):
     league = await setup_league(tmp_path)
     await signing_up(league)
@@ -513,7 +505,6 @@ async def test_a_signup_channel_the_driver_pass_cannot_close_stops_the_queue(tmp
     assert len(_success_lines(league)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_the_driver_pass_test_mode_and_the_season_s_deletion_are_saved_together(tmp_path):
     league = await setup_league(tmp_path, test_mode=True)
     await _asked(league, "cancel")
@@ -533,7 +524,6 @@ async def test_the_driver_pass_test_mode_and_the_season_s_deletion_are_saved_tog
     assert not await _season_stands(league)
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_a_stop_part_way_is_finished_on_restart(tmp_path):
     """The cancel is run as far as `post_closed`, which records the window closed, and the bot
     stops there with the season still standing. When it starts again, the cancel is finished:
@@ -556,8 +546,7 @@ async def test_a_stop_part_way_is_finished_on_restart(tmp_path):
 #: while it waits for its signups, `/season cancel` in its placements.
 _ASKED_AT = [
     pytest.param("abort", "WAITING", id="abort in waiting"),
-    pytest.param("cancel", "PLACEMENTS", id="cancel in placements",
-                 marks=pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)),
+    pytest.param("cancel", "PLACEMENTS", id="cancel in placements"),
 ]
 
 
@@ -588,8 +577,7 @@ async def test_the_admin_is_told_at_once_naming_the_job_and_the_reply_is_updated
 ])
 @pytest.mark.parametrize(("command", "stage"), [
     pytest.param("abort", "WAITING", id="abort in waiting"),
-    pytest.param("cancel", "SIGNUPS", id="cancel in signups",
-                 marks=pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)),
+    pytest.param("cancel", "SIGNUPS", id="cancel in signups"),
 ])
 async def test_a_second_abort_is_refused_at_once_naming_the_job(tmp_path, command, stage, how):
     """Admin 77 runs `/season abort` while the season waits for its signups, or `/season cancel`
@@ -722,8 +710,7 @@ def _overtaken() -> str:
     pytest.param("abort", "WAITING", _window_opened, lambda: ONLY_BEFORE,
                  id="an abort overtaken by the window opening"),
     pytest.param("cancel", "PLACEMENTS", _confirmed, _overtaken,
-                 id="a cancel overtaken by the placements' confirmation",
-                 marks=pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)),
+                 id="a cancel overtaken by the placements' confirmation"),
 ])
 async def test_a_season_confirmed_while_the_abort_waited_is_refused_when_it_runs(
     tmp_path, command, stage, moved, refused,
@@ -760,7 +747,6 @@ async def test_a_season_confirmed_while_the_abort_waited_is_refused_when_it_runs
 WINDOW_JOBS = ("delete_button", "post_closed", "disarm_timers")
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_the_jobs_run_in_order(tmp_path):
     league = await setup_league(tmp_path, signups_open=True, test_mode=True)
     await signing_up(league)
@@ -787,10 +773,8 @@ async def test_the_jobs_run_in_order(tmp_path):
 @pytest.mark.parametrize(("command", "stage"), [
     pytest.param("abort", "CONFIGURATION", id="abort in configuration"),
     pytest.param("abort", "WAITING", id="abort in waiting"),
-    pytest.param("cancel", "SIGNUPS", id="cancel in signups",
-                 marks=pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)),
-    pytest.param("cancel", "PLACEMENTS", id="cancel in placements",
-                 marks=pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)),
+    pytest.param("cancel", "SIGNUPS", id="cancel in signups"),
+    pytest.param("cancel", "PLACEMENTS", id="cancel in placements"),
 ])
 async def test_the_season_is_deleted_with_every_record_of_it_and_takes_no_number(
     tmp_path, command, stage,
@@ -816,7 +800,6 @@ async def test_the_season_is_deleted_with_every_record_of_it_and_takes_no_number
     assert (await _change(league))["state"] == "DONE"
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_the_drivers_return_to_not_signed_up_with_no_history_written(tmp_path):
     league = await setup_league(tmp_path)
     await league.write("UPDATE driver_profiles SET former_driver = 1 WHERE discord_user_id = ?",
@@ -832,7 +815,6 @@ async def test_the_drivers_return_to_not_signed_up_with_no_history_written(tmp_p
     assert (await _change(league))["state"] == "DONE"
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_every_real_driver_returned_loses_the_driver_role_and_a_test_driver_is_passed_over(
     tmp_path,
 ):
@@ -850,7 +832,6 @@ async def test_every_real_driver_returned_loses_the_driver_role_and_a_test_drive
     assert not await _season_stands(league)
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_test_mode_is_switched_off_and_its_saved_state_kept(tmp_path):
     """Under test mode, admin 77 runs `/season cancel` in the season's placements and the queue
     runs: test mode is off, the fake driver back at Not Signed Up, the saved backup kept, the
@@ -953,7 +934,6 @@ _DISCARDS = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 @pytest.mark.parametrize("job", [
     pytest.param(job) if job == "post_closed" else job
     for job in sorted(_DISCARDS)
@@ -977,7 +957,6 @@ async def test_a_discarded_job_is_named_with_what_to_do_by_hand(tmp_path, monkey
 # ── A signup channel's notice, before its lock (F2) ─────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_a_discarded_signup_notice_still_closes_the_channel_and_the_outcome_says_so(
     tmp_path,
 ):
@@ -1010,7 +989,6 @@ RETURNED_NOT_TOLD = (
 )
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_a_discarded_closed_notice_still_tells_and_closes_the_drivers_the_close_returned(
     tmp_path,
 ):
@@ -1047,7 +1025,6 @@ async def test_a_discarded_closed_notice_still_tells_and_closes_the_drivers_the_
     assert not await _season_stands(league)
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_the_end_save_marks_an_in_progress_signup_over(tmp_path):
     """Driver 105 is part-way through the wizard (Pending Signup Completion, their wizard
     collecting their notes) when the cancel's `end` runs its driver pass. Their wizard is
@@ -1083,7 +1060,6 @@ def _timer_fired(league: Any, timer: str) -> Any:
     return callback
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_448_disabling_signup_after_a_season_end_keeps_the_deletions_and_posts_no_expiry(
     tmp_path,
 ):
@@ -1162,7 +1138,6 @@ def _no_channel_left(league: Any, user_id: int = SIGNING_UP) -> None:
     league.remove_channel(SIGNUP_CHANNEL_BASE + user_id)
 
 
-@pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)
 async def test_an_abort_whose_only_line_beneath_is_a_driver_with_no_channel_left_has_no_warning_heading(
     tmp_path,
 ):

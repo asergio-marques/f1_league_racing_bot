@@ -148,10 +148,6 @@ _SEASON_REFUSALS = [
         "season cancel", {"season": None}, "CONFIRM",
         "❌ There is no season to cancel.",
         id="cancel-with-no-season-being-raced",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#740: /season cancel's reply with no season still points to "
-            "/season abort"
-        ),
     ),
     pytest.param(
         "season complete", {"season": None}, None,
@@ -202,20 +198,11 @@ def test_the_complete_command_s_description_is_in_british_english():
             "season_abort",
             "Abandon a season in configuration or waiting, leaving nothing of it.",
             id="abort",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#740: /season abort is still described as for a season whose placements "
-                "were never confirmed",
-            ),
         ),
         pytest.param(
             "season_cancel",
             "Cancel the season from signups on (league admin only, irreversible).",
             id="cancel",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#740: /season cancel is still described as for the season being raced",
-            ),
         ),
     ],
 )

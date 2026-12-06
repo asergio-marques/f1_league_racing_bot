@@ -679,8 +679,7 @@ async def test_a_module_s_job_of_the_season_s_end_is_named_as_today_when_it_stop
 _END_SAVES = [
     pytest.param(SEASON_COMPLETE_KIND, "ACTIVE", id="completion"),
     pytest.param(SEASON_CANCEL_KIND, "ACTIVE", id="cancellation"),
-    pytest.param(SEASON_ABORT_KIND, "SETUP", id="cancellation before it was raced",
-                 marks=pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)),
+    pytest.param(SEASON_ABORT_KIND, "SETUP", id="cancellation before it was raced"),
 ]
 
 
@@ -2139,7 +2138,7 @@ async def _refuse_returning(league: Any, user_id: int) -> None:
 ENDS = [
     "completion",
     "cancellation",
-    pytest.param("cancellation before it was raced", marks=pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)),
+    "cancellation before it was raced",
     "wind-down",
 ]
 
