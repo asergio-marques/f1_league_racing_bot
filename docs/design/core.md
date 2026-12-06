@@ -457,7 +457,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.approve` | ✅ Approve | sessions, points snapshot, placements committed, the season Ongoing | arming, roles, lineups, calendars, the modules' opening posts |
 | `season.placements.confirm` | ✅ Confirm placements, mid-season | placements, the season back to Ongoing | roles, lineups |
 | `season.approve.tell`, `channel.tell` | an approval, or a mid-season confirmation, refused or discarded | none | one line in the review's channel |
-| `core.driver_*` (eight) | `/driver …` | the seats or the state, and the audit entry; `core.driver_assign_bulk` seats every driver of a pasted list, an entry for each | role moves, lineups (`core.driver_assign_bulk`: none) |
+| `core.driver_*` (eight) | `/driver …` | the seats or the state, and the audit entry; `core.driver_assign_bulk` seats every driver of a pasted list, an entry for each | role moves, lineups (`core.driver_assign` and `core.driver_assign_bulk`: only for a seat confirmed at once; `core.driver_unassign`: none) |
 | `core.team_*` (four) | `/team add`, `modify`, `remove`, `reserve-role` | the list and the role mapping, audited | role moves |
 | `core.test_mode_toggle` | `/test-mode toggle` | the flag, the modules' part, the audit entries (its own and those the modules' part hands back); turned off, only the flag cleared: every fake driver is kept | the swap of the `/driver` and `/signup` commands, the jobs the modules hand back for what test mode posted, the backup deleted |
 | `core.test_mode_former_driver` | `/test-mode set-former-driver` | the flag and the audit entry | — |
@@ -971,8 +971,8 @@ in three passes, each naming every fault of its kind: the text at the form (`par
 a line that is not `<@id>, division, team`); the names by the command (the driver, the division, the
 team, the profile); and the seats, the drivers' states, test mode and the capacity by the change.
 Between the first and the second, before any line is looked up, the command refuses the whole list
-once where the stage places no drivers or the season is archived; the change judges the stage, and
-the profile, again. Each group hands `AssignBulkModal` a `Resolver` for the mention on a line: the
+once where the stage places no drivers (every ongoing stage places a driver already holding a
+confirmed seat) or the season is archived; the change judges the stage, and the profile, again. Each group hands `AssignBulkModal` a `Resolver` for the mention on a line: the
 member group's checks that the account is in the server and swaps a past account for the current
 one, as a single `/driver assign` does; the test-mode group's goes through `resolve_driver`. The core
 specification's "Placement into a division and team" and "Fake drivers and rosters" give the rule.
@@ -995,7 +995,19 @@ the capacity guard runs after, on the lines judged sound. Neither can run in a s
 connection"), so both run in the check alone: the capacity guard reads templates off the loop, and
 the test-mode guard opens a connection of its own. The save judges every line again on its own
 connection and then writes (`assign_on`, `profile_for_placement_on`), one `DRIVER_ASSIGN` audit
-entry per driver, as an audit entry carries one division. *Rejected:* judging the list by writing it
+entry per driver, as an audit entry carries one division.
+
+Whether a line's driver holds a confirmed seat is read in the third pass (`_judged`) with the stage,
+and marks the line `confirmed` where the season is ongoing: the line is then judged and saved as
+`/driver assign` judges and saves a further seat, `uncommitted_only` off. A line for a driver
+holding none is refused by its number where the stage is ongoing but not placing, so the list
+stays all or nothing. A confirmed line's grant and division are gathered while the save writes and
+planned after it, in a fixed order: one role job per account, the grants of its lines joined and
+without repeats (a fake driver's being empty, it plans none), then one lineup per division, in the
+order first touched, each followed by the deletion of the one it replaces (`steps_after_save`, which
+`_change` plans a move's with). One job per driver rather than per line keeps a driver listed twice
+from being granted a role twice, and a lineup once per division keeps a list from posting the
+same lineup as often as it has lines in it. *Rejected:* judging the list by writing it
 inside a SAVEPOINT and rolling back on a fault: a check is a read (`CheckContext`), and a save waits
 on nothing but its own connection (`architecture.md`, "While a save is open, the bot waits on nothing
 but that save's own connection"), so a trial write inside the save could not ask the templates for
