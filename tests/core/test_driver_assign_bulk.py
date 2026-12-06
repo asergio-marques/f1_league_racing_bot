@@ -821,9 +821,6 @@ async def _archive(league):
             "mid-season while the drivers of a closed signup window are being placed or for a "
             "driver who already holds a confirmed seat.",
             id="pending-completion",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#724: the stage refusal does not yet name a seated driver"
-            ),
         ),
         pytest.param(_archive, "This season is archived", id="season-archived"),
     ],
