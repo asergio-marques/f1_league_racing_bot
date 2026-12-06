@@ -42,8 +42,9 @@ def _refused(shown: str) -> str:
         ("---", "---"),
         ("_ _", "\\_ \\_"),
         (" - ", "-"),
-        # A letter by Unicode, so it passes the character rule, yet it leaves no filename.
-        ("\u037a", "\u037a"),
+        # A letter by Unicode (an Arabic isolated form, not a modifier letter), so it passes the
+        # character rule, yet it normalises to no filename: the empty-filename guard answers.
+        ("\ufe70", "\ufe70"),
         # A modifier letter: a letter by Unicode, yet it only looks like punctuation.
         ("\u02bc", "\u02bc"),
     ],
