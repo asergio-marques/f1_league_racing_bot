@@ -399,6 +399,7 @@ def register_change_types(
     from leaguebot.results.services.review.review_stage_change import review_stage_change
     from leaguebot.results.services.publishing.channel_move import channel_move_change
     from leaguebot.results.services.publishing.rounds_sync_change import rounds_sync_change
+    from leaguebot.results.services.standings.standings_settings import standings_settings
     from leaguebot.results.services.standings.standings_sync_change import standings_sync_change
     from leaguebot.results.services.submission.submission_changes import (
         submission_all_cancelled_change,
@@ -618,6 +619,7 @@ def register_change_types(
     )
     for setting in (
         *points_settings(modules=bot.module_service, seasons=bot.season_service),
+        *standings_settings(modules=bot.module_service),
         *amendment_settings(modules=bot.module_service, seasons=bot.season_service),
         *results_channel_settings(
             modules=bot.module_service, seasons=bot.season_service,

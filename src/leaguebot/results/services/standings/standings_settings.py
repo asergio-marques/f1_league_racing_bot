@@ -3,18 +3,35 @@
 `standings_kept_on` reads it and `set_standings_kept_on` writes it, on a connection already open.
 It is one setting for the league, not a season's, kept when results is switched off. A league
 that never chose keeps every round's standings.
+
+`results.setting.standings_kept` is `/results standings keep`: the payload names the value asked
+for (`kept`, a `StandingsKept` value). Its check refuses only where the results module is off; it
+has no season gate, so the setting may be changed any time results is on.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import dataclasses
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 
-from leaguebot.framework.models.change import AuditRecord
-from leaguebot.framework.services.queue.setting_change import Saved
+from leaguebot.framework.models.change import AuditRecord, Verdict
+from leaguebot.framework.services.queue.change_types import CheckContext
+from leaguebot.framework.services.queue.setting_change import SAVE, Saved, Setting
 from leaguebot.results.models.standings_kept import StandingsKept
+from leaguebot.results.models.switch import SWITCH_KEY
+from leaguebot.results.services.points.points_settings import MODULE_OFF
 
 if TYPE_CHECKING:
     import aiosqlite
+
+    from leaguebot.framework.services.switches.module_service import ModuleService
+
+STANDINGS_KEPT = "results.setting.standings_kept"
+
+#: How a value reads in a line, beneath a log line and in a reply.
+_LINE_WORDS = {StandingsKept.EVERY_ROUND: "every round", StandingsKept.LATEST: "only the latest"}
+_REPLY_WORDS = {StandingsKept.EVERY_ROUND: "every round's", StandingsKept.LATEST: "only the latest"}
 
 
 async def standings_kept_on(db: "aiosqlite.Connection") -> StandingsKept:
@@ -54,3 +71,52 @@ async def set_standings_kept_on(db: "aiosqlite.Connection", kept: StandingsKept)
         ),
         result={"kept": kept.value},
     )
+
+
+def _kept(payload: dict[str, Any]) -> StandingsKept:
+    return StandingsKept(payload["kept"])
+
+
+def _standings_kept(modules: "ModuleService") -> Setting:
+    """`/results standings keep`: whether the standings channels keep every round or the latest.
+
+    A value already held changes nothing and says so. The check refuses only where results is off:
+    the setting is the league's, so no season gates it.
+    """
+
+    async def check(_ctx: CheckContext) -> Verdict:
+        if not await modules.is_enabled(SWITCH_KEY):
+            return Verdict.refuse(MODULE_OFF)
+        return Verdict.go()
+
+    async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
+        saved = await set_standings_kept_on(db, _kept(payload))
+        return dataclasses.replace(
+            saved, details=(f"standings_kept: {_LINE_WORDS[_kept(payload)]}",)
+        )
+
+    def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
+        words = _REPLY_WORDS[_kept(payload)]
+        if not results[SAVE]["changed"]:
+            return (
+                f"\u2139\ufe0f Nothing changed: the standings channels already keep "
+                f"**{words}** standings."
+            )
+        return f"\u2705 The standings channels now keep **{words}** standings."
+
+    return Setting(
+        kind=STANDINGS_KEPT,
+        command=lambda _payload: "/results standings keep",
+        doing=lambda payload: (
+            f"Setting the standings channels to keep **{_REPLY_WORDS[_kept(payload)]}** standings"
+        ),
+        check=check,
+        save=save,
+        reply=reply,
+        writes=("results_module_config",),
+    )
+
+
+def standings_settings(*, modules: "ModuleService") -> tuple[Setting, ...]:
+    """The standings settings: the module's switch is read through the service handed in."""
+    return (_standings_kept(modules),)
