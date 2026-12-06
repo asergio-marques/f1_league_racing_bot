@@ -589,7 +589,7 @@ def season_end_close_step(
     returned_by_close: Collection[DriverState],
     line_prefix: str | None = None,
 ) -> Step:
-    """The `close_window` job of a season's end (a completion, a cancellation, the abort of the
+    """The `close_window` job of a season's end (a completion, a cancellation, the abort or cancellation of the
     season being set up and the wind-down's close as every division is done): where signup is on
     and its window open, the window's close done in one save that returns every driver still
     filling in the wizard or none (`return_drivers_step`), planning the Sign Up button's deletion, the "Signups are now closed" post that closes the window, and each
@@ -623,7 +623,7 @@ def season_end_close_step(
         if cause == WIND_DOWN_CAUSE:
             return "winding the season down"
         if cause == ABORT_CAUSE:
-            return "closing the signup window as the season being set up is aborted"
+            return "closing the signup window as the season being set up is abandoned"
         if number:
             return f"closing the signup window as season {number} ends"
         return "closing the signup window as the season ends"

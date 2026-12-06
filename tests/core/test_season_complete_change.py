@@ -165,8 +165,6 @@ IN_HAND = {
         "channel.",
     ),
 }
-#: Why each test of a season cancelled before it is raced fails until #740 is built.
-CANCEL_NOT_YET = "#740: /season cancel does not yet end a season in Signups or Placements"
 ALREADY = (
     "⏳ Season 3 is already being completed (job #{job}). If it has stopped, press Retry or "
     "Discard on its notice in the log channel."
@@ -2344,8 +2342,7 @@ async def _ending(league: Any, end: str) -> Any:
     ("completion", "closing the signup window as season 3 ends"),
     ("cancellation", "closing the signup window as season 3 ends"),
     pytest.param("cancellation before it was raced",
-                 "closing the signup window as the season being set up is abandoned",
-                 marks=pytest.mark.xfail(strict=True, reason=CANCEL_NOT_YET)),
+                 "closing the signup window as the season being set up is abandoned"),
     ("wind-down", "winding the season down"),
 ], ids=["completion", "cancellation", "cancellation before it was raced", "wind-down"])
 async def test_a_season_s_close_that_fails_is_named_in_the_stop_notice_as_today(
