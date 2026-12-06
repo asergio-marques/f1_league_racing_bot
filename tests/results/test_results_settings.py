@@ -650,7 +650,6 @@ async def test_a_league_that_never_chose_keeps_every_round_s_standings(tmp_path,
         assert await standings_kept_on(db) is StandingsKept.EVERY_ROUND
 
 
-@pytest.mark.xfail(strict=True, reason=NO_STANDINGS_SETTING)
 async def test_choosing_to_keep_only_the_latest_standings_saves_it_with_its_audit_entry_and_line(
     tmp_path
 ):
@@ -661,7 +660,6 @@ async def test_choosing_to_keep_only_the_latest_standings_saves_it_with_its_audi
     await _saves_with_record(tmp_path, CASES["standings-keep"])
 
 
-@pytest.mark.xfail(strict=True, reason=NO_STANDINGS_SETTING)
 async def test_choosing_the_standings_the_league_already_keeps_changes_nothing_and_asks_no_apply(
     tmp_path
 ):
@@ -795,9 +793,7 @@ async def test_a_configuration_removed_ahead_of_a_points_change_refuses_it_when_
 
 @pytest.mark.parametrize(
     "route",
-    ["config-add",
-     pytest.param("standings-keep",
-                  marks=pytest.mark.xfail(strict=True, reason=NO_STANDINGS_SETTING))],
+    ["config-add", "standings-keep"],
 )
 async def test_a_setting_asked_before_results_is_turned_off_and_run_after_is_refused(
     tmp_path, route
@@ -1119,8 +1115,7 @@ async def test_a_fault_in_an_import_s_save_says_run_the_import_again_and_the_lan
         "config-xml-import-file",
         "config-xml-import-form",
         "reserves-toggle",
-        pytest.param("standings-keep",
-                     marks=pytest.mark.xfail(strict=True, reason=NO_STANDINGS_SETTING)),
+        "standings-keep",
     ],
 )
 async def test_the_results_settings_are_acknowledged_naming_what_is_set(tmp_path, route):

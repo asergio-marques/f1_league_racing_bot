@@ -264,7 +264,6 @@ def _read(cog: ResultsCog) -> list[tuple]:
     return rows
 
 
-@pytest.mark.xfail(strict=True, reason="#721: there is no /results standings keep command yet")
 def test_the_results_command_tree_is_what_a_league_sees():
     """Every command and group keeps its name, description and options as listed."""
     assert _read(ResultsCog(MagicMock())) == list(TREE)

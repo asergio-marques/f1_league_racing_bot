@@ -29,8 +29,7 @@ if TYPE_CHECKING:
 
 STANDINGS_KEPT = "results.setting.standings_kept"
 
-#: How a value reads in a line, beneath a log line and in a reply.
-_LINE_WORDS = {StandingsKept.EVERY_ROUND: "every round", StandingsKept.LATEST: "only the latest"}
+#: How a value reads in a reply and in an acknowledgement.
 _REPLY_WORDS = {StandingsKept.EVERY_ROUND: "every round's", StandingsKept.LATEST: "only the latest"}
 
 
@@ -92,7 +91,7 @@ def _standings_kept(modules: "ModuleService") -> Setting:
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         saved = await set_standings_kept_on(db, _kept(payload))
         return dataclasses.replace(
-            saved, details=(f"standings_kept: {_LINE_WORDS[_kept(payload)]}",)
+            saved, details=(f"standings_kept: {_kept(payload).value.lower()}",)
         )
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
