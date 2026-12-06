@@ -36,8 +36,6 @@ _STRANGER = 111
 _KEPT_FAKE = 9_000_000_000_000_000_001
 #: Williams's role, where a test maps one.
 _WILLIAMS_ROLE = 813
-#: Why a test fails until #724 is built.
-_UNBUILT = "#724: a pasted line does not yet give a seated driver a further seat mid-season"
 
 
 def _unseated_mid_season(name: str) -> str:
@@ -329,7 +327,6 @@ async def _as_built(_league):
             _placements_open_mid_season, "<@101>, Pro, Alpine",
             "Driver is already assigned to a team in **Pro**.",
             id="mid-season-a-confirmed-driver-in-a-division-held",
-            marks=pytest.mark.xfail(strict=True, reason=_UNBUILT),
         ),
         pytest.param(
             _past_account_gone, f"<@{_NICO_PAST}>, Am, Williams",
@@ -432,7 +429,6 @@ def _placement_lines(line: str) -> dict[str, str]:
     return {value.split()[0]: value for value in line.splitlines()[1:] if "→" in value}
 
 
-@pytest.mark.xfail(strict=True, reason=_UNBUILT)
 async def test_a_paste_is_placed_while_placements_are_open_mid_season(tmp_path):
     """The season is Ongoing with placements open: Lewis's seat at Ferrari in Pro is confirmed,
     Max's beside him and Charles's at McLaren in Am are not; Williams in Am has a role of its own.
@@ -494,7 +490,6 @@ async def _ongoing_bulk(tmp_path):
     return league
 
 
-@pytest.mark.xfail(strict=True, reason=_UNBUILT)
 @pytest.mark.parametrize("lewis_refused", [False, True], ids=["roles-given", "lewis-roles-refused"])
 async def test_a_paste_gives_seated_drivers_further_seats_confirmed_at_once(
     tmp_path, lewis_refused
@@ -555,7 +550,6 @@ async def test_a_paste_gives_seated_drivers_further_seats_confirmed_at_once(
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_UNBUILT)
 async def test_mid_season_a_line_without_a_confirmed_seat_is_refused_and_nobody_placed(tmp_path):
     """#724. The season is ongoing: Lewis confirmed at Ferrari in Pro, Valtteri approved and never
     placed. The league admin pastes Lewis into Williams in Am, then Valtteri into McLaren in Am.
@@ -613,7 +607,6 @@ async def _ongoing_with_rookie(tmp_path):
     return league
 
 
-@pytest.mark.xfail(strict=True, reason=_UNBUILT)
 async def test_a_seated_driver_pasted_twice_is_given_his_roles_in_one_job(tmp_path):
     """#724: roles are given once per driver. The season is ongoing: Lewis confirmed at Ferrari in
     Pro; McLaren in Am has a seat free, and a third division, Rookie, holds Haas, a team with no
@@ -646,7 +639,6 @@ async def test_a_seated_driver_pasted_twice_is_given_his_roles_in_one_job(tmp_pa
     assert last_said(asked) == "✅ Assigned **2** driver(s), **2** confirmed at once."
 
 
-@pytest.mark.xfail(strict=True, reason=_UNBUILT)
 async def test_under_test_mode_a_seated_fake_driver_pasted_is_given_no_role(tmp_path):
     """#724 and the core specification's "Fake drivers and rosters": a driver created by test mode
     is never given a Discord role. The season is ongoing and test mode is on: Tester (104), a fake
@@ -676,7 +668,6 @@ async def test_under_test_mode_a_seated_fake_driver_pasted_is_given_no_role(tmp_
     assert last_said(asked) == "✅ Assigned **1** driver(s), **1** confirmed at once."
 
 
-@pytest.mark.xfail(strict=True, reason=_UNBUILT)
 async def test_a_lineup_discord_refuses_stops_a_paste_and_once_discarded_is_named(tmp_path):
     """#724 and the core specification's "How a change is carried out": a post Discord refuses
     stops the queue, and one a league admin discards is left unposted. The season is ongoing:
@@ -859,11 +850,6 @@ async def test_a_refusal_of_the_whole_paste_is_said_once(tmp_path, arrange, word
             _approve_placements,
             [(1, _unseated_mid_season("Valtteri")), (2, _unseated_mid_season("Oscar"))],
             id="the-placements-approved",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#724: a line without a confirmed seat is not yet refused by its number "
-                "mid-season",
-            ),
         ),
     ],
 )
