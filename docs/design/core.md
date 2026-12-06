@@ -449,7 +449,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.round.cancel`, `season.division.cancel` | `/round cancel`, `/division cancel` | the rounds cancelled, the division finished, the season moved on | the modules' notices, the calendar, the closing line |
 | `season.cancel` | `/season cancel` | `apply`: the divisions and rounds cancelled; then `end`: history, driver pass, season cancelled | the swap of the `/driver` and `/signup` commands, notices, calls taken down, calendars, roles |
 | `season.complete` | `/season complete` | `settle`, then `end` (history, driver pass, season completed) | each division's final posts and the roles, planned by `settle` and run before `end`; after `end`, where test mode was on, the swap of the `/driver` and `/signup` commands |
-| `season.abort` | `/season abort`, and `/season cancel` in Signups or Placements | `end`: the driver pass and the season deleted | the swap of the `/driver` and `/signup` commands, signup channels, roles, portraits |
+| `season.abort` | `/season abort`, and `/season cancel` before the season is raced (`CANCEL_BEFORE_RACED_STAGES`) | `end`: the driver pass and the season deleted | the swap of the `/driver` and `/signup` commands, signup channels, roles, portraits |
 | `season.wind_down` | a follow-on of what finished the last division | the season turned down to Pending completion | — |
 | `season.review.post` | `/season placements-review`, `config-review` | none: the question's row is its job's `record` | the review's posts and its expiry timer |
 | `season.review.take_down` | the expiry timer, start-up, a refused press, Approve | `forget`, which drops the row | — |
@@ -881,9 +881,9 @@ life of a season").
 **Two columns, kept in step by the database.** `SeasonStatus` and `SeasonStage`
 (`core/models/season.py`) are the two states; `STAGES_OF_STATUS` maps one to the other, and the
 triggers hold every row to it (see "The database"). `ONGOING_STAGES` names the three ongoing
-stages. `ALLOWED_STAGE_TRANSITIONS` is the table of permitted moves; the end of a season set up is
-not among them, since that season is deleted, by an abort in Configuration or Waiting and by a
-cancel in Signups or Placements.
+stages. `ALLOWED_STAGE_TRANSITIONS` is the table of permitted moves; the end of a season not yet
+raced is not among them, since that season is deleted (the core specification's "Aborting a
+season" and "Cancelling a season").
 
 **Each move is written by one function, on the caller's connection, committing nothing**, so that
 the move is saved with whatever caused it:
