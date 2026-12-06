@@ -34,10 +34,8 @@ _PAYLOAD = {
 
 
 def _faulty_placement() -> MagicMock:
-    """A placement service whose every guard and judge raises a bug's `ValueError`, and which
-    finds no driver holding a confirmed seat."""
+    """A placement service whose every guard and judge raises a bug's `ValueError`."""
     placement = MagicMock()
-    placement.holds_confirmed_seat_on = AsyncMock(return_value=False)
     for name in (
         "guard_move", "guard_assign", "judge_move_on", "judge_sack_on",
         "judge_release_on", "judge_assign_on", "judge_unassign_on",

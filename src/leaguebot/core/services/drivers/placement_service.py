@@ -49,6 +49,18 @@ class SackSaved:
 # Helpers
 # ---------------------------------------------------------------------------
 
+async def holds_confirmed_seat_on(
+    db: aiosqlite.Connection, *, driver_profile_id: int, season_id: int
+) -> bool:
+    """Whether the driver holds a confirmed placement in the season, read on *db*."""
+    cursor = await db.execute(
+        "SELECT 1 FROM driver_season_assignments "
+        "WHERE driver_profile_id = ? AND season_id = ? AND committed = 1 LIMIT 1",
+        (driver_profile_id, season_id),
+    )
+    return await cursor.fetchone() is not None
+
+
 async def uncommitted_placements_on(db: aiosqlite.Connection, season_id: int) -> list[dict]:
     """Every placement of *season_id* not yet committed, ordered by division and team, read on
     *db* so that a save sees the placements it has written and not yet committed.
@@ -616,18 +628,6 @@ class PlacementService:
                         classified += 1
         return [faults[number] for number in sorted(faults)]
 
-    @staticmethod
-    async def holds_confirmed_seat_on(
-        db, *, driver_profile_id: int, season_id: int
-    ) -> bool:
-        """Whether the driver holds a confirmed placement in the season, read on *db*."""
-        cursor = await db.execute(
-            "SELECT 1 FROM driver_season_assignments "
-            "WHERE driver_profile_id = ? AND season_id = ? AND committed = 1 LIMIT 1",
-            (driver_profile_id, season_id),
-        )
-        return await cursor.fetchone() is not None
-
     async def judge_assign_on(
         self,
         db,
@@ -677,7 +677,7 @@ class PlacementService:
                 f"(current state: {current_state.label})."
             )
 
-        if uncommitted_only and await self.holds_confirmed_seat_on(
+        if uncommitted_only and await holds_confirmed_seat_on(
             db, driver_profile_id=driver_profile_id, season_id=season_id
         ):
             raise Refused(
@@ -685,7 +685,7 @@ class PlacementService:
                 "with `/driver move`, or release them from a division with "
                 "`/driver release`."
             )
-        if confirmed and not await self.holds_confirmed_seat_on(
+        if confirmed and not await holds_confirmed_seat_on(
             db, driver_profile_id=driver_profile_id, season_id=season_id
         ):
             raise Refused("Driver holds no confirmed placement this season.")

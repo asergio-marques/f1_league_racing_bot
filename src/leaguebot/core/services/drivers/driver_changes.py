@@ -107,7 +107,10 @@ from leaguebot.core.services.drivers.driver_service import (
     write_transition,
 )
 from leaguebot.core.services.drivers.lineup_posting import LineupPoster
-from leaguebot.core.services.drivers.placement_service import PlacementService
+from leaguebot.core.services.drivers.placement_service import (
+    PlacementService,
+    holds_confirmed_seat_on,
+)
 from leaguebot.core.services.drivers.role_moves import MOVE_ROLES, PLACEMENT_REASON, role_move_step
 from leaguebot.core.services.seasons.season_approval_change import unposted_lineup_line
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
@@ -748,7 +751,7 @@ def driver_assign_change(
                 driver_profile_id = await existing_profile_for_placement_on(
                     db, str(payload["discord_user_id"])
                 )
-            seated = driver_profile_id is not None and await placement.holds_confirmed_seat_on(
+            seated = driver_profile_id is not None and await holds_confirmed_seat_on(
                 db, driver_profile_id=driver_profile_id, season_id=season_id
             )
         refused = (
@@ -792,7 +795,7 @@ def driver_assign_change(
             )
         else:
             raise Refused(f"No driver profile found for **{payload['driver_name']}**.")
-        seated = await placement.holds_confirmed_seat_on(
+        seated = await holds_confirmed_seat_on(
             db, driver_profile_id=driver_profile_id, season_id=season_id
         )
         cursor = await db.execute("SELECT stage FROM seasons WHERE id = ?", (season_id,))

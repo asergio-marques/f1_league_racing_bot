@@ -63,7 +63,10 @@ from leaguebot.core.services.drivers.driver_service import (
     profile_for_placement_on,
 )
 from leaguebot.core.services.drivers.lineup_posting import POST_LINEUP, LineupPoster
-from leaguebot.core.services.drivers.placement_service import PlacementService
+from leaguebot.core.services.drivers.placement_service import (
+    PlacementService,
+    holds_confirmed_seat_on,
+)
 from leaguebot.core.services.drivers.role_moves import MOVE_ROLES, PLACEMENT_REASON
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.core.utils.placement_paste import format_placement_errors
@@ -148,7 +151,7 @@ async def _judged(
                 f"Line {line['line']}: No driver profile found for **{line['driver_name']}**."
             )
             continue
-        seated = profile_id is not None and await placement.holds_confirmed_seat_on(
+        seated = profile_id is not None and await holds_confirmed_seat_on(
             db, driver_profile_id=profile_id, season_id=int(payload["season_id"])
         )
         if stage not in PLACEMENT_STAGES and stage not in ONGOING_STAGES:
