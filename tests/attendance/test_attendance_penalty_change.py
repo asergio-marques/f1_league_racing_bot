@@ -30,6 +30,8 @@ from leaguebot.attendance.cogs.attendance_cog import AttendanceCog
 from leaguebot.attendance.services.settings.attendance_settings import PENALTY_COLUMNS
 from leaguebot.attendance.services.settings.penalty_recalculation import CHECK_CAPACITY
 from leaguebot.framework.db.database import get_connection
+from leaguebot.framework.services.posting.open_confirmations import END as CONFIRMATION_END
+from leaguebot.framework.services.posting.open_confirmations import OPEN as CONFIRMATION_OPEN
 from tests.attendance.test_attendance_sync_change import (
     DIVISION_ID,
     ATTENDANCE_CHANNEL,
@@ -261,7 +263,6 @@ PENALTIES = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="#722: a penalty change mid-season is saved without asking first")
 @pytest.mark.parametrize("command,column,rsvp,per_round", PENALTIES,
                          ids=[case[0] for case in PENALTIES])
 async def test_a_penalty_changed_mid_season_recalculates_every_approved_round_as_a_sync_would(
@@ -634,6 +635,12 @@ async def _settings_asked(db_path: str) -> list[Any]:
     return [row for row in await change_rows(db_path) if row["kind"] == NO_SHOW_SETTING]
 
 
+async def _changes_asked(db_path: str) -> list[Any]:
+    """Every change asked of the queue, but the notes a panel makes of itself being open or over."""
+    return [row for row in await change_rows(db_path)
+            if row["kind"] not in (CONFIRMATION_OPEN, CONFIRMATION_END)]
+
+
 async def _opened_panel(league: _League, value: int) -> tuple[Any, Any]:
     """Manager 77 runs `/attendance config no-show-penalty <value>` and the queue is run; the
     command's interaction and its panel's view are returned."""
@@ -657,7 +664,6 @@ ASKS_FIRST = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_ASKED_FIRST)
 @pytest.mark.parametrize("case", list(ASKS_FIRST), ids=list(ASKS_FIRST))
 async def test_a_penalty_change_mid_season_always_asks_first_naming_each_driver_it_would_sanction(
     tmp_path, case,
@@ -689,7 +695,6 @@ async def test_a_penalty_change_mid_season_always_asks_first_naming_each_driver_
     assert league.verdicts() == []
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_ASKED_FIRST)
 @pytest.mark.parametrize("press", ["Apply", "Cancel"])
 async def test_apply_carries_the_change_and_cancel_changes_nothing(tmp_path, press):
     """As above, auto-sack at 3: manager 77 runs `/attendance config no-show-penalty 4`, is shown
@@ -780,12 +785,12 @@ async def test_a_penalty_change_is_refused_where_the_season_cannot_be_recalculat
     if when == "at-the-ask":
         reason = await IN_THE_WAY[in_the_way](league)
         interaction = await _ask_penalty(league, "no-show-penalty", 5)
-        assert await change_rows(league.db_path) == []
+        assert await _changes_asked(league.db_path) == []
     else:
         interaction = await _ask_penalty(league, "no-show-penalty", 5, run=False)
         reason = await IN_THE_WAY[in_the_way](league)
         await run_queue(league.bot)
-        assert [row["state"] for row in await change_rows(league.db_path)] == ["REFUSED"]
+        assert [row["state"] for row in await _changes_asked(league.db_path)] == ["REFUSED"]
 
     reply = last_said(interaction)
     assert reason in reply
