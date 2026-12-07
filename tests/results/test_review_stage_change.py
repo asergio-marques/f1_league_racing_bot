@@ -67,10 +67,6 @@ APPEALS_PROMPT = 8902
 #: The earlier part of a prompt and of an appeals prompt each posted in two, the part carrying the
 #: buttons being `PROMPT` and `APPEALS_PROMPT` (#722).
 EARLIER_PROMPT_PART, EARLIER_APPEALS_PART = 8890, 8892
-NOT_REDRAWN_WHOLE = (
-    "#722: a redraw edits only the last part of a prompt or appeals prompt posted in several, "
-    "leaving its earlier parts standing"
-)
 
 
 def _state(league: ReviewLeague, *, staged: Any = (), approval: int | None = None,
@@ -171,12 +167,12 @@ async def _redrawn_whole(league: ReviewLeague, *, appeals: bool = False) -> list
     the redraw is left standing beside it. Returns the parts."""
     column = "appeals_prompt_message_ids" if appeals else "prompt_message_ids"
     old = [EARLIER_APPEALS_PART, APPEALS_PROMPT] if appeals else [EARLIER_PROMPT_PART, PROMPT]
-    row = await one(
-        league.db_path,
-        f"SELECT {column} AS parts, {column[:-1]} AS buttons FROM round_submission_channels "
-        "WHERE round_id = ?",
-        ROUND_ID,
-    )
+    async with get_connection(league.db_path) as db:
+        row = await (await db.execute(
+            f"SELECT {column} AS parts, {column[:-1]} AS buttons FROM round_submission_channels "
+            "WHERE round_id = ?",
+            (ROUND_ID,),
+        )).fetchone()
     parts = json.loads(row["parts"])
     standing = league.channel(SUBMISSION_CHANNEL).messages
     assert len(parts) == 1 and parts[0] in standing
@@ -190,8 +186,7 @@ async def _redrawn_whole(league: ReviewLeague, *, appeals: bool = False) -> list
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
-    pytest.param(True, id="two-parts",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_REDRAWN_WHOLE)),
+    pytest.param(True, id="two-parts"),
 ])
 async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_comes(
     tmp_path, split,
@@ -356,8 +351,7 @@ async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path):
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
-    pytest.param(True, id="appeals-prompt-in-two-parts",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_REDRAWN_WHOLE)),
+    pytest.param(True, id="appeals-prompt-in-two-parts"),
 ])
 async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, split):
     """Attendance is on and Max (102) gave no answer to round 3's check-in. Alex stages a NO_RSVP
