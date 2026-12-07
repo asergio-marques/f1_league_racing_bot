@@ -320,6 +320,75 @@ async def test_a_repost_discards_an_answer_from_a_driver_who_has_left(tmp_path):
     assert await _answers(db_path) == {FULL_TIME_PROFILE: "ACCEPTED"}
 
 
+async def test_a_repost_keeps_every_kept_press_of_a_driver_still_of_the_division(tmp_path):
+    """Round 1 is amended and its call posted again in the earlier one's place. The full-timer
+    had pressed tentative, then accepted, then accepted again (refused, already their answer),
+    then declined after the deadline (refused at the lock); the reserve had accepted, and has
+    since given up their seat. The full-timer keeps all four presses, refused ones included, as
+    they were; the reserve's press goes with their record; and the round's listing, as
+    `/attendance answers` gives it, shows the full-timer's presses exactly as before the repost
+    and no longer names the reserve (#725)."""
+    from leaguebot.attendance.services.check_in.check_in_answer_history import answer_history
+    from leaguebot.core.services.seasons.season_service import round_by_number
+
+    db_path = await _make_db(tmp_path)
+    await _seed_embed_row(db_path)
+    await _seed_answers(db_path, {FULL_TIME_PROFILE: "ACCEPTED", RESERVE_PROFILE: "ACCEPTED"})
+    deadline = datetime(2026, 5, 10, 12, 0, tzinfo=timezone.utc).isoformat()
+    presses = [
+        (FULL_TIME_PROFILE, "TENTATIVE", datetime(2026, 5, 10, 9, 0), None, None),
+        (FULL_TIME_PROFILE, "ACCEPTED", datetime(2026, 5, 10, 9, 30), None, None),
+        (FULL_TIME_PROFILE, "ACCEPTED", datetime(2026, 5, 10, 10, 0), "UNCHANGED", deadline),
+        (FULL_TIME_PROFILE, "DECLINED", datetime(2026, 5, 10, 13, 0), "LOCKED_AT_DEADLINE",
+         deadline),
+        (RESERVE_PROFILE, "ACCEPTED", datetime(2026, 5, 10, 9, 15), None, None),
+    ]
+    async with get_connection(db_path) as db:
+        for profile_id, answer, at, refused, judged_against in presses:
+            await db.execute(
+                "INSERT INTO check_in_answers (attendance_id, answer, answered_at, refused,"
+                " judged_against) SELECT id, ?, ?, ?, ? FROM driver_round_attendance"
+                " WHERE round_id = ? AND driver_profile_id = ?",
+                (answer, at.replace(tzinfo=timezone.utc).isoformat(), refused, judged_against,
+                 ROUND_ID, profile_id),
+            )
+        # The reserve gives up their seat, so they are no longer of the division.
+        await db.execute("UPDATE team_seats SET driver_profile_id = NULL WHERE id = 21")
+        await db.commit()
+
+    async def kept() -> list[tuple]:
+        async with get_connection(db_path) as db:
+            cursor = await db.execute(
+                "SELECT a.driver_profile_id, h.answer, h.answered_at, h.refused,"
+                " h.judged_against FROM check_in_answers h"
+                " JOIN driver_round_attendance a ON a.id = h.attendance_id"
+                " WHERE a.round_id = ? ORDER BY h.id",
+                (ROUND_ID,),
+            )
+            return [tuple(row) for row in await cursor.fetchall()]
+
+    async def listing() -> str:
+        round_row = await round_by_number(db_path, DIVISION_ID, 1)
+        division = type("Division", (), {"id": DIVISION_ID, "name": "Division 1"})()
+        return await answer_history(db_path, division, round_row)
+
+    def block_of(text: str, profile_id: int) -> list[str]:
+        return [b for b in text.split("\n\n") if f"<@{profile_id}>" in b]
+
+    before_kept, before_listing = await kept(), await listing()
+    assert len(block_of(before_listing, RESERVE_PROFILE)) == 1
+    bot = await _queue_bot(db_path, RSVP_CHANNEL_ID)
+
+    await _ask(bot, replacing=True)
+
+    assert await kept() == [row for row in before_kept if row[0] == FULL_TIME_PROFILE]
+    assert len(await kept()) == 4
+    after_listing = await listing()
+    assert block_of(after_listing, FULL_TIME_PROFILE) == block_of(before_listing, FULL_TIME_PROFILE)
+    assert len(block_of(after_listing, FULL_TIME_PROFILE)) == 1
+    assert f"<@{RESERVE_PROFILE}>" not in after_listing
+
+
 async def test_a_repost_with_an_empty_division_discards_every_answer(tmp_path):
     """Nobody is seated in the division any more: every answer kept for the round goes."""
     db_path = await _make_db(tmp_path)
@@ -965,9 +1034,10 @@ async def test_reopening_a_check_in_on_the_connection_handed_commits_nothing(tmp
 
 
 async def test_clearing_a_round_s_answers_on_the_connection_handed_commits_nothing(tmp_path):
-    """Round 1's reserve placed in Alpha, a second reserve on standby, both having accepted.
-    Clearing the round's check-in answers on a connection deletes both answers, their placements
-    with them. Nothing of it outlasts a rollback."""
+    """Round 1's reserve placed in Alpha, a second reserve on standby, both having accepted, each
+    answer kept in the round's history. Clearing the round's check-in answers on a connection
+    deletes both answers, their placements and their history with them (#725). Nothing of it
+    outlasts a rollback."""
     from leaguebot.attendance.services.check_in.rsvp_service import clear_check_in_answers_on
 
     db_path = await _make_db(tmp_path)
@@ -983,11 +1053,21 @@ async def test_clearing_a_round_s_answers_on_the_connection_handed_commits_nothi
                 "rsvp_status, assigned_team_id, is_standby) VALUES (?, ?, ?, 'ACCEPTED', ?, ?)",
                 (ROUND_ID, DIVISION_ID, profile_id, team_id, standby),
             )
+        await db.execute(
+            "INSERT INTO check_in_answers (attendance_id, answer, answered_at) "
+            "SELECT id, 'ACCEPTED', '2026-05-01T12:00:00+00:00' FROM driver_round_attendance "
+            "WHERE round_id = ?", (ROUND_ID,),
+        )
         await db.commit()
+
+    async def kept(db) -> int:
+        cursor = await db.execute("SELECT COUNT(*) AS n FROM check_in_answers")
+        return (await cursor.fetchone())["n"]
 
     async with get_connection(db_path) as db:
         await clear_check_in_answers_on(db, ROUND_ID)
         assert await _distributed(db) == {}
+        assert await kept(db) == 0
         await db.rollback()
 
     async with get_connection(db_path) as db:
@@ -995,3 +1075,4 @@ async def test_clearing_a_round_s_answers_on_the_connection_handed_commits_nothi
             RESERVE_PROFILE: ("ACCEPTED", 10, 0),
             STANDBY_PROFILE: ("ACCEPTED", None, 1),
         }
+        assert await kept(db) == 2

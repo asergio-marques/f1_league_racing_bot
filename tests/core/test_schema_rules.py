@@ -427,6 +427,14 @@ async def test_a_pardon_s_types_match_the_enum(db_path):
     assert _check_list(db_path, "attendance_pardons", "pardon_type") == {p.value for p in PardonType}
 
 
+async def test_a_check_in_answer_s_values_match_the_enum(db_path):
+    """A check-in answer is written twice, in the CHECK list on `check_in_answers.answer` and in
+    attendance's `CheckInAnswer`, and must not drift (#725)."""
+    from leaguebot.attendance.models.attendance import CheckInAnswer
+
+    assert _check_list(db_path, "check_in_answers", "answer") == {a.value for a in CheckInAnswer}
+
+
 async def test_a_classification_post_s_occasions_match_the_enum(db_path):
     """A classification post's occasion is written twice, in the CHECK list on
     `classification_posts.occasion` and in `ClassificationOccasion`, and must not drift. The list

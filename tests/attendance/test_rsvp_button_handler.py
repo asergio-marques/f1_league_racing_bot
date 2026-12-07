@@ -91,7 +91,6 @@ DEADLINE_HOURS = 6
 #: The moment `answer_rsvp_on` is told it is, in the tests that call it directly.
 NOW = datetime(2026, 5, 10, 12, 0, tzinfo=timezone.utc)
 
-
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
 # ---------------------------------------------------------------------------
@@ -267,6 +266,43 @@ async def _accepted_at(db_path: str, profile_id: int) -> str | None:
         )
         row = await cursor.fetchone()
     return row["accepted_at"] if row else None
+
+
+async def _history(db_path: str, profile_id: int) -> list[tuple]:
+    """Every press of the driver's kept for round 42, oldest first: each as its answer, the moment
+    it was pressed, the reason it was refused (None where it was recorded), and the lock moment it
+    was judged against (None where none was judged), the two moments read back as datetimes."""
+    async with get_connection(db_path) as db:
+        cursor = await db.execute(
+            "SELECT h.answer, h.answered_at, h.refused, h.judged_against "
+            "FROM check_in_answers h JOIN driver_round_attendance a ON a.id = h.attendance_id "
+            "WHERE a.round_id = ? AND a.driver_profile_id = ? ORDER BY h.id",
+            (ROUND_ID, profile_id),
+        )
+        rows = await cursor.fetchall()
+    return [
+        (
+            row["answer"],
+            datetime.fromisoformat(row["answered_at"]),
+            row["refused"],
+            datetime.fromisoformat(row["judged_against"]) if row["judged_against"] else None,
+        )
+        for row in rows
+    ]
+
+
+async def _kept(db_path: str) -> int:
+    """How many check-in presses are kept, for anyone and any round."""
+    async with get_connection(db_path) as db:
+        cursor = await db.execute("SELECT COUNT(*) AS n FROM check_in_answers")
+        return (await cursor.fetchone())["n"]
+
+
+async def _scheduled(db_path: str) -> datetime:
+    """When round 42 starts, as `_make_db` scheduled it from the real clock."""
+    async with get_connection(db_path) as db:
+        cursor = await db.execute("SELECT scheduled_at FROM rounds WHERE id = ?", (ROUND_ID,))
+        return datetime.fromisoformat((await cursor.fetchone())["scheduled_at"])
 
 
 async def _make_interaction(db_path: str, profile_id: int) -> MagicMock:
@@ -452,7 +488,10 @@ async def test_pressing_the_button_already_pressed_is_a_no_op(tmp_path):
     """Says so rather than rewriting the row. `attendance_module_specification.md`: "Every
     time a reserve changes RSVP status to accepted, the time will be updated. So flip-flopping
     on attendance is bad." Rewriting on a no-op would move `accepted_at` without the driver
-    having changed anything, and with it their place in the distribution order."""
+    having changed anything, and with it their place in the distribution order.
+
+    The press is kept all the same, as refused for repeating the answer held, with the moment it
+    was pressed and the deadline it was judged against (#725)."""
     db_path = await _make_db(tmp_path, starts_in=timedelta(days=3))
     await _set_status(db_path, FULL_TIME_PROFILE, "ACCEPTED")
     interaction = await _make_interaction(db_path, FULL_TIME_PROFILE)
@@ -460,6 +499,10 @@ async def test_pressing_the_button_already_pressed_is_a_no_op(tmp_path):
     await _press(interaction, f"rsvp_accept_r{ROUND_ID}")
 
     assert "already marked as" in _reply(interaction)
+    deadline = await _scheduled(db_path) - timedelta(hours=DEADLINE_HOURS)
+    assert await _history(db_path, FULL_TIME_PROFILE) == [
+        ("ACCEPTED", interaction.created_at, "UNCHANGED", deadline),
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -613,7 +656,8 @@ async def test_a_driver_placed_after_the_deadline_is_locked_out_and_gets_no_row(
     """The insert must not move in front of the locks. A full-time driver placed once the
     deadline has gone by is refused as any other would be, and refusing has to leave the
     round's attendance record alone — a row saying ACCEPTED for an answer the bot would not
-    take is worse than the silence it replaced."""
+    take is worse than the silence it replaced. Nor is the refused press kept: with no record of
+    the round to keep it under, nothing is (#725)."""
     db_path = await _make_db(tmp_path, starts_in=timedelta(hours=1), call_posted=False)
     interaction = await _make_interaction(db_path, FULL_TIME_PROFILE)
 
@@ -621,6 +665,7 @@ async def test_a_driver_placed_after_the_deadline_is_locked_out_and_gets_no_row(
 
     assert "deadline has passed" in _reply(interaction)
     assert await _status(db_path, FULL_TIME_PROFILE) is None
+    assert await _kept(db_path) == 0
 
 
 async def test_an_answer_that_writes_nothing_is_not_reported_as_recorded(tmp_path):
@@ -732,50 +777,58 @@ async def _reserve_accepted(db_path, interaction):
 
 
 #: Each refusal: its id, when the round starts, who presses, the button's id, what to arrange
-#: first, how the line names the press, and the reason it carries.
+#: first, how the line names the press, the reason it carries, and what is kept of the press:
+#: None where nothing is, else the answer pressed, the reason it is kept as refused, and whether
+#: it was judged against the deadline or the round's start (#725).
 REFUSALS = [
     ("unknown-action", timedelta(days=3), FULL_TIME_PROFILE, f"rsvp_maybe_r{ROUND_ID}", None,
-     "a check-in call button", "Internal error: unknown action."),
+     "a check-in call button", "Internal error: unknown action.", None),
     ("module-off", timedelta(days=3), FULL_TIME_PROFILE, f"rsvp_accept_r{ROUND_ID}", _module_off,
-     "the \u201cAccept\u201d button of a check-in call", "switched off for this server"),
+     "the \u201cAccept\u201d button of a check-in call", "switched off for this server", None),
     ("no-profile", timedelta(days=3), 999999, f"rsvp_accept_r{ROUND_ID}", None,
-     "the \u201cAccept\u201d button of a check-in call", "not registered as a driver"),
+     "the \u201cAccept\u201d button of a check-in call", "not registered as a driver", None),
     # A call outlives its round if the round is removed by an amendment.
     ("round-gone", timedelta(days=3), FULL_TIME_PROFILE, "rsvp_accept_r9999", None,
-     "the \u201cAccept\u201d button of a check-in call", "This round no longer exists."),
+     "the \u201cAccept\u201d button of a check-in call", "This round no longer exists.", None),
     # Its call is taken down with the cancellation (#175); a press that raced it, or lands on
     # a call the bot could not delete, must not record an answer to a round that is off.
     ("cancelled", timedelta(days=3), FULL_TIME_PROFILE, f"rsvp_accept_r{ROUND_ID}", _cancel_round,
-     f"the \u201cAccept\u201d button {CALL}", "This check-in is no longer open"),
+     f"the \u201cAccept\u201d button {CALL}", "This check-in is no longer open", None),
     # A driver of the server, but with no seat in this division: the call is posted in a
     # channel they may well be able to see.
     ("not-a-member", timedelta(days=3), STRANGER_PROFILE, f"rsvp_accept_r{ROUND_ID}", None,
-     f"the \u201cAccept\u201d button {CALL}", "You are not a member of this division."),
+     f"the \u201cAccept\u201d button {CALL}", "You are not a member of this division.", None),
     ("deadline", timedelta(hours=DEADLINE_HOURS - 1), FULL_TIME_PROFILE,
      f"rsvp_tentative_r{ROUND_ID}", None,
-     f"the \u201cTentative\u201d button {CALL}", "The RSVP deadline has passed."),
+     f"the \u201cTentative\u201d button {CALL}", "The RSVP deadline has passed.",
+     ("TENTATIVE", "LOCKED_AT_DEADLINE", "deadline")),
     # They have been counted on for a seat; withdrawing after the deadline is the case the
     # "provided they have NOT accepted the check-in" clause exists to prevent.
     ("reserve-accepted", timedelta(hours=DEADLINE_HOURS - 1), RESERVE_PROFILE,
      f"rsvp_decline_r{ROUND_ID}", _reserve_accepted,
-     f"the \u201cDecline\u201d button {CALL}", "You have already accepted"),
+     f"the \u201cDecline\u201d button {CALL}", "You have already accepted",
+     ("DECLINED", "LOCKED_ACCEPTED", "deadline")),
     # The other side of the reserve's rule: late is allowed; after the lights have gone out
     # is not.
     ("round-started", timedelta(hours=-1), RESERVE_PROFILE, f"rsvp_accept_r{ROUND_ID}", None,
-     f"the \u201cAccept\u201d button {CALL}", "The round has started."),
+     f"the \u201cAccept\u201d button {CALL}", "The round has started.",
+     ("ACCEPTED", "LOCKED_AT_START", "start")),
 ]
 
 
 @pytest.mark.parametrize(
-    "starts_in,profile,custom_id,arrange,what,reason",
+    "starts_in,profile,custom_id,arrange,what,reason,kept",
     [case[1:] for case in REFUSALS],
     ids=[case[0] for case in REFUSALS],
 )
 async def test_every_refused_press_is_recorded(
-    tmp_path, starts_in, profile, custom_id, arrange, what, reason
+    tmp_path, starts_in, profile, custom_id, arrange, what, reason, kept
 ):
     """A14: each refusal keeps its reply, leaves the presser's answer as it was, and writes one
-    line naming the button and, once the round is read, the call it sits on."""
+    line naming the button and, once the round is read, the call it sits on.
+
+    A press the lock refuses is kept, as refused, with the moment it was pressed and the lock
+    moment it was judged against; every other refusal keeps nothing (#725)."""
     db_path = await _make_db(tmp_path, starts_in=starts_in)
     interaction = await _make_interaction(db_path, profile)
     if arrange is not None:
@@ -791,6 +844,16 @@ async def test_every_refused_press_is_recorded(
     assert len(logged) == 1
     assert logged[0].startswith(f"\u26d4 {what} refused for Driver (<@{profile}>) \u2014 ")
     assert reason in logged[0]
+    if kept is None:
+        assert await _kept(db_path) == 0
+    else:
+        answer, refused, judged = kept
+        start = await _scheduled(db_path)
+        lock = start - timedelta(hours=DEADLINE_HOURS) if judged == "deadline" else start
+        assert await _history(db_path, profile) == [
+            (answer, interaction.created_at, refused, lock),
+        ]
+        assert await _kept(db_path) == 1
 
 
 async def test_an_answer_given_is_recorded_with_the_one_it_replaced(tmp_path):
@@ -967,9 +1030,12 @@ async def _seed_answer(db_path: str, profile_id: int, status: str, accepted_at=N
         await db.commit()
 
 
-async def _answer(db_path, profile_id, status, *, starts_in, deadline_hours=DEADLINE_HOURS):
-    """`answer_rsvp_on` as the answer's save calls it, at `NOW`, for a round *starts_in* from
-    then, on a connection of the test's own that it then commits, as the job's save does."""
+async def _answer(
+    db_path, profile_id, status, *, starts_in, deadline_hours=DEADLINE_HOURS, at=NOW
+):
+    """`answer_rsvp_on` as the answer's save calls it, pressed *at* (`NOW` where not given), for
+    a round *starts_in* from `NOW`, on a connection of the test's own that it then commits, as the
+    job's save does."""
     async with get_connection(db_path) as db:
         result = await AttendanceService(db_path).answer_rsvp_on(
             db,
@@ -977,7 +1043,7 @@ async def _answer(db_path, profile_id, status, *, starts_in, deadline_hours=DEAD
             DIVISION_ID,
             profile_id,
             status,
-            now=NOW,
+            now=at,
             scheduled_at=NOW + starts_in,
             deadline_hours=deadline_hours,
             is_reserve=profile_id == RESERVE_PROFILE,
@@ -987,42 +1053,46 @@ async def _answer(db_path, profile_id, status, *, starts_in, deadline_hours=DEAD
 
 
 #: Each case: its id, who answers, the answer held, the answer given, when the round starts
-#: from `NOW`, the deadline in hours, and the outcome by name.
+#: from `NOW`, the deadline in hours, the outcome by name, and whether the press is judged against
+#: the deadline or the round's start (#725).
 ANSWER_CASES = [
     ("full-time-before-deadline", FULL_TIME_PROFILE, "NO_RSVP", "ACCEPTED",
-     timedelta(hours=DEADLINE_HOURS, seconds=1), DEADLINE_HOURS, "RECORDED"),
+     timedelta(hours=DEADLINE_HOURS, seconds=1), DEADLINE_HOURS, "RECORDED", "deadline"),
     ("full-time-at-deadline", FULL_TIME_PROFILE, "NO_RSVP", "ACCEPTED",
-     timedelta(hours=DEADLINE_HOURS), DEADLINE_HOURS, "LOCKED_AT_DEADLINE"),
+     timedelta(hours=DEADLINE_HOURS), DEADLINE_HOURS, "LOCKED_AT_DEADLINE", "deadline"),
     ("reserve-accepted-before-deadline", RESERVE_PROFILE, "ACCEPTED", "DECLINED",
-     timedelta(hours=DEADLINE_HOURS, seconds=1), DEADLINE_HOURS, "RECORDED"),
+     timedelta(hours=DEADLINE_HOURS, seconds=1), DEADLINE_HOURS, "RECORDED", "deadline"),
     ("reserve-accepted-at-deadline", RESERVE_PROFILE, "ACCEPTED", "DECLINED",
-     timedelta(hours=DEADLINE_HOURS), DEADLINE_HOURS, "LOCKED_ACCEPTED"),
+     timedelta(hours=DEADLINE_HOURS), DEADLINE_HOURS, "LOCKED_ACCEPTED", "deadline"),
     ("reserve-not-accepted-after-deadline", RESERVE_PROFILE, "TENTATIVE", "ACCEPTED",
-     timedelta(seconds=1), DEADLINE_HOURS, "RECORDED"),
+     timedelta(seconds=1), DEADLINE_HOURS, "RECORDED", "start"),
     ("reserve-not-accepted-at-start", RESERVE_PROFILE, "TENTATIVE", "ACCEPTED",
-     timedelta(0), DEADLINE_HOURS, "LOCKED_AT_START"),
+     timedelta(0), DEADLINE_HOURS, "LOCKED_AT_START", "start"),
     ("no-deadline-before-start", FULL_TIME_PROFILE, "NO_RSVP", "ACCEPTED",
-     timedelta(seconds=1), 0, "RECORDED"),
+     timedelta(seconds=1), 0, "RECORDED", "deadline"),
     ("no-deadline-at-start", FULL_TIME_PROFILE, "NO_RSVP", "ACCEPTED",
-     timedelta(0), 0, "LOCKED_AT_DEADLINE"),
+     timedelta(0), 0, "LOCKED_AT_DEADLINE", "deadline"),
     ("unchanged", FULL_TIME_PROFILE, "TENTATIVE", "TENTATIVE",
-     timedelta(days=3), DEADLINE_HOURS, "UNCHANGED"),
+     timedelta(days=3), DEADLINE_HOURS, "UNCHANGED", "deadline"),
     ("locked-on-the-answer-held", FULL_TIME_PROFILE, "TENTATIVE", "TENTATIVE",
-     timedelta(hours=1), DEADLINE_HOURS, "LOCKED_AT_DEADLINE"),
+     timedelta(hours=1), DEADLINE_HOURS, "LOCKED_AT_DEADLINE", "deadline"),
 ]
 
 
 @pytest.mark.parametrize(
-    "profile,held,given,starts_in,deadline_hours,outcome",
+    "profile,held,given,starts_in,deadline_hours,outcome,judged",
     [case[1:] for case in ANSWER_CASES],
     ids=[case[0] for case in ANSWER_CASES],
 )
 async def test_answer_rsvp_applies_the_lock_rules(
-    tmp_path, profile, held, given, starts_in, deadline_hours, outcome
+    tmp_path, profile, held, given, starts_in, deadline_hours, outcome, judged
 ):
     """Each lock rule either side of its moment: a full-time driver locks at the deadline, a
     reserve who has accepted at the deadline, any other reserve at the start, and a deadline
-    of 0 is the start. A lock is checked before the answer held, as the handler always has."""
+    of 0 is the start. A lock is checked before the answer held, as the handler always has.
+
+    Every press is kept, once, with `NOW` and the lock moment it was judged against: as recorded
+    where it was, and otherwise as refused, by the outcome's name (#725)."""
     from leaguebot.attendance.services.check_in.attendance_config_service import RsvpOutcome
 
     db_path = await _make_db(tmp_path, starts_in=timedelta(days=3))
@@ -1035,6 +1105,11 @@ async def test_answer_rsvp_applies_the_lock_rules(
     assert result.outcome is RsvpOutcome[outcome]
     assert result.found == held
     assert await _status(db_path, profile) == (given if outcome == "RECORDED" else held)
+    lock = NOW + starts_in
+    if judged == "deadline":
+        lock -= timedelta(hours=deadline_hours)
+    refused = None if outcome == "RECORDED" else outcome
+    assert await _history(db_path, profile) == [(given, NOW, refused, lock)]
 
 
 async def test_answer_rsvp_sets_the_accept_time_from_now(tmp_path):
@@ -1092,7 +1167,8 @@ async def test_answer_rsvp_opens_a_row_for_a_driver_placed_after_the_call(tmp_pa
 
 
 async def test_answer_rsvp_reports_an_answer_it_could_not_write(tmp_path):
-    """A write that changes no row is reported as not recorded, never as recorded."""
+    """A write that changes no row is reported as not recorded, never as recorded, and keeps no
+    entry in the round's answers (#725)."""
     from leaguebot.attendance.services.check_in.attendance_config_service import RsvpOutcome
 
     db_path = await _make_db(tmp_path, starts_in=timedelta(days=3))
@@ -1103,3 +1179,22 @@ async def test_answer_rsvp_reports_an_answer_it_could_not_write(tmp_path):
     assert result.outcome is RsvpOutcome.NOT_RECORDED
     assert result.found == "NO_RSVP"
     assert await _status(db_path, FULL_TIME_PROFILE) == "NO_RSVP"
+    assert await _kept(db_path) == 0
+
+
+async def test_answer_rsvp_keeps_every_answer_with_its_time(tmp_path):
+    """The full-time driver answers tentative at `NOW`, then declined a minute later, both well
+    before the deadline. Both are kept, in order, each with the moment it was given and the
+    deadline it was judged against, neither refused; the answer standing is declined (#725)."""
+    db_path = await _make_db(tmp_path, starts_in=timedelta(days=3))
+    later = NOW + timedelta(minutes=1)
+
+    await _answer(db_path, FULL_TIME_PROFILE, "TENTATIVE", starts_in=timedelta(days=3))
+    await _answer(db_path, FULL_TIME_PROFILE, "DECLINED", starts_in=timedelta(days=3), at=later)
+
+    deadline = NOW + timedelta(days=3) - timedelta(hours=DEADLINE_HOURS)
+    assert await _history(db_path, FULL_TIME_PROFILE) == [
+        ("TENTATIVE", NOW, None, deadline),
+        ("DECLINED", later, None, deadline),
+    ]
+    assert await _status(db_path, FULL_TIME_PROFILE) == "DECLINED"

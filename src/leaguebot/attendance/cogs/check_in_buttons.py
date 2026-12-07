@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import discord
 
+from leaguebot.attendance.models.attendance import CheckInAnswer
 from leaguebot.attendance.models.switch import SWITCH_KEY
 from leaguebot.attendance.services.check_in.check_in_answer_changes import ask_check_in_answer
 from leaguebot.framework.utils.league_bot import bot_of
@@ -17,10 +18,10 @@ from leaguebot.framework.utils.log_lines import refuse
 # ── RSVP button interaction handler (T011 / T012 / T014) ─────────────────────
 
 # Status string mapped from button action name
-_ACTION_TO_STATUS = {
-    "accept":   "ACCEPTED",
-    "tentative": "TENTATIVE",
-    "decline":  "DECLINED",
+_ACTION_TO_STATUS: dict[str, CheckInAnswer] = {
+    "accept":   CheckInAnswer.ACCEPTED,
+    "tentative": CheckInAnswer.TENTATIVE,
+    "decline":  CheckInAnswer.DECLINED,
 }
 
 #: Each button's label as a log line names it, without its emoji.
@@ -76,9 +77,10 @@ async def handle_rsvp_button(interaction: discord.Interaction, custom_id: str) -
     read is a fault, raised, and an action it does not know a refusal) and
     asks the change queue for the answer (`attendance.check_in.answer`, #439), which saves it and
     redraws the call when its turn comes. The press is acknowledged privately as under way and
-    the acknowledgement updated with what became of it; a press the locks, the round or the
-    driver's place bar is refused as it is asked, and again if it is barred as it comes to run.
-    The answer is judged at the moment the button was pressed (Constitution XIII).
+    the acknowledgement updated with what became of it; a press the round or the driver's place
+    bars is refused as it is asked, and again if it is barred as it comes to run. A press the
+    locks bar is acknowledged like any other and refused when its save runs, which keeps it as
+    refused. The answer is judged at the moment the button was pressed (Constitution XIII).
 
     It carries its own module gate. The cog's slash commands get theirs from
     ``_module_gate``, but this is a module-level handler reached straight from a

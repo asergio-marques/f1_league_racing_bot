@@ -16,7 +16,7 @@ import aiohttp
 import aiosqlite
 import discord
 
-from leaguebot.attendance.models.attendance import RsvpEmbedMessage
+from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer, RsvpEmbedMessage
 from leaguebot.attendance.services.check_in.attendance_config_service import (
     AttendanceService,
     derive_checkin_deadline,
@@ -41,10 +41,10 @@ log = logging.getLogger(__name__)
 # ── Status indicator strings ──────────────────────────────────────────────────
 
 _STATUS_INDICATOR = {
-    "NO_RSVP":   "()",
-    "ACCEPTED":  "(✅)",
-    "TENTATIVE": "(❓)",
-    "DECLINED":  "(❌)",
+    NO_ANSWER: "()",
+    CheckInAnswer.ACCEPTED: "(✅)",
+    CheckInAnswer.TENTATIVE: "(❓)",
+    CheckInAnswer.DECLINED: "(❌)",
 }
 
 
@@ -490,8 +490,8 @@ async def silent_full_time_drivers(
     async with get_connection(db_path) as db:
         cur = await db.execute(
             "SELECT driver_profile_id FROM driver_round_attendance "
-            "WHERE round_id = ? AND division_id = ? AND rsvp_status = 'NO_RSVP' ORDER BY id",
-            (round_id, division_id),
+            "WHERE round_id = ? AND division_id = ? AND rsvp_status = ? ORDER BY id",
+            (round_id, division_id, NO_ANSWER),
         )
         silent = [int(row["driver_profile_id"]) for row in await cur.fetchall()]
         placed = {p.profile_id for p in await TeamService.placed_drivers_on(db, division_id)}
@@ -584,10 +584,10 @@ def _team_rows(
             "team_id": team["id"],
             "team_name": team["full_name"],
             "max_seats": team["max_seats"],
-            "no_rsvp_count": held.count("NO_RSVP"),
-            "declined_count": held.count("DECLINED"),
-            "tentative_count": held.count("TENTATIVE"),
-            "accepted_count": held.count("ACCEPTED"),
+            "no_rsvp_count": held.count(NO_ANSWER),
+            "declined_count": held.count(CheckInAnswer.DECLINED),
+            "tentative_count": held.count(CheckInAnswer.TENTATIVE),
+            "accepted_count": held.count(CheckInAnswer.ACCEPTED),
             "total_drivers": len(held),
             "standing_position": positions.get(team["id"]),
         })
@@ -626,7 +626,7 @@ async def reserve_distribution_on(
     answers = await _answers_on(db, round_id, division_id)
     accepted_reserves = [
         each for each in answers
-        if each["rsvp_status"] == "ACCEPTED" and each["driver_profile_id"] in reserve_profiles
+        if each["rsvp_status"] == CheckInAnswer.ACCEPTED and each["driver_profile_id"] in reserve_profiles
     ]
 
     if answered_by is not None:
@@ -815,7 +815,7 @@ def roster_embed_teams(
             "drivers": [
                 {
                     "display_str": _driver_display_str(d),
-                    "rsvp_status": answers.get(d["driver_profile_id"], "NO_RSVP"),
+                    "rsvp_status": answers.get(d["driver_profile_id"], NO_ANSWER),
                 }
                 for d in team["drivers"]
             ],
@@ -880,10 +880,10 @@ async def distribution_announcement(
             """
             SELECT driver_profile_id, assigned_team_id, is_standby
               FROM driver_round_attendance
-             WHERE round_id = ? AND division_id = ? AND rsvp_status = 'ACCEPTED'
+             WHERE round_id = ? AND division_id = ? AND rsvp_status = ?
              ORDER BY id
             """,
-            (round_id, division_id),
+            (round_id, division_id, CheckInAnswer.ACCEPTED),
         )
         accepted = await cur.fetchall()
         reserves = {

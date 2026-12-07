@@ -22,6 +22,11 @@ from leaguebot.attendance.cogs.attendance_cog import AttendanceCog
 #: Each as (qualified name, kind, description, options), an option being (name, description,
 #: type, required, choices as (name, value)).
 TREE = (('attendance', 'group', 'Attendance module commands.', ()),
+ ('attendance answers',
+  'command',
+  "Show how each driver answered a round's check-in, and when.",
+  (('division', 'Division name', 'string', True, ()),
+   ('round', 'Round number whose check-in answers to show.', 'integer', True, ()))),
  ('attendance channel',
   'group',
   "Set the channels a division's check-in calls and attendance are posted to.",
@@ -138,7 +143,7 @@ def test_every_attendance_command_is_bound_to_the_cog_that_is_loaded():
 
 
 #: The order a league has always seen `/attendance`'s subgroups and commands in.
-LISTED_ORDER = ["config", "channel", "test", "sync", "post-check-in"]
+LISTED_ORDER = ["config", "channel", "test", "sync", "post-check-in", "answers"]
 
 #: Imports one subgroup's file before the cog, as a test that reaches the subgroup alone does
 #: when its worker collects it first, and prints the order the cog's group is sent in.

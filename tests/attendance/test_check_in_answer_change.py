@@ -20,7 +20,7 @@ them all (`save_answers`) and redraw the call once.
 """
 from __future__ import annotations
 
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -92,6 +92,27 @@ async def _answer(league: SeasonLeague, user_id: int) -> str | None:
     return rows[0]["rsvp_status"] if rows else None
 
 
+async def _kept_presses(league: SeasonLeague, user_id: int) -> list[tuple[Any, ...]]:
+    """Every press of *user_id*'s kept for round 3, oldest first: each as its answer, the moment
+    it was pressed, the reason it was refused (None where it was recorded) and the lock moment it
+    was judged against, the two moments read back as datetimes (#725)."""
+    rows = await league.rows(
+        "SELECT h.answer, h.answered_at, h.refused, h.judged_against FROM check_in_answers h "
+        "JOIN driver_round_attendance a ON a.id = h.attendance_id "
+        "WHERE a.round_id = ? AND a.driver_profile_id = ? ORDER BY h.id",
+        ROUND_3, profile_id(user_id),
+    )
+    return [
+        (
+            row["answer"],
+            datetime.fromisoformat(row["answered_at"]),
+            row["refused"],
+            datetime.fromisoformat(row["judged_against"]) if row["judged_against"] else None,
+        )
+        for row in rows
+    ]
+
+
 def _redraws(league: SeasonLeague) -> list[int]:
     """The ids of the messages edited in Pro's check-in channel, in order."""
     return [mid for kind, ch, mid in league.events if kind == "edit" and ch == CHECK_IN]
@@ -123,8 +144,11 @@ async def test_an_answer_is_saved_and_the_call_redrawn_when_its_turn_comes(tmp_p
 async def test_an_answer_pressed_before_the_lock_counts_though_it_runs_after(tmp_path):
     """Round 3 races in three hours, so its check-in locks in one. Max presses Decline now; the
     queue reaches it two hours later, past the lock. Nothing is saved as he presses; his answer is
-    judged at the press, so the queue saves it as declined and redraws the call."""
+    judged at the press, so the queue saves it as declined and redraws the call. The press is kept
+    as recorded, with the moment he pressed, not the moment it was saved, and the deadline it was
+    judged against, an hour after the press (#725)."""
     league = await _league(tmp_path, race_in=timedelta(hours=3))
+    pressed_at = league.clock.now
 
     await _press(league, MAX, "decline")
     assert await _answer(league, MAX) == "NO_RSVP"
@@ -133,23 +157,62 @@ async def test_an_answer_pressed_before_the_lock_counts_though_it_runs_after(tmp
 
     assert await _answer(league, MAX) == "DECLINED"
     assert _redraws(league) == [CALL]
+    # The league's check-in deadline is two hours before the race (the module docstring).
+    assert await _kept_presses(league, MAX) == [
+        ("DECLINED", pressed_at, None, pressed_at + timedelta(hours=1)),
+    ]
 
 
 async def test_an_answer_pressed_after_the_lock_is_refused(tmp_path):
     """Round 3 races in an hour, so its check-in locked an hour ago. Max presses Accept: he is
-    told the RSVP deadline has passed, his answer stays unanswered, the call is not redrawn, and
+    first told his answer to round 3's call is being saved, then, as the queue saves it, told the
+    RSVP deadline has passed (#725). His answer stays unanswered, the call is not redrawn, and
     nothing is left on the queue for it."""
     league = await _league(tmp_path, race_in=timedelta(hours=1))
 
     interaction = await _press(league, MAX, "accept")
     await run_queue(league.bot)
 
-    replied = acknowledgement(interaction) + "\n" + updated_reply(interaction)
-    assert "The RSVP deadline has passed" in replied
+    ack = acknowledgement(interaction)
+    assert "saving your answer to the check-in call of round 3" in ack
+    assert "The RSVP deadline has passed" not in ack
+    assert "The RSVP deadline has passed" in updated_reply(interaction)
     assert await _answer(league, MAX) == "NO_RSVP"
     assert _redraws(league) == []
     assert await stopped_job(league.db_path) is None
     assert all(row["state"] != "QUEUED" for row in await _answer_changes(league))
+
+
+async def test_an_answer_pressed_after_the_lock_waits_while_the_queue_is_stopped(tmp_path):
+    """Round 3 races in an hour, so its check-in locked an hour ago, and the queue is stopped at
+    another job. Max presses Accept: he is told at once, privately, that his answer is being
+    saved, and is told nothing more, and nothing is kept, while the queue is stopped. Once the
+    stop is cleared his reply is updated to say the RSVP deadline has passed, his answer stays
+    unanswered, the call is not redrawn, and the press is kept as refused at the deadline, with
+    the moment he pressed and the deadline it was judged against, an hour before it (#725)."""
+    league = await _league(tmp_path, race_in=timedelta(hours=1))
+    holder = await block_queue(league)
+    pressed_at = league.clock.now
+
+    interaction = await _press(league, MAX, "accept")
+    await run_queue(league.bot)
+
+    ack = acknowledgement(interaction)
+    assert "saving your answer to the check-in call of round 3" in ack
+    assert interaction.response.send_message.await_args.kwargs.get("ephemeral") is True
+    assert "The RSVP deadline has passed" not in ack + updated_reply(interaction)
+    assert await _kept_presses(league, MAX) == []
+
+    holder["fail"] = False
+    await retry_job(league.bot)
+
+    assert "The RSVP deadline has passed" in updated_reply(interaction)
+    assert await _answer(league, MAX) == "NO_RSVP"
+    assert _redraws(league) == []
+    # The league's check-in deadline is two hours before the race (the module docstring).
+    assert await _kept_presses(league, MAX) == [
+        ("ACCEPTED", pressed_at, "LOCKED_AT_DEADLINE", pressed_at - timedelta(hours=1)),
+    ]
 
 
 async def test_a_burst_of_answers_makes_one_redraw(tmp_path):

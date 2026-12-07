@@ -10,6 +10,7 @@ from typing import Any
 import discord
 from discord import app_commands
 
+from leaguebot.attendance.models.attendance import CheckInAnswer
 from leaguebot.attendance.models.switch import SWITCH_KEY
 from leaguebot.attendance.cogs.attendance_group import (
     TEST_GROUP,
@@ -108,12 +109,12 @@ class TestCommands(AttendanceSubgroup):
 
 # ── /attendance test rsvp: the bulk RSVP status setter ───────────────────
 
-_STATUS_MAP = {
-    "accept":   "ACCEPTED",
-    "accepted": "ACCEPTED",
-    "tentative": "TENTATIVE",
-    "decline":  "DECLINED",
-    "declined": "DECLINED",
+_STATUS_MAP: dict[str, CheckInAnswer] = {
+    "accept":   CheckInAnswer.ACCEPTED,
+    "accepted": CheckInAnswer.ACCEPTED,
+    "tentative": CheckInAnswer.TENTATIVE,
+    "decline":  CheckInAnswer.DECLINED,
+    "declined": CheckInAnswer.DECLINED,
 }
 
 
