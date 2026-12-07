@@ -67,10 +67,6 @@ DISCARD_WARNING = (
 )
 #: How the reply (a manager's) or the log line (the bot's) names a re-arming whose judging or
 #: arming a league admin discarded (#718).
-MANAGER_NOT_YET = (
-    "#718: the helper asks with a `what` the cog does not give, and one case runs the queue over "
-    "a seeded season's end"
-)
 NOT_ARMED_DISCARDED = (
     "the timed work of round 3 in **Pro** was not armed again, and a league admin discarded it; "
     "run `/round rearm` once the fault is cleared"
@@ -103,8 +99,9 @@ async def _ask_rearm(league: Any, rid: int = R3, number: int = 3, *,
 
 async def _manager_rearm(league: Any, rid: int = R3, number: int = 3) -> Any:
     """Ask, as league manager 78 through `/round rearm`, for round *number* of Pro (id *rid*) to
-    be armed again, with the payload the command gives (no `cleanups_only`: the change judges
-    what the round owes when it runs). The queue is not run. Gives the interaction."""
+    be armed again, with the payload and the name the command gives (no `cleanups_only`: the
+    change judges what the round owes when it runs). The queue is not run. Gives the
+    interaction."""
     interaction = member_interaction(
         league.bot, user=tier_member("manager", member_id=MANAGER_ID, display_name="Manager"),
     )
@@ -114,7 +111,7 @@ async def _manager_rearm(league: Any, rid: int = R3, number: int = 3) -> Any:
         REARM_KIND,
         {"round_id": rid, "round_number": number, "division_id": PRO, "division_name": "Pro",
          "command": "/round rearm"},
-        interaction=interaction, what=f"arming round {number} in **Pro** again",
+        interaction=interaction, what="`/round rearm`",
     )
     return interaction
 
@@ -360,7 +357,6 @@ async def _season_ended(league: Any, ended: str) -> None:
                        ended, ended, SEASON_ID)
 
 
-@pytest.mark.xfail(strict=True, reason=MANAGER_NOT_YET)
 @pytest.mark.parametrize("case", [
     "season's cancellation in hand", "season not yet racing", "season completed while waiting",
     "season cancelled while waiting", "round deleted while waiting",
@@ -368,10 +364,10 @@ async def _season_ended(league: Any, ended: str) -> None:
 async def test_a_manager_s_re_arming_is_refused_by_the_season_or_the_round(tmp_path, case):
     """A league manager runs `/round rearm` for Pro's round 4, Not run. (season's cancellation in
     hand) Season 3's cancellation waits on the queue: the request is refused at once with the
-    season's own words naming the job, and nothing is asked. (season not yet racing) Season 3 is
-    still having its drivers placed: the request is refused at once, and nothing is asked.
-    Otherwise the request is asked and,
-    before it runs, season 3 is completed or cancelled (archived), or the round is deleted: it is
+    season's own words naming the job, and nothing is asked; the queue is not run, which would
+    take the waiting cancellation up. (season not yet racing) Season 3 is still having its
+    drivers placed: the request is refused at once, and nothing is asked. Otherwise the request
+    is asked and, before it runs, season 3 is completed or cancelled (archived), or the round is deleted: it is
     refused when it comes up, the deleted round's in the words "⛔ That round no longer exists.
     **Nothing has been changed.**". Either way the reply is a refusal (a line of it begins ⛔, ❌
     or, for the season's end in hand, ⏳) and does not say the round is armed again, one refusal
@@ -392,7 +388,8 @@ async def test_a_manager_s_re_arming_is_refused_by_the_season_or_the_round(tmp_p
         await _season_ended(league, "CANCELLED")
     elif case == "round deleted while waiting":
         await league.write("DELETE FROM rounds WHERE id = ?", R4)
-    await run_queue(league.bot)
+    if job is None:
+        await run_queue(league.bot)
 
     if case in ("season's cancellation in hand", "season not yet racing"):
         assert await _rearmings(league) == []
