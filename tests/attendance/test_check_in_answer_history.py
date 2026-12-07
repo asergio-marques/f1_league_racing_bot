@@ -369,18 +369,29 @@ def _content(call) -> str:
 
 @pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 @pytest.mark.parametrize(
-    "stage",
-    [SeasonStage.ONGOING, SeasonStage.PENDING_COMPLETION],
-    ids=["ongoing", "pending-completion"],
+    "stage, cancelled",
+    [
+        (SeasonStage.ONGOING, False),
+        (SeasonStage.PENDING_COMPLETION, False),
+        (SeasonStage.ONGOING, True),
+    ],
+    ids=["ongoing", "pending-completion", "round-cancelled"],
 )
-async def test_answers_replies_to_the_manager_alone_and_records_nothing(tmp_path, stage):
-    """A league manager runs `/attendance answers Pro 3` while the season is ongoing, and again
-    once it is pending completion. The listing of round 3 is the reply, every part of it seen by
-    the manager alone; nothing is written to the log channel and nothing is asked of the change
-    queue. The command is marked as one that changes nothing, so that a guard's refusal of it is
-    not recorded either."""
+async def test_answers_replies_to_the_manager_alone_and_records_nothing(
+    tmp_path, stage, cancelled
+):
+    """A league manager runs `/attendance answers Pro 3` while the season is ongoing, again once it
+    is pending completion, and again with round 3 cancelled after its presses were kept, whose
+    answers are kept with it. The listing of round 3 is the reply, Alice's answers with their
+    times included, every part of it seen by the manager alone; nothing is written to the log
+    channel and nothing is asked of the change queue. The command is marked as one that changes
+    nothing, so that a guard's refusal of it is not recorded either."""
     db_path = await _make_db(tmp_path)
     await _seed_the_round(db_path)
+    if cancelled:
+        async with get_connection(db_path) as db:
+            await db.execute("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", (ROUND_ID,))
+            await db.commit()
     cog = _cog(db_path, stage=stage)
     interaction = _interaction(cog)
 
@@ -389,7 +400,8 @@ async def test_answers_replies_to_the_manager_alone_and_records_nothing(tmp_path
     sent = _sent(interaction)
     assert sent and all(call.kwargs.get("ephemeral") is True for call in sent)
     replied = "\n".join(_content(call) for call in sent)
-    assert _mention(ALICE) in replied and discord_ts(_at(10, 10), "f") in replied
+    assert _mention(ALICE) in replied
+    assert discord_ts(_at(10, 5), "f") in replied and discord_ts(_at(10, 10), "f") in replied
     cog.bot.output_router.post_log.assert_not_awaited()
     cog.bot.change_queue.ask.assert_not_awaited()
     assert getattr(AttendanceCog.answers.callback, CHANGES_NOTHING_ATTRIBUTE, False) is True
