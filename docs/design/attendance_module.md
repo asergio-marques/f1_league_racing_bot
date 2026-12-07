@@ -223,8 +223,10 @@ form); `sync`, `post-check-in` and `answers` sit on the group. `answers` asks no
 through `check_in_answer_history` on its own connection and replies as the specification's "Looking
 up a round's check-in answers" says. A command judges what it can refuse before anything is asked,
 in the words the specification gives, asks the change, and holds no rule of its own: each of the
-eight settings is one call, `_ask_setting`, carrying the value, and the rules that compare one
-setting with another are the service's ("How a change is carried out", below).
+five other settings is one call, `_ask_setting`, carrying the value, the three penalties go through
+`_ask_penalty`, which may show the confirmation panel first ("Settings are `Setting` changes"), and
+the rules that compare one setting with another are the service's ("How a change is carried out",
+below).
 
 The subgroups are declared together in `attendance_group.py`, as `architecture.md`'s cog bullet
 has it, the commands on the group coming after its subgroups.
@@ -792,7 +794,7 @@ Each is stated where it lives and pinned by the test named.
 | The switch-on writes the flag alone: a first one leaves the eight values to the column defaults, a later one keeps the stored row | `module_on_attendance`'s save | `test_re_enabling_attendance_keeps_the_league_s_settings` and `test_enabling_attendance_leaves_the_schema_s_own_defaults` |
 | A read of a round's leads creates no row | `attendance_hooks.round_leads` | `test_reading_a_round_s_window_writes_nothing` |
 | A cross-setting rule is judged by the setting's change as it starts | `attendance_settings`' docstring | `test_set_setting_refuses_a_timing_that_breaks_the_invariant` and its two companions |
-| A stored copy has one recompute, run on its caller's connection | `_recalculate_forward`'s docstring | the four tests of "The stored copies of derived figures" |
+| A stored copy has one recompute, run on its caller's connection | `_recalculate_forward`'s docstring | the five tests of "The stored copies of derived figures" |
 | The sync's recalculation and sanctions are one save, its cards later jobs | `attendance_sync_change`'s docstring | `test_a_stop_between_the_sanctions_and_their_cards_finishes_on_restart` |
 | A penalty's change stops the lane where Discord refuses its posts, as the sync's do | `penalty_recalculation`'s docstring | `test_a_penalty_change_s_card_discord_refuses_stops_the_queue_and_a_discard_names_it` |
 | A penalty's save refuses to recalculate on a Reserve capacity nobody read | `penalty_recalculation`'s docstring | `test_a_capacity_read_that_faults_ends_on_a_fault_and_never_stops_the_lane` |
