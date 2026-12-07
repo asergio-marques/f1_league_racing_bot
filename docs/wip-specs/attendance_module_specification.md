@@ -112,7 +112,7 @@
 - <NEW COMMAND> An "attendance answers" command shall be made available to league managers, which shall have as input a division name and a round number. Decided 2026-11-25 and 2026-12-04 (#725).
     - It shall be available only while the season is running, from its placements being confirmed until it is pending completion, and shall be refused otherwise: the answers of a completed season are not looked up.
     - It shall be refused, with nothing changed, while the attendance module is disabled, where there is no running season, and where the division or the round is not found.
-    - It shall list, for each driver who has pressed a button of the round's call, in the order of their first press: the driver, the answer standing, and every press in the order it was made, with its date and time and, where it was refused, the reason and the moment it was judged against. A driver whose every press was refused is listed with their presses and no answer standing.
+    - It shall list, for each driver who has pressed a button of the round's call, in the order of their first press: the driver, the answer standing, and every press in the order it was made, with its date and time and, where it was refused, the reason and, for a press the lock barred, the moment it was judged against. A driver whose every press was refused is listed with their presses and no answer standing.
     - It shall then name the drivers who hold a record for the round and never pressed one, as having never answered.
     - Where the round holds no attendance records, the reply shall say that no check-in was recorded for it, its call never having been posted or having been given up.
     - A cancelled round's answers, being kept, shall be listed.
