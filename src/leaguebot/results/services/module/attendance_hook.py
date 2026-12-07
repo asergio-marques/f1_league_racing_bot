@@ -92,10 +92,13 @@ class AttendanceAfterReview(Protocol):
         account. A read writing nothing, so it acts whatever attendance's switch says."""
 
     async def recalculate_on(
-        self, db: aiosqlite.Connection, round_id: int, division_id: int
+        self, db: aiosqlite.Connection, round_id: int, division_id: int, *, rebuild: bool = True
     ) -> None:
         """Rebuild the round's attended flags from its results, in both directions (FR-028),
-        and carry the totals through every later final round: an amendment's.
+        and carry the totals through every later final round: an amendment's. With *rebuild*
+        False the attended flags are left as recorded and only the points and the totals are
+        worked out again: a points amendment's, which changes nobody's attendance, so that a
+        driver recorded as attending a round whose results hold no row for them stays attending.
 
         Saved on *db*, the caller's connection, and committed by the caller: the recalculation
         is one transaction with whatever else the approval writes (#187). Pardons already

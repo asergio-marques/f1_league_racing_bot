@@ -24,8 +24,10 @@ drivers' display names the standings are ordered on, so that the save awaits not
 connection. `apply` is **one save for everything the approval writes**: the staged points replace
 the season's own (`season_points_service.install_staged_points_on`), every raced session is scored
 again, every division's standings are recomputed, and attendance is recalculated through the hook
-at each division's latest approved round. A fault in any of it rolls the whole save back, the season
-keeps its points, the staged changes and amendment mode, and the queue stops at it to retry. The save
+at each division's latest approved round, its points and totals only: a points amendment changes
+nobody's attendance, so no attended flag is rebuilt from the results (`rebuild=False`). A fault in
+any of it rolls the whole save back, the season keeps its points, the staged changes and amendment
+mode, and the queue stops at it to retry. The save
 then plans each division's attendance sheet and sanctions (`review_verdicts`), where each driver's
 sanction is a job of its own that stops the queue, and **after every division's, the posts**
 (`review_posting.plan_division_posts`, each replacement posted before the old message is deleted),
@@ -385,7 +387,9 @@ def points_amendment_change(
         for division in divisions:
             if division.latest_round_id is not None:
                 latest[division.id] = division.latest_round_id
-                await attendance.recalculate_on(db, division.latest_round_id, division.id)
+                await attendance.recalculate_on(
+                    db, division.latest_round_id, division.id, rebuild=False
+                )
 
         # Every division's sheet and sanctions go before any division's posts, so that a sack
         # reaching another division is made before that division's tables are drawn (#712).

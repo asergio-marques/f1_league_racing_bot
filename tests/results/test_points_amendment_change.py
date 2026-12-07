@@ -1238,10 +1238,6 @@ async def test_attendance_off_posts_no_sheet_and_applies_no_sanction(tmp_path):
     assert updated_reply(press) == SUCCESS
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "#722: a points amendment rebuilds the latest round's attendance from its results, marking "
-    "absent a driver recorded as attending"
-))
 async def test_a_points_amendment_keeps_a_driver_recorded_as_attending_the_latest_round(
     tmp_path,
 ):

@@ -185,12 +185,12 @@ class AttendanceAfterReview:
         return await attendance_pardons.recorded_pardons(self._db_path, round_id)
 
     async def recalculate_on(
-        self, db: aiosqlite.Connection, round_id: int, division_id: int
+        self, db: aiosqlite.Connection, round_id: int, division_id: int, *, rebuild: bool = True
     ) -> None:
         if not await attendance_enabled_on(db):
             return
         await attendance_recompute._recalculate_forward(
-            self._db_path, round_id, division_id, recompute="round", db=db
+            self._db_path, round_id, division_id, recompute="round" if rebuild else "none", db=db
         )
 
     async def check_in_read_on(

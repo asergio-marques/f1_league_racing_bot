@@ -325,7 +325,8 @@ class AttendanceDouble:
             drawing=self.league.bot.image_drawing, cancelled_too=True
         )
 
-    async def recalculate_on(self, db: Any, round_id: int, division_id: int) -> None:
+    async def recalculate_on(self, db: Any, round_id: int, division_id: int,
+                             *, rebuild: bool = True) -> None:
         self.calls.append(("recalculate_on", round_id, division_id))
         if self.recalculate_fails is not None:
             raise self.recalculate_fails
