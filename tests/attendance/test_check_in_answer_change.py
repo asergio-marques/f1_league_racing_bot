@@ -164,21 +164,63 @@ async def test_an_answer_pressed_before_the_lock_counts_though_it_runs_after(tmp
     ]
 
 
+LATE_PRESS_ANSWERED_AT_THE_SAVE = (
+    "#725: a late press is refused as it is pressed, not acknowledged and refused at its save"
+)
+
+
+@pytest.mark.xfail(strict=True, reason=LATE_PRESS_ANSWERED_AT_THE_SAVE)
 async def test_an_answer_pressed_after_the_lock_is_refused(tmp_path):
     """Round 3 races in an hour, so its check-in locked an hour ago. Max presses Accept: he is
-    told the RSVP deadline has passed, his answer stays unanswered, the call is not redrawn, and
+    first told his answer to round 3's call is being saved, then, as the queue saves it, told the
+    RSVP deadline has passed (#725). His answer stays unanswered, the call is not redrawn, and
     nothing is left on the queue for it."""
     league = await _league(tmp_path, race_in=timedelta(hours=1))
 
     interaction = await _press(league, MAX, "accept")
     await run_queue(league.bot)
 
-    replied = acknowledgement(interaction) + "\n" + updated_reply(interaction)
-    assert "The RSVP deadline has passed" in replied
+    ack = acknowledgement(interaction)
+    assert "saving your answer to the check-in call of round 3" in ack
+    assert "The RSVP deadline has passed" not in ack
+    assert "The RSVP deadline has passed" in updated_reply(interaction)
     assert await _answer(league, MAX) == "NO_RSVP"
     assert _redraws(league) == []
     assert await stopped_job(league.db_path) is None
     assert all(row["state"] != "QUEUED" for row in await _answer_changes(league))
+
+
+@pytest.mark.xfail(strict=True, reason=LATE_PRESS_ANSWERED_AT_THE_SAVE)
+async def test_an_answer_pressed_after_the_lock_waits_while_the_queue_is_stopped(tmp_path):
+    """Round 3 races in an hour, so its check-in locked an hour ago, and the queue is stopped at
+    another job. Max presses Accept: he is told at once, privately, that his answer is being
+    saved, and is told nothing more, and nothing is kept, while the queue is stopped. Once the
+    stop is cleared his reply is updated to say the RSVP deadline has passed, his answer stays
+    unanswered, the call is not redrawn, and the press is kept as refused at the deadline, with
+    the moment he pressed and the deadline it was judged against, an hour before it (#725)."""
+    league = await _league(tmp_path, race_in=timedelta(hours=1))
+    holder = await block_queue(league)
+    pressed_at = league.clock.now
+
+    interaction = await _press(league, MAX, "accept")
+    await run_queue(league.bot)
+
+    ack = acknowledgement(interaction)
+    assert "saving your answer to the check-in call of round 3" in ack
+    assert interaction.response.send_message.await_args.kwargs.get("ephemeral") is True
+    assert "The RSVP deadline has passed" not in ack + updated_reply(interaction)
+    assert await _kept_presses(league, MAX) == []
+
+    holder["fail"] = False
+    await retry_job(league.bot)
+
+    assert "The RSVP deadline has passed" in updated_reply(interaction)
+    assert await _answer(league, MAX) == "NO_RSVP"
+    assert _redraws(league) == []
+    # The league's check-in deadline is two hours before the race (the module docstring).
+    assert await _kept_presses(league, MAX) == [
+        ("ACCEPTED", pressed_at, "LOCKED_AT_DEADLINE", pressed_at - timedelta(hours=1)),
+    ]
 
 
 async def test_a_burst_of_answers_makes_one_redraw(tmp_path):
