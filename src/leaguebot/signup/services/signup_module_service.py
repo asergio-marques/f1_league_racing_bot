@@ -1371,3 +1371,19 @@ async def review_section(
         ],
         modules_note=f"Channel: {channel}" if config else None,
     )
+
+
+async def held_messages(db_path: str) -> frozenset[int]:
+    """The ids of every message signup holds a record of, whatever the module's switch: the
+    signup button and the closed message in the signup channel, and each driver's review panel.
+    The messages the test-mode purge must leave (it asks each part through `held_messages_read`).
+    """
+    held: set[int] = set()
+    async with get_connection(db_path) as db:
+        for read in (
+            "SELECT signup_button_message_id, signup_closed_message_id FROM signup_module_config",
+            "SELECT review_panel_message_id FROM signup_wizard_records",
+        ):
+            for row in await (await db.execute(read)).fetchall():
+                held.update(int(value) for value in row if value is not None and value != "")
+    return frozenset(held)

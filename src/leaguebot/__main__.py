@@ -369,8 +369,8 @@ def _sign_up_to_channel_uses_read(bot: LeagueBot) -> None:
 
 
 def _sign_up_to_setting_channels_read(bot: LeagueBot) -> None:
-    """Make the hook the factory reset asks each module through for every channel it
-    holds (those its settings name, those it posted to and those it created), in any season, and
+    """Make the hook the factory reset and the test-mode purge ask each module through for every
+    channel it holds (those its settings name, those it posted to and those it created), in any season, and
     sign each module up to it, handed the database's path, in the same
     order (architecture.md, "How modules and core fit together")."""
     bot.setting_channels_read = AwaitedHook()
@@ -378,6 +378,21 @@ def _sign_up_to_setting_channels_read(bot: LeagueBot) -> None:
     results_wiring.sign_up_to_setting_channels_read(bot)
     attendance_wiring.sign_up_to_setting_channels_read(bot)
     signup_wiring.sign_up_to_setting_channels_read(bot)
+
+
+def _sign_up_to_held_messages_read(bot: LeagueBot) -> None:
+    """Make the hook the test-mode purge asks each part through for the messages it holds a record
+    of, and sign core's part and each module's up to it, handed the database's path: core's first,
+    then in the order a division's channels read (architecture.md, "How modules and core fit
+    together")."""
+    from leaguebot.core.services.test_mode import test_mode_purge
+
+    bot.held_messages_read = AwaitedHook()
+    bot.held_messages_read.subscribe(partial(test_mode_purge.core_held_messages, bot.db_path))
+    weather_wiring.sign_up_to_held_messages_read(bot)
+    results_wiring.sign_up_to_held_messages_read(bot)
+    attendance_wiring.sign_up_to_held_messages_read(bot)
+    signup_wiring.sign_up_to_held_messages_read(bot)
 
 
 def _sign_up_to_division_channel_faults_read(bot: LeagueBot) -> None:
@@ -663,6 +678,7 @@ def register_change_types(bot: LeagueBot) -> None:
     from leaguebot.core.services.test_mode.test_mode_former_driver_change import (
         test_mode_former_driver_change,
     )
+    from leaguebot.core.services.test_mode.test_mode_purge_change import test_mode_purge_change
     from leaguebot.core.services.test_mode.test_roster_sign_up_change import (
         test_roster_sign_up_bulk_change,
     )
@@ -674,7 +690,6 @@ def register_change_types(bot: LeagueBot) -> None:
     )
     from leaguebot.core.services.test_mode.test_mode_toggle_change import test_mode_toggle_change
     from leaguebot.core.services.test_mode.driver_commands import swap_test_mode_commands_step
-    from leaguebot.core.services.upkeep.clean_change import clean_change
     from leaguebot.core.services.modules.hub_service import hub_refresh_change
     from leaguebot.core.services.drivers.lineup_posting import lineup_post_change
     from leaguebot.core.services.rounds.round_amend_change import (
@@ -973,6 +988,7 @@ def register_change_types(bot: LeagueBot) -> None:
         )
     )
     bot.change_queue.register(test_mode_former_driver_change())
+    bot.change_queue.register(test_mode_purge_change(held_messages_read=bot.held_messages_read))
     bot.change_queue.register(test_roster_add_change(signed_up_read=bot.signed_up_read))
     bot.change_queue.register(
         test_roster_add_bulk_change(signed_up_read=bot.signed_up_read, modules=bot.module_service)
@@ -1027,7 +1043,6 @@ def register_change_types(bot: LeagueBot) -> None:
     bot.change_queue.register(channel_tell_change())
     for confirmation_type in open_confirmation_types():
         bot.change_queue.register(confirmation_type)
-    bot.change_queue.register(clean_change())
     bot.change_queue.register(
         round_amend_change(
             modules=bot.module_service,
@@ -1284,6 +1299,7 @@ async def build(settings: Settings) -> LeagueBot:
     _sign_up_to_division_lines_read(bot)
     _sign_up_to_channel_uses_read(bot)
     _sign_up_to_setting_channels_read(bot)
+    _sign_up_to_held_messages_read(bot)
     _sign_up_to_fingerprint_areas_read(bot)
     _sign_up_to_pending_steps_read(bot)
     _sign_up_to_review_marks_read(bot)
@@ -1336,7 +1352,6 @@ async def build(settings: Settings) -> LeagueBot:
     from leaguebot.weather.cogs.weather_cog import WeatherCog
     from leaguebot.attendance.cogs.attendance_cog import AttendanceCog
     from leaguebot.image.cogs.image_cog import ImageCog
-    from leaguebot.core.cogs.clean_cog import CleanCog
 
     await bot.add_cog(BotCog(bot))
     await bot.add_cog(SeasonCog(bot))
@@ -1358,7 +1373,6 @@ async def build(settings: Settings) -> LeagueBot:
     await bot.add_cog(WeatherCog(bot))
     await bot.add_cog(AttendanceCog(bot))
     await bot.add_cog(ImageCog(bot))
-    await bot.add_cog(CleanCog(bot))
 
     # The bot's in-memory state cleared (`/bot pack`, `/bot factory-reset`): each module signs up
     # what it holds, in the order the clear drops them.

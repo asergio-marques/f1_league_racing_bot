@@ -52,10 +52,8 @@ LEAGUE_ADMIN_COMMANDS: dict[str, str] = {
     "bot interaction-role": SETUP,
     "bot interaction-channel": SETUP,
     "bot log-channel": SETUP,
-    # Freeing the server, clearing everything of the league's tied to it (#247), and deleting
-    # the bot's own messages.
+    # Freeing the server, and clearing everything of the league's tied to it (#247).
     "bot pack": ADMIN,
-    "clean-bot": ADMIN,
     # Arming and disarming a module server-wide.
     "module enable": ADMIN,
     "module disable": ADMIN,
@@ -99,6 +97,8 @@ LEAGUE_ADMIN_COMMANDS: dict[str, str] = {
     "test-mode backup lock": ADMIN,
     "test-mode backup restore": ADMIN,
     "test-mode backup status": ADMIN,
+    # Clears the bot's stale posts from earlier test runs (#753).
+    "test-mode purge": ADMIN,
     # A module's test tool sits under the module's own group, and is test mode's all the same.
     "attendance test rsvp": ADMIN,
     # Starts a fake driver's signup in its stead, in the test-mode `/signup` alone (#600, D16).

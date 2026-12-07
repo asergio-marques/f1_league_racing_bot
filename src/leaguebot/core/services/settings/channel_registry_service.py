@@ -50,8 +50,10 @@ __all__ = [
     "DiscordTargets",
     "channel_ids_in",
     "channel_refusal",
+    "core_channels_on",
     "find_channel_use",
     "live_divisions_on",
+    "log_channel_on",
     "SETTING_LABELS",
     "DIVISION_SOURCES",
     "SERVER_SOURCES",
@@ -150,6 +152,39 @@ async def channel_ids_in(db: aiosqlite.Connection, sql: str, source: str) -> set
         except (TypeError, ValueError):
             log.warning("%s holds %r, which is not a channel id", source, row[0])
     return found
+
+
+async def core_channels_on(db: aiosqlite.Connection) -> set[int]:
+    """Every channel core posts to or reads from, in any season, but the log channel: the
+    interaction and hub channels, every division's lineup and calendar channels, and where a
+    review prompt was posted. What the test-mode purge covers of core's (the log channel is the
+    one place it never visits, `log_channel_on`). Literal statements, one column each, as
+    `SERVER_SOURCES` and `DIVISION_SOURCES` hold them for the readers that must splice."""
+    found: set[int] = set()
+    for sql, source in (
+        ("SELECT interaction_channel_id FROM server_configs WHERE interaction_channel_id IS NOT NULL",
+         "server_configs.interaction_channel_id"),
+        ("SELECT hub_channel_id FROM server_configs WHERE hub_channel_id IS NOT NULL",
+         "server_configs.hub_channel_id"),
+        ("SELECT lineup_channel_id FROM divisions WHERE lineup_channel_id IS NOT NULL",
+         "divisions.lineup_channel_id"),
+        ("SELECT calendar_channel_id FROM divisions WHERE calendar_channel_id IS NOT NULL",
+         "divisions.calendar_channel_id"),
+        ("SELECT channel_id FROM season_review_prompts WHERE channel_id IS NOT NULL",
+         "season_review_prompts.channel_id"),
+    ):
+        found |= await channel_ids_in(db, sql, source)
+    return found
+
+
+async def log_channel_on(db: aiosqlite.Connection) -> int | None:
+    """The log channel's id, or None where none is set."""
+    found = await channel_ids_in(
+        db,
+        "SELECT log_channel_id FROM server_configs WHERE log_channel_id IS NOT NULL",
+        "server_configs.log_channel_id",
+    )
+    return next(iter(found), None)
 
 
 async def live_divisions_on(

@@ -202,6 +202,14 @@ def _command(method, *args):
     return lambda cog, i: undecorate(getattr(_Cog, method))(cog, i, *args)
 
 
+def _named(name, *args):
+    """The command called *name*, found by its full name when the case runs."""
+    async def run(cog, i):
+        [command] = [c for c in _Cog.test_mode.walk_commands() if c.qualified_name == name]
+        await undecorate(command)(cog, i, *args)
+    return run
+
+
 async def _submit_import_form(cog, interaction):
     form = _RosterImportModal(cog)
     form.csv_text = SimpleNamespace(value="ID,Driver name,Team,Division,Nationality")
@@ -294,6 +302,13 @@ _CASES = {
         _submit_import_form,
         _paste_unreadable,
         "The roster was not imported — 1 problem(s)",
+    ),
+    # Refused in the words its change is refused in at its turn (#753).
+    "purge outside test mode": (
+        "test-mode purge",
+        _named("test-mode purge", None),
+        _not_in_test_mode,
+        "only available when test mode is enabled",
     ),
 }
 

@@ -14,6 +14,7 @@ Public API:
   post_phase_message      — the send of a forecast, or of a mystery round's notice
   forecast_deletes        — the delete jobs a clean-up or a flush plans, one for each
                             recorded forecast
+  held_messages           — the ids of every forecast message recorded, in any season
 """
 
 from __future__ import annotations
@@ -207,6 +208,20 @@ async def forecast_deletes(
         })
         for row in rows
     )
+
+
+async def held_messages(db_path: str) -> frozenset[int]:
+    """The ids of every forecast message weather holds a record of, in any season, whatever the
+    module's switch: each forecast's message and every part it was posted in. The messages the
+    test-mode purge must leave (it asks each part through `held_messages_read`)."""
+    held: set[int] = set()
+    async with get_connection(db_path) as db:
+        cursor = await db.execute("SELECT message_id, message_ids FROM forecast_messages")
+        for row in await cursor.fetchall():
+            if row["message_id"] is not None:
+                held.add(int(row["message_id"]))
+            held.update(int(item) for item in json.loads(row["message_ids"] or "[]"))
+    return frozenset(held)
 
 
 # ---------------------------------------------------------------------------

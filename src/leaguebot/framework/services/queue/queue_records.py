@@ -195,6 +195,23 @@ async def in_hand_on(db: aiosqlite.Connection, kinds: Collection[str]) -> bool:
     return await cursor.fetchone() is not None
 
 
+async def notice_message_ids_on(db: aiosqlite.Connection) -> frozenset[int]:
+    """The ids of the stop notices still standing, as read on *db*.
+
+    A notice stands while its job is stopped: not done, failing, and its change queued or running
+    (a stopped change keeps its state). The notice of a job since cleared, and of a change since
+    discarded, dropped or done, is no longer one the queue relies on and is not given. It only
+    reads: a caller that must leave the queue's own posts alone, as a purge does, asks it which.
+    """
+    cursor = await db.execute(
+        "SELECT s.notice_message_id FROM queued_change_steps s "
+        "JOIN queued_changes c ON c.id = s.change_id "
+        "WHERE s.notice_message_id IS NOT NULL AND s.done_at IS NULL "
+        "AND s.failing_since IS NOT NULL AND c.state IN ('QUEUED', 'RUNNING')"
+    )
+    return frozenset(int(row[0]) for row in await cursor.fetchall())
+
+
 async def step_done_at_on(db: aiosqlite.Connection, change_id: int, name: str) -> datetime | None:
     """When the change *change_id* marked its job *name* done, as a timezone-aware time, or None
     where it has no such job or the job is not done.

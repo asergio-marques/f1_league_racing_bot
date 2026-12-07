@@ -180,7 +180,7 @@ folder.
 | Season reviews and confirmations | `approval_checks`, `approval_window_service` (`calendar_faults`, what is already behind a season on the day it is approved), `review_sections`, `confirmation_refusals`, `season_fingerprint_service`, `season_review_changes`, `season_review_views`, `season_review_workflows` | `season_review_prompts` |
 | The hub | `hub_service`, `about_service` | `server_configs.hub_message_id` |
 | A module or an output switched on | `kept_channels` (`kept_channels_check`), `picture_channels` (`picture_channels_check`, `core_picture_channels`) | nothing: the first reads the channels a module kept through the reader its switch-on hands it, asks the registry, through the bot's `channel_uses_read` hook that every module holding channels answers, which are taken, and Discord which are gone or unusable; the second reads, through the `picture_channels_read` hook, the channels an output switched to a picture posts to, and asks Discord which are gone or lack what a picture needs |
-| Test mode | `test_mode_service`, `test_roster_service`, `backup_service`, `driver_commands` (`swap_test_mode_commands`) | `server_configs.test_mode_active`; nothing for `driver_commands`, which reads the flag and is handed the (member, test-mode) group pairs of `/driver` and `/signup` |
+| Test mode | `test_mode_service`, `test_roster_service`, `test_mode_purge`, `backup_service`, `driver_commands` (`swap_test_mode_commands`) | `server_configs.test_mode_active`; nothing for `driver_commands`, which reads the flag and is handed the (member, test-mode) group pairs of `/driver` and `/signup` |
 | Starting over | `pack_service`, `factory_reset_service`, `in_memory_state` | — |
 
 **One judge of a shared moment.** `round_holding` in `season_service` answers whether a round of a
@@ -193,9 +193,10 @@ its own inline check, which lets a rule written once per path drift, and a path 
 check come to judge none. `renumber_rounds_on` breaks a tie of moments as that section asks, then
 by id, so the order is the same however the rows are read.
 
-**Core's four private confirmations are `OneShotView`s** (`framework.md`, "Posting to Discord"):
+**Core's five private confirmations are `OneShotView`s** (`framework.md`, "Posting to Discord"):
 `/round amend`'s (`_ConfirmView`), the results disable's (`_ConfirmDisableResultsView`), a restore's
-(`_ConfirmRestoreView`) and the approval's backup question (`BackupBeforeApprovalView`). Each is
+(`_ConfirmRestoreView`), the purge's (`_ConfirmPurgeView`) and the approval's backup question
+(`BackupBeforeApprovalView`). Each is
 handed the queue and the router by its maker, bound to the message it was posted in, and closes in
 place on a confirm, a cancel and a lapse.
 
@@ -341,9 +342,8 @@ declares every attribute the builder attaches (`framework.md`, "How the code is 
 | `/driver` | `driver_cog` (the member's), `driver_test_cog` (test mode's) | `reassign`, `assign`, `assign-bulk`, `unassign`, `move`, `release`, `reject`, `sack`, in each |
 | `/team` | `team_cog` | `add`, `modify`, `remove`, `list`, `lineup`, `reserve-role` |
 | `/module` | `module_cog` | `enable`, `disable` |
-| `/test-mode` | `test_mode_cog` | `toggle`, `nationality`, `advance`, `review`, `set-former-driver`; `backup` (`save`, `lock`, `status`, `restore`); `roster` (`add`, `add-bulk`, `sign-up-bulk`, `remove`, `list`, `clear`) |
+| `/test-mode` | `test_mode_cog` | `toggle`, `nationality`, `advance`, `review`, `set-former-driver`, `purge`; `backup` (`save`, `lock`, `status`, `restore`); `roster` (`add`, `add-bulk`, `sign-up-bulk`, `remove`, `list`, `clear`) |
 | `/track` | `track_cog` | `list` |
-| — | `clean_cog` | `/clean-bot`, a top-level command |
 
 Test mode needs a `/driver` whose fields take text, since Discord's member field cannot carry a
 fake driver, so the group exists twice, each in a cog of its own (a cog holds one group). The
@@ -462,6 +462,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `core.team_*` (four) | `/team add`, `modify`, `remove`, `reserve-role` | the list and the role mapping, audited | role moves |
 | `core.test_mode_toggle` | `/test-mode toggle` | the flag, the modules' part, the audit entries (its own and those the modules' part hands back); turned off, only the flag cleared: every fake driver is kept | the swap of the `/driver` and `/signup` commands, the jobs the modules hand back for what test mode posted, the backup deleted |
 | `core.test_mode_former_driver` | `/test-mode set-former-driver` | the flag and the audit entry | — |
+| `core.test_mode_purge` | `/test-mode purge` | `close`, last: a save writing the line | before it: one `choose` for each channel previewed, then one `delete_message` for each message it chose |
 | `core.test_roster_add` | `/test-mode roster add` | the fake driver at Not Signed Up, with no seat, and the audit entry | — |
 | `core.test_roster_add_bulk` | `/test-mode roster add-bulk` | every driver of the file the server does not already hold, created at Not Signed Up with no seat, and an audit entry for each created; a held driver is left as it stands | — |
 | `core.test_roster_sign_up_bulk` | `/test-mode roster sign-up-bulk` | every driver of the list created as `add-bulk` creates one, a held driver at Not Signed Up taken as it stands, signed up and approved by signup's hook, and left Unassigned with no seat; an audit entry for each addition made, and signup's for each start and approval | — |
@@ -470,7 +471,6 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `hub.refresh` | the bot, wherever what the panel offers may change | none: the panel's id is its job's `record` | the old panel deleted where the hub moved |
 | `calendar.sync` | `/division calendar-sync` | `close`, last: a save writing the line | before it: the post, then the deletion of the calendar it replaced |
 | `lineup.post` | the bot, after a change made off the queue moves a driver | none: the lineup's id and audit entry are its post's `record` | the post, then the deletion of the lineup it replaced |
-| `core.clean` | `/clean-bot` | `close`, last: a save writing the line | before it: `choose`, then one `delete_message` for each message chosen |
 
 Each module's switch is a change of the module's own, of kind `module.on:<name>` or
 `module.off:<name>` (`module_on` and `module_off` in `framework/models/change.py`), which
@@ -760,7 +760,8 @@ which each `_sign_up_to_*` docstring states where it matters.
 | `fingerprint_areas_read` | A | weather, results, attendance, signup, image | `season_fingerprint_service` |
 | `channel_uses_read` | A | weather, results, attendance, signup | `channel_registry_service.find_channel_use`, and `kept_channels_check`, which asks it as a module is switched on; weather, results, attendance and signup answer it only while their own switch is on |
 | `picture_channels_read` | A | core, weather, results, attendance | `picture_channels_check`, which the image module runs before an output is switched to a picture and before it is switched on; core answers for the lineup and calendar outputs alone (its own channels and the command channel), and weather, results and attendance answer only while their own switch is on |
-| `setting_channels_read` | A | weather, results, attendance, signup | `factory_reset_service.gather_targets` |
+| `setting_channels_read` | A | weather, results, attendance, signup | `factory_reset_service.gather_targets` and `test_mode_purge.purge_channels` |
+| `held_messages_read` | A | core, weather, results, attendance, signup | `test_mode_purge.preview` and the `choose` job of `core.test_mode_purge`; each answers whatever its module's switch, the ids of the messages its part holds a record of, in any season (core's is `core_held_messages`) |
 | `base_role_changed` | A | signup | `bot_settings` (`/bot base-role`'s step) |
 | `driver_turned_down` | A | signup | `driver_changes`, `season_lifecycle_service` |
 | `driver_account_changed`, `driver_account_changed_steps` | A, P | signup | `driver_changes` (`/driver reassign`) |
@@ -1048,6 +1049,29 @@ posted, and the deletion of the saved backup. A season's end switches it off in 
 After the save of the toggle and of a season's end the swap of the `/driver` and `/signup` commands
 is the first job (`swap_test_mode_commands_step`). Whether a real driver stands in the way is
 counted by `count_live_real_drivers`. `/test-mode nationality` is a `Setting`.
+
+**The purge clears what the parts do not hold, and asks each part what it holds.**
+`/test-mode purge` (`core.test_mode_purge`, `test_mode_purge_change`) carries out the core
+specification's "Clearing the bot's posts", which holds its rules. Each table is its owner's alone
+(architecture.md, "Each table is read and written by its owner alone"), so core asks every part for
+the ids of the messages it holds through `held_messages_read`: core's own (the hub panel, the
+lineups, the calendars, the review prompts and the reports under them, and the stop notices still
+standing, read through `queue_records.notice_message_ids_on`) and each module's from its own
+service, whatever its switch, in any season. A guard test ties every column whose name records a
+message id, and one named by hand, to one of those readers, so such a column added later fails the
+suite until a reader holds it. The spec's button rule is applied in `purgeable` itself, since no
+part's reader holds those ids: a driver's signup-channel buttons are found by reading the channel
+back (architecture.md, "Posts are remembered"), so this rule is all that protects them. The cut-off
+is taken from the queue's clock at the confirm press and handed in. The messages are chosen in
+`choose`, at the change's turn, which plans one `delete_message` job for each message chosen, so a
+refusal by Discord stops the lane at that message as for any post. The channels of a sweep are
+asked of core's registry (`core_channels_on`) and of `setting_channels_read`, never named by a
+module's column. Each channel is read back through Discord to its beginning, since the bot keeps no
+list of its own posts, and a bound would leave every post older than it standing for good.
+*Rejected:* one register of every post the bot makes, a second place to forget a post and blind to
+every one made before it; a bounded count or look-back, which goes against the full auditing the
+bot keeps; and an off-queue sweep as the factory reset's is, since the specification makes a
+confirmed clearing a change on the queue.
 
 **Six more test-mode commands are each a change of their own, in one shape:**
 `/test-mode set-former-driver` (`core.test_mode_former_driver`), the four roster commands of

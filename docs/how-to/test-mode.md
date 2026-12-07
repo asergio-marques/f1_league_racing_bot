@@ -295,6 +295,29 @@ Building a season to test one thing is slow, and testing the next thing usually 
 
 ---
 
+## Clearing the bot's old posts
+
+Each test run leaves posts behind: forecasts, check-in calls, results, lineups and the rest, from seasons you have since abandoned. `/test-mode purge` clears them without wiping the league, as `/bot factory-reset` does.
+
+```
+/test-mode purge                 every channel the bot uses, but the log channel
+/test-mode purge channel:#name   that channel alone
+```
+
+1. **Run it in the interaction channel**, in test mode. It answers "thinking…" while it reads each channel back, which can take a while where the history is long.
+2. **Read the preview.** Only you see it: how many of the bot's messages it would take from each channel, and a note of any channel it passed over because it is gone or the bot lacks Manage Messages or Read Message History there. Where there is nothing to delete it says so and stops.
+3. **Press ✅ Confirm.** Only you can. **Cancel**, or two minutes unanswered, deletes nothing, and each is recorded once in the log channel. Confirming asks the change queue, which answers at once that it is under way and updates that reply with how many it deleted.
+
+**What it leaves.** A member's messages are never touched. Nor is any post the bot still relies on, in any season: the hub's panel, a division's lineup and calendar, the results, standings and verdict posts, the check-in calls and attendance sheets, the forecasts, the signup button and its messages, the review panels, a stopped queue's notices. Any message still carrying a button is left too, whatever it is, and so is whatever the bot posts after you confirm. This means a purge is safe to run between steps of a live test run, and clears only what nothing needs.
+
+**What it does not reach.** It leaves the log channel, and naming it is refused. A purge naming no channel does not cover the channels the bot created for a conversation (a signup wizard, a round's submission or amendment channel): name one to clear it. Naming a channel the bot cannot clear is refused; in a purge naming none, the channel is passed over and named, and the rest are cleared.
+
+**Counts are advisory.** The messages are chosen again when the purge's turn comes on the queue, so a message posted between the preview and your confirmation is taken, and one posted after is not. Each deletion is a job: one Discord refuses stops the queue until it is retried or discarded, and a message you discard stays standing and is named in the outcome. The log channel gets one line with the count for each channel.
+
+The same purge asked again while the first waits is refused as a repeat; one of another channel queues behind it.
+
+---
+
 ## A workable order
 
 [`tests/e2e/`](../../tests/e2e/README.md) holds step-by-step specs of such a run, each step with the reply it expects, starting from [`00-base.md`](../../tests/e2e/00-base.md).
@@ -308,7 +331,7 @@ Building a season to test one thing is slow, and testing the next thing usually 
 7. `/test-mode advance` repeatedly, checking each posted message as it appears.
 8. For attendance rounds, `/attendance test rsvp` once the check-in has been advanced into existence.
 9. `/season complete` when `advance` reports nothing left. Test mode switches itself off and the fake drivers are kept at Not Signed Up, their history linked to them. Reload Discord as the reply says before using `/driver` or `/signup` again.
-10. `/season setup` and `/test-mode toggle` again to go round once more — or, to throw away a test season that never reached ongoing, `/season abort confirm:CONFIRM` before its signup window has opened or `/season cancel confirm:CONFIRM` after, which leave nothing behind. To erase everything outright, `/bot factory-reset confirm:CONFIRM` is the server owner's: it backs both databases up as `*.factory-<moment>.db` beside the live ones, then leaves a freshly migrated `bot.db` and an empty job store.
+10. `/test-mode purge`, where the run left posts you do not want to meet next time (see [Clearing the bot's old posts](#clearing-the-bots-old-posts)), then `/season setup` and `/test-mode toggle` again to go round once more — or, to throw away a test season that never reached ongoing, `/season abort confirm:CONFIRM` before its signup window has opened or `/season cancel confirm:CONFIRM` after, which leave nothing behind. To erase everything outright, `/bot factory-reset confirm:CONFIRM` is the server owner's: it backs both databases up as `*.factory-<moment>.db` beside the live ones, then leaves a freshly migrated `bot.db` and an empty job store.
 
 ---
 

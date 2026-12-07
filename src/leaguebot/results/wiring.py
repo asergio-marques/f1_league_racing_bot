@@ -253,6 +253,14 @@ def sign_up_to_setting_channels_read(bot: "LeagueBot") -> None:
     bot.setting_channels_read.subscribe(partial(results_channels.setting_channels, bot.db_path))
 
 
+def sign_up_to_held_messages_read(bot: "LeagueBot") -> None:
+    """Sign results up to the hook the test-mode purge asks each part through for the messages it
+    holds a record of, handed the database's path."""
+    from leaguebot.results.services.module import results_purge_service
+
+    bot.held_messages_read.subscribe(partial(results_purge_service.held_messages, bot.db_path))
+
+
 def sign_up_to_division_channel_faults_read(bot: "LeagueBot") -> None:
     """Sign results' lines naming its own channels not set, not on the server or missing a
     permission they need up to the hook a division's channel faults are read through, handed the

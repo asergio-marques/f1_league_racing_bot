@@ -125,8 +125,9 @@ handed, `StepView` among them, and `drawn_notices_of` and `drawn_notices_in`, wh
 notices of the pictures a change's jobs drew, of the jobs of one name and of every job, for its
 outcome, and the decisions that govern them (a post's id saved with its mark, a step's four kinds, a
 job that ends on a fault); `framework/services/queue/queue_records.py` holds the bookkeeping over
-the queue's tables, what is in hand, what was ever asked, the job numbering and the emptying of a
-restored database, which a check, a recovery, a restore and a factory reset call without a queue.
+the queue's tables, what is in hand, what was ever asked, the stop notices still standing, the job numbering and the
+emptying of a restored database, which a check, a recovery, a restore, a factory reset and the
+test-mode purge (which spares the notices) call without a queue.
 The queue file keeps the constants the class reads: `RETRY_AFTER`, the bot's own tries;
 `CONVERSATION_LANES_AT_ONCE`; `UPDATABLE_FOR`, how long a reply may be updated;
 `WORKER_PAUSE_AFTER_FAULT`; and `NOTICE_REPOST_EVERY`; with `_confine` and `QUEUE_TABLES`. The plain
