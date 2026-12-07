@@ -84,7 +84,12 @@ from leaguebot.core.services.seasons.season_service import round_called, set_rou
 from leaguebot.results.services.review import review_posting, review_verdicts
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.review.penalty_service import StagedPenalty, apply_penalties_on
-from leaguebot.results.services.review.review_state import _BEING_APPROVED, StagedPardon, review_stage_refusal
+from leaguebot.results.services.review.review_state import (
+    _BEING_APPROVED,
+    StagedPardon,
+    latest_round_reached,
+    review_stage_refusal,
+)
 from leaguebot.results.services.review.review_confirm_change import approval_wait_refusal
 from leaguebot.results.services.review.review_prompts import _snapshot_staged_drivers_on
 from leaguebot.results.services.round_amendment.amendment_writes import held_by_amendment
@@ -113,17 +118,6 @@ _CLOSE = "close"
 
 def _discarded(result: dict[str, Any] | None) -> bool:
     return "discarded" in (result or {})
-
-
-async def _latest_round(db: aiosqlite.Connection, round_id: int, division_id: int) -> int:
-    """The last round the attendance cascade from *round_id* reaches: the division's latest round
-    after it that is awaiting appeals or final, or *round_id* where there is none."""
-    later = [
-        r for r in await season_service.rounds_from_on(db, division_id, round_id)
-        if r.id != round_id
-        and r.status in (RoundStatus.AWAITING_APPEAL_VERDICTS.value, RoundStatus.FINAL.value)
-    ]
-    return later[-1].id if later else round_id
 
 
 def _plural(count: int, one: str, many: str) -> str:
@@ -200,7 +194,7 @@ def report_approval_change(
         if not await set_round_status_on(db, round_id, RoundStatus.AWAITING_APPEAL_VERDICTS):
             raise RuntimeError(f"round {round_id} has ended, so its reports cannot be approved")
         after = await _snapshot_staged_drivers_on(db, round_id, division_id, staged)
-        latest = await _latest_round(db, round_id, division_id)
+        latest = await latest_round_reached(db, round_id, division_id)
 
         penalty_log = [
             {k: v for k, v in p.to_payload().items()

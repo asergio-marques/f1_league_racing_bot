@@ -107,8 +107,8 @@ from leaguebot.results.services.review.review_state import (
     ReadServerConfig,
     StagedPardon,
     _pen_label,
+    latest_round_reached,
 )
-from leaguebot.results.services.review.report_approval_change import _latest_round
 from leaguebot.results.services.review.review_prompts import _apply_staged_appeals_on, send_appeals_prompt
 from leaguebot.results.services.round_amendment.amendment_writes import (
     _AMENDMENT_NOT_OPEN,
@@ -1023,7 +1023,7 @@ async def _plan_rebuild(
             }))
 
     planned.extend(review_verdicts.plan_attendance(
-        await _latest_round(db, round_id, division_id), division_id, division_name,
+        await latest_round_reached(db, round_id, division_id), division_id, division_name,
         own_heading=True, subject_round_id=round_id,
     ))
     planned.extend(await plan_division_posts(db, division_id))
