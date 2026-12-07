@@ -261,6 +261,7 @@ PENALTIES = [
 ]
 
 
+@pytest.mark.xfail(strict=True, reason="#722: a penalty change mid-season is saved without asking first")
 @pytest.mark.parametrize("command,column,rsvp,per_round", PENALTIES,
                          ids=[case[0] for case in PENALTIES])
 async def test_a_penalty_changed_mid_season_recalculates_every_approved_round_as_a_sync_would(
@@ -269,16 +270,18 @@ async def test_a_penalty_changed_mid_season_recalculates_every_approved_round_as
     """Season 1 is ongoing. Division 1's rounds 1 (final) and 2 (awaiting its appeals' verdicts)
     are approved and round 3 is not yet run; Division 2's round 1 is final. The driver, seated in
     both divisions, answered every approved round *rsvp* and raced none; every penalty is 1 point
-    and no round has been recalculated. Manager 77 runs `/attendance config <command> 2` and the
-    queue is run. The penalty is 2; every approved round of both divisions is recalculated at it,
+    and no round has been recalculated. Manager 77 runs `/attendance config <command> 2`, is
+    answered with the private ✅ Apply / ✖ Cancel panel, whichever of the three commands it is,
+    presses ✅ Apply, and the queue is run. The penalty is 2; every approved round of both divisions is recalculated at it,
     the driver marked absent and given *per_round* points a round, and the totals carried
     (Division 1: *per_round* then twice it; Division 2: *per_round*); round 3 gains no row. Then
     `/attendance sync` from round 1 of each division is run: it changes none of those figures,
     being what the penalty's change already gave."""
     league = await _two_divisions(tmp_path, rsvp=rsvp)
 
-    await _ask_penalty(league, command, 2)
+    asked = await _ask_penalty(league, command, 2)
 
+    assert asked.panel is not None, f"/attendance config {command} did not ask first"
     assert await stopped_job(league.db_path) is None
     assert await _penalty(league.db_path, column) == 2
     recalculated = await _rows(league.db_path)
