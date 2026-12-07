@@ -1841,13 +1841,16 @@ async def test_the_steps_passed_over_are_the_modules_in_the_order_the_rounds_rac
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="#757: advance hands no module a called-off round, whose "
+                   "kept notices are still to come")
 async def test_each_module_is_handed_the_active_season_s_rounds_as_core_reads_them(
     tmp_path,
 ) -> None:
     """Round 1 (Bahrain) is to be raced, round 2 (Jeddah) ended cancelled because every session
     was entered as not held, and round 3 (Imola) was called off. Each of two modules is handed
-    rounds 1 and 2, in the order they race, as core reads them, and the moment advance judges
-    at: round 2 for its clean-ups alone, round 3 not at all."""
+    all three, in the order they race, as core reads them, and the moment advance judges
+    at: round 2 for its clean-ups, round 3 for the notices its kept timers still owe. Rounds 1
+    and 3 race at the same moment, so the division puts round 1 first: rounds 1, 3, 2."""
     from leaguebot.core.services.test_mode.test_mode_service import get_next_pending_phase
 
     db_path = str(tmp_path / "handed.db")
@@ -1864,7 +1867,7 @@ async def test_each_module_is_handed_the_active_season_s_rounds_as_core_reads_th
     assert len(handed) == 2
     for rounds, now in handed:
         assert now == NOW
-        assert [r.round_id for r in rounds] == [1, 2]
+        assert [r.round_id for r in rounds] == [1, 3, 2]
         first = rounds[0]
         assert (
             first.round_number, first.division_id, first.division_name, first.format,
@@ -1873,7 +1876,7 @@ async def test_each_module_is_handed_the_active_season_s_rounds_as_core_reads_th
         assert first.scheduled_at == read_scheduled_at(
             (NOW + timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
         )
-        assert rounds[1].status == "CANCELLED"
+        assert [r.status for r in rounds[1:]] == ["CANCELLED", "CANCELLED"]
 
 
 async def test_the_builder_signs_weather_attendance_and_results_up_for_their_steps(
