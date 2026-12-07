@@ -27,12 +27,14 @@ async def _seed(
     announced: bool = False,
     cleared: bool = False,
     in_hand: tuple[str, ...] = (),
+    called_off: bool = False,
 ) -> None:
     """Round 1 (Bahrain, Division A) of the active season, with attendance on or off and its last
     notice sent *last_notice_hours* before the deadline (0: never sent). Its check-in call stands
     where *call* is set, with its last notice sent, its deadline marked as run or its announcement
     posted as given; its check-in is taken down where *cleared* is set; and each change kind in
-    *in_hand* is asked of the change queue for the round and not yet run."""
+    *in_hand* is asked of the change queue for the round and not yet run. The round is called off
+    on its own where *called_off* is set."""
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
         await db.execute(
@@ -57,6 +59,8 @@ async def _seed(
             " checkin_cleared) VALUES (1, 1, 1, 'NORMAL', 'Bahrain', ?, ?)",
             (AHEAD, int(cleared)),
         )
+        if called_off:
+            await db.execute("UPDATE rounds SET status = 'CANCELLED', not_held = 0 WHERE id = 1")
         if call:
             await db.execute(
                 "INSERT INTO rsvp_embed_messages "
@@ -78,14 +82,14 @@ async def _seed(
         await db.commit()
 
 
-def _round():
-    """Round 1 as core reads it and hands it to each module."""
+def _round(status: str = "NOT_RUN"):
+    """Round 1 as core reads it and hands it to each module, in *status*."""
     from leaguebot.core.models.round import read_scheduled_at
     from leaguebot.core.services.test_mode.test_mode_service import ActiveRound
 
     return ActiveRound(
         round_id=1, round_number=1, division_id=1, division_name="Division A", format="NORMAL",
-        track_name="Bahrain", scheduled_at=read_scheduled_at(AHEAD), status="NOT_RUN",
+        track_name="Bahrain", scheduled_at=read_scheduled_at(AHEAD), status=status,
     )
 
 
@@ -123,6 +127,9 @@ def _round():
     pytest.param({"attendance_on": False}, [], id="attendance off"),
     pytest.param({"attendance_on": False, "call": True}, [],
                  id="attendance off, with a call still up"),
+    pytest.param({"called_off": True}, [(5, "rsvp_notice")],
+                 id="called off, its notice not yet given"),
+    pytest.param({"called_off": True, "cleared": True}, [], id="called off, its notice given"),
 ])
 async def test_attendance_hands_back_its_own_pending_steps(tmp_path, state, pending) -> None:
     """It is noon on 12 October 2026, and round 1 (Bahrain) races in a week. Attendance hands
@@ -131,13 +138,16 @@ async def test_attendance_hands_back_its_own_pending_steps(tmp_path, state, pend
     deadline until it has run (marked, or its announcement posted) and the clean-up while the
     call stands; never a step already asked of the change queue, though such a step counts as
     done when judging the steps after it, so a call in hand is followed by its last notice,
-    deadline and clean-up. It passes nothing over, and while it is off it hands back nothing."""
+    deadline and clean-up. Of a round called off on its own with no call posted, it hands back
+    the check-in call, which posts the cancellation notice in its place, until the notice is
+    given (#757). It passes nothing over, and while it is off it hands back nothing."""
     from leaguebot.attendance.services.hooks.test_mode_steps import pending_steps
 
     db_path = str(tmp_path / "attendance_steps.db")
     await _seed(db_path, **state)
+    status = "CANCELLED" if state.get("called_off") else "NOT_RUN"
 
-    steps = await pending_steps(db_path, [_round()], now=NOW)
+    steps = await pending_steps(db_path, [_round(status)], now=NOW)
 
     assert sorted((s.round_id, s.phase_number, s.kind) for s in steps.pending) == [
         (1, phase, kind) for phase, kind in pending

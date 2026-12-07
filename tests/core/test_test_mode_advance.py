@@ -1682,3 +1682,60 @@ async def test_advance_offers_nothing_of_a_called_off_round_of_a_cancelled_divis
         db_path, round_jobs, now=datetime(2026, 5, 20, tzinfo=timezone.utc),
         pending_steps_read=pending_steps_read(),
     ) is None
+
+
+#: Each kept step of a called-off round advance runs: its phase, the round's format, the change
+#: it asks and its reply once that is on the change queue.
+_KEPT_STEPS_ASKED = [
+    pytest.param(
+        5, "NORMAL", CHECK_IN_CALL,
+        "📢 The **cancellation notice** for **Division 1** — **Round 3** is on the change queue: "
+        "it goes to the check-in channel as soon as the queue reaches it.",
+        id="check-in call",
+    ),
+    *(
+        pytest.param(
+            phase, round_format, FORECAST,
+            "📢 The **cancellation note** for **Division 1** — **Round 3** is on the change "
+            "queue: it goes to the forecast channel as soon as the queue reaches it.",
+            id=name,
+        )
+        for phase, round_format, name in ((1, "NORMAL", "phase 1"),
+                                          (0, "MYSTERY", "mystery notice"))
+    ),
+    pytest.param(
+        4, "NORMAL", "results.round.cancelled_notice",
+        "📢 The **cancellation notes** for **Division 1** — **Round 3** are on the change queue: "
+        "they go to the results and standings channels as soon as the queue reaches it.",
+        id="round start",
+    ),
+]
+
+
+@pytest.mark.xfail(strict=True, reason="#757: advance gives a called-off round's kept step its "
+                   "usual reply and change")
+@pytest.mark.parametrize("phase,round_format,kind,reply", _KEPT_STEPS_ASKED)
+async def test_an_advanced_kept_step_says_its_cancellation_notice_is_on_the_queue(
+    tmp_path, phase, round_format, kind, reply
+):
+    """Test mode, weather, attendance and results on. Division 1's round 3 at Silverstone (a
+    normal round, or a mystery one for its notice) was called off with nothing posted for it, and
+    its check-in call (5), its Phase 1 (1) or mystery notice (0), or its start (4) is next.
+    Advance asks the change queue, as the bot, for that step's change of the round: the check-in
+    call, the forecast, or results' cancellation notice in place of the submission. It replies
+    that the round's cancellation notice, note or notes are on the change queue, naming the
+    channel each goes to."""
+    db_path = await _called_off_db(tmp_path)
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE rounds SET format = ? WHERE id = ?", (round_format, ROUND_ID))
+        await db.commit()
+    cog = _make_cog(db_path)
+    interaction = _interaction()
+
+    await _advance(cog, interaction, _entry(phase))
+
+    assert [(asked_kind, payload["round_id"], origin)
+            for asked_kind, payload, _what, origin in _asked(cog)] == [
+        (kind, ROUND_ID, ChangeOrigin.BOT)
+    ]
+    assert _replied(interaction) == reply

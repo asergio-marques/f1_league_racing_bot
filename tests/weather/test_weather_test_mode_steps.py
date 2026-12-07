@@ -18,6 +18,9 @@ NOW = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
 AHEAD = "2026-10-19T12:00:00+00:00"
 RACED = "2026-10-12T11:00:00+00:00"
 
+CALLED_OFF_STEPS = "#757: weather offers a called-off round's Phases 2 and 3"
+NO_NOTE_COLUMN = "#757: rounds has no cancellation_note_given column"
+
 
 async def _seed(
     db_path: str,
@@ -30,10 +33,14 @@ async def _seed(
     standing: tuple[int, ...] = (),
     forecasts_in_hand: tuple[int, ...] = (),
     clean_up_in_hand: bool = False,
+    called_off: bool = False,
+    note_given: bool = False,
 ) -> None:
     """Round 1 (Bahrain, Division A) of the active season, with weather on or off: the phases in
     *done* marked done, a mystery round's notice marked given where *notice*, a forecast of each phase in *standing* still posted, and a forecast of each
-    phase in *forecasts_in_hand*, or its clean-up, asked of the change queue and not yet run."""
+    phase in *forecasts_in_hand*, or its clean-up, asked of the change queue and not yet run. The
+    round is called off on its own where *called_off* is set, and its cancellation note marked
+    given where *note_given* is."""
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
         await db.execute(
@@ -56,6 +63,10 @@ async def _seed(
         )
         if notice:
             await db.execute("UPDATE rounds SET mystery_notice_given = 1 WHERE id = 1")
+        if called_off:
+            await db.execute("UPDATE rounds SET status = 'CANCELLED', not_held = 0 WHERE id = 1")
+        if note_given:
+            await db.execute("UPDATE rounds SET cancellation_note_given = 1 WHERE id = 1")
         for phase in standing:
             await db.execute(
                 "INSERT INTO forecast_messages "
@@ -81,14 +92,14 @@ async def _seed(
         await db.commit()
 
 
-def _round(*, format: str, scheduled_at: str):
-    """Round 1 as core reads it and hands it to each module."""
+def _round(*, format: str, scheduled_at: str, status: str = "NOT_RUN"):
+    """Round 1 as core reads it and hands it to each module, in *status*."""
     from leaguebot.core.models.round import read_scheduled_at
     from leaguebot.core.services.test_mode.test_mode_service import ActiveRound
 
     return ActiveRound(
         round_id=1, round_number=1, division_id=1, division_name="Division A", format=format,
-        track_name="Bahrain", scheduled_at=read_scheduled_at(scheduled_at), status="NOT_RUN",
+        track_name="Bahrain", scheduled_at=read_scheduled_at(scheduled_at), status=status,
     )
 
 
@@ -124,6 +135,14 @@ def _round(*, format: str, scheduled_at: str):
     pytest.param({"weather_on": False}, [], [], id="weather off"),
     pytest.param({"weather_on": False, "scheduled_at": RACED, "done": (1,), "standing": (1,)},
                  [], [], id="weather off, with a raced round's forecast still up"),
+    pytest.param({"called_off": True}, [(1, "weather_p1")], [],
+                 marks=pytest.mark.xfail(strict=True, reason=CALLED_OFF_STEPS),
+                 id="a called-off round with nothing posted"),
+    pytest.param({"called_off": True, "format": "MYSTERY"}, [(0, "weather_p1")], [],
+                 id="a called-off mystery round with nothing posted"),
+    pytest.param({"called_off": True, "note_given": True}, [], [],
+                 marks=pytest.mark.xfail(strict=True, reason=NO_NOTE_COLUMN),
+                 id="a called-off round with its note given"),
 ])
 async def test_weather_hands_back_its_own_pending_steps_and_those_passed_over(
     tmp_path, state, pending, passed_over,
@@ -134,13 +153,16 @@ async def test_weather_hands_back_its_own_pending_steps_and_those_passed_over(
     a mystery round's notice, is still up; never a step already asked of the change queue, nor a
     notice given and taken down. Of a raced round, the phases not
     posted are passed over instead, as the change queue would drop them as not due, though its
-    clean-up is still pending. While weather is off, it hands back nothing."""
+    clean-up is still pending. Of a round called off on its own, it hands back Phase 1, or a
+    mystery round's notice, alone, while nothing is drawn and its cancellation note is not given
+    (#757). While weather is off, it hands back nothing."""
     from leaguebot.weather.services.test_mode_steps import pending_steps
 
     db_path = str(tmp_path / "weather_steps.db")
     await _seed(db_path, **state)
     handed = _round(
-        format=state.get("format", "NORMAL"), scheduled_at=state.get("scheduled_at", AHEAD)
+        format=state.get("format", "NORMAL"), scheduled_at=state.get("scheduled_at", AHEAD),
+        status="CANCELLED" if state.get("called_off") else "NOT_RUN",
     )
 
     steps = await pending_steps(db_path, [handed], now=NOW)
