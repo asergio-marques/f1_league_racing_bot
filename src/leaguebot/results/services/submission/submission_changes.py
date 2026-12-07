@@ -442,7 +442,7 @@ def advance_step(queue: ChangeQueue, db_path: str) -> AdvanceStep:
             return AdvanceOutcome.asked(
                 f"📢 The **cancellation notes** for **{division}** — **Round {number}** are on "
                 f"the change queue: they go to the results and standings channels as soon as the "
-                f"queue reaches it.",
+                f"queue reaches them.",
                 f"  phase: cancellation notes\n  division: {division}\n  round: Round {number}",
             )
         if await is_submission_open(db_path, entry["round_id"]):

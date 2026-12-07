@@ -1708,7 +1708,7 @@ _KEPT_STEPS_ASKED = [
     pytest.param(
         4, "NORMAL", "results.round.cancelled_notice",
         "📢 The **cancellation notes** for **Division 1** — **Round 3** are on the change queue: "
-        "they go to the results and standings channels as soon as the queue reaches it.",
+        "they go to the results and standings channels as soon as the queue reaches them.",
         id="round start",
     ),
 ]
