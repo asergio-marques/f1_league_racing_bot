@@ -91,6 +91,8 @@ FORECAST = DIVISIONS[PRO][3].forecast
 CHECKIN_NOTICE = "There is no check-in to answer for it, and nobody is charged for it."
 FORECAST_NOTE = "No weather forecast will be posted for it."
 RESULTS_NOTE = "No results will be posted for it."
+STANDINGS_NOTE = "The standings do not change for it."
+STANDINGS = DIVISIONS[PRO][3].standings
 
 QUALIFYING, RACE = (
     results_formatter.format_session_label(session, is_sprint=False)
@@ -495,19 +497,20 @@ def _sends(league: SeasonLeague, channel_id: int, phrase: str) -> list[Any]:
 
 @pytest.mark.parametrize("weather, attendance", [
     pytest.param(True, True, id="every module on", marks=pytest.mark.xfail(
-        strict=True, reason="#757: the not-held ending's check-in notice mentions the division "
-        "role and is not silent")),
-    pytest.param(False, False, id="weather and attendance off"),
+        strict=True, reason="#757: the not-held ending posts no standings note, and its check-in "
+        "notice mentions the division role and is not silent")),
+    pytest.param(False, False, id="weather and attendance off", marks=pytest.mark.xfail(
+        strict=True, reason="#757: the not-held ending posts no standings note")),
 ])
 async def test_a_round_ending_cancelled_posts_the_round_cancelled_notices_in_check_in_forecast_and_results(
     tmp_path, weather, attendance,
 ):
     """Round 3 (Silverstone) ends cancelled when the admin types CANCELLED for its race. Each
     module that is on posts its "round cancelled" notice once, in `/round cancel`'s words, word
-    for word, silently and mentioning nobody: Pro's check-in channel a notice, Pro's forecast and
-    results channels a note, each naming the round and its track; no round's notice pings the
-    division role (owner, #757). A module that is off posts nothing (owner, check 1, "Post the
-    notices"; Q-E5)."""
+    for word, silently and mentioning nobody: Pro's check-in channel a notice, Pro's forecast,
+    results and standings channels a note, each naming the round and its track; no round's notice
+    pings the division role (owner, #757). A module that is off posts nothing (owner, check 1,
+    "Post the notices"; Q-E5)."""
     league = await _league(tmp_path, weather=weather, attendance=attendance)
 
     await _cancel_the_race(league)
@@ -520,6 +523,12 @@ async def test_a_round_ending_cancelled_posts_the_round_cancelled_notices_in_che
         "be posted for it."
     )
     assert results.kwargs.get("silent") is True
+    [standings] = _sends(league, STANDINGS, STANDINGS_NOTE)
+    assert str(standings.args[0]) == (
+        "📢 **Round 3 Cancelled: Pro**\nRound 3 (Silverstone) has been cancelled. The standings "
+        "do not change for it."
+    )
+    assert standings.kwargs.get("silent") is True
     forecasts = _sends(league, FORECAST, FORECAST_NOTE)
     checkins = _sends(league, CHECKIN, CHECKIN_NOTICE)
     if not weather:

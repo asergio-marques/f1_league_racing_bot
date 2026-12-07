@@ -25,6 +25,7 @@ from tests.support.cancellation_notice import (
     pro,
 )
 from tests.support.mentions import NOBODY, notified
+from tests.support.season_league import DIVISIONS, PRO, ongoing_league, round_id
 
 
 async def test_the_results_note_posts_only_to_the_results_channel(tmp_path):
@@ -136,3 +137,28 @@ async def test_the_standings_note_is_silent_and_posts_only_to_the_standings_chan
     assert call.kwargs.get("silent") is True
     assert notified(call.kwargs.get("allowed_mentions")) == NOBODY
     assert "message_id" in result.result
+
+
+@pytest.mark.xfail(strict=True, reason="#757: results has no cancelled-notice change")
+async def test_the_cancelled_notice_change_is_dropped_once_the_division_is_cancelled(tmp_path):
+    """Pro's round 3 was called off, and at its start results' cancelled-notice change is asked for
+    it, as the bot. Before the queue reaches it, Pro itself is cancelled. When the queue runs the
+    change is dropped as no longer due: it ends dropped, the queue does not stop, and Pro's results
+    and standings channels are sent nothing, the division's own cancellation carrying its notes."""
+    from leaguebot.results.services.publishing.cancellation_notice import ask_cancelled_notice
+    from tests.support.change_queue import change_rows, run_queue, stopped_job
+
+    league = await ongoing_league(tmp_path)
+    round_3 = round_id(PRO, 3)
+    await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", round_3)
+    await ask_cancelled_notice(league.bot.change_queue, league.db_path, round_3)
+    await league.write("UPDATE divisions SET status = 'CANCELLED' WHERE id = ?", PRO)
+
+    await run_queue(league.bot)
+
+    [asked] = [row for row in await change_rows(league.db_path)
+               if row["kind"] == "results.round.cancelled_notice"]
+    assert asked["state"] == "DROPPED"
+    assert await stopped_job(league.db_path) is None
+    league.channel(DIVISIONS[PRO][3].results).send.assert_not_called()
+    league.channel(DIVISIONS[PRO][3].standings).send.assert_not_called()
