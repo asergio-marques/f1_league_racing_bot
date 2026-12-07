@@ -383,10 +383,12 @@ async def test_a_penalty_change_projects_every_round_at_the_new_value(tmp_path):
     assert total["total_points_after"] == 4
 
 
-async def _warned_and_owed(db_path: str, case: str) -> tuple[dict[int, str], dict[int, str]]:
+async def _warned_and_owed(
+    db_path: str, case: str
+) -> tuple[dict[int, str], dict[int, str], list[str]]:
     """The drivers the warning of the change *case* names as sanctioned, then those
     `owed_sanctions` names once the change's own writes are made, on one connection left
-    uncommitted."""
+    uncommitted, then the warning's lines as given."""
     hook = _hook(db_path)
     if case == "penalties":
         from leaguebot.attendance.services.settings.penalty_recalculation import (
@@ -442,7 +444,7 @@ async def _warned_and_owed(db_path: str, case: str) -> tuple[dict[int, str], dic
         await db.rollback()
     return warned_sanctions, {
         int(candidate["driver_profile_id"]): candidate["sanction"] for candidate in owed
-    }
+    }, list(warned)
 
 
 #: The changes the warning is held to, each with Pro's rounds and attendance:
@@ -488,14 +490,20 @@ async def test_the_warning_names_exactly_whom_the_change_then_sanctions(
     has no result there, whom a rebuild of round 3 would take over the limit; and the no-show
     penalty raised to 6), the warning is read first, then the change's own writes are made and
     attendance asked whom the change sanctions. The drivers the warning names as moved to Reserve
-    or sacked, and the sanction for each, are exactly those."""
+    or sacked, and the sanction for each, are exactly those. A points amendment's heading names
+    the division, its panel carrying one warning for each; a review's does not."""
     db_path = await _league(tmp_path, statuses=statuses, attendance=attendance, pardons=pardons)
     if before is not None:
         await before(db_path)
 
-    warned, owed = await _warned_and_owed(db_path, case)
+    warned, owed, lines = await _warned_and_owed(db_path, case)
 
     assert warned == owed
+    named = len(lines) - 1
+    if case == "points":
+        assert lines[0] == f"**Attendance limits reached on approval in Pro ({named}):**"
+    elif case == "review":
+        assert lines[0] == f"**Attendance limits reached on approval ({named}):**"
 
 
 #: The leagues in which no warning is owed: ``(attendance on, auto-reserve, auto-sack, round 3)``.
