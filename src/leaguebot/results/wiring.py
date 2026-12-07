@@ -410,6 +410,9 @@ def register_change_types(
     )
     from leaguebot.results.services.review.review_stage_change import review_stage_change
     from leaguebot.results.services.publishing.channel_move import channel_move_change
+    from leaguebot.results.services.publishing.cancellation_notice import (
+        round_cancelled_notice_change,
+    )
     from leaguebot.results.services.publishing.rounds_sync_change import rounds_sync_change
     from leaguebot.results.services.standings.standings_kept_apply import standings_kept_apply_change
     from leaguebot.results.services.standings.standings_settings import standings_settings
@@ -451,6 +454,9 @@ def register_change_types(
         )
     )
     bot.change_queue.register(submission_close_change())
+    bot.change_queue.register(
+        round_cancelled_notice_change(modules=bot.module_service, seasons=bot.season_service)
+    )
     bot.change_queue.register(
         resubmission_start_change(
             queue=bot.change_queue, server_config=bot.config_service.get_server_config

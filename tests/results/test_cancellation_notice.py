@@ -138,7 +138,6 @@ async def test_the_standings_note_is_silent_and_posts_only_to_the_standings_chan
     assert "message_id" in result.result
 
 
-@pytest.mark.xfail(strict=True, reason="#757: results has no cancelled-notice change")
 @pytest.mark.parametrize("why", ["division cancelled", "results off", "season completed"])
 async def test_the_cancelled_notice_change_is_dropped_once_the_division_is_cancelled(
     tmp_path, why,
@@ -172,7 +171,6 @@ async def test_the_cancelled_notice_change_is_dropped_once_the_division_is_cance
     league.channel(DIVISIONS[PRO][3].standings).send.assert_not_called()
 
 
-@pytest.mark.xfail(strict=True, reason="#757: results has no cancelled-notice change")
 @pytest.mark.parametrize("kind, fault", [
     pytest.param("results", "no channel set", id="results channel not set"),
     pytest.param("standings", "no channel set", id="standings channel not set"),

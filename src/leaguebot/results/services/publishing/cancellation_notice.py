@@ -23,6 +23,16 @@ message with the job's mark (`record_note_on`, in `called_off_notes`, keyed by w
 and the kind of channel it was posted in, `NoteChannel`), and switching results off reads and
 deletes each (`results_purge_service`). A season's note is not
 recorded: the purge reads the live season alone, and a season called off is an archive.
+
+**A round called off tells its notes at its start through a change of its own** (#757): the round's
+kept `results` timer, in place of opening a submission, asks `results.round.cancelled_notice`
+(`ask_cancelled_notice`), on the league lane, as the bot. It is not the submission's opening, which
+runs on the round's own lane and cannot be discarded, neither of which suits a notice. Its check
+drops it where the round is gone, was not called off (a round ended as not held is told at once, a
+cancelled division's own cancellation carrying its notes), has its season completed or cancelled,
+results is off, or a note of the round is recorded already, which is what makes a second ask a
+no-op. It plans the two notes, and a closing line to the log channel names a channel never set, or
+a note a league admin discarded, there being no command to reply to.
 """
 from __future__ import annotations
 
@@ -41,13 +51,30 @@ from leaguebot.core.models.cancellation import (
     SCOPE_ROUND,
     CancellationNotices,
 )
-from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult
+from leaguebot.core.models.division import DivisionStatus
+from leaguebot.core.models.round import RoundStatus
+from leaguebot.core.models.season import SeasonStatus
+from leaguebot.framework.models.change import (
+    ChangeOrigin,
+    PlannedStep,
+    StepKind,
+    StepResult,
+    Verdict,
+)
+from leaguebot.core.services.cancellations.cancellation_changes import not_notified
 from leaguebot.core.services.cancellations.cancellation_notice_service import (
+    failure_log_lines,
     post_cancellation_message,
     require_division,
     round_label,
 )
-from leaguebot.framework.services.queue.change_types import Step, StepContext
+from leaguebot.framework.services.queue.change_types import (
+    ChangeType,
+    CheckContext,
+    OutcomeContext,
+    Step,
+    StepContext,
+)
 from leaguebot.core.services.seasons import season_service
 from leaguebot.core.services.seasons.season_lifecycle_service import require_guild
 from leaguebot.core.services.seasons.season_service import SeasonService
@@ -55,10 +82,14 @@ from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.utils.league_bot import LeagueBot
 
 if TYPE_CHECKING:
+    from leaguebot.framework.services.queue.change_queue import ChangeQueue
     from leaguebot.framework.services.switches.module_service import ModuleService
 
 NOTIFY_RESULTS = "notify_results"
 NOTIFY_STANDINGS = "notify_standings"
+
+#: The change a called-off round's kept start timer asks, in place of opening its submission.
+CANCELLED_NOTICE_KIND = "results.round.cancelled_notice"
 
 
 class NoteChannel(str, Enum):
@@ -272,3 +303,88 @@ def notify_results_steps(*, modules: "ModuleService", seasons: SeasonService) ->
             still_due=results_on, describe=describe_standings, record=record_note_on,
         ),
     }
+
+
+async def ask_cancelled_notice(queue: "ChangeQueue", db_path: str, round_id: int) -> None:
+    """Ask the queue, as the bot, to post the notes of the round *round_id*, called off, in the
+    results and standings channels. Nothing is asked where the round is gone. What is due is judged
+    by the change's check, when it is asked and again when it comes up to run.
+
+    The round, its division and its season are read here, on a connection of its own, to name the
+    change and to hand its jobs what they post."""
+    async with get_connection(db_path) as db:
+        facts = await season_service.round_facts_on(db, round_id)
+    if facts is None:
+        return
+    await queue.ask(
+        CANCELLED_NOTICE_KIND,
+        {
+            "round_id": round_id, "division_id": facts.division_id,
+            "division_name": facts.division_name, "season_id": facts.season_id,
+            "round_number": facts.round_number, "track_name": facts.track_name,
+        },
+        what=f"posting round {facts.round_number}'s cancellation notes",
+        origin=ChangeOrigin.BOT,
+    )
+
+
+def round_cancelled_notice_change(
+    *, modules: "ModuleService", seasons: SeasonService
+) -> ChangeType:
+    """`results.round.cancelled_notice`: the bot's change that posts the notes of a round called
+    off, in the results channel and in the standings channel, when its kept start timer fires. On
+    the league lane, one at a time for a round (`key`), and not repeatable.
+
+    Its check finds it due only while the round is called off (cancelled and not ended as not
+    held), its division is not cancelled, its season is neither completed nor cancelled, results is
+    on, and no note of the round is recorded. The jobs are `notify_results_steps`'s, so they post
+    as a division's or a season's cancellation does, and a league admin may discard either one."""
+
+    async def check(ctx: CheckContext) -> Verdict:
+        round_id = int(ctx.payload["round_id"])
+        async with get_connection(ctx.db_path) as db:
+            facts = await season_service.round_facts_on(db, round_id)
+            noted = await (await db.execute(
+                "SELECT 1 FROM called_off_notes WHERE round_id = ?", (round_id,)
+            )).fetchone()
+        if facts is None:
+            return Verdict.not_due("the round is gone")
+        if facts.status is not RoundStatus.CANCELLED or facts.not_held:
+            return Verdict.not_due("the round was not called off")
+        if facts.division_status is DivisionStatus.CANCELLED:
+            return Verdict.not_due("the round's division was cancelled")
+        if facts.season_status in (SeasonStatus.COMPLETED, SeasonStatus.CANCELLED):
+            return Verdict.not_due("the round's season has ended")
+        if noted is not None:
+            return Verdict.not_due("the round's cancellation note is already posted")
+        if not await modules.is_enabled(SWITCH_KEY):
+            return Verdict.not_due("results is off")
+        return Verdict.go()
+
+    def plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
+        return note_jobs(SCOPE_ROUND, payload, standings=True)
+
+    def not_posted_lines(ctx: OutcomeContext) -> tuple[str, ...]:
+        """The log channel's line for a note that found no channel set or that a league admin
+        discarded; none where both were posted."""
+        failures = not_notified(ctx)
+        if not failures:
+            return ()
+        return (
+            "RESULTS | cancellation notes | NOT POSTED\n"
+            f"  division: {ctx.payload.get('division_name', '?')}\n"
+            f"  round: {ctx.payload.get('round_number', '?')}"
+            + failure_log_lines(failures),
+        )
+
+    return ChangeType(
+        kind=CANCELLED_NOTICE_KIND,
+        opening=(),
+        plan=plan,
+        steps=notify_results_steps(modules=modules, seasons=seasons),
+        check=check,
+        key=lambda payload: f"{CANCELLED_NOTICE_KIND}:{payload['round_id']}",
+        doing=lambda payload: f"posting round {payload['round_number']}'s cancellation notes",
+        outcome=lambda _ctx: "",
+        finished_lines=not_posted_lines,
+    )

@@ -706,7 +706,6 @@ PRO_STANDINGS = DIVISIONS[PRO][3].standings
 CANCELLED_NOTICE_KIND = "results.round.cancelled_notice"
 
 
-@pytest.mark.xfail(strict=True, reason="#757: a called-off round's start asks nothing")
 async def test_a_called_off_round_s_start_posts_the_results_and_standings_notes(
     tmp_path, monkeypatch,
 ):
