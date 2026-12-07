@@ -120,9 +120,10 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.core.models.round import (
     ROUND_CANCELLABLE,
-    ROUND_RACED_AWAITING_VERDICTS,
+    RearmOwed,
     Round,
     RoundStatus,
+    rearm_owed,
 )
 from leaguebot.core.models.season import ONGOING_STAGES, SeasonStage
 from leaguebot.core.models.season_end import CANCELLATION
@@ -514,13 +515,10 @@ async def _rearm_on(
     follow_ons: list[FollowOn] = []
     names: list[str] = []
     for row in await cursor.fetchall():
-        cleanups_only = (
-            row["status"] in ROUND_RACED_AWAITING_VERDICTS
-            or row["status"] == RoundStatus.FINAL.value
-            or (row["status"] == RoundStatus.CANCELLED.value and bool(row["not_held"]))
-        )
-        if not cleanups_only and row["status"] not in ROUND_CANCELLABLE:
+        owed = rearm_owed(row["status"], bool(row["not_held"]))
+        if owed is RearmOwed.NONE:
             continue
+        cleanups_only = owed is RearmOwed.CLEAN_UPS
         called = f"round {row['round_number']} in **{row['division_name']}**"
         payload: dict[str, Any] = {
             "round_id": int(row["id"]),
