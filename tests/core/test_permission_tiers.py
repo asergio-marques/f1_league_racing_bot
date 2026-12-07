@@ -583,6 +583,7 @@ def test_the_view_commands_are_marked_as_changing_nothing():
     from tests.core.test_command_tiers import COMMANDS
 
     views = {
+        "attendance answers",
         "attendance config show",
         "weather config view",
         "track list",

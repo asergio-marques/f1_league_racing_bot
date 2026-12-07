@@ -1,4 +1,4 @@
-"""`GroupCommands`: the commands on `/attendance` itself, `sync` and `post-check-in`.
+"""`GroupCommands`: the commands on `/attendance` itself, `sync`, `post-check-in` and `answers`.
 
 They join the group after its subgroups, which `attendance_group.py` declares, so Discord is sent
 them last whichever file is imported first.
@@ -21,14 +21,16 @@ from leaguebot.attendance.services.sanctions.attendance_sync_change import (
     faults_verdict,
     round_verdict,
 )
+from leaguebot.attendance.services.check_in.check_in_answer_history import answer_history
 from leaguebot.attendance.services.check_in.check_in_call import ask_check_in_call, judge_hand_post
 from leaguebot.framework.models.change import ChangeOrigin
 from leaguebot.core.models.season import ONGOING_STAGES
 from leaguebot.core.services.seasons.season_service import round_by_number
-from leaguebot.core.utils.channel_guard import league_manager_only
+from leaguebot.core.utils.channel_guard import changes_nothing, league_manager_only
 from leaguebot.framework.utils.interaction_errors import describe
 from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.image.services.render.image_drawing import as_image_drawing
+from leaguebot.utils.messages import chunk_message
 from leaguebot.results.services.round_amendment.amendment_writes import open_amendment_in_division
 
 
@@ -193,3 +195,57 @@ class GroupCommands(AttendanceSubgroup):
             interaction=interaction,
             refusal_what=describe(interaction),
         )
+
+    # ── /attendance answers ────────────────────────────────────────────────
+
+    @ATTENDANCE_GROUP.command(
+        name="answers",
+        description="Show how each driver answered a round's check-in, and when.",
+    )
+    @app_commands.describe(
+        division="Division name",
+        round="Round number whose check-in answers to show.",
+    )
+    @league_manager_only
+    @changes_nothing
+    async def answers(
+        self, interaction: discord.Interaction, division: str, round: int
+    ) -> None:
+        """List what each driver answered to a round's check-in, and when (#725).
+
+        For a league manager settling a dispute ("I did accept!"): every driver's answers in the
+        order given, the one standing, the presses refused and why, and the drivers who never
+        answered (`answer_history`). **It is a view**: answered to the manager alone, in as many
+        ephemeral messages as the listing needs, never splitting a driver's block, and recording
+        nothing, its refusals included (`changes_nothing`, `_module_gate(record=False)`), so it
+        asks nothing of the change queue and answers at once, a catch-up too.
+
+        Refused, in this order, while the module is off, with no running season, for a division
+        the season has not got, and for a round the division has not got. The running season
+        only, from placements confirmed to pending completion (`get_confirmed_season`); a
+        completed season's answers are not looked up here. A cancelled round's answers are kept
+        with it and listed.
+        """
+        if not await self._module_gate(interaction, record=False):
+            return
+        await interaction.response.defer(ephemeral=True)
+
+        async def refused(reply: str) -> None:
+            await interaction.followup.send(reply, ephemeral=True)
+
+        season = await self.bot.season_service.get_confirmed_season()
+        if season is None:
+            await refused("\u26d4 There is no running season, so there are no check-in answers to show.")
+            return
+        divisions = await self.bot.season_service.get_divisions(season.id)
+        div = next((d for d in divisions if d.name.lower() == division.lower()), None)
+        if div is None:
+            await refused(f"\u274c Division '{division}' not found.")
+            return
+        found = await round_by_number(self.bot.db_path, div.id, round)
+        if found is None:
+            await refused(f"\u274c {div.name} has no round {round}.")
+            return
+        listing = await answer_history(self.bot.db_path, div, found)
+        for part in chunk_message(listing, records=True):
+            await interaction.followup.send(part, ephemeral=True)

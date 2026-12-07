@@ -127,7 +127,6 @@ def _read(cog: AttendanceCog) -> list[tuple]:
     return rows
 
 
-@pytest.mark.xfail(strict=True, reason="#725: there is no /attendance answers command")
 def test_the_attendance_command_tree_is_what_a_league_sees():
     """Every command and group keeps its name, description and options as listed."""
     assert _read(AttendanceCog(MagicMock())) == list(TREE)
@@ -146,9 +145,6 @@ def test_every_attendance_command_is_bound_to_the_cog_that_is_loaded():
 #: The order a league has always seen `/attendance`'s subgroups and commands in.
 LISTED_ORDER = ["config", "channel", "test", "sync", "post-check-in", "answers"]
 
-#: Why a test of the tree fails until #725 is built.
-NO_ANSWERS_COMMAND = "#725: there is no /attendance answers command"
-
 #: Imports one subgroup's file before the cog, as a test that reaches the subgroup alone does
 #: when its worker collects it first, and prints the order the cog's group is sent in.
 _IMPORTED_FIRST = """
@@ -161,7 +157,6 @@ print(",".join(command.name for command in group.commands))
 """
 
 
-@pytest.mark.xfail(strict=True, reason=NO_ANSWERS_COMMAND)
 def test_the_attendance_group_is_sent_its_subgroups_and_commands_in_their_listed_order():
     """Discord is sent `/attendance`'s subgroups and commands in the order they joined the group:
     the order a league has always seen them in."""
@@ -169,7 +164,6 @@ def test_the_attendance_group_is_sent_its_subgroups_and_commands_in_their_listed
     assert [command.name for command in group.commands] == LISTED_ORDER
 
 
-@pytest.mark.xfail(strict=True, reason=NO_ANSWERS_COMMAND)
 @pytest.mark.parametrize("module", [
     "leaguebot.attendance.cogs.test_commands",
     "leaguebot.attendance.cogs.channel_commands",

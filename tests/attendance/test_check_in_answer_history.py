@@ -31,9 +31,6 @@ from leaguebot.utils.messages import discord_ts
 from tests.support.switches import answer_switch
 from tests.support.undecorate import undecorate
 
-#: Why every test here fails until #725 is built.
-NOT_BUILT = "#725: no round's check-in answers can be looked up"
-
 SEASON_ID = 1
 DIVISION_ID = 11
 ROUND_ID = 31
@@ -363,7 +360,6 @@ def _content(call) -> str:
     return str(call.args[0]) if call.args else str(call.kwargs.get("content", ""))
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 @pytest.mark.parametrize(
     "stage, cancelled",
     [
@@ -403,7 +399,6 @@ async def test_answers_replies_to_the_manager_alone_and_records_nothing(
     assert getattr(AttendanceCog.answers.callback, CHANGES_NOTHING_ATTRIBUTE, False) is True
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_long_listing_is_split_between_drivers(tmp_path):
     """Round 3 of Pro has forty drivers, each of whom answered tentative, then accepted, then
     declined, then accepted again. `/attendance answers Pro 3` answers in several messages, each
@@ -454,7 +449,6 @@ REFUSALS = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 @pytest.mark.parametrize("bot_state, division, round_number, says", REFUSALS)
 async def test_answers_refuses_to_the_manager_alone_and_records_nothing(
     tmp_path, bot_state, division, round_number, says
