@@ -385,10 +385,11 @@ dependant.
 
 **Results reaches attendance through a protocol, handed in by the builder.** What attendance does
 after a round's review (recording the round's attendance and its pardons, recalculating after an
-amendment, posting the sheet, finding the drivers over a threshold, saying which pardons an
-amendment's review may offer, checking, saving, changing the roles of and announcing one driver's
-sanction, redrawing a lineup, reading the check-in of a round ended as not held, naming what would
-stop a points amendment's recalculation) is a protocol results declares, `AttendanceAfterReview`,
+amendment, posting the sheet, finding the drivers a change sanctions at the round it concerns,
+warning of the sanctions a change would apply, saying which pardons an amendment's review may
+offer, checking, saving, changing the roles of and announcing one driver's sanction, redrawing a
+lineup, reading the check-in of a round ended as not held, naming what would stop a points
+amendment's recalculation) is a protocol results declares, `AttendanceAfterReview`,
 and attendance implements it on its own functions. The builder makes it once, attaches it to the bot
 and hands it to results, whose change types take it, so results imports nothing of attendance and
 the `.importlinter` exception for it is gone. Of its methods, `enabled` reports attendance's switch,

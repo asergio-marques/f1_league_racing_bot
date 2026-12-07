@@ -5,8 +5,9 @@ that results imports nothing of attendance: the change types call these methods 
 implements them (`leaguebot.attendance.services.hooks.attendance_after_review`). It is attached to the bot
 as `bot.attendance_after_review` and declared on `LeagueBot`. Its duties are recording a round's
 attendance and pardons, recalculating after an amendment, posting the sheet, the sanctions,
-redrawing a lineup, reading a not-held round's check-in and naming what would stop a points
-amendment's recalculation.
+judged at the round a change concerns, warning of the sanctions a change would apply, redrawing a
+lineup, reading a not-held round's check-in and naming what would stop a points amendment's
+recalculation.
 
 **Each method checks attendance's switch itself and does nothing while it is off**
 (architecture.md, "How modules and core fit together"), save these: `enabled` reports the switch,
