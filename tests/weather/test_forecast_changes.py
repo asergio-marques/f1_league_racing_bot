@@ -1295,8 +1295,6 @@ async def _note_given(league: Any) -> int:
     return row["given"]
 
 
-@pytest.mark.xfail(strict=True, reason="#757: a called-off round's Phase 1 is dropped, posting "
-                   "nothing in place of its forecast")
 @pytest.mark.parametrize("mystery, label", [
     pytest.param(False, "Round 3 (Silverstone Circuit)", id="normal round"),
     pytest.param(True, "Round 3 (Mystery)", id="mystery round"),
@@ -1363,8 +1361,6 @@ NOTE_DISCARDED = (
 )
 
 
-@pytest.mark.xfail(strict=True, reason="#757: a called-off round's Phase 1 is dropped, telling "
-                   "the log channel nothing")
 @pytest.mark.parametrize("fault", ["no channel set", "discarded"])
 async def test_a_called_off_round_s_note_finding_no_channel_or_discarded_is_named_in_the_log_alone(
     tmp_path, fault,

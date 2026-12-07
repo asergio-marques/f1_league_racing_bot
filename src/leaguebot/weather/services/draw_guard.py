@@ -32,6 +32,7 @@ import aiosqlite
 
 from leaguebot.core.models.division import Division, DivisionStatus
 from leaguebot.core.models.round import RoundStatus
+from leaguebot.core.models.season import SeasonStatus
 from leaguebot.core.services.seasons.season_service import RoundFacts, division_on, round_facts_on
 from leaguebot.weather.services.forecast_channel import forecast_channels_on
 from leaguebot.weather.services.round_phases import PhasesDrawn, phases_drawn_on
@@ -97,6 +98,19 @@ def lapse(rnd: WeatherRound | None, weather_on: bool) -> Lapse | None:
     if not weather_on:
         return Lapse.OFF
     return None
+
+
+def called_off(facts: RoundFacts) -> bool:
+    """Whether the round was called off: cancelled, and not ended so because every session was
+    entered as not held, in a division that is not itself cancelled and a season still standing.
+    Such a round is owed the note of its cancellation in place of its first forecast
+    (`forecast_changes`); a round of a cancelled division, or of a season already completed (an
+    archive, never changed), is owed nothing, and a round ended as not held kept its forecasts."""
+    return (
+        facts.status == RoundStatus.CANCELLED and not facts.not_held
+        and facts.division_status != DivisionStatus.CANCELLED
+        and facts.season_status not in (SeasonStatus.COMPLETED, SeasonStatus.CANCELLED)
+    )
 
 
 async def weather_enabled_on(db: aiosqlite.Connection) -> bool:

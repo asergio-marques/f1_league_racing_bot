@@ -323,7 +323,10 @@ def register_change_types(bot: "LeagueBot") -> None:
     )
 
     bot.change_queue.register(
-        forecast_change(now=lambda: bot.change_queue.now(), drawing=as_image_drawing(bot.image_drawing))
+        forecast_change(
+            now=lambda: bot.change_queue.now(), drawing=as_image_drawing(bot.image_drawing),
+            seasons=bot.season_service, modules=bot.module_service,
+        )
     )
     bot.change_queue.register(
         forecast_clean_up_change(now=lambda: bot.change_queue.now(), drawing=as_image_drawing(bot.image_drawing))

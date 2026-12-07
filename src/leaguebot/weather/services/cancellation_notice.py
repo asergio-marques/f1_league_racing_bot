@@ -101,6 +101,16 @@ async def post_notice(
     )
 
 
+def note_job(scope: str, target: dict[str, Any], *, called_off: bool = False) -> PlannedStep:
+    """The job that posts weather's note for the division *target* names, carrying *scope* beside
+    *target*'s fields, the words core names it by when it finds no channel (`notice_target`,
+    `notice_command`) and, for a round called off, `called_off`, which its record answers to."""
+    return PlannedStep(NOTIFY_FORECAST, {
+        **target, "scope": scope, "notice_target": "forecast channel",
+        "notice_command": "/weather channel", **({"called_off": True} if called_off else {}),
+    })
+
+
 async def notices_on(
     db: aiosqlite.Connection, scope: str, target: dict[str, Any], *, now: datetime
 ) -> CancellationNotices:
@@ -117,10 +127,6 @@ async def notices_on(
     note first, then the deletion of each, as attendance's notice goes before the call it takes
     down. With none standing nothing is planned, and the round's kept Phase 1 timer posts the note
     at the forecast's moment. Reads on *db*, the save's connection; judges nothing by *now*."""
-    payload = {
-        **target, "scope": scope, "notice_target": "forecast channel",
-        "notice_command": "/weather channel",
-    }
     deletions: tuple[PlannedStep, ...] = ()
     if scope == SCOPE_ROUND:
         facts = await season_service.round_facts_on(db, int(target["round_id"]))
@@ -136,8 +142,9 @@ async def notices_on(
             )
             if not deletions:
                 return CancellationNotices()
-            payload["called_off"] = True
-    return CancellationNotices(after_with_division=(PlannedStep(NOTIFY_FORECAST, payload), *deletions))
+    return CancellationNotices(
+        after_with_division=(note_job(scope, target, called_off=bool(deletions)), *deletions)
+    )
 
 
 def notify_forecast_steps(*, modules: "ModuleService", seasons: SeasonService) -> dict[str, Step]:
