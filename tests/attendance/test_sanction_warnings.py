@@ -421,13 +421,14 @@ async def _warned_and_owed(db_path: str, case: str) -> tuple[dict[int, str], dic
 
     async with get_connection(db_path) as db:
         if case in ("review", "review-at-the-last-round", "review-out-of-order"):
-            # A report approval: the round's attendance recorded with its pardons, then the round
-            # approved, then the sanctions owed read.
+            # A report approval: the round approved, then its attendance recorded with its
+            # pardons, so that the totals carried to a later round already approved count it
+            # (#722), then the sanctions owed read.
             subject = 2 if case == "review-out-of-order" else 3
-            await hook.record_on(db, subject, DIVISION_ID, [], NOW)
             await db.execute(
                 "UPDATE rounds SET status = 'AWAITING_APPEAL_VERDICTS' WHERE id = ?", (subject,)
             )
+            await hook.record_on(db, subject, DIVISION_ID, [], NOW)
         elif case == "amendment":
             subject = 2
             await hook.rewrite_pardons_on(db, subject, list(pardons), NOW)
