@@ -73,9 +73,6 @@ async def owed_sanctions(
     connection of its own would find the old ones.
     """
     async with attendance_scoring._shared_or_own(db_path, db) as db:
-        autoreserve_threshold, autosack_threshold = await _thresholds_on(db)
-        if not autoreserve_threshold and not autosack_threshold:
-            return [], []
         if season_id is None:
             division = await division_on(db, division_id)
             if division is None:
@@ -89,44 +86,62 @@ async def owed_sanctions(
             (round_id, division_id),
         )
         totals = {int(row["driver_profile_id"]): row["total_points_after"] for row in await cursor.fetchall()}
-        placed = [
-            driver
-            for driver in await TeamService.placed_drivers_on(db, division_id)
-            if driver.profile_id in totals and not driver.is_reserve
-        ]
+        return await _owed_from_totals_on(db, totals, division_id, season_id)
 
-        owed: list[dict] = []
-        signed_off: list[tuple[int, int]] = []
-        for driver in placed:
-            profile_id = driver.profile_id
-            total = totals[profile_id] or 0
-            if autosack_threshold and total >= autosack_threshold:
-                if driver.current_state == "NOT_SIGNED_UP":
-                    signed_off.append((profile_id, total))
-                    continue
-                # Autosack takes every seat in every division (issue #220), so every division
-                # the driver sits in has its sheet posted again, not only this one.
-                owed.append({
-                    "driver_profile_id": profile_id,
-                    "driver_user_id": driver.discord_user_id,
-                    "sanction": "AUTOSACK",
-                    "other_divisions": [
-                        other
-                        for other in await TeamService.divisions_placed_in_on(db, profile_id, season_id)
-                        if other != division_id
-                    ],
-                })
-                continue  # autosack supersedes autoreserve (FR-025)
-            if autoreserve_threshold and total >= autoreserve_threshold:
-                # A driver placed in the division but not in its Reserve team is owed the move;
-                # one the division's own Reserve team already holds is skipped (FR-026), which
-                # the filter above has already left out.
-                owed.append({
-                    "driver_profile_id": profile_id,
-                    "driver_user_id": driver.discord_user_id,
-                    "sanction": "AUTORESERVE",
-                    "other_divisions": [],
-                })
+
+async def _owed_from_totals_on(
+    db, totals: dict[int, int], division_id: int, season_id: int
+) -> tuple[list[dict], list[tuple[int, int]]]:
+    """Who of the division's full-time drivers *totals* (profile id to total) puts over a
+    threshold, as `owed_sanctions` gives it: the candidates and the signed-off passed over.
+
+    Autosack supersedes autoreserve (FR-025), a driver in the Reserve team is passed over
+    without a word (FR-026), and a driver over the autosack threshold who is signed off is set
+    apart, not sanctioned. Both lists are empty where no threshold is set (FR-027). Reads only:
+    the one rule of who is owed, whether the totals are the stored ones or a projection's
+    (`sanction_warnings`).
+    """
+    autoreserve_threshold, autosack_threshold = await _thresholds_on(db)
+    if not autoreserve_threshold and not autosack_threshold:
+        return [], []
+    placed = [
+        driver
+        for driver in await TeamService.placed_drivers_on(db, division_id)
+        if driver.profile_id in totals and not driver.is_reserve
+    ]
+
+    owed: list[dict] = []
+    signed_off: list[tuple[int, int]] = []
+    for driver in placed:
+        profile_id = driver.profile_id
+        total = totals[profile_id] or 0
+        if autosack_threshold and total >= autosack_threshold:
+            if driver.current_state == "NOT_SIGNED_UP":
+                signed_off.append((profile_id, total))
+                continue
+            # Autosack takes every seat in every division (issue #220), so every division
+            # the driver sits in has its sheet posted again, not only this one.
+            owed.append({
+                "driver_profile_id": profile_id,
+                "driver_user_id": driver.discord_user_id,
+                "sanction": "AUTOSACK",
+                "other_divisions": [
+                    other
+                    for other in await TeamService.divisions_placed_in_on(db, profile_id, season_id)
+                    if other != division_id
+                ],
+            })
+            continue  # autosack supersedes autoreserve (FR-025)
+        if autoreserve_threshold and total >= autoreserve_threshold:
+            # A driver placed in the division but not in its Reserve team is owed the move;
+            # one the division's own Reserve team already holds is skipped (FR-026), which
+            # the filter above has already left out.
+            owed.append({
+                "driver_profile_id": profile_id,
+                "driver_user_id": driver.discord_user_id,
+                "sanction": "AUTORESERVE",
+                "other_divisions": [],
+            })
     return owed, signed_off
 
 
