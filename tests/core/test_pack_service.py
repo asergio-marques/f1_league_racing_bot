@@ -286,8 +286,21 @@ async def test_pack_clears_the_confirmations_left_open(db_path):
     assert await _count(db_path, "open_confirmations") == 0
 
 
-async def test_pack_clears_the_message_ids_the_bot_edits_by(db_path):
+@pytest.mark.parametrize("split", [
+    pytest.param(False, id="one-message"),
+    pytest.param(True, id="prompt-in-two-parts", marks=pytest.mark.xfail(
+        strict=True,
+        reason="#722: the pack keeps the ids of a penalty review prompt posted in several parts",
+    )),
+])
+async def test_pack_clears_the_message_ids_the_bot_edits_by(db_path, split):
+    """Packing clears every id the bot edits a posted message by. Where round 1's penalty review
+    prompt stood in two parts (68, then 66 carrying its buttons), the ids of both go (#722)."""
     await _seed(db_path)
+    if split:
+        async with get_connection(db_path) as db:
+            await db.execute("UPDATE round_submission_channels SET prompt_message_ids = '[68, 66]'")
+            await db.commit()
 
     await pack(db_path, _scheduler(), bot_packed=pack_hook(), now=NOW, **ACTOR)
 
@@ -300,6 +313,8 @@ async def test_pack_clears_the_message_ids_the_bot_edits_by(db_path):
     submission = await _one(db_path, "SELECT * FROM round_submission_channels")
     assert submission["prompt_message_id"] is None
     assert submission["resubmit_prompt_message_id"] is None
+    if split:
+        assert submission["prompt_message_ids"] is None
 
 
 async def test_pack_clears_the_scheduled_work_but_the_portrait_refresh(db_path):
