@@ -964,7 +964,6 @@ async def test_reopening_a_check_in_on_the_connection_handed_commits_nothing(tmp
         }
 
 
-@pytest.mark.xfail(strict=True, reason="#725: no check-in answer is kept with its time")
 async def test_clearing_a_round_s_answers_on_the_connection_handed_commits_nothing(tmp_path):
     """Round 1's reserve placed in Alpha, a second reserve on standby, both having accepted, each
     answer kept in the round's history. Clearing the round's check-in answers on a connection

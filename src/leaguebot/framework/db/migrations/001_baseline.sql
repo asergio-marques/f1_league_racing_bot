@@ -519,6 +519,29 @@ CREATE TABLE "attendance_pardons" (
     UNIQUE (attendance_id, pardon_type)
 );
 
+-- check_in_answers: every press of a check-in button by a driver holding an attendance row,
+-- kept beside the earlier ones, so a manager can say what a driver answered and when (#725).
+--   answer         one of attendance's CheckInAnswer; a test ties the list to the enum.
+--   answered_at    the moment the button was pressed (the form's read time for a test-mode entry),
+--                  ISO 8601 with its UTC offset.
+--   refused        NULL where the press was recorded as the driver's answer; otherwise why it was
+--                  not, as an RsvpOutcome name (UNCHANGED, LOCKED_AT_DEADLINE, LOCKED_ACCEPTED or
+--                  LOCKED_AT_START). No CHECK: the values live in RsvpOutcome.
+--   judged_against the moment the press was compared with, as the lock used it (the deadline, or
+--                  the round's start for a reserve who had not accepted); a record of that
+--                  judgement, not a copy to keep in step. NULL for a test-mode form entry, which
+--                  no lock judges.
+CREATE TABLE check_in_answers (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    attendance_id   INTEGER NOT NULL
+                    REFERENCES driver_round_attendance(id) ON DELETE CASCADE,
+    answer          TEXT    NOT NULL CHECK (answer IN ('ACCEPTED', 'TENTATIVE', 'DECLINED')),
+    answered_at     TEXT    NOT NULL,
+    refused         TEXT,
+    judged_against  TEXT
+);
+CREATE INDEX idx_check_in_answers_attendance ON check_in_answers (attendance_id);
+
 -- divisions
 CREATE TABLE "divisions" (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,

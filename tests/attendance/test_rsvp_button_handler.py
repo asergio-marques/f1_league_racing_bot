@@ -657,7 +657,6 @@ async def test_an_answer_recorded_for_a_late_joiner_leaves_accepted_at_null_when
     assert await _accepted_at(db_path, FULL_TIME_PROFILE) is None
 
 
-@pytest.mark.xfail(strict=True, reason=NO_HISTORY)
 async def test_a_driver_placed_after_the_deadline_is_locked_out_and_gets_no_row(tmp_path):
     """The insert must not move in front of the locks. A full-time driver placed once the
     deadline has gone by is refused as any other would be, and refusing has to leave the
@@ -1174,7 +1173,6 @@ async def test_answer_rsvp_opens_a_row_for_a_driver_placed_after_the_call(tmp_pa
     assert await _status(db_path, RESERVE_PROFILE) == "ACCEPTED"
 
 
-@pytest.mark.xfail(strict=True, reason=NO_HISTORY)
 async def test_answer_rsvp_reports_an_answer_it_could_not_write(tmp_path):
     """A write that changes no row is reported as not recorded, never as recorded, and keeps no
     entry in the round's answers (#725)."""
