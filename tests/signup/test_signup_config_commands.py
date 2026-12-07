@@ -537,14 +537,15 @@ def _the_wait_of(callback):
     return None
 
 
-async def test_the_off_queue_commands_wait_for_the_catch_up(monkeypatch):
+async def test_the_off_queue_commands_wait_for_the_catch_up(monkeypatch, tmp_path):
     """The bot has restarted and holds its change queue for the catch-up. Of every command the
     signup, attendance, bot and test-mode cogs carry, exactly the twenty-four listed in
     `_HELD_FOR_THE_CATCH_UP` wear the wait, `/attendance sync` among them; `/attendance config show`
     and `/test-mode backup status`, which change nothing, do not. A league manager then invokes one held
     command of each cog (`/signup nationality`, `/attendance config no-rsvp-penalty`, `/bot pack`,
     `/test-mode backup lock`): none acts while the queue is held, and once the catch-up ends and the
-    queue is released each acts, once."""
+    queue is released each acts, once. The bot's database is a migrated one with no season, so
+    the penalty command, which reads it to ask whether a panel is owed, asks none."""
     import asyncio
 
     from leaguebot.attendance.cogs.attendance_cog import AttendanceCog
@@ -554,6 +555,8 @@ async def test_the_off_queue_commands_wait_for_the_catch_up(monkeypatch):
     from tests.support.change_queue import member_interaction, response_in_its_slot
 
     bot = MagicMock()
+    bot.db_path = os.path.join(str(tmp_path), "league.db")
+    await run_migrations(bot.db_path)
     bot.change_queue = ChangeQueue("unused.db", MagicMock(), MagicMock(), MagicMock(), tiers=MagicMock())
     attendance, bot_commands, test_mode, signup = cogs = [
         AttendanceCog(bot), bot_cog.BotCog(bot), TestModeCog(bot), SignupCog(bot)
