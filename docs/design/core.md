@@ -457,7 +457,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.approve` | ✅ Approve | sessions, points snapshot, placements committed, the season Ongoing | arming, roles, lineups, calendars, the modules' opening posts |
 | `season.placements.confirm` | ✅ Confirm placements, mid-season | placements, the season back to Ongoing | roles, lineups |
 | `season.approve.tell`, `channel.tell` | an approval, or a mid-season confirmation, refused or discarded | none | one line in the review's channel |
-| `core.driver_*` (eight) | `/driver …` | the seats or the state, and the audit entry; `core.driver_assign_bulk` seats every driver of a pasted list, an entry for each | role moves, lineups (`core.driver_assign_bulk`: none) |
+| `core.driver_*` (eight) | `/driver …` | the seats or the state, and the audit entry; `core.driver_assign_bulk` seats every driver of a pasted list, an entry for each | role moves, lineups (`core.driver_assign` and `core.driver_assign_bulk`: only for a seat confirmed at once; `core.driver_unassign`: none; `core.driver_reject`: role moves only; `core.driver_reassign`: role moves, the modules' jobs and the portrait's discard, no lineup) |
 | `core.team_*` (four) | `/team add`, `modify`, `remove`, `reserve-role` | the list and the role mapping, audited | role moves |
 | `core.test_mode_toggle` | `/test-mode toggle` | the flag, the modules' part, the audit entries (its own and those the modules' part hands back); turned off, only the flag cleared: every fake driver is kept | the swap of the `/driver` and `/signup` commands, the jobs the modules hand back for what test mode posted, the backup deleted |
 | `core.test_mode_former_driver` | `/test-mode set-former-driver` | the flag and the audit entry | — |
@@ -1000,6 +1000,14 @@ inside a SAVEPOINT and rolling back on a fault: a check is a read (`CheckContext
 on nothing but its own connection (`architecture.md`, "While a save is open, the bot waits on nothing
 but that save's own connection"), so a trial write inside the save could not ask the templates for
 the capacity refusals.
+
+Whether a line's driver holds a confirmed seat is read in the third pass (`_judged`) with the stage,
+and marks the line `confirmed`: the line is then judged and saved as `/driver assign` judges and
+saves a further seat, `uncommitted_only` off (the core specification's "Placement into a division
+and team" gives the rules for which lines are refused and what follows a confirmed one). A confirmed line's grant and division are gathered while the save
+writes and handed back by the save as the jobs that follow it (`then`), in a fixed order: the grants
+of an account's lines joined without repeats, then the divisions in the order first touched, run by
+the steps `steps_after_save` defines, as `_change` registers a move's.
 
 **A driver's history outlives the profile.** `driver_history_entries` names the driver by account
 and lets go of the profile on delete. `delete_driver_profiles` (`season_lifecycle_service`) is the

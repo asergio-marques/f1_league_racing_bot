@@ -1,11 +1,16 @@
 """`/driver assign-bulk` on the change queue (#633): many drivers seated from one pasted list.
 
 The command opens a form; the manager pastes one driver a line, `<@id>, division, team`, and
-submits it. Every line is judged as a single `/driver assign` is, in the order of the list, and
-where any line is refused none is placed and the reply names every refused line by its number.
-Otherwise the queue runs one change, of kind `core.driver_assign_bulk`, whose one save seats every
-driver in list order, writes one `DRIVER_ASSIGN` audit entry per driver and one log line. The
-placements are unconfirmed, so no role is given and no lineup posted.
+submits it. Every line is judged as a single `/driver assign` is, in the order of the list, a
+seated driver's line included, and where any line is refused none is placed and the reply names
+every refused line by its number. Otherwise the queue runs one change, of kind
+`core.driver_assign_bulk`, whose one save seats every driver in list order, writes one
+`DRIVER_ASSIGN` audit entry per driver and one log line. A driver with no confirmed seat is placed
+unconfirmed, given no role and posting no lineup. Mid-season a driver who holds a confirmed seat is
+given a further seat in a division where they hold none, confirmed at once (#724): after the save
+each such driver's roles are given, one job per driver, and the lineup of each division such a line
+touches is posted once; mid-season a line for a driver holding no confirmed seat is refused by its
+number, outside the placements of a closed signup window.
 
 These run on `season_league`'s season in Placements (`_placing_bulk`): Charles alone at McLaren in
 Am, its second seat free; Williams in Am with two free seats; Alpine in Pro with one free seat;
@@ -29,6 +34,16 @@ _NICO, _NICO_PAST = 109, 110
 _STRANGER = 111
 #: The first synthetic account test mode gives a fake driver.
 _KEPT_FAKE = 9_000_000_000_000_000_001
+#: Williams's role, where a test maps one.
+_WILLIAMS_ROLE = 813
+
+
+def _unseated_mid_season(name: str) -> str:
+    """Why a pasted line for *name*, holding no confirmed seat, is refused mid-season."""
+    return (
+        f"**{name}** holds no confirmed seat, and is placed only while the season is in "
+        "placements, or mid-season while the drivers of a closed signup window are being placed."
+    )
 
 
 async def _placing_bulk(tmp_path):
@@ -309,9 +324,9 @@ async def _as_built(_league):
             f"<@{_STRANGER}> is not a member of this server.", id="not-in-the-server",
         ),
         pytest.param(
-            _placements_open_mid_season, "<@101>, Am, Williams",
-            "Driver already holds a confirmed placement this season.",
-            id="mid-season-a-confirmed-driver",
+            _placements_open_mid_season, "<@101>, Pro, Alpine",
+            "Driver is already assigned to a team in **Pro**.",
+            id="mid-season-a-confirmed-driver-in-a-division-held",
         ),
         pytest.param(
             _past_account_gone, f"<@{_NICO_PAST}>, Am, Williams",
@@ -401,26 +416,302 @@ async def test_every_refused_line_is_named_at_once(tmp_path, paste, refused):
 
 
 
+async def _map_williams_role(league):
+    """Williams is given a role of its own, 813."""
+    await league.write(
+        "INSERT INTO team_role_configs (team_name, role_id, updated_at) "
+        "VALUES ('Williams', ?, '2031-03-04T05:06:07+00:00')", _WILLIAMS_ROLE,
+    )
+
+
+def _placement_lines(line: str) -> dict[str, str]:
+    """The log line's placement lines, by the driver each names first."""
+    return {value.split()[0]: value for value in line.splitlines()[1:] if "→" in value}
+
+
 async def test_a_paste_is_placed_while_placements_are_open_mid_season(tmp_path):
     """The season is Ongoing with placements open: Lewis's seat at Ferrari in Pro is confirmed,
-    Max's beside him and Charles's at McLaren in Am are not. The league admin pastes Valtteri
-    (approved, never placed) into McLaren in Am and Max into Williams in Am. The queue runs it:
-    both sit where the list put them, not confirmed, and the reply reads "✅ Assigned **2**
-    driver(s).\""""
+    Max's beside him and Charles's at McLaren in Am are not; Williams in Am has a role of its own.
+    The league admin pastes Valtteri (approved, never placed) into Alpine in Pro, Max into
+    Williams in Am and Lewis into Williams in Am. The queue runs it: the three sit where the list
+    put them, Valtteri and Max not confirmed and Lewis confirmed at once; Lewis alone is given
+    roles, Am's and Williams's, and nothing is taken from anyone; Am's lineup is posted once and
+    Pro's, touched by Valtteri's unconfirmed line alone, not at all; three `DRIVER_ASSIGN` audit entries are written in list order, Lewis's alone
+    marked confirmed; the log line's placement of Lewis alone ends "(confirmed at once)"; and
+    the reply reads "✅ Assigned **3** driver(s), **1** confirmed at once.", word for word."""
     from tests.support.change_queue import run_queue
+    from tests.support.season_league import AM, AM_ROLE, DIVISIONS, LEWIS, PRO
     from tests.support.settings_league import last_said
 
     league = await _placing_bulk(tmp_path)
     await _placements_open_mid_season(league)
+    await _map_williams_role(league)
     before = await _placements(league)
 
-    asked = await _paste(league, "<@106>, Am, McLaren\n<@102>, Am, Williams")
+    asked = await _paste(league, "<@106>, Pro, Alpine\n<@102>, Am, Williams\n<@101>, Am, Williams")
     await run_queue(league.bot)
 
     assert (await _placements(league))[len(before):] == [
-        ("106", "Am", "McLaren", False), ("102", "Am", "Williams", False),
+        ("106", "Pro", "Alpine", False), ("102", "Am", "Williams", False),
+        ("101", "Am", "Williams", True),
     ]
-    assert last_said(asked) == "✅ Assigned **2** driver(s)."
+    assert {user: sorted(roles) for user, roles in league.granted.items()} == {
+        LEWIS: [AM_ROLE, _WILLIAMS_ROLE]
+    }
+    assert league.revoked == {}
+    assert len(league.texts(DIVISIONS[AM][3].lineup)) == 1
+    assert league.texts(DIVISIONS[PRO][3].lineup) == []
+    entries = await _assign_entries(league)
+    assert [(e["new_value"]["team"], e["new_value"].get("confirmed", False)) for e in entries] == [
+        ("Alpine", False), ("Williams", False), ("Williams", True),
+    ]
+    [line] = await _bulk_lines(league)
+    marked = {
+        name: value.endswith(" (confirmed at once)")
+        for name, value in _placement_lines(line).items()
+    }
+    assert marked == {"Valtteri": False, "Max": False, "Lewis": True}
+    assert last_said(asked) == "✅ Assigned **3** driver(s), **1** confirmed at once."
+
+
+async def _ongoing_bulk(tmp_path):
+    """`_placing_bulk`'s season with its placements approved (Ongoing): every placement
+    confirmed, Lewis and Max at Ferrari in Pro and Charles at McLaren in Am, McLaren's second seat
+    in Am free, Williams's two and Alpine's one; Valtteri approved and never placed."""
+    from tests.support.season_league import SEASON_ID
+
+    league = await _placing_bulk(tmp_path)
+    await league.write(
+        "UPDATE seasons SET status = 'ACTIVE', stage = 'ONGOING' WHERE id = ?", SEASON_ID
+    )
+    await league.write("UPDATE divisions SET status = 'ACTIVE' WHERE season_id = ?", SEASON_ID)
+    await league.write("UPDATE rounds SET status = 'NOT_RUN'")
+    await league.write("UPDATE driver_season_assignments SET committed = 1")
+    return league
+
+
+@pytest.mark.parametrize("lewis_refused", [False, True], ids=["roles-given", "lewis-roles-refused"])
+async def test_a_paste_gives_seated_drivers_further_seats_confirmed_at_once(
+    tmp_path, lewis_refused
+):
+    """#724, the owner's decision of 2026-12-04. The season is ongoing: Lewis confirmed at Ferrari
+    in Pro, Charles at McLaren in Am; McLaren has a seat free, and Alpine in Pro, which has no role
+    of its own, has one. Discord gives every role asked, or refuses to give Lewis any (403 Missing
+    Permissions). The league admin pastes Lewis into McLaren in Am and Charles into Alpine in Pro,
+    and the queue runs it. Both new seats are confirmed at once and every old one kept; Lewis is
+    given Am's role and McLaren's (unless Discord refused them) and Charles Pro's alone, and
+    nothing is taken from anyone; Pro's lineup and Am's are each posted once; two `DRIVER_ASSIGN`
+    audit entries are written, both marked confirmed; both of the log line's placements end
+    "(confirmed at once)"; and the reply reads "✅ Assigned **2** driver(s), **2** confirmed at
+    once.", followed where Lewis's roles were refused by "⚠️ Done, but on Discord:" and a bullet
+    naming them. The lane is not stopped."""
+    from tests.support.change_queue import http_error, run_queue, stopped_job
+    from tests.support.season_league import (
+        AM, AM_ROLE, CHARLES, DIVISIONS, LEWIS, MCLAREN_ROLE, PRO, PRO_ROLE,
+    )
+    from tests.support.settings_league import last_said
+
+    league = await _ongoing_bulk(tmp_path)
+    if lewis_refused:
+        league.grant_fails[LEWIS] = http_error(
+            discord.Forbidden, status=403, text="Missing Permissions"
+        )
+    before = await _placements(league)
+
+    asked = await _paste(league, "<@101>, Am, McLaren\n<@103>, Pro, Alpine")
+    await run_queue(league.bot)
+
+    assert (await _placements(league)) == before + [
+        ("101", "Am", "McLaren", True), ("103", "Pro", "Alpine", True),
+    ]
+    granted = {CHARLES: [PRO_ROLE]} if lewis_refused else {
+        LEWIS: [AM_ROLE, MCLAREN_ROLE], CHARLES: [PRO_ROLE],
+    }
+    assert {user: sorted(roles) for user, roles in league.granted.items()} == granted
+    assert league.revoked == {}
+    assert len(league.texts(DIVISIONS[PRO][3].lineup)) == 1
+    assert len(league.texts(DIVISIONS[AM][3].lineup)) == 1
+    entries = await _assign_entries(league)
+    assert [(e["division_id"], e["new_value"].get("confirmed")) for e in entries] == [
+        (AM, True), (PRO, True),
+    ]
+    [line] = await _bulk_lines(league)
+    assert all(
+        value.endswith(" (confirmed at once)") for value in _placement_lines(line).values()
+    )
+    assert set(_placement_lines(line)) == {"Lewis", "Charles"}
+    reply = "✅ Assigned **2** driver(s), **2** confirmed at once."
+    if lewis_refused:
+        reply += (
+            f"\n⚠️ Done, but on Discord:\n• the roles <@&{AM_ROLE}> and <@&{MCLAREN_ROLE}> could "
+            f"not be given to <@{LEWIS}>: Discord refused or failed a request from the bot"
+        )
+    assert last_said(asked) == reply
+    assert await stopped_job(league.db_path) is None
+
+
+async def test_mid_season_a_line_without_a_confirmed_seat_is_refused_and_nobody_placed(tmp_path):
+    """#724. The season is ongoing: Lewis confirmed at Ferrari in Pro, Valtteri approved and never
+    placed. The league admin pastes Lewis into Williams in Am, then Valtteri into McLaren in Am.
+    The reply names line 2, "**Valtteri** holds no confirmed seat, and is placed only while the
+    season is in placements, or mid-season while the drivers of a closed signup window are being
+    placed.", and not line 1. Nobody is placed, Lewis included; no role is given or taken, no
+    lineup posted, no audit entry written and no change left on the queue."""
+    from tests.support.change_queue import change_rows, run_queue
+    from tests.support.season_league import AM, DIVISIONS, PRO
+
+    league = await _ongoing_bulk(tmp_path)
+    placements = await _placements(league)
+
+    asked = await _paste(league, "<@101>, Am, Williams\n<@106>, Am, McLaren")
+    await run_queue(league.bot)
+
+    reply = _reply(asked)
+    assert _names_line(reply, 2, _unseated_mid_season("Valtteri"))
+    assert "Line 1:" not in reply
+    assert await _placements(league) == placements
+    assert league.granted == {} and league.revoked == {}
+    assert league.texts(DIVISIONS[AM][3].lineup) == []
+    assert league.texts(DIVISIONS[PRO][3].lineup) == []
+    assert await _assign_entries(league) == []
+    assert await change_rows(league.db_path) == []
+
+
+#: A third division, Rookie, its role and its lineup channel, and Haas, its team, which has no
+#: role of its own.
+_ROOKIE, _ROOKIE_ROLE, _ROOKIE_LINEUP, _HAAS = 23, 803, 800, 35
+
+
+async def _ongoing_with_rookie(tmp_path):
+    """`_ongoing_bulk`'s season with a third division, Rookie (role 803, its lineup channel 800),
+    holding Haas, a team with no role of its own and one free seat."""
+    from tests.support.review_league import channel
+    from tests.support.season_league import SEASON_ID
+
+    league = await _ongoing_bulk(tmp_path)
+    await league.write(
+        "INSERT INTO divisions (id, season_id, name, mention_role_id, tier, status, "
+        "lineup_channel_id) VALUES (?, ?, 'Rookie', ?, 3, 'ACTIVE', ?)",
+        _ROOKIE, SEASON_ID, _ROOKIE_ROLE, _ROOKIE_LINEUP,
+    )
+    await league.write(
+        "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, is_reserve) "
+        "VALUES (?, ?, 'Haas', 'MoneyGram Haas F1 Team', 3, 0)", _HAAS, _ROOKIE,
+    )
+    await league.write(
+        "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 1)", _HAAS
+    )
+    lineup = league._recording(channel(_ROOKIE_LINEUP, league.events))
+    lineup.guild = league.guild
+    league.channels[_ROOKIE_LINEUP] = lineup
+    return league
+
+
+async def test_a_seated_driver_pasted_twice_is_given_his_roles_in_one_job(tmp_path):
+    """#724: roles are given once per driver. The season is ongoing: Lewis confirmed at Ferrari in
+    Pro; McLaren in Am has a seat free, and a third division, Rookie, holds Haas, a team with no
+    role of its own, with a seat free. The league admin pastes Lewis into McLaren in Am and Lewis
+    into Haas in Rookie, and the queue runs it. Lewis sits in both, each confirmed at once, and
+    keeps his seat at Ferrari; the change plans one job giving roles, and Lewis is given Am's
+    role, McLaren's and Rookie's, once each, and nothing is taken; the lineups of Am and of Rookie
+    are each posted once and Pro's not at all; and the reply reads "✅ Assigned **2** driver(s),
+    **2** confirmed at once."."""
+    from leaguebot.core.services.drivers.role_moves import MOVE_ROLES
+    from tests.support.change_queue import run_queue, step_rows
+    from tests.support.season_league import AM, AM_ROLE, DIVISIONS, LEWIS, MCLAREN_ROLE, PRO
+    from tests.support.settings_league import last_said
+
+    league = await _ongoing_with_rookie(tmp_path)
+    before = await _placements(league)
+
+    asked = await _paste(league, "<@101>, Am, McLaren\n<@101>, Rookie, Haas")
+    await run_queue(league.bot)
+
+    assert await _placements(league) == before + [
+        ("101", "Am", "McLaren", True), ("101", "Rookie", "Haas", True),
+    ]
+    assert [step["name"] for step in await step_rows(league.db_path)].count(MOVE_ROLES) == 1
+    assert sorted(league.granted[LEWIS]) == [AM_ROLE, _ROOKIE_ROLE, MCLAREN_ROLE]
+    assert league.revoked == {}
+    assert len(league.texts(DIVISIONS[AM][3].lineup)) == 1
+    assert len(league.texts(_ROOKIE_LINEUP)) == 1
+    assert league.texts(DIVISIONS[PRO][3].lineup) == []
+    assert last_said(asked) == "✅ Assigned **2** driver(s), **2** confirmed at once."
+
+
+async def test_under_test_mode_a_seated_fake_driver_pasted_is_given_no_role(tmp_path):
+    """#724 and the core specification's "Fake drivers and rosters": a driver created by test mode
+    is never given a Discord role. The season is ongoing and test mode is on: Tester (104), a fake
+    driver, is confirmed at McLaren in Am, and Ferrari in Pro has a seat free. The league admin
+    pastes Tester into Ferrari in Pro, and the queue runs it. Tester sits at Ferrari in Pro,
+    confirmed at once, and keeps his seat at McLaren; no job giving roles is planned and no role
+    is given or taken from anyone; Pro's lineup is posted once; and the reply reads "✅ Assigned
+    **1** driver(s), **1** confirmed at once."."""
+    from leaguebot.core.services.drivers.role_moves import MOVE_ROLES
+    from tests.support.change_queue import run_queue, step_rows
+    from tests.support.season_league import DIVISIONS, FERRARI, PRO, TEST_DRIVER, ongoing_league
+    from tests.support.settings_league import last_said
+
+    league = await ongoing_league(tmp_path, test_mode=True)
+    await league.write(
+        "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 3)", FERRARI
+    )
+    before = await _placements(league)
+
+    asked = await _paste(league, f"<@{TEST_DRIVER}>, Pro, Ferrari")
+    await run_queue(league.bot)
+
+    assert await _placements(league) == before + [(str(TEST_DRIVER), "Pro", "Ferrari", True)]
+    assert MOVE_ROLES not in [step["name"] for step in await step_rows(league.db_path)]
+    assert league.granted == {} and league.revoked == {}
+    assert len(league.texts(DIVISIONS[PRO][3].lineup)) == 1
+    assert last_said(asked) == "✅ Assigned **1** driver(s), **1** confirmed at once."
+
+
+async def test_a_lineup_discord_refuses_stops_a_paste_and_once_discarded_is_named(tmp_path):
+    """#724 and the core specification's "How a change is carried out": a post Discord refuses
+    stops the queue, and one a league admin discards is left unposted. The season is ongoing:
+    Lewis confirmed at Ferrari in Pro, and McLaren in Am has a seat free; Discord refuses every
+    post in Am's lineup channel (403 Missing Access). The league admin pastes Lewis into McLaren in
+    Am, and the queue runs it. The seat is saved, confirmed at once, and Lewis is given Am's role
+    and McLaren's; but the league's lane stops at Am's lineup, nothing posted there. A league
+    admin discards the stopped job. The seat stands; the reply is "✅ Assigned **1** driver(s),
+    **1** confirmed at once.", then "⚠️ Done, but on Discord:" and a bullet, "**Am** — its lineup
+    could not be posted. No command posts it again; it is posted with the next change to its
+    drivers."; the log channel's success line carries a "not done:" line in the same words; and
+    the lane is clear."""
+    from tests.support.change_queue import discard_job, http_error, run_queue, stopped_job
+    from tests.support.season_league import AM, AM_ROLE, DIVISIONS, LEWIS, MCLAREN_ROLE
+    from tests.support.settings_league import last_said
+
+    league = await _ongoing_bulk(tmp_path)
+    league.channel(DIVISIONS[AM][3].lineup).send_fails = http_error(
+        discord.Forbidden, status=403, text="Missing Access"
+    )
+    before = await _placements(league)
+    asked = await _paste(league, "<@101>, Am, McLaren")
+    await run_queue(league.bot)
+
+    assert await _placements(league) == before + [("101", "Am", "McLaren", True)]
+    assert sorted(league.granted[LEWIS]) == [AM_ROLE, MCLAREN_ROLE]
+    assert league.texts(DIVISIONS[AM][3].lineup) == []
+    assert await stopped_job(league.db_path) is not None
+
+    await discard_job(league.bot)
+
+    unposted = (
+        "**Am** — its lineup could not be posted. No command posts it again; it is posted with "
+        "the next change to its drivers."
+    )
+    assert await _placements(league) == before + [("101", "Am", "McLaren", True)]
+    assert last_said(asked) == (
+        f"✅ Assigned **1** driver(s), **1** confirmed at once.\n⚠️ Done, but on Discord:\n"
+        f"• {unposted}"
+    )
+    [line] = [line for line in await _bulk_lines(league) if "Success" in line]
+    assert f"not done: {unposted}" in line
+    assert league.texts(DIVISIONS[AM][3].lineup) == []
+    assert await stopped_job(league.db_path) is None
 
 
 async def _standings_room_for_one_more(league):
@@ -499,6 +790,11 @@ async def test_a_refusal_too_long_for_one_message_arrives_in_parts(tmp_path):
         assert _names_line(reply, number, "No team of this division has the shorthand `Haas`.")
     assert await _placements(league) == placements
 
+async def _pending_completion(league):
+    """The season's races have ended: Pending completion."""
+    await league.write("UPDATE seasons SET status = 'ACTIVE', stage = 'PENDING_COMPLETION'")
+
+
 async def _archive(league):
     from unittest.mock import AsyncMock
 
@@ -511,16 +807,22 @@ async def _archive(league):
     "arrange, words",
     [
         pytest.param(
-            _approve_placements, "is available only while the season is in placements",
-            id="placements-approved",
+            _pending_completion,
+            "⛔ `/driver assign-bulk` is available only while the season is in placements, or "
+            "mid-season while the drivers of a closed signup window are being placed or for a "
+            "driver who already holds a confirmed seat.",
+            id="pending-completion",
         ),
         pytest.param(_archive, "This season is archived", id="season-archived"),
     ],
 )
 async def test_a_refusal_of_the_whole_paste_is_said_once(tmp_path, arrange, words):
-    """The season's placements have been approved (Ongoing), or the season is archived. The league
+    """The season's races have ended (Pending completion), or the season is archived. The league
     admin pastes Valtteri into McLaren in Am and Oscar into Williams in Am. The paste is refused
-    once for the whole list, not line by line, and nobody is placed."""
+    once for the whole list, not line by line: "`/driver assign-bulk` is available only while the
+    season is in placements, or mid-season while the drivers of a closed signup window are being
+    placed or for a driver who already holds a confirmed seat.", or that the season is archived;
+    and nobody is placed."""
     from tests.support.change_queue import change_rows, run_queue
 
     league = await _placing_bulk(tmp_path)
@@ -538,24 +840,29 @@ async def test_a_refusal_of_the_whole_paste_is_said_once(tmp_path, arrange, word
 
 
 @pytest.mark.parametrize(
-    "meanwhile, words",
+    "meanwhile, refused",
     [
         pytest.param(
-            _fill_mclaren, "**McLaren** in this division has no available seats.",
+            _fill_mclaren, [(1, "**McLaren** in this division has no available seats.")],
             id="the-last-seat-taken",
         ),
         pytest.param(
-            _approve_placements, "is available only while the season is in placements",
+            _approve_placements,
+            [(1, _unseated_mid_season("Valtteri")), (2, _unseated_mid_season("Oscar"))],
             id="the-placements-approved",
         ),
     ],
 )
-async def test_a_paste_is_judged_again_as_it_starts(tmp_path, meanwhile, words):
+async def test_a_paste_is_judged_again_as_it_starts(tmp_path, meanwhile, refused):
     """The season is in Placements. The league admin pastes Valtteri into McLaren in Am and Oscar
-    into Williams in Am and is acknowledged; before the queue runs it, Max takes McLaren's last
-    free seat, or the season's placements are approved. The queue runs. The paste is refused as it
-    starts, its reply updated to say why; nobody is placed, Oscar is given no profile, no audit
-    entry is written, and the queue is not stopped."""
+    (a member holding no profile, the signup module off) into Williams in Am and is acknowledged;
+    before the queue runs it, Max takes McLaren's last free seat, or the season's placements are
+    approved. The queue runs. The paste is refused as it starts, its reply updated to name each
+    refused line by its number and say why: line 1, McLaren has no seat free; or line 1, Valtteri,
+    and line 2, Oscar, each "holds no confirmed seat, and is placed only while the season is in
+    placements, or mid-season while the drivers of a closed signup window are being placed.";
+    nobody is placed, Oscar is given no profile, no audit entry is written, and the queue is not
+    stopped."""
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.season_league import NEWCOMER
 
@@ -567,7 +874,8 @@ async def test_a_paste_is_judged_again_as_it_starts(tmp_path, meanwhile, words):
 
     from tests.support.settings_league import last_said
 
-    assert words in last_said(asked)
+    for number, reason in refused:
+        assert _names_line(last_said(asked), number, reason)
     assert await _placements(league) == placements
     assert await league.rows(
         "SELECT 1 FROM driver_profiles WHERE discord_user_id = ?", str(NEWCOMER)

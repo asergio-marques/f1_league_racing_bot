@@ -269,7 +269,8 @@ CATCHES = [
                  id="driver release check"),
     pytest.param(
         _placement_check(
-            "driver_assign_change", modules=MagicMock(is_enabled_on=AsyncMock(return_value=True))
+            "driver_assign_change", modules=MagicMock(is_enabled_on=AsyncMock(return_value=True)),
+            roles=MagicMock(), lineups=MagicMock(),
         ),
         id="driver assign check",
     ),

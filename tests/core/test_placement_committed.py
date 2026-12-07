@@ -1,14 +1,17 @@
 """Committed and uncommitted placements (issue #220).
 
-A placement made with `/driver assign` is uncommitted: it stands outside the championship,
-granting no role and posting no lineup, until placements are confirmed. Mid-season, the assign
-and unassign commands are kept to uncommitted drivers, a committed one being moved or released
-instead. A placement written without saying takes the default its season implies.
+A placement made with `/driver assign` for a driver holding no confirmed seat is uncommitted: it
+stands outside the championship, granting no role and posting no lineup, until placements are
+confirmed. Mid-season, a driver who holds a confirmed seat may be given a further seat in a
+division where they hold none, confirmed at once (#724): its save writes it committed and names
+the roles to give and the lineup to post, as a move's does. Unassign is kept to uncommitted
+drivers mid-season, a committed one being moved or released instead. A placement written without
+saying takes the default its season implies.
 
 Both commands are changes on the league's lane (#283). Here are their saves, `assign_on` and
-`unassign_on`, each on a connection of the test's own and committed once it returns. No command
-places a committed driver, so neither change gives or takes a role or posts a lineup: that is
-pinned through the queue in `test_driver_assign.py` and `test_driver_unassign.py`.
+`unassign_on`, each on a connection of the test's own and committed once it returns. The roles
+given and the lineups posted after a seat confirmed at once are pinned through the queue in
+`test_driver_assign.py` and `test_driver_assign_bulk.py`.
 """
 from __future__ import annotations
 
@@ -152,6 +155,115 @@ async def test_a_committed_driver_is_refused_where_only_uncommitted_ones_may_be_
         assert (await cursor.fetchone())["n"] == 1
 
 
+#: Division 2, its role, and its team Beta with Beta's role.
+_DIVISION_2, _DIVISION_2_ROLE, _BETA_ROLE = 12, 556, 557
+
+
+async def _add_division_2(db_path) -> None:
+    """Division 2 (role 556) beside Division 1, with Beta, a team of two free seats whose role is
+    557."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO divisions (id, season_id, name, tier, mention_role_id) "
+            "VALUES (?, ?, 'Division 2', 2, ?)",
+            (_DIVISION_2, SEASON_ID, _DIVISION_2_ROLE),
+        )
+        await db.execute(
+            "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, is_reserve) "
+            "VALUES (20, ?, 'Beta', 'Beta Racing', 2, 0)",
+            (_DIVISION_2,),
+        )
+        for seat in (1, 2):
+            await db.execute(
+                "INSERT INTO team_seats (team_instance_id, seat_number) VALUES (20, ?)", (seat,)
+            )
+        await db.execute(
+            "INSERT INTO team_role_configs (team_name, role_id, updated_at) "
+            "VALUES ('Beta', ?, '2031-03-04T05:06:07+00:00')",
+            (_BETA_ROLE,),
+        )
+        await db.commit()
+
+
+async def _confirm_at_once(db_path) -> dict:
+    """Place the driver at Beta in Division 2 through `assign_on` with *confirmed*, a service
+    handed the team-role service: the save of `/driver assign` giving a seated driver a further
+    seat."""
+    from leaguebot.core.services.drivers.placement_service import PlacementService
+    from leaguebot.core.services.drivers.team_role_service import TeamRoleService
+
+    service = PlacementService(db_path, roles=TeamRoleService(db_path))
+    async with get_connection(db_path) as db:
+        placed = await service.assign_on(
+            db, driver_profile_id=PROFILE_ID, division_id=_DIVISION_2, team_name="Beta",
+            season_id=SEASON_ID, confirmed=True,
+        )
+        await db.commit()
+    return placed
+
+
+@pytest.mark.parametrize("test_driver", [False, True], ids=["real-driver", "test-driver"])
+async def test_a_seat_given_a_confirmed_driver_is_saved_confirmed_with_its_roles_and_lineup(
+    tmp_path, test_driver
+):
+    """#724. The driver, a real one or one test mode made, holds a confirmed seat at Alpha in
+    Division 1; Division 2 (role 556) holds Beta (role 557) with seats free. `/driver assign`'s
+    save gives him a seat at Beta in Division 2, confirmed at once. Both his placements are
+    confirmed, and he has taken part in Division 2. The save names Division 2's role and Beta's to
+    give him, none for a driver test mode made, Division 2's lineup to post, and his account; its
+    audit entry is marked confirmed."""
+    db_path = await _make_db(tmp_path, is_test_driver=test_driver)
+    await _place(db_path)  # committed, in the ACTIVE fixture season
+    await _add_division_2(db_path)
+
+    placed = await _confirm_at_once(db_path)
+
+    async with get_connection(db_path) as db:
+        cursor = await db.execute(
+            "SELECT division_id, committed FROM driver_season_assignments "
+            "WHERE driver_profile_id = ? ORDER BY division_id",
+            (PROFILE_ID,),
+        )
+        assert [(r["division_id"], r["committed"]) for r in await cursor.fetchall()] == [
+            (DIVISION_ID, 1), (_DIVISION_2, 1),
+        ]
+        cursor = await db.execute(
+            "SELECT 1 FROM driver_division_memberships WHERE season_id = ? AND division_id = ? "
+            "AND driver_profile_id = ?",
+            (SEASON_ID, _DIVISION_2, PROFILE_ID),
+        )
+        assert await cursor.fetchone() is not None
+    assert placed["grant"] == ([] if test_driver else [_DIVISION_2_ROLE, _BETA_ROLE])
+    assert placed["lineups"] == [_DIVISION_2]
+    assert str(placed["user_id"]) == "4242"
+    assert placed["audit"]["new_value"]["confirmed"] is True
+
+
+@pytest.mark.parametrize("committed", [None, 0], ids=["never-placed", "placed-unconfirmed"])
+async def test_a_seat_confirmed_at_once_is_refused_a_driver_holding_no_confirmed_seat(
+    tmp_path, committed
+):
+    """#724. The driver holds no confirmed seat: he was never placed, or sits at Alpha in Division
+    1 unconfirmed. `/driver assign`'s save of a seat at Beta in Division 2 confirmed at once
+    refuses him, and places him nowhere new."""
+    from leaguebot.framework.models.refusal import Refused
+
+    db_path = await _make_db(tmp_path)
+    if committed is not None:
+        await _place(db_path, committed=committed)
+    await _add_division_2(db_path)
+
+    with pytest.raises(Refused):
+        await _confirm_at_once(db_path)
+
+    async with get_connection(db_path) as db:
+        cursor = await db.execute(
+            "SELECT COUNT(*) AS n FROM driver_season_assignments WHERE division_id = ?",
+            (_DIVISION_2,),
+        )
+        assert (await cursor.fetchone())["n"] == 0
+
+
 # ── Unassigning ────────────────────────────────────────────────────────────────────
 
 
@@ -183,9 +295,21 @@ async def test_a_committed_placement_is_refused_where_only_uncommitted_ones_may_
 # ── The commands ───────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("command", ["assign", "unassign"])
-@pytest.mark.parametrize("stage_name", ["CONFIGURATION", "SIGNUPS", "ONGOING", "PENDING_COMPLETION"])
+@pytest.mark.parametrize(
+    "command, stage_name",
+    [
+        pytest.param(command, stage_name, id=f"{stage_name}-{command}")
+        for stage_name in ("CONFIGURATION", "SIGNUPS", "ONGOING", "PENDING_COMPLETION")
+        for command in ("assign", "unassign")
+        # Mid-season `/driver assign` gives a seated driver a further seat (#724).
+        if (command, stage_name) != ("assign", "ONGOING")
+    ],
+)
 async def test_the_placement_commands_are_refused_outside_the_placing_stages(command, stage_name):
+    """The season is in Configuration, Signups, Ongoing or Pending completion. `/driver assign`
+    (Ongoing aside, where a seated driver may be given a further seat) and `/driver unassign` are
+    refused at once, saying they are available only while the season is in placements, and
+    nothing is asked of the queue."""
     from types import SimpleNamespace
 
     from leaguebot.core.cogs.driver_cog import DriverCog

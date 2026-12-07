@@ -137,7 +137,7 @@ A fake driver is created at **Not Signed Up**, from a name alone: no seat, no si
 
 **Seating a whole roster at once.** `/driver assign-bulk` opens a box that takes one fake driver to a line, `<@driver>, division, team`, the mention as `roster list` prints it, and seats every one in the order of the list, or none. Each line is held to the checks `/driver assign` makes, the template capacities included, and to the lines above it, so seats a team runs out of are refused at the line that overruns them. Where any line is refused the reply names every one by its number, and nothing is placed. A line naming no fake driver (a real member's mention included, while test mode is on) is refused as a numbered line, and an ID in place of a mention is refused the same way.
 
-While placements are open, `/driver assign` gives a seated fake driver a seat in a second division, which a real driver may hold as well. Once the season is ongoing, `/driver move` changes a confirmed seat:
+`/driver assign` gives a seated fake driver a seat in a second division, which a real driver may hold as well: while placements are open the seat is unconfirmed, and once the season is ongoing it is confirmed at once, its division's lineup posted and no role given, as `/driver assign-bulk` does for a line of a pasted list. Once the season is ongoing, `/driver move` changes a confirmed seat:
 
 ```
 /driver assign user:9000000000000000001 division:Academy team:MER

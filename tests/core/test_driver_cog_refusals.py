@@ -108,6 +108,14 @@ def _not_placing(bot):
     )
 
 
+def _races_ended(bot):
+    """The season's races have ended (Pending completion): no stage `/driver assign` places a
+    driver in, seated or not."""
+    bot.season_service.get_setup_or_active_season = AsyncMock(
+        return_value=SimpleNamespace(id=7, stage=SeasonStage.PENDING_COMPLETION)
+    )
+
+
 def _archived(bot):
     bot.season_service.assert_season_mutable = AsyncMock(side_effect=SeasonImmutableError())
 
@@ -164,7 +172,7 @@ _CASES = {
     "assign not placing": (
         "driver assign",
         lambda cog, i: undecorate(DriverCog.assign)(cog, i, _driver(), "Pro", "Reserve"),
-        _not_placing,
+        _races_ended,
         "`/driver assign` is available only while the season is in placements",
     ),
     "assign archived": (

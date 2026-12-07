@@ -49,6 +49,18 @@ class SackSaved:
 # Helpers
 # ---------------------------------------------------------------------------
 
+async def holds_confirmed_seat_on(
+    db: aiosqlite.Connection, *, driver_profile_id: int, season_id: int
+) -> bool:
+    """Whether the driver holds a confirmed placement in the season, read on *db*."""
+    cursor = await db.execute(
+        "SELECT 1 FROM driver_season_assignments "
+        "WHERE driver_profile_id = ? AND season_id = ? AND committed = 1 LIMIT 1",
+        (driver_profile_id, season_id),
+    )
+    return await cursor.fetchone() is not None
+
+
 async def uncommitted_placements_on(db: aiosqlite.Connection, season_id: int) -> list[dict]:
     """Every placement of *season_id* not yet committed, ordered by division and team, read on
     *db* so that a save sees the placements it has written and not yet committed.
@@ -625,22 +637,27 @@ class PlacementService:
         team_name: str,
         season_id: int,
         uncommitted_only: bool = False,
+        confirmed: bool = False,
         signup_off: bool = False,
     ) -> dict:
         """Judge the assignment of a driver to a team of a division on *db*, writing nothing: what
         `assign_on` would refuse, in its words, and the state it would assign from.
 
         Raises Refused where the profile is not found, is neither Unassigned nor Assigned,
-        with *uncommitted_only* already holds a confirmed placement in the season, already holds
-        a seat in the division, or the team is not in the division or has no free seat. Returns
-        the profile's *current_state*.
+        with *uncommitted_only* already holds a confirmed placement in the season, with
+        *confirmed* holds none, already holds a seat in the division, or the team is not in the
+        division or has no free seat. Returns the profile's *current_state*.
+
+        *confirmed* is the further seat of a driver already holding a confirmed one, the seat
+        being confirmed at once: it is an internal guard, the caller having read the driver as
+        seated, and a member holding no profile is refused it.
 
         With *signup_off*, a driver who is Not Signed Up is placed as well, and a member holding no
         profile (*driver_profile_id* None) is judged as one: Not Signed Up, holding no placement,
         asking only for a seat.
         """
         if driver_profile_id is None:
-            if not signup_off:
+            if not signup_off or confirmed:
                 raise Refused("Driver profile not found.")
             await self._find_free_seat(db, division_id, team_name)
             return {"current_state": DriverState.NOT_SIGNED_UP}
@@ -660,18 +677,18 @@ class PlacementService:
                 f"(current state: {current_state.label})."
             )
 
-        if uncommitted_only:
-            cursor = await db.execute(
-                "SELECT 1 FROM driver_season_assignments "
-                "WHERE driver_profile_id = ? AND season_id = ? AND committed = 1 LIMIT 1",
-                (driver_profile_id, season_id),
+        if uncommitted_only and await holds_confirmed_seat_on(
+            db, driver_profile_id=driver_profile_id, season_id=season_id
+        ):
+            raise Refused(
+                "Driver already holds a confirmed placement this season. Move them "
+                "with `/driver move`, or release them from a division with "
+                "`/driver release`."
             )
-            if await cursor.fetchone() is not None:
-                raise Refused(
-                    "Driver already holds a confirmed placement this season. Move them "
-                    "with `/driver move`, or release them from a division with "
-                    "`/driver release`."
-                )
+        if confirmed and not await holds_confirmed_seat_on(
+            db, driver_profile_id=driver_profile_id, season_id=season_id
+        ):
+            raise Refused("Driver holds no confirmed placement this season.")
 
         cursor = await db.execute(
             "SELECT id FROM driver_season_assignments "
@@ -704,18 +721,21 @@ class PlacementService:
         (``discord_user_id``), which a member holding no profile has as well as one with.
 
         Each line is a dict carrying ``line``, ``driver_profile_id`` (None where the member has no
-        profile), ``discord_user_id``, ``division_id`` and ``team_name``.
+        profile), ``discord_user_id``, ``division_id`` and ``team_name``, and ``confirmed`` where
+        the driver holds a confirmed seat and is given a further one, confirmed at once: such a
+        line is judged with *confirmed*, any other with *uncommitted_only*.
         """
         faults: list[str] = []
         placed: set[tuple[str, int]] = set()
         seats_taken: dict[tuple[int, str], int] = {}
         for line in lines:
             division_id, team_name = line["division_id"], line["team_name"]
+            confirmed = line.get("confirmed", False)
             try:
                 await self.judge_assign_on(
                     db, driver_profile_id=line["driver_profile_id"], division_id=division_id,
-                    team_name=team_name, season_id=season_id, uncommitted_only=True,
-                    signup_off=signup_off,
+                    team_name=team_name, season_id=season_id, uncommitted_only=not confirmed,
+                    confirmed=confirmed, signup_off=signup_off,
                 )
                 who = (str(line["discord_user_id"]), division_id)
                 if who in placed:
@@ -744,6 +764,7 @@ class PlacementService:
         team_name: str,
         season_id: int,
         uncommitted_only: bool = False,
+        confirmed: bool = False,
         signup_off: bool = False,
     ) -> dict:
         """Assign a driver to a team seat of a division on *db*, leaving the audit entry to the
@@ -758,20 +779,30 @@ class PlacementService:
         guards (`guard_assign`) are the caller's. *uncommitted_only* refuses a driver who already
         holds a confirmed placement in the season. Refused as `judge_assign_on` refuses, *signup_off* with it.
 
+        With *confirmed*, the driver holding a confirmed placement is given a further seat, written
+        confirmed at once and refused a driver holding none: the summary then carries, as
+        `move_seat_on` does, what is left for the roles (*grant*: the division's role and the
+        team's, empty for a test driver, nothing being revoked), the *lineups* to post (the
+        division's) and the driver's account *user_id*, and the audit's new value is marked
+        ``confirmed``.
+
         Returns the summary (was_unassigned, team_name, division_name) and the audit entry's
         *audit*: its old and new values and the division.
         """
         judged = await self.judge_assign_on(
             db, driver_profile_id=driver_profile_id, division_id=division_id,
             team_name=team_name, season_id=season_id, uncommitted_only=uncommitted_only,
-            signup_off=signup_off,
+            confirmed=confirmed, signup_off=signup_off,
         )
         current_state = judged["current_state"]
 
         seat_id, _ = await self._free_seat(db, division_id, team_name)
         team_full_name = await self._team_full_name(db, division_id, team_name)
-        cursor = await db.execute("SELECT name FROM divisions WHERE id = ?", (division_id,))
-        div_name = (await sole_row(cursor))["name"]
+        cursor = await db.execute(
+            "SELECT name, mention_role_id FROM divisions WHERE id = ?", (division_id,)
+        )
+        division = await sole_row(cursor)
+        div_name = division["name"]
 
         was_unassigned = current_state == DriverState.UNASSIGNED
         await db.execute(
@@ -781,28 +812,46 @@ class PlacementService:
         await db.execute(
             "INSERT INTO driver_season_assignments "
             "(driver_profile_id, season_id, division_id, team_seat_id, committed) "
-            "VALUES (?, ?, ?, ?, 0)",
-            (driver_profile_id, season_id, division_id, seat_id),
+            "VALUES (?, ?, ?, ?, ?)",
+            (driver_profile_id, season_id, division_id, seat_id, 1 if confirmed else 0),
         )
         if current_state != DriverState.ASSIGNED:
             await write_transition(
                 db, driver_profile_id, current_state, DriverState.ASSIGNED, signup_off=signup_off
             )
-        return {
+        new_value: dict[str, object] = {
+            "team": team_name,
+            "division": div_name,
+            "seat_id": seat_id,
+            "new_state": DriverState.ASSIGNED.value,
+        }
+        placed: dict[str, object] = {
             "was_unassigned": was_unassigned,
             "team_name": team_full_name,
             "division_name": div_name,
             "audit": {
                 "old_value": {"state": current_state.value},
-                "new_value": {
-                    "team": team_name,
-                    "division": div_name,
-                    "seat_id": seat_id,
-                    "new_state": DriverState.ASSIGNED.value,
-                },
+                "new_value": new_value,
                 "division_id": division_id,
             },
         }
+        if confirmed:
+            new_value["confirmed"] = True
+            cursor = await db.execute(
+                "SELECT discord_user_id, is_test_driver FROM driver_profiles WHERE id = ?",
+                (driver_profile_id,),
+            )
+            profile = await sole_row(cursor)
+            grant: list[int] = []
+            if not profile["is_test_driver"]:
+                grant.append(division["mention_role_id"])
+                team_role = await self._roles.team_role_on(db, team_name)
+                if team_role is not None:
+                    grant.append(team_role)
+            placed["grant"] = grant
+            placed["lineups"] = [division_id]
+            placed["user_id"] = int(profile["discord_user_id"])
+        return placed
 
     # ------------------------------------------------------------------
     # Unassign driver

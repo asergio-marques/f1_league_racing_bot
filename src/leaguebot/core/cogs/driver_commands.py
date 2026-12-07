@@ -30,6 +30,7 @@ import discord
 
 from leaguebot.core.models.season import ONGOING_STAGES, SeasonStage
 from leaguebot.core.services.drivers.driver_changes import (
+    ASSIGN_STAGE_REFUSAL,
     DRIVER_ASSIGN,
     DRIVER_MOVE,
     DRIVER_REASSIGN,
@@ -57,8 +58,10 @@ from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import LeagueModal
 from leaguebot.framework.utils.log_lines import refuse
 
-#: The stages `/driver assign` and `/driver unassign` are available in: while the season is built,
-#: and mid-season for the drivers of the window just closed.
+#: The stages `/driver unassign` and `/driver reject` are available in: while the season is built,
+#: and mid-season for the drivers of the window just closed. `/driver assign` and
+#: `/driver assign-bulk` widen it to every ongoing stage, for a driver who already holds a
+#: confirmed seat.
 _PLACING_STAGES = frozenset({SeasonStage.PLACEMENTS, SeasonStage.ONGOING_PLACEMENTS})
 
 
@@ -143,10 +146,10 @@ async def assign(
     """Assign a driver to a team and division."""
     # Resolve season, and the stage placements may be made in
     season = await bot.season_service.get_setup_or_active_season()
-    if season is None or season.stage not in _PLACING_STAGES:
+    if season is None or season.stage not in _PLACING_STAGES | ONGOING_STAGES:
         await refuse(
             interaction,
-            NOT_PLACING_REFUSAL.format(command="/driver assign"),
+            ASSIGN_STAGE_REFUSAL.format(command="/driver assign"),
             what=describe(interaction),
         )
         return
@@ -257,10 +260,10 @@ async def assign_bulk(
     (`driver_assign_bulk_change`), and places all of the list or none.
     """
     season = await bot.season_service.get_setup_or_active_season()
-    if season is None or season.stage not in _PLACING_STAGES:
+    if season is None or season.stage not in _PLACING_STAGES | ONGOING_STAGES:
         await refuse(
             interaction,
-            NOT_PLACING_REFUSAL.format(command=ASSIGN_BULK_COMMAND),
+            ASSIGN_STAGE_REFUSAL.format(command=ASSIGN_BULK_COMMAND),
             what=ASSIGN_BULK_WHAT,
         )
         return

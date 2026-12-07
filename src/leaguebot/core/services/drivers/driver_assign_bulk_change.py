@@ -14,8 +14,14 @@ the database does not yet hold: `PlacementService.judge_assign_paste_on` keeps t
 seats and of divisions entered, and `guard_assign_paste` counts the drivers placed before a line
 into the templates' capacity. A real driver in test mode is refused first
 (`guard_assign_paste_test_mode`), as a single placement refuses it, and takes no seat from the
-lines after it. The whole paste is refused once, not line by line, where the season
-is no longer in a stage drivers are placed in or a division has left it.
+lines after it. The whole paste is refused once, not line by line, where the season is in no stage
+a driver is placed in (`PLACEMENT_STAGES` and `ONGOING_STAGES`) or a division has left it.
+
+**Seated or not, line by line.** A driver holding no confirmed seat is placed unconfirmed while
+drivers are being placed (`PLACEMENT_STAGES`); a line for one in any other ongoing stage is refused
+by its number (`_judged`, the third pass), as it is placed in none. A driver holding a confirmed
+seat is given a further seat while the season is ongoing, confirmed at once (`confirmed` on the
+line, as `/driver assign` does it).
 
 **The check judges at the ask and again as the change starts**, in the league's log channel either
 time. The guards that read templates and the test-mode flag run in the check alone, as they cannot
@@ -26,25 +32,46 @@ refusal found there ends the change in its words, changing nothing and not stopp
 **One save** then seats the drivers in list order (`PlacementService.assign_on`, with
 `profile_for_placement_on` giving a member holding no profile one while the signup module is off,
 the same member in two divisions holding the one), writes one `DRIVER_ASSIGN` audit entry per driver,
-stamped with the queue's clock, and the one line that records the change. The placements are
-unconfirmed, so no role is given and no lineup posted: the change has no job after its save. A
-fault in the save stops the lane as a failed job does, and nothing of the paste is kept.
+stamped with the queue's clock, and plans what follows it for the seats confirmed at once: one job
+giving each such driver's roles (the grants of their lines gathered, a fake driver's being empty
+and so planning none), then the lineup of each division such a line touched, once, each with the
+deletion of the one it replaces (`steps_after_save`, as a move plans them). An unconfirmed placement
+stands outside the championship and plans nothing. The reply and the log line say what Discord
+left undone, as a move's do. A fault in the save stops the lane as a failed job does, and nothing
+of the paste is kept.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 import aiosqlite
 
-from leaguebot.core.services.drivers.driver_changes import division_refusal, placing_refusal
+from leaguebot.core.models.season import ONGOING_STAGES
+from leaguebot.core.services.drivers.driver_changes import (
+    ASSIGN_STAGE_REFUSAL,
+    division_refusal,
+    not_done,
+    placing_refusal,
+    steps_after_save,
+)
 from leaguebot.core.services.drivers.driver_service import (
     existing_profile_for_placement_on,
     profile_for_placement_on,
 )
-from leaguebot.core.services.drivers.placement_service import PlacementService
+from leaguebot.core.services.drivers.lineup_posting import POST_LINEUP, LineupPoster
+from leaguebot.core.services.drivers.placement_service import (
+    PlacementService,
+    holds_confirmed_seat_on,
+)
+from leaguebot.core.services.drivers.role_moves import MOVE_ROLES, PLACEMENT_REASON
+from leaguebot.core.services.drivers.team_role_service import TeamRoleService
+from leaguebot.core.services.seasons.season_lifecycle_service import season_stage_on
 from leaguebot.core.utils.placement_paste import format_placement_errors
+from leaguebot.core.utils.season_gate import PLACEMENT_STAGES
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
     AuditRecord,
@@ -100,9 +127,12 @@ async def _judged(
 
     A line holding no profile is refused with the signup module on; with it off it is judged as a
     member asking for a seat, under the profile a placement ahead of this one on the queue has made
-    since the ask, if any.
+    since the ask, if any. A line is marked ``confirmed`` where its driver holds a confirmed seat
+    and the season is ongoing, so that the seat it gives is confirmed at once; a line for a driver
+    holding none is refused where the season is ongoing but not in placements.
     """
     signup_off = not await modules.is_enabled_on(db, "signup")
+    stage = await season_stage_on(db, int(payload["season_id"]))
     lines: list[dict[str, Any]] = []
     faults: dict[int, str] = {}
     for line in payload["lines"]:
@@ -120,7 +150,28 @@ async def _judged(
                 f"Line {line['line']}: No driver profile found for **{line['driver_name']}**."
             )
             continue
-        lines.append({**line, "driver_profile_id": profile_id})
+        seated = profile_id is not None and await holds_confirmed_seat_on(
+            db, driver_profile_id=profile_id, season_id=int(payload["season_id"])
+        )
+        if stage not in PLACEMENT_STAGES and stage not in ONGOING_STAGES:
+            faults[line["line"]] = (
+                f"Line {line['line']}: "
+                + ASSIGN_STAGE_REFUSAL.format(command=ASSIGN_BULK_COMMAND).removeprefix("⛔ ")
+            )
+            continue
+        if not seated and stage not in PLACEMENT_STAGES:
+            faults[line["line"]] = (
+                f"Line {line['line']}: **{line['driver_name']}** holds no confirmed seat, and is "
+                "placed only while the season is in placements, or mid-season while the drivers "
+                "of a closed signup window are being placed."
+            )
+            continue
+        lines.append(
+            {
+                **line, "driver_profile_id": profile_id,
+                "confirmed": bool(seated and stage in ONGOING_STAGES),
+            }
+        )
     for fault in await placement.judge_assign_paste_on(
         db, lines, season_id=int(payload["season_id"]), signup_off=signup_off
     ):
@@ -130,11 +181,14 @@ async def _judged(
 
 
 def driver_assign_bulk_change(
-    *, placement: PlacementService, modules: ModuleService
+    *, placement: PlacementService, modules: ModuleService, roles: TeamRoleService,
+    lineups: LineupPoster, now: Callable[[], datetime],
 ) -> ChangeType:
     """The `core.driver_assign_bulk` change type, for the builder to register: *placement* is what
-    the check judges the paste through and the save places the drivers through, and *modules* is
-    read for the signup module's switch, on the connection the check or the save holds."""
+    the check judges the paste through and the save places the drivers through, *modules* is
+    read for the signup module's switch, on the connection the check or the save holds, the jobs
+    after the save give the roles through *roles* and post the lineups through *lineups*, and
+    *now* is the queue's clock, which stamps a lineup's audit."""
 
     async def check(ctx: CheckContext) -> Verdict:
         """The refusals, in the order they come, each read from the database: of the whole paste,
@@ -143,7 +197,8 @@ def driver_assign_bulk_change(
         season_id = int(payload["season_id"])
         divisions = sorted({(int(line["division_id"]), line["division"]) for line in payload["lines"]})
         refused = await placing_refusal(
-            ctx.db_path, season_id, ASSIGN_BULK_COMMAND
+            ctx.db_path, season_id, ASSIGN_BULK_COMMAND,
+            stages=PLACEMENT_STAGES | ONGOING_STAGES, refusal=ASSIGN_STAGE_REFUSAL,
         ) or await division_refusal(ctx.db_path, season_id, divisions)
         if refused is not None:
             return refused
@@ -179,14 +234,17 @@ def driver_assign_bulk_change(
             )
         placed: list[dict[str, Any]] = []
         audits: list[AuditRecord] = []
+        grants: dict[int, list[int]] = {}
+        divisions: dict[int, str] = {}
         for line in sound:
             profile_id = line["driver_profile_id"]
             if profile_id is None:
                 profile_id = await profile_for_placement_on(db, str(line["discord_user_id"]))
+            confirmed = bool(line["confirmed"])
             assigned = await placement.assign_on(
                 db, driver_profile_id=profile_id, division_id=int(line["division_id"]),
-                team_name=str(line["team_name"]), season_id=season_id, uncommitted_only=True,
-                signup_off=signup_off,
+                team_name=str(line["team_name"]), season_id=season_id,
+                uncommitted_only=not confirmed, confirmed=confirmed, signup_off=signup_off,
             )
             audit = assigned["audit"]
             audits.append(
@@ -194,15 +252,30 @@ def driver_assign_bulk_change(
                     "DRIVER_ASSIGN", audit["old_value"], audit["new_value"], audit["division_id"]
                 )
             )
+            if confirmed:
+                owned = grants.setdefault(int(assigned["user_id"]), [])
+                owned.extend(role for role in assigned["grant"] if role not in owned)
+                for division_id in assigned["lineups"]:
+                    divisions.setdefault(int(division_id), assigned["division_name"])
             placed.append(
                 {
                     "line": line["line"], "driver_name": line["driver_name"],
                     "discord_user_id": line["discord_user_id"],
                     "team_full_name": line["team_full_name"],
-                    "division_name": assigned["division_name"],
+                    "division_name": assigned["division_name"], "confirmed": confirmed,
                 }
             )
-        return StepResult(result={"saved": True, "placed": placed}, audits=tuple(audits))
+        steps = [
+            PlannedStep(MOVE_ROLES, {"user_id": user_id, "revoke": [], "grant": grant})
+            for user_id, grant in grants.items() if grant
+        ]
+        steps.extend(
+            PlannedStep(POST_LINEUP, {"division_id": division_id, "division_name": name})
+            for division_id, name in divisions.items()
+        )
+        return StepResult(
+            result={"saved": True, "placed": placed}, audits=tuple(audits), then=tuple(steps)
+        )
 
     async def close(_db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         """Write the line that records the change: the count, and each placement in list order."""
@@ -215,8 +288,10 @@ def driver_assign_bulk_change(
             + "".join(
                 f"\n  {each['driver_name']} (<@{each['discord_user_id']}>) → "
                 f"{each['team_full_name']} in {each['division_name']}"
+                + (" (confirmed at once)" if each["confirmed"] else "")
                 for each in placed
             )
+            + "".join(f"\n  not done: {each}" for each in not_done(ctx))
         )
         return StepResult(result={"closed": True}, lines=(line,))
 
@@ -234,7 +309,15 @@ def driver_assign_bulk_change(
         saved = _saved(ctx)
         if saved is None:
             return NOTHING_ASSIGNED_BULK
-        return f"✅ Assigned **{len(saved['placed'])}** driver(s)."
+        placed = saved["placed"]
+        at_once = sum(1 for each in placed if each["confirmed"])
+        reply = f"✅ Assigned **{len(placed)}** driver(s)."
+        if at_once:
+            reply = f"✅ Assigned **{len(placed)}** driver(s), **{at_once}** confirmed at once."
+        problems = not_done(ctx)
+        if problems:
+            reply += "\n⚠️ Done, but on Discord:\n" + "\n".join(f"• {each}" for each in problems)
+        return reply
 
     return ChangeType(
         kind=DRIVER_ASSIGN_BULK,
@@ -242,6 +325,7 @@ def driver_assign_bulk_change(
         steps={
             SAVE: Step(SAVE, StepKind.SAVE, save),
             CLOSE: Step(CLOSE, StepKind.SAVE, close, describe=describe_close),
+            **steps_after_save(roles, lineups, now, PLACEMENT_REASON),
         },
         check=check,
         key=lambda payload: f"{DRIVER_ASSIGN_BULK}|{json.dumps(payload, sort_keys=True)}",
