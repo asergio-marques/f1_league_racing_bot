@@ -20,7 +20,7 @@ Answers to `architecture.md`, "The database".
 
 ### Attendance's tables
 
-Attendance owns five tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
+Attendance owns six tables (`TABLE_OWNER` in `tests/repository/test_architecture_rules.py`), all
 declared in `framework/db/migrations/001_baseline.sql`. Every one of them is written, as the bot
 runs, on a connection the change queue or a core hook hands in.
 
@@ -31,6 +31,7 @@ runs, on a connection the change queue or a core hook hands in.
 | `driver_round_attendance` | one driver's attendance of one round of one division: the answer and when it was accepted, the reserve's placement (`assigned_team_id`, `is_standby`), whether the driver attended, the points that attendance conferred and the total after them, and the kind of sanction applied to the driver at that round (`sanction`, `SanctionKind`, the check list tied to it by `test_an_attendance_row_s_sanction_kinds_match_the_enum`) | `UNIQUE (round_id, division_id, driver_profile_id)` |
 | `rsvp_embed_messages` | a round's check-in call and what follows it: the call's message and channel, the last notice's and the distribution's, and `deadline_run_at`, the mark that the deadline has run | `UNIQUE (round_id, division_id)` |
 | `attendance_pardons` | one pardon of one kind (`NO_RSVP`, `ABSENT` or `NO_SHOW`) on one attendance row, with its justification and who granted it | `UNIQUE (attendance_id, pardon_type)`, `CHECK` on the kind, `PardonType`, tied to it by `test_a_pardon_s_types_match_the_enum`; goes with its attendance row by cascade |
+| `check_in_answers` | one press of a check-in button by a driver holding an attendance row: the answer, the moment it was pressed, `refused` (null where it was recorded as the driver's answer, otherwise an `RsvpOutcome` name) and `judged_against`, the lock moment the press was compared with (null for the maintainer's form, which no lock judges) | `CHECK` on the answer, `CheckInAnswer`, tied to it by `test_a_check_in_answer_s_values_match_the_enum`; no `CHECK` on `refused`, whose values live in `RsvpOutcome`; goes with its attendance row by cascade |
 
 The switch is `attendance_config.module_enabled`, in attendance's own table, as `architecture.md`'s
 "Each module turns itself on and off" has a module keep it. `attendance_enabled_on` reads it on a
@@ -71,6 +72,8 @@ write.
 | | `rsvp_service` | `deadline_run_at` |
 | | `check_in_clean_up` | a message forgotten as it comes down, a row deleted with its call |
 | | `attendance_hooks` | a deleted round's rows; every row cleared when the bot is packed |
+| `check_in_answers` | `attendance_config_service` (`_write_answer`) | a driver's answer and its history row, in one save: the one function that writes both, pinned by `test_answer_rsvp_keeps_every_answer_with_its_time` for a press and `test_every_answer_of_a_paste_is_saved_at_the_time_the_form_read` for the form |
+| | `attendance_config_service` (`_keep_refused_on`) | a press refused at the lock, or repeating the answer held, with the reason and the lock moment judged against; pinned by `test_an_answer_pressed_after_the_lock_is_refused` |
 | `attendance_pardons` | `attendance_pardons` | a round's pardons held, rewritten and put back by an amendment |
 | | `attendance_after_review` | the pardons of a round's first approval |
 | `rounds.checkin_cleared` | `check_in_call`, `check_in_clean_up` | raised when the check-in is closed |
@@ -131,14 +134,14 @@ nothing (`attendance_hooks.round_leads`). Pinned by
 
 Attendance's tables refer to `rounds`, `divisions`, `driver_profiles` and `team_instances` with no
 delete action, so every path that removes one of those removes attendance's rows first, which is
-what attendance signs up to core's delete hooks for. Inside attendance only the pardons go by
+what attendance signs up to core's delete hooks for. Inside attendance only the pardons and the check-in answers go by
 cascade, from their attendance row.
 
 | Hook | `attendance_hooks`' function | What it does |
 |---|---|---|
-| `rounds_deleted` | `rounds_deleted_on` | deletes the rounds' attendance rows, with their pardons, and their call rows |
+| `rounds_deleted` | `rounds_deleted_on` | deletes the rounds' attendance rows, with their pardons and answers, and their call rows |
 | `divisions_deleted` | `divisions_deleted_on` | deletes the divisions' channel rows |
-| `profiles_deleted` | `profiles_deleted_on` | deletes the drivers' attendance rows, with their pardons |
+| `profiles_deleted` | `profiles_deleted_on` | deletes the drivers' attendance rows, with their pardons and answers |
 | `profiles_merged` | `profiles_merged_on` | moves the absorbed driver's attendance rows onto the one kept |
 | `bot_packed` | `bot_packed_on` | clears the call rows and every sheet id, so that nothing edits a message of a server the bot has left |
 
@@ -170,7 +173,7 @@ topic. The table names a service by its file.
 
 | Folder | Services | Chiefly writes |
 |---|---|---|
-| `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided and written, the call's rows, and `rsvp_lock` and `derive_checkin_deadline`, the rules of the lock and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed, the last notice's text, the call's graphic), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), and the check-in's four changes, below | `driver_round_attendance`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
+| `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided and written with its history row, the call's rows, and `rsvp_lock` and `derive_checkin_deadline`, the rules of the lock and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed, the last notice's text, the call's graphic), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_answer_history` (every press of a round's call, read on its own connection and written to nothing, for `/attendance answers`), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), and the check-in's four changes, below | `driver_round_attendance`, `check_in_answers`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
 | `scoring/` | `attendance_scoring` (who attended and the points a round confers), `attendance_recompute` (the one recompute of the stored copies, and what stands in the way of a recalculation), `attendance_pardons` | `driver_round_attendance`, `attendance_pardons` |
 | `sanctions/` | `attendance_sanctions` (who is owed one and its save), `attendance_sync_change` (`/attendance sync`, its cards among its jobs) | `driver_round_attendance` (the kind of sanction applied, `sanction`); the placement itself is core's, written on the handed connection |
 | `sheet/` | `attendance_sheet` (the rows, the graphic and its posting), `sheet_posting` (the `post_sheet` job, and the opening and final sheets) | `attendance_division_config` (the sheet's id and its channel) |
@@ -213,7 +216,7 @@ wait for the catch-up after a restart, the success line the log channel is writt
 `AttendanceSubgroup`, which declares for the type checker what a subgroup takes from the cog.
 `AttendanceCog` keeps the bot and the gate (`_module_gate`). The subgroups are `config` (the eight
 settings and `show`), `channel` (`rsvp` and `attendance`) and `test` (`rsvp`, the maintainer's
-form); `sync` and `post-check-in` sit on the group. A command judges what it can refuse before
+form); `sync`, `post-check-in` and `answers` sit on the group; `answers` only reads, through `check_in_answer_history`, and answers the asker alone. A command judges what it can refuse before
 anything is asked, in the words the specification gives, asks the change, and holds no rule of its
 own: each of the eight settings is one call, `_ask_setting`, carrying the value, and the rules that
 compare one setting with another are the service's ("How a change is carried out", below).
@@ -350,17 +353,35 @@ The command's refusals (the specification's "Resynchronising attendance") are th
 
 A press asks `attendance.check_in.answer`, and **the lock is judged at the moment the press was
 made, never at the moment its turn comes** (Constitution XIII). A driver who pressed in time has
-answered in time, though the queue reaches the press after the deadline. The check judges it as it
-is asked and again as it starts; the save judges it a third time with the write (`answer_rsvp_on`),
-on the answer the driver then holds, since that decides the lock of a reserve who has accepted. One
-change at a time on the lane is what makes the second press wait for the first. A burst of answers
+answered in time, though the queue reaches the press after the deadline. The check refuses only what is not the
+lock (the round gone, the call taken down, a driver who is not a member), as it is asked and again
+as it starts; the lock is judged once, in the save (`answer_rsvp_on`), against the press, on the
+answer the driver then holds, since that decides the lock of a reserve who has accepted. One change
+at a time on the lane is what makes the second press wait for the first. A burst of answers
 to one call makes one redraw: the answer whose turn comes with a later one to the same call in hand
 leaves the drawing to that one. Pinned by
 `test_an_answer_pressed_before_the_lock_counts_though_it_runs_after`,
 `test_an_answer_pressed_after_the_lock_is_refused` and `test_a_double_press_makes_one_redraw`.
 
+**The lock left the check so that a late press can be kept.** A press the lock bars, and one that
+repeats the answer held, is a press a manager may be asked about ("I did accept"), so it is written
+as refused in `check_in_answers`, with the moment it was pressed and the lock moment it was judged
+against (the deadline, or the round's start for a reserve who has not accepted, as `rsvp_lock`
+used it). Only a save writes, so the change's work is now to keep the press, and a late press is an
+outcome of the save, as an unchanged one already was. Judged in the check, it would be refused
+before any save and kept nowhere. *Rejected:* a second small change queued after an instant
+refusal, only to keep the record: more code and a second job for every late press. The price is
+that a late press is acknowledged as under way and told the lock's reply, in the same words and
+with the same log line, when its turn comes, which waits while the lane is stopped. Because the
+lock is judged against the press and not the save, a driver who pressed in time is never refused
+for the queue's lateness. A press by a driver holding no attendance row (placed after the call)
+has no row to hang from and is not kept, as such a driver is charged nothing. The lock moment is a
+record of the judgement, written from what `rsvp_lock` compared, never a second subtraction beside
+`derive_checkin_deadline`. Do not put the lock back in the check.
+
 The maintainer's form asks the same kind with every entry of a paste, judged by no lock, as a
-rehearsal sets any state, and its answers are saved at the queue's clock.
+rehearsal sets any state, and its answers are saved at the queue's clock and kept in the history as
+recorded answers, never refused, with no lock moment.
 
 ### The steps that cannot be discarded
 
@@ -669,7 +690,7 @@ Answers to `architecture.md`, "Errors and failures".
 | Starting point | Attendance's part |
 |---|---|
 | A command, button or form | the base classes and `report_failure`; the cog catches by name only what it turns into a refusal. A button id the bot cannot read is a fault of the bot's, raised and reported through `report_failure`; an action it does not know is a refusal (`test_an_unparseable_check_in_button_id_is_a_fault_not_a_refusal`) |
-| A change | its check refuses a member's request and drops the bot's where the work is no longer due; a job that fails stops its lane, with the stop notice, Retry and Discard |
+| A change | its check refuses a member's request and drops the bot's where the work is no longer due (an answer's check leaves the lock to its save: below); a job that fails stops its lane, with the stop notice, Retry and Discard |
 | A timed job | the scheduler's job runner: a timer's callback asks its change, and one that raises is reported there |
 | A start-up step | `RecoveryFailed`, below |
 | A picture | the fallback above: the fault returned as a line of the job |
@@ -723,6 +744,7 @@ Each is stated where it lives and pinned by the test named.
 | A sanction the sync cannot apply never stops the others | `attendance_sync_change`'s docstring | `test_a_sanction_the_sync_cannot_apply_never_stops_the_others` |
 | A refused role change leaves the sync's sack applied and the queue running | `attendance_sync_change`'s docstring | `test_a_role_change_discord_refuses_leaves_the_sync_s_sack_applied_and_the_queue_running` |
 | An answer is judged at the press, not as its turn comes | `check_in_answer_changes`' docstring | `test_an_answer_pressed_before_the_lock_counts_though_it_runs_after` |
+| The lock is judged in the answer's save and not in its check, so that a refused press is kept | `check_in_answer_changes`' docstring | `test_an_answer_pressed_after_the_lock_is_refused` and `test_every_refused_press_is_recorded` |
 | The earlier call comes down only after the new one is posted and recorded | `check_in_call`'s docstring | `test_a_call_replacing_an_earlier_one_deletes_its_messages_as_jobs_after_it` |
 | A round is owed one call, however many are asked at once | `check_in_call_change`'s docstring | `test_two_calls_posted_at_once_for_one_round_post_one` |
 | `distribute` and `mark_cleared` cannot be discarded | `would_never_be_placed` and `would_lose_the_answers`, the readers of what a drop would leave | `test_placing_the_reserves_cannot_be_discarded`, `test_marking_the_check_in_over_cannot_be_discarded` |
