@@ -292,9 +292,10 @@ review gathering each division's lines, a division's channel faults read, a chan
 command sets it or as a module is switched on (weather, results, attendance and signup answer it
 only while the module is on), the channels a picture posts to read as an output is switched to one
 or the image module is switched on (core answers it for the lineup and the calendar, and weather,
-results and attendance each for their own outputs, only while on), the factory reset and the test-mode
-purge gathering the channels each module holds, the purge asking each part for the messages it holds, a round's drawn phases read, a driver's signup name, username and
-nationality read for a season, with whether a nationality is collected, which the modules that draw
+results and attendance each for their own outputs, only while on), the factory reset and the
+test-mode purge gathering the channels each module holds, the purge asking each part for the
+messages it holds, a round's drawn phases read, a driver's signup name, username and nationality
+read for a season, with whether a nationality is collected, which the modules that draw
 a driver ask through core's reader, the divisions a driver's accounts raced in read, the accounts
 holding a signup read, the faults in the way of signing fake drivers up read and the fake drivers
 signed up and approved, a driver's standing in a division read for the season's history, a season's
@@ -653,6 +654,12 @@ would make the file's write wait on a record of it.
   the copy already sent before it posts again. A post of several messages that fails part-way
   keeps the ids already sent the same way. Scanning the channel to spot such a copy is not done: `steward_module.md` §7
   rejects scanning a channel as guesswork, and that reasoning carries over.
+
+  **A part that keeps a message's id answers `held_messages_read` with it**, whatever its switch
+  and in any season, so that the test-mode purge leaves the post (the core specification's
+  "Clearing the bot's posts"). A guard test holds every column whose name records a message id to
+  a reader (`test_every_column_that_records_a_message_is_held_from_the_purge`), so a module that
+  adds one, stewarding included, answers for it or fails the suite.
 
   **One exception: the buttons a driver's signup channel carries are found by reading the channel
   back.** The channel is short-lived and holds one driver's dialogue, so a read finds every message
