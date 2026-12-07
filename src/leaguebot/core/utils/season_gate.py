@@ -11,12 +11,13 @@ inline at every call site, where it would drift apart.
 
 **Pending completion is the point of it.** A season pending completion is one whose every division
 is finished or cancelled: the last moment its record can change, and a moment at which nothing is
-being raced. Three things are permitted there and nothing else —
+being raced. Four things are permitted there and nothing else —
 
     1. completing the season;
     2. repairing a division's channels, because completing posts the final classification and
        the final attendance sheet to them;
-    3. amending the results of a round already final.
+    3. amending the results of a round already final;
+    4. arming again what a finished round still owes (`/round rearm`): its next-day clean-ups.
 
 Everything else belongs to a season still being raced. A grid, a lineup, a calendar and a
 standings repost describe something somebody will drive under, and once every division is done

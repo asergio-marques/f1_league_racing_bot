@@ -67,11 +67,14 @@ DISCARD_WARNING = (
 )
 #: How the reply (a manager's) or the log line (the bot's) names a re-arming whose judging or
 #: arming a league admin discarded (#718).
+MANAGER_NOT_YET = (
+    "#718: the helper asks with a `what` the cog does not give, and one case runs the queue over "
+    "a seeded season's end"
+)
 NOT_ARMED_DISCARDED = (
     "the timed work of round 3 in **Pro** was not armed again, and a league admin discarded it; "
     "run `/round rearm` once the fault is cleared"
 )
-MANAGER_NOT_YET = "#718: a manager's `/round rearm` has no reply, log line or season gate of its own"
 
 
 # ── Helpers ─────────────────────────────────────────────────────────────────────────
@@ -240,7 +243,7 @@ async def test_a_re_arming_of_a_round_whose_moment_passed_runs_its_results_submi
 
 @pytest.mark.parametrize("asker", [
     pytest.param("bot"),
-    pytest.param("manager", marks=pytest.mark.xfail(strict=True, reason=MANAGER_NOT_YET)),
+    pytest.param("manager"),
 ])
 async def test_a_re_arming_under_test_mode_runs_no_results_submission_at_once(tmp_path, asker):
     """Under test mode, with results on and weather off, Pro's round 3, still to be run, was due
@@ -303,7 +306,6 @@ async def test_a_re_arming_whose_round_can_no_longer_be_cancelled_is_dropped(tmp
 # ── A league manager's `/round rearm` ───────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=MANAGER_NOT_YET)
 @pytest.mark.parametrize("case", [
     "still to be run", "raced", "called off", "raced, no clean-up to arm",
 ])
@@ -408,7 +410,6 @@ async def test_a_manager_s_re_arming_is_refused_by_the_season_or_the_round(tmp_p
     assert league.armed == []
 
 
-@pytest.mark.xfail(strict=True, reason=MANAGER_NOT_YET)
 async def test_a_manager_s_re_arming_in_pending_completion_arms_the_last_round_s_clean_ups(
     tmp_path,
 ):
@@ -521,7 +522,7 @@ PHASE_1_NOT_DRAWN = (
 
 @pytest.mark.parametrize("asker", [
     pytest.param("bot"),
-    pytest.param("manager", marks=pytest.mark.xfail(strict=True, reason=MANAGER_NOT_YET)),
+    pytest.param("manager"),
 ])
 async def test_a_discarded_catch_up_of_a_re_arming_is_named_in_the_log(tmp_path, phases, asker):
     """Weather on (horizons 5 days, 2 days, 2 hours). Pro's round 3 is three days out, its Phase 1
