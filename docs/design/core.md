@@ -1066,10 +1066,10 @@ the time of the confirmation, from the queue's clock and handed in. The messages
 refusal by Discord stops the lane at that message as for any post. The channels of a sweep are
 asked of core's registry (`core_channels_on`) and of `setting_channels_read`, never named by a
 module's column, and each channel is read back through Discord, since the bot keeps no list of its
-own posts. *Rejected:* one register of every post the bot makes, for it would be a second place to
-forget a post and every older post would be missing from it; widening the old clean command to a bounded count or a look-back, which is
-retired for going against the full auditing the bot keeps; and an off-queue sweep as the factory
-reset's is, since the specification makes a confirmed clearing a change on the queue.
+own posts. *Rejected:* one register of every post the bot makes; widening the old clean command to
+a bounded count or a look-back, which is retired for going against the full auditing the bot keeps;
+and an off-queue sweep as the factory reset's is, since the specification makes a confirmed clearing
+a change on the queue.
 
 **Six more test-mode commands are each a change of their own, in one shape:**
 `/test-mode set-former-driver` (`core.test_mode_former_driver`), the four roster commands of
