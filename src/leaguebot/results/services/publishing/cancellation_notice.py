@@ -167,6 +167,7 @@ async def post_note(
     """
     channel_id = await _channel(bot.db_path, division.id, kind)
     if kind is NoteChannel.STANDINGS:
+        # Only a round's cancellation plans a standings note, its payload naming the round.
         assert round_number is not None
         content = standings_note(round_number, track_name).format(division=division.name)
     else:
