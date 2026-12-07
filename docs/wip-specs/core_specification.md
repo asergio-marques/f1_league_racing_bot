@@ -216,13 +216,6 @@ it only to place it; the rules governing it belong to its own specification.
 - A channel that cannot be cleaned shall be reported and passed over, and the clean-up shall carry on.
 - A second factory reset shall be refused while a clean-up is still under way, and so shall initialising the bot, which shall tell the member to run it again once the clean-up has finished.
 
-### Deleting the bot's own messages
-- A command deleting the bot's own messages in a channel shall require the number to be deleted, and shall accept no fewer than one and no more than ten.
-    - The number shall count the messages actually deleted. A message written by anybody other than the bot shall never be deleted and shall never be counted towards it.
-    - The messages deleted shall be the most recent, the newest first, chosen when the command's turn on the change queue comes; they may include messages the bot posted while it waited.
-    - The command shall look back over a bounded stretch of the channel to find them, and shall report the shortfall where it finds fewer of the bot's messages than it was asked for.
-    - A message that Discord refuses to delete shall stop the queue, as any deletion does. One a league admin discards shall be named in the outcome and shall not be counted towards the number asked for.
-
 ## Seasons
 
 ### The life of a season

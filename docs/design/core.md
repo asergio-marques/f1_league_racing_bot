@@ -343,7 +343,6 @@ declares every attribute the builder attaches (`framework.md`, "How the code is 
 | `/module` | `module_cog` | `enable`, `disable` |
 | `/test-mode` | `test_mode_cog` | `toggle`, `nationality`, `advance`, `review`, `set-former-driver`; `backup` (`save`, `lock`, `status`, `restore`); `roster` (`add`, `add-bulk`, `sign-up-bulk`, `remove`, `list`, `clear`) |
 | `/track` | `track_cog` | `list` |
-| — | `clean_cog` | `/clean-bot`, a top-level command |
 
 Test mode needs a `/driver` whose fields take text, since Discord's member field cannot carry a
 fake driver, so the group exists twice, each in a cog of its own (a cog holds one group). The
@@ -470,7 +469,6 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `hub.refresh` | the bot, wherever what the panel offers may change | none: the panel's id is its job's `record` | the old panel deleted where the hub moved |
 | `calendar.sync` | `/division calendar-sync` | `close`, last: a save writing the line | before it: the post, then the deletion of the calendar it replaced |
 | `lineup.post` | the bot, after a change made off the queue moves a driver | none: the lineup's id and audit entry are its post's `record` | the post, then the deletion of the lineup it replaced |
-| `core.clean` | `/clean-bot` | `close`, last: a save writing the line | before it: `choose`, then one `delete_message` for each message chosen |
 
 Each module's switch is a change of the module's own, of kind `module.on:<name>` or
 `module.off:<name>` (`module_on` and `module_off` in `framework/models/change.py`), which
