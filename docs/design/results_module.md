@@ -178,6 +178,33 @@ payload, so a stop loses none of it. `clear_held_reviews` empties the store on `
 `/bot factory-reset` (`in_memory_state_cleared`;
 `test_clearing_a_leagues_state_drops_the_penalty_reviews_held_for_staging`).
 
+**A prompt, an appeals prompt or an approval question may be several messages**
+(`review_message_parts`). Each carries what a manager has staged and attendance's warning of the
+sanctions approving applies, and nothing is trimmed to fit Discord's limit (results
+specification, "Penalties and appeals are settled in the submission channel"): the text is divided
+through `chunk_message`, the parts are posted one after another and the buttons sit on the last
+alone. *Rejected:* cutting the staged lists and the warning to a count, which would hide a driver
+the manager is about to sanction. *Rejected:* a second id column for a second message, which cannot
+hold a prompt that needs a third. The post's `record`
+saves every id with its channel (`ids_as_text`), and a part Discord refuses after others stand
+raises `StepFailedOnDiscord` keeping the parts standing, which the next try takes down before it
+posts the whole again, so that a retry never leaves a half-prompt beside a whole one. A message
+always comes down, is replaced and is restored whole: the take-downs of an approval, a
+resubmission, an amendment's stage and a restart's old prompt delete every part, and a button's
+press carries only the last, so `parts_ending_at` reads the earlier parts from the row.
+
+**A redraw posts afresh where the parts change in number, and deletes the superseded parts in a
+step after the post** (`redraw_in_parts`, `review_stage_change`): where the new text needs as many
+messages as stand, each is edited in place, and otherwise the whole is posted anew with the old
+left standing, so that a refused part leaves the old prompt as it was and the review is never
+without one. The id of the part with the buttons is the row's, and a staging against a prompt
+whose last part a redraw replaced is no longer due. A redraw whose record failed is retried
+without taking down the prompt it left standing, and with the parts it superseded still named in its
+result for deletion (`superseded`). Pinned by
+`test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing`,
+`test_a_redraw_whose_record_failed_is_retried_leaving_the_standing_prompt_and_deleting_what_it_superseded`
+and `test_a_prompt_too_long_for_one_message_is_split_posting_every_line`.
+
 A prompt or approval message standing over a restart has no view: the review's three views
 (`PenaltyReviewView`, `ApprovalView`, `AppealsReviewView`) take their state as a required argument and
 are built only for a live message, so every button of an old one, fixed or Remove, matches none after
@@ -622,7 +649,7 @@ results makes is a job of a change, and every function that posts carries `posts
 | The submission's opening line | in a bot-owned channel | the submission channel | the interaction role | the job's result | goes with the channel |
 | The locked channel's warning | in a bot-owned channel | the submission channel | the member who typed | `review_lock_warnings` | goes with the channel |
 | A prompt, an acknowledgement, a refusal, the resubmission's announcement | in a bot-owned channel | the dialogue's channel | nobody | the job's result; the announcement on `resubmit_prompt_message_id`; an amendment's prompt's moment on `prompt_posted_at`, which its lapse timer reads | goes with the channel |
-| The review's prompt, the appeals prompt, the approval question | in a bot-owned channel | the submission channel | nobody | `prompt_message_id`, `appeals_prompt_message_id`, `approval_message_id`; an amendment's are held on the review in memory and in the payloads that take them down | goes with the channel |
+| The review's prompt, the appeals prompt, the approval question | in a bot-owned channel | the submission channel | nobody | `prompt_message_ids`, `appeals_prompt_message_ids`, `approval_message_ids`, each the list of every part in the order posted, and the column without the *s* the part carrying the buttons; an amendment's are held on the review in memory and in the payloads that take them down | goes with the channel |
 | A log line | log line | the log channel | nobody, the router wrapping its mentions | the change's lines, saved with its step | — |
 
 Which of results' posts the switch-off takes down is the results specification's switch-off rule
@@ -821,6 +848,22 @@ an amendment's snapshot of the round's pardons and their return (`pardons_of_on`
 results reads and writes none of attendance's tables. The one job of results' own that serves
 attendance alone, the heading over the sanction cards, asks `enabled` and is dropped while
 attendance is off (`review_verdicts`' docstring).
+
+**Results passes the subject round and places the warning; attendance judges.** A change that may
+sanction hands `sanction_candidates` the round it concerns (`subject_round_id`: the round a report
+approval approves, an amendment corrects, a points amendment's latest round), carried in the
+`PLAN_SANCTIONS` payload by `review_verdicts`, and attendance decides who is owed and at which round
+(its design file, "Whom a change sanctions"), so that no sanction rule is restated here. The warning
+is asked of the hook's `sanction_warnings`, which gives the lines and none while attendance is off.
+Results supplies the division's latest approved round (`latest_round_reached`, in `review_state`,
+for a review; `approval_divisions_on` for the points panel), the mode (a report approval's first
+pass, an amendment's last stage or a points amendment's review) and the pardons staged. It places
+the lines on the review's prompt, its approval question, an amendment's appeals prompt and the
+`/results amend review` panel, and none on an amendment's report stage, which sanctions nobody
+(results specification, "Penalties and appeals are settled in the submission channel" and "Changing
+points system mid-season"). The panel is sent through `chunk_message` as the prompts are, the view
+on its last part. The warning is read when the message is drawn, so it is advisory: every change
+judges again when it runs.
 
 Turning results off takes attendance with it where the league confirmed it: the builder hands
 `register_change_types` attendance's switch-off as `attendance_off_on`, which `switch_off` calls on

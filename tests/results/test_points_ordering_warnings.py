@@ -622,6 +622,126 @@ async def test_pressing_approve_on_an_out_of_order_table_refuses_and_changes_not
 
 
 # ---------------------------------------------------------------------------
+# The review panel warns of the sanctions approving applies, and splits when too long (#722)
+#
+# Approving a points amendment recalculates attendance and applies the sanctions owed then, judged
+# at each division's latest approved round. The panel asks attendance for its warning of them,
+# division by division, and places the lines; the projection behind them is attendance's, pinned in
+# `tests/attendance/test_sanction_warnings.py`. A panel too long for one message is sent in parts
+# through `chunk_message`, its buttons on the last, rather than failing.
+# ---------------------------------------------------------------------------
+
+
+#: Division Pro's rounds: round 1 final, round 2 approved and awaiting appeal verdicts, round 3
+#: still to run.
+DIVISION_ID = 61
+ROUND_IDS = {1: 611, 2: 612, 3: 613}
+#: Attendance's warning of the sanctions approving applies, as the hook would draw it.
+WARNING = [
+    "**Attendance limits reached on approval (1):**",
+    "• <@4001> — 7 points, limit 6: approving moves them to Reserve.",
+]
+
+
+class _WarningHook:
+    """Attendance's share of the review as the panel asks it: no channel faults, and *lines* as
+    its warning, recording what `sanction_warnings` was asked in `asked`."""
+
+    def __init__(self, lines: list[str]) -> None:
+        self.lines = list(lines)
+        self.asked: list[dict[str, Any]] = []
+
+    async def recalculation_faults(self, _season_id: int, _guild: Any) -> list[str]:
+        return []
+
+    async def sanction_warnings(
+        self, division_id: int, *, subject_round_id: int, latest_round_id: int, mode: str,
+        pardons: Any = (),
+    ) -> list[str]:
+        self.asked.append({
+            "division_id": division_id, "subject_round_id": subject_round_id,
+            "latest_round_id": latest_round_id, "mode": mode, "pardons": list(pardons),
+        })
+        return list(self.lines)
+
+
+async def _division_with_an_approved_round(db_path: str, season_id: int) -> None:
+    """Division Pro of *season_id*, its rounds as `ROUND_IDS` says."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO divisions (id, season_id, name, tier, mention_role_id) "
+            "VALUES (?, ?, 'Pro', 1, 555)",
+            (DIVISION_ID, season_id),
+        )
+        for number, status in [(1, "FINAL"), (2, "AWAITING_APPEAL_VERDICTS"), (3, "NOT_RUN")]:
+            await db.execute(
+                "INSERT INTO rounds (id, division_id, round_number, scheduled_at, format, "
+                "status) VALUES (?, ?, ?, ?, 'NORMAL', ?)",
+                (ROUND_IDS[number], DIVISION_ID, number,
+                 f"2026-02-0{number}T18:00:00+00:00", status),
+            )
+        await db.commit()
+
+
+async def _warned_panel(db_path: str, season_id: int, lines: list[str]) -> Any:
+    """Run `/results amend review` on *season_id*, a staged change in its store, attendance on and
+    its warning *lines*; returns the interaction and the hook."""
+    await _division_with_an_approved_round(db_path, season_id)
+    await saves.modify_session_points(
+        db_path, season_id, "100%", "FEATURE_RACE", [(1, 26)],
+        actor_id=USER_ID, actor_name="Manager#0001", now=NOW,
+    )
+    cog = _cog_with_season(db_path, season_id)
+    answer_switch(cog.bot.module_service, "attendance", True)
+    hook = _WarningHook(lines)
+    cog.bot.attendance_after_review = hook
+    interaction = _interaction()
+    interaction.followup.send = AsyncMock(side_effect=_stop_view)
+
+    await undecorate(ResultsCog.amend_review)(cog, interaction)
+    return interaction, hook
+
+
+async def test_the_amend_review_panel_warns_of_each_sanction_approving_applies(db_path, season):
+    """Division Pro's latest approved round is round 2; the panel asks attendance for its warning
+    as a points amendment judges it, at that round, and shows its lines with the diff."""
+    interaction, hook = await _warned_panel(db_path, season, WARNING)
+
+    panel = _sent(interaction)
+    assert "\n".join(WARNING) in panel
+    assert "100%, Feature Race, P1: 25 → 26" in panel
+    assert hook.asked == [{
+        "division_id": DIVISION_ID, "subject_round_id": ROUND_IDS[2],
+        "latest_round_id": ROUND_IDS[2], "mode": "points", "pardons": [],
+    }]
+
+
+async def test_an_amend_review_panel_too_long_for_one_message_is_split_posting_every_line(
+    db_path, season
+):
+    """Sixty drivers warned of make the panel several messages long. It is sent in parts, each
+    private and within Discord's limit, every line whole and in order, and its buttons and the
+    question on the last part alone."""
+    lines = ["**Attendance limits reached on approval (60):**"] + [
+        f"• <@{5000 + n}> — {7 + n % 3} points, limit 6: approving moves them to Reserve."
+        for n in range(60)
+    ]
+    interaction, _hook = await _warned_panel(db_path, season, lines)
+
+    calls = interaction.followup.send.await_args_list
+    parts = [str(call.args[0] if call.args else call.kwargs.get("content", "")) for call in calls]
+    assert len(parts) > 1
+    assert all(len(part) <= 2000 for part in parts)
+    assert all(call.kwargs.get("ephemeral") is True for call in calls)
+    assert [call.kwargs.get("view") is not None for call in calls] == (
+        [False] * (len(parts) - 1) + [True]
+    )
+    assert "Approve or reject these changes?" in parts[-1]
+    posted = "\n".join(parts).splitlines()
+    assert [line for line in posted if line in lines] == lines
+
+
+# ---------------------------------------------------------------------------
 # A bulk paste is all or nothing, and every outcome is recorded (#442)
 #
 # Every line is parsed and every check made before anything is written. A bad line refuses

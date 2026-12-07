@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+import aiosqlite
+
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.server_config import ServerConfig
 from leaguebot.framework.services.posting.output_router import OutputRouter
@@ -100,11 +102,18 @@ class PenaltyReviewState:
     staged: list[StagedPenalty] = field(default_factory=list)
     staged_appeals: list[StagedPenalty] = field(default_factory=list)
     staged_pardons: list[StagedPardon] = field(default_factory=list)
+    #: The prompt, the appeals prompt and the approval question each run to as many messages as
+    #: their text needs (#722): the `*_ids` hold every part in the order posted, and the id
+    #: without the *s* the last, the one carrying the buttons, which a button's refusal on a
+    #: replaced message compares.
     prompt_message_id: int | None = None
+    prompt_message_ids: list[int] = field(default_factory=list)
     appeals_prompt_message_id: int | None = None
+    appeals_prompt_message_ids: list[int] = field(default_factory=list)
     #: The approval message **No Penalties / Confirm** posted, while it stands (#402). Its buttons
     #: act only while they sit on this message; see :func:`_take_down_approval`.
     approval_message_id: int | None = None
+    approval_message_ids: list[int] = field(default_factory=list)
     round_number: int = 0
     division_name: str = ""
     #: True where this review is an **amendment replaying a settled round**, not the round's
@@ -372,3 +381,14 @@ def clear_held_reviews() -> None:
     """Drop every review handed to a staging change, as `/bot pack` and `/bot factory-reset` do
     with the rest of what the bot holds in memory (`clear_in_memory_state`)."""
     _HELD_REVIEWS.clear()
+
+
+async def latest_round_reached(db: aiosqlite.Connection, round_id: int, division_id: int) -> int:
+    """The last round the attendance cascade from *round_id* reaches: the division's latest round
+    after it that is awaiting appeals or final, or *round_id* where there is none."""
+    later = [
+        r for r in await season_service.rounds_from_on(db, division_id, round_id)
+        if r.id != round_id
+        and r.status in (RoundStatus.AWAITING_APPEAL_VERDICTS.value, RoundStatus.FINAL.value)
+    ]
+    return later[-1].id if later else round_id

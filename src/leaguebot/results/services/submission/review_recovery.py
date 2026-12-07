@@ -15,8 +15,9 @@ no change in hand is put back by the stage it was left at:
 
 - its report stage (the review flag is up): ``results.review.open`` with ``publish = not
   results_posted``, so interim results already posted are not posted again, and the old prompt's id
-  for the change to delete once the new prompt stands;
-- its appeals stage: ``results.appeals.open`` with the old prompt's id;
+  (and the approval message's) for the change to delete once the new prompt stands, with every
+  part of either where it was posted in several messages;
+- its appeals stage: ``results.appeals.open`` with the old prompt's id, and every part of it;
 - a FINAL round with its channel still open, which only a run from before this change can leave:
   ``results.review.close_stale``, in place of a dead review posted again at every restart;
 - a round that ended cancelled, every session being entered as not held, with its channel still
@@ -63,6 +64,7 @@ from leaguebot.framework.utils.log_lines import name_of_member
 from leaguebot.results.services.review import review_open_change
 from leaguebot.results.services.submission import resubmission_changes, submission_changes, submission_turn_change
 from leaguebot.results.services.review.review_changes import round_in_hand
+from leaguebot.results.services.review.review_message_parts import ids_from_text
 
 log = logging.getLogger(__name__)
 
@@ -75,6 +77,20 @@ class OpenChannelRow(Protocol):
 
 
 _BOT = ChangeOrigin.BOT
+
+
+def _name_every_part(
+    payload: dict[str, Any], row: OpenChannelRow, column: str, key: str
+) -> None:
+    """Put in *payload*, as *key*, every part of a message the row's *column* names, in the order
+    posted (#722): the single id beside it is only the part carrying the buttons, and a message
+    posted in several comes down whole. A row naming no parts leaves the payload as it is."""
+    try:
+        parts = ids_from_text(row[column])
+    except (KeyError, IndexError):
+        return
+    if parts:
+        payload[key] = parts
 
 #: Every kind of change that carries out part of a round's submission: a paste's turn, the
 #: cancelled sessions' lines and the closing of a channel they leave, a resubmission and its swap,
@@ -235,6 +251,7 @@ async def _put_back(
         }
         if row["appeals_prompt_message_id"] is not None:
             payload["old_prompt_id"] = int(row["appeals_prompt_message_id"])
+            _name_every_part(payload, row, "appeals_prompt_message_ids", "old_prompt_ids")
         await queue.ask(
             review_open_change.APPEALS_OPEN_KIND, payload, origin=_BOT,
             what=f"posting the appeals review of {round_label} again",
@@ -251,10 +268,12 @@ async def _put_back(
             payload.update(await _restart_payload(bot, row, round_label), publish=False)
         if row["prompt_message_id"] is not None:
             payload["old_prompt_id"] = int(row["prompt_message_id"])
+            _name_every_part(payload, row, "prompt_message_ids", "old_prompt_ids")
         if row["approval_message_id"] is not None:
             # The staged list it confirmed is lost with the restart: the approval message goes
             # with the old prompt, once the new one stands.
             payload["old_approval_id"] = int(row["approval_message_id"])
+            _name_every_part(payload, row, "approval_message_ids", "old_approval_ids")
         await queue.ask(
             review_open_change.KIND, payload, origin=_BOT,
             what=f"opening the penalty review of {round_label} again",

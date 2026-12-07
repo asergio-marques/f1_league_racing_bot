@@ -10,9 +10,12 @@ sync` from the division's first approved round would give it:
   (`recalculate_division_on`, the one copy of what the sync saves for a division) and the
   sanctions the division's latest round owes, are on the setting's one connection, so a stop
   leaves all of it or none, and the penalty is never seen saved without the recalculation.
-  Sanctions are judged at each division's latest round only, never retrospectively: a driver the
-  new value takes over a threshold at an earlier round is sanctioned once, under the latest
-  round's heading, and a sanction already applied is never undone by a lowered penalty.
+  The change is a sync from each division's first approved round, so that round is its subject
+  (`_judged_round_on`): a driver the new value takes over a threshold at an earlier round is
+  sanctioned once, under the latest round's heading, where their total reaches it at the
+  division's latest approved round that is not its last, and nobody where that first round is the
+  last. A sanction already applied is never undone by a lowered penalty. `penalty_change_warnings`
+  names those drivers before the value is applied.
 - **Later jobs.** The roles, the cards, the lineups and the sheets are the sync's own jobs
   (`posting_steps`), planned by the save. The cards, the lineups and the sheets stop the lane where
   Discord refuses them; the roles' job ends on a fault, as the sync's does. That stop is
@@ -36,6 +39,9 @@ sync` from the division's first approved round would give it:
   sanctions', the authoriser confining the save to them as it does any setting.
 
 A season not ongoing, or none of whose divisions has an approved round, saves the value alone.
+Where the change does recalculate, the command asks first (`penalty_change_confirmation`): a
+private ✅ Apply / ✖ Cancel panel saying so and naming each driver the value would sanction, shown by
+the cog and decided here.
 *Rejected:* a second copy of the recalculation for the setting, which the sync's would drift from.
 """
 
@@ -49,10 +55,12 @@ from typing import TYPE_CHECKING, Any
 
 import aiosqlite
 
-from leaguebot.attendance.services.sanctions import attendance_sanctions
+from leaguebot.attendance.services.sanctions import attendance_sanctions, sanction_warnings
 from leaguebot.attendance.services.sanctions import attendance_sync_change as sync
 from leaguebot.attendance.services.scoring import attendance_recompute
 from leaguebot.attendance.services.sheet import sheet_posting
+from leaguebot.attendance.services.settings.attendance_settings import SPECS
+from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult, Verdict, VerdictKind
@@ -129,6 +137,75 @@ async def _recalculated_on(db: aiosqlite.Connection) -> tuple[int, list[_Recalcu
                 approved[0][0], approved[0][1], approved[-1][0],
             ))
     return (season.id, found) if found else (0, [])
+
+
+#: Where each penalty command's value stands in the (no-RSVP, absent, no-show) penalties.
+_PENALTY_ORDER = ("no-rsvp-penalty", "absent-penalty", "no-show-penalty")
+
+
+async def penalty_change_warnings(
+    db_path: str, season_id: int, setting: str, value: int
+) -> list[str] | None:
+    """The drivers a change of the penalty *setting* (``no-rsvp-penalty``, ``absent-penalty`` or
+    ``no-show-penalty``) to *value* would sanction, one line each naming the division and the
+    sanction, or None where the change recalculates nothing and so owes no confirmation: attendance
+    is off, the season is not the ongoing one, no division has an approved round, or the value is
+    the one held. An empty list is a change that recalculates and sanctions nobody.
+
+    Each live division is projected as `penalty_change` would recalculate it (every approved round
+    rebuilt from the first, at the new value) and judged as the sync from that round is
+    (`sanction_warnings`). Reads only; advisory, as the change judges again when it runs.
+    """
+    async with get_connection(db_path) as db:
+        if not await attendance_enabled_on(db):
+            return None
+        recalculated_season, divisions = await _recalculated_on(db)
+        if not divisions or recalculated_season != season_id:
+            return None
+        row = await (await db.execute(
+            "SELECT no_rsvp_penalty, absent_penalty, no_show_penalty FROM attendance_config"
+        )).fetchone()
+        if row is None:
+            return None
+        held = [int(row["no_rsvp_penalty"] or 0), int(row["absent_penalty"] or 0),
+                int(row["no_show_penalty"] or 0)]
+        index = _PENALTY_ORDER.index(setting)
+        if held[index] == value:
+            return None
+        held[index] = value
+        lines: list[str] = []
+        for each in divisions:
+            lines.extend(await sanction_warnings.warning_items_on(
+                db, each.division_id, subject_round_id=each.first_round_id,
+                latest_round_id=each.latest_round_id, mode=sanction_warnings.PENALTIES,
+                penalties=(held[0], held[1], held[2]), division_name=each.name,
+            ))
+        return lines
+
+
+async def penalty_change_confirmation(db_path: str, command: str, value: int) -> str | None:
+    """The text of the confirmation a penalty command owes before it recalculates the season, or
+    None where it owes none and the change is asked at once.
+
+    A confirmation is owed wherever the change recalculates (`penalty_change_warnings` is not
+    None): it says so and names each driver the new value would sanction, or says it would
+    sanction nobody. A negative value is never confirmed, as the setting's check refuses it.
+    Reads only; the change judges again when it runs, so the text is advisory.
+    """
+    if value < 0:
+        return None
+    async with get_connection(db_path) as db:
+        season = await season_service.live_season_on(db)
+    if season is None:
+        return None
+    named = await penalty_change_warnings(db_path, season.id, command, value)
+    if named is None:
+        return None
+    spec = next(each for each in SPECS if each.command == command)
+    opening = f"Changing the {spec.name} to {value} recalculates the season"
+    if not named:
+        return f"{opening} and would sanction nobody."
+    return "\n".join([f"{opening} and would sanction:", *named])
 
 
 def _with_outcome(line: str, outcome: str) -> str:

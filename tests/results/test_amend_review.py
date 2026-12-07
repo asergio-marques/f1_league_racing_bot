@@ -273,6 +273,11 @@ async def _review(
         ) as faults, patch(
             "leaguebot.results.services.points.amendment_mode_service.open_amendment_in_season",
             new=AsyncMock(side_effect=list(held)),
+        ), patch(
+            # Attendance's warning reads the season's divisions, which the in-memory name holds
+            # none of; the warning itself is pinned in test_points_ordering_warnings.py (#722).
+            "leaguebot.results.services.points.amendment_mode_service._sanction_warning_on",
+            new=AsyncMock(return_value=[]),
         ):
             await undecorate(ResultsCog.amend_review)(cog, interaction)
             panel = _posted_panel()

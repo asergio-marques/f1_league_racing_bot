@@ -217,13 +217,39 @@ async def test_a_round_that_was_never_penalised_still_opens_the_stage(tmp_path):
     assert channel._sent
 
 
-async def test_the_prompt_message_is_remembered(tmp_path):
-    """The refresh edits it in place as entries are added and removed."""
-    db_path, _ = await _db(tmp_path, "stage_msgid")
+@pytest.mark.parametrize("reports", [
+    pytest.param(0, id="one-message"),
+    pytest.param(60, id="several-parts"),
+])
+async def test_the_prompt_message_is_remembered(tmp_path, reports):
+    """The refresh edits it in place as entries are added and removed. Where round 3 carries sixty
+    reports, the amendment's report stage, listing each, is too long for one message: it is posted in as many parts as it needs (#722), each within Discord's limit and
+    every line whole and in order, its buttons on the last part, and every part's id is kept, in
+    the order posted, so that approving the stage takes it down whole."""
+    from leaguebot.results.services.review.penalty_review_views import _render_prompt_content
+    from leaguebot.utils.messages import DISCORD_MESSAGE_LIMIT
 
-    state, _, _ = await _run(db_path)
+    db_path, result_id = await _db(tmp_path, "stage_msgid")
+    for _ in range(reports):
+        await _penalty(db_path, result_id)
 
-    assert state.prompt_message_id == 8001
+    state, channel, bot = await _run(db_path)
+
+    if not reports:
+        assert state.prompt_message_id == 8001
+        return
+    content = await _render_prompt_content(state)
+    assert len(content) > DISCORD_MESSAGE_LIMIT
+    texts = [text for text, _ in channel._sent]
+    assert len(texts) > 1
+    assert all(len(text) <= DISCORD_MESSAGE_LIMIT for text in texts)
+    posted = [line.strip() for text in texts for line in text.split("\n") if line.strip()]
+    assert posted == [line.strip() for line in content.split("\n") if line.strip()]
+    assert [view is not None for _, view in channel._sent] == [False] * (len(texts) - 1) + [True]
+    ids = [8001 + n for n in range(len(texts))]
+    assert state.prompt_message_ids == ids
+    assert state.prompt_message_id == ids[-1]
+    assert bot.add_view.call_args.kwargs["message_id"] == ids[-1]
 
 
 # ---------------------------------------------------------------------------

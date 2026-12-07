@@ -15,11 +15,12 @@ import logging
 import discord
 
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.framework.services.posting.owned_channel_handler import (
-    edit_in_owned_channel,
-    post_in_owned_channel,
-)
 from leaguebot.framework.db.database import get_connection
+from leaguebot.results.services.review.review_message_parts import (
+    post_in_parts,
+    redraw_in_parts,
+    standing_parts,
+)
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.framework.models.change import StepFailedOnDiscord
 from leaguebot.core.models.season import SeasonStatus
@@ -61,6 +62,7 @@ from leaguebot.results.services.review.review_state import (
     _review_moved_on,
     _shown,
     _staged_named,
+    latest_round_reached,
 )
 
 log = logging.getLogger(__name__)
@@ -70,8 +72,31 @@ log = logging.getLogger(__name__)
 # Prompt rendering
 # ---------------------------------------------------------------------------
 
+async def _sanction_warning(state: PenaltyReviewState, *, appeals: bool = False) -> list[str]:
+    """Attendance's warning of the sanctions approving the review applies (#722), as lines to
+    place whole, or none.
+
+    A first pass applies them on approving its reports, so its prompt and approval question warn
+    (mode ``"review"``); an amendment's report stage sanctions nobody, and its last stage, the
+    appeals, applies them, so the appeals prompt warns (*appeals*, mode ``"amendment"``). A first
+    pass's appeals prompt, and an amendment's report stage, have none.
+
+    The review is judged at the round under review, the division's latest approved round being the
+    last the attendance cascade from it reaches, and the pardons staged on it are counted. Asked
+    of attendance and placed as given: the rule and the wording are its own."""
+    if state.is_amendment != appeals:
+        return []
+    async with get_connection(state.db_path) as db:
+        latest = await latest_round_reached(db, state.round_id, state.division_id)
+    return await state.attendance.sanction_warnings(
+        state.division_id, subject_round_id=state.round_id, latest_round_id=latest,
+        mode="amendment" if appeals else "review", pardons=state.staged_pardons,
+    )
+
+
 async def _render_prompt_content(state: PenaltyReviewState) -> str:
-    """Build the text content for the penalty review prompt message."""
+    """Build the text content for the penalty review prompt message: the staged penalties and
+    pardons, and after them attendance's warning of the sanctions approving applies (#722)."""
     lines: list[str] = [
         f"🏁 **Penalty Review — Round {state.round_number} | {state.division_name}**",
         "",
@@ -167,12 +192,18 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
                 f"*(justification logged)*  ← Remove Pardon #{i} below"
             )
 
+    warning = await _sanction_warning(state)
+    if warning:
+        lines += ["", *warning]
+
     return "\n".join(lines)
 
 
 @posts_in_a_job
 async def _refresh_prompt(state: PenaltyReviewState) -> None:
-    """Edit the existing prompt message to reflect the current staged list.
+    """Edit the existing prompt message to reflect the current staged list. Where the text now needs
+    another number of messages it posts afresh and leaves the old parts standing, for the caller
+    to delete in a step after.
 
     Every change to the review comes through here, and **Make Changes** does too, so this is
     where an approval message confirming the review as it stood is withdrawn (#402). A staging
@@ -180,22 +211,25 @@ async def _refresh_prompt(state: PenaltyReviewState) -> None:
 
     The edit is a job of the staging's change (#439): a message gone is logged and passed over,
     and an edit Discord refuses raises `StepFailedOnDiscord`, for the queue to stop the round's
-    lane on and try again.
+    lane on and try again. A refusal on a later part of a fresh post leaves the state on the
+    parts it had, which stand whole, for the next try.
     """
     await _take_down_approval(state)
-    if state.prompt_message_id is None:
+    old = standing_parts(state.prompt_message_ids, state.prompt_message_id)
+    if not old:
         return
     ch = as_text_channel(state.bot.get_channel(state.submission_channel_id))
     if ch is None:
         return
     try:
-        msg = await ch.fetch_message(state.prompt_message_id)
         content = await _render_prompt_content(state)
         new_view = PenaltyReviewView(state)
-        await edit_in_owned_channel(
-            msg, mentions=discord.AllowedMentions.none(), content=content, view=new_view
+        parts = await redraw_in_parts(
+            ch, old, content, view=new_view, what="penalty review prompt"
         )
-        state.bot.add_view(new_view, message_id=state.prompt_message_id)
+        state.prompt_message_ids = parts
+        state.prompt_message_id = parts[-1]
+        state.bot.add_view(new_view, message_id=parts[-1])
     except discord.NotFound as exc:
         log.warning("_refresh_prompt: failed to edit prompt: %s", exc)
     except discord.HTTPException as exc:
@@ -767,11 +801,12 @@ class _ConfirmClearView(OneShotView):
 @posts_in_a_job
 async def _show_approval_step(
     interaction: discord.Interaction | None, state: PenaltyReviewState
-) -> int | None:
+) -> list[int] | None:
     """Post an :class:`ApprovalView` message to the submission channel: the job of
-    `results.review.confirm` (#439, C56).
+    `results.review.confirm` (#439, C56), in as many messages as it needs, its buttons on the last
+    (#722).
 
-    Returns the message's id, or None where it was not posted. *interaction* is the press that
+    Returns every part's id in the order posted, or None where it was not posted. *interaction* is the press that
     asked, none for the change's job. Where the submission channel cannot
     be reached nothing is posted and nothing is said here: the change's check refuses the press
     beforehand and tells the member (`_approval_not_posted`). A message Discord refuses raises,
@@ -780,6 +815,10 @@ async def _show_approval_step(
     One at a time (#402): pressing **No Penalties / Confirm** again replaces the message rather
     than leaving two approvals standing, and the one posted is recorded so that its buttons can
     tell it from any other.
+
+    **It warns of the sanctions its Approve applies** (#722): attendance's lines naming each
+    driver approving moves to Reserve or sacks, after the pardons, whatever is staged; none on an
+    amendment's, whose last stage warns.
 
     **It lists what its Approve commits, the attendance pardons included** (#403). It is reached
     only with no penalty staged — the prompt's own Approve takes a staged list at once — so a
@@ -792,6 +831,8 @@ async def _show_approval_step(
         for p in state.staged_pardons
     ]
     pardon_heading = f"**Staged Attendance Pardons ({len(pardons)}):**"
+    warning = await _sanction_warning(state)
+    after = ["", *warning] if warning else []
     if state.staged:
         lines = ["**Review and approve the following penalties:**", ""]
         for i, sp in enumerate(state.staged, 1):
@@ -800,19 +841,22 @@ async def _show_approval_step(
             lines.append(f"{i}. <@{await _shown(state, sp.driver_user_id)}> | {sl} | **{pl}**")
         if pardons:
             lines += ["", pardon_heading, *pardons]
+        lines += after
     elif pardons:
         lines = [
             "✅ **No penalties staged.**",
             "",
             pardon_heading,
             *pardons,
+            *after,
             "",
             "Approve to move on to the appeals with no penalty applied and these pardons granted.",
         ]
     else:
         lines = [
             "✅ **No penalties staged.** "
-            "Approve to move on to the appeals with no penalty applied."
+            "Approve to move on to the appeals with no penalty applied.",
+            *after,
         ]
     content = "\n".join(lines)
 
@@ -820,12 +864,11 @@ async def _show_approval_step(
     if ch is not None:
         await _take_down_approval(state)
         view = ApprovalView(state=state)
-        message_id = await post_in_owned_channel(
-            ch, content, mentions=discord.AllowedMentions.none(), view=view
-        )
-        state.approval_message_id = message_id
-        state.bot.add_view(view, message_id=message_id)
-        return message_id
+        parts = await post_in_parts(ch, content, view=view, what="approval question")
+        state.approval_message_ids = parts
+        state.approval_message_id = parts[-1]
+        state.bot.add_view(view, message_id=parts[-1])
+        return parts
     return None
 
 
@@ -930,7 +973,9 @@ async def _ask_reports_approved(
                 "staged": [penalty.to_payload() for penalty in state.staged],
                 "pardons": [pardon.to_payload() for pardon in state.staged_pardons],
                 "prompt_message_id": state.prompt_message_id,
+                "prompt_message_ids": list(state.prompt_message_ids),
                 "approval_message_id": state.approval_message_id,
+                "approval_message_ids": list(state.approval_message_ids),
             },
             interaction=interaction,
             what=what,

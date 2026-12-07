@@ -49,7 +49,8 @@ card. Ones left standing are named, with a link, for deletion by hand.
 
 **The payloads** are `round_id`, `division_id`, `session_types` (the sessions amended, as their
 values), `staged` (the reports of the report stage, the corrections of the appeals stage, each as
-plain data), `pardons`, and for the report stage `prompt_message_id` and `approval_message_id`, for
+plain data), `pardons`, and for the report stage `prompt_message_id` and `approval_message_id` (and `prompt_message_ids` and
+`approval_message_ids`, every part of either posted in several messages), for
 the appeals stage `appeals_prompt_message_id`; `round_number` and `division_name` too, where the
 review that asks knows them, which name the round in the acknowledgement. The time every writer
 stamps is the queue's clock, handed in, never `datetime.now`.
@@ -107,8 +108,9 @@ from leaguebot.results.services.review.review_state import (
     ReadServerConfig,
     StagedPardon,
     _pen_label,
+    latest_round_reached,
 )
-from leaguebot.results.services.review.report_approval_change import _latest_round
+from leaguebot.results.services.review.review_message_parts import parts_of, standing_parts
 from leaguebot.results.services.review.review_prompts import _apply_staged_appeals_on, send_appeals_prompt
 from leaguebot.results.services.round_amendment.amendment_writes import (
     _AMENDMENT_NOT_OPEN,
@@ -397,13 +399,14 @@ def amendment_stage_changes(
                 "channel_id": int(result["channel_id"]),
                 "session_types": list(payload["session_types"]),
                 "pardons": list(payload["pardons"]),
+                # A message posted in several comes down whole, the part with the buttons last.
                 "takedowns": [
-                    {"message_id": int(payload[key]), "what": what}
-                    for key, what in (
-                        ("prompt_message_id", "report review prompt"),
-                        ("approval_message_id", "approval message"),
+                    {"message_id": part, "what": what}
+                    for ids, last, what in (
+                        ("prompt_message_ids", "prompt_message_id", "report review prompt"),
+                        ("approval_message_ids", "approval_message_id", "approval message"),
                     )
-                    if payload.get(key) is not None
+                    for part in standing_parts(payload.get(ids) or [], payload.get(last))
                 ],
                 "round_number": result["round_number"],
                 "division_name": result["division_name"],
@@ -562,10 +565,10 @@ def amendment_stage_changes(
         guild = await review_posting._league_guild(ctx.bot)
         channel = review_posting._channel(guild, int(payload["channel_id"]), "amendment")
         # A try that posted the prompt and failed to save the job's mark left it standing.
-        kept = (ctx.kept or {}).get("message_id")
-        if kept is not None:
+        kept = parts_of(ctx.kept)
+        if kept:
             await _delete_posting(
-                channel, int(kept), [int(kept)], label="amendment appeals prompt",
+                channel, kept[-1], kept, label="amendment appeals prompt",
                 delete=delete_in_owned_channel, failures=[],
             )
         session_types = [SessionType(value) for value in ctx.payload["session_types"]]
@@ -593,8 +596,10 @@ def amendment_stage_changes(
             division_name=division_name,
             is_amendment=True,
         )
-        message_id = await send_appeals_prompt(ctx.bot, channel, state)
-        return StepResult(result={"message_id": message_id, "channel_id": channel.id})
+        parts = await send_appeals_prompt(ctx.bot, channel, state)
+        return StepResult(
+            result={"message_id": parts[-1], "message_ids": parts, "channel_id": channel.id}
+        )
 
     async def describe_reports_prompt(ctx: StepContext) -> str:
         return f"posting the amendment's report stage in <#{ctx.step_payload['channel_id']}>"
@@ -608,10 +613,10 @@ def amendment_stage_changes(
         guild = await review_posting._league_guild(ctx.bot)
         channel = review_posting._channel(guild, int(payload["channel_id"]), "amendment")
         # A try that posted the prompt and failed to save the job's mark left it standing.
-        kept = (ctx.kept or {}).get("message_id")
-        if kept is not None:
+        kept = parts_of(ctx.kept)
+        if kept:
             await _delete_posting(
-                channel, int(kept), [int(kept)], label="amendment report prompt",
+                channel, kept[-1], kept, label="amendment report prompt",
                 delete=delete_in_owned_channel, failures=[],
             )
         state = await run_amendment_review_stages(
@@ -621,7 +626,12 @@ def amendment_stage_changes(
             session_types=[SessionType(value) for value in payload["session_types"]],
             attendance=attendance,
         )
-        return StepResult(result={"message_id": state.prompt_message_id, "channel_id": channel.id})
+        return StepResult(
+            result={
+                "message_id": state.prompt_message_id, "message_ids": state.prompt_message_ids,
+                "channel_id": channel.id,
+            }
+        )
 
     async def replacements_posted(ctx: StepContext) -> bool:
         """A round's old announcements and banner come down only once every verdict replacing
@@ -1023,8 +1033,12 @@ async def _plan_rebuild(
             }))
 
     planned.extend(review_verdicts.plan_attendance(
-        await _latest_round(db, round_id, division_id), division_id, division_name,
-        own_heading=True,
+        await latest_round_reached(db, round_id, division_id), division_id, division_name,
+        own_heading=True, subject_round_id=round_id,
+        pending_completion=await review_posting.pending_completion_on(db),
+        subject_round_number=next(
+            (each.round_number for each in rounds if each.id == round_id), None
+        ),
     ))
     planned.extend(await plan_division_posts(db, division_id))
     planned.append(PlannedStep(DELETE_BATCH_NOTICE, {"channel_id": channel_id}))

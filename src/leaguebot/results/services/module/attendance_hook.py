@@ -4,9 +4,10 @@
 that results imports nothing of attendance: the change types call these methods and attendance
 implements them (`leaguebot.attendance.services.hooks.attendance_after_review`). It is attached to the bot
 as `bot.attendance_after_review` and declared on `LeagueBot`. Its duties are recording a round's
-attendance and pardons, recalculating after an amendment, posting the sheet, the sanctions,
-redrawing a lineup, reading a not-held round's check-in and naming what would stop a points
-amendment's recalculation.
+attendance and pardons, recalculating after an amendment, posting the sheet, the sanctions a
+change owes, which attendance judges from the round it concerns, warning of the sanctions a change
+would apply, redrawing a lineup, reading a not-held round's check-in and naming what would stop a
+points amendment's recalculation.
 
 **Each method checks attendance's switch itself and does nothing while it is off**
 (architecture.md, "How modules and core fit together"), save these: `enabled` reports the switch,
@@ -92,10 +93,13 @@ class AttendanceAfterReview(Protocol):
         account. A read writing nothing, so it acts whatever attendance's switch says."""
 
     async def recalculate_on(
-        self, db: aiosqlite.Connection, round_id: int, division_id: int
+        self, db: aiosqlite.Connection, round_id: int, division_id: int, *, rebuild: bool = True
     ) -> None:
         """Rebuild the round's attended flags from its results, in both directions (FR-028),
-        and carry the totals through every later final round: an amendment's.
+        and carry the totals through every later final round: an amendment's. With *rebuild*
+        False the attended flags are left as recorded and only the points and the totals are
+        worked out again: a points amendment's, which changes nobody's attendance, so that a
+        driver recorded as attending a round whose results hold no row for them stays attending.
 
         Saved on *db*, the caller's connection, and committed by the caller: the recalculation
         is one transaction with whatever else the approval writes (#187). Pardons already
@@ -123,12 +127,31 @@ class AttendanceAfterReview(Protocol):
         nothing; it reads attendance's switch on *db* and writes nothing while attendance is
         off."""
 
-    async def sanction_candidates(self, round_id: int, division_id: int) -> list[dict[str, Any]]:
-        """Each driver still owed a sanction at *round_id*: a dict of ``driver_profile_id``,
+    async def sanction_candidates(
+        self, subject_round_id: int, division_id: int
+    ) -> list[dict[str, Any]]:
+        """Each driver still owed a sanction for a change concerning *subject_round_id*, the round
+        the change records or corrects, which attendance judges from (none where it is the
+        division's last round): a dict of ``driver_profile_id``,
         ``driver_user_id``, ``sanction`` (``"AUTOSACK"`` or ``"AUTORESERVE"``) and
         ``other_divisions``, the divisions an autosack reaches, whose sheets are posted again.
         A driver already sanctioned is not listed, so a sanction tried again applies only what
         is owed."""
+
+    async def sanction_warnings(
+        self, division_id: int, *, subject_round_id: int, latest_round_id: int, mode: str,
+        pardons: Sequence[Any] = (),
+    ) -> list[str]:
+        """The lines warning of each driver the change concerning *subject_round_id* would
+        sanction in the division, for results to place on its prompt, question or panel: a heading
+        and one line a driver, or none where nobody is, attendance is off or no limit is set. The
+        heading names the division in mode ``"points"``, whose panel carries every division's.
+        *latest_round_id* is the division's latest approved round, which results reads
+        (`latest_round_reached`; for a points amendment, `approval_divisions_on`'s latest round
+        awaiting appeals or final), *mode* is ``"review"`` (a report approval), ``"amendment"`` (an
+        amendment's last stage) or ``"points"`` (a points amendment), and *pardons* the staged
+        pardons the first two count. Reads only; the change judges again when it runs, so the
+        warning is advisory."""
 
     async def check_sanction(
         self, round_id: int, division_id: int, candidate: dict[str, Any]

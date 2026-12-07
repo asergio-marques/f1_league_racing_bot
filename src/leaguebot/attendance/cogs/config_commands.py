@@ -1,9 +1,13 @@
 """`ConfigCommands`: the `/attendance config` subgroup, the settings and `show`.
 
 Each of the eight settings asks the change queue to set it (`_ask_setting`), the setting's check
-judging every refusal; `show` only reads.
+judging every refusal; `show` only reads. The three penalties ask first where the change would
+recalculate the season (`_ask_penalty`): the attendance service says whether and what the panel
+says (`penalty_change_confirmation`), and the cog only shows it.
 """
 from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
 
 import discord
 from discord import app_commands
@@ -14,15 +18,80 @@ from leaguebot.attendance.cogs.attendance_group import (
     AttendanceSubgroup,
 )
 from leaguebot.attendance.services.settings.attendance_settings import KINDS
+from leaguebot.attendance.services.settings.penalty_recalculation import (
+    penalty_change_confirmation,
+)
 from leaguebot.core.utils.channel_guard import league_manager_only, changes_nothing
+from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.services.posting.output_router import OutputRouter
+from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.interaction_errors import describe
+from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.utils.messages import chunk_message
+
+
+class _ConfirmPenaltyChangeView(OneShotView):
+    """The private panel a penalty command asks with, where the change recalculates the season.
+
+    **✅ Apply** closes the panel and asks the change, which judges again when it runs, so what
+    the panel named is advisory; **✖ Cancel** and a lapse change nothing, are recorded, and close
+    it in place (`OneShotView`). Only the manager who ran the command may press either.
+    """
+
+    def __init__(
+        self,
+        *,
+        member: discord.abc.User,
+        change_queue: ChangeQueue,
+        output_router: OutputRouter,
+        what: str,
+        command: str,
+        ask: Callable[[discord.Interaction], Awaitable[None]],
+    ) -> None:
+        self._ask = ask
+        self._actor_id = member.id
+        self._command_what = what
+        self._standing = (
+            f"The penalty is unchanged. Run `/attendance config {command}` again to change it."
+        )
+        super().__init__(
+            change_queue=change_queue,
+            output_router=output_router,
+            member=member,
+            what=what,
+            lapse_detail=self._standing,
+        )
+
+    @discord.ui.button(label="✅ Apply", style=discord.ButtonStyle.primary)
+    async def apply(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        if interaction.user.id != self._actor_id:
+            await refuse(interaction, "⛔ Not your action.", what=describe(interaction, button))
+            return
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, "✅ Confirmed. The outcome follows.")
+        await self._ask(interaction)
+
+    @discord.ui.button(label="✖ Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        if interaction.user.id != self._actor_id:
+            await refuse(interaction, "⛔ Not your action.", what=describe(interaction, button))
+            return
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, f"✖ Cancelled. {self._standing}")
+        await record_abandoned(
+            interaction.client, interaction.user, what=self._command_what, lapsed=False,
+            detail=self._standing,
+        )
 
 
 class ConfigCommands(AttendanceSubgroup):
     config = CONFIG_GROUP
 
     async def _ask_setting(
-        self, interaction: discord.Interaction, command: str, value: int | None
+        self, interaction: discord.Interaction, command: str, value: int | None,
+        *, what: str | None = None,
     ) -> None:
         """Ask the change queue to set the setting *command* names to *value*: a threshold's 0,
         which disables it, is asked as None.
@@ -31,11 +100,51 @@ class ConfigCommands(AttendanceSubgroup):
         is asked and again as the change starts (`attendance_settings`), so a command holds no
         rule of its own. The queue's acknowledgement is the command's response, so nothing is
         deferred; it writes the value, its `ATTENDANCE_CONFIG_SET` entry and its log line in one
-        save, and answers and logs after it.
+        save, and answers and logs after it. *what* names the command where *interaction* is a
+        press of a panel it opened.
         """
         await self.bot.change_queue.ask(
-            KINDS[command], {"value": value}, interaction=interaction, what=describe(interaction)
+            KINDS[command], {"value": value}, interaction=interaction,
+            what=what or describe(interaction),
         )
+
+    async def _ask_penalty(
+        self, interaction: discord.Interaction, command: str, value: int
+    ) -> None:
+        """Ask the change queue to set the penalty *command* names to *value*, asking the manager
+        first on a private ✅ Apply / ✖ Cancel panel where the change recalculates the season.
+
+        The attendance service decides whether the panel is owed and what it says
+        (`penalty_change_confirmation`); a text too long for one message goes in as many as it
+        needs, the buttons on the last, which is the one the panel closes in place.
+        """
+        text = await penalty_change_confirmation(self.bot.db_path, command, value)
+        if text is None:
+            await self._ask_setting(interaction, command, value)
+            return
+        what = describe(interaction)
+
+        async def apply(pressed: discord.Interaction) -> None:
+            await self._ask_setting(pressed, command, value, what=what)
+
+        view = _ConfirmPenaltyChangeView(
+            member=interaction.user,
+            change_queue=self.bot.change_queue,
+            output_router=self.bot.output_router,
+            what=what,
+            command=command,
+            ask=apply,
+        )
+        *earlier, last = chunk_message(text)
+        if not earlier:
+            await interaction.response.send_message(last, view=view, ephemeral=True)
+            view.bind(interaction.edit_original_response)
+            return
+        await interaction.response.send_message(earlier[0], ephemeral=True)
+        for part in earlier[1:]:
+            await interaction.followup.send(part, ephemeral=True)
+        posted = await interaction.followup.send(last, view=view, ephemeral=True, wait=True)
+        view.bind(posted.edit)
 
     # ── /attendance config rsvp-notice ────────────────────────────────────
 
@@ -91,7 +200,7 @@ class ConfigCommands(AttendanceSubgroup):
     async def config_no_rsvp_penalty(
         self, interaction: discord.Interaction, points: int
     ) -> None:
-        await self._ask_setting(interaction, "no-rsvp-penalty", points)
+        await self._ask_penalty(interaction, "no-rsvp-penalty", points)
 
     @config.command(
         name="absent-penalty",
@@ -103,7 +212,7 @@ class ConfigCommands(AttendanceSubgroup):
     async def config_absent_penalty(
         self, interaction: discord.Interaction, points: int
     ) -> None:
-        await self._ask_setting(interaction, "absent-penalty", points)
+        await self._ask_penalty(interaction, "absent-penalty", points)
 
     @config.command(
         name="no-show-penalty",
@@ -115,7 +224,7 @@ class ConfigCommands(AttendanceSubgroup):
     async def config_no_show_penalty(
         self, interaction: discord.Interaction, points: int
     ) -> None:
-        await self._ask_setting(interaction, "no-show-penalty", points)
+        await self._ask_penalty(interaction, "no-show-penalty", points)
 
     # ── /attendance config autosack ────────────────────────────────────────
 

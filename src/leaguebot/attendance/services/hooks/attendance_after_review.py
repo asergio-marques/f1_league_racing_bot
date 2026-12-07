@@ -7,10 +7,13 @@ channel, posting) and never looks another service up on it: the services are the
 handed, and attendance's switch is read from the database, on the connection a writer is
 handed.
 
-**Each method does nothing while attendance is off**, save three: `enabled` reports the switch,
-for the one job of results' own that serves attendance alone (the heading over the sanction cards);
-`sync_hint` reads none; and `change_sanction_roles` acts whatever it says, a sanction already saved
-being owed its roles (the attendance specification's "Sanctions that do not apply"). A writer
+**Each method does nothing while attendance is off**, save seven (architecture.md, "How modules
+and core fit together"): `enabled` reports the switch, for the one job of results' own that serves
+attendance alone (the heading over the sanction cards); `sync_hint` reads none;
+`change_sanction_roles` acts whatever it says, a sanction already saved being owed its roles (the
+attendance specification's "Sanctions that do not apply"); and the four reads that write nothing,
+`pardons_of_on`, `attendance_row_of`, `latest_scored_round` and `recorded_pardons`, have no write to
+withhold. A writer
 writes on the save it is handed and commits nothing, so a fault in the attendance fails
 the approval whole. An amendment's recalculation rebuilds the amended round's attended flags both
 ways (FR-028); the first pass records upgrade-only (FR-003).
@@ -39,7 +42,7 @@ from leaguebot.attendance.services.scoring import (
     attendance_recompute,
     attendance_scoring,
 )
-from leaguebot.attendance.services.sanctions import attendance_sanctions
+from leaguebot.attendance.services.sanctions import attendance_sanctions, sanction_warnings
 from leaguebot.attendance.services.sheet import attendance_sheet
 from leaguebot.attendance.services.check_in import check_in_record
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
@@ -185,12 +188,12 @@ class AttendanceAfterReview:
         return await attendance_pardons.recorded_pardons(self._db_path, round_id)
 
     async def recalculate_on(
-        self, db: aiosqlite.Connection, round_id: int, division_id: int
+        self, db: aiosqlite.Connection, round_id: int, division_id: int, *, rebuild: bool = True
     ) -> None:
         if not await attendance_enabled_on(db):
             return
         await attendance_recompute._recalculate_forward(
-            self._db_path, round_id, division_id, recompute="round", db=db
+            self._db_path, round_id, division_id, recompute="round" if rebuild else "none", db=db
         )
 
     async def check_in_read_on(
@@ -225,11 +228,27 @@ class AttendanceAfterReview:
             return
         await attendance_sheet.record_sheet_on(db, division_id, posted)
 
-    async def sanction_candidates(self, round_id: int, division_id: int) -> list[dict[str, Any]]:
+    async def sanction_candidates(
+        self, subject_round_id: int, division_id: int
+    ) -> list[dict[str, Any]]:
         if not await self.enabled():
             return []
-        owed, _signed_off = await attendance_sanctions.owed_sanctions(self._db_path, round_id, division_id)
+        owed, _signed_off = await attendance_sanctions.owed_sanctions(
+            self._db_path, subject_round_id, division_id
+        )
         return owed
+
+    async def sanction_warnings(
+        self, division_id: int, *, subject_round_id: int, latest_round_id: int, mode: str,
+        pardons: Sequence[Any] = (),
+    ) -> list[str]:
+        if not await self.enabled():
+            return []
+        async with get_connection(self._db_path) as db:
+            return await sanction_warnings.warning_lines_on(
+                db, division_id, subject_round_id=subject_round_id,
+                latest_round_id=latest_round_id, mode=mode, pardons=pardons,
+            )
 
     async def check_sanction(
         self, round_id: int, division_id: int, candidate: dict[str, Any]

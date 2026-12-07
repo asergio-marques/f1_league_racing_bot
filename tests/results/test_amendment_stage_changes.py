@@ -71,6 +71,7 @@ from tests.support.review_league import (
     MAX,
     MAX_PROFILE,
     NOW,
+    OTHER_DIVISION_ID,
     OLD_RESULTS,
     RESULTS_CHANNEL,
     ROUND_ID,
@@ -394,6 +395,91 @@ async def test_a_stage_prompt_is_posted_on_the_amendment_s_lane(tmp_path):
     assert await stopped_job(league.db_path) is None
     assert len(_amend_appeals_prompts(league)) == 1
 
+
+def _refuses_the_buttons_once() -> Any:
+    """A `fail_when` refusing the first post that carries buttons, and no other."""
+    refused: list[bool] = []
+
+    def _refuse(_content: Any, kwargs: dict[str, Any]) -> bool:
+        if kwargs.get("view") is not None and not refused:
+            refused.append(True)
+            return True
+        return False
+
+    return _refuse
+
+
+@pytest.mark.parametrize("stage, job", [
+    pytest.param("reports", "post_reports_prompt", id="report-stage"),
+    pytest.param("appeals", "post_appeals_prompt", id="appeals-stage"),
+])
+async def test_a_stage_prompt_retried_after_its_last_part_was_refused_leaves_one_whole_prompt(
+    tmp_path, stage, job,
+):
+    """An amendment stage's prompt runs to several messages (#722): the report stage's, as Max
+    carries sixty reports; the appeals stage's, as forty drivers are warned of. Discord takes the
+    earlier parts and refuses the last, which carries the buttons, so the amendment's lane stops
+    at the post with those parts standing. Retried, the job takes down every part its first try
+    posted before posting the prompt again, so one whole prompt stands, its buttons on its last
+    part."""
+    lane = f"channel:{AMEND_CHANNEL}"
+    league = await _amend_league(tmp_path, attendance=stage == "appeals")
+    amend = league.channel(AMEND_CHANNEL)
+    if stage == "reports":
+        async with get_connection(league.db_path) as db:
+            row = await (await db.execute(
+                "SELECT id FROM race_session_results WHERE driver_user_id = ?", (MAX,)
+            )).fetchone()
+            for _ in range(60):
+                await db.execute(
+                    "INSERT INTO penalty_records (race_result_id, penalty_type, time_seconds, "
+                    "description, justification, applied_by, applied_at) "
+                    "VALUES (?, 'TIME', 5, 'Corner cutting', 'Turn 4, lap 12', '77', ?)",
+                    (row["id"], NOW.isoformat()),
+                )
+            await db.commit()
+    else:
+        league.attendance.warnings = [
+            "**Attendance limits reached on approval (40):**",
+            *(
+                f"• <@{uid}> (Test Driver {uid} of the Long Display Names) — 7 points, limit 6: "
+                "approving moves them to Reserve."
+                for uid in range(5001, 5041)
+            ),
+        ]
+    standing = set(amend.messages)
+    amend.fail_when = _refuses_the_buttons_once()
+
+    if stage == "reports":
+        await league.bot.change_queue.ask(
+            "results.amend.prompt",
+            {
+                "stage": "reports", "round_id": ROUND_ID, "division_id": DIVISION_ID,
+                "channel_id": AMEND_CHANNEL, "session_types": ["FEATURE_RACE"],
+                "round_number": 3, "division_name": "Pro",
+            },
+            interaction=_manager(league),
+            what="the stage-two prompt of round 3's amendment",
+        )
+    else:
+        await _approve_reports(league)
+    await run_queue(league.bot)
+
+    stopped = await stopped_job(league.db_path, lane)
+    assert stopped is not None and stopped["name"] == job
+    first_try = sorted(set(amend.messages) - standing)
+    assert first_try, "the first try posted no part before its last was refused"
+
+    await retry_job(league.bot, lane=lane)
+
+    assert await stopped_job(league.db_path, lane) is None
+    assert [part for part in first_try if part in amend.messages] == []
+    parts = sorted(set(amend.messages) - standing)
+    assert len(parts) > 1
+    assert [amend.messages[part].view is not None for part in parts] == (
+        [False] * (len(parts) - 1) + [True]
+    )
+
 async def test_the_amendment_checks_read_the_handed_clock(tmp_path):
     league = await _amend_league(tmp_path, deadline="2099-01-01T00:00:00+00:00")
     _clock(league).now = datetime(2100, 1, 1, tzinfo=timezone.utc)
@@ -699,6 +785,93 @@ async def test_a_discarded_repost_during_pending_completion_names_results_rounds
     reply = updated_reply(interaction)
     assert "/results rounds amend" in reply
     assert "/results rounds sync" not in reply
+
+
+_AMEND_AGAIN = "`/results rounds amend division_name:Pro round_number:3`"
+#: Division Am's latest scored round, which a sack reaching it posts Am's sheet again at.
+AM_ROUND_ID = 9201
+
+
+@pytest.mark.parametrize("fails", [
+    pytest.param("apply_sanction", id="the-sanction"),
+    pytest.param("attendance_sheet", id="the-sheet-after-the-sanctions"),
+    pytest.param("other_division_sheet", id="another-division-s-sheet-after-a-sack"),
+])
+async def test_a_sanction_discarded_during_pending_completion_names_no_attendance_sync(
+    tmp_path, fails
+):
+    """The season is pending completion, attendance on. Round 3's amendment has its reports
+    approved, and Alex approves its appeals stage; the rebuild finds Max owed an autoreserve.
+    Discord refuses either his sanction or the sheet posted again after it, and a league admin
+    discards it. The reply and the log name what was not done, and name no `/attendance sync`, a
+    command refused while the season is pending completion, but re-running the round's amendment
+    with the full command, `/results rounds amend division_name:Pro round_number:3`, as for a
+    discarded repost.
+
+    Where Max is sacked instead, the sack reaching division Am, and Am's own sheet, posted again
+    at its latest scored round (its round 2), is the one refused, the command named is amending
+    that round, `/results rounds amend division_name:Am round_number:2`, which posts Am's sheet
+    again: amending Pro's round would not, Max being sacked already."""
+    league = await _amend_league(
+        tmp_path, reports_approved=True, attendance=True, season_stage="PENDING_COMPLETION",
+    )
+    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    amend_again = _AMEND_AGAIN
+    if fails == "other_division_sheet":
+        amend_again = "`/results rounds amend division_name:Am round_number:2`"
+        async with get_connection(league.db_path) as db:
+            await db.execute(
+                "INSERT INTO rounds (id, division_id, round_number, scheduled_at, format, "
+                "track_name, status) VALUES (?, ?, 2, '2026-01-25T18:00:00+00:00', 'NORMAL', "
+                "'Monza', 'FINAL')",
+                (AM_ROUND_ID, OTHER_DIVISION_ID),
+            )
+            await db.commit()
+        league.attendance.candidates = [
+            candidate(MAX_PROFILE, MAX, "AUTOSACK", other_divisions=(OTHER_DIVISION_ID,))
+        ]
+        scored = league.attendance.latest_scored_round
+
+        async def _am_scored(division_id: int) -> int | None:
+            return AM_ROUND_ID if division_id == OTHER_DIVISION_ID else await scored(division_id)
+
+        league.attendance.latest_scored_round = _am_scored
+        posted_sheet = league.attendance.post_sheet
+
+        async def _am_sheet_refused(round_id: int, division_id: int, **kwargs: Any) -> Any:
+            if division_id == OTHER_DIVISION_ID:
+                raise http_error(status=403, text="Missing Access")
+            return await posted_sheet(round_id, division_id, **kwargs)
+
+        league.attendance.post_sheet = _am_sheet_refused
+        fails = "attendance_sheet"
+    elif fails == "apply_sanction":
+        league.attendance.apply_fails = {MAX_PROFILE: http_error(status=403, text="Missing Access")}
+    else:
+        posted = league.attendance.post_sheet
+        tries: list[int] = []
+
+        async def _later_sheet_refused(*args: Any, **kwargs: Any) -> Any:
+            tries.append(1)
+            if len(tries) > 1:
+                raise http_error(status=403, text="Missing Access")
+            return await posted(*args, **kwargs)
+
+        league.attendance.post_sheet = _later_sheet_refused
+    interaction = await _approve_appeals(league)
+    await run_queue(league.bot)
+    assert await stopped_at(league) == fails
+
+    await discard_job(league.bot)
+
+    assert await stopped_at(league) is None
+    reply = updated_reply(interaction)
+    if fails == "apply_sanction":
+        assert f"<@{MAX}>" in reply, reply
+    assert "/attendance sync" not in reply, reply
+    assert "/attendance sync" not in league.log()
+    assert amend_again in reply, reply
+    assert amend_again in league.log()
 
 
 async def test_the_rebuild_goes_in_the_order_a_league_reads_it(tmp_path):
@@ -1386,10 +1559,12 @@ async def test_a_card_falling_due_at_a_round_the_rebuild_posts_no_banner_for_rai
 # ---------------------------------------------------------------------------
 
 
-async def test_the_sheet_and_the_sanctions_follow_the_running_totals_to_the_last_round(tmp_path):
+async def test_an_amendment_judges_its_sanctions_at_the_round_it_corrects(tmp_path):
     """Results spec, amendment: "The attendance sheet shall be reposted once, against the round
     the running totals stand at". Round 4 is final after the amended round 3, so the sheet is
-    drawn once, and the sanction thresholds read, against round 4; no driver is over one."""
+    drawn once, against round 4; who is owed a sanction is asked of attendance for round 3, the
+    round the amendment corrects, which attendance judges from (#722). No driver is over a
+    threshold."""
     from unittest.mock import AsyncMock
 
     league = await _amend_league(tmp_path, reports_approved=True, attendance=True)
@@ -1403,7 +1578,7 @@ async def test_the_sheet_and_the_sanctions_follow_the_running_totals_to_the_last
     assert await stopped_at(league) is None
     assert sheet.await_count == 1
     assert sheet.await_args.args[:2] == (LATER_ROUND_ID, DIVISION_ID)
-    assert owed.await_args.args[:2] == (LATER_ROUND_ID, DIVISION_ID)
+    assert owed.await_args.args[:2] == (ROUND_ID, DIVISION_ID)
 
 
 async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
@@ -1435,6 +1610,53 @@ async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
     assert (await _amend_row(league))["reports_approved_at"] is None
 
 
+#: The earlier part of the amendment's report-stage prompt and of its approval question, each
+#: posted in two, the parts carrying the buttons being `AMEND_PROMPT` and `AMEND_APPROVAL` (#722).
+EARLIER_AMEND_PROMPT_PART, EARLIER_AMEND_APPROVAL_PART = 8948, 8949
+
+
+async def test_approving_an_amendment_s_report_stage_takes_its_screens_down_whole(tmp_path):
+    """Round 3 is under an amendment whose report stage stands in the amendment channel, Lewis's
+    5-second report staged, its prompt and its approval question each too long for one message
+    and standing in two parts, the buttons on the second (#722). Alex presses Approve on it. The
+    stage is approved, every part of both is taken down, none left standing in the channel, and
+    the appeals stage's prompt is put up. The same press with each in one message is pinned by
+    test_the_report_stage_writes_the_reports_the_manager_approved."""
+    from leaguebot.results.models.points_config import SessionType
+    from leaguebot.results.services.review.penalty_review_views import _ask_reports_approved
+    from leaguebot.results.services.review.review_state import PenaltyReviewState
+
+    league = await _amend_league(tmp_path)
+    state = PenaltyReviewState(
+        round_id=ROUND_ID, division_id=DIVISION_ID, submission_channel_id=AMEND_CHANNEL,
+        session_types_present=[SessionType.FEATURE_RACE], db_path=league.db_path,
+        bot=league.bot, queue=league.bot.change_queue,
+        server_config=league.bot.config_service.get_server_config,
+        router=league.bot.output_router, attendance=attendance_after_review_of(league.db_path),
+        staged=[penalty(LEWIS)], prompt_message_id=AMEND_PROMPT,
+        approval_message_id=AMEND_APPROVAL, round_number=3, division_name="Pro",
+        is_amendment=True,
+    )
+    amend = league.channel(AMEND_CHANNEL)
+    amend.seed(EARLIER_AMEND_PROMPT_PART, "the amendment's reports, part 1")
+    amend.seed(EARLIER_AMEND_APPROVAL_PART, "approve these reports?, part 1")
+    state.prompt_message_ids = [EARLIER_AMEND_PROMPT_PART, AMEND_PROMPT]
+    state.approval_message_ids = [EARLIER_AMEND_APPROVAL_PART, AMEND_APPROVAL]
+    parts = [AMEND_PROMPT, AMEND_APPROVAL, EARLIER_AMEND_PROMPT_PART, EARLIER_AMEND_APPROVAL_PART]
+
+    await _ask_reports_approved(
+        _manager(league), state, queue=league.bot.change_queue,
+        what="✅ Approve on round 3's amendment reports",
+    )
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    assert (await _amend_row(league))["reports_approved_at"] is not None
+    messages = league.channel(AMEND_CHANNEL).messages
+    assert [part for part in parts if part in messages] == []
+    assert len(_amend_appeals_prompts(league)) == 1
+
+
 # ---------------------------------------------------------------------------
 # The report stage's pardons come from the builder's hook (#439 slice 8, G4)
 # ---------------------------------------------------------------------------
@@ -1459,7 +1681,7 @@ async def test_the_report_stage_offers_the_pardons_the_builder_s_hook_gives(monk
         server_config=AsyncMock(return_value=None),
         router=MagicMock(),
     )
-    review = AsyncMock(return_value=SimpleNamespace(prompt_message_id=8990))
+    review = AsyncMock(return_value=SimpleNamespace(prompt_message_id=8990, prompt_message_ids=[8990]))
     monkeypatch.setattr(amendment_writes, "run_amendment_review_stages", review)
     channel = SimpleNamespace(id=AMEND_CHANNEL)
     monkeypatch.setattr(review_posting, "_league_guild", AsyncMock(return_value=MagicMock()))

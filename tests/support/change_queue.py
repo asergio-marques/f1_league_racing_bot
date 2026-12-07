@@ -620,9 +620,9 @@ def _stub_discord(bot: Any, *, real_config: bool = False) -> None:
 
 def attendance_hook_double() -> Any:
     """Attendance's share of a round's review as a league with attendance off sees it: every
-    method does nothing, no driver is owed a sanction, no channel of attendance's stands in an
-    amendment's way, no check-in reading is planned for a round ended not held, an amendment's
-    snapshot keeps no pardons, no driver has an attendance row for the pardon form to read, no
+    method does nothing, no driver is owed a sanction or warned of one, no channel of attendance's
+    stands in an amendment's way, no check-in reading is planned for a round ended not held, an
+    amendment's snapshot keeps no pardons, no driver has an attendance row for the pardon form to read, no
     division has a scored round, no round has a pardon for the staged review to read, and the
     sync hint names `/attendance sync`."""
     hook = MagicMock()
@@ -632,6 +632,7 @@ def attendance_hook_double() -> Any:
                  "check_sanction", "apply_sanction_on", "change_sanction_roles"):
         setattr(hook, name, AsyncMock(return_value=None))
     hook.sanction_candidates = AsyncMock(return_value=[])
+    hook.sanction_warnings = AsyncMock(return_value=[])
     hook.recalculation_faults = AsyncMock(return_value=[])
     hook.check_in_read_on = AsyncMock(return_value=[])
     hook.pardons_of_on = AsyncMock(return_value=[])

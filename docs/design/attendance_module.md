@@ -97,13 +97,16 @@ One function recomputes them, as `architecture.md`'s "The database" has a stored
 `attendance_recompute._recalculate_forward`. It rebuilds the round asked, as much of its `attended`
 flags as the caller asks for (`recompute`: `"all"`, `"round"` or `"none"`, its docstring says what
 each leaves alone), distributes the points of the round and carries the total through every
-finalised round after it, so that a stop leaves the copies of all the rounds as they were or all of
-them carried. Its four callers:
+approved round after it, so that a stop leaves the copies of all the rounds as they were or all of
+them carried. A round approved after a later one counts toward the later round's total (the
+specification's "Updating attendance sheets"), which is why the report approval sets the round's
+status before it records the attendance. Its callers:
 
 | Caller | Mode | Pinned by |
 |---|---|---|
 | `AttendanceAfterReview.record_on`, a round's first approval | `"none"`, the flags having been recorded upgrade-only | `test_recording_a_round_carries_every_later_round_s_total_on_the_save_it_is_handed` |
 | `AttendanceAfterReview.recalculate_on`, an amendment's approval | `"round"` | `test_the_amended_round_s_attendance_is_rebuilt_both_ways_on_the_save_it_is_handed` |
+| `AttendanceAfterReview.recalculate_on(rebuild=False)`, a points amendment's approval at each division's latest approved round | `"none"`: it changes nobody's attendance, so a driver recorded as attending a round whose results hold no row for them stays attending | `test_a_points_amendment_keeps_a_driver_recorded_as_attending_the_latest_round` |
 | the sync's save (`attendance.sync`) | `"all"` | `test_a_sync_recalculates_from_the_named_round_on_and_leaves_earlier_rounds_alone` |
 | a penalty's save while the season is ongoing (`penalty_recalculation`), once for each division, through the sync's per-division save (`recalculate_division_on`) | `"all"`, from the division's first approved round | `test_a_penalty_changed_mid_season_recalculates_every_approved_round_as_a_sync_would` |
 
@@ -177,7 +180,7 @@ topic. The table names a service by its file.
 |---|---|---|
 | `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided and written with its history row, the call's rows, and `rsvp_lock`, `lock_moment` and `derive_checkin_deadline`, the rules of the lock, of the moment it is judged against and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed, the last notice's text, the call's graphic), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_answer_history` (every press of a round's call, read on its own connection and written to nothing, for `/attendance answers`), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), and the check-in's four changes, below | `driver_round_attendance`, `check_in_answers`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
 | `scoring/` | `attendance_scoring` (who attended and the points a round confers), `attendance_recompute` (the one recompute of the stored copies, and what stands in the way of a recalculation), `attendance_pardons` | `driver_round_attendance`, `attendance_pardons` |
-| `sanctions/` | `attendance_sanctions` (who is owed one and its save), `attendance_sync_change` (`/attendance sync`, its cards among its jobs) | `driver_round_attendance` (the kind of sanction applied, `sanction`); the placement itself is core's, written on the handed connection |
+| `sanctions/` | `attendance_sanctions` (who is owed one, at which round, and its save), `sanction_warnings` (the read-only projection of the sanctions a change would apply, and its lines), `attendance_sync_change` (`/attendance sync`, its cards among its jobs) | `driver_round_attendance` (the kind of sanction applied, `sanction`); the placement itself is core's, written on the handed connection |
 | `sheet/` | `attendance_sheet` (the rows, the graphic and its posting), `sheet_posting` (the `post_sheet` job, and the opening and final sheets) | `attendance_division_config` (the sheet's id and its channel) |
 | `settings/` | `attendance_settings` (the eight), `penalty_recalculation` (a penalty changed while a season is ongoing), `channel_settings` and `division_channels` (the two channels), `module_switch_settings` (the switch) | `attendance_config`, `attendance_division_config`; through the sync's save, the recalculation's and the sanctions' tables |
 | `hooks/` | `attendance_hooks` (the deletes, the round's leads, the review's section and lines, and the messages it holds for the test-mode purge), `attendance_after_review` (the review's share, below), `cancellation_notice`, `preview_sources` (`AttendancePreviewSources`, the check-in deadline the image module's previews draw and the order its sheet lists drivers in after a round), `test_mode_steps`, `fingerprint_areas` | the rows of the delete hooks |
@@ -222,8 +225,10 @@ form); `sync`, `post-check-in` and `answers` sit on the group. `answers` asks no
 through `check_in_answer_history` on its own connection and replies as the specification's "Looking
 up a round's check-in answers" says. A command judges what it can refuse before anything is asked,
 in the words the specification gives, asks the change, and holds no rule of its own: each of the
-eight settings is one call, `_ask_setting`, carrying the value, and the rules that compare one
-setting with another are the service's ("How a change is carried out", below).
+five other settings is one call, `_ask_setting`, carrying the value, the three penalties go through
+`_ask_penalty`, which may show the confirmation panel first ("Settings are `Setting` changes"), and
+the rules that compare one setting with another are the service's ("How a change is carried out",
+below).
 
 The subgroups are declared together in `attendance_group.py`, as `architecture.md`'s cog bullet
 has it, the commands on the group coming after its subgroups.
@@ -324,9 +329,20 @@ the setting's save goes on, on the same connection, to the sync's own per-divisi
 cards, lineups and sheets, merged so that a division's sheet and lineup are posted once whichever
 sanctions owe them. The value, the recalculation and the sanctions are one save, so a stop never
 leaves the penalty saved with the figures at the old one; the Reserve team's capacity is read before
-it (`CHECK_CAPACITY`), for a value that changes something, and the check is the sync's. The change
-declares the tables it writes like any setting. *Rejected:* a second copy of the recalculation for
-the setting, which the sync's would drift from.
+it (`CHECK_CAPACITY`), for a value that changes something, and the check is the sync's. Each
+division's recalculation names its first approved round as the subject, so that the sanctions are
+judged as the sync from that round would. The change declares the tables it writes like any setting.
+*Rejected:* a second copy of the recalculation for the setting, which the sync's would drift from.
+
+**A penalty command asks first, on a panel the service decides** (the specification's "Attendance
+points"). Where a panel is owed, the command shows a private one with **Apply** and **Cancel**
+(`OneShotView`); where none is (a negative value, no live season, or nothing to recalculate) it asks
+the change at once. Whether a panel is owed, and what it says, is `penalty_change_confirmation`'s
+(`penalty_recalculation`), so the cog holds no rule and only shows the text, in as many messages as
+it needs through `chunk_message`, the buttons on the last. It reads only, from
+`penalty_change_warnings`, which projects each division as the recalculation would leave it. The
+change judges again when it runs, so the panel is advisory. A cancel and a lapse are recorded as
+every one-decision panel's are.
 
 **Its posts are the sync's** (`posting_steps`), so they stop the lane where Discord refuses them,
 under `architecture.md`'s settings exception for a change that recalculates and posts as the sync
@@ -348,11 +364,11 @@ are ordered by what each may fail at:
    read templates off the loop, which a save may not wait on. It concerns the team and not the
    driver, so one answer serves every autoreserve of the run.
 2. **One save:** the rounds the specification names are recalculated from their results
-   (`recompute="all"`), then the sanctions the latest of them owes are applied, through core's
-   placement functions on the same connection, so a stop leaves both done or neither. Who is owed
-   is read there, on the totals just written. A sanction that cannot apply is named and the next
-   driver taken (`SanctionNotApplicable`, or the framework's `Refused`), as the specification's
-   "Resynchronising attendance" has it.
+   (`recompute="all"`), then the sanctions owed for the round it names are judged ("Whom a change
+   sanctions") and applied, through core's placement functions on the same connection, so a stop
+   leaves both done or neither. Who is owed is read there, on the totals just written. A sanction
+   that cannot apply is named and the next driver taken (`SanctionNotApplicable`, or the framework's
+   `Refused`), as the specification's "Resynchronising attendance" has it.
 3. **The roles** of each driver sanctioned, ending on a fault rather than stopping the lane: the
    sanction stands, and the fault goes to the host's log.
 4. **The cards, the lineups and the sheets,** results', core's and attendance's own jobs, which stop
@@ -645,6 +661,40 @@ on the caller's save (`apply_sanction_on`, through core's `move_on` and `sack_on
 queue's clock; it also records the kind on the driver's attendance row) and has its roles changed
 (`change_sanction_roles`) in three calls.
 
+### Whom a change sanctions
+
+Each change that checks the limits has a **subject round**, the round it concerns, and the rule is
+the attendance specification's, "Updating attendance sheets" and "Attendance points". Results'
+changes pass the subject through `sanction_candidates(subject_round_id, division_id)`, the sync's
+per-division save, which the penalty change runs for each division, hands it to `owed_sanctions`
+directly, and `owed_sanctions` hands it to `_judged_round_on`, which reads core's
+`division_round_states_on` and answers with the round whose stored totals decide, **J**, or None:
+None where the subject is the division's last round, otherwise the latest approved round that is not
+the last, from the subject on, the subject counting as approved because the change concerns it.
+Totals only grow, which is why a correction judged at J still catches a driver it took over a limit
+at an earlier round.
+
+The sanction is still recorded at, and its line totalled at, the latest round (`apply_sanction_on`,
+`_sanction_facts_on`), and the sheet is posted there. Who is owed from a set of totals is
+`_owed_from_totals_on`, one function for the stored totals and for the projection below.
+
+**The warning is a read-only projection, not a rehearsal.** `sanction_warnings.projected_totals_on`
+works out in memory the totals a change would leave in each of four modes (`"review"`,
+`"amendment"`, `"points"`, `"penalties"`), mirroring the writer of each, through the scoring helpers
+the writers share (`_net_points`, the prior totals), and `warning_items_on` judges them with
+`_judged_round_on` and `_owed_from_totals_on`, `warning_lines_on` adding the heading the approvals
+carry; the penalty panel reads `warning_items_on`, under a heading of its own. Where the subject is
+the last round it names whoever would otherwise be owed, saying no sanction applies. Attendance
+composes the wording, as it does the cards', and results only places the lines. The hook's
+`sanction_warnings` gives none while attendance is off.
+
+*Rejected:* running the change on a connection that is rolled back, which would write outside the
+change queue's one write lock, so that a warning drawn while another change saves would wait on it.
+The cost of the projection is a restatement of four writers' rebuilds, which
+`test_the_warning_names_exactly_whom_the_change_then_sanctions` holds: for each mode, an
+out-of-order approval included, it reads the warning, carries out the writer and compares the
+drivers `owed_sanctions` then names.
+
 ### What attendance reads of others
 
 Attendance reads core's and results' tables only through their owners' readers (`architecture.md`,
@@ -764,7 +814,9 @@ Each is stated where it lives and pinned by the test named.
 | The switch-on writes the flag alone: a first one leaves the eight values to the column defaults, a later one keeps the stored row | `module_on_attendance`'s save | `test_re_enabling_attendance_keeps_the_league_s_settings` and `test_enabling_attendance_leaves_the_schema_s_own_defaults` |
 | A read of a round's leads creates no row | `attendance_hooks.round_leads` | `test_reading_a_round_s_window_writes_nothing` |
 | A cross-setting rule is judged by the setting's change as it starts | `attendance_settings`' docstring | `test_set_setting_refuses_a_timing_that_breaks_the_invariant` and its two companions |
-| A stored copy has one recompute, run on its caller's connection | `_recalculate_forward`'s docstring | the four tests of "The stored copies of derived figures" |
+| A stored copy has one recompute, run on its caller's connection | `_recalculate_forward`'s docstring | the five tests of "The stored copies of derived figures" |
+| A report approval sets its round's status before it records the attendance, so that a round approved after a later one counts toward the later round's total | `report_approval_change`'s comment on the status | `test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_total` |
+| The warning's projection mirrors each of the four writers' rebuilds | `sanction_warnings`' module docstring | `test_the_warning_names_exactly_whom_the_change_then_sanctions` |
 | The sync's recalculation and sanctions are one save, its cards later jobs | `attendance_sync_change`'s docstring | `test_a_stop_between_the_sanctions_and_their_cards_finishes_on_restart` |
 | A penalty's change stops the lane where Discord refuses its posts, as the sync's do | `penalty_recalculation`'s docstring | `test_a_penalty_change_s_card_discord_refuses_stops_the_queue_and_a_discard_names_it` |
 | A penalty's save refuses to recalculate on a Reserve capacity nobody read | `penalty_recalculation`'s docstring | `test_a_capacity_read_that_faults_ends_on_a_fault_and_never_stops_the_lane` |

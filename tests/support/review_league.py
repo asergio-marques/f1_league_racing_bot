@@ -52,6 +52,8 @@ DIVISION_ID = 11
 OTHER_DIVISION_ID = 12
 ROUND_ID = 21
 LATER_ROUND_ID = 22
+#: Round 5 of division 11 (Pro), still to run, where a test seeds it (`a_round_to_come`).
+ROUND_TO_COME_ID = 23
 RESULTS_CHANNEL = 700
 STANDINGS_CHANNEL = 701
 SUBMISSION_CHANNEL = 702
@@ -201,7 +203,10 @@ class AttendanceDouble:
     `rewrite_pardons_on` having written none to put back. `lineup_as_text` holds, call by call,
     whether `refresh_lineup` was asked for the text. `post_sheet` returns `sheet_posted`, what the
     sheet's posting gives back (none by default). `record_sheet_on` records that the sheet's id was
-    to be saved, and writes nothing.
+    to be saved, and writes nothing. `subjects` holds, call by call, the subject round
+    `sanction_candidates` was asked for (#722). `sanction_warnings` returns `warnings`, the lines
+    of attendance's warning of the sanctions an approval applies (none by default), while the
+    league's attendance is on, and records what it was asked in `warnings_asked`.
     """
 
     def __init__(self, league: "ReviewLeague") -> None:
@@ -223,6 +228,9 @@ class AttendanceDouble:
         self.role_changes: list[tuple[int, list[int], list[int]]] = []
         self.roles_fails: dict[int, Exception] = {}
         self.no_roles: set[int] = set()
+        self.subjects: list[int] = []
+        self.warnings: list[str] = []
+        self.warnings_asked: list[dict[str, Any]] = []
 
     def _calls(self, name: str) -> list[tuple[Any, ...]]:
         return [call for call in self.calls if call[0] == name]
@@ -317,7 +325,8 @@ class AttendanceDouble:
             drawing=self.league.bot.image_drawing, cancelled_too=True
         )
 
-    async def recalculate_on(self, db: Any, round_id: int, division_id: int) -> None:
+    async def recalculate_on(self, db: Any, round_id: int, division_id: int,
+                             *, rebuild: bool = True) -> None:
         self.calls.append(("recalculate_on", round_id, division_id))
         if self.recalculate_fails is not None:
             raise self.recalculate_fails
@@ -341,12 +350,27 @@ class AttendanceDouble:
             return
         self.calls.append(("record_sheet", division_id))
 
-    async def sanction_candidates(self, round_id: int, division_id: int) -> list[dict[str, Any]]:
+    async def sanction_candidates(
+        self, subject_round_id: int, division_id: int
+    ) -> list[dict[str, Any]]:
+        self.subjects.append(subject_round_id)
         if not self.league.attendance_on:
             return []
         if self.candidates_fail is not None:
             raise self.candidates_fail
         return [dict(c) for c in self.candidates if c["driver_profile_id"] not in self.applied]
+
+    async def sanction_warnings(
+        self, division_id: int, *, subject_round_id: int, latest_round_id: int, mode: str,
+        pardons: Any = (),
+    ) -> list[str]:
+        self.warnings_asked.append({
+            "division_id": division_id, "subject_round_id": subject_round_id,
+            "latest_round_id": latest_round_id, "mode": mode, "pardons": list(pardons),
+        })
+        if not self.league.attendance_on:
+            return []
+        return list(self.warnings)
 
     async def enabled(self) -> bool:
         return self.league.attendance_on
@@ -745,6 +769,19 @@ async def race_rows(db_path: str) -> dict[int, dict[str, Any]]:
         return {row["driver_user_id"]: dict(row) for row in await cursor.fetchall()}
 
 
+async def a_round_to_come(db_path: str) -> None:
+    """Division 11 (Pro) gains round 5, still to run, so that round 4 is not the division's last
+    round, at which no sanction applies (#722)."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, scheduled_at, format, "
+            "track_name, status) VALUES (?, ?, 5, '2026-03-15T18:00:00+00:00', 'NORMAL', "
+            "'Monza', 'NOT_RUN')",
+            (ROUND_TO_COME_ID, DIVISION_ID),
+        )
+        await db.commit()
+
+
 def attendance_after_review_of(db_path: str) -> Any:
     """Attendance's own share of a round's review, as the builder hands it to results, over the
     database at *db_path*: for a test that reaches a save of results' directly, which asks
@@ -754,6 +791,31 @@ def attendance_after_review_of(db_path: str) -> Any:
     from leaguebot.attendance.services.hooks.attendance_after_review import AttendanceAfterReview
 
     return AttendanceAfterReview(SimpleNamespace(db_path=db_path), None)
+
+
+class WarningAttendance:
+    """Attendance's own share of a round's review over the database at *db_path*, as
+    `attendance_after_review_of` gives it, but for `sanction_warnings`, which gives back *lines*,
+    the warning attendance would draw, and records what it was asked in `asked` (#722): for a test
+    of where results places the warning, the projection behind it being attendance's to test."""
+
+    def __init__(self, db_path: str, lines: list[str]) -> None:
+        self.inner = attendance_after_review_of(db_path)
+        self.lines = list(lines)
+        self.asked: list[dict[str, Any]] = []
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.inner, name)
+
+    async def sanction_warnings(
+        self, division_id: int, *, subject_round_id: int, latest_round_id: int, mode: str,
+        pardons: Any = (),
+    ) -> list[str]:
+        self.asked.append({
+            "division_id": division_id, "subject_round_id": subject_round_id,
+            "latest_round_id": latest_round_id, "mode": mode, "pardons": list(pardons),
+        })
+        return list(self.lines)
 
 
 async def snapshot_amendment(db_path: str, round_id: int,

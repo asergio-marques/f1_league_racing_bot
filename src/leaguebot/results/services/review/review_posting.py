@@ -100,10 +100,12 @@ from leaguebot.results.services.standings.season_standings_posts import final_ro
 from leaguebot.results.services.standings.standings_settings import standings_kept_on
 from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.publishing.results_post_service import (
+    AMEND_COMMAND,
     DRAWN_LINES_ATTRIBUTE,
     PICTURE_FAULTS_ATTRIBUTE,
     UploadFault,
     _delete_posting,
+    amend_again_line,
     _label_from_status,
     _parse_ids,
     _sr_from_row,
@@ -142,7 +144,7 @@ DEFAULT_NOTICE = "\U0001f3a8 Updating results and standings — one moment."
 
 _RESULTS_SYNC = "/results rounds sync"
 _STANDINGS_SYNC = "/results standings sync"
-_AMEND = "/results rounds amend"
+_AMEND = AMEND_COMMAND
 
 
 #: The job that deletes an approval message a review no longer stands behind.
@@ -154,10 +156,14 @@ async def clear_approval_on_the_row(
 ) -> None:
     """The record of an approval message's withdrawal: the row no longer names the message taken
     down (a payload of ``round_id`` and ``message_id``). Shared by the staging, which withdraws
-    the message, and a put-back of the penalty review, which deletes the one a restart left."""
+    the message, and a put-back of the penalty review, which deletes the one a restart left.
+
+    A question posted in several messages (#722) is withdrawn by one such job a part, the parts
+    carrying no buttons first: only the job for the part the row names as its ``approval_message_id``
+    clears the row, its list of parts with it, so that the row names nothing while a part stands."""
     await db.execute(
-        "UPDATE round_submission_channels SET approval_message_id = NULL "
-        "WHERE round_id = ? AND approval_message_id = ?",
+        "UPDATE round_submission_channels SET approval_message_id = NULL, "
+        "approval_message_ids = NULL WHERE round_id = ? AND approval_message_id = ?",
         (int(ctx.step_payload["round_id"]), int(ctx.step_payload["message_id"])),
     )
 
@@ -276,7 +282,7 @@ async def plan_posts(
         "results_channel_id": None if config is None else config["results_channel_id"],
         "standings_channel_id": None if config is None else config["standings_channel_id"],
     }
-    pending = await _pending_completion(db)
+    pending = await pending_completion_on(db)
     only_the_latest = await standings_kept_on(db) is StandingsKept.LATEST
     planned: list[PlannedStep] = []
 
@@ -359,7 +365,7 @@ async def _latest_raced_round(db: aiosqlite.Connection, division_id: int) -> Rou
     )
 
 
-async def _pending_completion(db: aiosqlite.Connection) -> bool:
+async def pending_completion_on(db: aiosqlite.Connection) -> bool:
     """Whether the live season is in its Pending completion stage, read on *db*."""
     season = await season_service.live_season_on(db)
     return season is not None and season.stage == SeasonStage.PENDING_COMPLETION
@@ -481,7 +487,7 @@ async def plan_division_posts(
     ).fetchone()
     if config is None:
         return []
-    pending = await _pending_completion(db)
+    pending = await pending_completion_on(db)
     held = await season_service.division_rounds_in_order_on(db, division_id)
     raced = await _rounds_with_active_session(db, [r.id for r in held])
     rounds: list[dict[str, Any]] = [
@@ -658,8 +664,7 @@ def not_done(ctx: OutcomeContext, *, reposted: bool = False) -> list[str]:
         lines.append("Every table is posted again with the review.")
     elif unposted:
         lines.append(
-            f"Repair the cause, then amend the round again with `{_AMEND}`: the sync commands are "
-            "closed while the season is pending completion."
+            amend_again_line()
             if pending else
             f"Repair the cause, then run `{_RESULTS_SYNC}` and `{_STANDINGS_SYNC}`."
         )

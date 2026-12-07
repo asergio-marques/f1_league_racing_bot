@@ -16,7 +16,9 @@ line in the log channel.
 Each test runs the command as a manager types it, on the bot the entry point builds, with the
 real queue, attendance's real share of a round's review and a real placement service, "now"
 pinned. The league: Division 1 of season 1, ongoing, its full-time driver (profile 101, a test
-driver, so no role is touched) seated in Alpha; each finalised round has the driver as accepted
+driver, so no role is touched) seated in Alpha; round 1 is final and round 2 still to run, so that
+round 1 is not the division's last round, where no sanction applies (#722); each finalised round
+has the driver as accepted
 and not raced, so the recalculation gives them the no-show penalty; auto-sack is set at 3 points
 and auto-reserve off, and the division has a Reserve team and a lineup channel, unless a test
 says otherwise.
@@ -109,11 +111,12 @@ async def _league(tmp_path, *, rounds: dict[int, str] | None = None,
                   no_show_penalty: int = 5, autosack: int | None = 3,
                   autoreserve: int | None = None, reserve: bool = True) -> _League:
     """The league of the module docstring. *rounds* gives each round of Division 1 by number
-    (its id the same) and its status, round 1 final where none is given; the driver accepted each
+    (its id the same) and its status, round 1 final and round 2 not run where none is given; the
+    driver accepted each
     finalised round and did not race it. The no-show penalty is *no_show_penalty*, the auto-sack
     and auto-reserve thresholds *autosack* and *autoreserve*; without *reserve* the division has
     no Reserve team."""
-    rounds = rounds or {1: "FINAL"}
+    rounds = rounds or {1: "FINAL", 2: "NOT_RUN"}
     db_path = os.path.join(str(tmp_path), "attendance_sync.db")
     await run_migrations(db_path)
     await seed_server(db_path)
@@ -311,6 +314,60 @@ async def test_a_sync_is_one_change_acknowledged_at_once_and_logged_once_done(
     assert "division: Division 1" in line
     assert "from round: 1" in line
     assert f"sanctions applied: {applied}" in line
+
+
+async def test_a_sync_naming_the_last_round_applies_nothing(tmp_path):
+    """Rounds 1 and 2 of Division 1 are final and no round is left to run, so round 2 is the
+    division's last. The driver accepted both and raced neither; round 1 already gave them the
+    no-show penalty of 5 points, over auto-sack's 3, and no sanction was applied. Manager 77 runs
+    `/attendance sync` from round 2 and the queue is run. Round 2 is recalculated (total 10), but
+    nobody is sanctioned at a division's last round: the driver stays seated, the verdicts
+    channel is sent nothing, the reply says no sanction was owed, and the sync's line counts no
+    sanction applied."""
+    league = await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL"})
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "UPDATE driver_round_attendance SET attended = 0, points_awarded = 5, "
+            "total_points_after = 5 WHERE round_id = 1"
+        )
+        await db.commit()
+
+    interaction = await _sync(league, round_number=2)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _attendance(league.db_path, 2) == {"attended": 0, "points_awarded": 5}
+    assert await _seated(league.db_path) == [DRIVER_PROFILE]
+    assert league.verdicts() == []
+    reply = updated_reply(interaction)
+    assert "No sanction was owed." in reply
+    assert "Sanctions applied:" not in reply
+    [line] = league.sync_lines()
+    assert "sanctions applied: 0" in line
+
+
+async def test_a_sync_naming_an_earlier_round_after_the_last_finishes_a_discarded_sanction(
+    tmp_path,
+):
+    """Rounds 1 and 2 of Division 1 are final and no round is left to run, so round 2 is the
+    division's last. The driver accepted both and raced neither, and the auto-sack round 1's
+    no-show penalty of 5 owed them (over auto-sack's 3) was never applied, as when a sanction is
+    discarded. Manager 77 runs `/attendance sync` from round 1, the command a discarded
+    sanction's notice names, and the queue is run. The sync is a correction from round 1, judged
+    at round 1, the round before the last, where the driver is over the limit: they are sacked,
+    no longer seated, the verdicts channel is sent the sack's card naming them, and the sync's
+    line counts one sanction applied."""
+    league = await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL"})
+
+    await _sync(league, round_number=1)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _seated(league.db_path) == []
+    _heading, card = league.verdicts()
+    assert "<@5101>" in card
+    [line] = league.sync_lines()
+    assert "sanctions applied: 1" in line
 
 
 async def test_a_sync_recalculates_from_the_named_round_on_and_leaves_earlier_rounds_alone(

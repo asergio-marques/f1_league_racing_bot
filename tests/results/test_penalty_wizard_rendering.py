@@ -37,8 +37,12 @@ from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review.penalty_wizard import _is_league_manager, _require_lm
 from leaguebot.results.services.review.penalty_review_views import _render_prompt_content
+from leaguebot.results.services.review.appeals_review_views import _render_appeals_prompt_content
 from leaguebot.results.services.review.review_state import PenaltyReviewState, StagedPardon, _pen_label
-from tests.support.review_league import attendance_after_review_of
+from leaguebot.results.services.review.review_prompts import send_appeals_prompt, send_review_prompt
+from leaguebot.utils.messages import DISCORD_MESSAGE_LIMIT
+from tests.support.change_queue import in_a_job
+from tests.support.review_league import WarningAttendance, attendance_after_review_of
 from tests.support.teams import seed_team_instances
 
 SERVER_ID = 9508
@@ -46,6 +50,13 @@ ROUND_ID = 5
 DIVISION_ID = 11
 DRIVER_A = 4001
 DRIVER_B = 4002
+
+
+#: Attendance's warning of the sanctions approving applies, as the hook would draw it.
+WARNING = [
+    "**Attendance limits reached on approval (1):**",
+    f"• <@{DRIVER_A}> (Test Lewis) — 7 points, limit 6: approving moves them to Reserve.",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -406,6 +417,115 @@ async def test_no_pardons_adds_no_pardon_section(tmp_path):
     content = await _render_prompt_content(_state_for(db_path))
 
     assert "Attendance Pardons" not in content
+    assert "Attendance limits reached" not in content
+
+
+LATER_ROUND_ID = 6
+
+
+async def _a_later_round_final(db_path: str) -> None:
+    """Round 4 of the division, after the round under review, is already final, as it is where
+    an earlier round is reviewed out of order or amended once later rounds are approved."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, format, track_name, "
+            "scheduled_at, status) VALUES (?, ?, 4, 'NORMAL', 'Monza', "
+            "'2026-06-08T00:00:00+00:00', 'FINAL')",
+            (LATER_ROUND_ID, DIVISION_ID),
+        )
+        await db.commit()
+
+
+@pytest.mark.parametrize("later_round_final", [False, True], ids=["latest", "out_of_order"])
+async def test_the_prompt_warns_of_each_sanction_approving_applies(tmp_path, later_round_final):
+    """**Approve** on the prompt commits the round at once (#722), so the prompt itself names, after
+    the staged pardons, each driver approving moves to Reserve or sacks. Attendance draws the
+    lines; the prompt asks for them with the round under review as the subject and the division's
+    latest approved round as the latest, a later round already final where one is, counting the
+    pardons staged on it, and places them whole."""
+    db_path = await _make_db(tmp_path, attendees=(DRIVER_A,))
+    if later_round_final:
+        await _a_later_round_final(db_path)
+    pardon = StagedPardon(
+        driver_user_id=DRIVER_A, driver_profile_id=1, attendance_id=1,
+        pardon_type="NO_SHOW", justification="Power cut", grantor_id=77,
+    )
+    state = _state_for(db_path, pardons=[pardon])
+    state.attendance = WarningAttendance(db_path, WARNING)
+
+    content = await _render_prompt_content(state)
+
+    assert "\n".join(WARNING) in content
+    assert content.index(WARNING[0]) > content.index("Staged Attendance Pardons")
+    assert state.attendance.asked == [{
+        "division_id": DIVISION_ID, "subject_round_id": ROUND_ID,
+        "latest_round_id": LATER_ROUND_ID if later_round_final else ROUND_ID,
+        "mode": "review", "pardons": [pardon],
+    }]
+
+
+async def test_an_amendment_s_report_stage_carries_no_sanction_warning(tmp_path):
+    """An amendment's report stage sanctions nobody: its sanctions are applied with its last
+    stage, whose prompt warns of them (#722)."""
+    db_path = await _make_db(tmp_path, attendees=(DRIVER_A,))
+    state = _state_for(db_path)
+    state.is_amendment = True
+    state.attendance = WarningAttendance(db_path, WARNING)
+
+    content = await _render_prompt_content(state)
+
+    assert WARNING[0] not in content
+
+
+class _Channel:
+    """The submission channel, keeping each message posted to it: its text and its buttons."""
+
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, object]] = []
+
+    async def send(self, content=None, *, view=None, **_kwargs):
+        self.sent.append((content, view))
+        message = MagicMock()
+        message.id = 990000 + len(self.sent)
+        return message
+
+
+async def test_a_prompt_too_long_for_one_message_is_split_posting_every_line(tmp_path):
+    """Sixty attendees, forty staged penalties and forty drivers warned of make a prompt several
+    messages long. It is posted in as many parts as it needs (#722), each within Discord's limit,
+    and nothing is cut: every line of it is posted whole, in order. The buttons sit on the last
+    part, and every part's id is kept, so that the prompt is taken down and replaced whole."""
+    attendees = tuple(range(5001, 5061))
+    names = {uid: f"Test Driver {uid} of the Long Display Names" for uid in attendees}
+    db_path = await _make_db(tmp_path, attendees=attendees, test_names=names)
+    staged = [StagedPenalty(uid, SessionType.FEATURE_RACE, "TIME", 5) for uid in attendees[:40]]
+    warning = [
+        "**Attendance limits reached on approval (40):**",
+        *(
+            f"• <@{uid}> ({names[uid]}) — 7 points, limit 6: approving moves them to Reserve."
+            for uid in attendees[:40]
+        ),
+    ]
+    state = _state_for(db_path, staged=staged)
+    state.attendance = WarningAttendance(db_path, warning)
+    bot = MagicMock()
+    channel = _Channel()
+
+    with in_a_job():
+        await send_review_prompt(bot, channel, state)
+
+    texts = [text for text, _ in channel.sent]
+    assert len(texts) > 1
+    assert all(len(text) <= DISCORD_MESSAGE_LIMIT for text in texts)
+    posted = [line.strip() for text in texts for line in text.split("\n") if line.strip()]
+    content = await _render_prompt_content(state)
+    assert posted == [line.strip() for line in content.split("\n") if line.strip()]
+    assert all(line in posted for line in warning)
+    assert [view is not None for _, view in channel.sent] == [False] * (len(texts) - 1) + [True]
+    ids = [990000 + n for n in range(1, len(texts) + 1)]
+    assert state.prompt_message_ids == ids
+    assert state.prompt_message_id == ids[-1]
+    assert bot.add_view.call_args.kwargs["message_id"] == ids[-1]
 
 
 # ---------------------------------------------------------------------------
@@ -454,3 +574,94 @@ async def test_an_amendments_appeal_stage_does_not_claim_anything_was_posted(tmp
 
     assert "Stage 3 of 3" in content
     assert "have been posted" not in content
+
+
+async def _amended(db_path: str) -> None:
+    """The round is final, as a round being amended is."""
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE rounds SET status = 'FINAL' WHERE id = ?", (ROUND_ID,))
+        await db.commit()
+
+
+@pytest.mark.parametrize("later_round_final", [False, True], ids=["latest", "earlier_round"])
+async def test_an_amendment_s_appeals_prompt_warns_of_each_sanction_its_approval_applies(
+    tmp_path, later_round_final,
+):
+    """Approving an amendment's last stage applies its sanctions (#722), so its prompt names each
+    driver approving moves to Reserve or sacks. Attendance projects the corrected round with
+    exactly the pardons the amendment carries, the round amended being the subject and the
+    division's latest approved round the latest, a later round already final where one is."""
+    db_path = await _make_db(tmp_path, attendees=(DRIVER_A,))
+    await _amended(db_path)
+    if later_round_final:
+        await _a_later_round_final(db_path)
+    pardon = StagedPardon(
+        driver_user_id=DRIVER_A, driver_profile_id=1, attendance_id=1,
+        pardon_type="NO_SHOW", justification="Power cut", grantor_id=77,
+    )
+    state = _state_for(db_path, pardons=[pardon])
+    state.is_amendment = True
+    state.attendance = WarningAttendance(db_path, WARNING)
+
+    content = await _render_appeals_prompt_content(state)
+
+    assert "\n".join(WARNING) in content
+    assert state.attendance.asked == [{
+        "division_id": DIVISION_ID, "subject_round_id": ROUND_ID,
+        "latest_round_id": LATER_ROUND_ID if later_round_final else ROUND_ID,
+        "mode": "amendment", "pardons": [pardon],
+    }]
+
+
+async def test_a_first_pass_appeals_prompt_carries_no_sanction_warning(tmp_path):
+    """A first pass applies its sanctions on approving the reports, so its appeals prompt has
+    none to warn of (#722)."""
+    db_path = await _make_db(tmp_path, attendees=(DRIVER_A,))
+    state = _state_for(db_path)
+    state.attendance = WarningAttendance(db_path, WARNING)
+
+    content = await _render_appeals_prompt_content(state)
+
+    assert WARNING[0] not in content
+
+
+async def test_an_appeals_prompt_too_long_for_one_message_is_split_posting_every_line(tmp_path):
+    """Sixty staged corrections and forty drivers warned of make an amendment's appeals prompt
+    several messages long. It is posted in as many parts as it needs (#722), each within
+    Discord's limit, every line whole and in order, its buttons on the last part, and every
+    part's id kept."""
+    db_path = await _make_db(tmp_path)
+    await _amended(db_path)
+    drivers = tuple(range(5001, 5061))
+    state = _state_for(db_path)
+    state.is_amendment = True
+    state.staged_appeals = [
+        StagedPenalty(uid, SessionType.FEATURE_RACE, "TIME", -5) for uid in drivers
+    ]
+    warning = [
+        "**Attendance limits reached on approval (40):**",
+        *(
+            f"• <@{uid}> (Test Driver {uid} of the Long Display Names) — 7 points, limit 6: "
+            "approving moves them to Reserve."
+            for uid in drivers[:40]
+        ),
+    ]
+    state.attendance = WarningAttendance(db_path, warning)
+    bot = MagicMock()
+    channel = _Channel()
+
+    with in_a_job():
+        await send_appeals_prompt(bot, channel, state)
+
+    texts = [text for text, _ in channel.sent]
+    assert len(texts) > 1
+    assert all(len(text) <= DISCORD_MESSAGE_LIMIT for text in texts)
+    posted = [line.strip() for text in texts for line in text.split("\n") if line.strip()]
+    content = await _render_appeals_prompt_content(state)
+    assert posted == [line.strip() for line in content.split("\n") if line.strip()]
+    assert all(line in posted for line in warning)
+    assert [view is not None for _, view in channel.sent] == [False] * (len(texts) - 1) + [True]
+    ids = [990000 + n for n in range(1, len(texts) + 1)]
+    assert state.appeals_prompt_message_ids == ids
+    assert state.appeals_prompt_message_id == ids[-1]
+    assert bot.add_view.call_args.kwargs["message_id"] == ids[-1]

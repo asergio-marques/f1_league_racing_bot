@@ -57,6 +57,9 @@ DIVISION_ID = 61
 OTHER_DIVISION_ID = 62
 AMENDED_ROUND = 3
 LATEST_ROUND = 7
+#: A round of division Pro still to run after round 7, so that round 7 is not the division's last
+#: round, where no sanction applies (#722).
+UPCOMING_ROUND = 8
 ATTENDANCE_CHANNEL = 7400
 OLD_SHEET = 7401
 #: Full-time drivers of team Alpha, and the one in the reserve team; each profile's Discord id
@@ -69,8 +72,8 @@ PRO_ROLE, ALPHA_ROLE, RESERVE_ROLE = 555, 700, 701
 async def _db(tmp_path, *, attendance: bool = True, autoreserve: int | None = 10,
               autosack: int | None = 20, reserve_team: bool = True) -> str:
     """Season 51's division 61 (Pro): team Alpha seats Lewis and Max full-time, the Reserve team
-    (where *reserve_team*) seats a stand-in. Rounds 3 and 7 are final; round 3's Feature Race
-    classified Max alone. The attendance channel holds the sheet posted earlier. Every
+    (where *reserve_team*) seats a stand-in. Rounds 3 and 7 are final and round 8 is still to run;
+    round 3's Feature Race classified Max alone. The attendance channel holds the sheet posted earlier. Every
     placement is confirmed, and team Alpha and the Reserve team each have a role."""
     db_path = os.path.join(str(tmp_path), "after_review.db")
     await run_migrations(db_path)
@@ -103,6 +106,12 @@ async def _db(tmp_path, *, attendance: bool = True, autoreserve: int | None = 10
                 "'2026-02-01T18:00:00+00:00', 'FINAL')",
                 (round_id, DIVISION_ID, number),
             )
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, format, track_name, "
+            "scheduled_at, status) VALUES (?, ?, 8, 'NORMAL', 'Silverstone', "
+            "'2026-12-01T18:00:00+00:00', 'NOT_RUN')",
+            (UPCOMING_ROUND, DIVISION_ID),
+        )
         await db.execute(
             "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, is_reserve) "
             "VALUES (10, ?, 'Alpha', 'Alpha', 2, 0)",
@@ -394,6 +403,62 @@ async def test_who_is_owed_a_sanction_turns_on_the_thresholds_and_the_total_reco
 
     candidates = await _hook(_bot(db_path), _placement()).sanction_candidates(
         LATEST_ROUND, DIVISION_ID
+    )
+
+    assert _by_profile(candidates) == ({} if owed is None else {LEWIS: owed})
+
+
+#: The round-judged rule's cases: ``(round 7's status, round 8's status, Lewis's totals by round,
+#: the subject round, the sanction Lewis is owed or None)``. Rounds 3, 7 and 8 are Pro's, round 3
+#: always final; auto-reserve is at 10 and auto-sack at 20.
+ROUND_JUDGED_CASES = [
+    # Mid-season a correction to round 3 is judged at the latest approved round, 7; a round
+    # awaiting its appeals' verdicts is approved, and round 8 still to race keeps 7 from being
+    # the last.
+    pytest.param("AWAITING_APPEAL_VERDICTS", "AWAITING_REPORT_VERDICTS", {3: 5, 7: 12}, 3,
+                 "AUTORESERVE", id="mid-season-judged-at-the-latest-approved-round"),
+    # The subject is the division's last round: nobody is sanctioned, though Lewis was over the
+    # limit at round 7 already.
+    pytest.param("FINAL", "FINAL", {3: 5, 7: 12, 8: 14}, 8, None,
+                 id="the-last-round-autoreserve"),
+    pytest.param("FINAL", "FINAL", {3: 5, 7: 25, 8: 30}, 8, None,
+                 id="the-last-round-autosack"),
+    # A correction to round 3 once round 8, the last, is approved is judged at round 7, the
+    # round before the last (case a, the 2026-10-09 rule kept).
+    pytest.param("FINAL", "FINAL", {3: 5, 7: 12, 8: 14}, 3, "AUTORESERVE",
+                 id="earlier-round-over-at-the-round-before-the-last-autoreserve"),
+    pytest.param("FINAL", "FINAL", {3: 5, 7: 25, 8: 30}, 3, "AUTOSACK",
+                 id="earlier-round-over-at-the-round-before-the-last-autosack"),
+    # Over the limit only at the last round: never sanctioned.
+    pytest.param("FINAL", "FINAL", {3: 5, 7: 8, 8: 12}, 3, None,
+                 id="earlier-round-over-only-at-the-last-round"),
+    # Round 8 cancelled: round 7 is the last, so nobody is sanctioned there.
+    pytest.param("FINAL", "CANCELLED", {3: 5, 7: 12}, 7, None,
+                 id="every-later-round-cancelled"),
+]
+
+
+@pytest.mark.parametrize("round_7,round_8,totals,subject,owed", ROUND_JUDGED_CASES)
+async def test_who_is_owed_turns_on_the_round_judged(
+    tmp_path, round_7, round_8, totals, subject, owed,
+):
+    """Lewis, full-time in Pro, has the given attendance total after each of Pro's rounds 3, 7
+    and 8, with round 3 final and rounds 7 and 8 in the given states; auto-reserve is at 10 and
+    auto-sack at 20. Results asks attendance's hook who is owed a sanction for a change to the
+    given subject round. Where the subject is the division's last round (no later round left
+    that is not cancelled), nobody is owed one; otherwise Lewis is owed the sanction his total
+    reaches at the division's latest approved round before the last, and nothing where it
+    reaches neither threshold there."""
+    db_path = await _db(tmp_path)
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE rounds SET status = ? WHERE id = ?", (round_7, LATEST_ROUND))
+        await db.execute("UPDATE rounds SET status = ? WHERE id = ?", (round_8, UPCOMING_ROUND))
+        await db.commit()
+    for number, total in totals.items():
+        await _totals(db_path, number, {LEWIS: total})
+
+    candidates = await _hook(_bot(db_path), _placement()).sanction_candidates(
+        subject, DIVISION_ID
     )
 
     assert _by_profile(candidates) == ({} if owed is None else {LEWIS: owed})

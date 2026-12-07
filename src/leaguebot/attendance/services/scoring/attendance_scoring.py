@@ -179,6 +179,70 @@ async def record_attendance_from_results_full_recompute(
         )
 
 
+def _net_points(
+    rsvp: str,
+    attended: bool,
+    pardon_types: set[str],
+    penalties: tuple[int, int, int],
+    *,
+    allocated_reserve: bool = False,
+) -> int:
+    """The points a driver is given for one round: the penalties their RSVP and attendance owe,
+    less each one a pardon waives, and never below nought (FR-012-FR-015).
+
+    *penalties* is the no-RSVP, absent and no-show penalty, in that order. An allocated reserve
+    owes the no-show penalty alone, and only the no-show pardon waives it. Pure: the writer of a
+    round's points and the read-only projection of the sanction warnings both call it, so the two
+    cannot differ.
+    """
+    no_rsvp_pen, absent_pen, no_show_pen = penalties
+    if allocated_reserve:
+        net = no_show_pen if not attended else 0
+        if PardonType.NO_SHOW in pardon_types:
+            net -= no_show_pen
+        return max(0, net)
+
+    # Base points before pardons (US3 rules table). "Checked-in" is any RSVP response
+    # (ACCEPTED/TENTATIVE/DECLINED); "failure to check-in" is NO_RSVP.
+    base = 0
+    if rsvp == NO_ANSWER:
+        base = no_rsvp_pen + (absent_pen if not attended else 0)
+    elif rsvp == CheckInAnswer.ACCEPTED and not attended:
+        base = no_show_pen
+    elif rsvp in {CheckInAnswer.TENTATIVE, CheckInAnswer.DECLINED} and not attended:
+        base = absent_pen
+
+    # Each pardon waives its matching component.
+    net = base
+    if PardonType.NO_RSVP in pardon_types:
+        net -= no_rsvp_pen
+    if PardonType.ABSENT in pardon_types:
+        net -= absent_pen
+    if PardonType.NO_SHOW in pardon_types:
+        net -= no_show_pen
+    return max(0, net)  # never negative
+
+
+async def _prior_totals_on(db, division_id: int, finalised_before: list[int]) -> dict[int, int]:
+    """What each driver was given in the *finalised_before* rounds of the division, summed:
+    the running total a round is scored on top of. Reads only."""
+    if not finalised_before:
+        return {}
+    marks = ",".join("?" * len(finalised_before))
+    cursor = await db.execute(
+        f"""
+        SELECT driver_profile_id, SUM(points_awarded) AS prior_total
+        FROM driver_round_attendance
+        WHERE division_id = ?
+          AND round_id IN ({marks})
+          AND points_awarded IS NOT NULL
+        GROUP BY driver_profile_id
+        """,  # noqa: S608
+        (division_id, *finalised_before),
+    )
+    return {int(r["driver_profile_id"]): int(r["prior_total"]) for r in await cursor.fetchall()}
+
+
 async def distribute_attendance_points(
     db_path: str,
     round_id: int,
@@ -232,9 +296,11 @@ async def distribute_attendance_points(
         log.warning("distribute_attendance_points: no attendance_config for division %s", division_id)
         return
 
-    no_rsvp_pen: int = cfg_row["no_rsvp_penalty"] or 0
-    absent_pen: int = cfg_row["absent_penalty"] or 0
-    no_show_pen: int = cfg_row["no_show_penalty"] or 0
+    penalties = (
+        int(cfg_row["no_rsvp_penalty"] or 0),
+        int(cfg_row["absent_penalty"] or 0),
+        int(cfg_row["no_show_penalty"] or 0),
+    )
 
     # The seats are core's: who is placed in the division's full-time teams and who in its
     # reserve team. The round's rows are attendance's, and are read once and sorted by that.
@@ -254,56 +320,19 @@ async def distribute_attendance_points(
 
     # What each driver was given in the finalised rounds before this one. Those rounds are not
     # this one's, so what this one writes below cannot move it.
-    prior_totals: dict[int, int] = {}
-    if finalised_before:
-        marks = ",".join("?" * len(finalised_before))
-        cursor = await db.execute(
-            f"""
-            SELECT driver_profile_id, SUM(points_awarded) AS prior_total
-            FROM driver_round_attendance
-            WHERE division_id = ?
-              AND round_id IN ({marks})
-              AND points_awarded IS NOT NULL
-            GROUP BY driver_profile_id
-            """,  # noqa: S608
-            (division_id, *finalised_before),
-        )
-        prior_totals = {
-            int(r["driver_profile_id"]): int(r["prior_total"]) for r in await cursor.fetchall()
-        }
+    prior_totals = await _prior_totals_on(db, division_id, finalised_before)
 
     for row in dra_rows:
         dra_id = row["id"]
         rsvp = row["rsvp_status"]
         attended = bool(row["attended"])
 
-        # Compute base points before pardons (US3 rules table).
-        # "Checked-in" = any RSVP response (ACCEPTED/TENTATIVE/DECLINED).
-        # "Failure to check-in" = NO_RSVP.
-        base = 0
-        if rsvp == NO_ANSWER:
-            base = no_rsvp_pen + (absent_pen if not attended else 0)
-        elif rsvp == CheckInAnswer.ACCEPTED and not attended:
-            base = no_show_pen
-        elif rsvp in {CheckInAnswer.TENTATIVE, CheckInAnswer.DECLINED} and not attended:
-            base = absent_pen
-
-        # Load pardons for this DRA row.
         c2 = await db.execute(
             "SELECT pardon_type FROM attendance_pardons WHERE attendance_id = ?",
             (dra_id,),
         )
         pardons = {r["pardon_type"] for r in await c2.fetchall()}
-
-        # Apply pardons — each waives its matching component.
-        net = base
-        if PardonType.NO_RSVP in pardons:
-            net -= no_rsvp_pen
-        if PardonType.ABSENT in pardons:
-            net -= absent_pen
-        if PardonType.NO_SHOW in pardons:
-            net -= no_show_pen
-        net = max(0, net)  # never negative
+        net = _net_points(rsvp, attended, pardons, penalties)
 
         # Compute cumulative total across all finalized rounds in division.
         prior_total = prior_totals.get(row["driver_profile_id"], 0)
@@ -333,18 +362,13 @@ async def distribute_attendance_points(
     for row in reserve_dra_rows:
         dra_id = row["id"]
         attended = bool(row["attended"])
-        base = no_show_pen if not attended else 0
 
         c2 = await db.execute(
             "SELECT pardon_type FROM attendance_pardons WHERE attendance_id = ?",
             (dra_id,),
         )
         pardons = {r["pardon_type"] for r in await c2.fetchall()}
-
-        net = base
-        if PardonType.NO_SHOW in pardons:
-            net -= no_show_pen
-        net = max(0, net)
+        net = _net_points(row["rsvp_status"], attended, pardons, penalties, allocated_reserve=True)
 
         prior_total = prior_totals.get(row["driver_profile_id"], 0)
         total_after = prior_total + net

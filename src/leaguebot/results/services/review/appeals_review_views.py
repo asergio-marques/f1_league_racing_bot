@@ -13,7 +13,7 @@ import secrets
 import discord
 
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.framework.services.posting.owned_channel_handler import edit_in_owned_channel
+from leaguebot.results.services.review.review_message_parts import redraw_in_parts, standing_parts
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import ChangeOrigin, StepFailedOnDiscord
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -34,7 +34,11 @@ from leaguebot.results.services.review.penalty_wizard import (
     _require_lm,
     stage_payload,
 )
-from leaguebot.results.services.review.penalty_review_views import _SessionSelectView, _add_remove_buttons
+from leaguebot.results.services.review.penalty_review_views import (
+    _SessionSelectView,
+    _add_remove_buttons,
+    _sanction_warning,
+)
 from leaguebot.results.services.review.review_state import (
     PenaltyReviewState,
     _pen_label,
@@ -46,7 +50,9 @@ log = logging.getLogger(__name__)
 
 
 async def _render_appeals_prompt_content(state: PenaltyReviewState) -> str:
-    """Build the text content for the appeals review prompt message."""
+    """Build the text content for the appeals review prompt message: the staged corrections, and
+    on an amendment's, whose approval applies its sanctions, attendance's warning of them after
+    them (#722)."""
     lines: list[str] = [
         f"⚖️ **Appeals Review — Round {state.round_number} | {state.division_name}**",
         "",
@@ -76,6 +82,9 @@ async def _render_appeals_prompt_content(state: PenaltyReviewState) -> str:
         lines.append(
             "**Staged Corrections:** *(none — click Add Correction to stage one)*"
         )
+    warning = await _sanction_warning(state, appeals=True)
+    if warning:
+        lines += ["", *warning]
     return "\n".join(lines)
 
 
@@ -83,19 +92,21 @@ async def _render_appeals_prompt_content(state: PenaltyReviewState) -> str:
 async def _refresh_appeals_prompt(state: PenaltyReviewState) -> None:
     """Edit the existing appeals prompt message to reflect current staged_appeals. As
     `_refresh_prompt`, a message gone is passed over and a refused edit raises."""
-    if state.appeals_prompt_message_id is None:
+    old = standing_parts(state.appeals_prompt_message_ids, state.appeals_prompt_message_id)
+    if not old:
         return
     ch = as_text_channel(state.bot.get_channel(state.submission_channel_id))
     if ch is None:
         return
     try:
-        msg = await ch.fetch_message(state.appeals_prompt_message_id)
         content = await _render_appeals_prompt_content(state)
         new_view = AppealsReviewView(state)
-        await edit_in_owned_channel(
-            msg, mentions=discord.AllowedMentions.none(), content=content, view=new_view
+        parts = await redraw_in_parts(
+            ch, old, content, view=new_view, what="appeals review prompt"
         )
-        state.bot.add_view(new_view, message_id=state.appeals_prompt_message_id)
+        state.appeals_prompt_message_ids = parts
+        state.appeals_prompt_message_id = parts[-1]
+        state.bot.add_view(new_view, message_id=parts[-1])
     except discord.NotFound as exc:
         log.warning("_refresh_appeals_prompt: failed to edit appeals prompt: %s", exc)
     except discord.HTTPException as exc:

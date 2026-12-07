@@ -35,7 +35,8 @@ from leaguebot.results.services.review.penalty_review_views import (
     _show_approval_step,
 )
 from leaguebot.results.services.review.review_state import PenaltyReviewState, StagedPardon
-from tests.support.review_league import attendance_after_review_of
+from leaguebot.utils.messages import DISCORD_MESSAGE_LIMIT
+from tests.support.review_league import WarningAttendance, attendance_after_review_of
 from tests.support.change_queue import (
     attach_queue,
     in_a_job,
@@ -51,6 +52,12 @@ ROUND_ID = 21
 CHANNEL_ID = 700
 PROMPT_ID = 880001
 PRESSED_AT = datetime(2026, 2, 1, 20, 0, tzinfo=timezone.utc)
+
+#: Attendance's warning of the sanctions approving applies, as the hook would draw it.
+WARNING = [
+    "**Attendance limits reached on approval (1):**",
+    "• <@4001> — 7 points, limit 6: approving moves them to Reserve.",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -146,9 +153,11 @@ class _Channel:
 
     def __init__(self) -> None:
         self.sent: list[str] = []
+        self.views: list[object] = []
 
-    async def send(self, content=None, **_kwargs):
+    async def send(self, content=None, *, view=None, **_kwargs):
         self.sent.append(content)
+        self.views.append(view)
         message = MagicMock()
         message.id = 990000 + len(self.sent)
         return message
@@ -241,6 +250,111 @@ async def test_the_approval_message_with_nothing_staged_names_no_pardon_and_does
     assert "Attendance Pardons" not in message
     assert "appeals" in message
     assert "finali" not in message.lower()
+
+
+LATER_ROUND_ID = 22
+
+
+async def _a_later_round_final(db_path: str) -> None:
+    """Round 4 of the division, after the round under review, is already final, as it is where
+    an earlier round is reviewed out of order once later rounds are approved."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, scheduled_at, format, "
+            "status) VALUES (?, ?, 4, '2026-02-08T18:00:00+00:00', 'NORMAL', 'FINAL')",
+            (LATER_ROUND_ID, DIVISION_ID),
+        )
+        await db.commit()
+
+
+@pytest.mark.parametrize(
+    "penalty, pardons, later_round_final",
+    [(True, True, False), (False, True, False), (False, False, False), (True, True, True)],
+    ids=["penalties-staged", "only-pardons", "nothing-staged", "out-of-order"],
+)
+async def test_the_approval_question_warns_of_each_sanction_approving_applies(
+    tmp_path, penalty, pardons, later_round_final
+):
+    """Its Approve commits the round, so it names each driver approving moves to Reserve or sacks
+    (#722), whatever is staged, asking attendance with the round under review as the subject, the
+    division's latest approved round as the latest, a later round already final where one is,
+    and the pardons staged on it."""
+    db_path = await _make_db(tmp_path)
+    if later_round_final:
+        await _a_later_round_final(db_path)
+    state = _state(db_path, pardons=_pardons() if pardons else None)
+    if penalty:
+        state.staged.append(_penalty())
+    state.attendance = WarningAttendance(db_path, WARNING)
+    channel = _in_channel(state)
+
+    with in_a_job():
+        await _show_approval_step(MagicMock(), state)
+
+    (message,) = channel.sent
+    assert "\n".join(WARNING) in message
+    assert state.attendance.asked == [{
+        "division_id": DIVISION_ID, "subject_round_id": ROUND_ID,
+        "latest_round_id": LATER_ROUND_ID if later_round_final else ROUND_ID,
+        "mode": "review", "pardons": state.staged_pardons,
+    }]
+
+
+async def test_an_amendment_s_approval_question_carries_no_warning(tmp_path):
+    """An amendment's report stage sanctions nobody: its last stage applies the sanctions and
+    warns of them (#722)."""
+    db_path = await _make_db(tmp_path, round_status="FINAL", closed=1)
+    state = _state(db_path, pardons=_pardons())
+    state.is_amendment = True
+    state.attendance = WarningAttendance(db_path, WARNING)
+    channel = _in_channel(state)
+
+    with in_a_job():
+        await _show_approval_step(MagicMock(), state)
+
+    (message,) = channel.sent
+    assert WARNING[0] not in message
+
+
+async def test_an_approval_question_too_long_for_one_message_is_split_posting_every_line(tmp_path):
+    """Eighty staged penalties and forty drivers warned of make a question several messages long.
+    It is posted in as many parts as it needs (#722), each within Discord's limit, every line
+    whole and in order, its buttons on the last part, and every part's id kept so that the next
+    staging withdraws the whole question."""
+    db_path = await _make_db(tmp_path)
+    state = _state(db_path)
+    state.staged.extend(
+        StagedPenalty(
+            driver_user_id=5000 + n, session_type=SessionType.FEATURE_RACE,
+            penalty_type="TIME", penalty_seconds=5,
+        )
+        for n in range(1, 81)
+    )
+    warning = [
+        "**Attendance limits reached on approval (40):**",
+        *(
+            f"• <@{5000 + n}> — 7 points, limit 6: approving moves them to Reserve."
+            for n in range(1, 41)
+        ),
+    ]
+    state.attendance = WarningAttendance(db_path, warning)
+    channel = _in_channel(state)
+
+    with in_a_job():
+        await _show_approval_step(MagicMock(), state)
+
+    assert len(channel.sent) > 1
+    assert all(len(text) <= DISCORD_MESSAGE_LIMIT for text in channel.sent)
+    posted = [line.strip() for text in channel.sent for line in text.split("\n")]
+    expected = [f"{n}. <@{5000 + n}> | Feature Race | **+5s**" for n in range(1, 81)] + warning
+    at = [posted.index(line) for line in expected]
+    assert at == sorted(at)
+    assert [view is not None for view in channel.views] == (
+        [False] * (len(channel.sent) - 1) + [True]
+    )
+    ids = [990000 + n for n in range(1, len(channel.sent) + 1)]
+    assert state.approval_message_ids == ids
+    assert state.approval_message_id == ids[-1]
 
 
 # ---------------------------------------------------------------------------

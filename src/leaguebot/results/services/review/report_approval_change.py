@@ -84,8 +84,14 @@ from leaguebot.core.services.seasons.season_service import round_called, set_rou
 from leaguebot.results.services.review import review_posting, review_verdicts
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.review.penalty_service import StagedPenalty, apply_penalties_on
-from leaguebot.results.services.review.review_state import _BEING_APPROVED, StagedPardon, review_stage_refusal
+from leaguebot.results.services.review.review_state import (
+    _BEING_APPROVED,
+    StagedPardon,
+    latest_round_reached,
+    review_stage_refusal,
+)
 from leaguebot.results.services.review.review_confirm_change import approval_wait_refusal
+from leaguebot.results.services.review.review_message_parts import parts_ending_at
 from leaguebot.results.services.review.review_prompts import _snapshot_staged_drivers_on
 from leaguebot.results.services.round_amendment.amendment_writes import held_by_amendment
 from leaguebot.results.services.points.scoring import _recompute_session_points_on
@@ -113,17 +119,6 @@ _CLOSE = "close"
 
 def _discarded(result: dict[str, Any] | None) -> bool:
     return "discarded" in (result or {})
-
-
-async def _latest_round(db: aiosqlite.Connection, round_id: int, division_id: int) -> int:
-    """The last round the attendance cascade from *round_id* reaches: the division's latest round
-    after it that is awaiting appeals or final, or *round_id* where there is none."""
-    later = [
-        r for r in await season_service.rounds_from_on(db, division_id, round_id)
-        if r.id != round_id
-        and r.status in (RoundStatus.AWAITING_APPEAL_VERDICTS.value, RoundStatus.FINAL.value)
-    ]
-    return later[-1].id if later else round_id
 
 
 def _plural(count: int, one: str, many: str) -> str:
@@ -191,16 +186,18 @@ def report_approval_change(
             )
             # Raises where a session cannot be scored: the save is rolled back whole.
             await _recompute_session_points_on(db, round_id)
+        # Report verdicts are in; the round now waits on appeals. Guarded against a round that
+        # has ended (#167): a settled round is never dragged back into an awaiting state. It is
+        # set before the attendance is recorded, so that a round approved after a later one counts
+        # as approved when the later round's total is carried forward (#722).
+        if not await set_round_status_on(db, round_id, RoundStatus.AWAITING_APPEAL_VERDICTS):
+            raise RuntimeError(f"round {round_id} has ended, so its reports cannot be approved")
         # The round's attendance, the pardons and the points carried forward are the hook's, in
         # this save: a fault in them fails the approval whole ("Whole approval fails").
         await attendance.record_on(db, round_id, division_id, pardons, when)
         await cascade_recompute_from_round_on(db, division_id, round_id, display_names(ctx))
-        # Report verdicts are in; the round now waits on appeals. Guarded against a round that
-        # has ended (#167): a settled round is never dragged back into an awaiting state.
-        if not await set_round_status_on(db, round_id, RoundStatus.AWAITING_APPEAL_VERDICTS):
-            raise RuntimeError(f"round {round_id} has ended, so its reports cannot be approved")
         after = await _snapshot_staged_drivers_on(db, round_id, division_id, staged)
-        latest = await _latest_round(db, round_id, division_id)
+        latest = await latest_round_reached(db, round_id, division_id)
 
         penalty_log = [
             {k: v for k, v in p.to_payload().items()
@@ -227,7 +224,8 @@ def report_approval_change(
             review_verdicts.plan_verdicts(round_id, round_number, "penalty_records", records)
         )
         then.extend(review_verdicts.plan_attendance(
-            latest, division_id, division_name, heading_round_id=round_id
+            latest, division_id, division_name, heading_round_id=round_id,
+            subject_round_id=round_id,
         ))
         then.extend(
             await plan_posts(
@@ -263,6 +261,10 @@ def report_approval_change(
                     "label": "Provisional Results",
                     "publish": not (row is not None and row["results_posted"]),
                     "old_prompt_id": ctx.payload.get("prompt_message_id"),
+                    "old_prompt_ids": await parts_ending_at(
+                        db, int(ctx.payload["round_id"]), "prompt_message_ids",
+                        ctx.payload.get("prompt_message_id"),
+                    ),
                     "round_number": ctx.payload.get("round_number"),
                     "division_name": ctx.payload.get("division_name"),
                 },
@@ -299,13 +301,15 @@ def report_approval_change(
         ).fetchone()
         if row is None or row["channel_id"] is None:
             raise LookupError(f"round {payload['round_id']} has no submission channel")
+        # A message posted in several comes down whole, the part carrying the buttons last: the
+        # press names that part alone, the rest are read from the row.
         takedowns = [
-            {"message_id": int(payload[key]), "what": what}
-            for key, what in (
-                ("prompt_message_id", "penalty review prompt"),
-                ("approval_message_id", "penalty approval message"),
+            {"message_id": part, "what": what}
+            for key, column, what in (
+                ("prompt_message_id", "prompt_message_ids", "penalty review prompt"),
+                ("approval_message_id", "approval_message_ids", "penalty approval message"),
             )
-            if payload.get(key) is not None
+            for part in await parts_ending_at(db, int(payload["round_id"]), column, payload.get(key))
         ]
         return FollowOn(
             REVIEW_PROMPT,

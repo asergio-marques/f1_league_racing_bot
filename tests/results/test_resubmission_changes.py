@@ -749,3 +749,37 @@ async def test_a_resubmission_s_picker_is_not_posted_once_cancel_has_ended_the_r
                 if "Select the points configuration" in str(message.content)]
     assert _pickers(league) == []
     assert await _rows(league, "SELECT message_id FROM config_choices") == []
+
+
+#: Round 3's prompt and approval question, each too long for one message and posted in two
+#: parts, the buttons on the second (#722). The prompt's second part is the one `_open` posts.
+EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART, APPROVAL_PART = 8780, 8781, 8782
+
+
+async def test_starting_a_resubmission_takes_down_every_part_of_a_split_prompt_and_approval_question(
+    tmp_path, monkeypatch,
+):
+    """Round 3's review prompt and its approval question were each too long for one message and
+    were posted in two parts, the buttons on the second. Alex presses Resubmit and the queue
+    runs. Every part of both is deleted, not only the parts carrying the buttons, and each before
+    the announcement is posted: a part left up would show a review the resubmission has set
+    aside."""
+    league = await _reviewing(tmp_path, monkeypatch)
+    [prompt] = _prompts(league)
+    sub = league.channel(SUBMISSION_CHANNEL)
+    sub.seed(EARLIER_PROMPT_PART, "penalty review, part 1")
+    sub.seed(EARLIER_APPROVAL_PART, "approve these penalties?, part 1")
+    sub.seed(APPROVAL_PART, "approve these penalties?, part 2")
+    state = _prompt_view(league).state
+    state.prompt_message_ids = [EARLIER_PROMPT_PART, prompt]
+    state.approval_message_id = APPROVAL_PART
+    state.approval_message_ids = [EARLIER_APPROVAL_PART, APPROVAL_PART]
+    parts = [EARLIER_PROMPT_PART, prompt, EARLIER_APPROVAL_PART, APPROVAL_PART]
+
+    await _press_resubmit(league)
+
+    assert await stopped_job(league.db_path) is None
+    assert [part for part in parts if part in sub.messages] == []
+    announced = league.events.index(("send", SUBMISSION_CHANNEL, _announcement(league).id))
+    for part in parts:
+        assert league.events.index(("delete", SUBMISSION_CHANNEL, part)) < announced

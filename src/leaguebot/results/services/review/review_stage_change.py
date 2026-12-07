@@ -68,6 +68,14 @@ from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review import review_state, appeals_review_views, penalty_review_views
 from leaguebot.results.services.review.review_state import PenaltyReviewState, StagedPardon, held_review
 from leaguebot.results.services.review import review_posting
+from leaguebot.results.services.review.review_message_parts import (
+    delete_parts,
+    ids_as_text,
+    ids_from_text,
+    parts_left_by,
+    standing_parts,
+)
+from leaguebot.framework.utils.channels import as_text_channel
 
 __all__ = ["KIND", "review_stage_change"]
 
@@ -76,6 +84,7 @@ KIND = "results.review.stage"
 STAGE = "stage"
 WITHDRAW_APPROVAL = review_posting.WITHDRAW_APPROVAL
 REDRAW = "redraw"
+DELETE_SUPERSEDED = "delete_superseded"
 
 #: What an item staged is, as the payload names it.
 PENALTY = "penalty"
@@ -152,6 +161,22 @@ async def approval_on_the_row(db_path: str, round_id: int) -> int | None:
     )
 
 
+async def approval_parts_on_the_row(db_path: str, round_id: int) -> list[int]:
+    """Every part of the approval question the submission's row names, in the order posted, the
+    one carrying the buttons last: none where it names none."""
+    async with get_connection(db_path) as db:
+        row = await (
+            await db.execute(
+                "SELECT approval_message_id, approval_message_ids FROM round_submission_channels "
+                "WHERE round_id = ?",
+                (round_id,),
+            )
+        ).fetchone()
+    if row is None or row["approval_message_id"] is None:
+        return []
+    return standing_parts(ids_from_text(row["approval_message_ids"]), int(row["approval_message_id"]))
+
+
 async def _stage(ctx: StepContext) -> StepResult:
     """Apply the item to the review, and plan the withdrawal of the approval message standing and
     the prompt's redraw, in that order. The one line the staging leaves is written here, where it
@@ -161,17 +186,19 @@ async def _stage(ctx: StepContext) -> StepResult:
         return StepResult(result={"dropped": True})
     _apply(state, ctx.payload)
     then: list[PlannedStep] = []
-    approval = None
+    approval: list[int] = []
     if not ctx.payload.get("appeals"):
         # The appeals stage has no approval message of its own: the report stage's is not its to
-        # withdraw. An amendment's is the state's alone: the row is the submission's.
-        approval, state.approval_message_id = state.approval_message_id, None
-        if approval is None and not ctx.payload.get("amendment"):
-            approval = await approval_on_the_row(ctx.db_path, state.round_id)
-    if approval is not None:
+        # withdraw. An amendment's is the state's alone: the row is the submission's. A question
+        # posted in several messages is withdrawn whole, the part with the buttons last.
+        approval = standing_parts(state.approval_message_ids, state.approval_message_id)
+        state.approval_message_id, state.approval_message_ids = None, []
+        if not approval and not ctx.payload.get("amendment"):
+            approval = await approval_parts_on_the_row(ctx.db_path, state.round_id)
+    for part in approval:
         then.append(PlannedStep(WITHDRAW_APPROVAL, {
             "round_id": state.round_id, "channel_id": state.submission_channel_id,
-            "message_id": approval, "what": "approval message", "kind": "owned",
+            "message_id": part, "what": "approval message", "kind": "owned",
         }))
     then.append(PlannedStep(REDRAW, {}))
     log = ctx.payload["log"]
@@ -183,15 +210,77 @@ async def _stage(ctx: StepContext) -> StepResult:
 
 async def _redraw(ctx: StepContext) -> StepResult:
     """Edit the review's prompt to show what is staged, as the review's own refresh does (it
-    raises, to stop the round's lane at this job, where Discord refuses the edit)."""
+    raises, to stop the round's lane at this job, where Discord refuses the edit). Where the text
+    now needs another number of messages the prompt is posted afresh, and the parts it supersedes
+    are deleted by steps of their own after this one, whose record names the new parts."""
     state = _review(ctx.payload)
     if state is None:
         return StepResult(result={"gone": True})
-    if ctx.payload.get("appeals"):
+    appeals = bool(ctx.payload.get("appeals"))
+
+    def standing() -> list[int]:
+        return standing_parts(
+            *(
+                (state.appeals_prompt_message_ids, state.appeals_prompt_message_id) if appeals
+                else (state.prompt_message_ids, state.prompt_message_id)
+            )
+        )
+
+    kept = ctx.kept or {}
+    # A try whose redraw returned but whose record failed has left the prompt standing in the
+    # parts the state now names, and the parts it superseded still to delete: neither is to be
+    # taken down here as a refused try's parts are. A try refused part-way through posting the
+    # prompt afresh left the parts it posted standing, beside the prompt as it was.
+    carried = [int(part) for part in kept.get("superseded") or []] if kept.get("drawn") else []
+    left = [] if kept.get("drawn") else [
+        part for part in parts_left_by(kept) if part not in standing()
+    ]
+    channel = as_text_channel(state.bot.get_channel(state.submission_channel_id))
+    if left and channel is not None:
+        await delete_parts(channel, left, what="part of the prompt a refused try left")
+
+    before = standing()
+    if appeals:
         await appeals_review_views._refresh_appeals_prompt(state)
     else:
         await penalty_review_views._refresh_prompt(state)
-    return StepResult(result={"drawn": True})
+    parts = standing()
+    superseded = list(dict.fromkeys(
+        part for part in [*carried, *before] if part not in parts
+    ))
+    return StepResult(
+        result={
+            "drawn": True, "appeals": appeals, "persist": not state.is_amendment,
+            "message_ids": list(parts), "superseded": superseded,
+        },
+        then=tuple(
+            PlannedStep(DELETE_SUPERSEDED, {
+                "round_id": state.round_id, "channel_id": state.submission_channel_id,
+                "message_id": part, "what": "superseded part of the prompt", "kind": "owned",
+            })
+            for part in superseded
+        ),
+    )
+
+
+async def _record_redraw(
+    db: aiosqlite.Connection, ctx: StepContext, result: StepResult
+) -> None:
+    """The record of a redraw: the submission row names the parts the prompt now stands in, the
+    last carrying the buttons. An amendment keeps its prompt in memory alone, and a redraw that
+    found no prompt names none."""
+    drawn = result.result or {}
+    parts = [int(part) for part in drawn.get("message_ids") or []]
+    if not parts or not drawn.get("persist"):
+        return
+    ids, last = (
+        ("appeals_prompt_message_ids", "appeals_prompt_message_id") if drawn.get("appeals")
+        else ("prompt_message_ids", "prompt_message_id")
+    )
+    await db.execute(
+        f"UPDATE round_submission_channels SET {last} = ?, {ids} = ? WHERE round_id = ?",
+        (parts[-1], ids_as_text(parts), int(ctx.payload["round_id"])),
+    )
 
 
 async def _describe_stage(ctx: StepContext) -> str:
@@ -247,7 +336,10 @@ def review_stage_change() -> ChangeType:
         WITHDRAW_APPROVAL: review_posting.delete_message_step(
             WITHDRAW_APPROVAL, record=review_posting.clear_approval_on_the_row,
         ),
-        REDRAW: Step(REDRAW, StepKind.EDIT, _redraw, describe=_describe_redraw),
+        DELETE_SUPERSEDED: review_posting.delete_message_step(DELETE_SUPERSEDED),
+        REDRAW: Step(
+            REDRAW, StepKind.EDIT, _redraw, describe=_describe_redraw, record=_record_redraw,
+        ),
     }
     return ChangeType(
         kind=KIND,

@@ -20,7 +20,7 @@ from leaguebot.core.models.season import SeasonStatus
 from leaguebot.core.models.season_end import COMPLETION
 from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.framework.services.posting.owned_channel_handler import post_in_owned_channel
+from leaguebot.results.services.review.review_message_parts import post_in_parts
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.models.session_result import OutcomeModifier
 from leaguebot.framework.utils.league_bot import LeagueBot
@@ -862,11 +862,10 @@ async def run_amendment_review_stages(
 
     view = PenaltyReviewView(state=state)
     content = await _render_prompt_content(state)
-    message_id = await post_in_owned_channel(
-        channel, content, mentions=discord.AllowedMentions.none(), view=view
-    )
-    state.prompt_message_id = message_id
-    bot.add_view(view, message_id=message_id)
+    parts = await post_in_parts(channel, content, view=view, what="amendment report prompt")
+    state.prompt_message_ids = parts
+    state.prompt_message_id = parts[-1]
+    bot.add_view(view, message_id=parts[-1])
 
     return state
 

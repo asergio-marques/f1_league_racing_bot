@@ -24,8 +24,10 @@ drivers' display names the standings are ordered on, so that the save awaits not
 connection. `apply` is **one save for everything the approval writes**: the staged points replace
 the season's own (`season_points_service.install_staged_points_on`), every raced session is scored
 again, every division's standings are recomputed, and attendance is recalculated through the hook
-at each division's latest approved round. A fault in any of it rolls the whole save back, the season
-keeps its points, the staged changes and amendment mode, and the queue stops at it to retry. The save
+at each division's latest approved round, its points and totals only: a points amendment changes
+nobody's attendance, so no attended flag is rebuilt from the results (`rebuild=False`). A fault in
+any of it rolls the whole save back, the season keeps its points, the staged changes and amendment
+mode, and the queue stops at it to retry. The save
 then plans each division's attendance sheet and sanctions (`review_verdicts`), where each driver's
 sanction is a job of its own that stops the queue, and **after every division's, the posts**
 (`review_posting.plan_division_posts`, each replacement posted before the old message is deleted),
@@ -50,7 +52,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any
 
 import aiosqlite
 
@@ -63,7 +65,6 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
-from leaguebot.core.models.round import RoundStatus
 from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.services.queue.queue_records import (
     in_hand,
@@ -75,11 +76,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
-from leaguebot.core.services.seasons.season_service import (
-    division_rounds_in_order_on,
-    live_season,
-    season_divisions_on,
-)
+from leaguebot.core.services.seasons.season_service import live_season
 from leaguebot.framework.utils.log_lines import refusal_line, refuse, reply_reason
 from leaguebot.core.utils.season_gate import stage_refusal
 from leaguebot.results.services.review import review_posting, review_verdicts
@@ -88,6 +85,7 @@ from leaguebot.results.services.points.points_amendment_faults import (
     approval_faults,
 )
 from leaguebot.results.services.points.amendment_mode_service import (
+    approval_divisions_on,
     get_amendment_state,
     validate_modification_ordering,
 )
@@ -212,36 +210,6 @@ async def refuse_while_approval_in_hand(
     return True
 
 
-class _Division(NamedTuple):
-    """One division of the season as the approval reads it."""
-
-    id: int
-    name: str
-    #: The first round that was not cancelled, None where it has none.
-    first_round_id: int | None
-    #: The latest round awaiting appeal verdicts or final, None where it has none.
-    latest_round_id: int | None
-
-
-async def _divisions(db: aiosqlite.Connection, season_id: int) -> list[_Division]:
-    """The season's divisions in tier order, a cancelled one included, each with its first round
-    that was not cancelled and its latest round awaiting appeals or final (None where it has
-    none), read through core's services."""
-    divisions: list[_Division] = []
-    for division in await season_divisions_on(db, season_id):
-        rounds = await division_rounds_in_order_on(db, division.id)
-        first = next((r.id for r in rounds if r.status != RoundStatus.CANCELLED), None)
-        latest = next(
-            (
-                r.id for r in reversed(rounds)
-                if r.status in (RoundStatus.AWAITING_APPEAL_VERDICTS, RoundStatus.FINAL)
-            ),
-            None,
-        )
-        divisions.append(_Division(division.id, division.name, first, latest))
-    return divisions
-
-
 def _applied(ctx: OutcomeContext) -> bool:
     """Whether the save went through: it was done, and neither it nor a job it waits on was
     discarded or dropped."""
@@ -349,7 +317,7 @@ def points_amendment_change(
     async def plan_names(ctx: StepContext) -> StepResult:
         """Plan one `names` job for each division with a round that was not cancelled."""
         async with get_connection(ctx.db_path) as db:
-            divisions = await _divisions(db, int(ctx.payload["season_id"]))
+            divisions = await approval_divisions_on(db, int(ctx.payload["season_id"]))
         return StepResult(
             result={"divisions": len(divisions)},
             then=tuple(
@@ -373,7 +341,7 @@ def points_amendment_change(
             return StepResult(result={"refused": refused.reply, "reason": refused.reason})
         await rescore_season(db, season_id)
 
-        divisions = await _divisions(db, season_id)
+        divisions = await approval_divisions_on(db, season_id)
         for division in divisions:
             if division.first_round_id is not None:
                 await cascade_recompute_from_round_on(
@@ -385,7 +353,9 @@ def points_amendment_change(
         for division in divisions:
             if division.latest_round_id is not None:
                 latest[division.id] = division.latest_round_id
-                await attendance.recalculate_on(db, division.latest_round_id, division.id)
+                await attendance.recalculate_on(
+                    db, division.latest_round_id, division.id, rebuild=False
+                )
 
         # Every division's sheet and sanctions go before any division's posts, so that a sack
         # reaching another division is made before that division's tables are drawn (#712).

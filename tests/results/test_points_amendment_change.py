@@ -1238,6 +1238,62 @@ async def test_attendance_off_posts_no_sheet_and_applies_no_sanction(tmp_path):
     assert updated_reply(press) == SUCCESS
 
 
+async def test_a_points_amendment_keeps_a_driver_recorded_as_attending_the_latest_round(
+    tmp_path,
+):
+    """Pro alone, attendance on with no threshold, through attendance's own hook. Lewis and Max
+    hold seats in Pro and are both recorded as having attended round 2, its latest approved round,
+    with no attendance points; Max holds no result in round 2. A points amendment raising P1 to
+    26 is approved: the win pays 26, and Max is still recorded as attending round 2 with no
+    points, a points amendment changing nobody's attendance."""
+    from leaguebot.attendance.services.hooks.attendance_after_review import (
+        AttendanceAfterReview,
+    )
+    from tests.support.points_league import SEASON_ID, make_db, session_id
+
+    path = await make_db(tmp_path, attendance=True, staged={1: 26}, divisions=(PRO,),
+                         cancelled_division=False)
+    async with get_connection(path) as db:
+        await db.execute("UPDATE attendance_config SET autoreserve_threshold = NULL")
+        for number, profile in enumerate((LEWIS_PROFILE, MAX_PROFILE), start=1):
+            seat = await db.execute(
+                "INSERT INTO team_seats (team_instance_id, seat_number, driver_profile_id) "
+                "VALUES (?, ?, ?)",
+                (3000 + PRO, number, profile),
+            )
+            await db.execute(
+                "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                "division_id, team_seat_id, committed) VALUES (?, ?, ?, ?, 1)",
+                (profile, SEASON_ID, PRO, seat.lastrowid),
+            )
+            await db.execute(
+                "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+                "rsvp_status, attended, points_awarded, total_points_after) "
+                "VALUES (?, ?, ?, 'ACCEPTED', 1, 0, 0)",
+                (round_id(PRO, 2), PRO, profile),
+            )
+        await db.execute(
+            "DELETE FROM race_session_results WHERE session_result_id = ? AND driver_user_id = ?",
+            (session_id(PRO, 2), MAX),
+        )
+        await db.commit()
+    bot = await _bot_recording_reposts(
+        path, [], attendance_hook_of=lambda bot, _path: AttendanceAfterReview(bot, MagicMock()),
+    )
+
+    await _approve(path, SEASON_ID, bot)
+
+    assert (await _race_points(path, session_id(PRO, 2)))[LEWIS][0] == 26
+    async with get_connection(path) as db:
+        cursor = await db.execute(
+            "SELECT attended, points_awarded FROM driver_round_attendance "
+            "WHERE round_id = ? AND driver_profile_id = ?",
+            (round_id(PRO, 2), MAX_PROFILE),
+        )
+        row = await cursor.fetchone()
+    assert (row["attended"], row["points_awarded"]) == (1, 0)
+
+
 async def test_the_sanction_cards_go_beneath_the_round_s_recorded_banner(tmp_path):
     """A banner is recorded for Pro's round 2, where Max's autoreserve falls due: his card goes
     beneath it, no heading is planned and the banner stands."""

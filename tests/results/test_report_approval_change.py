@@ -48,6 +48,7 @@ from tests.support.change_queue import (
 )
 from tests.support.mentions import NOBODY, notified
 from tests.support.review_league import (
+    a_round_to_come,
     attendance_after_review_of,
     APPROVAL,
     AMEND_CHANNEL,
@@ -607,8 +608,24 @@ async def test_a_discarded_verdict_is_named_incomplete_and_the_manager_is_told_t
     assert (await penalty_records(league.db_path))[0]["announcement_message_id"] is None
 
 
-async def test_a_discarded_apply_reopens_the_review_with_a_fresh_prompt(tmp_path):
+
+
+@pytest.mark.parametrize("split", [
+    pytest.param(False, id="one-message"),
+    pytest.param(True, id="several-parts"),
+])
+async def test_a_discarded_apply_reopens_the_review_with_a_fresh_prompt(tmp_path, split):
+    """The approval's apply is discarded: nothing is changed, and the review is opened again with
+    a fresh prompt in place of the dead one. Where the dead prompt was too long for one message
+    and was posted in two parts, the buttons on the second, both parts are taken down (#722),
+    though the press carries only the part with the buttons."""
     league = await review_league(tmp_path)
+    if split:
+        async with get_connection(league.db_path) as db:
+            await db.execute("UPDATE round_submission_channels SET prompt_message_ids = ?",
+                             (f"[{EARLIER_PROMPT_PART}, {PROMPT}]",))
+            await db.commit()
+        league.channel(SUBMISSION_CHANNEL).seed(EARLIER_PROMPT_PART, "penalty review, part 1")
     with points_fail():
         interaction = await _approve(league)
         await run_queue(league.bot)
@@ -619,6 +636,7 @@ async def test_a_discarded_apply_reopens_the_review_with_a_fresh_prompt(tmp_path
     assert len(reopened) == 1
     assert reopened[0]["origin"] == "BOT"
     assert PROMPT not in league.channel(SUBMISSION_CHANNEL).messages
+    assert EARLIER_PROMPT_PART not in league.channel(SUBMISSION_CHANNEL).messages
     fresh = await one(league.db_path, "SELECT prompt_message_id FROM round_submission_channels")
     assert fresh != PROMPT and fresh in league.channel(SUBMISSION_CHANNEL).messages
     reply = updated_reply(interaction)
@@ -1168,10 +1186,13 @@ async def test_a_fault_working_out_the_cards_heading_rolls_the_sanction_back(
     assert await one(league.db_path, "SELECT COUNT(*) FROM sanction_written") == 0
 
 
-#: What a league admin is told where the job working out who is owed a sanction was discarded.
+#: What a league admin is told where the job working out who is owed a sanction was discarded,
+#: after round 3's reports were approved with round 4 already final: the sync named is round 3's,
+#: the round the approval concerns, and not round 4's, the division's last round, at which a sync
+#: applies nothing (#722).
 SANCTIONS_PLAN_DISCARDED = (
     "⚠️ The attendance sanctions of Pro were not worked out, so none was applied. Repair the "
-    "cause, then run `/attendance sync division:Pro round:4`."
+    "cause, then run `/attendance sync division:Pro round:3`."
 )
 
 
@@ -1207,10 +1228,12 @@ async def test_a_discarded_sanctions_plan_makes_the_penalty_approval_incomplete_
     tmp_path,
 ):
     """A league admin discards the job working out which drivers of Pro are owed an attendance
-    sanction, after the reports were approved with attendance on. No sanction was weighed, so
-    the approval is `Incomplete`, its reply and log line naming the sanctions not worked out and
-    the `attendance sync` command that finishes them, never `Success` (attendance
-    specification, "A run of the sanctions that cannot begin at all")."""
+    sanction, after round 3's reports were approved with attendance on, round 4, the division's
+    last round, being already final. No sanction was weighed, so the approval is `Incomplete`, its
+    reply and log line naming the sanctions not worked out and the `attendance sync` command that
+    finishes them, never `Success` (attendance specification, "A run of the sanctions that cannot
+    begin at all"). The command names round 3, the round approved, and not round 4, at which a
+    sync applies nothing (#722)."""
     league = await review_league(tmp_path, attendance=True)
     league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
     league.attendance.candidates_fail = RuntimeError("database is locked")
@@ -1417,10 +1440,12 @@ async def test_an_autoreserve_is_checked_before_it_is_saved(tmp_path):
 async def test_a_discarded_check_leaves_the_autoreserve_unapplied_and_named_with_attendance_sync(
     tmp_path,
 ):
-    """Max is owed an autoreserve in Pro, and its check finds Pro has no Reserve team, stopping
+    """Max is owed an autoreserve in Pro on the approval of round 3's reports, round 4, the
+    division's last round, being already final; its check finds Pro has no Reserve team, stopping
     the queue at the check. A league admin discards it: Max is not sanctioned, no role is changed
     and no card posted, and the reply and the log say his autoreserve was not applied, naming
-    `/attendance sync`."""
+    `/attendance sync division:Pro round:3`, the round approved, and not round 4, at which a sync
+    applies nothing (#722)."""
     league = await review_league(tmp_path, attendance=True)
     league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
     league.attendance.check_fails = {
@@ -1438,9 +1463,10 @@ async def test_a_discarded_check_leaves_the_autoreserve_unapplied_and_named_with
     assert league.attendance._calls("announce_sanction") == []
     reply = updated_reply(interaction)
     assert f"The autoreserve of <@{MAX}> was not applied" in reply
-    assert "/attendance sync" in reply
+    assert "`/attendance sync division:Pro round:3`" in reply
     # The log channel wraps the mention in code, so that it names without notifying.
     assert f"The autoreserve of `<@{MAX}>` was not applied" in league.log()
+    assert "`/attendance sync division:Pro round:3`" in league.log()
 
 
 async def test_a_test_driver_s_sanction_plans_no_role_job(tmp_path):
@@ -1652,7 +1678,9 @@ async def test_a_lineup_refused_after_a_sanction_is_retried_as_text(tmp_path):
 async def _lewis_owed_an_autoreserve(league: ReviewLeague) -> None:
     """Division 11 sets an autoreserve threshold of one point and has a Reserve team with a free
     seat. Lewis, in the seat of team 3001, raced round 4, the last final round and so where the
-    division's totals stand, without an RSVP, which puts him on the threshold."""
+    division's totals stand, without an RSVP, which puts him on the threshold. Round 5 is still
+    to run, so round 4 is not the division's last round."""
+    await a_round_to_come(league.db_path)
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE attendance_config SET autoreserve_threshold = 1")
         seat = await db.execute(
@@ -1750,6 +1778,71 @@ async def test_a_sanction_posts_each_lineup_it_touches_once(tmp_path):
                and "9099" in (row["payload"] or "")]
     assert len(deletes) == 1
     assert [event for event in league.events if event[1] == 9098] == [("delete", 9098, 9099)]
+
+
+async def test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_total(tmp_path):
+    """Attendance is on, with its real hook and the real placement service. Pro's autoreserve
+    threshold is two points and each penalty one. Round 4 is already final and round 5 still to
+    run; Lewis raced round 3 and round 4 without an RSVP, a point each. Alex approves round 3's
+    reports after round 4: round 4's stored total for Lewis counts round 3's point as well as
+    its own, two, and so Lewis, whom round 3 takes to the limit before the division's last
+    round, is moved to Pro's Reserve team."""
+    from leaguebot.attendance.services.hooks.attendance_after_review import AttendanceAfterReview
+    from leaguebot.core.services.drivers.lineup_posting import LineupPosted, LineupPoster
+    from leaguebot.core.services.drivers.placement_service import PlacementService
+    from leaguebot.core.services.drivers.team_role_service import TeamRoleService
+    from tests.support.review_league import channel
+
+    def _hook(bot: Any, db_path: str) -> Any:
+        roles = TeamRoleService(db_path)
+        roles._grant_roles = AsyncMock()
+        roles._revoke_roles = AsyncMock()
+        roles.grant_roles = AsyncMock()
+        roles.revoke_roles = AsyncMock()
+        poster = LineupPoster(db_path)
+        poster._refresh_lineup_post = AsyncMock(return_value=LineupPosted(
+            message_id=9100, channel_id=9101, previous=None, previous_channel=None,
+            division_name="Pro", form="text",
+        ))
+        placement = PlacementService(db_path, roles=roles)
+        return AttendanceAfterReview(bot, placement, roles=roles, lineups=poster)
+
+    league = await review_league(tmp_path, attendance=True, attendance_hook=_hook)
+    await _lewis_owed_an_autoreserve(league)
+    league.channels[707] = channel(707, league.events)
+    league.channels[707].guild = league.guild
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE attendance_config SET autoreserve_threshold = 2")
+        await db.execute(
+            "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+            "rsvp_status, attended) VALUES (?, ?, ?, 'NO_RSVP', 1)",
+            (ROUND_ID, DIVISION_ID, LEWIS_PROFILE),
+        )
+        await db.execute(
+            "INSERT INTO attendance_division_config (division_id, attendance_channel_id) "
+            "VALUES (?, ?)",
+            (DIVISION_ID, "707"),
+        )
+        await db.commit()
+    set_user(league.bot, MagicMock(id=9000))
+    league.bot.user.__str__.return_value = "LeagueBot"
+
+    await _approve(league, staged=[penalty(LEWIS)])
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    assert await one(
+        league.db_path,
+        "SELECT total_points_after FROM driver_round_attendance "
+        "WHERE round_id = ? AND driver_profile_id = ?", LATER_ROUND_ID, LEWIS_PROFILE,
+    ) == 2, "round 4's total left out round 3's point"
+    assert await one(
+        league.db_path,
+        "SELECT ti.is_reserve FROM driver_season_assignments dsa "
+        "JOIN team_seats ts ON ts.id = dsa.team_seat_id "
+        "JOIN team_instances ti ON ti.id = ts.team_instance_id "
+        "WHERE dsa.driver_profile_id = ?", LEWIS_PROFILE,
+    ) == 1, "Lewis was not moved to the Reserve team"
 
 
 @pytest.mark.parametrize("case", [
@@ -1952,21 +2045,45 @@ async def test_the_approval_writes_penalty_review_approved_with_its_audit_body(t
     assert "AWAITING_APPEAL_VERDICTS" in line
 
 
-async def test_the_prompt_and_approval_message_are_taken_down_after_the_reposts(tmp_path):
+#: The earlier parts of a prompt and of an approval question each too long for one message, the
+#: parts carrying the buttons being `PROMPT` and `APPROVAL` (#722).
+EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART = 8890, 8891
+
+
+@pytest.mark.parametrize("split", [
+    pytest.param(False, id="one-message-each"),
+    pytest.param(True, id="several-parts-each"),
+])
+async def test_the_prompt_and_approval_message_are_taken_down_after_the_reposts(tmp_path, split):
+    """Approving the reports takes the review's prompt and its approval question down, after the
+    reposts. Where each was too long for one message and was posted in two parts, the buttons on
+    the second, every part of both is taken down (#722), though the press carries only the parts
+    with the buttons."""
     league = await review_league(tmp_path)
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE round_submission_channels SET approval_message_id = ?",
                          (APPROVAL,))
+        if split:
+            await db.execute(
+                "UPDATE round_submission_channels SET prompt_message_ids = ?, "
+                "approval_message_ids = ?",
+                (f"[{EARLIER_PROMPT_PART}, {PROMPT}]", f"[{EARLIER_APPROVAL_PART}, {APPROVAL}]"),
+            )
         await db.commit()
+    parts = [PROMPT, APPROVAL]
+    if split:
+        league.channel(SUBMISSION_CHANNEL).seed(EARLIER_PROMPT_PART, "penalty review, part 1")
+        league.channel(SUBMISSION_CHANNEL).seed(EARLIER_APPROVAL_PART, "approve, part 1")
+        parts += [EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART]
     await _approve(league, approval=APPROVAL)
     await run_queue(league.bot)
 
     submission = league.channel(SUBMISSION_CHANNEL).messages
-    assert PROMPT not in submission and APPROVAL not in submission
+    assert not [part for part in parts if part in submission]
     events = league.events
     posted = events.index(("send", RESULTS_CHANNEL, league.sent_to(RESULTS_CHANNEL)[0]))
-    assert events.index(("delete", SUBMISSION_CHANNEL, PROMPT)) > posted
-    assert events.index(("delete", SUBMISSION_CHANNEL, APPROVAL)) > posted
+    for part in parts:
+        assert events.index(("delete", SUBMISSION_CHANNEL, part)) > posted
 
 
 async def test_the_appeals_prompt_id_is_saved(tmp_path):

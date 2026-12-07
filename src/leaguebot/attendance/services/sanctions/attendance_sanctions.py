@@ -17,7 +17,8 @@ from leaguebot.attendance.services.sheet import attendance_sheet
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.services.drivers.driver_service import driver_test_names_on
 from leaguebot.core.services.drivers.team_service import TeamService, division_team_references
-from leaguebot.core.services.seasons.season_service import division_on
+from leaguebot.core.models.round import RoundStatus
+from leaguebot.core.services.seasons.season_service import division_on, division_round_states_on
 
 
 class SanctionNotApplicable(Exception):
@@ -52,13 +53,56 @@ async def _display_name_of(db_path: str, discord_user_id: int) -> str | None:
         return await _display_name_on(db, discord_user_id)
 
 
-async def owed_sanctions(
-    db_path: str, round_id: int, division_id: int, season_id: int | None = None, *, db=None
-) -> tuple[list[dict], list[tuple[int, int]]]:
-    """The sanctions the division's drivers owe at *round_id*, and who is passed over.
+async def _judged_round_on(db, subject_round_id: int, division_id: int) -> int | None:
+    """The round whose totals decide who is owed a sanction for a change concerning
+    *subject_round_id*, or None where nobody is.
 
-    The first list holds a candidate for each full-time driver whose total as at *round_id*
-    is over a threshold and who is not already sanctioned: ``driver_profile_id``,
+    A division's **last round** is its highest-numbered round that is not cancelled: where none
+    is still to be raced, nobody has a race left to be sanctioned for. A round is **approved**
+    once it awaits its appeals' verdicts or is final. The rule, decided in #722:
+
+    - where the subject is the division's last round, nobody is sanctioned, a driver already over
+      the limit beforehand included (a sanction discarded, or a record corrected);
+    - otherwise the judged round (``J``) is the latest approved round of the division that is not
+      its last, from the subject on, the subject itself counting as approved because the change
+      concerns it. A driver is owed what their total reaches at ``J``. Totals only grow, so a
+      correction that takes a driver over the limit at an earlier round has them over it at ``J``
+      (the rule for a late correction, decided 2026-10-09, stands), and a driver who first reaches
+      the limit at the last round is never sanctioned.
+
+    Mid-season ``J`` is the latest approved round, as the sanctions were always judged. Reads only.
+    """
+    states = await division_round_states_on(db, division_id)
+    subject = states.get(subject_round_id)
+    if subject is None or subject[1] == RoundStatus.CANCELLED.value:
+        return None
+    subject_number = subject[0]
+    last_number = max(
+        number for number, status in states.values() if status != RoundStatus.CANCELLED.value
+    )
+    if subject_number >= last_number:
+        return None
+    approved = (RoundStatus.AWAITING_APPEAL_VERDICTS.value, RoundStatus.FINAL.value)
+    judged = [
+        (number, round_id)
+        for round_id, (number, status) in states.items()
+        if subject_number <= number < last_number
+        and (status in approved or round_id == subject_round_id)
+    ]
+    return max(judged)[1]
+
+
+async def owed_sanctions(
+    db_path: str, subject_round_id: int, division_id: int, season_id: int | None = None, *, db=None
+) -> tuple[list[dict], list[tuple[int, int]]]:
+    """The sanctions the division's drivers owe for a change concerning *subject_round_id*, and
+    who is passed over.
+
+    The round whose totals are read is `_judged_round_on`'s: the division's latest approved round
+    that is not its last, from the subject on, and none at all, so no sanction, where the subject
+    is the division's last round (see there for the rule set). The first list holds a candidate
+    for each full-time driver whose total as at that round is over a threshold and who is not
+    already sanctioned: ``driver_profile_id``,
     ``driver_user_id``, ``sanction`` (``"AUTOSACK"``, which supersedes ``"AUTORESERVE"``,
     FR-025) and ``other_divisions``, the divisions an autosack reaches (issue #220), as the
     sheet of each is posted again. The second holds the ``(profile id, total)`` of each driver
@@ -73,60 +117,78 @@ async def owed_sanctions(
     connection of its own would find the old ones.
     """
     async with attendance_scoring._shared_or_own(db_path, db) as db:
-        autoreserve_threshold, autosack_threshold = await _thresholds_on(db)
-        if not autoreserve_threshold and not autosack_threshold:
-            return [], []
         if season_id is None:
             division = await division_on(db, division_id)
             if division is None:
                 return [], []
             season_id = division.season_id
+        judged_round_id = await _judged_round_on(db, subject_round_id, division_id)
+        if judged_round_id is None:
+            return [], []
         cursor = await db.execute(
             """
             SELECT driver_profile_id, total_points_after FROM driver_round_attendance
             WHERE round_id = ? AND division_id = ? AND total_points_after IS NOT NULL
             """,
-            (round_id, division_id),
+            (judged_round_id, division_id),
         )
         totals = {int(row["driver_profile_id"]): row["total_points_after"] for row in await cursor.fetchall()}
-        placed = [
-            driver
-            for driver in await TeamService.placed_drivers_on(db, division_id)
-            if driver.profile_id in totals and not driver.is_reserve
-        ]
+        return await _owed_from_totals_on(db, totals, division_id, season_id)
 
-        owed: list[dict] = []
-        signed_off: list[tuple[int, int]] = []
-        for driver in placed:
-            profile_id = driver.profile_id
-            total = totals[profile_id] or 0
-            if autosack_threshold and total >= autosack_threshold:
-                if driver.current_state == "NOT_SIGNED_UP":
-                    signed_off.append((profile_id, total))
-                    continue
-                # Autosack takes every seat in every division (issue #220), so every division
-                # the driver sits in has its sheet posted again, not only this one.
-                owed.append({
-                    "driver_profile_id": profile_id,
-                    "driver_user_id": driver.discord_user_id,
-                    "sanction": "AUTOSACK",
-                    "other_divisions": [
-                        other
-                        for other in await TeamService.divisions_placed_in_on(db, profile_id, season_id)
-                        if other != division_id
-                    ],
-                })
-                continue  # autosack supersedes autoreserve (FR-025)
-            if autoreserve_threshold and total >= autoreserve_threshold:
-                # A driver placed in the division but not in its Reserve team is owed the move;
-                # one the division's own Reserve team already holds is skipped (FR-026), which
-                # the filter above has already left out.
-                owed.append({
-                    "driver_profile_id": profile_id,
-                    "driver_user_id": driver.discord_user_id,
-                    "sanction": "AUTORESERVE",
-                    "other_divisions": [],
-                })
+
+async def _owed_from_totals_on(
+    db, totals: dict[int, int], division_id: int, season_id: int
+) -> tuple[list[dict], list[tuple[int, int]]]:
+    """Who of the division's full-time drivers *totals* (profile id to total) puts over a
+    threshold, as `owed_sanctions` gives it: the candidates and the signed-off passed over.
+
+    Autosack supersedes autoreserve (FR-025), a driver in the Reserve team is passed over
+    without a word (FR-026), and a driver over the autosack threshold who is signed off is set
+    apart, not sanctioned. Both lists are empty where no threshold is set (FR-027). Reads only:
+    the one rule of who is owed, whether the totals are the stored ones or a projection's
+    (`sanction_warnings`).
+    """
+    autoreserve_threshold, autosack_threshold = await _thresholds_on(db)
+    if not autoreserve_threshold and not autosack_threshold:
+        return [], []
+    placed = [
+        driver
+        for driver in await TeamService.placed_drivers_on(db, division_id)
+        if driver.profile_id in totals and not driver.is_reserve
+    ]
+
+    owed: list[dict] = []
+    signed_off: list[tuple[int, int]] = []
+    for driver in placed:
+        profile_id = driver.profile_id
+        total = totals[profile_id] or 0
+        if autosack_threshold and total >= autosack_threshold:
+            if driver.current_state == "NOT_SIGNED_UP":
+                signed_off.append((profile_id, total))
+                continue
+            # Autosack takes every seat in every division (issue #220), so every division
+            # the driver sits in has its sheet posted again, not only this one.
+            owed.append({
+                "driver_profile_id": profile_id,
+                "driver_user_id": driver.discord_user_id,
+                "sanction": "AUTOSACK",
+                "other_divisions": [
+                    other
+                    for other in await TeamService.divisions_placed_in_on(db, profile_id, season_id)
+                    if other != division_id
+                ],
+            })
+            continue  # autosack supersedes autoreserve (FR-025)
+        if autoreserve_threshold and total >= autoreserve_threshold:
+            # A driver placed in the division but not in its Reserve team is owed the move;
+            # one the division's own Reserve team already holds is skipped (FR-026), which
+            # the filter above has already left out.
+            owed.append({
+                "driver_profile_id": profile_id,
+                "driver_user_id": driver.discord_user_id,
+                "sanction": "AUTORESERVE",
+                "other_divisions": [],
+            })
     return owed, signed_off
 
 

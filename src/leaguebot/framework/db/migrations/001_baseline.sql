@@ -327,6 +327,14 @@ CREATE TABLE round_submission_channels (
     -- approval_message_id: the report stage's approval question in the submission channel, saved
     -- with its post, so that a staging on a review built afresh withdraws it.
     approval_message_id INTEGER,
+    -- prompt_message_ids, appeals_prompt_message_ids, approval_message_ids: every message of the
+    -- prompt, of the appeals prompt and of the approval question, as a JSON list in the order
+    -- posted, since each runs to as many messages as its text needs. The column without the "s"
+    -- holds the LAST part, the one carrying the buttons (not the first, as results_message_ids
+    -- does), which a button's refusal on a replaced message compares.
+    prompt_message_ids TEXT,
+    appeals_prompt_message_ids TEXT,
+    approval_message_ids TEXT,
     -- resubmission_change: the change that started the round's latest resubmission, which each of
     -- its pickers is recorded under, so that a picker an earlier resubmission left cannot choose
     -- in a later one.

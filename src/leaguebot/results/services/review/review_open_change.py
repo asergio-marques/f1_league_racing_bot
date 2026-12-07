@@ -37,7 +37,8 @@ It is now a list of jobs the queue saves and resumes:
    **A Discard reopens the review** ("Discard reopens the review"):
    where `open` or the prompt's post was discarded, `close` asks, in its own save, as the bot,
    for `results.review.open` again, with the dead prompt's id as ``old_prompt_id`` (and
-   ``old_approval_id``, where the request carried one), so that a fresh prompt replaces it. Where the interim results already stand it asks with ``publish`` unset,
+   ``old_approval_id``, where the request carried one, and ``old_prompt_ids`` and ``old_approval_ids``,
+   every part of a message posted in several), so that a fresh prompt replaces it. Where the interim results already stand it asks with ``publish`` unset,
    as recovery does, and records them as posted in the same save. A discarded `open` wrote
    nothing, so the request it asks for carries the return (``returning`` and
    ``cancel_message_id``) on; so does a cancel whose prompt was discarded, its line still owed.
@@ -65,7 +66,11 @@ one a restart cut short), ``while_resubmitting`` (set on those first requests: t
 the request no longer due, or refuses it, where the round is no longer resubmitting, as its swap
 may have replaced the results while it waited), ``cancel_message_id``, ``old_prompt_id`` and
 ``old_approval_id`` (the approval message a restart left on the row, deleted once the new prompt
-stands, after the old prompt, and the row cleared).
+stands, after the old prompt, and the row cleared). ``old_prompt_ids`` and ``old_approval_ids``
+name every part of a prompt or approval question posted in several messages (#722), in the order
+posted, the one carrying the buttons last; the ``_id`` names that part alone, and stands for the
+whole where a request names no parts. Each part is deleted by a job of its own, earlier parts first,
+and the row is cleared with the last.
 
 **A restart that cut a resubmission short is ended in the opening's own jobs** (``returning`` =
 ``"restart"``, the bot's request). The collection lived in memory, so before anything else
@@ -132,6 +137,7 @@ from leaguebot.results.services.module.attendance_hook import AttendanceAfterRev
 from leaguebot.results.services.review import review_posting, review_verdicts
 from leaguebot.results.services.submission.result_submission_service import send_cancelled_line, take_down_cancel_message
 from leaguebot.results.services.review.review_state import ReadServerConfig
+from leaguebot.results.services.review.review_message_parts import ids_as_text, parts_of, standing_parts
 from leaguebot.results.services.review.review_prompts import _build_penalty_review_state, send_review_prompt
 from leaguebot.results.services.round_amendment.amendment_writes import held_by_amendment
 from leaguebot.results.services.publishing.results_post_service import _delete_posting
@@ -294,16 +300,18 @@ async def _post_review_prompt(
     guild = await _league_guild(ctx.bot)
     channel = _channel(guild, int(row["channel_id"]), "submission")
     # A try that posted the prompt and failed to save its id left the message standing.
-    kept = (ctx.kept or {}).get("message_id")
-    if kept is not None:
-        await _delete_posting(channel, int(kept), [int(kept)], label="penalty review prompt",
+    kept = parts_of(ctx.kept)
+    if kept:
+        await _delete_posting(channel, kept[-1], kept, label="penalty review prompt",
                               delete=delete_in_owned_channel, failures=[])
     state = await _build_penalty_review_state(
         ctx.bot, queue, server_config, router, attendance, round_id, int(row["division_id"]),
         channel.id,
     )
-    message_id = await send_review_prompt(ctx.bot, channel, state)
-    return StepResult(result={"message_id": message_id, "channel_id": channel.id})
+    parts = await send_review_prompt(ctx.bot, channel, state)
+    return StepResult(
+        result={"message_id": parts[-1], "message_ids": parts, "channel_id": channel.id}
+    )
 
 
 def _post_prompt_job(
@@ -337,9 +345,12 @@ async def _record_prompt(
         )
         posted = bool(ctx.payload.get("publish", True)) and not discarded
     await db.execute(
-        "UPDATE round_submission_channels SET prompt_message_id = ?, "
+        "UPDATE round_submission_channels SET prompt_message_id = ?, prompt_message_ids = ?, "
         "results_posted = CASE WHEN ? THEN 1 ELSE results_posted END WHERE round_id = ?",
-        (result.result["message_id"], int(posted), int(ctx.payload["round_id"])),
+        (
+            result.result["message_id"], ids_as_text(parts_of(result.result)), int(posted),
+            int(ctx.payload["round_id"]),
+        ),
     )
 
 
@@ -408,17 +419,17 @@ def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:
     ``pickers`` (each a ``message_id`` and ``channel_id``, read by the opening where a resubmission
     ends), each edited to say the resubmission ended."""
     steps = [PlannedStep(_POST_REVIEW_PROMPT)]
-    if payload.get("old_prompt_id") is not None:
+    for part in standing_parts(payload.get("old_prompt_ids") or [], payload.get("old_prompt_id")):
         steps.append(PlannedStep(DELETE_MESSAGE, {
-            "channel_id": channel_id, "message_id": int(payload["old_prompt_id"]),
+            "channel_id": channel_id, "message_id": int(part),
             "what": "penalty review prompt", "kind": "owned",
         }))
-    if payload.get("old_approval_id") is not None:
-        # The staged list the approval message confirmed was lost with the restart.
+    # The staged list the approval message confirmed was lost with the restart. Every part of it
+    # goes, the part carrying the buttons last, which is the one that clears the row.
+    for part in standing_parts(payload.get("old_approval_ids") or [], payload.get("old_approval_id")):
         steps.append(PlannedStep(review_posting.WITHDRAW_APPROVAL, {
             "round_id": int(payload["round_id"]), "channel_id": channel_id,
-            "message_id": int(payload["old_approval_id"]),
-            "what": "penalty approval message", "kind": "owned",
+            "message_id": int(part), "what": "penalty approval message", "kind": "owned",
         }))
     if payload.get("cancel_message_id") is not None:
         steps.append(PlannedStep(_TAKE_DOWN_CANCEL, {
@@ -522,7 +533,9 @@ async def _reopening(
         "label": payload.get("label") or "Provisional Results",
         "publish": not (stored is not None and stored["results_posted"]),
         "old_prompt_id": payload.get("old_prompt_id"),
+        "old_prompt_ids": payload.get("old_prompt_ids"),
         "old_approval_id": payload.get("old_approval_id"),
+        "old_approval_ids": payload.get("old_approval_ids"),
         "round_number": payload.get("round_number"),
         "division_name": payload.get("division_name"),
     }
@@ -562,7 +575,9 @@ def _hand_the_prompt_over(ctx: StepContext, channel_id: int) -> StepResult:
         "round_number": payload.get("round_number"),
         "division_name": payload.get("division_name"),
         "old_prompt_id": payload.get("old_prompt_id"),
+        "old_prompt_ids": payload.get("old_prompt_ids"),
         "old_approval_id": payload.get("old_approval_id"),
+        "old_approval_ids": payload.get("old_approval_ids"),
         "cancel_message_id": payload.get("cancel_message_id"),
         "pickers": (_open_result(ctx) or {}).get("pickers", []),
         "returning": payload.get("returning"),
@@ -1153,10 +1168,11 @@ def appeals_open_change(
             review_verdicts.POST_APPEALS_PROMPT,
             {"round_id": round_id, "division_id": facts.division_id},
         )]
-        if ctx.payload.get("old_prompt_id") is not None:
+        for part in standing_parts(
+            ctx.payload.get("old_prompt_ids") or [], ctx.payload.get("old_prompt_id")
+        ):
             then.append(PlannedStep(DELETE_MESSAGE, {
-                "channel_id": int(row["channel_id"]),
-                "message_id": int(ctx.payload["old_prompt_id"]),
+                "channel_id": int(row["channel_id"]), "message_id": int(part),
                 "what": "appeals review prompt", "kind": "owned",
             }))
         return StepResult(result={"planned": True}, then=tuple(then))
