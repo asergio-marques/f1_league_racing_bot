@@ -514,9 +514,10 @@ change's check drops it once the round is not called off, its division is cancel
 completed or cancelled, results is off, or a note of the round is recorded. Where the start has
 passed at the cancellation, the cancellation plans the same two notes at once, since no timer of
 the start is left to post them, and advance finds them recorded (`pending_steps`' `with_notes`).
-Advance offers the step while no note is recorded and the division has a results or a standings channel set: a note
-never posted leaves no record, so without that a division with neither channel would be offered the
-step on every advance and hold up the rounds behind it.
+When advance offers the step is the core specification's "Test mode"; `pending_steps` reads it
+from the notes recorded and the division's two channels (`_with_a_note_channel`), because a note
+never posted leaves no record, and without the channels a division with neither would be offered
+the step on every advance and hold up the rounds behind it.
 
 **Results answers the submission for every round, whatever its switch,** on the leads read and on
 the round armed again, since it is the round's one way off Not run and its handler moves a round on
