@@ -4,10 +4,10 @@
 that results imports nothing of attendance: the change types call these methods and attendance
 implements them (`leaguebot.attendance.services.hooks.attendance_after_review`). It is attached to the bot
 as `bot.attendance_after_review` and declared on `LeagueBot`. Its duties are recording a round's
-attendance and pardons, recalculating after an amendment, posting the sheet, the sanctions,
-judged at the round a change concerns, warning of the sanctions a change would apply, redrawing a
-lineup, reading a not-held round's check-in and naming what would stop a points amendment's
-recalculation.
+attendance and pardons, recalculating after an amendment, posting the sheet, the sanctions a
+change owes, which attendance judges from the round it concerns, warning of the sanctions a change
+would apply, redrawing a lineup, reading a not-held round's check-in and naming what would stop a
+points amendment's recalculation.
 
 **Each method checks attendance's switch itself and does nothing while it is off**
 (architecture.md, "How modules and core fit together"), save these: `enabled` reports the switch,
@@ -147,7 +147,8 @@ class AttendanceAfterReview(Protocol):
         and one line a driver, or none where nobody is, attendance is off or no limit is set. The
         heading names the division in mode ``"points"``, whose panel carries every division's.
         *latest_round_id* is the division's latest approved round, which results reads
-        (`latest_round_reached`), *mode* is ``"review"`` (a report approval), ``"amendment"`` (an
+        (`latest_round_reached`; for a points amendment, `approval_divisions_on`'s latest round
+        awaiting appeals or final), *mode* is ``"review"`` (a report approval), ``"amendment"`` (an
         amendment's last stage) or ``"points"`` (a points amendment), and *pardons* the staged
         pardons the first two count. Reads only; the change judges again when it runs, so the
         warning is advisory."""
