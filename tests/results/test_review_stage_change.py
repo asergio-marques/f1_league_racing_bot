@@ -365,6 +365,77 @@ async def test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_s
     assert await _prompt_row(league.db_path) == (parts[-1], parts)
 
 
+@pytest.mark.parametrize("afresh", [
+    pytest.param(True, id="posted-afresh"),
+    pytest.param(False, id="edited-in-place"),
+])
+async def test_a_redraw_whose_record_failed_is_retried_leaving_the_standing_prompt_and_deleting_what_it_superseded(  # noqa: E501
+    tmp_path, afresh,
+):
+    """Round 3's prompt stands as one message (8900) when Alex adds a penalty for Lewis. Where
+    attendance warns of forty drivers, the redrawn prompt needs several messages and is posted
+    afresh (#722); otherwise it is edited in place. The redraw reaches Discord, but saving which
+    messages the prompt now stands in fails once, as a fault of the database would, and round 3's
+    lane stops at the redraw. Retried, the redraw keeps the prompt it drew: posted afresh, its parts
+    still stand and no further copy is posted, its buttons on its last part, the row names every
+    part, and the old prompt is deleted; edited in place, the prompt stands as it was drawn and
+    the retry deletes nothing."""
+    import dataclasses
+
+    from leaguebot.results.services.review.review_stage_change import REDRAW
+
+    league = await review_league(tmp_path)
+    state = _state(league)
+    if afresh:
+        state.attendance = WarningAttendance(league.db_path, WARNED_OF_FORTY)
+    submission = league.channel(SUBMISSION_CHANNEL)
+    standing = set(submission.messages)
+    queue = league.bot.change_queue
+    change_type = queue._type(KIND)
+    redraw = change_type.steps[REDRAW]
+    record = redraw.record
+    assert record is not None
+    failed: list[bool] = []
+
+    async def _record_fails_once(db: Any, ctx: Any, result: Any) -> None:
+        if not failed:
+            failed.append(True)
+            raise RuntimeError("disk I/O error")
+        await record(db, ctx, result)
+
+    queue.register(dataclasses.replace(change_type, steps={
+        **change_type.steps, REDRAW: dataclasses.replace(redraw, record=_record_fails_once),
+    }))
+
+    await _add_penalty(state, _alex(league))
+    await run_queue(league.bot)
+
+    stopped = await stopped_job(league.db_path, LANE)
+    assert stopped is not None and stopped["name"] == "redraw"
+    drawn = sorted(set(submission.messages) - standing)
+    assert bool(drawn) is afresh
+    assert league.deleted_in(SUBMISSION_CHANNEL) == []
+
+    await retry_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    if not afresh:
+        assert league.deleted_in(SUBMISSION_CHANNEL) == []
+        assert set(submission.messages) == standing
+        assert "Remove #1" in _labels(league, PROMPT)
+        assert (await _prompt_row(league.db_path))[0] == PROMPT
+        return
+    assert sorted(set(submission.messages) - standing) == drawn
+    assert len(drawn) > 1
+    assert [submission.messages[part].view is not None for part in drawn] == (
+        [False] * (len(drawn) - 1) + [True]
+    )
+    assert "Remove #1" in _labels(league, drawn[-1])
+    assert await _prompt_row(league.db_path) == (drawn[-1], drawn)
+    assert league.deleted_in(SUBMISSION_CHANNEL) == [PROMPT]
+    assert PROMPT not in submission.messages
+
+
 async def test_a_staging_while_the_queue_is_stopped_is_kept_and_applied_when_it_clears(tmp_path):
     """Round 3's lane is stopped at another job when Alex adds a penalty for Lewis. He is
     answered that it is under way and the prompt is left as it is; once the stop clears, the
