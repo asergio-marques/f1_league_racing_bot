@@ -629,6 +629,12 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
             except Exception as exc:  # noqa: BLE001 — named by the command, which reports it
                 raise AdvanceStepFailed(step) from exc
             if change is None:
+                if called_off:
+                    # The step of a round called off is its cancellation notice, not the call.
+                    return AdvanceOutcome.not_due(
+                        f"📢 The **cancellation notice** for **{division}** — "
+                        f"**Round {number}** was not due."
+                    )
                 return AdvanceOutcome.not_due(
                     f"{emoji} The **{name}** for **{division}** — **Round {number}** was not due."
                 )
