@@ -60,10 +60,12 @@ from tests.support.season_league import (
     cancel_division,
     cancel_round,
     cancellation_changes,
+    notes_due,
     notices_handed,
     ongoing_league,
     open_submission,
     picker_rows,
+    posted_forecast,
     plant_picker,
     RENAMED_JOB,
     removed_jobs,
@@ -103,8 +105,19 @@ CALENDAR_DISCARDED = (
     "**Pro** — calendar: the calendar could not be posted, and a league admin discarded it; run "
     "`/division calendar-sync` while the season is still being raced"
 )
-ALL_JOBS = ["unarm", "apply", "notify_checkin", "take_down_call", "notify_forecast",
-            "notify_results", "post_calendar", "delete_replaced", "close"]
+#: The jobs of a cancellation of Pro's round 3, whose check-in call stands and which nothing else
+#: was posted for: the check-in notice and the call's take-down, and no forecast or results note,
+#: those being left to the round's kept timers (#757).
+ALL_JOBS = ["unarm", "apply", "notify_checkin", "take_down_call", "post_calendar",
+            "delete_replaced", "close"]
+#: The same, where round 3's Phase 1 forecast stands and its start has passed: the forecast note
+#: and the forecast's deletion, and the results and standings notes, are due at once too.
+ALL_JOBS_ALL_DUE = ["unarm", "apply", "notify_checkin", "take_down_call", "notify_forecast",
+                    "delete_forecast", "notify_results", "notify_standings", "post_calendar",
+                    "delete_replaced", "close"]
+#: Why a test of a round's notices fails until #757 is built.
+NOTICES_AT_THEIR_MOMENT = ("#757: a round's cancellation still posts every module's notice at "
+                           "once")
 WIND_DOWN = "season.wind_down"
 #: The case of a job discarded under a name of the test's own (`rename_module_job`).
 _RENAMED = pytest.param("discarded under another name")
@@ -968,7 +981,7 @@ async def test_the_timed_work_is_removed_before_the_round_is_recorded_cancelled(
     league = await ongoing_league(tmp_path)
     seen: list[str] = []
 
-    def _unarm(rid: int) -> None:
+    def _unarm(rid: int, **_kwargs: Any) -> None:
         with contextlib.closing(sqlite3.connect(league.db_path)) as db, db:
             seen.append(db.execute("SELECT status FROM rounds WHERE id = ?", (rid,)).fetchone()[0])
         league.unarmed.append(rid)
@@ -1018,47 +1031,83 @@ async def test_a_round_number_that_cannot_be_read_stops_the_job_before_its_timed
     assert await _status(league) == "NOT_RUN"
 
 
-#: Each set of modules on: the channels told, in order, after the round is cancelled.
+#: Each set of modules on, whether round 3's Phase 1 forecast stands and its start has passed
+#: (`notes_due`), and the channels told, in order, after the round is cancelled. Round 3's check-in
+#: call stands, so attendance's notice is due at once; weather's and results' are due at once only
+#: where their post is out or their moment has passed, and are otherwise left to the kept timers.
 _MODULES = {
-    "every module": ({"attendance": True, "weather": True, "results": True},
-                     [PRO_CH.checkin, PRO_CH.forecast, PRO_CH.results, PRO_CH.calendar]),
-    "attendance alone": ({"attendance": True, "results": False},
+    "every module": ({"attendance": True, "weather": True, "results": True}, False,
+                     [PRO_CH.checkin, PRO_CH.calendar]),
+    "every module, forecast out and start passed": (
+        {"attendance": True, "weather": True, "results": True}, True,
+        [PRO_CH.checkin, PRO_CH.forecast, PRO_CH.results, PRO_CH.standings, PRO_CH.calendar]),
+    "attendance alone": ({"attendance": True, "results": False}, False,
                          [PRO_CH.checkin, PRO_CH.calendar]),
-    "weather alone": ({"weather": True, "results": False}, [PRO_CH.forecast, PRO_CH.calendar]),
-    "results alone": ({}, [PRO_CH.results, PRO_CH.calendar]),
-    "none": ({"results": False}, [PRO_CH.calendar]),
+    "weather alone": ({"weather": True, "results": False}, False, [PRO_CH.calendar]),
+    "results alone": ({}, False, [PRO_CH.calendar]),
+    "none": ({"results": False}, False, [PRO_CH.calendar]),
 }
 
 
 @pytest.mark.parametrize("modules", [
-    pytest.param(name) for name in sorted(_MODULES)
+    pytest.param(name, marks=pytest.mark.xfail(strict=True, reason=NOTICES_AT_THEIR_MOMENT))
+    for name in sorted(_MODULES)
 ])
 async def test_each_enabled_module_says_its_piece_in_its_own_channel_as_a_job_of_its_own(
     tmp_path, modules,
 ):
-    switched, told = _MODULES[modules]
+    """Round 3 in Pro is cancelled with its check-in call standing, under each set of modules on,
+    with nothing else posted for it, or with its Phase 1 forecast standing and its start an hour
+    past. Each module whose post is out, or whose moment has passed, says its piece at once in
+    its own channel as a job of its own: the check-in notice, then the call's take-down; the
+    forecast note, then the forecast's deletion; the results note, then the standings note. A
+    module that is off has its jobs dropped, and nothing else is posted but the calendar."""
+    switched, due, told = _MODULES[modules]
     league = await ongoing_league(tmp_path, **switched)
+    if due:
+        await posted_forecast(league, R3, 1, 8101)
+        await notes_due(league)
     await _asked(league)
 
     await _done(league)
 
-    assert await _names(league) == ALL_JOBS
+    assert await _names(league) == (ALL_JOBS_ALL_DUE if due else ALL_JOBS)
     dropped = {job["name"] for job in await _jobs(league)
                if (job["result"] or {}).get("dropped")}
     on = {"attendance": switched.get("attendance", False),
           "weather": switched.get("weather", False),
           "results": switched.get("results", True)}
-    assert dropped == ({"notify_checkin", "take_down_call"} if not on["attendance"] else set()) \
-        | ({"notify_forecast"} if not on["weather"] else set()) \
-        | ({"notify_results"} if not on["results"] else set())
+    assert dropped == ({"notify_checkin", "take_down_call"} if not on["attendance"] else set())
     sent = [cid for kind, cid, _mid in league.events if kind == "send"]
     assert sent == told
+    if due:
+        assert 8101 not in league.channel(PRO_CH.forecast).messages
 
 
+@pytest.mark.xfail(strict=True, reason="#757: a round's cancellation removes every one of its "
+                   "timers")
+async def test_the_round_keeps_its_phase_1_call_and_start_timers_and_loses_the_rest(tmp_path):
+    """Round 3 in Pro is cancelled with weather, attendance and results on. Its timed work is
+    removed once, of every kind of a round's job but the three kept when a round is called off:
+    its Phase 1 forecast (or mystery notice), its check-in call and its start stay armed, and its
+    Phase 2 and 3, last notice, deadline and both clean-ups go."""
+    from tests.support.round_jobs import KEPT_WHEN_CALLED_OFF, ROUND_KINDS
+
+    league = await ongoing_league(tmp_path, weather=True, results=True, attendance=True)
+    await _asked(league)
+
+    await _done(league)
+
+    assert league.unarmed_with == [
+        (R3, {"only": frozenset(ROUND_KINDS) - KEPT_WHEN_CALLED_OFF}),
+    ]
+
+
+@pytest.mark.xfail(strict=True, reason="#757: the notices hook is handed no round id")
 async def test_the_save_hands_the_round_s_division_to_the_notices_hook(tmp_path):
     """Round 3 (Silverstone) in Pro is cancelled. Inside the save, on the save's own connection,
     the hook the modules' notices are planned through is called once, handed the round scope and
-    Pro as the save finds it: its id, name and season, and the round's number and track."""
+    Pro as the save finds it: its id, name and season, and the round's id, number and track."""
     league = await ongoing_league(tmp_path)
     handed = notices_handed(league)
     await _asked(league)
@@ -1067,7 +1116,7 @@ async def test_the_save_hands_the_round_s_division_to_the_notices_hook(tmp_path)
 
     assert handed == [("round", {
         "division_id": PRO, "division_name": "Pro", "season_id": SEASON_ID,
-        "round_number": 3, "track_name": "Silverstone",
+        "round_id": R3, "round_number": 3, "track_name": "Silverstone",
     }, True)]
 
 
