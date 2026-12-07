@@ -1780,10 +1780,6 @@ async def test_a_sanction_posts_each_lineup_it_touches_once(tmp_path):
     assert [event for event in league.events if event[1] == 9098] == [("delete", 9098, 9099)]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "#722: a report approved after a later round records its attendance before the round counts "
-    "as approved, so the later round's total leaves its points out"
-))
 async def test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_total(tmp_path):
     """Attendance is on, with its real hook and the real placement service. Pro's autoreserve
     threshold is two points and each penalty one. Round 4 is already final and round 5 still to

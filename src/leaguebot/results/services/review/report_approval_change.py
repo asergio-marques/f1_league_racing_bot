@@ -186,14 +186,16 @@ def report_approval_change(
             )
             # Raises where a session cannot be scored: the save is rolled back whole.
             await _recompute_session_points_on(db, round_id)
+        # Report verdicts are in; the round now waits on appeals. Guarded against a round that
+        # has ended (#167): a settled round is never dragged back into an awaiting state. It is
+        # set before the attendance is recorded, so that a round approved after a later one counts
+        # as approved when the later round's total is carried forward (#722).
+        if not await set_round_status_on(db, round_id, RoundStatus.AWAITING_APPEAL_VERDICTS):
+            raise RuntimeError(f"round {round_id} has ended, so its reports cannot be approved")
         # The round's attendance, the pardons and the points carried forward are the hook's, in
         # this save: a fault in them fails the approval whole ("Whole approval fails").
         await attendance.record_on(db, round_id, division_id, pardons, when)
         await cascade_recompute_from_round_on(db, division_id, round_id, display_names(ctx))
-        # Report verdicts are in; the round now waits on appeals. Guarded against a round that
-        # has ended (#167): a settled round is never dragged back into an awaiting state.
-        if not await set_round_status_on(db, round_id, RoundStatus.AWAITING_APPEAL_VERDICTS):
-            raise RuntimeError(f"round {round_id} has ended, so its reports cannot be approved")
         after = await _snapshot_staged_drivers_on(db, round_id, division_id, staged)
         latest = await latest_round_reached(db, round_id, division_id)
 
