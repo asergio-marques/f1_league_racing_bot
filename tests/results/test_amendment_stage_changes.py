@@ -394,6 +394,98 @@ async def test_a_stage_prompt_is_posted_on_the_amendment_s_lane(tmp_path):
     assert await stopped_job(league.db_path) is None
     assert len(_amend_appeals_prompts(league)) == 1
 
+
+NOT_RETRIED_WHOLE = (
+    "#722: an amendment stage's prompt too long for one message is posted as one, so a retry "
+    "after its buttons were refused finds no earlier part to take down and posts it whole again"
+)
+
+
+def _refuses_the_buttons_once() -> Any:
+    """A `fail_when` refusing the first post that carries buttons, and no other."""
+    refused: list[bool] = []
+
+    def _refuse(_content: Any, kwargs: dict[str, Any]) -> bool:
+        if kwargs.get("view") is not None and not refused:
+            refused.append(True)
+            return True
+        return False
+
+    return _refuse
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_RETRIED_WHOLE)
+@pytest.mark.parametrize("stage, job", [
+    pytest.param("reports", "post_reports_prompt", id="report-stage"),
+    pytest.param("appeals", "post_appeals_prompt", id="appeals-stage"),
+])
+async def test_a_stage_prompt_retried_after_its_last_part_was_refused_leaves_one_whole_prompt(
+    tmp_path, stage, job,
+):
+    """An amendment stage's prompt runs to several messages (#722): the report stage's, as Max
+    carries sixty reports; the appeals stage's, as forty drivers are warned of. Discord takes the
+    earlier parts and refuses the last, which carries the buttons, so the amendment's lane stops
+    at the post with those parts standing. Retried, the job takes down every part its first try
+    posted before posting the prompt again, so one whole prompt stands, its buttons on its last
+    part."""
+    lane = f"channel:{AMEND_CHANNEL}"
+    league = await _amend_league(tmp_path, attendance=stage == "appeals")
+    amend = league.channel(AMEND_CHANNEL)
+    if stage == "reports":
+        async with get_connection(league.db_path) as db:
+            row = await (await db.execute(
+                "SELECT id FROM race_session_results WHERE driver_user_id = ?", (MAX,)
+            )).fetchone()
+            for _ in range(60):
+                await db.execute(
+                    "INSERT INTO penalty_records (race_result_id, penalty_type, time_seconds, "
+                    "description, justification, applied_by, applied_at) "
+                    "VALUES (?, 'TIME', 5, 'Corner cutting', 'Turn 4, lap 12', '77', ?)",
+                    (row["id"], NOW.isoformat()),
+                )
+            await db.commit()
+    else:
+        league.attendance.warnings = [
+            "**Attendance limits reached on approval (40):**",
+            *(
+                f"• <@{uid}> (Test Driver {uid} of the Long Display Names) — 7 points, limit 6: "
+                "approving moves them to Reserve."
+                for uid in range(5001, 5041)
+            ),
+        ]
+    standing = set(amend.messages)
+    amend.fail_when = _refuses_the_buttons_once()
+
+    if stage == "reports":
+        await league.bot.change_queue.ask(
+            "results.amend.prompt",
+            {
+                "stage": "reports", "round_id": ROUND_ID, "division_id": DIVISION_ID,
+                "channel_id": AMEND_CHANNEL, "session_types": ["FEATURE_RACE"],
+                "round_number": 3, "division_name": "Pro",
+            },
+            interaction=_manager(league),
+            what="the stage-two prompt of round 3's amendment",
+        )
+    else:
+        await _approve_reports(league)
+    await run_queue(league.bot)
+
+    stopped = await stopped_job(league.db_path, lane)
+    assert stopped is not None and stopped["name"] == job
+    first_try = sorted(set(amend.messages) - standing)
+    assert first_try, "the first try posted no part before its last was refused"
+
+    await retry_job(league.bot, lane=lane)
+
+    assert await stopped_job(league.db_path, lane) is None
+    assert [part for part in first_try if part in amend.messages] == []
+    parts = sorted(set(amend.messages) - standing)
+    assert len(parts) > 1
+    assert [amend.messages[part].view is not None for part in parts] == (
+        [False] * (len(parts) - 1) + [True]
+    )
+
 async def test_the_amendment_checks_read_the_handed_clock(tmp_path):
     league = await _amend_league(tmp_path, deadline="2099-01-01T00:00:00+00:00")
     _clock(league).now = datetime(2100, 1, 1, tzinfo=timezone.utc)
