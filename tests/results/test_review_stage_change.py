@@ -71,6 +71,10 @@ NOT_REDRAWN_WHOLE = (
     "#722: a redraw edits only the last part of a prompt or appeals prompt posted in several, "
     "leaving its earlier parts standing"
 )
+NOT_KEPT_IN_PARTS = (
+    "#722: the channel's row keeps no list of a prompt's parts, so a staging against a prompt "
+    "replaced by one in several parts cannot be judged"
+)
 
 
 def _state(league: ReviewLeague, *, staged: Any = (), approval: int | None = None,
@@ -230,16 +234,29 @@ async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_co
     assert notified(redraw.kwargs.get("allowed_mentions")) == NOBODY
 
 
-async def test_a_staging_against_a_replaced_prompt_is_not_due(tmp_path):
+@pytest.mark.parametrize("split", [
+    pytest.param(False, id="one-message"),
+    pytest.param(True, id="two-parts",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_KEPT_IN_PARTS)),
+])
+async def test_a_staging_against_a_replaced_prompt_is_not_due(tmp_path, split):
     """Round 3's lane is stopped when Alex adds a penalty for Lewis, so his staging waits. Before
     it runs, the review's prompt is replaced (as a restart puts the review back with a fresh
     prompt, 8950). When the stop clears, the staging is found no longer due: the old prompt is not
-    redrawn and nothing is left stopped."""
+    redrawn and nothing is left stopped. Where the prompt stood in two parts (#722) and is replaced
+    by a fresh one in two (8949, 8950), the staging is not due either, the parts with the buttons
+    being told apart: no part of the old prompt is redrawn or taken down by it."""
     league = await review_league(tmp_path)
+    state = _state(league)
+    if split:
+        await _in_two_parts(league, state)
     holder = await block_queue(league, lane=LANE)
-    await _add_penalty(_state(league), _alex(league))
+    await _add_penalty(state, _alex(league))
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE round_submission_channels SET prompt_message_id = 8950")
+        if split:
+            await db.execute("UPDATE round_submission_channels SET prompt_message_ids = ?",
+                             (json.dumps([8949, 8950]),))
         await db.commit()
 
     holder["fail"] = False
@@ -250,6 +267,9 @@ async def test_a_staging_against_a_replaced_prompt_is_not_due(tmp_path):
     assert "Remove #1" not in _labels(league, PROMPT)
     [change] = await changes_of(league.db_path, KIND)
     assert change["state"] in ("DONE", "REFUSED")
+    if split:
+        assert not _edited(league, EARLIER_PROMPT_PART)
+        assert EARLIER_PROMPT_PART in league.channel(SUBMISSION_CHANNEL).messages
 
 
 async def test_a_refused_redraw_stops_the_queue_with_the_item_staged(tmp_path):
