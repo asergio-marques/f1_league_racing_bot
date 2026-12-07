@@ -106,10 +106,7 @@ def _round(status: str):
     pytest.param({"status": "CANCELLED", "channels": (None, 602)}, [(4, "results")],
                  id="called off, only its standings channel set"),
     pytest.param({"status": "CANCELLED", "channels": (None, None)}, [],
-                 id="called off, neither its results nor its standings channel set",
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#757: advance still offers a called-off round's notes with neither its "
-                     "results nor its standings channel set"))),
+                 id="called off, neither its results nor its standings channel set"),
 ])
 async def test_results_hands_back_its_own_pending_step(tmp_path, state, pending) -> None:
     """It is noon on 12 October 2026, and round 1 (Bahrain) raced an hour ago. Results hands back

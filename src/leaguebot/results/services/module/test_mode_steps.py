@@ -10,8 +10,12 @@ A round's result submission (4) is pending while the round is not yet run or is 
 results, no session's results stand and no submission is already asked of the change queue: it
 never comes from the job store, so database state alone says it is due, whatever the round's
 format. Of a round called off (cancelled, and not ended as not held) it hands back the same step
-while no note of the round is recorded in `called_off_notes` and its cancellation notes are not
-already asked of the change queue: advance asks the notes in the submission's place (#757).
+while no note of the round is recorded in `called_off_notes`, its cancellation notes are not
+already asked of the change queue, and its division has a results or a standings channel set:
+advance asks the notes in the submission's place (#757). A note never posted leaves no record, so
+a division with neither channel would be offered the step on every advance and hold up the rounds
+behind it; it is not offered. Where a channel is set but both notes were discarded, the step is
+offered again and the notes are tried again.
 Results passes nothing over, and while it is off nothing of it is armed and nothing is handed
 back.
 
@@ -71,6 +75,21 @@ async def _with_notes(db: aiosqlite.Connection, round_ids: Sequence[int]) -> set
     }
 
 
+async def _with_a_note_channel(db: aiosqlite.Connection, division_ids: Sequence[int]) -> set[int]:
+    """The divisions of *division_ids* with a results or a standings channel set, where a
+    cancellation note can be posted at all."""
+    return {
+        int(r[0])
+        for r in await tuple_rows_in(
+            db,
+            "SELECT division_id FROM division_results_config WHERE "
+            "(results_channel_id IS NOT NULL OR standings_channel_id IS NOT NULL) "
+            "AND division_id IN ({marks})",
+            division_ids,
+        )
+    }
+
+
 async def pending_steps(
     db_path: str, rounds: Sequence[ActiveRound], *, now: datetime
 ) -> ModuleSteps:
@@ -81,6 +100,7 @@ async def pending_steps(
             return ModuleSteps(pending=[])
         with_results = await _with_results(db, [r.round_id for r in rounds])
         with_notes = await _with_notes(db, [r.round_id for r in rounds])
+        with_channel = await _with_a_note_channel(db, [r.division_id for r in rounds])
     # Rounds whose submission, or whose cancellation notes, an earlier advance asked of the queue
     # and which it has not carried out yet: the database alone would offer the round start again.
     in_hand = {
@@ -94,7 +114,10 @@ async def pending_steps(
             if r.round_id not in in_hand
             and (
                 (r.status in _DUE_STATUSES and r.round_id not in with_results)
-                or (r.status == "CANCELLED" and not r.not_held and r.round_id not in with_notes)
+                or (
+                    r.status == "CANCELLED" and not r.not_held and r.round_id not in with_notes
+                    and r.division_id in with_channel
+                )
             )
         ]
     )
