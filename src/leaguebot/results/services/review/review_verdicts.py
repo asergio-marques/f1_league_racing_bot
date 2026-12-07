@@ -137,12 +137,10 @@ _OWN_HEADING = "own_heading"
 #: The payload key, on the sheet's job and on the jobs of the sanctions, that the season is pending
 #: completion, where a discarded job's hint names the amendment and not `/attendance sync`.
 _PENDING = "pending_completion"
-#: The payload key, beside `_PENDING`, holding the number of the round the change concerns, which
-#: the hint's amend command names.
+#: The payload key, beside `_PENDING`, holding the number of the round the hint's amend command
+#: names: the round the change concerns, or, on a sheet a sack posts again in another division,
+#: that division's latest scored round. A payload without it names the bare command.
 _SUBJECT_NUMBER = "subject_round_number"
-#: The payload key, on a sheet the sanctions post again in another division, naming the division
-#: whose round the amend command names, where it is not the sheet's own.
-_AMENDED_DIVISION = "amended_division"
 
 
 def verdict_steps(
@@ -488,9 +486,10 @@ async def _sync_hint(
     division and the round the change concerns where the payload holds them."""
     if payload.get(_PENDING):
         command = _AMEND
-        amended = payload.get(_AMENDED_DIVISION, payload.get("division"))
-        if amended is not None and _SUBJECT_NUMBER in payload:
-            command += f" division_name:{amended} round_number:{payload[_SUBJECT_NUMBER]}"
+        if "division" in payload and _SUBJECT_NUMBER in payload:
+            command += (
+                f" division_name:{payload['division']} round_number:{payload[_SUBJECT_NUMBER]}"
+            )
         return amend_again_line(command)
     try:
         return await hook.sync_hint(division_id, round_id)
@@ -836,6 +835,13 @@ def _sheet_pictures(ctx: StepContext, lines: tuple[str, ...] = ()) -> PictureLin
     return framed_picture_lines(ctx.named, ctx.what, lines, kept=ctx.kept, label="attendance sheet")
 
 
+async def _round_number(db_path: str, round_id: int) -> int | None:
+    """*round_id*'s number in its division, or None where the round is no longer there."""
+    async with get_connection(db_path) as db:
+        facts = await season_service.round_facts_on(db, round_id)
+    return None if facts is None else facts.round_number
+
+
 async def _division_name(db_path: str, division_id: int) -> str:
     async with get_connection(db_path) as db:
         division = await season_service.division_on(db, division_id)
@@ -912,12 +918,18 @@ async def _plan_sanctions(ctx: StepContext, hook: AttendanceAfterReview) -> Step
                 "sanctioned": sorted(sheets[sheet_division]), "after_sanctions": True,
             }
             if payload.get(_PENDING):
-                # A discarded sheet names amending this round again, as the sanctions do: the
-                # sync is refused while the season is pending completion.
+                # A discarded sheet names an amendment, the sync being refused while the season
+                # is pending completion: this division's, of the round the change concerns, as
+                # the sanctions do; another division's, of its own latest scored round, whose
+                # amendment posts its sheet again (amending this round again would not, the
+                # sacked driver owing nothing more).
                 later_sheet[_PENDING] = True
-                later_sheet[_AMENDED_DIVISION] = division
-                if _SUBJECT_NUMBER in payload:
-                    later_sheet[_SUBJECT_NUMBER] = payload[_SUBJECT_NUMBER]
+                number = (
+                    payload.get(_SUBJECT_NUMBER) if sheet_division == division_id
+                    else await _round_number(ctx.db_path, sheet_round)
+                )
+                if number is not None:
+                    later_sheet[_SUBJECT_NUMBER] = number
             planned.append(PlannedStep(ATTENDANCE_SHEET, later_sheet))
     return StepResult(result={"owed": len(owed)}, then=tuple(planned))
 
