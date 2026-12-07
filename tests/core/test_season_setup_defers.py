@@ -221,7 +221,8 @@ NOW = datetime(2026, 10, 22, 12, 0, tzinfo=timezone.utc)
 #: `/season setup` refused while a season is being set up, word for word.
 IN_PROGRESS = (
     "❌ A season setup is already in progress for this server. Use "
-    "`/season placements-review` to approve, or `/season abort` to cancel it first."
+    "`/season placements-review` to approve, or `/season abort` (before signups open) or "
+    "`/season cancel` to abandon it first."
 )
 
 #: `/season setup` refused while a season is being raced, word for word.

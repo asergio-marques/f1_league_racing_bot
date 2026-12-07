@@ -1539,9 +1539,10 @@ async def pending_completion_league(
 
 async def setup_league(tmp_path: Any, *, stage: str = "PLACEMENTS", test_mode: bool = False,
                        signups_open: bool = False) -> SeasonLeague:
-    """`season_league`'s season before its placements are confirmed, at *stage*, for the abort:
-    status SETUP, its setup held in memory, with `season_end_extras`' *test_mode* and
-    *signups_open*."""
+    """`season_league`'s season before its placements are confirmed, at *stage*, for the end of
+    the season being set up: `/season abort` in Configuration or Waiting, `/season cancel` in
+    Signups or Placements. Status SETUP, its setup held in memory, with `season_end_extras`'
+    *test_mode* and *signups_open*."""
     league = await season_league(tmp_path, extra_drivers=test_mode)
     await league.write("UPDATE seasons SET stage = ? WHERE id = ?", stage, SEASON_ID)
     await season_end_extras(league, tmp_path, test_mode=test_mode, signups_open=signups_open)
@@ -1569,7 +1570,7 @@ async def cancel_season(league: SeasonLeague, *, confirm: str = "CONFIRM") -> An
 
 async def abort_season(league: SeasonLeague, *, confirm: str = "CONFIRM") -> Any:
     """Run `/season abort` with *confirm* as admin 77; the queue is not run. Gives the
-    interaction."""
+    interaction. It ends a season only in Configuration or Waiting."""
     from leaguebot.core.cogs.season_cog import SeasonCog
 
     interaction = _admin_interaction(league, "season abort")
@@ -1603,7 +1604,7 @@ SEASON_END_IN_HAND = {
         "finished. If it has stopped, press Retry or Discard on its notice in the log channel."
     ),
     SEASON_ABORT_KIND: (
-        "⏳ The season being set up is being aborted (job #{job}), so this cannot be done until "
+        "⏳ The season being set up is being abandoned (job #{job}), so this cannot be done until "
         "that is finished. If it has stopped, press Retry or Discard on its notice in the log "
         "channel."
     ),

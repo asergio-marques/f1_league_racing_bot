@@ -667,13 +667,15 @@ async def test_a_team_name_that_cannot_be_a_lineup_field_is_named(db_path):
 
 async def test_a_team_name_that_cannot_be_a_lineup_field_withholds_approval(db_path):
     """The review calls it blocking, and the confirmation refuses on it (#396). The team
-    list is fixed by then, so the one remedy named is to abandon the season."""
+    list is fixed by then, so the one remedy named is to cancel the season, which in
+    Placements is `/season cancel`."""
     cog = _cog(db_path, name_problems=["'Red/Blue' contains a character no field id may"])
     messages = await _review(cog, _interaction())
 
     assert not _offered(cog)
     assert "cannot be used as artwork filenames" in _private(messages)
-    assert "`/season abort`" in _private(messages)
+    assert "`/season cancel`" in _private(messages)
+    assert "`/season abort`" not in _private(messages)
 
 
 async def test_a_reserve_team_with_no_role_is_warned_about(db_path):
@@ -919,8 +921,8 @@ _NAMES_REPLY = (
     "\u26d4 **Some team names cannot be used as artwork filenames.** Each is "
     "named at the head of the review. The season is **not** offered for "
     "approval while that stands. The team list is fixed once the "
-    "configuration is confirmed, so the season must be aborted with "
-    "`/season abort` and configured again."
+    "configuration is confirmed, so the season must be cancelled with "
+    "`/season cancel` and configured again."
 )
 
 

@@ -160,7 +160,7 @@ IN_HAND = {
     ),
     SEASON_ABORT_KIND: (
         {"season_id": SEASON_ID},
-        "⏳ The season being set up is being aborted (job #{job}), so this cannot be done until "
+        "⏳ The season being set up is being abandoned (job #{job}), so this cannot be done until "
         "that is finished. If it has stopped, press Retry or Discard on its notice in the log "
         "channel.",
     ),
@@ -677,7 +677,7 @@ async def test_a_module_s_job_of_the_season_s_end_is_named_as_today_when_it_stop
 _END_SAVES = [
     pytest.param(SEASON_COMPLETE_KIND, "ACTIVE", id="completion"),
     pytest.param(SEASON_CANCEL_KIND, "ACTIVE", id="cancellation"),
-    pytest.param(SEASON_ABORT_KIND, "SETUP", id="abort"),
+    pytest.param(SEASON_ABORT_KIND, "SETUP", id="cancellation before it was raced"),
 ]
 
 
@@ -687,18 +687,13 @@ async def test_a_module_s_part_of_each_end_save_runs_on_that_save_s_connection(
 ):
     """Kimi (105) part-way through signing up. A further module signs up to the drivers a season's
     end returns, and the season is completed (every
-    round final), cancelled (ongoing) or aborted (in Placements). The part for the drivers returned
+    round final), cancelled (ongoing), or cancelled in Placements, before it was raced. The part for the drivers returned
     is called once, in `end`, with that save's own connection and the drivers the pass returned,
     Kimi among them: on that connection Kimi's signup has already ended and the season is not yet
     archived or deleted, while another connection still reads Kimi as signing up. What it writes on
     its connection is unseen elsewhere while `end` stands open, and is saved with that save."""
     from leaguebot.framework.db.database import get_connection
-    from tests.support.season_league import (
-        abort_season,
-        cancel_season,
-        ongoing_league,
-        setup_league,
-    )
+    from tests.support.season_league import cancel_season, ongoing_league, setup_league
 
     if kind == SEASON_COMPLETE_KIND:
         league = await pending_completion_league(tmp_path)
@@ -742,10 +737,8 @@ async def test_a_module_s_part_of_each_end_save_runs_on_that_save_s_connection(
     league.bot.drivers_returned.subscribe(_returned)
     if kind == SEASON_COMPLETE_KIND:
         await _asked(league)
-    elif kind == SEASON_CANCEL_KIND:
-        await cancel_season(league)
     else:
-        await abort_season(league)
+        await cancel_season(league)
 
     await run_queue(league.bot)
 
@@ -2137,15 +2130,20 @@ async def _refuse_returning(league: Any, user_id: int) -> None:
 
 
 #: Each end of a season that closes the signup window, as `_ending` names it.
-ENDS = ["completion", "cancellation", "abort", "wind-down"]
+ENDS = [
+    "completion",
+    "cancellation",
+    "cancellation before it was raced",
+    "wind-down",
+]
 
 
 #: The command each end's closing line names, and the word it reads with the window not closed,
-#: as today: a completion reads "Incomplete", a cancellation and an abort "Success".
+#: as today: a completion reads "Incomplete", a cancellation, raced or not, "Success".
 CLOSING_LINE = {
     "completion": ("/season complete", "Incomplete"),
     "cancellation": ("/season cancel", "Success"),
-    "abort": ("/season abort", "Success"),
+    "cancellation before it was raced": ("/season cancel", "Success"),
 }
 
 
@@ -2160,15 +2158,16 @@ async def test_the_season_s_close_returns_every_driver_signing_up_in_one_save_or
     tmp_path, end, then,
 ):
     """The signup window open with drivers 105 and 106 still filling in the wizard, and the
-    season's completion, cancellation, abort or wind-down asked. Returning 106 fails: the close
+    season's completion, cancellation (ongoing, or in Signups before it was raced) or wind-down
+    asked. Returning 106 fails: the close
     stops with neither driver returned, both still signing up, nobody told and the window open.
     Once the database takes it, a Retry returns both, each is told once that signups have closed
     and has their channel closed, the window is closed and the queue runs on to the end. A Discard
     instead returns neither and tells nobody that signups have closed, and leaves the window open,
     with no line naming anyone as returned but not told (decision 64, 'All or nothing').
 
-    What the queue then does to the drivers depends on the end. The completion, the cancellation
-    and the abort run on to their end save, which returns every driver still in a state to Not
+    What the queue then does to the drivers depends on the end. The completion and either
+    cancellation run on to their end save, which returns every driver still in a state to Not
     Signed Up and deletes each real driver without the former-driver flag, as today: after a Retry
     both are gone, and after a Discard both are gone too, each told once that the season has ended
     and having their channel closed. Their reply names the window, alone, as not closed, to be
@@ -2228,7 +2227,7 @@ async def test_the_season_s_close_returns_every_driver_signing_up_in_one_save_or
         return
     await retry_job(league.bot)
 
-    # The completion, the cancellation and the abort delete both at their end save, as today.
+    # The completion and either cancellation delete both at their end save, as today.
     returned = "NOT_SIGNED_UP" if end == "wind-down" else None
     assert await driver_state(league, SIGNING_UP) == returned
     assert await driver_state(league, SIGNING_UP_TOO) == returned
@@ -2303,13 +2302,13 @@ async def test_a_discarded_final_post_is_named_before_a_wind_down_job_discarded_
 
 
 async def _league_ending(tmp_path: Any, end: str) -> Any:
-    """The league whose season *end* closes: being set up for the abort, ongoing for the
-    cancellation, ongoing with signups and every division done for the wind-down, pending
+    """The league whose season *end* closes: being set up and taking signups for the
+    cancellation before it was raced, ongoing for the cancellation, ongoing with signups and every division done for the wind-down, pending
     completion for the completion; its signup window open."""
     from tests.support.season_league import ongoing_league, setup_league
 
-    if end == "abort":
-        return await setup_league(tmp_path, signups_open=True)
+    if end == "cancellation before it was raced":
+        return await setup_league(tmp_path, stage="SIGNUPS", signups_open=True)
     if end == "cancellation":
         return await ongoing_league(tmp_path, signups_open=True)
     if end == "wind-down":
@@ -2320,18 +2319,16 @@ async def _league_ending(tmp_path: Any, end: str) -> Any:
 
 
 async def _ending(league: Any, end: str) -> Any:
-    """Ask for *end* of the season: `/season complete`, `/season cancel`, `/season abort`, or the
+    """Ask for *end* of the season: `/season complete`, `/season cancel` (raced or not), or the
     wind-down the bot asks once every division is done. Gives the command's interaction, or None
     for the wind-down, which no one types."""
     from leaguebot.framework.models.change import ChangeOrigin
-    from tests.support.season_league import WIND_DOWN_KIND, abort_season, cancel_season
+    from tests.support.season_league import WIND_DOWN_KIND, cancel_season
 
     if end == "completion":
         return await _asked(league)
-    if end == "cancellation":
+    if end in ("cancellation", "cancellation before it was raced"):
         return await cancel_season(league)
-    if end == "abort":
-        return await abort_season(league)
     await league.bot.change_queue.ask(
         WIND_DOWN_KIND, {}, origin=ChangeOrigin.BOT, what="Winding the season down",
     )
@@ -2341,14 +2338,16 @@ async def _ending(league: Any, end: str) -> Any:
 @pytest.mark.parametrize(("end", "named"), [
     ("completion", "closing the signup window as season 3 ends"),
     ("cancellation", "closing the signup window as season 3 ends"),
-    ("abort", "closing the signup window as the season being set up is aborted"),
+    ("cancellation before it was raced",
+     "closing the signup window as the season being set up is abandoned"),
     ("wind-down", "winding the season down"),
-], ids=["completion", "cancellation", "abort", "wind-down"])
+], ids=["completion", "cancellation", "cancellation before it was raced", "wind-down"])
 async def test_a_season_s_close_that_fails_is_named_in_the_stop_notice_as_today(
     tmp_path, end, named,
 ):
     """The signup window open with driver 105 still filling in the wizard, and the season's
-    completion, cancellation, abort or wind-down asked. Returning 105 fails: the queue stops, and
+    completion, cancellation (ongoing, or in Signups before it was raced) or wind-down asked.
+    Returning 105 fails: the queue stops, and
     its stop notice names the job that closes the window in the words it uses today."""
     league = await _league_ending(tmp_path, end)
     await signing_up(league, SIGNING_UP, state="PENDING_SIGNUP_COMPLETION")

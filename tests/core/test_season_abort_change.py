@@ -1,20 +1,25 @@
-"""Aborting a season on the change queue (#439, slice 5).
+"""Ending the season being set up on the change queue: its abort, and its cancel before it is
+raced (#439, slice 5; #740).
 
-`/season abort` checks its confirmation word and finds the season being set up at the press, then
-asks the change queue to abort it, answering at once with the job it begins with. The change is
-checked when asked and again when it runs, in today's words: no season set up, or one past its
-placements' confirmation; and, only when asked, any end of the season already in hand. Its jobs:
-`close_window` cancels the signup close timer and closes the window; the forecasts posted under
-test mode are cleared; then one save, `end`, runs the driver pass without writing any history,
-switches test mode off and deletes the season, last; then each driver the pass reaches has their
-signup channel's notice, its lock or their driver role as jobs of their own, the portraits of the
-drivers deleted are discarded, and the setup the bot holds in memory is let go. The saved
-test-mode state is kept. Every failure stops the queue; a Discard is named in the reply and
-beneath the closing line, which stays `| Success` with the drivers returned and deleted.
+`/season abort` ends a season in Configuration or Waiting, before its signup window first opens;
+`/season cancel` ends one in Signups or Placements, from that opening until its placements are
+confirmed. Both are the same change, `season.abort`, which carries the command that asked it and
+speaks in that command's words. The command checks its confirmation word and finds the season
+being set up at the press, then asks the change queue to end it, answering at once with the job it
+begins with. The change is checked when asked and again when it runs: no season set up, or one at
+a stage the command does not take; and, only when asked, any end of the season already in hand.
+Its jobs: `close_window` cancels the signup close timer and closes the window; the forecasts
+posted under test mode are cleared; then one save, `end`, runs the driver pass without writing
+any history, switches test mode off and deletes the season, last; then each driver the pass
+reaches has their signup channel's notice, its lock or their driver role as jobs of their own,
+the portraits of the drivers deleted are discarded, and the setup the bot holds in memory is let
+go. The saved test-mode state is kept. Every failure stops the queue; a Discard is named in the
+reply and beneath the closing line, which stays `| Success` with the drivers returned and deleted.
 
 Every test drives the real cog and the real queue through `tests/support/season_league.py`'s
 `setup_league`, with "now" pinned: season 3 (id 7) in Placements, Lewis, Max and Charles placed and
-not yet confirmed, the setup held in memory.
+not yet confirmed, the setup held in memory. A test asking on that league asks `/season cancel`;
+one asking `/season abort` moves the season back to Configuration or Waiting first.
 """
 from __future__ import annotations
 
@@ -53,6 +58,7 @@ from tests.support.season_league import (
     abort_season,
     approved_unplaced,
     backup_saved,
+    cancel_season,
     driver_state,
     reply,
     season_end_changes,
@@ -68,19 +74,41 @@ ABORTED = (
     "✅ The season has been aborted. Nothing of it remains, and a new season may be set up with "
     "`/season setup`."
 )
-SUCCESS = "Admin (`<@77>`) | /season abort | Success"
-REFUSAL = "⛔ `/season abort` refused for Admin (`<@77>`) — "
+CANCELLED = (
+    "✅ The season has been cancelled. Nothing of it remains, and a new season may be set up with "
+    "`/season setup`."
+)
+ABORT_SUCCESS = "Admin (`<@77>`) | /season abort | Success"
+CANCEL_SUCCESS = "Admin (`<@77>`) | /season cancel | Success"
+ABORT_REFUSAL = "⛔ `/season abort` refused for Admin (`<@77>`) — "
+CANCEL_REFUSAL = "⛔ `/season cancel` refused for Admin (`<@77>`) — "
 NOT_EVERYTHING = "⚠️ **Not everything could be done**"
-ACK = (
+ABORT_ACK = (
     "⏳ Aborting the season being set up. This message will be updated when it is done; if it "
+    "takes longer, the log channel will say so. It begins with job #"
+)
+CANCEL_ACK = (
+    "⏳ Cancelling the season being set up. This message will be updated when it is done; if it "
     "takes longer, the log channel will say so. It begins with job #"
 )
 WORD = "❌ Type exactly `CONFIRM` in the `confirm` field to proceed."
 ONLY_BEFORE = (
-    "❌ `/season abort` is available only before a season's placements are first confirmed. An "
-    "ongoing season is cancelled with `/season cancel`."
+    "❌ `/season abort` is available only before the season's signup window first opens. From "
+    "then on the season is cancelled with `/season cancel`."
 )
-END_DISCARDED = "Nothing was aborted: the season stands as it was. Run `/season abort` again."
+NO_SEASON = "❌ There is no season to abort."
+ABORT_END_DISCARDED = (
+    "Nothing was aborted: the season stands as it was. Run `/season abort` again."
+)
+CANCEL_END_DISCARDED = (
+    "Nothing was cancelled: the season stands as it was. Run `/season cancel` again."
+)
+#: What each command says of the season being set up: its acknowledgement, its reply once the
+#: season is gone, its closing line, its refusal line, and its reply where its save is discarded.
+WORDS = {
+    "abort": (ABORT_ACK, ABORTED, ABORT_SUCCESS, ABORT_REFUSAL, ABORT_END_DISCARDED),
+    "cancel": (CANCEL_ACK, CANCELLED, CANCEL_SUCCESS, CANCEL_REFUSAL, CANCEL_END_DISCARDED),
+}
 NOTICE_DISCARDED = f"<@{SIGNING_UP}> — their signup channel was closed without its notice"
 WINDOW_OPEN = (
     "The signup window could not be closed. Close it with `/signup close`. "
@@ -108,7 +136,7 @@ IN_HAND = {
     ),
 }
 ALREADY = (
-    "⏳ The season being set up is already being aborted (job #{job}). If it has stopped, press "
+    "⏳ The season being set up is already being abandoned (job #{job}). If it has stopped, press "
     "Retry or Discard on its notice in the log channel."
 )
 
@@ -140,12 +168,12 @@ async def _forecast_in_two_parts(tmp_path: Any) -> Any:
 async def test_a_forecast_posted_in_two_parts_is_deleted_whole_when_the_season_is_aborted(
     tmp_path,
 ):
-    """Pro's Phase 1 forecast of round 4 stands as two messages. Admin 77 aborts the season and
+    """Pro's Phase 1 forecast of round 4 stands as two messages. Admin 77 cancels the season in its placements and
     the queue runs: both parts are deleted and the queue does not stop."""
     from tests.support.season_league import DIVISIONS, PRO
 
     league = await _forecast_in_two_parts(tmp_path)
-    await _asked(league)
+    await _asked(league, "cancel")
 
     await run_queue(league.bot)
 
@@ -157,13 +185,13 @@ async def test_a_forecast_posted_in_two_parts_is_deleted_whole_when_the_season_i
 async def test_a_discarded_deletion_of_a_forecast_s_earlier_part_is_named_with_its_link(tmp_path):
     """As above, but Discord refuses to delete the first part (9400). The queue stops at
     weather's own deletion of that part (`delete_forecast_part`); a league admin discards it. The
-    abort goes on, and the reply names the earlier Phase 1 forecast as to be deleted by hand, with
+    cancel goes on, and the reply names the earlier Phase 1 forecast as to be deleted by hand, with
     the message's link."""
     from tests.support.season_league import DIVISIONS, PRO
 
     league = await _forecast_in_two_parts(tmp_path)
     league.undeletable.add(9400)
-    interaction = await _asked(league)
+    interaction = await _asked(league, "cancel")
 
     await run_queue(league.bot)
 
@@ -182,8 +210,10 @@ async def test_a_discarded_deletion_of_a_forecast_s_earlier_part_is_named_with_i
 # ── Helpers ─────────────────────────────────────────────────────────────────────────
 
 
-async def _asked(league: Any, **kwargs: Any) -> Any:
-    interaction = await abort_season(league, **kwargs)
+async def _asked(league: Any, command: str, **kwargs: Any) -> Any:
+    """Run `/season abort` or `/season cancel`, as *command* says, as admin 77."""
+    ask = abort_season if command == "abort" else cancel_season
+    interaction = await ask(league, **kwargs)
     assert not league.errors, league.errors
     return interaction
 
@@ -242,8 +272,10 @@ def _log_lines(league: Any) -> list[str]:
     return list(league.bot.log_channel.sent)
 
 
-def _success_lines(league: Any) -> list[str]:
-    return [line for line in _log_lines(league) if SUCCESS in line]
+def _success_lines(league: Any, command: str = "cancel") -> list[str]:
+    """The closing lines `| Success` of *command*."""
+    success = WORDS[command][2]
+    return [line for line in _log_lines(league) if success in line]
 
 
 def _refusal_lines(league: Any) -> list[str]:
@@ -381,12 +413,12 @@ async def _driver_role_held(league: Any) -> None:
 
 
 async def test_a_signup_window_that_cannot_be_closed_stops_the_queue(tmp_path):
-    """The signup window is open and the abort queued; recording the window closed fails. The
+    """The signup window is open and the cancel queued; recording the window closed fails. The
     queue stops at `post_closed`, whose record writes the window's close, with the season still
     standing and the window open; retried, the window closes and the season is deleted."""
     league = await setup_league(tmp_path, signups_open=True)
     league.close_fails = RuntimeError("the window could not be recorded closed")
-    await _asked(league)
+    await _asked(league, "cancel")
 
     await run_queue(league.bot)
     assert await _stopped_at(league) == ("post_closed", None)
@@ -408,7 +440,7 @@ async def test_test_mode_that_cannot_be_switched_off_stops_the_queue(tmp_path, m
     if where == "the flush":
         _flush_failing(monkeypatch, failing)
     league = await setup_league(tmp_path, test_mode=True)
-    await _asked(league)
+    await _asked(league, "cancel")
 
     if where == "the flush":
         await run_queue(league.bot)
@@ -429,7 +461,7 @@ async def test_test_mode_that_cannot_be_switched_off_stops_the_queue(tmp_path, m
 
 
 async def test_a_close_timer_that_cannot_be_cancelled_stops_the_queue(tmp_path):
-    """Signups are open and the season is aborted. Disarming the signup close timer fails, the job
+    """Signups are open and the season is cancelled in its placements. Disarming the signup close timer fails, the job
     store locked: the queue stops with the season still standing. Retried with the store free,
     the close timer is disarmed once, the window is closed and the season is gone."""
     league = await setup_league(tmp_path, signups_open=True)
@@ -441,7 +473,7 @@ async def test_a_close_timer_that_cannot_be_cancelled_stops_the_queue(tmp_path):
             raise RuntimeError("job store locked")
 
     scheduler.disarm = MagicMock(side_effect=_disarm)
-    await _asked(league)
+    await _asked(league, "cancel")
 
     await run_queue(league.bot)
     assert await stopped_job(league.db_path) is not None
@@ -459,7 +491,7 @@ async def test_a_signup_channel_the_driver_pass_cannot_close_stops_the_queue(tmp
     league = await setup_league(tmp_path)
     await signing_up(league)
     league.hold_fails[SIGNING_UP] = _forbidden()
-    await _asked(league)
+    await _asked(league, "cancel")
 
     await run_queue(league.bot)
     assert await _stopped_at(league) == ("signup_notice", SIGNING_UP)
@@ -476,7 +508,7 @@ async def test_a_signup_channel_the_driver_pass_cannot_close_stops_the_queue(tmp
 
 async def test_the_driver_pass_test_mode_and_the_season_s_deletion_are_saved_together(tmp_path):
     league = await setup_league(tmp_path, test_mode=True)
-    await _asked(league)
+    await _asked(league, "cancel")
 
     with _deletion_failing():
         await run_queue(league.bot)
@@ -494,11 +526,11 @@ async def test_the_driver_pass_test_mode_and_the_season_s_deletion_are_saved_tog
 
 
 async def test_a_stop_part_way_is_finished_on_restart(tmp_path):
-    """The abort is run as far as `post_closed`, which records the window closed, and the bot
-    stops there with the season still standing. When it starts again, the abort is finished:
+    """The cancel is run as far as `post_closed`, which records the window closed, and the bot
+    stops there with the season still standing. When it starts again, the cancel is finished:
     the season deleted, test mode off, and one closing line written."""
     league = await setup_league(tmp_path, signups_open=True, test_mode=True)
-    await _asked(league)
+    await _asked(league, "cancel")
     await _run_through(league, "post_closed")
     assert not await window_open(league)
     assert await _season_stands(league)
@@ -511,16 +543,32 @@ async def test_a_stop_part_way_is_finished_on_restart(tmp_path):
     assert len(_success_lines(league)) == 1
 
 
-async def test_the_admin_is_told_at_once_naming_the_job_and_the_reply_is_updated(tmp_path):
-    league = await setup_league(tmp_path)
-    interaction = await _asked(league)
+#: Each command asked of the season being set up, at a stage where it is accepted: `/season abort`
+#: while it waits for its signups, `/season cancel` in its placements.
+_ASKED_AT = [
+    pytest.param("abort", "WAITING", id="abort in waiting"),
+    pytest.param("cancel", "PLACEMENTS", id="cancel in placements"),
+]
 
-    assert acknowledgement(interaction).startswith(ACK)
+
+@pytest.mark.parametrize(("command", "stage"), _ASKED_AT)
+async def test_the_admin_is_told_at_once_naming_the_job_and_the_reply_is_updated(
+    tmp_path, command, stage,
+):
+    """Admin 77 runs `/season abort` while the season waits for its signups, or `/season cancel`
+    in its placements. The reply comes at once, naming the command's first job, and nothing is
+    deferred; once the queue has run it reads that the season was aborted, or cancelled, and the
+    season is gone."""
+    ack, done, _success, _refusal, _discarded = WORDS[command]
+    league = await setup_league(tmp_path, stage=stage)
+    interaction = await _asked(league, command)
+
+    assert acknowledgement(interaction).startswith(ack)
     interaction.response.defer.assert_not_awaited()
     assert await _season_stands(league)
 
     await run_queue(league.bot)
-    assert ABORTED in reply(interaction)
+    assert done in reply(interaction)
     assert not await _season_stands(league)
 
 
@@ -528,20 +576,28 @@ async def test_the_admin_is_told_at_once_naming_the_job_and_the_reply_is_updated
     pytest.param("waiting", id="waiting behind a stopped job"),
     pytest.param("stopped", id="stopped at its own job"),
 ])
-async def test_a_second_abort_is_refused_at_once_naming_the_job(tmp_path, how):
-    league = await setup_league(tmp_path, signups_open=True)
+@pytest.mark.parametrize(("command", "stage"), [
+    pytest.param("abort", "WAITING", id="abort in waiting"),
+    pytest.param("cancel", "SIGNUPS", id="cancel in signups"),
+])
+async def test_a_second_abort_is_refused_at_once_naming_the_job(tmp_path, command, stage, how):
+    """Admin 77 runs `/season abort` while the season waits for its signups, or `/season cancel`
+    while it takes them, and the change waits behind a stopped job, or has stopped at its own
+    save. The same command run again is refused at once, saying the season being set up is
+    already being abandoned and naming the job: one more ⛔ line, and nothing more asked."""
+    league = await setup_league(tmp_path, stage=stage, signups_open=stage == "SIGNUPS")
     if how == "waiting":
         await _seed_change(league, "hub.refresh", {}, stopped=True)
-        await _asked(league)
+        await _asked(league, command)
         job = next(j["id"] for j in await _jobs(league) if j["done_at"] is None)
     else:
-        league.close_fails = RuntimeError("the window could not be recorded closed")
-        await _asked(league)
-        await run_queue(league.bot)
+        with _deletion_failing():
+            await _asked(league, command)
+            await run_queue(league.bot)
         job = (await stopped_job(league.db_path))["id"]
     refusals = len(_refusal_lines(league))
 
-    second = await _asked(league)
+    second = await _asked(league, command)
 
     assert reply(second) == ALREADY.format(job=job)
     assert len(_refusal_lines(league)) == refusals + 1
@@ -557,19 +613,19 @@ async def test_an_abort_is_refused_at_once_while_another_end_of_the_season_is_in
     """The season's completion (or its cancellation) is in hand on the queue, waiting or
     stopped, while it is set up or once its placements are confirmed and it stands ongoing.
     `/season abort confirm:CONFIRM` is refused at once in 2.11's words, naming that job, and
-    for an ongoing season not as "available only before a season's placements are first
-    confirmed": one ⛔ line, no abort asked, and the season stands."""
+    not as available only before the signup window first opens: one ⛔ line, no abort asked,
+    and the season stands."""
     league = await setup_league(tmp_path)
     if confirmed:
         await _confirmed(league)
     payload, text = IN_HAND[kind]
     job = await _seed_change(league, kind, payload, stopped=stopped)
 
-    interaction = await _asked(league)
+    interaction = await _asked(league, "abort")
 
     assert reply(interaction) == text.format(job=job)
     assert len(_refusal_lines(league)) == 1
-    assert _refusal_lines(league)[0].startswith(REFUSAL)
+    assert _refusal_lines(league)[0].startswith(ABORT_REFUSAL)
     assert await season_end_changes(league, SEASON_ABORT_KIND) == []
     assert await _season_stands(league)
 
@@ -594,50 +650,94 @@ def _active_at(stage: str) -> Any:
     return _set
 
 
-#: Each refusal at the press: what sets it up, the confirmation word, and today's reply.
+async def _taking_signups(league: Any) -> None:
+    """The season being set up has opened its signup window and is taking signups."""
+    from tests.support.season_league import _open_signups
+
+    await league.write("UPDATE seasons SET stage = 'SIGNUPS' WHERE id = ?", SEASON_ID)
+    await _open_signups(league)
+
+
+#: Each refusal of `/season abort` at the press: what sets it up, the confirmation word, and the
+#: reply.
 _PRESS_REFUSALS = {
     "the word": (_nothing, "confirm", WORD),
-    "no season": (_no_season, "CONFIRM", ONLY_BEFORE),
+    "no season": (_no_season, "CONFIRM", NO_SEASON),
     "an ongoing season": (_confirmed, "CONFIRM", ONLY_BEFORE),
     "a season taking signups while ongoing": (_active_at("ONGOING_SIGNUPS"), "CONFIRM",
                                               ONLY_BEFORE),
     "a season placing drivers while ongoing": (_active_at("ONGOING_PLACEMENTS"), "CONFIRM",
                                                ONLY_BEFORE),
     "a season pending completion": (_active_at("PENDING_COMPLETION"), "CONFIRM", ONLY_BEFORE),
+    "a season taking signups": (_taking_signups, "CONFIRM", ONLY_BEFORE),
+    "a season in placements": (_nothing, "CONFIRM", ONLY_BEFORE),
 }
 
 
 @pytest.mark.parametrize("case", sorted(_PRESS_REFUSALS))
 async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
+    """`/season abort` is refused at once, with nothing asked of the queue, the season standing
+    and Lewis still placed: without the exact word, with no season, or with the season past its
+    signup window's first opening, whether still being set up (taking signups, or in
+    placements) or already confirmed."""
     setup, word, text = _PRESS_REFUSALS[case]
     league = await setup_league(tmp_path)
     await setup(league)
 
-    interaction = await _asked(league, confirm=word)
+    interaction = await _asked(league, "abort", confirm=word)
 
     assert reply(interaction) == text
     assert len(_refusal_lines(league)) == 1
-    assert _refusal_lines(league)[0].startswith(REFUSAL)
+    assert _refusal_lines(league)[0].startswith(ABORT_REFUSAL)
     assert await season_end_changes(league) == []
     assert await _season_stands(league)
     assert await driver_state(league, LEWIS) == "ASSIGNED"
 
 
-async def test_a_season_confirmed_while_the_abort_waited_is_refused_when_it_runs(tmp_path):
-    league = await setup_league(tmp_path)
-    interaction = await _asked(league)
-    await _confirmed(league)
+async def _window_opened(league: Any) -> None:
+    """The season's signup window opened while the abort waited: it takes signups."""
+    await _taking_signups(league)
+
+
+def _overtaken() -> str:
+    """The cancel's refusal where the season's placements were confirmed while it waited."""
+    from leaguebot.core.services.seasons.season_end_changes import CANCEL_OVERTAKEN
+
+    assert "`/season cancel`" in CANCEL_OVERTAKEN
+    return CANCEL_OVERTAKEN
+
+
+@pytest.mark.parametrize(("command", "stage", "moved", "refused"), [
+    pytest.param("abort", "WAITING", _window_opened, lambda: ONLY_BEFORE,
+                 id="an abort overtaken by the window opening"),
+    pytest.param("cancel", "PLACEMENTS", _confirmed, _overtaken,
+                 id="a cancel overtaken by the placements' confirmation"),
+])
+async def test_a_season_confirmed_while_the_abort_waited_is_refused_when_it_runs(
+    tmp_path, command, stage, moved, refused,
+):
+    """Admin 77 runs `/season abort` while the season waits for its signups, and the signup
+    window opens before the abort's turn comes; or `/season cancel` in its placements, and the
+    placements are confirmed before its turn. When it runs it is refused: the reply says why,
+    and never that the season is gone; one ⛔ line; the change is refused, the queue does not
+    stop, the season stands with Lewis placed, and a window that opened is still open."""
+    _ack, done, _success, refusal, _discarded = WORDS[command]
+    league = await setup_league(tmp_path, stage=stage)
+    interaction = await _asked(league, command)
+    await moved(league)
 
     await run_queue(league.bot)
 
-    assert ONLY_BEFORE in reply(interaction)
-    assert ABORTED not in reply(interaction)
+    assert refused() in reply(interaction)
+    assert done not in reply(interaction)
     assert len(_refusal_lines(league)) == 1
-    assert _refusal_lines(league)[0].startswith(REFUSAL)
+    assert _refusal_lines(league)[0].startswith(refusal)
     assert (await _change(league))["state"] == "REFUSED"
     assert await stopped_job(league.db_path) is None
     assert await _season_stands(league)
     assert await driver_state(league, LEWIS) == "ASSIGNED"
+    if moved is _window_opened:
+        assert await window_open(league)
 
 
 # ── What it does ────────────────────────────────────────────────────────────────────
@@ -651,7 +751,7 @@ WINDOW_JOBS = ("delete_button", "post_closed", "disarm_timers")
 async def test_the_jobs_run_in_order(tmp_path):
     league = await setup_league(tmp_path, signups_open=True, test_mode=True)
     await signing_up(league)
-    await _asked(league)
+    await _asked(league, "cancel")
 
     await run_queue(league.bot)
 
@@ -671,10 +771,21 @@ async def test_the_jobs_run_in_order(tmp_path):
     assert not await _season_stands(league)
 
 
-@pytest.mark.parametrize("stage", ["CONFIGURATION", "WAITING", "SIGNUPS", "PLACEMENTS"])
-async def test_the_season_is_deleted_with_every_record_of_it_and_takes_no_number(tmp_path, stage):
+@pytest.mark.parametrize(("command", "stage"), [
+    pytest.param("abort", "CONFIGURATION", id="abort in configuration"),
+    pytest.param("abort", "WAITING", id="abort in waiting"),
+    pytest.param("cancel", "SIGNUPS", id="cancel in signups"),
+    pytest.param("cancel", "PLACEMENTS", id="cancel in placements"),
+])
+async def test_the_season_is_deleted_with_every_record_of_it_and_takes_no_number(
+    tmp_path, command, stage,
+):
+    """Admin 77 runs `/season abort` in Configuration or Waiting, or `/season cancel` in Signups
+    (its window open) or Placements, and the queue runs: the window is closed, and the season,
+    its divisions, its rounds, its signups and its drivers' assignments are all deleted, leaving
+    no season to take a number."""
     league = await setup_league(tmp_path, stage=stage, signups_open=stage == "SIGNUPS")
-    await _asked(league)
+    await _asked(league, command)
 
     await run_queue(league.bot)
 
@@ -694,7 +805,7 @@ async def test_the_drivers_return_to_not_signed_up_with_no_history_written(tmp_p
     league = await setup_league(tmp_path)
     await league.write("UPDATE driver_profiles SET former_driver = 1 WHERE discord_user_id = ?",
                        str(LEWIS))
-    await _asked(league)
+    await _asked(league, "cancel")
 
     await run_queue(league.bot)
 
@@ -711,7 +822,7 @@ async def test_every_real_driver_returned_loses_the_driver_role_and_a_test_drive
     league = await setup_league(tmp_path, test_mode=True)
     await _driver_role_held(league)
     await approved_unplaced(league)
-    await _asked(league)
+    await _asked(league, "cancel")
 
     await run_queue(league.bot)
 
@@ -723,8 +834,14 @@ async def test_every_real_driver_returned_loses_the_driver_role_and_a_test_drive
 
 
 async def test_test_mode_is_switched_off_and_its_saved_state_kept(tmp_path):
+    """Under test mode, admin 77 runs `/season cancel` in the season's placements and the queue
+    runs: test mode is off, the fake driver back at Not Signed Up, the saved backup kept, the
+    season gone, and the reply ends with the notice to reload Discord, the `/driver` and
+    `/signup` commands having been swapped back."""
+    from leaguebot.core.services.test_mode.driver_commands import RELOAD
+
     league = await setup_league(tmp_path, test_mode=True)
-    await _asked(league)
+    interaction = await _asked(league, "cancel")
 
     await run_queue(league.bot)
 
@@ -733,36 +850,49 @@ async def test_test_mode_is_switched_off_and_its_saved_state_kept(tmp_path):
     assert backup_saved(league)
     assert "discard_backup" not in await _names(league)
     assert not await _season_stands(league)
+    assert reply(interaction).endswith(f"\n\n{RELOAD}")
 
 
-async def test_a_discarded_save_aborts_nothing(tmp_path):
-    league = await setup_league(tmp_path, test_mode=True)
-    interaction = await _asked(league)
+@pytest.mark.parametrize(("command", "stage"), _ASKED_AT)
+async def test_a_discarded_save_aborts_nothing(tmp_path, command, stage):
+    """Under test mode, admin 77 runs `/season abort` while the season waits for its signups, or
+    `/season cancel` in its placements, and the save that deletes the season fails and is
+    discarded. The reply says nothing was aborted, or cancelled, and to run the command again;
+    no closing line; the season stands, its drivers placed and test mode still on."""
+    _ack, done, _success, _refusal, discarded = WORDS[command]
+    league = await setup_league(tmp_path, stage=stage, test_mode=True)
+    interaction = await _asked(league, command)
 
     with _deletion_failing():
         await run_queue(league.bot)
         assert await _stopped_at(league) == ("end", None)
         await discard_job(league.bot)
 
-    assert END_DISCARDED in reply(interaction)
-    assert ABORTED not in reply(interaction)
-    assert _success_lines(league) == []
+    assert discarded in reply(interaction)
+    assert done not in reply(interaction)
+    assert _success_lines(league, command) == []
     assert await _season_stands(league)
     assert await driver_state(league, LEWIS) == "ASSIGNED"
     assert await driver_state(league, TEST_DRIVER) == "ASSIGNED"
     assert await _test_mode(league) == 1
 
 
-async def test_one_success_line_records_the_drivers_returned_and_deleted(tmp_path):
-    league = await setup_league(tmp_path)
+@pytest.mark.parametrize(("command", "stage"), _ASKED_AT)
+async def test_one_success_line_records_the_drivers_returned_and_deleted(tmp_path, command, stage):
+    """Lewis is a former driver. Admin 77 runs `/season abort` while the season waits for its
+    signups, or `/season cancel` in its placements, and the queue runs: one closing line,
+    "/season abort | Success" or "/season cancel | Success", counts three drivers returned to Not
+    Signed Up and two deleted, names nothing not done, and is written by the last job."""
+    success = WORDS[command][2]
+    league = await setup_league(tmp_path, stage=stage)
     await league.write("UPDATE driver_profiles SET former_driver = 1 WHERE discord_user_id = ?",
                        str(LEWIS))
-    await _asked(league)
+    await _asked(league, command)
 
     await run_queue(league.bot)
 
-    [line] = _success_lines(league)
-    assert line.startswith(SUCCESS)
+    [line] = _success_lines(league, command)
+    assert line.startswith(success)
     assert "\n  drivers returned to Not Signed Up: 3" in line
     assert "\n  drivers deleted: 2" in line
     assert "not done:" not in line
@@ -812,13 +942,13 @@ _DISCARDS = {
 async def test_a_discarded_job_is_named_with_what_to_do_by_hand(tmp_path, monkeypatch, job):
     build, where, text = _DISCARDS[job]
     league = await build(tmp_path, monkeypatch)
-    interaction = await _asked(league)
+    interaction = await _asked(league, "cancel")
     await run_queue(league.bot)
     assert await _stopped_at(league) == where
 
     await discard_job(league.bot)
 
-    assert ABORTED in reply(interaction)
+    assert CANCELLED in reply(interaction)
     assert text in _not_done(reply(interaction))
     [line] = _success_lines(league)
     assert f"  not done: {_logged(text)}" in line
@@ -834,7 +964,7 @@ async def test_a_discarded_signup_notice_still_closes_the_channel_and_the_outcom
     league = await setup_league(tmp_path)
     await signing_up(league)
     league.hold_fails[SIGNING_UP] = _forbidden()
-    interaction = await _asked(league)
+    interaction = await _asked(league, "cancel")
     await run_queue(league.bot)
     assert await _stopped_at(league) == ("signup_notice", SIGNING_UP)
     assert league.locked == []
@@ -843,7 +973,7 @@ async def test_a_discarded_signup_notice_still_closes_the_channel_and_the_outcom
 
     assert league.locked == [SIGNING_UP]
     assert league.notices == []
-    assert ABORTED in reply(interaction)
+    assert CANCELLED in reply(interaction)
     assert NOTICE_DISCARDED in _not_done(reply(interaction))
     [line] = _success_lines(league)
     assert f"  not done: {_logged(NOTICE_DISCARDED)}" in line
@@ -869,11 +999,11 @@ async def test_a_discarded_closed_notice_still_tells_and_closes_the_drivers_the_
     (b15-2): 105 is still told, then their channel locked, by their own jobs; the reply and the
     closing line say the window was not closed, to be closed with `/signup close`, and never
     name 105 as returned but not told; the window is still recorded open, and the season
-    aborted."""
+    cancelled, leaving nothing of it."""
     league = await setup_league(tmp_path, stage="SIGNUPS", signups_open=True)
     await signing_up(league, state="PENDING_SIGNUP_COMPLETION")
     league.close_fails = RuntimeError("the window could not be recorded closed")
-    interaction = await _asked(league)
+    interaction = await _asked(league, "cancel")
     await run_queue(league.bot)
     assert await _stopped_at(league) == ("post_closed", None)
     assert league.notices == [] and league.locked == []
@@ -886,7 +1016,7 @@ async def test_a_discarded_closed_notice_still_tells_and_closes_the_drivers_the_
             if kind in ("notice", "lock") and uid == SIGNING_UP] == [
         ("notice", SIGNING_UP), ("lock", SIGNING_UP),
     ]
-    assert ABORTED in reply(interaction)
+    assert CANCELLED in reply(interaction)
     assert WINDOW_OPEN in _not_done(reply(interaction))
     assert RETURNED_NOT_TOLD not in reply(interaction)
     [line] = _success_lines(league)
@@ -898,7 +1028,7 @@ async def test_a_discarded_closed_notice_still_tells_and_closes_the_drivers_the_
 
 async def test_the_end_save_marks_an_in_progress_signup_over(tmp_path):
     """Driver 105 is part-way through the wizard (Pending Signup Completion, their wizard
-    collecting their notes) when the abort's `end` runs its driver pass. Their wizard is
+    collecting their notes) when the cancel's `end` runs its driver pass. Their wizard is
     unengaged in that save, before any job of theirs runs, and a restart then arms no
     inactivity job for them and expires nothing."""
     league = await setup_league(tmp_path)
@@ -908,7 +1038,7 @@ async def test_the_end_save_marks_an_in_progress_signup_over(tmp_path):
         "WHERE discord_user_id = ?",
         str(SIGNING_UP),
     )
-    await _asked(league)
+    await _asked(league, "cancel")
 
     await _run_through(league, "end")
 
@@ -935,12 +1065,12 @@ async def test_448_disabling_signup_after_a_season_end_keeps_the_deletions_and_p
     tmp_path,
 ):
     """#448's path. Drivers 105 and 115 are part-way through signing up (Pending Signup
-    Completion, their wizards collecting their notes) when admin 77 aborts the season and the
+    Completion, their wizards collecting their notes) when admin 77 cancels the season in its placements and the
     queue runs: each signup channel is told, locked and held, its deletion armed a day after the
     queue's clock. An hour
     later league manager 77 runs `/module disable signup` and the queue runs: neither channel's
     deletion is disarmed. An hour after that the bot restarts: recovering the wizards arms no
-    24-hour timer and asks no expiry. A day after the abort each channel's deletion timer fires
+    24-hour timer and asks no expiry. A day after the cancel each channel's deletion timer fires
     and the queue runs: both channels are deleted, and neither was posted anything after the
     switch-off, no "expired due to inactivity" notice among it."""
     from datetime import timedelta
@@ -962,7 +1092,7 @@ async def test_448_disabling_signup_after_a_season_end_keeps_the_deletions_and_p
     held = {user_id: league.channel(SIGNUP_CHANNEL_BASE + user_id) for user_id in drivers}
     for channel in held.values():
         channel.delete = AsyncMock()
-    await _asked(league)
+    await _asked(league, "cancel")
     await run_queue(league.bot)
     scheduler = league.bot.scheduler_service
     due = league.clock.now + timedelta(hours=24)
@@ -1012,7 +1142,7 @@ def _no_channel_left(league: Any, user_id: int = SIGNING_UP) -> None:
 async def test_an_abort_whose_only_line_beneath_is_a_driver_with_no_channel_left_has_no_warning_heading(
     tmp_path,
 ):
-    """Driver 105, in review, has no signup channel left when the abort comes to tell them,
+    """Driver 105, in review, has no signup channel left when the cancel comes to tell them,
     and a league admin discards nothing. The reply names "<@105> had no signup channel left to
     tell" on a line of its own, under no "Not everything could be done" heading, as the
     completion's does; the closing line reads "| Success" with it beneath under `not done:`."""
@@ -1023,13 +1153,13 @@ async def test_an_abort_whose_only_line_beneath_is_a_driver_with_no_channel_left
         str(SIGNING_UP),
     )
     _no_channel_left(league)
-    interaction = await _asked(league)
+    interaction = await _asked(league, "cancel")
 
     await run_queue(league.bot)
 
     no_channel = f"<@{SIGNING_UP}> had no signup channel left to tell"
     text = reply(interaction)
-    assert ABORTED in text
+    assert CANCELLED in text
     assert no_channel in text.splitlines()
     assert NOT_EVERYTHING not in text
     [line] = _success_lines(league)

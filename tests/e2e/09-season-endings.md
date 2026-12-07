@@ -1,8 +1,8 @@
 # 09 — Season endings, the pack and the factory reset
 
 The ways a season ends other than running it to completion, and the two ways the bot starts over:
-`/season cancel` of the running base season, `/season abort` of a season set up after it, with
-`/season status` read along the way, then `/bot pack` and `/bot init` on the same server again, and
+`/season cancel` of the running base season, `/season abort` and `/season cancel` of a season set up
+after it, with `/season status` read along the way, then `/bot pack` and `/bot init` on the same server again, and
 last `/bot factory-reset`. Each comes with the refusals and the repeats the code has, not only the
 path that works. Read [the README](README.md) first for the step format and how to report a
 failure, and run [`00-base.md`](00-base.md) first: this spec reuses its **Fixture** throughout, and
@@ -19,11 +19,13 @@ its conventions for the acknowledgement and the log line.
 The order keeps something to act on at each step:
 
 - **Part B** cancels Season #1, the base's running season. A cancellation is the one end an
-  ongoing season has short of completing it: `/season abort` is refused once placements are
-  confirmed, which `02-roster-changes.md` step 30 shows, and is not shown again here.
-- **Part C** sets up a season and aborts it, twice: once in configuration, and once in placements
-  with test mode on, after a signup window in which two fake drivers signed up, one of them kept
-  from Season #1. An abort leaves nothing of the season, not even its number.
+  ongoing season has short of completing it: `/season abort` is refused once the signup window has
+  opened, which `02-roster-changes.md` step 30 shows of an ongoing season, and step 24 of one in
+  placements.
+- **Part C** sets up a season twice and ends it before it is raced: it aborts it in configuration,
+  and cancels it in placements with test mode on, after a signup window in which two fake drivers
+  signed up, one of them kept from Season #1. Either leaves nothing of the season, not even its
+  number.
 - **Part D** packs the bot, which a current season refuses, and claims the same server again with
   `/bot init`. The same server is allowed: a pack frees the claim, and `/bot init` then claims
   whichever server it is given on (`BotCog.handle_bot_init`, `ConfigService.claim_on`). Nothing need
@@ -189,17 +191,17 @@ No season is live now, and test mode is off.
 8. **A repeat.** **Do:** `/season cancel confirm:CONFIRM`
 
    **Expect:**
-   - **Reply:** ``❌ No season is being raced, so there is none to cancel. A season whose placements are yet to be confirmed is abandoned with `/season abort`.``
-   - **Log:** ``⛔ `/season cancel` refused for <you> — No season is being raced, so there is none to cancel. A season whose placements are yet to be confirmed is abandoned with `/season abort`.``
+   - **Reply:** `❌ There is no season to cancel.`
+   - **Log:** ``⛔ `/season cancel` refused for <you> — There is no season to cancel.``
    - No acknowledgement: the cog refuses it before the queue is asked (`SeasonCog.season_cancel`).
 
 9. **Do:** `/season abort confirm:CONFIRM`
 
    **Expect:**
-   - **Reply:** ``❌ `/season abort` is available only before a season's placements are first confirmed. An ongoing season is cancelled with `/season cancel`.``
-   - **Log:** ``⛔ `/season abort` refused for <you> — `/season abort` is available only before a season's placements are first confirmed. An ongoing season is cancelled with `/season cancel`.``
-   - With no season live there is nothing to abort, and the refusal is the same one an ongoing
-     season meets (`SeasonCog.season_abort`, `ABORT_ONLY_BEFORE`).
+   - **Reply:** `❌ There is no season to abort.`
+   - **Log:** ``⛔ `/season abort` refused for <you> — There is no season to abort.``
+   - No acknowledgement: the cog refuses it before the queue is asked (`SeasonCog.season_abort`,
+     `ABORT_NO_SEASON`).
 
 10. **Test mode is off.** **Do:** `/test-mode backup status`
 
@@ -210,12 +212,13 @@ No season is live now, and test mode is off.
 
 ---
 
-## Part C — Aborting a season before its placements
+## Part C — Ending a season before it is raced
 
-`/season abort` abandons a season whose placements were never confirmed, in configuration, waiting,
-signups or placements, **as if it had never been**: it is deleted with every record of it, and takes
-no number (`season_end_changes.season_abort_change`). It is shown twice: in configuration, with test
-mode off and nothing in the season; and in placements, with test mode on, after a signup window
+A season not yet raced is ended **as if it had never been**: it is deleted with every record of it,
+and takes no number (`season_end_changes.season_abort_change`). `/season abort` ends it in
+configuration or waiting, before its signup window first opens, and `/season cancel` from then on,
+in signups or placements. Each is shown once: the abort in configuration, with test mode off and
+nothing in the season; and the cancel in placements, with test mode on, after a signup window
 opened and closed, and three fake drivers: two signed up and approved, one of them kept from Season #1,
 one never signed up.
 
@@ -257,7 +260,7 @@ one never signed up.
 15. **The abort took no number.** **Do:** `/season setup game_edition:25`
 
     **Expect:** as step 11: **Season #2 (F1 25)** again. The season of step 11 was deleted
-    whole; a cancelled season is kept, so the number after Season #1 is still 2
+    whole; a season cancelled once raced is kept, so the number after Season #1 is still 2
     (`SeasonService.begin_setup_on`).
 
 ### In placements, in test mode
@@ -386,30 +389,32 @@ one never signed up.
         ```
     - The season moves from signups to placements. No driver is seated: the abort needs none.
 
-24. **Do:** `/season abort confirm:Confirm`
+24. **The signup window has opened, so abort is not the way out.** **Do:** `/season abort confirm:CONFIRM`
 
     **Expect:**
-    - **Reply:** ``❌ Type exactly `CONFIRM` in the `confirm` field to proceed.``
-    - **Log:** ``⛔ `/season abort` refused for <you> — Type exactly `CONFIRM` in the `confirm` field to proceed.``
+    - **Reply:** ``❌ `/season abort` is available only before the season's signup window first opens. From then on the season is cancelled with `/season cancel`.``
+    - **Log:** ``⛔ `/season abort` refused for <you> — `/season abort` is available only before the season's signup window first opens. From then on the season is cancelled with `/season cancel`.``
+    - Nothing touched: the season stays in placements, its drivers as step 23 left them.
 
-25. **Do:** `/season abort confirm:CONFIRM`
+25. **Do:** `/season cancel confirm:CONFIRM`
 
     **Expect:**
-    - **Ack:** `Aborting the season being set up`
-    - **Then:** ``✅ The season has been aborted. Nothing of it remains, and a new season may be set up with `/season setup`.``
-      After a blank line the reply ends with the reload notice, the abort of a test season having
+    - **Ack:** `Cancelling the season being set up`
+    - **Then:** ``✅ The season has been cancelled. Nothing of it remains, and a new season may be set up with `/season setup`.``
+      After a blank line the reply ends with the reload notice, the cancel of a test season having
       swapped `/driver` and `/signup` back (step 14's, of a season in no test mode, ends with none):
       ```
       🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed. Reloading clears every reply only you can see, this one included.
       ```
       No later step of this spec uses either command, so nothing is owed a reload before the next
       spec's first.
-    - **Posts:** nothing. No signup window stands open, and under test mode the abort first clears
-      what test mode posted, and nothing was posted.
+    - **Posts:** nothing. No signup window stands open, and under test mode the cancel first clears
+      what test mode posted, and nothing was posted. Nothing is posted to the division's channels:
+      a season cancelled before it is raced is ended as an abort ends one.
     - **Roles:** none taken. Fake drivers hold none.
     - **Log:**
       ```
-      <you> | /season abort | Success
+      <you> | /season cancel | Success
         drivers returned to Not Signed Up: 2
         drivers deleted: 0
       ```

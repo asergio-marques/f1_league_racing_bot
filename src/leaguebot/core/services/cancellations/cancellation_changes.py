@@ -225,10 +225,7 @@ _DIVISION_REARM_COMMAND = "/division cancel"
 DIVISION_NOT_ONGOING = f"❌ {DIVISION_COMMAND} is available only while the season is ongoing."
 SEASON_COMMAND = "`/season cancel`"
 _SEASON_REARM_COMMAND = "/season cancel"
-SEASON_NO_SEASON = (
-    "❌ No season is being raced, so there is none to cancel. A season whose placements are yet "
-    "to be confirmed is abandoned with `/season abort`."
-)
+SEASON_NO_SEASON = "❌ There is no season to cancel."
 SEASON_NOT_ONGOING = (
     "❌ Every division of this season is done. Complete it with `/season complete` instead."
 )

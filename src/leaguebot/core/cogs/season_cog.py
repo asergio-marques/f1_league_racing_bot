@@ -5,8 +5,10 @@ Commands:
   /season placements-review   — view pending config with Approve/Amend actions
   (placements are confirmed from the button `/season placements-review` posts, and by no command)
   /season status   — read-only summary of active season
-  /season abort    — delete a season whose placements were never confirmed (league admin only)
-  /season cancel   — cancel the season being raced, archiving it (league admin only, irreversible)
+  /season abort    — delete a season in Configuration or Waiting, before its signup window first
+                     opens (league admin only)
+  /season cancel   — cancel a season from its signup window on: delete it where it is not yet
+                     raced, archive it where it is (league admin only, irreversible)
 """
 
 from __future__ import annotations
@@ -22,7 +24,10 @@ from discord.ext import commands
 from leaguebot.core.models.round import RoundFormat, RoundStatus
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.seasons import approval_checks
-from leaguebot.core.services.cancellations.cancellation_changes import SEASON_CANCEL
+from leaguebot.core.services.cancellations.cancellation_changes import (
+    SEASON_CANCEL,
+    SEASON_NO_SEASON,
+)
 from leaguebot.core.services.modules.image_drawing import Held
 from leaguebot.framework.services.switches.module_service import SwitchNotSignedUp
 from leaguebot.core.services.rounds.round_moments import read_phases_drawn, read_round_leads
@@ -37,8 +42,13 @@ from leaguebot.core.services.seasons.review_sections import (
 from leaguebot.core.services.seasons.season_setup_change import KIND as SEASON_SETUP
 from leaguebot.core.services.seasons.season_review_changes import POST as SEASON_REVIEW_POST, REVIEW_WINDOW
 from leaguebot.core.services.seasons.season_end_changes import (
+    ABORT_NO_SEASON,
     ABORT_ONLY_BEFORE,
-    PRE_CONFIRMATION,
+    ABORT_STAGES,
+    BY_ABORT,
+    BY_CANCEL,
+    CANCEL_BEFORE_RACED_STAGES,
+    CANCEL_ONLY_ONCE_OPEN,
     SEASON_ABORT,
     SEASON_COMPLETE,
     season_end_in_hand,
@@ -764,8 +774,8 @@ class SeasonCog(commands.Cog):
                 "\u26d4 **Some team names cannot be used as artwork filenames.** Each is "
                 "named at the head of the review. The season is **not** offered for "
                 "approval while that stands. The team list is fixed once the "
-                "configuration is confirmed, so the season must be aborted with "
-                "`/season abort` and configured again.",
+                "configuration is confirmed, so the season must be cancelled with "
+                "`/season cancel` and configured again.",
                 ephemeral=True,
             )
         if unsettled:
@@ -1113,7 +1123,7 @@ class SeasonCog(commands.Cog):
 
     @season.command(
         name="cancel",
-        description="Cancel the season being raced (league admin only, irreversible).",
+        description="Cancel the season from signups on (league admin only, irreversible).",
     )
     @app_commands.describe(confirm='Type "CONFIRM" to proceed with season cancellation.')
     @league_admin_only
@@ -1130,12 +1140,29 @@ class SeasonCog(commands.Cog):
             )
             return
 
-        season = await self.bot.season_service.get_confirmed_season()
+        season = await self.bot.season_service.get_setup_or_active_season()
         if season is None:
-            await refuse(
-                interaction,
-                "\u274c No season is being raced, so there is none to cancel. A season whose placements are yet to be "
-                "confirmed is abandoned with `/season abort`.",
+            await refuse(interaction, SEASON_NO_SEASON, what=describe(interaction))
+            return
+
+        # A season being set up is ended by this command from its signup window on, as an abort
+        # ends it before; the stage sets are the change's, which judges them again as it runs.
+        if season.stage in ABORT_STAGES | CANCEL_BEFORE_RACED_STAGES:
+            hand = await season_end_in_hand(self.bot.db_path, season.id)
+            if hand is not None:
+                await refuse(
+                    interaction,
+                    season_end_refusal(SEASON_ABORT, hand, season.season_number),
+                    what=describe(interaction),
+                )
+                return
+            if season.stage in ABORT_STAGES:
+                await refuse(interaction, CANCEL_ONLY_ONCE_OPEN, what=describe(interaction))
+                return
+            await self.bot.change_queue.ask(
+                SEASON_ABORT,
+                {"season_id": season.id, "command": BY_CANCEL},
+                interaction=interaction,
                 what=describe(interaction),
             )
             return
@@ -1153,18 +1180,19 @@ class SeasonCog(commands.Cog):
 
     @season.command(
         name="abort",
-        description="Abandon a season whose placements were never confirmed, leaving nothing of it.",
+        description="Abandon a season in configuration or waiting, leaving nothing of it.",
     )
     @app_commands.describe(confirm='Type "CONFIRM" to abort the season.')
     @league_admin_only
     async def season_abort(self, interaction: discord.Interaction, confirm: str) -> None:
-        """Abort the season being set up, before its placements are first confirmed.
+        """Abort the season being set up, before its signup window first opens.
 
         The season is deleted with every record of it, its signups included, and takes no
         number. Its drivers go through the driver pass — no history is written, the season
-        having none — its signup window is closed and test mode is switched off. The way out
-        of a test-mode rehearsal, a wrong signup setting, or a season postponed for want of
-        signups. The word and the season are checked here; the rest is the change queue's
+        having none — and test mode is switched off. The way out of a test-mode rehearsal or a
+        wrong setting while the season is in Configuration or Waiting; from the opening of its
+        signup window the season is cancelled with `/season cancel`, which the same change
+        carries out. The word and the season are checked here; the rest is the change queue's
         (`season_end_changes.season_abort_change`), which acknowledges at once and updates the
         reply, so nothing is deferred.
         """
@@ -1178,7 +1206,7 @@ class SeasonCog(commands.Cog):
 
         season = await self.bot.season_service.get_setup_or_active_season()
         if season is None:
-            await refuse(interaction, ABORT_ONLY_BEFORE, what=describe(interaction))
+            await refuse(interaction, ABORT_NO_SEASON, what=describe(interaction))
             return
 
         # Another end of the season in hand is named before the stage is judged, whatever stage
@@ -1192,13 +1220,13 @@ class SeasonCog(commands.Cog):
                 what=describe(interaction),
             )
             return
-        if season.stage not in PRE_CONFIRMATION:
+        if season.stage not in ABORT_STAGES:
             await refuse(interaction, ABORT_ONLY_BEFORE, what=describe(interaction))
             return
 
         await self.bot.change_queue.ask(
             SEASON_ABORT,
-            {"season_id": season.id},
+            {"season_id": season.id, "command": BY_ABORT},
             interaction=interaction,
             what=describe(interaction),
         )

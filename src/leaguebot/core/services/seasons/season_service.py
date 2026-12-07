@@ -409,10 +409,11 @@ class SeasonService:
     ) -> None:
         """Delete one season and everything under it, on the connection handed to it.
 
-        What `/season abort` leaves of a season whose placements were never confirmed: nothing
-        at all, its signups included.
+        What `/season abort` (in Configuration or Waiting) or `/season cancel` (in Signups or
+        Placements) leaves of a season whose placements were never confirmed: nothing at all,
+        its signups included.
 
-        It writes on *db* and commits nothing, for the abort's one save to commit. Each module
+        It writes on *db* and commits nothing, for the season end's one save to commit. Each module
         deletes its own rows of the season through a hook, on that connection: *rounds_deleted*
         with the season's round ids, then *divisions_deleted* with its division ids (neither
         when there are none), then *season_deleted* with the season id. Core then deletes its

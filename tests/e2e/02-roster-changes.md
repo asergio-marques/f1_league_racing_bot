@@ -24,8 +24,8 @@ A fake driver is seated as any driver is: signed up, approved, then placed with 
 To walk that, the spec ends Season #1 and builds a second season through its signup window into
 its placements, which `src/` allows only one way from the base:
 
-- **`/season abort`** is refused: it abandons only a season whose placements were never
-  confirmed (`ABORT_ONLY_BEFORE`), and step 30 shows the refusal.
+- **`/season abort`** is refused: it abandons only a season whose signup window has not yet
+  opened (`ABORT_ONLY_BEFORE`), and step 30 shows the refusal.
 - **`/season complete`** is refused while rounds are still to be run, and would delete the saved
   backup if it went through: completing a test season discards it.
 - **`/season cancel`** ends an ongoing season, switches test mode off, which keeps every fake
@@ -469,8 +469,8 @@ roster change posts nothing, and in placements no lineup is posted until approva
 30. **Abort is not the way out of an ongoing season.** **Do:** `/season abort confirm:CONFIRM`
 
     **Expect:**
-    - **Reply:** ``❌ `/season abort` is available only before a season's placements are first confirmed. An ongoing season is cancelled with `/season cancel`.``
-    - **Log:** ``⛔ `/season abort` refused for <you> — `/season abort` is available only before a season's placements are first confirmed. An ongoing season is cancelled with `/season cancel`.``
+    - **Reply:** ``❌ `/season abort` is available only before the season's signup window first opens. From then on the season is cancelled with `/season cancel`.``
+    - **Log:** ``⛔ `/season abort` refused for <you> — `/season abort` is available only before the season's signup window first opens. From then on the season is cancelled with `/season cancel`.``
 
 31. **Do:** `/season cancel confirm:CONFIRM`
 

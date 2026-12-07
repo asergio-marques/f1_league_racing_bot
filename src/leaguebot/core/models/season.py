@@ -58,15 +58,17 @@ STAGES_OF_STATUS: dict[SeasonStatus, frozenset[SeasonStage]] = {
     SeasonStatus.CANCELLED: frozenset({SeasonStage.CANCELLED}),
 }
 
-#: The three ongoing states: the season is raced, and sacking and cancelling are open.
+#: The three ongoing states: the season is raced, and sacking is open. Cancelling is open from
+#: Signups on: in these three, and in Signups and Placements before confirmation.
 ONGOING_STAGES: frozenset[SeasonStage] = frozenset({
     SeasonStage.ONGOING,
     SeasonStage.ONGOING_SIGNUPS,
     SeasonStage.ONGOING_PLACEMENTS,
 })
 
-#: The transitions the lifecycle permits. Aborting a season is not among them: an aborted
-#: season is deleted, not moved to a state.
+#: The transitions the lifecycle permits. Ending a season before it is raced is not among them:
+#: a season aborted in Configuration or Waiting, or cancelled in Signups or Placements, is
+#: deleted, not moved to a state.
 ALLOWED_STAGE_TRANSITIONS: dict[SeasonStage, frozenset[SeasonStage]] = {
     SeasonStage.CONFIGURATION: frozenset({SeasonStage.WAITING, SeasonStage.PLACEMENTS}),
     SeasonStage.WAITING: frozenset({SeasonStage.SIGNUPS}),

@@ -447,9 +447,9 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.round.amend` | `/round amend` on an ongoing season | the round, the modules' part (`round_amended`) and the audit entries | timed work armed again; the modules' posts and clean-ups |
 | `season.round.rearm` | a cancellation refused in its save | none | the round's timed work armed again |
 | `season.round.cancel`, `season.division.cancel` | `/round cancel`, `/division cancel` | the rounds cancelled, the division finished, the season moved on | the modules' notices, the calendar, the closing line |
-| `season.cancel` | `/season cancel` | `apply`: the divisions and rounds cancelled; then `end`: history, driver pass, season cancelled | the swap of the `/driver` and `/signup` commands, notices, calls taken down, calendars, roles |
+| `season.cancel` | `/season cancel` on an ongoing season | `apply`: the divisions and rounds cancelled; then `end`: history, driver pass, season cancelled | the swap of the `/driver` and `/signup` commands, notices, calls taken down, calendars, roles |
 | `season.complete` | `/season complete` | `settle`, then `end` (history, driver pass, season completed) | each division's final posts and the roles, planned by `settle` and run before `end`; after `end`, where test mode was on, the swap of the `/driver` and `/signup` commands |
-| `season.abort` | `/season abort` | `end`: the driver pass and the season deleted | the swap of the `/driver` and `/signup` commands, signup channels, roles, portraits |
+| `season.abort` | `/season abort`, and `/season cancel` before the season is raced (`CANCEL_BEFORE_RACED_STAGES`) | `end`: the driver pass and the season deleted | the swap of the `/driver` and `/signup` commands, signup channels, roles, portraits |
 | `season.wind_down` | a follow-on of what finished the last division | the season turned down to Pending completion | — |
 | `season.review.post` | `/season placements-review`, `config-review` | none: the question's row is its job's `record` | the review's posts and its expiry timer |
 | `season.review.take_down` | the expiry timer, start-up, a refused press, Approve | `forget`, which drops the row | — |
@@ -881,8 +881,9 @@ life of a season").
 **Two columns, kept in step by the database.** `SeasonStatus` and `SeasonStage`
 (`core/models/season.py`) are the two states; `STAGES_OF_STATUS` maps one to the other, and the
 triggers hold every row to it (see "The database"). `ONGOING_STAGES` names the three ongoing
-stages. `ALLOWED_STAGE_TRANSITIONS` is the table of permitted moves; an abort is not among them,
-since an aborted season is deleted.
+stages. `ALLOWED_STAGE_TRANSITIONS` is the table of permitted moves; the end of a season not yet
+raced is not among them, since that season is deleted (the core specification's "Aborting a
+season" and "Cancelling a season").
 
 **Each move is written by one function, on the caller's connection, committing nothing**, so that
 the move is saved with whatever caused it:
@@ -897,7 +898,7 @@ the move is saved with whatever caused it:
 | Every division done | `advance_to_pending_completion_on` | a division finishing, a window closing, `season.wind_down`, `season.complete`, a cancellation |
 | Completed | `complete_season_on` | `season.complete`'s `end` |
 | Cancelled | `cancel_season_on` | `season.cancel`'s `end` |
-| Aborted | `SeasonService.delete_season` | `season.abort`'s `end` |
+| Abandoned before it is raced | `SeasonService.delete_season` | `season.abort`'s `end` |
 
 The stage functions in `season_lifecycle_service` write through `_move_on`, which conditions the
 write on the stage it read and raises `InvalidStageTransition` where none matched. The status-only
@@ -909,8 +910,9 @@ restart reaching the same event move the season alike (its docstring).
 **The season's end is a chain of changes.** Whatever finishes the last division asks
 `season.wind_down`, as the bot's, in its own save; the wind-down turns the season down to Pending
 completion. `/season complete`, `/season cancel` and `/season abort` are each one change whose
-driver pass and final mark (and, but for an abort, the history) are saved last, in one `end` save
-(their docstrings).
+driver pass and final mark (and, but for a season not yet raced, the history) are saved last, in one
+`end` save (their docstrings). A cancel of a season not yet raced is the abort's change, asked with
+the command it came from: the payload's `command` picks the stages it judges and the words it uses.
 
 ---
 
@@ -1046,21 +1048,21 @@ The order of the refusals, and the clear's sentences, one for the drivers who ha
 one for each reason a driver is kept, are the core specification's ("Fake drivers and rosters").
 
 **The id rule is carried by the allocator and the import check.** A signup is kept by account and is
-never deleted with its driver, only when its season is deleted, an abort included. No path in the
-bot deletes a fake driver who holds one: the roster's remove and clear refuse such a driver, and no
-way out of test mode deletes a fake driver. A database the bot did not write under those refusals
-may still carry a signup under an id no driver holds, though, and a new fake driver given that id
-would show it. The allocator therefore steps from the highest id held to the next that no signup
-holds, asking `signed_up_read`, and the import refuses a row whose id holds one where no driver
-holds that id (core specification, "Fake drivers and rosters"). A row whose id a fake driver holds
-is not an id to give out but a driver to find, and `judge_bulk_on` is where it is found: the core
-specification ("Fake drivers and rosters") says which held lines are taken and which refused. Where
-the refusal must read signed up or placed, the driver's state decides, and for a driver past its
-signup the signup switch, asked of `ModuleService` on the judging connection, never of signup's
-tables. `signed_up_read` is a required parameter of the writer, the judgement and the import check,
-not a default, since a caller that left it out would hand a used id out without a sound. *Rejected:*
-deleting the signups with the driver, since the core specification keeps a deleted driver's signups
-with the season.
+never deleted with its driver, only when its season is deleted, an abort or a cancel before it is
+raced included. No path in the bot deletes a fake driver who holds one: the roster's remove and
+clear refuse such a driver, and no way out of test mode deletes a fake driver. A database the bot
+did not write under those refusals may still carry a signup under an id no driver holds, though, and
+a new fake driver given that id would show it. The allocator therefore steps from the highest id
+held to the next that no signup holds, asking `signed_up_read`, and the import refuses a row whose
+id holds one where no driver holds that id (core specification, "Fake drivers and rosters"). A row
+whose id a fake driver holds is not an id to give out but a driver to find, and `judge_bulk_on` is
+where it is found: the core specification ("Fake drivers and rosters") says which held lines are
+taken and which refused. Where the refusal must read signed up or placed, the driver's state
+decides, and for a driver past its signup the signup switch, asked of `ModuleService` on the judging
+connection, never of signup's tables. `signed_up_read` is a required parameter of the writer, the
+judgement and the import check, not a default, since a caller that left it out would hand a used id
+out without a sound. *Rejected:* deleting the signups with the driver, since the core specification
+keeps a deleted driver's signups with the season.
 
 **`/test-mode roster sign-up-bulk` creates in core and signs up in signup.** The one roster command
 judged on the season's state: it is refused unless signups are open (core specification, "Fake

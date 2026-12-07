@@ -35,8 +35,8 @@ def _ongoing():
 
 
 def _make_cog(*, season=...) -> SeasonCog:
-    """A cog whose bot finds *season* as the confirmed season, and whose change queue records
-    whether anything was asked of it."""
+    """A cog whose bot finds *season* as the confirmed season, and as the season set up or
+    active, and whose change queue records whether anything was asked of it."""
     if season is ...:
         season = _ongoing()
     bot = MagicMock()
@@ -44,6 +44,7 @@ def _make_cog(*, season=...) -> SeasonCog:
 
     bot.season_service = MagicMock()
     bot.season_service.get_confirmed_season = AsyncMock(return_value=season)
+    bot.season_service.get_setup_or_active_season = AsyncMock(return_value=season)
     bot.change_queue.ask = AsyncMock(return_value=1)
     bot.output_router = MagicMock()
     bot.output_router.post_log = AsyncMock(return_value=None)
@@ -145,8 +146,7 @@ _SEASON_REFUSALS = [
     ),
     pytest.param(
         "season cancel", {"season": None}, "CONFIRM",
-        "❌ No season is being raced, so there is none to cancel. A season whose placements "
-        "are yet to be confirmed is abandoned with `/season abort`.",
+        "❌ There is no season to cancel.",
         id="cancel-with-no-season-being-raced",
     ),
     pytest.param(
@@ -188,4 +188,27 @@ def test_the_complete_command_s_description_is_in_british_english():
 
     assert "finalised" in description
     assert "finalized" not in description
+    assert len(description) <= 100
+
+
+@pytest.mark.parametrize(
+    ("command", "description"),
+    [
+        pytest.param(
+            "season_abort",
+            "Abandon a season in configuration or waiting, leaving nothing of it.",
+            id="abort",
+        ),
+        pytest.param(
+            "season_cancel",
+            "Cancel the season from signups on (league admin only, irreversible).",
+            id="cancel",
+        ),
+    ],
+)
+def test_abort_and_cancel_describe_when_each_ends_a_season(command, description):
+    """A league admin reading Discord's command list is told which command ends the season when:
+    `/season abort` in configuration or waiting, `/season cancel` from signups on, raced or not.
+    Each fits Discord's 100-character limit."""
+    assert getattr(SeasonCog, command).description == description
     assert len(description) <= 100
