@@ -232,6 +232,14 @@ def sign_up_to_setting_channels_read(bot: "LeagueBot") -> None:
     bot.setting_channels_read.subscribe(partial(channel_uses.setting_channels, bot.db_path))
 
 
+def sign_up_to_held_messages_read(bot: "LeagueBot") -> None:
+    """Sign signup up to the hook the test-mode purge asks each part through for the messages it
+    holds a record of, handed the database's path."""
+    from leaguebot.signup.services import signup_module_service
+
+    bot.held_messages_read.subscribe(partial(signup_module_service.held_messages, bot.db_path))
+
+
 def sign_up_to_fingerprint_areas_read(bot: "LeagueBot") -> None:
     """Sign signup's rows of its own configuration up to the hook a season's fingerprint is taken
     through; it reads the server's configuration."""

@@ -392,6 +392,7 @@ def _sign_up_to_held_messages_read(bot: LeagueBot) -> None:
     weather_wiring.sign_up_to_held_messages_read(bot)
     results_wiring.sign_up_to_held_messages_read(bot)
     attendance_wiring.sign_up_to_held_messages_read(bot)
+    signup_wiring.sign_up_to_held_messages_read(bot)
 
 
 def _sign_up_to_division_channel_faults_read(bot: LeagueBot) -> None:
