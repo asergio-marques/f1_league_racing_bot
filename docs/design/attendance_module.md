@@ -366,12 +366,12 @@ leaves the drawing to that one. Pinned by
 `test_an_answer_pressed_before_the_lock_counts_though_it_runs_after`,
 `test_an_answer_pressed_after_the_lock_is_refused` and `test_a_double_press_makes_one_redraw`.
 
-**The lock left the check so that a late press can be kept.** A press the lock bars, and one that
+**The lock is judged in the save, not the check, so that a refused press is kept.** A press the lock bars, and one that
 repeats the answer held, is a press a manager may be asked about ("I did accept"), so it is written
 as refused in `check_in_answers`, with the moment it was pressed and the lock moment it was judged
 against (the deadline, or the round's start for a reserve who has not accepted, as `lock_moment`
-chooses it for `rsvp_lock` too). Only a save writes, so the change's work is now to keep the press, and a late press is an
-outcome of the save, as an unchanged one already was. Judged in the check, it would be refused
+chooses it for `rsvp_lock` too). Only a save writes, so the change's work is to keep the press, and a late press is an
+outcome of the save, as an unchanged one is. Judged in the check, it would be refused
 before any save and kept nowhere. *Rejected:* a second small change queued after an instant
 refusal, only to keep the record: more code and a second job for every late press. The price is
 that a late press is acknowledged as under way and told the lock's reply, in the same words and
@@ -381,7 +381,7 @@ for the queue's lateness. A *refused* press by a driver holding no attendance ro
 the call) has no row to hang from and is not kept; the specification's "Looking up a round's
 check-in answers" says so. The lock moment is written from
 `lock_moment`, the one choice of the moment that `rsvp_lock` also makes, never a second subtraction
-beside `derive_checkin_deadline`, so the record and the lock cannot differ. Do not put the lock back in the check.
+beside `derive_checkin_deadline`, so the record and the lock cannot differ. Do not judge the lock in the check.
 
 The maintainer's form asks the same kind with every entry of a paste, judged by no lock, as a
 rehearsal sets any state, and its answers are saved at the queue's clock and kept in the history as
