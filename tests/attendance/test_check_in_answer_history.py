@@ -203,7 +203,6 @@ def _never_answered(text: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_the_listing_shows_every_driver_s_answers_in_order_with_their_times(tmp_path):
     """Round 3 of Pro as `_seed_the_round` has it. The listing names the round; gives each driver
     with an entry one block, in the order of their first entry, headed by their name and the
@@ -267,7 +266,6 @@ async def test_the_listing_shows_every_driver_s_answers_in_order_with_their_time
         assert _mention(driver) not in _never_answered(text)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_driver_whose_every_press_was_refused_shows_them_with_no_answer_standing(tmp_path):
     """A reserve who never answered in time pressed tentative five minutes after round 3 started,
     and was refused. Their block shows the press, marked "refused: the round had started" with the
@@ -287,7 +285,6 @@ async def test_a_driver_whose_every_press_was_refused_shows_them_with_no_answer_
     assert _mention(LATE_RESERVE) not in _never_answered(text)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_round_whose_call_was_never_posted_says_no_check_in_was_recorded(tmp_path):
     """Round 3 holds no attendance record at all: its call was never posted, or was given up and
     its answers cleared. The listing says no check-in was recorded for it, and lists nobody."""
@@ -299,7 +296,6 @@ async def test_a_round_whose_call_was_never_posted_says_no_check_in_was_recorded
     assert "<@" not in text
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_driver_holding_no_record_of_the_round_is_not_listed(tmp_path):
     """A driver placed in Pro after round 3's call went out holds no record of the round, and so
     no entry either: the listing names them neither among the drivers nor under "Never
