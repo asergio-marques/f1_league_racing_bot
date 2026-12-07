@@ -35,8 +35,6 @@ from tests.support.channel_uses import setting_channels_given
 from tests.support.held_messages import held_messages_given
 from tests.support.undecorate import undecorate
 
-_NOT_BUILT = "#753: there is no /test-mode purge yet"
-
 _KIND = "core.test_mode_purge"
 #: The league admin who runs the command, and another who presses its buttons.
 ALEX_ID, BLAKE_ID = 4242, 4343
@@ -195,7 +193,6 @@ def _log_lines(league: SimpleNamespace) -> list[str]:
     return [call.args[0] for call in league.cog.bot.output_router.post_log.await_args_list]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_purge_defers_then_previews_counts_by_channel_and_queues_nothing_until_confirmed(
     tmp_path,
 ):
@@ -229,7 +226,6 @@ async def test_purge_defers_then_previews_counts_by_channel_and_queues_nothing_u
     assert _log_lines(league) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_purge_confirm_asks_the_change_with_the_previewed_channels_and_the_queue_s_now(
     tmp_path,
 ):
@@ -251,7 +247,6 @@ async def test_purge_confirm_asks_the_change_with_the_previewed_channels_and_the
     assert ask.kwargs.get("interaction") is press
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_only_the_member_who_ran_purge_may_confirm_it(tmp_path):
     """Alex runs `/test-mode purge`; Blake, another league admin, presses its Confirm. Blake is
     refused, seen by Blake alone, nothing is asked of the purge's change, and one line in the
@@ -273,7 +268,6 @@ async def test_only_the_member_who_ran_purge_may_confirm_it(tmp_path):
 
 
 @pytest.mark.parametrize("ending", ["cancel", "lapse"])
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_purge_cancel_is_recorded_once_and_a_lapse_once_and_neither_deletes_anything(
     tmp_path, ending
 ):
@@ -300,7 +294,6 @@ async def test_purge_cancel_is_recorded_once_and_a_lapse_once_and_neither_delete
     assert beneath
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_purge_with_nothing_to_delete_says_so_by_follow_up_with_no_buttons_and_logs_nothing(
     tmp_path,
 ):
@@ -320,7 +313,6 @@ async def test_purge_with_nothing_to_delete_says_so_by_follow_up_with_no_buttons
     assert _log_lines(league) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_purge_given_a_channel_previews_that_channel_alone(tmp_path):
     """The interaction channel 100 holds two stale messages of the bot's and the hub 102 one,
     beside its panel. Alex runs `/test-mode purge` naming 102: the preview gives 1 for 102, names
@@ -360,7 +352,6 @@ def _out_of_reach(league: SimpleNamespace, how: str) -> None:
     pytest.param(102, "gone", "<#102>", id="gone"),
     pytest.param(102, "no-manage-messages", "<#102>", id="no-manage-messages"),
 ])
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_purge_naming_a_channel_it_may_not_clear_is_refused_to_alex_alone_and_recorded(
     tmp_path, named, how, phrase
 ):
@@ -387,7 +378,6 @@ async def test_purge_naming_a_channel_it_may_not_clear_is_refused_to_alex_alone_
 
 
 @pytest.mark.parametrize("how", ["gone", "no-manage-messages"])
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_purge_naming_no_channel_previews_without_one_it_cannot_clear_and_names_it(
     tmp_path, how
 ):

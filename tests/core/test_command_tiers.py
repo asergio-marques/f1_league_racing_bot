@@ -155,11 +155,6 @@ def test_the_cogs_declare_commands_at_all():
     assert len(COMMANDS) > 100
 
 
-#: `/test-mode purge` is in the register (#753); the register names a command the bot does not
-#: have until it is built.
-PURGE_NOT_BUILT = "#753: there is no /test-mode purge yet"
-
-
 @pytest.mark.parametrize("name", sorted(COMMANDS))
 def test_every_command_sits_at_the_tier_the_register_gives_it(name):
     """Every command of the name, the member `/driver` and `/signup` and their test-mode variants
@@ -188,7 +183,6 @@ def test_every_command_sits_at_the_tier_the_register_gives_it(name):
             )
 
 
-@pytest.mark.xfail(strict=True, reason=PURGE_NOT_BUILT)
 def test_the_register_names_no_command_that_does_not_exist():
     """A renamed or withdrawn command leaves its entry behind, and the entry says nothing."""
     missing = sorted((set(LEAGUE_ADMIN_COMMANDS) | SERVER_OWNER_COMMANDS) - set(COMMANDS))
@@ -213,7 +207,6 @@ def test_only_the_setup_commands_and_the_factory_reset_run_outside_the_interacti
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#753: /clean-bot is not retired yet, nor /test-mode purge built")
 def test_the_tiers_divide_as_the_register_says():
     """The headline split, so a wholesale drift shows up as one failure rather than many.
 

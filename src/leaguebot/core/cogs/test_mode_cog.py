@@ -14,6 +14,8 @@ APScheduler triggers:
                                  a pasted list up and approves it, the one place a fake driver's
                                  signup is made for it, and only while signups are open
   /test-mode backup …          — save the whole database, and put it back
+  /test-mode purge [channel]   — delete the bot's own old messages, sparing every post it still
+                                 relies on: previewed first, then confirmed
 
 A module's own test tool sits under that module's group, not here, and is test mode's all the
 same: `/attendance test rsvp` sets the RSVP status of fake drivers. `/test-mode roster
@@ -60,7 +62,10 @@ from leaguebot.core.services.test_mode.test_roster_changes import (
     TEST_ROSTER_REMOVE,
     bulk_payload,
 )
+from leaguebot.core.services.test_mode import test_mode_purge
 from leaguebot.core.services.test_mode.test_mode_former_driver_change import TEST_MODE_FORMER_DRIVER
+from leaguebot.core.services.test_mode.test_mode_purge_change import ALL as _PURGE_ALL
+from leaguebot.core.services.test_mode.test_mode_purge_change import KIND as _PURGE_KIND
 from leaguebot.core.services.test_mode.test_mode_toggle_change import TEST_MODE_TOGGLE
 from leaguebot.core.services.test_mode.test_mode_service import (
     PhaseEntry,
@@ -76,7 +81,7 @@ from leaguebot.core.utils.input_validator import parse_user_id
 from leaguebot.framework.utils.interaction_errors import describe, describe_form, report_failure
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.utils.messages import chunk_message, paginate_fenced
-from leaguebot.framework.utils.league_server import LeagueModal
+from leaguebot.framework.utils.league_server import LeagueModal, guild_of
 from leaguebot.framework.services.posting.one_shot_view import OneShotView
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.core.utils.roster_import import format_roster_errors as _format_roster_errors
@@ -88,6 +93,9 @@ from leaguebot.core.utils.roster_import import (
 
 #: How the restore names itself in its lines.
 _BACKUP_RESTORE = "`/test-mode backup restore`"
+
+#: How the purge names itself in its lines.
+_PURGE = "`/test-mode purge`"
 
 #: What the typed text is clipped to where a refusal names it.
 _TEXT_SHOWN = 100
@@ -382,6 +390,86 @@ class TestModeCog(commands.Cog):
         return await driver_choices(self.bot.db_path, self.bot.driver_names_read, current)
 
     set_former_driver.autocomplete("user")(_driver_autocomplete)
+
+    # ------------------------------------------------------------------
+    # /test-mode purge
+    # ------------------------------------------------------------------
+
+    @test_mode.command(
+        name="purge",
+        description="Delete the bot's own old messages, sparing every post it still relies on.",
+    )
+    @app_commands.describe(
+        channel="The one channel to clear. Leave empty for every channel the bot uses but the log."
+    )
+    @league_admin_only
+    @_after_the_catch_up
+    async def purge(
+        self, interaction: discord.Interaction, channel: discord.TextChannel | None = None
+    ) -> None:
+        """Show how many of the bot's messages a purge would take from each channel, then ask the
+        `core.test_mode_purge` change on a confirmation by the member who ran the command.
+
+        Refused outside test mode, in the change's own words. The command defers before it reads
+        any channel back, which can take long, and answers by follow-up. What a purge takes is
+        `test_mode_purge`'s rule and the preview its one call; the counts are advisory, the
+        messages being chosen again when the change's turn comes. A preview records nothing, and
+        nothing to delete is a reply with no buttons.
+        """
+        config = await self.bot.config_service.get_server_config()
+        if config is None or not config.test_mode_active:
+            await refuse(interaction, NOT_IN_TEST_MODE, what=describe(interaction))
+            return
+
+        await interaction.response.defer(ephemeral=True)
+        guild = guild_of(interaction)
+        shown = await test_mode_purge.preview(
+            self.bot.db_path,
+            guild,
+            guild.me,
+            channel_id=None if channel is None else channel.id,
+            setting_channels_read=self.bot.setting_channels_read,
+            held_messages_read=self.bot.held_messages_read,
+            before=self.bot.change_queue.now(),
+        )
+        if shown.refusal is not None:
+            await refuse(interaction, shown.refusal, what=describe(interaction))
+            return
+
+        passed = (
+            "\nPassed over, which the bot cannot clear:\n"
+            + "\n".join(f"• {reason}" for reason in shown.passed_over.values())
+            if shown.passed_over else ""
+        )
+        if not any(shown.counts.values()):
+            await interaction.followup.send(
+                f"ℹ️ There is nothing to delete: no message of the bot's is left to take.{passed}",
+                ephemeral=True,
+            )
+            return
+
+        view = _ConfirmPurgeView(
+            cog=self,
+            member=interaction.user,
+            change_queue=self.bot.change_queue,
+            output_router=self.bot.output_router,
+            channel_ids=list(shown.counts),
+            channel=_PURGE_ALL if channel is None else channel.id,
+        )
+        counted = "\n".join(
+            f"• <#{each}> — {count} message(s)" for each, count in shown.counts.items() if count
+        )
+        offer = await interaction.followup.send(
+            f"⚠️ **Delete the bot's old messages?**\n{counted}\n"
+            f"Every post the bot holds a record of, every post still carrying a button and "
+            f"whatever is posted after you confirm is left. A member's message is never "
+            f"touched. **This cannot be undone.** The counts are as of now: the messages are "
+            f"chosen again when the purge runs.{passed}",
+            view=view,
+            ephemeral=True,
+            wait=True,
+        )
+        view.bind(offer.edit)
 
     # ------------------------------------------------------------------
     # /test-mode backup (subgroup)
@@ -1033,4 +1121,78 @@ class _ConfirmRestoreView(OneShotView):
             what=_BACKUP_RESTORE,
             lapsed=False,
             detail=self._not_restored,
+        )
+
+
+class _ConfirmPurgeView(OneShotView):
+    """The confirmation on a purge, and the change asked behind it.
+
+    Only the member who ran the command may confirm. It closes in place, with no buttons, on a
+    confirm, a cancel and a lapse (`OneShotView`); the cancel is recorded here and the lapse by
+    the base, once each.
+    """
+
+    def __init__(
+        self,
+        *,
+        cog: "TestModeCog",
+        member: discord.abc.User,
+        change_queue: ChangeQueue,
+        output_router: OutputRouter,
+        channel_ids: list[int],
+        channel: int | str,
+    ) -> None:
+        self._not_purged = f"Nothing was deleted. Run {_PURGE} again to clear the bot's old posts."
+        super().__init__(
+            change_queue=change_queue,
+            output_router=output_router,
+            member=member,
+            what=_PURGE,
+            lapse_detail=self._not_purged,
+        )
+        self._cog = cog
+        self._requester_id = member.id
+        self._channel_ids = channel_ids
+        self._channel = channel
+
+    @discord.ui.button(label="✅ Confirm", style=discord.ButtonStyle.danger)
+    async def confirm(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        if interaction.user.id != self._requester_id:
+            await refuse(
+                interaction,
+                "⛔ Only the person who ran the command can confirm it.",
+                what=_PURGE,
+            )
+            return
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, "✅ Confirmed. The outcome follows.")
+        await self._cog.bot.change_queue.ask(
+            _PURGE_KIND,
+            {
+                "channel_ids": self._channel_ids,
+                "channel": self._channel,
+                # Judged at the press, by the queue's clock: what was posted before it is taken.
+                "before": self._cog.bot.change_queue.now().isoformat(),
+            },
+            interaction=interaction,
+            what="/test-mode purge",
+            refusal_what=describe(interaction, button),
+        )
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        if not await self.claim(interaction):
+            return
+        await self.close(interaction, "Nothing has been deleted.")
+        await record_abandoned(
+            interaction.client,
+            interaction.user,
+            what=_PURGE,
+            lapsed=False,
+            detail=self._not_purged,
         )

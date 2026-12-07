@@ -135,13 +135,13 @@ class PurgePreview:
 
     *refusal* is why it cannot go ahead, and with it nothing is counted. *counts* is each channel
     read back and how many messages it holds to delete, by channel id; *passed_over* the channels
-    of a purge naming none that could not be read, named for the member. The counts are advisory:
+    of a purge naming none that could not be read, by id with why, named for the member. The counts are advisory:
     the messages are chosen again when the purge's turn comes.
     """
 
     refusal: str | None = None
     counts: dict[int, int] = field(default_factory=dict)
-    passed_over: tuple[int, ...] = ()
+    passed_over: dict[int, str] = field(default_factory=dict)
 
 
 async def preview(
@@ -174,7 +174,7 @@ async def preview(
         else list(await purge_channels(db_path, setting_channels_read=setting_channels_read))
     )
     reachable: dict[int, discord.TextChannel] = {}
-    passed_over: list[int] = []
+    passed_over: dict[int, str] = {}
     for each in wanted:
         found = clearable(guild, each)
         if not isinstance(found, str):
@@ -182,10 +182,10 @@ async def preview(
         elif channel_id is not None:
             return PurgePreview(refusal=refusal_text(found))
         else:
-            passed_over.append(each)
+            passed_over[each] = found
     held = frozenset().union(*await held_messages_read.call())
     counts = {
         each: len(await purgeable(channel, me, held, before))
         for each, channel in reachable.items()
     }
-    return PurgePreview(counts=counts, passed_over=tuple(passed_over))
+    return PurgePreview(counts=counts, passed_over=passed_over)

@@ -312,17 +312,8 @@ _CASES = {
     ),
 }
 
-#: The cases whose command is not built yet, and what is not yet true.
-_NOT_YET = {"purge outside test mode": "#753: there is no /test-mode purge yet"}
 
-
-def _case(case):
-    if case in _NOT_YET:
-        return pytest.param(case, marks=pytest.mark.xfail(strict=True, reason=_NOT_YET[case]))
-    return case
-
-
-@pytest.mark.parametrize("case", [_case(case) for case in sorted(_CASES)])
+@pytest.mark.parametrize("case", sorted(_CASES))
 async def test_a_refusal_of_the_test_mode_cog_is_recorded_in_the_log_channel(case, monkeypatch):
     """A league admin the test-mode cog's own checks turn away is answered as today, seen by
     them alone, and one standard line records the refusal; on the import form it names the
