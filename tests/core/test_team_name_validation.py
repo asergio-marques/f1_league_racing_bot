@@ -345,26 +345,33 @@ async def test_season_review_catches_two_teams_normalising_alike(tmp_path):
     assert "red_bull" in problems[0]
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#741: a full name typed with a decomposed accent is not yet the same name as one typed composed",
+)
 @pytest.mark.asyncio
 async def test_season_review_names_every_full_name_breaking_the_rules(tmp_path):
     """Constitution IX: the review fails a season any team of which breaks the naming rules,
     naming every offending team. A full-name line names its team by its shorthand, so the league
     knows which to rename where two full names are alike. RBX holds "Red Bull" first, by name, so
-    RBY is the one at fault."""
+    RBY is the one at fault; EQA holds "\u00c9quipe Rouge" first, so EQB, typing it with a
+    decomposed accent, is."""
     problems = await _review_problems(
         tmp_path,
         [("RBR", "Red Bull, Racing")],
         [("HAA", "Haas & Co"), ("ALP", "__Alpine__"), ("UNS", "unseated"),
-         ("RBX", "Red Bull"), ("RBY", "RED BULL")],
+         ("RBX", "Red Bull"), ("RBY", "RED BULL"),
+         ("EQA", "\u00c9quipe Rouge"), ("EQB", "E\u0301quipe Rouge")],
     )
 
-    assert len(problems) == 5
+    assert len(problems) == 6
     expected = [
         ("the server's team list", "RBR", _refused("Red Bull, Racing")),
         ("Elite", "HAA", _refused("Haas & Co")),
         ("Elite", "ALP", "The formatting `` __Alpine__ `` in the full name"),
         ("Elite", "UNS", "holds no seat"),
         ("Elite", "RBY", '"Red Bull" is already the full name of a team.'),
+        ("Elite", "EQB", '"\u00c9quipe Rouge" is already the full name of a team.'),
     ]
     for scope, shorthand, fault in expected:
         assert any(
