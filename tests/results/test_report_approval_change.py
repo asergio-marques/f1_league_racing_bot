@@ -1169,10 +1169,13 @@ async def test_a_fault_working_out_the_cards_heading_rolls_the_sanction_back(
     assert await one(league.db_path, "SELECT COUNT(*) FROM sanction_written") == 0
 
 
-#: What a league admin is told where the job working out who is owed a sanction was discarded.
+#: What a league admin is told where the job working out who is owed a sanction was discarded,
+#: after round 3's reports were approved with round 4 already final: the sync named is round 3's,
+#: the round the approval concerns, and not round 4's, the division's last round, at which a sync
+#: applies nothing (#722).
 SANCTIONS_PLAN_DISCARDED = (
     "⚠️ The attendance sanctions of Pro were not worked out, so none was applied. Repair the "
-    "cause, then run `/attendance sync division:Pro round:4`."
+    "cause, then run `/attendance sync division:Pro round:3`."
 )
 
 
@@ -1204,14 +1207,20 @@ async def test_a_failed_sanctions_plan_keeps_the_sync_hint_for_its_discard(tmp_p
     assert raised.value.__cause__ is fault
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "#722: a discarded sanction's sync command names the division's latest round, not the round "
+    "the approval concerns"
+))
 async def test_a_discarded_sanctions_plan_makes_the_penalty_approval_incomplete_naming_attendance_sync(
     tmp_path,
 ):
     """A league admin discards the job working out which drivers of Pro are owed an attendance
-    sanction, after the reports were approved with attendance on. No sanction was weighed, so
-    the approval is `Incomplete`, its reply and log line naming the sanctions not worked out and
-    the `attendance sync` command that finishes them, never `Success` (attendance
-    specification, "A run of the sanctions that cannot begin at all")."""
+    sanction, after round 3's reports were approved with attendance on, round 4, the division's
+    last round, being already final. No sanction was weighed, so the approval is `Incomplete`, its
+    reply and log line naming the sanctions not worked out and the `attendance sync` command that
+    finishes them, never `Success` (attendance specification, "A run of the sanctions that cannot
+    begin at all"). The command names round 3, the round approved, and not round 4, at which a
+    sync applies nothing (#722)."""
     league = await review_league(tmp_path, attendance=True)
     league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
     league.attendance.candidates_fail = RuntimeError("database is locked")

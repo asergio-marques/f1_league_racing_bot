@@ -701,6 +701,34 @@ async def test_a_discarded_repost_during_pending_completion_names_results_rounds
     assert "/results rounds sync" not in reply
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "#722: a sanction discarded after an amendment during pending completion names "
+    "`/attendance sync`, which is refused then"
+))
+async def test_a_sanction_discarded_during_pending_completion_names_no_attendance_sync(tmp_path):
+    """The season is pending completion, attendance on. Round 3's amendment has its reports
+    approved, and Alex approves its appeals stage; the rebuild finds Max owed an autoreserve, which
+    Discord refuses. A league admin discards it. The reply and the log name Max's sanction as not
+    applied, and name no `/attendance sync`, a command refused while the season is pending
+    completion."""
+    league = await _amend_league(
+        tmp_path, reports_approved=True, attendance=True, season_stage="PENDING_COMPLETION",
+    )
+    league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
+    league.attendance.apply_fails = {MAX_PROFILE: http_error(status=403, text="Missing Access")}
+    interaction = await _approve_appeals(league)
+    await run_queue(league.bot)
+    assert await stopped_at(league) == "apply_sanction"
+
+    await discard_job(league.bot)
+
+    assert await stopped_at(league) is None
+    reply = updated_reply(interaction)
+    assert f"<@{MAX}>" in reply, reply
+    assert "/attendance sync" not in reply, reply
+    assert "/attendance sync" not in league.log()
+
+
 async def test_the_rebuild_goes_in_the_order_a_league_reads_it(tmp_path):
     """Results spec, amendment: the rebuild announces each round's report verdicts, then its
     appeal verdicts, then posts the attendance sheet and the sanctions, and only then every
