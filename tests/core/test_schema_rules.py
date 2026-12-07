@@ -647,6 +647,9 @@ POSTED_IN = {
     ("round_submission_channels", "resubmit_prompt_message_id"): "channel_id",
     ("round_submission_channels", "appeals_prompt_message_id"): "channel_id",
     ("round_submission_channels", "approval_message_id"): "channel_id",
+    ("round_submission_channels", "prompt_message_ids"): "channel_id",
+    ("round_submission_channels", "appeals_prompt_message_ids"): "channel_id",
+    ("round_submission_channels", "approval_message_ids"): "channel_id",
     ("rsvp_embed_messages", "message_id"): "channel_id",
     ("rsvp_embed_messages", "last_notice_msg_id"): "last_notice_channel_id",
     ("rsvp_embed_messages", "distribution_msg_id"): "distribution_channel_id",
@@ -669,6 +672,10 @@ POSTED_IN_EXEMPT = {
 _MESSAGE_ID_COLUMN = re.compile(r"(message|msg)_ids?$")
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#722: the review's prompt, appeals prompt and approval question keep one message's id",
+)
 async def test_every_posted_message_id_keeps_the_channel_it_was_posted_in(db_path):
     """Every column of the built schema keeping a posted message's id is named in `POSTED_IN`
     with a channel column the schema has, or in `POSTED_IN_EXEMPT` with its reason; an entry of

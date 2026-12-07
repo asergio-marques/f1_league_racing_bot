@@ -792,6 +792,31 @@ def attendance_after_review_of(db_path: str) -> Any:
     return AttendanceAfterReview(SimpleNamespace(db_path=db_path), None)
 
 
+class WarningAttendance:
+    """Attendance's own share of a round's review over the database at *db_path*, as
+    `attendance_after_review_of` gives it, but for `sanction_warnings`, which gives back *lines*,
+    the warning attendance would draw, and records what it was asked in `asked` (#722): for a test
+    of where results places the warning, the projection behind it being attendance's to test."""
+
+    def __init__(self, db_path: str, lines: list[str]) -> None:
+        self.inner = attendance_after_review_of(db_path)
+        self.lines = list(lines)
+        self.asked: list[dict[str, Any]] = []
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.inner, name)
+
+    async def sanction_warnings(
+        self, division_id: int, *, subject_round_id: int, latest_round_id: int, mode: str,
+        pardons: Any = (),
+    ) -> list[str]:
+        self.asked.append({
+            "division_id": division_id, "subject_round_id": subject_round_id,
+            "latest_round_id": latest_round_id, "mode": mode, "pardons": list(pardons),
+        })
+        return list(self.lines)
+
+
 async def snapshot_amendment(db_path: str, round_id: int,
                              session_types: list[SessionType], *,
                              now: datetime | None = None, attendance: Any = None) -> None:
