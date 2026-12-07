@@ -42,8 +42,10 @@ themselves, so none depends on the order the modules were built in.
 ### Attendance's own column on core's tables
 
 `rounds.checkin_cleared`: one once no call is owed, either because the check-in clean-up has run or
-because the call was given up with its deadline passed, or because the notice of a round called off was given, at the cancellation or at the kept call timer's moment (never for a round ended as not held, whose next-day clean-up must still take its call down). It is attendance's alone (`OWN_COLUMNS`),
-and core reads none of it: what it means for a round is attendance's rule, and a round's status,
+because the call was given up with its deadline passed, or because the notice of a round called
+off was given, at the cancellation or at the kept call timer's moment (never for a round ended as
+not held, whose next-day clean-up must still take its call down). It is attendance's alone
+(`OWN_COLUMNS`), and core reads none of it: what it means for a round is attendance's rule, and a round's status,
 which is core's, is read and moved through core's functions. Attendance reads it in its own
 services (`READS_OF_OWN_COLUMNS`).
 
@@ -282,16 +284,18 @@ reading of its record before a cancellation, and attendance's own notice of the 
 `rsvp_notice` as kept at its wiring, so core's cancellation of a round leaves it and removes the
 last notice, the deadline and the clean-up. Where a call stands, the cancellation takes it down and
 posts the notice at once, and closes the check-in (`checkin_cleared`), which is what tells the
-timer it has nothing to post. Otherwise the timer, when it falls due, finds the round called off and owed its notice
-(`called_off_notice_owed`: the round called off and not ended as not held, its division not
-cancelled, its season neither completed nor cancelled, attendance on, the check-in not cleared; the
-change's check, `_not_due`, adds that no call stands) and `give_up`, which on any other round posts
-the call or gives it up, plans the notice instead while the deadline is ahead or the ask is
-advanced, and past the deadline closes the check-in silently and posts nothing. The notice is held
-to the call's own lateness rules: it is given up past the call's deadline (`deadline_of`), and a
-restart under test mode leaves it to advance as it leaves the call (`left_to_advance`). Whichever
-finds the notice owed, a channel not set or a job discarded is named in the log channel alone, a
-timer having no command to reply to.
+timer it has nothing to post. Otherwise the timer, when it falls due, finds the round called off
+and owed its notice (`called_off_notice_owed`: the round called off and not ended as not held, its
+division not cancelled, its season neither completed nor cancelled, attendance on, the check-in not
+cleared; the change's check, `_not_due`, adds that no call stands), and `give_up`, which on any
+other round posts the call or gives it up, plans the notice in its place. When the notice is owed
+and when it is late are the rules of the attendance specification's "Changes to a round" and the
+core specification's "Announcing a cancellation"; the change holds the notice to them through the
+call's own lateness rules, so that the call's deadline (`deadline_of`) and a restart under test mode
+(`left_to_advance`) judge the notice as they judge the call, and past the deadline it closes the
+check-in and posts nothing. Where the kept timer, or advance, finds the notice owed, a channel not
+set or a job discarded is named by the change's closing line in the log channel, the change having
+no command to reply to (`notice_not_given_lines`).
 
 ### Settings are `Setting` changes
 
