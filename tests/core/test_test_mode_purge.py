@@ -25,7 +25,6 @@ from tests.support.held_messages import held_messages_given, held_on
 # ── The stop notices still standing ───────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="#753: queue_records has no notice_message_ids_on yet")
 async def test_notice_message_ids_on_returns_standing_stop_notices(tmp_path):
     """A stop notice stands while its job is stopped, and the purge must leave it.
 
@@ -41,7 +40,7 @@ async def test_notice_message_ids_on_returns_standing_stop_notices(tmp_path):
             (1, "RUNNING", None, 9001),
             (2, "DONE", "2026-12-01T10:00:00+00:00", 9002),
             (3, "DISCARDED", None, 9003),
-            (4, "RUNNING", None, None),
+            (4, "QUEUED", None, None),
         ):
             await db.execute(
                 "INSERT INTO queued_changes (id, kind, dedup_key, payload, origin, state, what) "
