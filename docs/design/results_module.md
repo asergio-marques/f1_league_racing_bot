@@ -408,7 +408,7 @@ stopping the lane for the league to repair and press Retry. Its docstring
 (results specification, "Standings"). The setting saves the value and stays a plain setting that
 never stops the queue; its check refuses only where results is off, since the setting is the
 league's and no season gates it. `ask_apply`, an `After` step, asks `results.standings.kept_apply`
-once for each division of the live season, in setup, being raced or pending completion, and none
+once for each division of the live season, in setup, being raced or pending completion, a called-off division included, and none
 with no live season, a completed season being an archive that is never changed. *Rejected:* putting
 the channels right as steps of the setting, which would let a refused post or deletion stop the
 lane at a setting; and leaving the channels to the next post, which the league's decision that a

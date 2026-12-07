@@ -2358,7 +2358,7 @@ Sets what the league's standings channels keep. It is one setting for the whole 
 
 It is a change of the queue: you are told at once that it is under way (*"⏳ Setting the standings channels to keep **only the latest** standings. …"*) and the reply is updated with the outcome (*"✅ The standings channels now keep **only the latest** standings. Each division's standings channel is being changed to match."*). A value the league already holds answers *"ℹ️ Nothing changed: the standings channels already keep **only the latest** standings."* and is logged, with no audit entry. Changes are audited as `STANDINGS_KEPT_SET`, and logged as `/results standings keep`.
 
-**The channels change at once.** Each division of the season (in setup, being raced or pending completion) gets a job of its own on the league's lane, and a season with none running gets none: a completed season is never changed.
+**The channels change at once.** Each division of the season (in setup, being raced or pending completion), a called-off division included, gets a job of its own on the league's lane, and a season with none running gets none: a completed season is never changed.
 
 - **To only the latest:** the division's latest raced round's standings are posted afresh, then every earlier round's standings and the opening classification are deleted. The final classification stays.
 - **To every round:** every raced round's standings are posted again, Round 1 to the latest, each old message deleted after its new one. The opening classification does not come back.
