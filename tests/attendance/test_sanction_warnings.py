@@ -191,6 +191,34 @@ async def _drop_results(db_path: str, round_id: int, profiles: tuple[int, ...]) 
         await db.commit()
 
 
+async def _recorded_attending(db_path: str, round_id: int, profile: int) -> None:
+    """*profile* is recorded as having attended the round though they hold no result in it, as a
+    manager's correction or a check-in leaves a driver, and the round's points are distributed
+    again from that record, as attendance's own writer does."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE driver_round_attendance SET attended = 1 "
+            "WHERE round_id = ? AND driver_profile_id = ?",
+            (round_id, profile),
+        )
+        await attendance_scoring.distribute_attendance_points(
+            db_path, round_id, DIVISION_ID, db=db
+        )
+        await db.commit()
+
+
+async def _amended_round_2(db_path: str) -> None:
+    """Round 2's corrected classification, without Lewis or Max, as an amendment's first stage
+    commits it."""
+    await _drop_results(db_path, 2, (LEWIS, MAX))
+
+
+async def _max_recorded_attending_round_3(db_path: str) -> None:
+    """Max is recorded as attending round 3 though he holds no result there, so he stays at 5: a
+    rebuild of round 3 from its results would make him a no-show and take him to 9."""
+    await _recorded_attending(db_path, 3, MAX)
+
+
 def _hook(db_path: str) -> Any:
     from leaguebot.attendance.services.hooks.attendance_after_review import (
         AttendanceAfterReview,
@@ -405,8 +433,12 @@ async def _warned_and_owed(db_path: str, case: str) -> tuple[dict[int, str], dic
             await hook.rewrite_pardons_on(db, subject, list(pardons), NOW)
             await hook.recalculate_on(db, subject, DIVISION_ID)
         elif case == "points":
+            # A points amendment changes nobody's attendance (#722): the totals are carried
+            # forward from the latest round, and no attended flag is rebuilt from its results.
             subject = 3
-            await hook.recalculate_on(db, subject, DIVISION_ID)
+            await attendance_recompute._recalculate_forward(
+                db_path, subject, DIVISION_ID, recompute="none", db=db
+            )
         else:
             # A penalty change: the value saved, then a sync from the first approved round.
             subject = 1
@@ -422,50 +454,53 @@ async def _warned_and_owed(db_path: str, case: str) -> tuple[dict[int, str], dic
 
 
 #: The changes the warning is held to, each with Pro's rounds and attendance:
-#: ``(case, round statuses, attendance, recorded pardons, a step before the change)``.
+#: ``(case, round statuses, attendance, recorded pardons, a step on the league before the
+#: change)``.
 CONSISTENCY_CASES = [
     # Round 3's review in order: Lewis to 8 and Max to 10.
     pytest.param("review", {1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "NOT_RUN"},
-                 {**ROUNDS_1_AND_2, 3: BOTH_MISS_ROUND_3}, {}, False, id="review"),
+                 {**ROUNDS_1_AND_2, 3: BOTH_MISS_ROUND_3}, {}, None, id="review"),
     # The same review where round 4 is cancelled, so round 3 is the last and nobody is
     # sanctioned.
     pytest.param("review-at-the-last-round",
                  {1: "FINAL", 2: "FINAL", 3: UNDER_REVIEW, 4: "CANCELLED"},
-                 {**ROUNDS_1_AND_2, 3: BOTH_MISS_ROUND_3}, {}, False,
+                 {**ROUNDS_1_AND_2, 3: BOTH_MISS_ROUND_3}, {}, None,
                  id="review-at-the-last-round"),
     # Round 2 reviewed after round 3 is already final: Lewis, a no-show in round 2, reaches 8
     # there, and round 3's total is whatever the approval carries to it.
     pytest.param("review-out-of-order",
                  {1: "FINAL", 2: UNDER_REVIEW, 3: "FINAL", 4: "NOT_RUN"},
                  {1: ROUNDS_1_AND_2[1], 2: {LEWIS: ("ACCEPTED", False), MAX: ("ACCEPTED", True)},
-                  3: BOTH_RACE_ROUND_3}, {}, False, id="review-out-of-order"),
+                  3: BOTH_RACE_ROUND_3}, {}, None, id="review-out-of-order"),
     # Round 2 amended without Lewis or Max, Lewis's recorded pardon dropped and Max pardoned.
     pytest.param("amendment", {1: "FINAL", 2: "FINAL", 3: "FINAL", 4: "NOT_RUN"}, ALL_FINAL,
-                 {(2, LEWIS): "NO_SHOW"}, True, id="amendment"),
-    # A points amendment once round 3, a no-show for Lewis, left him at 8.
+                 {(2, LEWIS): "NO_SHOW"}, _amended_round_2, id="amendment"),
+    # A points amendment once round 3, a no-show for Lewis, left him at 8, and Max, with no
+    # result in round 3 but recorded as attending it, at 5.
     pytest.param("points", {1: "FINAL", 2: "FINAL", 3: "FINAL", 4: "NOT_RUN"},
-                 {**ROUNDS_1_AND_2, 3: {LEWIS: ("ACCEPTED", False), MAX: ("ACCEPTED", True)}},
-                 {}, False, id="points"),
+                 {**ROUNDS_1_AND_2, 3: {LEWIS: ("ACCEPTED", False), MAX: ("ACCEPTED", False)}},
+                 {}, _max_recorded_attending_round_3, id="points"),
     # The no-show penalty raised from 4 to 6, taking Lewis to 6 from round 1.
     pytest.param("penalties", {1: "FINAL", 2: "FINAL", 3: "FINAL", 4: "NOT_RUN"}, ALL_FINAL,
-                 {}, False, id="penalties"),
+                 {}, None, id="penalties"),
 ]
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_BUILT)
-@pytest.mark.parametrize("case,statuses,attendance,pardons,amended", CONSISTENCY_CASES)
+@pytest.mark.parametrize("case,statuses,attendance,pardons,before", CONSISTENCY_CASES)
 async def test_the_warning_names_exactly_whom_the_change_then_sanctions(
-    tmp_path, case, statuses, attendance, pardons, amended,
+    tmp_path, case, statuses, attendance, pardons, before,
 ):
     """For each kind of change in Pro (a round's review, in order, at the division's last round
     and after a later round is already final; an amendment of round 2 that drops Lewis and Max
-    from its classification; a points amendment; and the no-show penalty raised to 6), the
-    warning is read first, then the change's own writes are made and attendance asked whom the
-    change sanctions. The drivers the warning names as moved to Reserve or sacked, and the
-    sanction for each, are exactly those."""
+    from its classification; a points amendment, with Max recorded as attending round 3 though he
+    has no result there, whom a rebuild of round 3 would take over the limit; and the no-show
+    penalty raised to 6), the warning is read first, then the change's own writes are made and
+    attendance asked whom the change sanctions. The drivers the warning names as moved to Reserve
+    or sacked, and the sanction for each, are exactly those."""
     db_path = await _league(tmp_path, statuses=statuses, attendance=attendance, pardons=pardons)
-    if amended:
-        await _drop_results(db_path, 2, (LEWIS, MAX))
+    if before is not None:
+        await before(db_path)
 
     warned, owed = await _warned_and_owed(db_path, case)
 
