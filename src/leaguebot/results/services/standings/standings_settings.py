@@ -27,6 +27,9 @@ if TYPE_CHECKING:
     from leaguebot.framework.services.switches.module_service import ModuleService
 
 STANDINGS_KEPT = "results.setting.standings_kept"
+#: The bot's own change that puts one division's standings channel right once the setting is
+#: switched (`standings_kept_apply`); held here so that the setting asks it without importing it.
+KEPT_APPLY = "results.standings.kept_apply"
 
 #: The refusal where results is off, worded as the points settings' own (`points_settings.MODULE_OFF`)
 #: and held here rather than imported: the review posting reads this module's `standings_kept_on`,
@@ -35,6 +38,11 @@ MODULE_OFF = "\u274c The Results & Standings module is not enabled on this serve
 
 #: How a value reads in a reply and in an acknowledgement.
 _REPLY_WORDS = {StandingsKept.EVERY_ROUND: "every round's", StandingsKept.LATEST: "only the latest"}
+
+
+def apply_what(payload: dict[str, Any]) -> str:
+    """What the apply of *payload* is called in the log: the division whose channel it puts right."""
+    return f"putting {payload['division_name']}'s standings channel right"
 
 
 async def standings_kept_on(db: "aiosqlite.Connection") -> StandingsKept:

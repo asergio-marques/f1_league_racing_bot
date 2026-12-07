@@ -58,9 +58,6 @@ from tests.support.review_league import (
 )
 from tests.support.switches import answer_switch
 
-#: Why each test fails until the apply is built.
-NO_APPLY = "#721: there is no change putting a standings channel right once the setting switches"
-
 KIND = "results.standings.kept_apply"
 #: Round 3's and round 4's standings, standing in Pro's standings channel.
 OLD_STANDINGS = 8801
@@ -200,7 +197,6 @@ def _lines(league: ReviewLeague, since: int = 0) -> list[str]:
     return [str(line) for line in league.bot.log_channel.sent[since:]]
 
 
-@pytest.mark.xfail(strict=True, reason=NO_APPLY)
 @pytest.mark.parametrize("pending", [False, True], ids=["active", "pending-completion"])
 async def test_switching_to_only_the_latest_takes_each_division_s_earlier_standings_and_opening_classification_down_at_once(
     tmp_path, pending,
@@ -240,7 +236,6 @@ async def test_switching_to_only_the_latest_takes_each_division_s_earlier_standi
     assert OLD_RESULTS in league.channel(RESULTS_CHANNEL).messages
 
 
-@pytest.mark.xfail(strict=True, reason=NO_APPLY)
 async def test_switching_back_to_every_round_posts_every_raced_round_s_standings_again_in_round_order(
     tmp_path,
 ):
@@ -273,7 +268,6 @@ async def test_switching_back_to_every_round_posts_every_raced_round_s_standings
     assert _standing(league) == {new_3, new_4}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_APPLY)
 async def test_a_division_with_nothing_raced_is_left_as_it_stands(tmp_path):
     """Division Am has nothing raced yet: its standings channel 706 holds its opening
     classification (4200, 4201) alone. The league switches to "Only the latest", and the bot asks
@@ -305,7 +299,6 @@ async def test_a_division_with_nothing_raced_is_left_as_it_stands(tmp_path):
     )
 
 
-@pytest.mark.xfail(strict=True, reason=NO_APPLY)
 async def test_a_delete_discord_refuses_stops_the_queue_and_a_discard_names_the_message_for_deletion_by_hand(
     tmp_path,
 ):
@@ -340,7 +333,6 @@ async def test_a_delete_discord_refuses_stops_the_queue_and_a_discard_names_the_
     ), lines
 
 
-@pytest.mark.xfail(strict=True, reason=NO_APPLY)
 async def test_a_division_with_an_amendment_open_is_left_to_its_rebuild_and_the_log_says_so(
     tmp_path,
 ):
@@ -373,7 +365,6 @@ async def test_a_division_with_an_amendment_open_is_left_to_its_rebuild_and_the_
         lines)
 
 
-@pytest.mark.xfail(strict=True, reason=NO_APPLY)
 async def test_an_apply_overtaken_by_a_later_switch_is_dropped(tmp_path):
     """The league's lane is stopped at a job of another change. The league switches to "Only the
     latest", and the bot asks Pro's apply, which waits behind the stop; meanwhile the league
@@ -408,7 +399,6 @@ async def _division_removed(league: ReviewLeague) -> None:
         await db.commit()
 
 
-@pytest.mark.xfail(strict=True, reason=NO_APPLY)
 @pytest.mark.parametrize("meanwhile", [
     pytest.param(_results_switched_off, id="results switched off"),
     pytest.param(_division_removed, id="division removed"),
@@ -452,7 +442,6 @@ def _cannot_send(league: ReviewLeague) -> dict[int, Any]:
     return standings.messages
 
 
-@pytest.mark.xfail(strict=True, reason=NO_APPLY)
 @pytest.mark.parametrize("meanwhile", [
     pytest.param(_channel_deleted, id="channel gone"),
     pytest.param(_cannot_send, id="send messages revoked"),
