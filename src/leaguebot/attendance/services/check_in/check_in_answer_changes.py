@@ -12,7 +12,9 @@ lock moment it was judged against, for a manager to look up. So the member is to
 the answer is being saved, and told the lock's reply when the change's turn comes, which is the
 price of keeping the press; the words and the log line are the ones the button always answered
 with. Do not put the lock back in the check: a press it refused would never reach the save to be
-kept. The lock is judged against the press, so a driver who pressed in time is never refused
+kept. The alternative, to refuse the press at once and queue a second small change only to keep the
+record, was rejected: it keeps the instant refusal but costs more code and a second job for every
+late press. The lock is judged against the press, so a driver who pressed in time is never refused
 because the queue ran late.
 
 - `save_answer` (a save) writes the answer through `answer_rsvp_on`, which also keeps a press the

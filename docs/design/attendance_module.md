@@ -73,7 +73,7 @@ write.
 | | `check_in_clean_up` | a message forgotten as it comes down, a row deleted with its call |
 | | `attendance_hooks` | a deleted round's rows; every row cleared when the bot is packed |
 | `check_in_answers` | `attendance_config_service` (`_write_answer`) | a driver's answer and its history row, in one save: the one function that writes both, pinned by `test_answer_rsvp_keeps_every_answer_with_its_time` for a press and `test_every_answer_of_a_paste_is_saved_at_the_time_the_form_read` for the form |
-| | `attendance_config_service` (`_keep_refused_on`) | a press refused at the lock, or repeating the answer held, with the reason and the lock moment judged against; pinned by `test_an_answer_pressed_after_the_lock_is_refused` |
+| | `attendance_config_service` (`_keep_refused_on`) | a press refused at the lock, or repeating the answer held, with the reason and the lock moment judged against; pinned by `test_every_refused_press_is_recorded` and, for a repeat, `test_pressing_the_button_already_pressed_is_a_no_op` |
 | `attendance_pardons` | `attendance_pardons` | a round's pardons held, rewritten and put back by an amendment |
 | | `attendance_after_review` | the pardons of a round's first approval |
 | `rounds.checkin_cleared` | `check_in_call`, `check_in_clean_up` | raised when the check-in is closed |
@@ -374,8 +374,9 @@ refusal, only to keep the record: more code and a second job for every late pres
 that a late press is acknowledged as under way and told the lock's reply, in the same words and
 with the same log line, when its turn comes, which waits while the lane is stopped. Because the
 lock is judged against the press and not the save, a driver who pressed in time is never refused
-for the queue's lateness. A press by a driver holding no attendance row (placed after the call)
-has no row to hang from and is not kept, as such a driver is charged nothing. The lock moment is a
+for the queue's lateness. A *refused* press by a driver holding no attendance row (placed after
+the call) has no row to hang from and is not kept; the specification's "Looking up a round's
+check-in answers" says so. The lock moment is a
 record of the judgement, written from what `rsvp_lock` compared, never a second subtraction beside
 `derive_checkin_deadline`. Do not put the lock back in the check.
 
