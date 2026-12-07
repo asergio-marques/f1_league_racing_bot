@@ -36,6 +36,7 @@ from tests.support.change_queue import (
     stopped_job,
     updated_reply,
 )
+from tests.support.mentions import NOBODY, notified
 from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISIONS,
@@ -362,14 +363,17 @@ async def test_a_call_asked_past_its_deadline_gives_up_and_clears_the_answers(tm
     assert [step["name"] for step in await step_rows(league.db_path, change["id"])] == ["give_up"]
 
 
-@pytest.mark.parametrize("why", ["cancelled", "attendance off"])
+@pytest.mark.parametrize("why", ["division cancelled", "attendance off"])
 async def test_a_call_for_a_cancelled_round_or_with_attendance_off_is_dropped(tmp_path, why):
-    """Round 4 is cancelled, or attendance switched off, once the call is asked: nothing is
-    posted or recorded, and the queue does not stop."""
+    """Pro is cancelled, round 4 with it, or attendance switched off, once the call is asked:
+    nothing is posted or recorded, not even a cancellation notice, and the queue does not stop.
+    (A round called off on its own is told at its call's moment instead: see
+    `test_a_call_due_for_a_called_off_round_posts_the_cancellation_notice_instead`.)"""
     league = await _call_league(tmp_path)
     await _ask(league)
-    if why == "cancelled":
+    if why == "division cancelled":
         await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", ROUND_4)
+        await league.write("UPDATE divisions SET status = 'CANCELLED' WHERE id = ?", PRO)
     else:
         await league.switch("attendance", False)
 
@@ -378,6 +382,99 @@ async def test_a_call_for_a_cancelled_round_or_with_attendance_off_is_dropped(tm
     assert _sent(league) == []
     assert await _call_record(league) == []
     assert await _answers(league) == {}
+    assert await stopped_job(league.db_path) is None
+
+
+#: Round 4's check-in notice, posted in place of its call where the round was called off (#757).
+ROUND_4_NOTICE = (
+    "📢 **Round 4 Cancelled: Pro**\nRound 4 (Silverstone) has been cancelled. There is no "
+    "check-in to answer for it, and nobody is charged for it."
+)
+
+
+async def _called_off(league: SeasonLeague, round_: int = ROUND_4) -> None:
+    """*round_* was called off by `/round cancel`, its call never posted: recorded cancelled, not
+    as not held, its division still running."""
+    await league.write(
+        "UPDATE rounds SET status = 'CANCELLED', not_held = 0 WHERE id = ?", round_
+    )
+
+
+async def _checkin_cleared(league: SeasonLeague) -> int:
+    [round_] = await league.rows("SELECT checkin_cleared FROM rounds WHERE id = ?", ROUND_4)
+    return int(round_["checkin_cleared"])
+
+
+@pytest.mark.xfail(strict=True, reason="#757: a call falling due for a round called off is "
+                   "dropped, posting nothing")
+async def test_a_call_due_for_a_called_off_round_posts_the_cancellation_notice_instead(tmp_path):
+    """Pro's round 4 (Silverstone), three days off, was called off before its call was posted.
+    Its kept call timer fires at the call's moment, handed round 4, and the queue runs: Pro's
+    check-in channel gets the round's cancellation notice, word for word, silently and mentioning
+    nobody, in place of the call; no call is recorded and no answers opened; the round's check-in
+    is marked done, and the queue does not stop. The timer firing again posts nothing more."""
+    from tests.support.season_league import _content
+
+    league = await _call_league(tmp_path)
+    await _called_off(league)
+
+    await timer_of(league, "rsvp_notice")(ROUND_4)
+    await run_queue(league.bot)
+
+    assert league.texts(CHECK_IN) == [ROUND_4_NOTICE]
+    [send] = league.channel(CHECK_IN).send.call_args_list
+    assert _content(send) == ROUND_4_NOTICE
+    assert send.kwargs.get("silent") is True
+    assert notified(send.kwargs.get("allowed_mentions")) == NOBODY
+    assert await _call_record(league) == []
+    assert await _answers(league) == {}
+    assert await _checkin_cleared(league) == 1
+    assert await stopped_job(league.db_path) is None
+
+    await timer_of(league, "rsvp_notice")(ROUND_4)
+    await run_queue(league.bot)
+
+    assert league.texts(CHECK_IN) == [ROUND_4_NOTICE]
+
+
+@pytest.mark.xfail(strict=True, reason="#757: a call falling due for a round called off is "
+                   "dropped, leaving its check-in open")
+async def test_a_called_off_round_s_notice_past_its_deadline_is_not_posted(tmp_path):
+    """Pro's round 4 was called off before its call was posted, and is an hour off, inside its
+    two-hour check-in deadline, when its kept call timer fires (the bot having been down). Nothing
+    is posted in the check-in channel, and the log channel is not told the round counts nothing:
+    the round's check-in is closed silently, so the notice is never owed again, and the queue does
+    not stop."""
+    league = await _call_league(tmp_path)
+    await _round_4_in(league, timedelta(hours=1))
+    await _called_off(league)
+
+    await timer_of(league, "rsvp_notice")(ROUND_4)
+    await run_queue(league.bot)
+
+    assert _sent(league) == []
+    assert COUNTS_NOTHING_GIVEN_UP not in league.log()
+    assert await _checkin_cleared(league) == 1
+    assert await stopped_job(league.db_path) is None
+
+
+async def test_a_called_off_round_s_notice_overdue_at_a_restart_under_test_mode_is_left_to_advance(
+    tmp_path,
+):
+    """Test mode is on. Pro's round 4 was called off before its call was posted, and its call's
+    moment passed two days ago while the bot was down, its check-in deadline still ahead. As the
+    bot starts again the kept call timer fires, handed round 4, and the queue runs: nothing is
+    posted, the round's check-in is left open for `/test-mode advance` to post the notice in its
+    turn, and the queue does not stop."""
+    league = await _call_league(tmp_path)
+    await league.set_test_mode(True)
+    await _called_off(league)
+
+    await timer_of(league, "rsvp_notice")(ROUND_4)
+    await run_queue(league.bot)
+
+    assert _sent(league) == []
+    assert await _checkin_cleared(league) == 0
     assert await stopped_job(league.db_path) is None
 
 
