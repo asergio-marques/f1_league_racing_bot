@@ -123,18 +123,12 @@ async def _switch_results_off(league: SeasonLeague) -> Any:
     return interaction
 
 
-#: Why a round's case fails until #757 is built.
-_NO_STANDINGS_NOTE = "#757: a round's cancellation posts no standings note"
-
-
 @pytest.mark.parametrize(
     "call_off, standings_notes",
     [
-        pytest.param(_round_called_off, 1, id="round called off",
-                     marks=pytest.mark.xfail(strict=True, reason=_NO_STANDINGS_NOTE)),
+        pytest.param(_round_called_off, 1, id="round called off"),
         pytest.param(_division_called_off, 0, id="division called off"),
-        pytest.param(_round_ended_not_held, 1, id="round ended not held",
-                     marks=pytest.mark.xfail(strict=True, reason=_NO_STANDINGS_NOTE)),
+        pytest.param(_round_ended_not_held, 1, id="round ended not held"),
     ],
 )
 async def test_turning_results_off_takes_down_the_called_off_note(

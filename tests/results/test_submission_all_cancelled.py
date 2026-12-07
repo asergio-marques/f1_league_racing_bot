@@ -496,11 +496,8 @@ def _sends(league: SeasonLeague, channel_id: int, phrase: str) -> list[Any]:
 
 
 @pytest.mark.parametrize("weather, attendance", [
-    pytest.param(True, True, id="every module on", marks=pytest.mark.xfail(
-        strict=True, reason="#757: the not-held ending posts no standings note, and its check-in "
-        "notice mentions the division role and is not silent")),
-    pytest.param(False, False, id="weather and attendance off", marks=pytest.mark.xfail(
-        strict=True, reason="#757: the not-held ending posts no standings note")),
+    pytest.param(True, True, id="every module on"),
+    pytest.param(False, False, id="weather and attendance off"),
 ])
 async def test_a_round_ending_cancelled_posts_the_round_cancelled_notices_in_check_in_forecast_and_results(
     tmp_path, weather, attendance,
@@ -820,7 +817,7 @@ async def test_a_round_ending_cancelled_plans_its_jobs_in_today_s_order(tmp_path
     """Weather and attendance are on. Round 3 ends cancelled when the admin types CANCELLED for
     its race. Its change runs, in this order: the ending, the reading of its check-in, the
     qualifying's and the race's cancelled lines, the check-in notice, the forecast note, the
-    results note, the calendar struck through, the deletion of the calendar it replaces, and the
+    results note, the standings note, the calendar struck through, the deletion of the calendar it replaces, and the
     asking for the channel's closing."""
     league = await _league(tmp_path, weather=True, attendance=True)
 
@@ -832,8 +829,8 @@ async def test_a_round_ending_cancelled_plans_its_jobs_in_today_s_order(tmp_path
                 if row["kind"] == ALL_CANCELLED_KIND]
     assert [row["name"] for row in await step_rows(league.db_path, change["id"])] == [
         "end_round", READ_CHECK_IN, "post_session_results", "post_session_results",
-        "notify_checkin", "notify_forecast", "notify_results", "post_calendar", "delete_replaced",
-        "ask_close",
+        "notify_checkin", "notify_forecast", "notify_results", "notify_standings",
+        "post_calendar", "delete_replaced", "ask_close",
     ]
 
 

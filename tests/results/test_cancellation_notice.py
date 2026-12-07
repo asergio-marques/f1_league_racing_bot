@@ -90,7 +90,6 @@ async def test_a_raising_notice_names_a_channel_never_set(tmp_path):
         channel.send.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason="#757: results has no standings note")
 async def test_the_standings_note_is_silent_and_posts_only_to_the_standings_channel(tmp_path):
     """Pro's round 3 (Monza) is called off, and results' standings-note job runs. Pro's standings
     channel, and no other, gets "📢 **Round 3 Cancelled: Pro**" then "Round 3 (Monza) has been

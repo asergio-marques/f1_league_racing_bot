@@ -532,8 +532,6 @@ _ATTENDANCE_AMENDMENT_STEPS = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="#757: no module plans a forecast's deletion or a "
-                   "standings note at a cancellation")
 async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     """Straight after `build`, each module's part of a moment core declares is signed up to that
     moment's hook on the bot, in the order core calls them, and nothing has been called yet. The

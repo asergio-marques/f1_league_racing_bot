@@ -117,9 +117,6 @@ ALL_JOBS = ["unarm", "apply", "notify_checkin", "take_down_call", "post_calendar
 ALL_JOBS_ALL_DUE = ["unarm", "apply", "notify_checkin", "take_down_call", "notify_forecast",
                     "delete_forecast", "notify_results", "notify_standings", "post_calendar",
                     "delete_replaced", "close"]
-#: Why a test of a round's notices fails until #757 is built.
-NOTICES_AT_THEIR_MOMENT = ("#757: a round's cancellation still posts every module's notice at "
-                           "once")
 WIND_DOWN = "season.wind_down"
 #: The case of a job discarded under a name of the test's own (`rename_module_job`).
 _RENAMED = pytest.param("discarded under another name")
@@ -274,7 +271,6 @@ async def _clear_blocker(league: Any) -> None:
 # ── The defects ─────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=NOTICES_AT_THEIR_MOMENT)
 async def test_a_stop_after_the_round_is_cancelled_still_tells_the_modules_takes_its_call_down_and_reposts_its_calendar_on_restart(
     tmp_path,
 ):
@@ -393,9 +389,7 @@ async def test_the_round_s_audit_records_the_status_it_was_cancelled_from(tmp_pa
     pytest.param(PRO_CH.results, "notify_results", "results note", "results channel",
                  PRO_CH.forecast, id="results"),
     pytest.param(PRO_CH.standings, "notify_standings", "standings note", "standings channel",
-                 PRO_CH.results, id="standings",
-                 marks=pytest.mark.xfail(strict=True, reason="#757: no standings note is posted "
-                                         "for a round called off")),
+                 PRO_CH.results, id="standings"),
 ])
 async def test_a_notice_discord_refuses_stops_the_queue_and_once_discarded_is_named_not_notified(
     tmp_path, refused, job, note, target, other,
@@ -566,7 +560,6 @@ async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_disca
         ("results", "notify_results_steps", "notify_results"),
         pytest.param(
             "results", "notify_results_steps", "notify_standings",
-            marks=pytest.mark.xfail(strict=True, reason="#757: results has no standings note"),
         ),
     ],
     ids=["check-in notice", "forecast note", "results note", "standings note"],
@@ -1178,7 +1171,7 @@ _MODULES = {
 
 
 @pytest.mark.parametrize("modules", [
-    pytest.param(name, marks=pytest.mark.xfail(strict=True, reason=NOTICES_AT_THEIR_MOMENT))
+    pytest.param(name)
     for name in sorted(_MODULES)
 ])
 async def test_each_enabled_module_says_its_piece_in_its_own_channel_as_a_job_of_its_own(
@@ -1300,9 +1293,7 @@ async def test_the_save_hands_the_round_s_division_to_the_notices_hook(tmp_path)
                  "/results channel results", id="results"),
     pytest.param("UPDATE division_results_config SET standings_channel_id = NULL "
                  "WHERE division_id = ?", "notify_standings", "standings channel",
-                 "/results channel standings", id="standings",
-                 marks=pytest.mark.xfail(strict=True, reason="#757: no standings note is posted "
-                                         "for a round called off")),
+                 "/results channel standings", id="standings"),
 ])
 async def test_a_channel_never_set_is_named_not_notified_and_stops_nothing(
     tmp_path, unset, job, target, command,
