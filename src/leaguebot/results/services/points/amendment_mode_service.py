@@ -13,7 +13,8 @@ the audit entries the queue saves with it. A request for what the store already 
 nothing, leaves the modified flag as it stood and records nothing. That the mode is on, that the
 season is the live one and that no approval is in hand are the settings' checks to judge, not the
 writers'. `review_panel` composes the text of `/results amend review`'s panel: the change's diff,
-what keeps it from being approved, and the hold of an open round amendment.
+attendance's warning of the sanctions approving would apply, what keeps it from being approved,
+and the hold of an open round amendment.
 """
 from __future__ import annotations
 
@@ -24,7 +25,12 @@ import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import AuditRecord
+from leaguebot.core.models.round import RoundStatus
 from leaguebot.core.models.season import Season
+from leaguebot.core.services.seasons.season_service import (
+    division_rounds_in_order_on,
+    season_divisions_on,
+)
 from leaguebot.framework.services.queue.setting_change import Saved
 from leaguebot.results.models.amendment_state import SeasonAmendmentState
 from leaguebot.results.services.points.points_amendment_faults import (
@@ -150,13 +156,39 @@ async def get_modification_store_diff(db_path: str, season_id: int) -> str:
     return header + "\n" + "\n".join(lines)
 
 
+async def _sanction_warning_on(
+    db_path: str, season_id: int, attendance: AttendanceAfterReview
+) -> list[str]:
+    """Attendance's warning of the sanctions approving would apply (#722), division by division:
+    each division with a round awaiting appeal verdicts or final is asked as a points amendment is
+    judged, at its latest such round, which is the subject and the latest alike. Attendance's own
+    lines, which are none while attendance is off or nobody reaches a limit."""
+    lines: list[str] = []
+    async with get_connection(db_path) as db:
+        latest: list[tuple[int, int]] = []
+        for division in await season_divisions_on(db, season_id):
+            rounds = await division_rounds_in_order_on(db, division.id)
+            approved = [
+                r.id for r in rounds
+                if r.status in (RoundStatus.AWAITING_APPEAL_VERDICTS, RoundStatus.FINAL)
+            ]
+            if approved:
+                latest.append((division.id, approved[-1]))
+    for division_id, round_id in latest:
+        lines.extend(await attendance.sanction_warnings(
+            division_id, subject_round_id=round_id, latest_round_id=round_id, mode="points",
+        ))
+    return lines
+
+
 async def review_panel(
     db_path: str, season: Season, *, bot: LeagueBot, module_service: ModuleService,
     attendance: AttendanceAfterReview, drawing: ImageDrawing,
 ) -> str | None:
     """The text of the amend review panel, or None where the season is not in amendment mode.
 
-    The staged changes' diff, then what would refuse an approval, each shown while a manager
+    The staged changes' diff, attendance's warning of the sanctions approving would apply, then
+    what would refuse an approval, each shown while a manager
     is deciding: the points out of order, the channels that could not publish, an amendment of
     a round still open. The same three are read again at the press, by the change that
     approves. *attendance* is
@@ -168,6 +200,10 @@ async def review_panel(
         return None
 
     diff = await get_modification_store_diff(db_path, season.id)
+
+    warning = await _sanction_warning_on(db_path, season.id, attendance)
+    if warning:
+        diff += "\n\n" + "\n".join(warning)
 
     # The ordering is shown in the panel, not saved for the press. A manager asked to
     # approve a change should be able to see what is wrong with it while deciding,

@@ -40,6 +40,7 @@ from leaguebot.framework.utils.league_server import LeagueModal
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.framework.utils.member_names import interaction_member
 from leaguebot.core.utils.season_gate import season_for_command
+from leaguebot.utils.messages import chunk_message
 from leaguebot.image.services.render.image_drawing import as_image_drawing
 
 #: What a Reject, and the amend review panel's lapse, leave beneath their line in the log channel.
@@ -410,6 +411,9 @@ class PointsAmendCommands(ResultsSubgroup):
         overwrites the season's points entire and nothing undoes it; everything else in the
         group writes the modification store, which `/results amend revert` discards.
 
+        A panel too long for one message is sent in as many as it needs, its buttons on the last
+        (#722); attendance's warning of the sanctions approving would apply is part of it.
+
         The tier is asked of the whole command rather than of the ✅ Approve button alone,
         which is where it naturally belongs. The panel below is sent `ephemeral=True`, so
         only the member who ran the command can see or press it — a button asking a higher
@@ -445,8 +449,13 @@ class PointsAmendCommands(ResultsSubgroup):
             what=describe(interaction),
             season=season,
         )
+        # Nothing is cut (#722): a panel too long for one message goes in as many as it needs, the
+        # buttons and the question on the last, which is the one the panel closes in place.
+        *earlier, last = chunk_message(f"{diff}\n\nApprove or reject these changes?")
+        for part in earlier:
+            await interaction.followup.send(part, ephemeral=True)
         posted = await interaction.followup.send(
-            f"{diff}\n\nApprove or reject these changes?",
+            last,
             view=view,
             ephemeral=True,
             wait=True,

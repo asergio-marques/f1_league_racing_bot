@@ -632,8 +632,6 @@ async def test_pressing_approve_on_an_out_of_order_table_refuses_and_changes_not
 # ---------------------------------------------------------------------------
 
 
-NOT_WARNED = "#722: the amend review panel carries no warning of the sanctions approving applies"
-NOT_SPLIT = "#722: an amend review panel too long for one message, its warning included, is not split"
 #: Division Pro's rounds: round 1 final, round 2 approved and awaiting appeal verdicts, round 3
 #: still to run.
 DIVISION_ID = 61
@@ -704,7 +702,6 @@ async def _warned_panel(db_path: str, season_id: int, lines: list[str]) -> Any:
     return interaction, hook
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_WARNED)
 async def test_the_amend_review_panel_warns_of_each_sanction_approving_applies(db_path, season):
     """Division Pro's latest approved round is round 2; the panel asks attendance for its warning
     as a points amendment judges it, at that round, and shows its lines with the diff."""
@@ -719,7 +716,6 @@ async def test_the_amend_review_panel_warns_of_each_sanction_approving_applies(d
     }]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_SPLIT)
 async def test_an_amend_review_panel_too_long_for_one_message_is_split_posting_every_line(
     db_path, season
 ):
