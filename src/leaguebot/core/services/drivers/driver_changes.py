@@ -113,6 +113,7 @@ from leaguebot.core.services.drivers.placement_service import (
 )
 from leaguebot.core.services.drivers.role_moves import MOVE_ROLES, PLACEMENT_REASON, role_move_step
 from leaguebot.core.services.seasons.season_approval_change import unposted_lineup_line
+from leaguebot.core.services.seasons.season_lifecycle_service import season_stage_on
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
 from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
@@ -798,10 +799,9 @@ def driver_assign_change(
         seated = await holds_confirmed_seat_on(
             db, driver_profile_id=driver_profile_id, season_id=season_id
         )
-        cursor = await db.execute("SELECT stage FROM seasons WHERE id = ?", (season_id,))
-        row = await cursor.fetchone()
+        stage = await season_stage_on(db, season_id)
         stages = ONGOING_STAGES if seated else PLACEMENT_STAGES
-        if row is None or SeasonStage(row["stage"]) not in stages:
+        if stage not in stages:
             raise Refused(ASSIGN_STAGE_REFUSAL.format(command=ASSIGN_COMMAND).removeprefix("⛔ "))
         assigned = await placement.assign_on(
             db, driver_profile_id=driver_profile_id,

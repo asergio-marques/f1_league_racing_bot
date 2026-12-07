@@ -50,7 +50,7 @@ from typing import Any
 
 import aiosqlite
 
-from leaguebot.core.models.season import ONGOING_STAGES, SeasonStage
+from leaguebot.core.models.season import ONGOING_STAGES
 from leaguebot.core.services.drivers.driver_changes import (
     ASSIGN_STAGE_REFUSAL,
     division_refusal,
@@ -69,6 +69,7 @@ from leaguebot.core.services.drivers.placement_service import (
 )
 from leaguebot.core.services.drivers.role_moves import MOVE_ROLES, PLACEMENT_REASON
 from leaguebot.core.services.drivers.team_role_service import TeamRoleService
+from leaguebot.core.services.seasons.season_lifecycle_service import season_stage_on
 from leaguebot.core.utils.placement_paste import format_placement_errors
 from leaguebot.core.utils.season_gate import PLACEMENT_STAGES
 from leaguebot.framework.db.database import get_connection
@@ -131,9 +132,7 @@ async def _judged(
     holding none is refused where the season is ongoing but not in placements.
     """
     signup_off = not await modules.is_enabled_on(db, "signup")
-    cursor = await db.execute("SELECT stage FROM seasons WHERE id = ?", (int(payload["season_id"]),))
-    row = await cursor.fetchone()
-    stage = SeasonStage(row["stage"]) if row is not None else None
+    stage = await season_stage_on(db, int(payload["season_id"]))
     lines: list[dict[str, Any]] = []
     faults: dict[int, str] = {}
     for line in payload["lines"]:
