@@ -62,6 +62,7 @@ from tests.support.change_queue import (
     restart_queue,
     retry_job,
     run_queue,
+    settle_background,
     stopped_job,
     text_channel,
     tier_member,
@@ -84,10 +85,11 @@ ROUND_2_HEADING = "**Season 1 Division 1 Round 2**"
 async def _ask_penalty(league: _League, command: str, value: int, *, run: bool = True) -> Any:
     """Manager 77 runs `/attendance config <command> <value>`, then the queue is run unless *run*
     is False. Where the command answers with its private panel, as it does whenever the change
-    would recalculate the season (#722), manager 77 presses ✅ Apply on it first. Returned is the
-    interaction the change was asked through, the press's where there was a panel and the
-    command's otherwise, its `panel` the panel's view, or None where there was none. That the
-    panel is shown, and what it says, is pinned by the panel's own tests below."""
+    would recalculate the season (#722), manager 77 presses ✅ Apply on it first, and the notes the
+    panel makes of itself in the background are let finish. Returned is the interaction the
+    change was asked through, the press's where there was a panel and the command's otherwise,
+    its `panel` the panel's view, or None where there was none. That the panel is shown, and
+    what it says, is pinned by the panel's own tests below."""
     cog = AttendanceCog.__new__(AttendanceCog)
     cog.bot = league.bot
     interaction = member_asks(
@@ -102,6 +104,7 @@ async def _ask_penalty(league: _League, command: str, value: int, *, run: bool =
     if panel is not None:
         asked = _manager_press(league)
         await _button(panel, "Apply").callback(asked)
+        await settle_background()
     asked.panel = panel
     if run:
         await run_queue(league.bot)
