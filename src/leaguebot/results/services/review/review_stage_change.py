@@ -217,12 +217,7 @@ async def _redraw(ctx: StepContext) -> StepResult:
     if state is None:
         return StepResult(result={"gone": True})
     appeals = bool(ctx.payload.get("appeals"))
-    # A try refused part-way through posting the prompt afresh left the parts it posted standing,
-    # beside the prompt as it was.
-    left = parts_left_by(ctx.kept)
-    channel = as_text_channel(state.bot.get_channel(state.submission_channel_id))
-    if left and channel is not None:
-        await delete_parts(channel, left, what="part of the prompt a refused try left")
+
     def standing() -> list[int]:
         return standing_parts(
             *(
@@ -231,17 +226,32 @@ async def _redraw(ctx: StepContext) -> StepResult:
             )
         )
 
+    kept = ctx.kept or {}
+    # A try whose redraw returned but whose record failed has left the prompt standing in the
+    # parts the state now names, and the parts it superseded still to delete: neither is to be
+    # taken down here as a refused try's parts are. A try refused part-way through posting the
+    # prompt afresh left the parts it posted standing, beside the prompt as it was.
+    carried = [int(part) for part in kept.get("superseded") or []] if kept.get("drawn") else []
+    left = [] if kept.get("drawn") else [
+        part for part in parts_left_by(kept) if part not in standing()
+    ]
+    channel = as_text_channel(state.bot.get_channel(state.submission_channel_id))
+    if left and channel is not None:
+        await delete_parts(channel, left, what="part of the prompt a refused try left")
+
     before = standing()
     if appeals:
         await appeals_review_views._refresh_appeals_prompt(state)
     else:
         await penalty_review_views._refresh_prompt(state)
     parts = standing()
-    superseded = [part for part in before if part not in parts]
+    superseded = list(dict.fromkeys(
+        part for part in [*carried, *before] if part not in parts
+    ))
     return StepResult(
         result={
             "drawn": True, "appeals": appeals, "persist": not state.is_amendment,
-            "message_ids": list(parts),
+            "message_ids": list(parts), "superseded": superseded,
         },
         then=tuple(
             PlannedStep(DELETE_SUPERSEDED, {
