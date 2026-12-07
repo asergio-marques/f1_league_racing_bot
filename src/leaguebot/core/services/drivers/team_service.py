@@ -49,9 +49,10 @@ def _as_typed(text: str) -> str:
 
 
 def _is_letter_or_digit(ch: str) -> bool:
-    """Whether *ch* is a letter of any script or a decimal digit. A modifier letter (category
-    ``Lm``: ``ʼ``, ``ˆ`` and the like) is not a letter here: it is a mark that looks like
-    punctuation, and would let a name carry it past the character rule."""
+    """Whether *ch* is a letter of any script or a decimal digit. No modifier letter (category
+    ``Lm``) is a letter here: not ``ʼ`` or ``ˆ``, which look like punctuation and would let a name
+    carry it past the character rule, and not the word-part marks either (``ー``, ``々``, ``ๆ``,
+    ``ـ``), which are refused with them (decided 2026-12-07)."""
     category = unicodedata.category(ch)
     return (category.startswith("L") and category != "Lm") or category == "Nd"
 
@@ -90,10 +91,9 @@ def _characters_reply(trimmed: str) -> str:
 def _characters_refusal(trimmed: str) -> str | None:
     """The one reply to a name, already trimmed, that breaks the character rule (#741), or None.
 
-    A name may hold only letters (of any script, accented included; a modifier letter, which only
-    looks like punctuation, is not one), digits, spaces, ``_`` and ``-``, and at least one letter
-    or digit. The name is quoted as typed (``_as_typed``). The reply carries no ``⛔``, which the
-    caller that shows it adds."""
+    A name may hold only letters (of any script, accented included; a modifier letter is not
+    one), digits, spaces, ``_`` and ``-``, and at least one letter or digit. The name is quoted
+    as typed (``_as_typed``). The reply carries no ``⛔``, which the caller that shows it adds."""
     if _holds_only_allowed_characters(trimmed) and _holds_a_letter_or_digit(trimmed):
         return None
     return _characters_reply(trimmed)
