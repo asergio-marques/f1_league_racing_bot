@@ -239,20 +239,28 @@ async def test_a_re_arming_of_a_round_whose_moment_passed_runs_its_results_submi
     assert run_at_once(league.bot.round_jobs) == [(R3, "results")]
 
 
-async def test_a_re_arming_under_test_mode_runs_no_results_submission_at_once(tmp_path):
+@pytest.mark.parametrize("asker", [
+    pytest.param("bot"),
+    pytest.param("manager", marks=pytest.mark.xfail(strict=True, reason=MANAGER_NOT_YET)),
+])
+async def test_a_re_arming_under_test_mode_runs_no_results_submission_at_once(tmp_path, asker):
     """Under test mode, with results on and weather off, Pro's round 3, still to be run, was due
-    ten minutes ago. Its re-arming arms no results submission and runs none at once:
-    `/test-mode advance` runs a test season's rounds in their turn, as for an amended round."""
+    ten minutes ago. Its re-arming, asked by the bot after a refused `/round cancel` or by a
+    league manager's `/round rearm`, arms no results submission and runs none at once:
+    `/test-mode advance` runs a test season's rounds in their turn, as for an amended round. The
+    manager is told the round's timed work is armed again."""
     league = await ongoing_league(tmp_path, test_mode=True)
     await league.set_test_mode(True)
     await _place(league, minutes=-10)
 
-    await _ask_rearm(league)
+    interaction = await _asked_by(league, asker)
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
     assert ("results", [R3]) not in league.armed
     assert run_at_once(league.bot.round_jobs) == []
+    if interaction is not None:
+        assert "✅ The timed work of round 3 in **Pro** is armed again." in reply(interaction)
 
 
 @pytest.mark.parametrize("case", [
