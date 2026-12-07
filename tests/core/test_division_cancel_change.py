@@ -755,6 +755,13 @@ async def test_a_round_s_cancellation_queued_first_runs_first_and_the_division_s
     tmp_path,
 ):
     league = await ongoing_league(tmp_path, attendance=True)
+    # Am's round 3's check-in call stands, so its cancellation posts the check-in notice at once.
+    await league.write(
+        "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
+        "posted_at) VALUES (?, ?, '7201', ?, ?)",
+        round_id(AM, 3), AM, str(AM_CH.checkin), league.clock.now.isoformat(),
+    )
+    league.channel(AM_CH.checkin).seed(7201, "Round 3 check-in")
     league.remove_channel(AM_CH.checkin)
     await cancel_round(league, "Am", 3)
     await run_queue(league.bot)
@@ -842,6 +849,13 @@ async def test_a_division_that_finishes_while_its_cancellation_waits_is_refused_
     Meanwhile Pro's last results come in and Pro finishes. When the queue goes on, Pro's
     cancellation is refused: the reply says so, Pro stays finished and its rounds untouched."""
     league = await ongoing_league(tmp_path, attendance=True)
+    # Am's round 3's check-in call stands, so its cancellation posts the check-in notice at once.
+    await league.write(
+        "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
+        "posted_at) VALUES (?, ?, '7201', ?, ?)",
+        round_id(AM, 3), AM, str(AM_CH.checkin), league.clock.now.isoformat(),
+    )
+    league.channel(AM_CH.checkin).seed(7201, "Round 3 check-in")
     league.remove_channel(AM_CH.checkin)
     await cancel_round(league, "Am", 3)
     await run_queue(league.bot)

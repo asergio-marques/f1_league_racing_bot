@@ -53,7 +53,6 @@ from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISIONS,
     PRO,
-    PRO_ROLE,
     SEASON_ID,
     SUBMISSION_CHANNEL,
     SeasonLeague,
@@ -495,7 +494,9 @@ def _sends(league: SeasonLeague, channel_id: int, phrase: str) -> list[Any]:
 
 
 @pytest.mark.parametrize("weather, attendance", [
-    pytest.param(True, True, id="every module on"),
+    pytest.param(True, True, id="every module on", marks=pytest.mark.xfail(
+        strict=True, reason="#757: the not-held ending's check-in notice mentions the division "
+        "role and is not silent")),
     pytest.param(False, False, id="weather and attendance off"),
 ])
 async def test_a_round_ending_cancelled_posts_the_round_cancelled_notices_in_check_in_forecast_and_results(
@@ -503,9 +504,10 @@ async def test_a_round_ending_cancelled_posts_the_round_cancelled_notices_in_che
 ):
     """Round 3 (Silverstone) ends cancelled when the admin types CANCELLED for its race. Each
     module that is on posts its "round cancelled" notice once, in `/round cancel`'s words, word
-    for word: Pro's check-in channel a notice opening with Pro's role and pinging it, Pro's
-    forecast and results channels a silent note, each naming the round and its track. A module
-    that is off posts nothing (owner, check 1, "Post the notices"; Q-E5)."""
+    for word, silently and mentioning nobody: Pro's check-in channel a notice, Pro's forecast and
+    results channels a note, each naming the round and its track; no round's notice pings the
+    division role (owner, #757). A module that is off posts nothing (owner, check 1, "Post the
+    notices"; Q-E5)."""
     league = await _league(tmp_path, weather=weather, attendance=attendance)
 
     await _cancel_the_race(league)
@@ -531,10 +533,10 @@ async def test_a_round_ending_cancelled_posts_the_round_cancelled_notices_in_che
     assert forecast.kwargs.get("silent") is True
     [checkin] = checkins
     assert str(checkin.args[0]) == (
-        f"<@&{PRO_ROLE}>\n📢 **Round 3 Cancelled: Pro**\nRound 3 (Silverstone) has been cancelled. "
-        "There is no check-in to answer for it, and nobody is charged for it."
+        "📢 **Round 3 Cancelled: Pro**\nRound 3 (Silverstone) has been cancelled. There is no "
+        "check-in to answer for it, and nobody is charged for it."
     )
-    assert not checkin.kwargs.get("silent")
+    assert checkin.kwargs.get("silent") is True
 
 
 async def test_a_round_ending_cancelled_hands_its_division_to_the_notices_hook(tmp_path):

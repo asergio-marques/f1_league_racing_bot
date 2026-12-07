@@ -958,7 +958,8 @@ def _outcome(interaction: Any) -> str:
 
 
 @pytest.mark.parametrize("case", [
-    pytest.param("cancelled", id="cancelled"),
+    pytest.param("cancelled", id="cancelled", marks=pytest.mark.xfail(
+        strict=True, reason="#757: a round's check-in notice mentions the division role")),
     pytest.param("submission", id="refused, its submission has accepted a session"),
     pytest.param("retried", id="its save retried, renumbered while it stood stopped"),
 ])
@@ -1003,7 +1004,7 @@ async def test_a_round_renumbered_while_its_cancellation_waits_is_announced_by_i
         return
     assert outcome == "✅ Round **2** in **Pro** cancelled."
     checkin = league.texts(PRO_CH.checkin)
-    assert len(checkin) == 1 and checkin[0].startswith("<@&801>\n📢 **Round 2 Cancelled: Pro**")
+    assert len(checkin) == 1 and checkin[0].startswith("📢 **Round 2 Cancelled: Pro**")
     assert "Round 3" not in checkin[0]
     lines = [line for line in _success_lines(league) if "division: Pro" in line]
     assert len(lines) == 1
