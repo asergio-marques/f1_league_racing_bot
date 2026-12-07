@@ -385,7 +385,9 @@ async def test_purge_naming_no_channel_previews_without_one_it_cannot_clear_and_
     one, is gone from the server, or one where the bot may not manage messages. Alex runs
     `/test-mode purge` naming no channel: the preview, seen by Alex alone, still gives 2 for 100
     and offers Confirm, and names 102 as passed over without counting anything for it. Nothing
-    is logged and nothing is asked of the purge's change."""
+    is logged and nothing is asked of the purge's change. Alex then presses Confirm: the purge's
+    change is asked with 100 and the passed-over 102 alike, so that 102 is judged again at the
+    change's turn and named there if it is still out of reach."""
     league = await _league(tmp_path)
     _out_of_reach(league, how)
 
@@ -397,3 +399,9 @@ async def test_purge_naming_no_channel_previews_without_one_it_cannot_clear_and_
     assert _button(view, "Confirm")
     assert _log_lines(league) == []
     assert _purges_asked(league) == []
+
+    await _press(league, view, "Confirm")
+
+    [ask] = _purges_asked(league)
+    assert sorted(ask.args[1]["channel_ids"]) == [100, 102]
+    assert ask.args[1]["channel"] == "all"
