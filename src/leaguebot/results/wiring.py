@@ -625,7 +625,7 @@ def register_change_types(
     )
     for setting in (
         *points_settings(modules=bot.module_service, seasons=bot.season_service),
-        *standings_settings(modules=bot.module_service),
+        *standings_settings(modules=bot.module_service, seasons=bot.season_service),
         *amendment_settings(modules=bot.module_service, seasons=bot.season_service),
         *results_channel_settings(
             modules=bot.module_service, seasons=bot.season_service,

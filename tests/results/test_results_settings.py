@@ -49,8 +49,6 @@ SEASON_ID = 1
 PRO = 11
 FEATURE_RACE = app_commands.Choice(name="Feature Race", value="FEATURE_RACE")
 ONLY_THE_LATEST = app_commands.Choice(name="Only the latest", value="LATEST")
-#: Why each test of the standings setting fails until it is built.
-NO_STANDINGS_SETTING = "#721: there is no /results standings keep setting yet"
 MODULE_OFF = "❌ The Results & Standings module is not enabled on this server."
 NOT_ACTIVE = "❌ Amendment mode is not active."
 PASTE_NOT_SAVED = "Nothing from the paste was saved. Paste it again to retry."
@@ -688,7 +686,6 @@ AM = 12
 OLD_DIVISION = 13
 
 
-@pytest.mark.xfail(strict=True, reason=NO_STANDINGS_SETTING)
 @pytest.mark.parametrize("season", [pytest.param(None, id="none"), "setup", "active", "pending"])
 async def test_a_changed_standings_setting_asks_one_apply_for_each_division_of_the_live_season(
     tmp_path, season
