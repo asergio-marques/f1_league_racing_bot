@@ -281,7 +281,7 @@ it only to place it; the rules governing it belong to its own specification.
     - The review shall end with a button confirming the configuration, which shall be withheld while any fault stands. The button shall be governed as the button confirming placements is: who may press it, how long it stands, the evidence it is confirmed upon, what becomes of a press that is refused or fails, and what becomes of a review that expires.
 - The configuration review shall check everything that can be checked before the season has divisions: every check the placements review makes shall be made here too, save those concerning divisions, lineups, calendars and division channels. Confirming the configuration shall require, among them:
     - where the signup module is enabled, its signup channel and the league's base role and driver role each to be set, the signup channel to be on the server and to hold what the bot needs there, both roles to be on the server, and the driver role to be one the bot can grant, every fault being named with the command that puts it right. Decided 2026-11-18 (#449);
-    - every team name to be usable as the filename of that team's artwork, whether or not the image module is enabled;
+    - every team's shorthand and full name to meet the rules a team's names are held to, the shorthand included as the filename of that team's artwork, whether or not the image module is enabled. Decided 2026-12-04 (#741);
     - every requirement an enabled module states of its configuration alone — its points configurations and its templates among them — as that module's own specification sets out.
 - Every check the configuration review makes shall be made again when placements are confirmed, the configuration of a module other than signup being able to change in between — save those on the league's base role and driver role, which confirming the configuration fixes.
     - Where placements are confirmed mid-season, only the image module's checks shall be made again. The league's roles, the signup configuration and the team list are fixed, and the season's points were recorded upon it when its placements were first confirmed and are changed only by an amendment of its points, which judges them itself. Decided 2026-09-22.
@@ -567,17 +567,18 @@ Decided 2026-09-22 (#381). Each name has one job, and no name does another's.
 - Where a team is typed, anything that is not a shorthand shall be refused saying what it is: a role mention, "@everyone", "@here", a mention of a member, and a Discord ID typed out.
 
 ### The rules each name is held to
-- Both names shall hold no role mention, "@everyone" or "@here", in any case, no emoji, no Discord markup and no mention of a member, as a division's name shall not. Decided 2026-09-21 (#362) and 2026-09-22 (#381).
-- A **full name** shall not be empty, shall be at most 32 characters, and shall be unique across the server's list ignoring case, so that two teams cannot be shown alike. The templates carry a team column sized for exactly this much, a longer name being set down until it could not be read.
+- Both names shall hold only letters (accented letters included), digits, spaces, `_` and `-`, and shall hold at least one letter or digit. This leaves no room for a comma, a role mention, "@everyone" or "@here", an emoji, Discord markup or a mention of a member. One refusal shall cover all of it, quoting the name as it was typed. A modifier letter (such as `ʼ`, `ˆ` or `ー`) shall not count as a letter and shall be refused with it. Decided 2026-11-29 (#741); the modifier letters 2026-12-06 and 2026-12-07.
+    - A name wrapped in underscores, such as `__RB__` or `_Scuderia_`, holds only allowed characters but reads as Discord markup, and shall still be refused as such. Decided 2026-12-04 (#741).
+- A **full name** shall not be empty, shall be at most 32 characters, and shall be unique across the server's list ignoring case, a name typed with a combining accent counting as the same name as typed with the accented letter, so that two teams cannot be shown alike. The templates carry a team column sized for exactly this much, a longer name being set down until it could not be read.
 - A **full name** shall not be "Unseated", in any case, that being what the standings and the attendance sheet show for a driver holding no seat, which no team shall be shown as alike. A name that merely holds the word is allowed.
-- A **shorthand** shall be at most 16 characters and shall hold no comma, being typed into the comma-separated rows of a results submission.
+- A **shorthand** shall be at most 16 characters, and shall hold no comma, as follows from the characters it may hold, being typed into the comma-separated rows of a results submission.
 - A shorthand shall reduce to a usable filename:
-    - It shall not be empty and shall hold at least one letter or digit.
+    - It shall not reduce to nothing.
     - It shall not reduce to `reserve`.
     - It shall not reduce to the same form as another team's shorthand in its scope — the server for the server's list, the division for the teams of a season.
     - This shall bind whether or not the image module is enabled, the reduced shorthand being the filename under which every graphic seeks that team's artwork.
 - Only the new names shall be validated when a team is changed, so that a team named before these rules may still be corrected.
-- A season whose configuration has been confirmed shall not be validated against these rules again.
+- A season whose configuration has been confirmed shall not be validated against these rules again, save that the placements review shall check every team's shorthand and full name against them once more, and shall name every team that fails them. Decided 2026-12-04 (#741).
 
 ### Changing a team
 - Adding or removing a team shall change the server's list. It shall be permitted while the server holds no active season, or while the active season is in Configuration, and shall be refused otherwise.

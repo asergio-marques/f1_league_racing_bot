@@ -521,13 +521,12 @@ class SeasonCog(commands.Cog):
                 ]
 
         # ── Team names (038, FR-013) ──────────────────────────────
-        # Outside the `images_on` branch deliberately: a team name must address a
-        # lineup field whether or not the league draws one today (FR-012).
+        # Outside the `images_on` branch deliberately: a team name is held to the naming rules
+        # whether or not the league draws one today (FR-012).
         name_problems = await approval_checks.team_name_problems(self.bot.team_service, season.id)
         if name_problems:
             header_lines.append(
-                "❌ **Team names** — these cannot become lineup template fields, "
-                "and block approval:"
+                "❌ **Team names** — these break the naming rules, and block approval:"
             )
             header_lines += [f"  • {problem}" for problem in name_problems]
             header_lines.append("")
@@ -771,7 +770,7 @@ class SeasonCog(commands.Cog):
             # is — and the configuration review refuses these names, so a season reaching
             # here is rare.
             await poster.reply(
-                "\u26d4 **Some team names cannot be used as artwork filenames.** Each is "
+                "\u26d4 **Some team names break the naming rules.** Each is "
                 "named at the head of the review. The season is **not** offered for "
                 "approval while that stands. The team list is fixed once the "
                 "configuration is confirmed, so the season must be cancelled with "

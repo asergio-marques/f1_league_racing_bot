@@ -475,18 +475,30 @@ async def test_a_team_is_added_with_its_full_name_beside_its_shorthand(tmp_path)
     assert listed.full_name == "Oracle Red Bull Racing"
 
 
-@pytest.mark.parametrize("full_name", ["oracle RED BULL racing", "reserve"])
+@pytest.mark.parametrize(
+    "full_name",
+    [
+        "oracle RED BULL racing",
+        "reserve",
+        pytest.param("E\u0301quipe Rouge", id="decomposed-accent"),
+    ],
+)
 async def test_a_team_is_refused_a_full_name_another_team_shows(tmp_path, full_name):
     """Full names are unique across the server's list ignoring case, the Reserve team's
-    included, and nothing is added when one is taken (#381)."""
+    included, and nothing is added when one is taken (#381). A name typed with a decomposed
+    accent (``E`` and a combining acute) is the same name as one typed with ``\u00c9``, as it
+    reads the same (#741)."""
     from leaguebot.framework.models.refusal import Refused
     db_path = await _make_db(tmp_path)
     await _add_team(db_path, "RBR", full_name="Oracle Red Bull Racing")
+    await _add_team(db_path, "EQR", full_name="\u00c9quipe Rouge")
 
     with pytest.raises(Refused, match="already the full name"):
         await _write(db_path, lambda s, db: s.add_default_team_on(db, "RB2", full_name=full_name))
 
-    assert [t.name for t in await TeamService(db_path).get_default_teams()] == ["RBR", RESERVE]
+    assert [t.name for t in await TeamService(db_path).get_default_teams()] == [
+        "EQR", "RBR", RESERVE
+    ]
 
 
 async def test_unseated_is_refused_as_a_full_name_on_add_and_on_modify(tmp_path):

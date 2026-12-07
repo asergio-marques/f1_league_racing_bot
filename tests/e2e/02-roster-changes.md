@@ -602,11 +602,12 @@ the toggle is refused; the team list is open.
     | `alp` | `Alpha Two` | `@Driver` | `⛔ "alp" and "ALP" both reduce to "alp", so both would draw the same team image. Choose a more distinct name.` |
     | `Reserve` | `Reserve Two` | `@Driver` | `⛔ The team name "Reserve" is protected and cannot be managed.` |
     | `reserve` | `Reserve Two` | `@Driver` | `⛔ "reserve" reduces to "reserve", which is reserved for the Reserve team of every division. Choose another name.` |
-    | `A,B` | `Alpha Bravo` | `@Driver` | `⛔ "A,B" holds a comma. A shorthand is typed into the comma-separated rows of a results submission, so it cannot hold one.` |
-    | `???` | `Question Racing` | `@Driver` | `⛔ "???" holds no letter or digit, so it cannot name an image file. Choose a name with at least one.` |
+    | `A,B` | `Alpha Bravo` | `@Driver` | `⛔ "A,B" may hold only letters, digits, spaces, _ and -, and at least one letter or digit.` |
+    | `???` | `Question Racing` | `@Driver` | `⛔ "???" may hold only letters, digits, spaces, _ and -, and at least one letter or digit.` |
     | `MKE` | `alpha racing` | `@Driver` | `⛔ "Alpha Racing" is already the full name of a team. A full name names one team only.` |
     | `NOV` | `unseated` | `@Driver` | `⛔ "unseated" is what the standings and the attendance sheet show for a driver who holds no seat, so it cannot be a team's full name. Choose another name.` |
-    | `NOV` | `**November**` | `@Driver` | ```⛔ The formatting `` **November** `` in the full name reads differently as text and on a graphic. Remove it, then try again.``` |
+    | `NOV` | `**November**` | `@Driver` | `⛔ "**November**" may hold only letters, digits, spaces, _ and -, and at least one letter or digit.` |
+    | `NOV` | `__November__` | `@Driver` | ```⛔ The formatting `` __November__ `` in the full name reads differently as text and on a graphic. Remove it, then try again.``` |
     | `NOV` | `November Racing` | `@Alpha Racing` | `⛔ <@&<Alpha Racing role id>> is already the role of "ALP". A role belongs to one team only.` |
     | `NOV` | `November Racing` | `@Lima Racing` | `⛔ <@&<Lima Racing role id>> is already the role of "LMA". A role belongs to one team only.` |
     | `NOV` | `November Racing` | the bot's own role | `⛔ <@&<bot's role id>> is managed by Discord or a bot, so it can't be given to a team.` |
@@ -614,8 +615,8 @@ the toggle is refused; the team list is open.
     **Expect**, for each row: the **Reply** as the table gives it, to you alone, and no
     acknowledgement; and the **Log**
     `⛔ the “Add a team” form refused for <you> — <the reply, without its ⛔>`.
-    The role is judged before the names, so the last three rows are refused for the role
-    whatever their names.
+    In the `**November**` row the name shows its stars as typed, not in bold. The role is judged
+    before the names, so the last three rows are refused for the role whatever their names.
     > UNVERIFIED: that the form's role picker offers the bot's own role. Where it does not, skip
     > the last row.
 

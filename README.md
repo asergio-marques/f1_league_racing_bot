@@ -580,7 +580,7 @@ Creates a season dated today — the date in UTC — in **configuration**. It is
 No parameters. Posts a report of the season in configuration — test mode, each module on or off and whether that can still change (Signup is fixed once the configuration is confirmed; any other module can be switched on only until placements are confirmed, and off later, but never back on once placements are confirmed), the league's base role and driver role, the team list with its roles (warning where the Reserve team has none), and the configuration of each enabled module in the words of `/season placements-review`: the signup settings, the attendance settings, the attached points configurations, the weather deadlines and the image outputs — and checks everything that can be checked before the season has divisions:
 
 - where the signup module is enabled, its channel and the league's base role and driver role — the channel still on the server and holding the permissions the bot needs there, both roles still on the server, and the driver role one the bot can grant — each fault naming the command that puts it right, and the **✅ Confirm configuration** button withheld while one stands;
-- every team's shorthand, as a filename;
+- every team's shorthand and full name, against the naming rules;
 - where the results module is enabled, that a points configuration is attached, that each attached one exists, and that its tables are in order;
 - where the images module is enabled, that the rasteriser is installed, that every template an enabled output draws is valid, the per-tier colours and the driver portrait settings.
 
@@ -745,7 +745,7 @@ The image subsection also lists the eight **asset directories** and the path eac
 >
 > **So does every other fault in the image module's configuration** — the rasteriser missing, a template an enabled output draws that will not load, a tier colour a template wants and a division lacks, or the portrait settings — and a lineup template with too few blocks or seats for a division. The review draws only the calendar and the lineup, so these are checked rather than drawn, the same way `/season config-review` checks them, and each is named in the same note. A template belonging only to an output you have switched off holds nothing back. Pressing a button that was offered before one of these arose refuses on the same faults, with nothing committed.
 >
-> **A team name that cannot be used as an artwork filename withholds it too.** `/season config-review` refuses such names, so a season rarely gets this far with one; the team list is fixed once the configuration is confirmed, so the only way out is `/season cancel` and configuring the season again.
+> **A team name breaking the naming rules withholds it too.** `/season config-review` refuses such names, so a season rarely gets this far with one; the team list is fixed once the configuration is confirmed, so the only way out is `/season cancel` and configuring the season again.
 >
 > **A signup channel that is unset, deleted or unusable withholds it too.** Where the signup module is enabled, the review names the signup channel when it is unset, no longer on the server, or missing a permission the bot needs there (saying which), and offers no Approve until it is put right: with `/signup channel` where it is unset or deleted, by giving the bot the permissions where it is unusable, since `/signup channel` is refused once the configuration is confirmed unless the channel is gone from the server. Pressing Approve refuses the same, privately, with nothing committed.
 
@@ -1414,15 +1414,15 @@ Every team carries three, and each has one job:
 
 | | Limit |
 |---|---|
-| Full name | 1 to 32 characters, and unique across the list whatever the case — two teams shown alike could not be told apart. The drawings give a team column exactly this much room, so a longer name would be shrunk past reading. It may not be `Unseated`, in any case, which is the word the standings and the attendance sheet show for a driver who holds no seat; a name that merely holds the word is allowed. |
-| Shorthand | 1 to 16 characters, and **no comma**: a shorthand is typed into rows that are split on commas. |
+| Full name | 1 to 32 characters, and unique across the list whatever the case, an accent typed as a separate combining mark counting as the same as the accented letter — two teams shown alike could not be told apart. The drawings give a team column exactly this much room, so a longer name would be shrunk past reading. It may not be `Unseated`, in any case, which is the word the standings and the attendance sheet show for a driver who holds no seat; a name that merely holds the word is allowed. |
+| Shorthand | 1 to 16 characters. A shorthand is typed into rows that are split on commas, which is why no name may hold one. |
 
-Neither name may hold a role mention, `@everyone`, `@here`, an emoji, Discord formatting, or a mention of a member — a team's names are posted every time the team is named.
+**Both names may hold only letters (accented letters included), digits, spaces, `_` and `-`, and at least one letter or digit.** Anything else is refused with `⛔ "<name>" may hold only letters, digits, spaces, _ and -, and at least one letter or digit.`, the name shown as you typed it. That leaves no room for a comma, a role mention, `@everyone`, `@here`, an emoji, Discord formatting or a mention of a member — a team's names are posted every time the team is named. A modifier letter (such as `ʼ`, `ˆ` or `ー`) is not counted as a letter and is refused too. A name wrapped in underscores (`__RB__`, `_Scuderia_`) is still refused as Discord formatting.
 
-**The shorthand also has to survive being turned into an image filename.** The bot lowercases it, strips accents, and replaces every run of anything that is not a letter or a digit with a single underscore — `Red Bull` becomes `red_bull`, `Force India (B)` becomes `force_india_b`. That is the badge file every graphic showing that team looks for. The shorthand is rejected if that result:
+**The shorthand also has to survive being turned into an image filename.** The bot lowercases it, strips accents, and replaces every run of anything that is not a letter or a digit with a single underscore — `Red Bull` becomes `red_bull`, `Sauber-Alfa` becomes `sauber_alfa`. That is the badge file every graphic showing that team looks for. The shorthand is rejected if that result:
 
-- is empty (a shorthand of nothing but punctuation);
-- matches another team in the same scope (`Red Bull` and `Red  Bull!` collide — both would draw the same badge);
+- is empty (a character the filename drops entirely);
+- matches another team in the same scope (`Red Bull` and `Red-Bull` collide — both would draw the same badge);
 - is `reserve`, which belongs to the Reserve team of every division.
 
 > **A shorthand may begin with a digit.** `2 Fast` is accepted and draws `2_fast.svg`.

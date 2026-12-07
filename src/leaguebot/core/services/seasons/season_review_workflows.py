@@ -742,10 +742,10 @@ async def approve_season(
         bullet_list = "\n• ".join(name_problems)
         await refuse(
             interaction,
-            f"❌ Season cannot be approved — these team names cannot become "
-            f"lineup template fields:\n• {bullet_list}",
+            f"❌ Season cannot be approved — these team names break the naming rules:"
+            f"\n• {bullet_list}",
             what=what,
-            reason="these team names cannot become lineup template fields:\n"
+            reason="these team names break the naming rules:\n"
             + "\n".join(name_problems),
         )
         return False

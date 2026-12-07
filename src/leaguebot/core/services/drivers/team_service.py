@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
@@ -35,38 +36,109 @@ SHORTHAND_MAX = 16
 FULL_NAME_MAX = 32
 
 
+#: What Discord reads as formatting or a mention in a name quoted back to the league: backslash,
+#: star, underscore, tilde, bar, backtick, and the opening of a mention, a link and a channel.
+_DISCORD_SPECIALS = "\\*_~|`<@["
+
+
+def _as_typed(text: str) -> str:
+    """*text* with a backslash before each character Discord would read as formatting or a
+    mention, so that a name quoted back shows exactly as typed: ``**Red**`` keeps its stars and
+    ``<@&98>`` is not drawn as a role."""
+    return "".join("\\" + ch if ch in _DISCORD_SPECIALS else ch for ch in text)
+
+
+def _is_letter_or_digit(ch: str) -> bool:
+    """Whether *ch* is a letter of any script or a decimal digit. No modifier letter (category
+    ``Lm``) is a letter here: not ``ʼ`` or ``ˆ``, which look like punctuation and would let a name
+    carry it past the character rule, and not the word-part marks either (``ー``, ``々``, ``ๆ``,
+    ``ـ``), which are refused with them (decided 2026-12-07)."""
+    category = unicodedata.category(ch)
+    return (category.startswith("L") and category != "Lm") or category == "Nd"
+
+
+def _holds_only_allowed_characters(name: str) -> bool:
+    """Whether every character of *name*, read in its composed (NFC) form, is a letter of any
+    script (a modifier letter excepted, see ``_is_letter_or_digit``), a digit, a plain space,
+    ``_`` or ``-``, a combining mark being allowed straight after a letter, a digit or another
+    mark: an accent with no precomposed form (``q`` and U+0303) is still an accent on a letter.
+    Only the plain space counts as space: a tab or a no-break space is not allowed."""
+    follows_base = False
+    for ch in unicodedata.normalize("NFC", name):
+        if _is_letter_or_digit(ch):
+            follows_base = True
+        elif unicodedata.category(ch).startswith("M") and follows_base:
+            continue
+        elif ch in " _-":
+            follows_base = False
+        else:
+            return False
+    return True
+
+
+def _holds_a_letter_or_digit(name: str) -> bool:
+    return any(_is_letter_or_digit(ch) for ch in unicodedata.normalize("NFC", name))
+
+
+def _characters_reply(trimmed: str) -> str:
+    """The words of the character rule's refusal of *trimmed*, quoted as typed."""
+    return (
+        f'"{_as_typed(trimmed)}" may hold only letters, digits, spaces, _ and -, and at least '
+        "one letter or digit."
+    )
+
+
+def _characters_refusal(trimmed: str) -> str | None:
+    """The one reply to a name, already trimmed, that breaks the character rule (#741), or None.
+
+    A name may hold only letters (of any script, accented included; a modifier letter is not
+    one), digits, spaces, ``_`` and ``-``, and at least one letter or digit. The name is quoted
+    as typed (``_as_typed``). The reply carries no ``⛔``, which the caller that shows it adds."""
+    if _holds_only_allowed_characters(trimmed) and _holds_a_letter_or_digit(trimmed):
+        return None
+    return _characters_reply(trimmed)
+
+
 def validate_team_name(name: str, existing_keys: dict[str, str] | None = None) -> str | None:
     """Why *name* cannot be a team's **shorthand**, or None where it can.
 
     The shorthand is the team's short alias: typed wherever a team is entered, and the
-    name of its artwork file. So it is held to two rules of its own besides the filename rules
-    below — at most ``SHORTHAND_MAX`` characters, and no comma, because a shorthand is typed
-    into the comma-separated rows of a results submission.
+    name of its artwork file. So it is held to a length of its own, at most ``SHORTHAND_MAX``
+    characters, besides the rules below.
+
+    The rules are checked in this order, the first to fail answering:
+
+    1. not empty;
+    2. at most ``SHORTHAND_MAX`` characters, so an over-long name is told its length before
+       its characters;
+    3. the character rule (``_characters_refusal``): only letters, digits, spaces, ``_`` and
+       ``-``, and one letter or digit at least. It is why a shorthand can be typed into the
+       comma-separated rows of a results submission, and why it holds no mention, emoji or
+       markup but underscore formatting. The name is read in its NFC form and only the plain
+       space counts;
+    4. no underscore formatting (``NAME``): ``_RB_`` and ``__RB__`` pass the character rule yet
+       Discord shows them in italics or underlined;
+    5. a name that, though it passes the character rule, normalises to no filename (a letter such
+       as U+FE70, an Arabic isolated form, decomposes to a mark alone) gets the character rule's
+       reply;
+    6. not the reserved word;
+    7. not the normalised shorthand of another team in the scope.
 
     The normalised shorthand is the filename under which every graphic that draws a team
     badge seeks that team's image (Constitution XIV.13) — the lineup, both results graphics,
     both standings graphics, the attendance sheet and the verdict. Constraining the datum is
     the business of the module that owns it (Principle IX); discovering the collision at
-    render time is not.
+    render time is not. These rules bind **whether or not the image module is enabled**: a name
+    is cheapest to constrain at the one moment it is set, and a league enabling the module later
+    would otherwise hold names it could not correct without losing that team's history.
 
-    **Three** rules since v6.0.0, and they bind **whether or not the image module is
-    enabled**: a name is cheapest to constrain at the one moment it is set, and a league
-    enabling the module later would otherwise hold names it could not correct without
-    losing that team's history.
-
-    A fourth rule stood here — that the normalised form begin with a **letter** — and is
-    withdrawn. It held only while that form had to serve as the `@id` of a node in an XML
-    document, which a template addressed a team's block by. Templates address teams by
-    ordinal now, the name reaches the module as a filename and in no other way, and a
-    filename may begin with a digit. "2Fast Motorsport" is admitted.
+    The normalised form need not begin with a **letter**: templates address teams by ordinal,
+    the name reaches the module as a filename and in no other way, and a filename may begin with
+    a digit. "2Fast Motorsport" is admitted.
 
     *existing_keys* maps an already-taken normalised key to the name that holds it, within
     the scope being checked — the server for the server's team list, the division for the
     teams of a season. Omit it to check only the properties of the name itself.
-
-    Before any of them, the name is held to the rules every name a league types is held to
-    (``NAME``): no group mention, no emoji and no markup, being posted as text and drawn on
-    graphics, and no mention of a member.
 
     Returns a message ready to show a user, or None.
     """
@@ -80,11 +152,9 @@ def validate_team_name(name: str, existing_keys: dict[str, str] | None = None) -
             f"{SHORTHAND_MAX}."
         )
 
-    if "," in trimmed:
-        return (
-            f'"{trimmed}" holds a comma. A shorthand is typed into the comma-separated rows '
-            "of a results submission, so it cannot hold one."
-        )
+    refusal = _characters_refusal(trimmed)
+    if refusal is not None:
+        return refusal
 
     refusal = NAME.check("shorthand", trimmed).refusal
     if refusal is not None:
@@ -92,10 +162,7 @@ def validate_team_name(name: str, existing_keys: dict[str, str] | None = None) -
 
     key = normalise(trimmed)
     if not key:
-        return (
-            f'"{trimmed}" holds no letter or digit, so it cannot name an image file. '
-            f"Choose a name with at least one."
-        )
+        return _characters_reply(trimmed)
 
     if key == _RESERVE_KEY:
         return (
@@ -113,17 +180,31 @@ def validate_team_name(name: str, existing_keys: dict[str, str] | None = None) -
     return None
 
 
+def full_name_key(full_name: str) -> str:
+    """The key two full names are compared by: trimmed, composed (NFC) and casefolded, so that
+    ``\u00c9quipe`` typed with a combining accent is the same name as typed precomposed."""
+    return unicodedata.normalize("NFC", (full_name or "").strip()).casefold()
+
+
 def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> str | None:
     """Why *full_name* cannot be a team's **full name**, or None where it can.
 
     The full name is what every post and graphic shows. It is never typed to name a
-    team, so it holds no rule of a reference: only the rules every name a league types is held
-    to (``NAME``), a length, uniqueness — two teams showing the same name could not be told
-    apart in a standings table — and that it is not ``UNSEATED_TEAM_NAME``, in any case, which is
-    what the standings and the attendance sheet show for a driver holding no seat. A name merely
-    containing that word is a name.
+    team, so it holds no rule of a reference, but it is held to the shorthand's character rule
+    (``_characters_refusal``) all the same, so that both names read alike. The rules are checked
+    in this order, the first to fail answering:
 
-    *taken* maps an already-taken full name, casefolded, to the full name that holds it, the
+    1. not empty;
+    2. at most ``FULL_NAME_MAX`` characters;
+    3. the character rule: only letters, digits, spaces, ``_`` and ``-``, and one letter or
+       digit at least;
+    4. no underscore formatting (``NAME``): ``__Red Bull__`` passes the character rule yet
+       Discord shows it underlined;
+    5. not ``UNSEATED_TEAM_NAME``, in any case, which is what the standings and the attendance
+       sheet show for a driver holding no seat. A name merely containing that word is a name;
+    6. unique — two teams showing the same name could not be told apart in a standings table.
+
+    *taken* maps an already-taken full name, by ``full_name_key``, to the full name that holds it, the
     Reserve team's included. Omit it to check only the properties of the name itself.
 
     Returns a message ready to show a user, or None.
@@ -138,6 +219,10 @@ def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> s
             f"{FULL_NAME_MAX}."
         )
 
+    refusal = _characters_refusal(trimmed)
+    if refusal is not None:
+        return refusal
+
     refusal = NAME.check("full name", trimmed).refusal
     if refusal is not None:
         return refusal
@@ -148,7 +233,7 @@ def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> s
             f"holds no seat, so it cannot be a team's full name. Choose another name."
         )
 
-    clash = (taken or {}).get(trimmed.casefold())
+    clash = (taken or {}).get(full_name_key(trimmed))
     if clash is not None:
         return f'"{clash}" is already the full name of a team. A full name names one team only.'
 
@@ -183,14 +268,14 @@ class TeamService:
 
     @staticmethod
     async def _server_full_names(db, *, exclude_id: int | None = None) -> dict[str, str]:
-        """Casefolded full name → full name, across the server's team list, Reserve included.
+        """Full name by ``full_name_key`` → full name, across the server's team list, Reserve included.
 
         *exclude_id* drops one team, so a team keeping its own full name does not clash with
         itself.
         """
         rows = await (await db.execute("SELECT id, full_name FROM default_teams")).fetchall()
         return {
-            r["full_name"].casefold(): r["full_name"]
+            full_name_key(r["full_name"]): r["full_name"]
             for r in rows
             if r["id"] != exclude_id
         }
@@ -568,9 +653,12 @@ class TeamService:
             text, await self.get_teams_with_roles(), scope=" in the server's list"
         )
 
-    async def division_race_team_names(self, season_id: int) -> list[tuple[str, list[str]]]:
-        """Each division of the season, in tier order, with the names of its race teams (the
-        reserve team left out) in name order: what the season review checks the names of."""
+    async def division_race_team_names(
+        self, season_id: int
+    ) -> list[tuple[str, list[tuple[str, str]]]]:
+        """Each division of the season, in tier order, with its race teams (the reserve team
+        left out) in shorthand order, each as its ``(shorthand, full name)``: what the season
+        review checks the names of."""
         async with get_connection(self._db_path) as db:
             divisions = await (
                 await db.execute(
@@ -582,10 +670,10 @@ class TeamService:
                 (
                     division["name"],
                     [
-                        row["name"]
+                        (row["name"], row["full_name"])
                         for row in await (
                             await db.execute(
-                                "SELECT name FROM team_instances "
+                                "SELECT name, full_name FROM team_instances "
                                 "WHERE division_id = ? AND is_reserve = 0 ORDER BY name",
                                 (division["id"],),
                             )

@@ -661,7 +661,7 @@ async def test_a_team_name_that_cannot_be_a_lineup_field_is_named(db_path):
     messages = await _review(cog, _interaction())
 
     public = _public(messages)
-    assert "Team names" in public
+    assert "\u274c **Team names** \u2014 these break the naming rules, and block approval:" in public
     assert "Red/Blue" in public
 
 
@@ -673,7 +673,7 @@ async def test_a_team_name_that_cannot_be_a_lineup_field_withholds_approval(db_p
     messages = await _review(cog, _interaction())
 
     assert not _offered(cog)
-    assert "cannot be used as artwork filenames" in _private(messages)
+    assert "Some team names break the naming rules." in _private(messages)
     assert "`/season cancel`" in _private(messages)
     assert "`/season abort`" not in _private(messages)
 
@@ -916,9 +916,9 @@ _ORDERING_REPLY = (
     "the tables with `/results config session`, then run `/season placements-review` "
     "again."
 )
-#: The review's private reply on a team name no lineup field may carry.
+#: The review's private reply on team names breaking the naming rules (#741).
 _NAMES_REPLY = (
-    "\u26d4 **Some team names cannot be used as artwork filenames.** Each is "
+    "\u26d4 **Some team names break the naming rules.** Each is "
     "named at the head of the review. The season is **not** offered for "
     "approval while that stands. The team list is fixed once the "
     "configuration is confirmed, so the season must be cancelled with "
