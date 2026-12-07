@@ -149,7 +149,7 @@ def _tally(ctx: OutcomeContext) -> _Tally:
             elif "discarded" in result:
                 # A read Discord failed and a league admin discarded: the channel was never read.
                 tally.passed_over[channel_id] = (
-                    f"❌ <#{channel_id}> could not be read, and the job was discarded"
+                    f"<#{channel_id}> could not be read, and the job was discarded"
                 )
             else:
                 tally.deleted.setdefault(channel_id, 0)
@@ -193,7 +193,7 @@ def _outcome(ctx: OutcomeContext) -> str:
     ]
     if tally.passed_over:
         parts.append(
-            "Passed over: " + "; ".join(f"{reason}." for reason in tally.passed_over.values())
+            "Passed over: " + "; ".join(tally.passed_over.values()) + "."
         )
     if tally.left:
         parts.append(
