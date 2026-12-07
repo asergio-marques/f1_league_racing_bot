@@ -461,8 +461,14 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
                 f" could not be deleted",
                 result=kept,
             ) from exc
+        # A round's cancellation names what it could not delete by the deletion's own
+        # `call_target`; each part carries it on, so that a part a league admin discarded is named.
+        carried = (
+            {"call_target": ctx.step_payload["call_target"]}
+            if "call_target" in ctx.step_payload else {}
+        )
         then = tuple(
-            step
+            PlannedStep(step.name, {**step.payload, **carried})
             for part in parts
             if int(part) != message_id
             for step in standing_posts.replaced(
