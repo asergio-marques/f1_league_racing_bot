@@ -145,13 +145,18 @@ async def test_re_arming_a_division_asks_one_re_arming_for_each_round_that_owes_
         assert len(armed) == 1, league.bot.log_channel.sent
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "#718: a /season rearm logs each round's line as /round rearm, not /season rearm"
+))
 async def test_re_arming_the_season_arms_every_division_s_rounds(tmp_path):
     """Results on. Pro's rounds 1 and 2 are called off; Pro's rounds 3 and 4 and Am's four are
     Not run. A league admin's `/season rearm` runs: it asks one re-arming of each of the six
     rounds still to be run, across both divisions, and replies once, beginning "✅ Arming the
     timed work of 6 rounds of season 3 again". The log channel gets one line for the request,
-    "Admin | /season rearm | Success". All six rounds are armed, none of the called-off ones, and
-    nothing stops the queue."""
+    "Admin | /season rearm | Success" naming no round_id, then one line for each of the six rounds
+    as it is armed, also "Admin | /season rearm | Success", naming the round's round_id and
+    "armed: timed work"; no line says "/round rearm | Success". All six rounds are armed, none of
+    the called-off ones, and nothing stops the queue."""
     league = await ongoing_league(tmp_path)
     await _called_off(league, R1, R2)
 
@@ -162,9 +167,15 @@ async def test_re_arming_the_season_arms_every_division_s_rounds(tmp_path):
     assert "✅ Arming the timed work of 6 rounds of season 3 again" in reply(interaction)
     assert sorted(await _rearmed_rounds(league)) == sorted((R3, R4, *AM_ROUNDS))
     assert _armed_rounds(league) == {R3, R4, *AM_ROUNDS}
-    assert len(_lines(league, f"{ADMIN_NAMED} | /season rearm | Success")) == 1, (
-        league.bot.log_channel.sent
-    )
+    sent = league.bot.log_channel.sent
+    season_lines = _lines(league, f"{ADMIN_NAMED} | /season rearm | Success")
+    assert len([line for line in season_lines if "round_id:" not in line]) == 1, sent
+    for rid in (R3, R4, *AM_ROUNDS):
+        armed = [line for line in season_lines
+                 if f"round_id: {rid}" in line and "armed: timed work" in line]
+        assert len(armed) == 1, sent
+    assert len(season_lines) == 7, sent
+    assert not [line for line in sent if "/round rearm | Success" in line], sent
 
 
 async def test_re_arming_a_division_in_pending_completion_arms_its_rounds_clean_ups(tmp_path):
