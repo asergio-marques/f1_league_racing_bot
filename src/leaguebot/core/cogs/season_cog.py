@@ -45,6 +45,8 @@ from leaguebot.core.services.seasons.season_end_changes import (
     ABORT_NO_SEASON,
     ABORT_ONLY_BEFORE,
     ABORT_STAGES,
+    BY_ABORT,
+    BY_CANCEL,
     CANCEL_BEFORE_RACED_STAGES,
     CANCEL_ONLY_ONCE_OPEN,
     SEASON_ABORT,
@@ -1159,7 +1161,7 @@ class SeasonCog(commands.Cog):
                 return
             await self.bot.change_queue.ask(
                 SEASON_ABORT,
-                {"season_id": season.id, "command": "cancel"},
+                {"season_id": season.id, "command": BY_CANCEL},
                 interaction=interaction,
                 what=describe(interaction),
             )
@@ -1224,7 +1226,7 @@ class SeasonCog(commands.Cog):
 
         await self.bot.change_queue.ask(
             SEASON_ABORT,
-            {"season_id": season.id, "command": "abort"},
+            {"season_id": season.id, "command": BY_ABORT},
             interaction=interaction,
             what=describe(interaction),
         )
