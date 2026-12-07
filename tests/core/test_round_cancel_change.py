@@ -561,8 +561,12 @@ async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_disca
         ("attendance", "notify_checkin_steps", "notify_checkin"),
         ("weather", "notify_forecast_steps", "notify_forecast"),
         ("results", "notify_results_steps", "notify_results"),
+        pytest.param(
+            "results", "notify_results_steps", "notify_standings",
+            marks=pytest.mark.xfail(strict=True, reason="#757: results has no standings note"),
+        ),
     ],
-    ids=["check-in notice", "forecast note", "results note"],
+    ids=["check-in notice", "forecast note", "results note", "standings note"],
 )
 async def test_a_notice_stops_where_the_league_s_server_is_not_in_the_cache(
     module: str, steps_of: str, job: str, tmp_path: Any
