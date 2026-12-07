@@ -87,7 +87,7 @@ the opening classification down clears their ids in the record that marks its ow
 
 | Table | One row is | Held to it by |
 |---|---|---|
-| `called_off_notes` | the note results posted of a round or a division called off, so that the switch-off can take it down | `uq_called_off_notes_target`, one note for each thing called off |
+| `called_off_notes` | a note results posted of a round or a division called off, in the results or the standings channel (`channel_kind`, held in `NoteChannel`), so that the switch-off can take it down | `uq_called_off_notes_target`, one note for each thing called off and each kind of channel |
 
 A season's note has no row: the switch-off reads the live season alone (`cancellation_notice`'s
 module docstring).
@@ -600,7 +600,7 @@ results makes is a job of a change, and every function that posts carries `posts
 | A verdict | notice | the division's verdicts channel | the driver it names, and no role (`_VERDICT_MENTIONS`) | `penalty_records` or `appeal_records`, announcement columns, saved in the job's `record` (`_record_announcement_on`) | takes it down |
 | The heading over a round's verdicts | notice, through `send_notice`, its picture drawn by `ImageDrawing.draw_banner` | the verdicts channel | — | `verdict_banner_messages`, saved in the job's `record` | takes it down, but where it heads a sanction card |
 | An attendance sanction card | notice | the verdicts channel | the driver it names | not kept; its banner is marked `heads_sanctions` | leaves it, as attendance's |
-| The called-off note | notice, silent, through core's `post_cancellation_message` | the division's results channel | nobody | `called_off_notes`, saved in the job's `record` (`record_note_on`) | takes it down |
+| The called-off note | notice, silent, through core's `post_cancellation_message` | the division's results channel, and the standings channel for a round's second note | nobody | `called_off_notes`, saved in the job's `record` (`record_note_on`), one row for each channel | takes both down |
 | The line told where a reply went with its channel | notice, a follow-on `channel.tell` of the framework's queue | the interaction channel | nobody (the presser is named, not pinged) | not kept | leaves it |
 | The batch notice | notice | the submission or amendment channel | nobody | the job's result, read by `delete_batch_notice` | goes with the channel |
 | A submission or amendment channel | bot-owned channel | beside the interaction channel | — | `round_submission_channels.channel_id`, `round_amend_channels.channel_id`, saved in the job's `record` | takes it down |
@@ -765,8 +765,8 @@ held or turns itself off, it hands core's writer the hook (`cancellation_notices
 | `confirmation_refused` | `season_points_service.confirmation_refusals` | refuses a season's confirmation for its own settings |
 | `cancellation_refused` | `result_submission_service.cancellation_refusal` | refuses a cancellation of a round whose submission accepted results |
 | `rounds_called_off` | `result_submission_service.close_called_off_on` | closes the empty submissions of the rounds called off |
-| `cancellation_notices` | `cancellation_notice.notices_on` | plans the called-off note |
-| `cancellation_steps` (twice) | `review_posting.cancellation_steps`, `cancellation_notice.notify_results_steps` | defines the deletion of a submission channel and the note's job |
+| `cancellation_notices` | `cancellation_notice.notices_on` | plans the called-off notes: a round's two at once only where its start has passed, otherwise its kept timer's change posts them |
+| `cancellation_steps` (twice) | `review_posting.cancellation_steps`, `cancellation_notice.notify_results_steps` | defines the deletion of a submission channel and the notes' jobs (`NOTIFY_RESULTS`, `NOTIFY_STANDINGS`) |
 | `rounds_made_final` | `result_submission_service.rounds_made_final_on` | marks the drivers who raced as former drivers |
 | `season_approved` | `season_points_service.snapshot_configs_to_season_on` | copies the attached configurations onto the season |
 | `placements_confirmed`, `placements_confirmed_steps` | `season_standings_posts.placements_confirmed_on`, `opening_steps` | plans and defines the opening classification |
