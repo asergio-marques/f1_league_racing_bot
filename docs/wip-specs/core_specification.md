@@ -681,7 +681,7 @@ Decided 2026-09-22 (#381). Each name has one job, and no name does another's.
     - The season shall stand in Placements or in Ongoing, placements.
     - The driver shall return to Not Signed Up and lose the driver role. With the signup module off every uncommitted placement of theirs shall be removed, their seats freed, and no role taken, none having been granted for them. Decided 2026-11-24 (#624).
 - A placement or a move shall be refused where it would carry a division beyond what its lineup, its attendance sheet or its standings graphic can draw, and nothing shall be changed by the refusal.
-- Every successful move, release and sacking, and every placement committed at once, shall cause the lineup of each division it touches to be posted again in its lineup channel, once, and the lineup it replaces deleted after it. The lineup is asked of the change queue once the move, release or sacking is saved; a sanction applied in a round's review posts each lineup it touches once, as a job of the review. Decided 2026-10-10.
+- Every successful move, release and sacking, and every placement committed at once, shall cause the lineup of each division it touches to be posted again in its lineup channel, once, and the lineup it replaces deleted after it. The lineup is asked of the change queue once the move, release, sacking or placement is saved; a sanction applied in a round's review posts each lineup it touches once, as a job of the review. Decided 2026-10-10.
 
 ### A driver's accounts
 - A driver shall own every Discord account they have raced under. One of them is their **current** account; the others are their past accounts. Any of them identifies the driver.
