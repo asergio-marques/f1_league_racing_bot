@@ -157,7 +157,7 @@ Building a table does **not** put it in your season. Attaching it does, and it c
 
 ---
 
-## Step 5 — Decide whether reserves appear in the standings
+## Step 5 — Decide what the standings show and keep
 
 ```
 /results reserves toggle division: Division One
