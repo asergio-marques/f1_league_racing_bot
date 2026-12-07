@@ -786,10 +786,6 @@ async def test_a_discarded_repost_during_pending_completion_names_results_rounds
     assert "/results rounds sync" not in reply
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "#722: a sanction discarded after an amendment during pending completion names "
-    "`/attendance sync`, which is refused then"
-))
 async def test_a_sanction_discarded_during_pending_completion_names_no_attendance_sync(tmp_path):
     """The season is pending completion, attendance on. Round 3's amendment has its reports
     approved, and Alex approves its appeals stage; the rebuild finds Max owed an autoreserve, which

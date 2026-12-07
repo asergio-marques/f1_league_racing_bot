@@ -1035,6 +1035,7 @@ async def _plan_rebuild(
     planned.extend(review_verdicts.plan_attendance(
         await latest_round_reached(db, round_id, division_id), division_id, division_name,
         own_heading=True, subject_round_id=round_id,
+        pending_completion=await review_posting.pending_completion_on(db),
     ))
     planned.extend(await plan_division_posts(db, division_id))
     planned.append(PlannedStep(DELETE_BATCH_NOTICE, {"channel_id": channel_id}))

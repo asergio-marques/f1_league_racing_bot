@@ -280,7 +280,7 @@ async def plan_posts(
         "results_channel_id": None if config is None else config["results_channel_id"],
         "standings_channel_id": None if config is None else config["standings_channel_id"],
     }
-    pending = await _pending_completion(db)
+    pending = await pending_completion_on(db)
     only_the_latest = await standings_kept_on(db) is StandingsKept.LATEST
     planned: list[PlannedStep] = []
 
@@ -363,7 +363,7 @@ async def _latest_raced_round(db: aiosqlite.Connection, division_id: int) -> Rou
     )
 
 
-async def _pending_completion(db: aiosqlite.Connection) -> bool:
+async def pending_completion_on(db: aiosqlite.Connection) -> bool:
     """Whether the live season is in its Pending completion stage, read on *db*."""
     season = await season_service.live_season_on(db)
     return season is not None and season.stage == SeasonStage.PENDING_COMPLETION
@@ -485,7 +485,7 @@ async def plan_division_posts(
     ).fetchone()
     if config is None:
         return []
-    pending = await _pending_completion(db)
+    pending = await pending_completion_on(db)
     held = await season_service.division_rounds_in_order_on(db, division_id)
     raced = await _rounds_with_active_session(db, [r.id for r in held])
     rounds: list[dict[str, Any]] = [

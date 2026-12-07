@@ -131,6 +131,9 @@ _OVER_SANCTIONS = "sanctions"
 #: its cards, that a card is headed by a banner of its own where the rebuild posted none
 #: (`plan_attendance`).
 _OWN_HEADING = "own_heading"
+#: The payload key, on the sheet's job and on the jobs of the sanctions, that the season is pending
+#: completion, where a discarded job's hint names the amendment and not `/attendance sync`.
+_PENDING = "pending_completion"
 
 
 def verdict_steps(
@@ -288,6 +291,7 @@ def plan_round_verdicts(
 def plan_attendance(
     round_id: int, division_id: int, division_name: str, *, heading_round_id: int | None = None,
     own_heading: bool = False, subject_round_id: int | None = None,
+    pending_completion: bool = False,
 ) -> list[PlannedStep]:
     """The division's attendance sheet as at *round_id*, then the job that plans the sanctions the
     round's attendance owes. Callers pass the latest round the totals were carried to, which is
@@ -306,6 +310,10 @@ def plan_attendance(
     The sanctions are still recorded at *round_id*, and a discarded one's sync command names the
     subject, the round at which a sync applies what is owed.
 
+    *pending_completion* is whether the season is pending completion, where `/attendance sync` is
+    refused: a job of the plan that is discarded then names re-running the round's amendment, as a
+    discarded repost does, and never the sync (`_sync_hint`).
+
     *own_heading* is the round amendment's rule for the banner, which no other caller keeps: the
     rebuild reposts the verdicts of every round it covers under banners of its own, and a card
     falling due at a round it posted none for takes a heading of its own, even where an old banner
@@ -317,13 +325,16 @@ def plan_attendance(
         "heading_round_id": round_id if heading_round_id is None else heading_round_id,
         "subject_round_id": round_id if subject_round_id is None else subject_round_id,
     }
+    sheet: dict[str, Any] = {
+        "round_id": round_id, "division_id": division_id, "division": division_name,
+        "sanctioned": [], "after_sanctions": False,
+    }
     if own_heading:
         sanctions[_OWN_HEADING] = True
+    if pending_completion:
+        sanctions[_PENDING] = sheet[_PENDING] = True
     return [
-        PlannedStep(ATTENDANCE_SHEET, {
-            "round_id": round_id, "division_id": division_id, "division": division_name,
-            "sanctioned": [], "after_sanctions": False,
-        }),
+        PlannedStep(ATTENDANCE_SHEET, sheet),
         PlannedStep(PLAN_SANCTIONS, sanctions),
     ]
 
@@ -442,20 +453,32 @@ def not_done(ctx: OutcomeContext) -> list[str]:
 
 
 async def _failed(
-    hook: AttendanceAfterReview, division_id: int, round_id: int, error: Exception
+    hook: AttendanceAfterReview, division_id: int, round_id: int, error: Exception,
+    payload: dict[str, Any],
 ) -> Exception:
     """*error* as the failure a job stops the queue with, carrying on its kept result the line
     telling the manager how to finish the job should it be discarded. A fault in the bot's own
     reach of the league's server stands as it is."""
     if isinstance(error, GuildUnavailable):
         return error
-    return _failure(error, await _sync_hint(hook, division_id, round_id))
+    return _failure(error, await _sync_hint(hook, division_id, round_id, payload))
 
 
-async def _sync_hint(hook: AttendanceAfterReview, division_id: int, round_id: int) -> str:
+async def _sync_hint(
+    hook: AttendanceAfterReview, division_id: int, round_id: int, payload: dict[str, Any]
+) -> str:
     """The hook's line telling the manager how to finish a sanction, or the plain one where
     the database cannot be read for the division's and the round's names: the hint is a courtesy
-    to the failure it rides on. Any other fault is a defect and is raised."""
+    to the failure it rides on. Any other fault is a defect and is raised.
+
+    While the season is pending completion (the job's *payload* says so), where `/attendance sync`
+    is refused, the line names amending the round again, as a discarded repost's does."""
+    if payload.get(_PENDING):
+        return (
+            "Repair the cause, then amend the round again with `/results rounds amend "
+            f"division_name:{payload.get('division', 'the division')}`: the sync commands are "
+            "closed while the season is pending completion."
+        )
     try:
         return await hook.sync_hint(division_id, round_id)
     except sqlite3.Error:
@@ -772,7 +795,9 @@ async def _attendance_sheet(ctx: StepContext, hook: AttendanceAfterReview) -> St
     except Exception as error:
         if isinstance(error, StepFailedOnDiscord):
             error = _sheet_pictures(ctx, drawn_kept(error.result).lines).carried_by(error)
-        raise await _failed(hook, int(payload["division_id"]), int(payload["round_id"]), error)
+        raise await _failed(
+            hook, int(payload["division_id"]), int(payload["round_id"]), error, payload
+        )
     # A sheet drawn without part of its graphic hands back each fault as a line of its job, for
     # the log channel, as the sheets attendance posts itself do.
     result = result or {}
@@ -825,16 +850,18 @@ async def _plan_sanctions(ctx: StepContext, hook: AttendanceAfterReview) -> Step
     try:
         owed = await hook.sanction_candidates(subject_round_id, division_id)
     except Exception as error:
-        raise await _failed(hook, division_id, subject_round_id, error)
+        raise await _failed(hook, division_id, subject_round_id, error, payload)
     planned: list[PlannedStep] = []
     # The hint is worked out here, once, for the save that applies a sanction cannot read it.
-    hint = await _sync_hint(hook, division_id, subject_round_id) if owed else _SYNC
+    hint = await _sync_hint(hook, division_id, subject_round_id, payload) if owed else _SYNC
     for candidate in owed:
         job = {"round_id": round_id, "division_id": division_id, "division": division,
                "subject_round_id": subject_round_id, "candidate": candidate, "hint": hint,
                "heading_round_id": int(payload.get("heading_round_id", round_id))}
         if payload.get(_OWN_HEADING):
             job[_OWN_HEADING] = True
+        if payload.get(_PENDING):
+            job[_PENDING] = True
         if candidate["sanction"] == "AUTORESERVE":
             planned.append(PlannedStep(CHECK_SANCTION, job))
         planned.append(PlannedStep(APPLY_SANCTION, job))
@@ -915,7 +942,9 @@ async def _check_sanction(ctx: StepContext, hook: AttendanceAfterReview) -> Step
             int(payload["round_id"]), int(payload["division_id"]), payload["candidate"]
         )
     except Exception as error:
-        raise await _failed(hook, int(payload["division_id"]), _subject_round(payload), error)
+        raise await _failed(
+            hook, int(payload["division_id"]), _subject_round(payload), error, payload
+        )
     return StepResult()
 
 
