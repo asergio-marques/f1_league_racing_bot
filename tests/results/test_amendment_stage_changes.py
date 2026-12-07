@@ -802,7 +802,8 @@ async def test_a_sanction_discarded_during_pending_completion_names_no_attendanc
     approved, and Alex approves its appeals stage; the rebuild finds Max owed an autoreserve, which
     Discord refuses. A league admin discards it. The reply and the log name Max's sanction as not
     applied, and name no `/attendance sync`, a command refused while the season is pending
-    completion."""
+    completion, but re-running the round's amendment with `/results rounds amend`, as for a
+    discarded repost."""
     league = await _amend_league(
         tmp_path, reports_approved=True, attendance=True, season_stage="PENDING_COMPLETION",
     )
@@ -819,6 +820,8 @@ async def test_a_sanction_discarded_during_pending_completion_names_no_attendanc
     assert f"<@{MAX}>" in reply, reply
     assert "/attendance sync" not in reply, reply
     assert "/attendance sync" not in league.log()
+    assert "/results rounds amend" in reply, reply
+    assert "/results rounds amend" in league.log()
 
 
 async def test_the_rebuild_goes_in_the_order_a_league_reads_it(tmp_path):
