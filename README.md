@@ -568,7 +568,7 @@ A season begins with `/season setup`, in **configuration**: settle the team list
 #### `/season setup` — Start season configuration
 *Access: League manager*
 
-Creates a season dated today — the date in UTC — in **configuration**. It is a change on the queue (*"⏳ Starting the season setup. …"*), recorded in the log channel and audited; a second setup asked while the first waits is refused when its turn comes, in the same words. Its divisions and rounds are built later, once it reaches placements. Refused if a season is already live for this server, whatever its stage — a server holds **one** live season at a time, so end the running one with `/season complete` or `/season cancel`, or abandon one whose signup window has not opened with `/season abort`, before starting another. Completed and cancelled seasons do not count and are kept indefinitely.
+Creates a season dated today — the date in UTC — in **configuration**. It is a change on the queue (*"⏳ Starting the season setup. …"*), recorded in the log channel and audited; a second setup asked while the first waits is refused when its turn comes, in the same words. Its divisions and rounds are built later, once it reaches placements. Refused if a season is already live for this server, whatever its stage — a server holds **one** live season at a time, so end the running one with `/season complete` or `/season cancel`, or abandon one whose signup window has not opened with `/season abort`, before starting another. Completed seasons, and seasons cancelled once raced, do not count and are kept indefinitely.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
