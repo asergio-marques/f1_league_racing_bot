@@ -692,10 +692,11 @@ async def test_a_penalty_change_mid_season_always_asks_first_naming_each_driver_
 async def test_apply_carries_the_change_and_cancel_changes_nothing(tmp_path, press):
     """As above, auto-sack at 3: manager 77 runs `/attendance config no-show-penalty 4`, is shown
     the panel naming the driver, presses ✅ Apply or ✖ Cancel, and the queue is run. The panel
-    is closed in place, its buttons taken away. Applied, the penalty is 4, the driver is sacked
-    and carded, and the reply lists the sack. Cancelled, the penalty is still 1, no change of it
-    was asked, no audit entry is written, the driver is still seated with no card, and one line
-    in the log channel records the cancel, naming the command and the manager."""
+    is closed in place, its buttons taken away. Applied, the penalty is 4; the sack the change
+    then applies is pinned by the round-1 case of the latest-round sanction test above, which
+    presses ✅ Apply the same way. Cancelled, the penalty is still 1, no change of it was asked,
+    no audit entry is written, the driver is still seated with no card, and one line in the log
+    channel records the cancel, naming the command and the manager."""
     league = await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL", 3: "NOT_RUN"},
                            no_show_penalty=1)
     _interaction, panel = await _opened_panel(league, 4)
@@ -707,10 +708,6 @@ async def test_apply_carries_the_change_and_cancel_changes_nothing(tmp_path, pre
     assert len(panel_closings(pressing.response.edit_message)) == 1
     if press == "Apply":
         assert await _penalty(league.db_path, "no_show_penalty") == 4
-        assert await _seated(league.db_path) == []
-        _heading, card = league.verdicts()
-        assert "<@5101>" in card
-        assert "• <@5101> (Full Timer) — autosack" in last_said(pressing)
     else:
         assert await _penalty(league.db_path, "no_show_penalty") == 1
         assert await _settings_asked(league.db_path) == []
