@@ -134,8 +134,8 @@ nothing (`attendance_hooks.round_leads`). Pinned by
 
 Attendance's tables refer to `rounds`, `divisions`, `driver_profiles` and `team_instances` with no
 delete action, so every path that removes one of those removes attendance's rows first, which is
-what attendance signs up to core's delete hooks for. Inside attendance only the pardons and the check-in answers go by
-cascade, from their attendance row.
+what attendance signs up to core's delete hooks for. Inside attendance only the pardons and the
+check-in answers go by cascade, from their attendance row.
 
 | Hook | `attendance_hooks`' function | What it does |
 |---|---|---|
@@ -216,10 +216,12 @@ wait for the catch-up after a restart, the success line the log channel is writt
 `AttendanceSubgroup`, which declares for the type checker what a subgroup takes from the cog.
 `AttendanceCog` keeps the bot and the gate (`_module_gate`). The subgroups are `config` (the eight
 settings and `show`), `channel` (`rsvp` and `attendance`) and `test` (`rsvp`, the maintainer's
-form); `sync`, `post-check-in` and `answers` sit on the group. `answers` asks no change: it reads through `check_in_answer_history` on its own connection and replies as the specification's "Looking up a round's check-in answers" says. A command judges what it can refuse before
-anything is asked, in the words the specification gives, asks the change, and holds no rule of its
-own: each of the eight settings is one call, `_ask_setting`, carrying the value, and the rules that
-compare one setting with another are the service's ("How a change is carried out", below).
+form); `sync`, `post-check-in` and `answers` sit on the group. `answers` asks no change: it reads
+through `check_in_answer_history` on its own connection and replies as the specification's "Looking
+up a round's check-in answers" says. A command judges what it can refuse before anything is asked,
+in the words the specification gives, asks the change, and holds no rule of its own: each of the
+eight settings is one call, `_ask_setting`, carrying the value, and the rules that compare one
+setting with another are the service's ("How a change is carried out", below).
 
 The subgroups are declared together in `attendance_group.py`, as `architecture.md`'s cog bullet
 has it, the commands on the group coming after its subgroups.
@@ -356,33 +358,33 @@ The command's refusals (the specification's "Resynchronising attendance") are th
 
 A press asks `attendance.check_in.answer`, and **the lock is judged at the moment the press was
 made, never at the moment its turn comes** (Constitution XIII). A driver who pressed in time has
-answered in time, though the queue reaches the press after the deadline. The check refuses only what is not the
-lock (the round gone, the call taken down, a driver who is not a member), as it is asked and again
-as it starts; the lock is judged once, in the save (`answer_rsvp_on`), against the press, on the
-answer the driver then holds, since that decides the lock of a reserve who has accepted. One change
-at a time on the lane is what makes the second press wait for the first. A burst of answers
+answered in time, though the queue reaches the press after the deadline. The check refuses only what
+is not the lock (the round gone, the call taken down, a driver who is not a member), as it is asked
+and again as it starts; the lock is judged once, in the save (`answer_rsvp_on`), against the press,
+on the answer the driver then holds, since that decides the lock of a reserve who has accepted. One
+change at a time on the lane is what makes the second press wait for the first. A burst of answers
 to one call makes one redraw: the answer whose turn comes with a later one to the same call in hand
 leaves the drawing to that one. Pinned by
 `test_an_answer_pressed_before_the_lock_counts_though_it_runs_after`,
 `test_an_answer_pressed_after_the_lock_is_refused` and `test_a_double_press_makes_one_redraw`.
 
-**The lock is judged in the save, not the check, so that a refused press is kept.** A press the lock bars, and one that
-repeats the answer held, is kept as refused (the specification's "Looking up a round's check-in
-answers"), in `check_in_answers`, with the moment it was pressed and the lock moment it was judged
-against (the deadline, or the round's start for a reserve who has not accepted, as `lock_moment`
-chooses it for `rsvp_lock` too). Only a save writes, so the change's work is to keep the press, and a late press is an
-outcome of the save, as an unchanged one is. Judged in the check, it would be refused
-before any save and kept nowhere. *Rejected:* a second small change queued after an instant
-refusal, only to keep the record: more code and a second job for every late press
-(`check_in_answer_changes`' docstring). The price is the acknowledgement a late press receives
-before its refusal (the specification's "RSVPing"): the refusal waits for the change's turn, and
-so for a stopped lane. Because the
-lock is judged against the press and not the save, a driver who pressed in time is never refused
-for the queue's lateness. A *refused* press by a driver holding no attendance row (placed after
-the call) has no row to hang from and is not kept; the specification's "Looking up a round's
-check-in answers" says so. The lock moment is written from
-`lock_moment`, the one choice of the moment that `rsvp_lock` also makes, never a second subtraction
-beside `derive_checkin_deadline`, so the record and the lock cannot differ. Do not judge the lock in the check.
+**The lock is judged in the save, not the check, so that a refused press is kept.** A press the lock
+bars, and one that repeats the answer held, is kept as refused (the specification's "Looking up a
+round's check-in answers"), in `check_in_answers`, with the moment it was pressed and the lock
+moment it was judged against (the deadline, or the round's start for a reserve who has not accepted,
+as `lock_moment` chooses it for `rsvp_lock` too). Only a save writes, so the change's work is to
+keep the press, and a late press is an outcome of the save, as an unchanged one is. Judged in the
+check, it would be refused before any save and kept nowhere. *Rejected:* a second small change
+queued after an instant refusal, only to keep the record: more code and a second job for every late
+press (`check_in_answer_changes`' docstring). The price is the acknowledgement a late press receives
+before its refusal (the specification's "RSVPing"): the refusal waits for the change's turn, and so
+for a stopped lane. Because the lock is judged against the press and not the save, a driver who
+pressed in time is never refused for the queue's lateness. A *refused* press by a driver holding no
+attendance row (placed after the call) has no row to hang from and is not kept; the specification's
+"Looking up a round's check-in answers" says so. The lock moment is written from `lock_moment`, the
+one choice of the moment that `rsvp_lock` also makes, never a second subtraction beside
+`derive_checkin_deadline`, so the record and the lock cannot differ. Do not judge the lock in the
+check.
 
 The maintainer's form asks the same kind with every entry of a paste, judged by no lock, as a
 rehearsal sets any state, and its answers are saved at the queue's clock and kept in the history as
