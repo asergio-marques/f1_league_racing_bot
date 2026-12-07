@@ -57,10 +57,6 @@ def test_the_three_sets_account_for_every_state_between_them() -> None:
     assert covered == {s.value for s in RoundStatus}
 
 
-REARM_OWED_NOT_YET = "#718: there is no one judge of what a re-arming owes a round (`rearm_owed`)"
-
-
-@pytest.mark.xfail(strict=True, reason=REARM_OWED_NOT_YET)
 @pytest.mark.parametrize("not_held", [False, True], ids=["held", "not held"])
 @pytest.mark.parametrize(("status", "owed"), [
     ("NOT_RUN", "FULL"),

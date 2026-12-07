@@ -86,6 +86,33 @@ ROUND_RACED_AWAITING_VERDICTS = frozenset({
 })
 
 
+class RearmOwed(Enum):
+    """What arming a round's timed work again owes it: all of it, its next-day clean-ups, or nothing."""
+
+    FULL = "FULL"
+    CLEAN_UPS = "CLEAN_UPS"
+    NONE = "NONE"
+
+
+def rearm_owed(status: str, not_held: bool) -> RearmOwed:
+    """What a re-arming owes a round in this state, the one judge every re-arming asks.
+
+    A round that may still be cancelled (`ROUND_CANCELLABLE`) owes its whole timed work. One raced
+    (awaiting verdicts, or final) owes its next-day clean-ups alone, and so does one ended
+    cancelled for every session being entered as not held (`not_held`), which keeps its clean-ups.
+    A round called off otherwise owes nothing. `not_held` matters to a cancelled round only.
+    """
+    if status in ROUND_CANCELLABLE:
+        return RearmOwed.FULL
+    if (
+        status in ROUND_RACED_AWAITING_VERDICTS
+        or status == RoundStatus.FINAL.value
+        or (status == RoundStatus.CANCELLED.value and not_held)
+    ):
+        return RearmOwed.CLEAN_UPS
+    return RearmOwed.NONE
+
+
 @dataclass
 class Round:
     id: int
