@@ -38,6 +38,7 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.season_league import (
+    call_posted,
     AM,
     CALL_MESSAGES,
     DIVISION_CANCEL_KIND,
@@ -897,6 +898,7 @@ async def _amendment_in_hand(league: Any, how: str) -> int | None:
     own job removing the round's timed work, which the scheduler refuses. Gives the job it waits
     on, its first not done; None where no amendment is on the queue."""
     if how == "waiting":
+        await call_posted(league, AM, 3)
         league.remove_channel(AM_CH.checkin)
         await cancel_round(league, "Am", 3)
         await run_queue(league.bot)
@@ -1124,6 +1126,7 @@ async def test_a_division_with_a_round_whose_submission_has_accepted_results_is_
         assert reply(interaction) == _accepted(3)
         assert await cancellation_changes(league) == []
     else:
+        await call_posted(league, AM, 3)
         league.remove_channel(AM_CH.checkin)
         await cancel_round(league, "Am", 3)
         await run_queue(league.bot)

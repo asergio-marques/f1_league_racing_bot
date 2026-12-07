@@ -47,6 +47,7 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.season_league import (
+    call_posted,
     AM,
     CALL_MESSAGES,
     CHARLES,
@@ -419,8 +420,9 @@ def _judging_fails(monkeypatch: Any) -> Callable[[], None]:
 
 
 async def _stopped_blocker(league: Any) -> None:
-    """Am's round 3 cancelled with Am's check-in channel deleted: the queue stops at its notice,
-    and whatever is asked after it waits."""
+    """Am's round 3, its check-in call standing, cancelled with Am's check-in channel deleted: the
+    queue stops at its notice, and whatever is asked after it waits."""
+    await call_posted(league, AM, 3)
     league.remove_channel(AM_CH.checkin)
     await cancel_round(league, "Am", 3)
     assert not league.errors, league.errors
@@ -1250,7 +1252,6 @@ async def test_a_module_turned_off_before_its_job_drops_it(tmp_path):
     assert NOT_DONE not in _outcome(press)
 
 
-@pytest.mark.xfail(strict=True, reason="#757: a round's check-in notice mentions the division role")
 async def test_a_cancellation_queued_behind_an_amendment_runs_after_its_renumbering(tmp_path):
     """Attendance on; round 4's check-in call stands as well as round 3's; the queue is stopped.
     Pro's round 3 is moved past round 4 and confirmed, then Pro's round 4 is cancelled, each ask

@@ -1,16 +1,21 @@
 """Attendance's own notice of a round, a division or a season called off (#175, #283).
 
-Attendance posts the one real notification of a cancellation: to the division's check-in
-channel, mentioning the division role as the check-in call does, since that is where drivers
-answer whether they are racing and so where they learn they need not. It is a job of its own on
-the change queue (`cancellation_changes`): a channel set and gone, or a send Discord refuses,
+Attendance's notice goes to the division's check-in channel, where drivers answer whether they are
+racing and so where they learn they need not. A division's or a season's mentions the division
+role as the check-in call does, the one notification of the cancellation; a round's, called off or
+ended as not held, mentions nobody and is posted silently, telling the drivers being the league's
+to do (#757). It is a job of its own on the change queue (`cancellation_changes`): a channel set and gone, or a send Discord refuses,
 raises `StepFailedOnDiscord`, so that the queue stops until the channel stands again and Retry is
 pressed; a channel never set is answered "no channel is set", which the cancellation names; and a
 fault of the bot's own is raised as it is.
 
 `notices_on` is attendance's subscriber to core's `cancellation_notices` hook, handing back the
 job (`notify_checkin_steps`'s `NOTIFY_CHECKIN`) that posts this notice for the division told,
-inside the save that calls it. The job itself reads its division from its own payload
+inside the save that calls it. For a round called off it is planned there only where the round's
+call stands (the call is taken down and the notice replaces it at once); otherwise the round's kept
+call timer posts it at the call's moment (`check_in_call`). Its record closes the round's check-in,
+which is what tells the kept timer and `/test-mode advance` that the notice is given. The job
+itself reads its division from its own payload
 (`division_id`, `division_name`, `season_id`, and a round's `round_number`, `track_name`), through
 *seasons*, and drops itself, as it runs, where attendance is off.
 """
@@ -23,6 +28,7 @@ import aiosqlite
 import discord
 
 from leaguebot.attendance.models.switch import SWITCH_KEY
+from leaguebot.attendance.services.check_in.check_in_changes import standing_call_row
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.cancellation import SCOPE_DIVISION, SCOPE_ROUND, CancellationNotices
 from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult
@@ -33,6 +39,7 @@ from leaguebot.core.services.cancellations.cancellation_notice_service import (
 )
 from leaguebot.framework.services.queue.change_types import Step, StepContext
 from leaguebot.core.services.seasons.season_lifecycle_service import require_guild
+from leaguebot.core.services.seasons import season_service
 from leaguebot.core.services.seasons.season_service import SeasonService
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.utils.league_bot import LeagueBot
@@ -82,13 +89,21 @@ async def post_notice(
     round_number: int | None = None,
     track_name: str | None = None,
 ) -> str | None:
-    """Post attendance's notice of *division*'s cancellation to its check-in channel, mentioning
-    the division role, as a job on the change queue. Returns "no channel is set" where the
-    division has none; raises `StepFailedOnDiscord` (no cause) where the channel is set and gone,
-    and `from` Discord's refusal where it refuses the send; any other exception is a fault of the
-    bot's own and propagates unchanged.
+    """Post attendance's notice of *division*'s cancellation to its check-in channel, as a job on
+    the change queue: a division's or a season's mentioning the division role, a round's mentioning
+    nobody and posted silently. Returns "no channel is set" where the division has none; raises
+    `StepFailedOnDiscord` (no cause) where the channel is set and gone, and `from` Discord's
+    refusal where it refuses the send; any other exception is a fault of the bot's own and
+    propagates unchanged.
     """
     channel_id = await _rsvp_channel(bot.db_path, division.id)
+    content = attendance_notice(
+        scope, division.name, round_number=round_number, track_name=track_name
+    )
+    if scope == SCOPE_ROUND:
+        return await post_cancellation_notice(
+            guild, channel_id, content, mentions=discord.AllowedMentions.none(), silent=True
+        )
     role_id = getattr(division, "mention_role_id", None)
     ping = f"<@&{role_id}>\n" if role_id else ""
     mentions = (
@@ -96,28 +111,32 @@ async def post_notice(
         if role_id
         else discord.AllowedMentions.none()
     )
-    content = ping + attendance_notice(
-        scope, division.name, round_number=round_number, track_name=track_name
-    )
-    return await post_cancellation_notice(guild, channel_id, content, mentions=mentions)
+    return await post_cancellation_notice(guild, channel_id, ping + content, mentions=mentions)
 
 
 async def notices_on(
-    _db: aiosqlite.Connection, scope: str, target: dict[str, Any], *, now: datetime
+    db: aiosqlite.Connection, scope: str, target: dict[str, Any], *, now: datetime
 ) -> CancellationNotices:
     """Attendance's part of `cancellation_notices`: the check-in notice planned for the division
-    *target* names (`division_id`, `division_name`, `season_id`, and a round's `round_number`,
-    `track_name`), so that core registers the job without naming attendance. The job's own
-    payload carries *scope* beside *target*'s fields, and `notice_target` ("check-in channel"),
-    the words core's `not_notified` names this job by without naming the module, read back by
-    `notify_checkin_steps`."""
-    return CancellationNotices(
-        steps=(
-            PlannedStep(
-                NOTIFY_CHECKIN, {**target, "scope": scope, "notice_target": "check-in channel"}
-            ),
-        )
-    )
+    *target* names (`division_id`, `division_name`, `season_id`, and a round's `round_id`,
+    `round_number`, `track_name`), so that core registers the job without naming attendance. The
+    job's own payload carries *scope* beside *target*'s fields, and `notice_target` ("check-in
+    channel"), the words core's `not_notified` names this job by without naming the module, read
+    back by `notify_checkin_steps`.
+
+    A division's or a season's notice, and that of a round ended as not held, is always planned. A
+    round called off is told at once only where its call stands, which the notice replaces; with
+    none posted yet nothing is planned, and the round's kept call timer posts the notice at the
+    call's moment. The job of a round called off says so (`called_off`), so that its record closes
+    the round's check-in. Reads on *db*, the save's connection; judges nothing by *now*."""
+    payload = {**target, "scope": scope, "notice_target": "check-in channel"}
+    if scope == SCOPE_ROUND:
+        facts = await season_service.round_facts_on(db, int(target["round_id"]))
+        if facts is not None and not facts.not_held:
+            if await standing_call_row(db, facts.round_id) is None:
+                return CancellationNotices()
+            payload["called_off"] = True
+    return CancellationNotices(steps=(PlannedStep(NOTIFY_CHECKIN, payload),))
 
 
 def notify_checkin_steps(*, modules: "ModuleService", seasons: SeasonService) -> dict[str, Step]:
@@ -139,6 +158,16 @@ def notify_checkin_steps(*, modules: "ModuleService", seasons: SeasonService) ->
         )
         return StepResult(result={"unset": True} if problem else {"sent": True})
 
+    async def close_check_in(db: aiosqlite.Connection, ctx: StepContext, _result: StepResult) -> None:
+        """Record the notice of a round called off as given: its check-in closed, so that no
+        other notice is owed it. A round ended as not held is not closed, its call being taken
+        down by its next-day clean-up."""
+        if ctx.step_payload.get("called_off"):
+            await db.execute(
+                "UPDATE rounds SET checkin_cleared = 1 WHERE id = ?",
+                (int(ctx.step_payload["round_id"]),),
+            )
+
     async def attendance_on(_ctx: StepContext) -> bool:
         return await modules.is_enabled(SWITCH_KEY)
 
@@ -148,6 +177,6 @@ def notify_checkin_steps(*, modules: "ModuleService", seasons: SeasonService) ->
     return {
         NOTIFY_CHECKIN: Step(
             NOTIFY_CHECKIN, StepKind.ACT, notify_checkin, still_due=attendance_on,
-            describe=describe,
+            describe=describe, record=close_check_in,
         ),
     }

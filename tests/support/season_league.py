@@ -1026,6 +1026,19 @@ def _keep_the_register(round_jobs: Any, db_path: str) -> None:
     type(round_jobs).kept_kinds = property(lambda _self: register.kept_kinds)
 
 
+async def call_posted(league: SeasonLeague, division: int, number: int) -> None:
+    """*division*'s round *number*'s check-in call stands in its check-in channel: a cancellation
+    now tells its check-in channel at once, the call being replaced (#757); a round whose call is
+    not posted is told at its call's moment instead."""
+    rid = round_id(division, number)
+    await league.write(
+        "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
+        "posted_at) VALUES (?, ?, ?, ?, ?)",
+        rid, division, str(8000 + rid), str(DIVISIONS[division][3].checkin),
+        league.clock.now.isoformat(),
+    )
+
+
 async def notes_due(league: SeasonLeague) -> None:
     """Pro's round 3's moment, and with it its results submission's, passed an hour ago: a
     cancellation now finds its start already gone by, so results' notes are due at once (#757)."""

@@ -41,6 +41,7 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.season_league import (
+    call_posted,
     AM,
     CALENDAR_MESSAGE,
     CALL_MESSAGES,
@@ -255,8 +256,10 @@ async def _asked(league: Any, division: str = "Pro", number: int = 3, **kwargs: 
 
 
 async def _stopped_blocker(league: Any) -> None:
-    """Am's round 3 cancelled with Am's check-in channel deleted: the queue stops at its notice,
-    and whatever is asked after it waits."""
+    """Am's round 3, its check-in call standing, cancelled with Am's check-in channel deleted: the
+    queue stops at its notice, and whatever is asked after it waits. (A round whose call is not
+    posted is told at its call's moment instead, #757.)"""
+    await call_posted(league, AM, 3)
     league.remove_channel(AM_CH.checkin)
     await _asked(league, "Am", 3)
     await run_queue(league.bot)
@@ -963,8 +966,7 @@ def _outcome(interaction: Any) -> str:
 
 
 @pytest.mark.parametrize("case", [
-    pytest.param("cancelled", id="cancelled", marks=pytest.mark.xfail(
-        strict=True, reason="#757: a round's check-in notice mentions the division role")),
+    pytest.param("cancelled", id="cancelled"),
     pytest.param("submission", id="refused, its submission has accepted a session"),
     pytest.param("retried", id="its save retried, renumbered while it stood stopped"),
 ])

@@ -44,9 +44,7 @@ async def test_the_check_in_notice_posts_only_to_the_check_in_channel(tmp_path):
 
 
 @pytest.mark.parametrize("scope", [
-    pytest.param(SCOPE_ROUND, marks=pytest.mark.xfail(
-        strict=True, reason="#757: a round's check-in notice mentions the division role and is "
-        "not silent")),
+    SCOPE_ROUND,
     SCOPE_DIVISION,
     SCOPE_SEASON,
 ])
@@ -135,15 +133,9 @@ async def _round_3(db_path: str, *, not_held: bool, call_stands: bool) -> None:
         await db.commit()
 
 
-_PLANNED_WHETHER_OR_NOT_ITS_CALL_STANDS = (
-    "#757: attendance plans a round's notice at its cancellation whether or not its call stands"
-)
-
-
 @pytest.mark.parametrize("scope, not_held, call_stands, planned", [
     pytest.param(SCOPE_ROUND, False, True, True, id="called off, call standing"),
-    pytest.param(SCOPE_ROUND, False, False, False, id="called off, no call yet",
-                 marks=pytest.mark.xfail(strict=True, reason=_PLANNED_WHETHER_OR_NOT_ITS_CALL_STANDS)),
+    pytest.param(SCOPE_ROUND, False, False, False, id="called off, no call yet"),
     pytest.param(SCOPE_ROUND, True, False, True, id="not held"),
     pytest.param(SCOPE_DIVISION, False, False, True, id="division"),
 ])
