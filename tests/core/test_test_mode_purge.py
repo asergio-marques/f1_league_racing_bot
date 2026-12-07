@@ -845,11 +845,12 @@ async def test_a_purge_naming_no_channel_passes_over_one_it_cannot_clear_and_nam
 async def test_a_purge_writes_one_log_line_with_its_counts_and_names_a_discarded_delete(
     purge_league,
 ):
-    """Channel 700 holds two stale messages of the bot's, A and then B; Discord refuses to delete
-    A. Admin confirms a purge of 700: B is deleted and the queue stops at A's delete job, one job
-    per message. Admin discards it: the purge completes with A standing, Admin's reply names A
-    as not deleted, and the log channel is sent one line for it naming Admin, the command and
-    its success, channel 700, one message deleted and one that could not be."""
+    """Channel 700 holds three stale messages of the bot's: the hub panel, which core holds a
+    record of, then A and then B; Discord refuses to delete A. Admin confirms a purge of 700: B
+    is deleted, the hub panel is left, and the queue stops at A's delete job, one job per
+    message. Admin discards it: the purge completes with A and the hub panel standing, Admin's
+    reply names A as not deleted, and the log channel is sent one line for it naming Admin, the
+    command and its success, channel 700, one message deleted and one that could not be."""
     from tests.support.change_queue import (
         discard_job,
         http_error,
@@ -859,6 +860,10 @@ async def test_a_purge_writes_one_log_line_with_its_counts_and_names_a_discarded
         updated_reply,
     )
 
+    panel = _stale(purge_league.purged)
+    async with get_connection(purge_league.db_path) as db:
+        await db.execute("UPDATE server_configs SET hub_message_id = ?", (panel.id,))
+        await db.commit()
     a = _stale(purge_league.purged,
                fails=http_error(discord.Forbidden, status=403, text="Missing Permissions"))
     b = _stale(purge_league.purged)
@@ -876,7 +881,8 @@ async def test_a_purge_writes_one_log_line_with_its_counts_and_names_a_discarded
     assert change["state"] == "DONE"
     names = [step["name"] for step in await step_rows(purge_league.db_path, change["id"])]
     assert names.count("delete_message") == 2
-    assert purge_league.purged.messages == [a]
+    assert purge_league.purged.messages == [a, panel]
+    assert purge_league.purged.deleted == [b]
     assert str(a.id) in updated_reply(interaction)
     [line] = _purge_lines(purge_league)
     assert "Admin" in line

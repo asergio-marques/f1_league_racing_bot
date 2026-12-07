@@ -57,17 +57,20 @@ def _body():
 async def _league(tmp_path, *, stale: bool = True) -> SimpleNamespace:
     """A league in test mode on its server, whose interaction channel 100, log channel 101 and
     hub 102 stand. Where *stale*, 100 holds two of the bot's messages from the day before and a
-    member's, 102 one of the bot's, and 101 one of the bot's; otherwise 100 holds a member's
-    message alone and 102 and 101 nothing."""
+    member's, 102 one of the bot's beside the hub panel 66, which core holds a record of, and 101
+    one of the bot's; otherwise 100 holds a member's message alone and 102 and 101 nothing."""
     path = await _server_league(tmp_path)
     async with get_connection(path) as db:
         await db.execute("UPDATE server_configs SET test_mode_active = 1")
+        if stale:
+            await db.execute("UPDATE server_configs SET hub_message_id = 66")
         await db.commit()
     interaction, log, hub = _reachable(100), _reachable(101), _reachable(102)
     if stale:
         _posted(interaction, 61, _ME, at=_YESTERDAY)
         _posted(interaction, 62, _ME, at=_YESTERDAY)
         _posted(hub, 63, _ME, at=_YESTERDAY)
+        _posted(hub, 66, _ME, at=_YESTERDAY)
         _posted(log, 64, _ME, at=_YESTERDAY)
     _posted(interaction, 65, _MEMBER, at=_YESTERDAY)
     guild = _server(interaction, log, hub)
@@ -197,10 +200,11 @@ async def test_purge_defers_then_previews_counts_by_channel_and_queues_nothing_u
     tmp_path,
 ):
     """The interaction channel 100 holds two stale messages of the bot's and a member's, the hub
-    102 one of the bot's, and the log channel 101 one of the bot's. Alex runs `/test-mode purge`
-    naming no channel: it defers, seen by Alex alone, before reading any channel back, then
-    answers by one follow-up, seen by Alex alone, giving 2 for 100 and 1 for 102 and not naming
-    101, with Confirm and Cancel. Nothing is asked of the purge's change and nothing is logged."""
+    102 one of the bot's and the hub panel, and the log channel 101 one of the bot's. Alex runs
+    `/test-mode purge` naming no channel: it defers, seen by Alex alone, before reading any
+    channel back, then answers by one follow-up, seen by Alex alone, giving 2 for 100 and 1 for
+    102, the hub panel not counted, and not naming 101, with Confirm and Cancel. Nothing is asked
+    of the purge's change and nothing is logged."""
     league = await _league(tmp_path)
     read_at_defer: list[int] = []
     interaction = _interaction(league)
@@ -318,8 +322,9 @@ async def test_purge_with_nothing_to_delete_says_so_by_follow_up_with_no_buttons
 
 @pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_purge_given_a_channel_previews_that_channel_alone(tmp_path):
-    """The interaction channel 100 holds two stale messages of the bot's and the hub 102 one.
-    Alex runs `/test-mode purge` naming 102: the preview gives 1 for 102, names no other channel
+    """The interaction channel 100 holds two stale messages of the bot's and the hub 102 one,
+    beside its panel. Alex runs `/test-mode purge` naming 102: the preview gives 1 for 102, names
+    no other channel
     and reads no other back; Alex confirms, and the purge's change is asked of 102 alone."""
     league = await _league(tmp_path)
 
