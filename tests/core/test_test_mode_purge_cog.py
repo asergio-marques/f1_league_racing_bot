@@ -1,0 +1,335 @@
+"""`/test-mode purge [channel]`: the preview a league admin is shown, and the confirmation on it.
+
+The command defers, reads back the channels it covers, and shows the league admin who ran it how
+many of the bot's messages would go from each, with a Confirm and a Cancel; nothing is asked of
+the change queue until they confirm, and the preview records nothing. Confirm asks the
+`core.test_mode_purge` change with the channels previewed and the time of the press; only the
+member who ran the command may confirm, and a cancel or a lapse is recorded once. Which messages
+and channels a purge takes, and the change itself, are tested in `test_test_mode_purge.py`; the
+command's refusal outside test mode with the cog's others, in `test_test_mode_cog_refusals.py`.
+"""
+from __future__ import annotations
+
+import asyncio
+import re
+from datetime import timedelta
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock
+
+import discord
+import pytest
+
+from leaguebot.core.cogs.test_mode_cog import TestModeCog as Cog
+from leaguebot.framework.db.database import get_connection
+from tests.core.test_test_mode_purge import (
+    _CONFIRMED,
+    _ME,
+    _MEMBER,
+    _posted,
+    _reachable,
+    _server,
+    _server_league,
+)
+from tests.support.channel_uses import setting_channels_given
+from tests.support.held_messages import held_messages_given
+from tests.support.undecorate import undecorate
+
+_NOT_BUILT = "#753: there is no /test-mode purge yet"
+
+_KIND = "core.test_mode_purge"
+#: The league admin who runs the command, and another who presses its buttons.
+ALEX_ID, BLAKE_ID = 4242, 4343
+#: The change queue's clock as Alex runs the command, and as the Confirm is pressed.
+_SHOWN = _CONFIRMED
+_PRESSED = _CONFIRMED + timedelta(minutes=5)
+_YESTERDAY = _CONFIRMED - timedelta(days=1)
+
+
+def _body():
+    """`/test-mode purge`'s body, past its guards, found by its name."""
+    for command in Cog.test_mode.walk_commands():
+        if command.qualified_name == "test-mode purge":
+            return undecorate(command)
+    raise AssertionError("the bot has no /test-mode purge")
+
+
+async def _league(tmp_path, *, stale: bool = True) -> SimpleNamespace:
+    """A league in test mode on its server, whose interaction channel 100, log channel 101 and
+    hub 102 stand. Where *stale*, 100 holds two of the bot's messages from the day before and a
+    member's, 102 one of the bot's, and 101 one of the bot's; otherwise 100 holds a member's
+    message alone and 102 and 101 nothing."""
+    path = await _server_league(tmp_path)
+    async with get_connection(path) as db:
+        await db.execute("UPDATE server_configs SET test_mode_active = 1")
+        await db.commit()
+    interaction, log, hub = _reachable(100), _reachable(101), _reachable(102)
+    if stale:
+        _posted(interaction, 61, _ME, at=_YESTERDAY)
+        _posted(interaction, 62, _ME, at=_YESTERDAY)
+        _posted(hub, 63, _ME, at=_YESTERDAY)
+        _posted(log, 64, _ME, at=_YESTERDAY)
+    _posted(interaction, 65, _MEMBER, at=_YESTERDAY)
+    guild = _server(interaction, log, hub)
+    guild.id = 12408
+
+    bot = MagicMock()
+    bot.db_path = path
+    bot.user = _ME
+    bot.get_guild = MagicMock(return_value=guild)
+    bot.get_channel = MagicMock(side_effect=guild.get_channel.side_effect)
+    bot.config_service.get_server_config = AsyncMock(
+        return_value=SimpleNamespace(test_mode_active=True)
+    )
+    bot.output_router.post_log = AsyncMock()
+    bot.change_queue.ask = AsyncMock(return_value=7)
+    bot.change_queue.now = MagicMock(return_value=_SHOWN)
+    bot.setting_channels_read = setting_channels_given(path)["setting_channels_read"]
+    bot.held_messages_read = held_messages_given(path)["held_messages_read"]
+    cog = Cog.__new__(Cog)
+    cog.bot = bot
+    return SimpleNamespace(cog=cog, guild=guild, interaction=interaction, log=log, hub=hub)
+
+
+def _interaction(league: SimpleNamespace, *, user_id: int = ALEX_ID, name: str = "Alex",
+                 command: str | None = "test-mode purge") -> Any:
+    """`/test-mode purge`, or a press of its buttons where *command* is None, by *name*, in the
+    league's server, answering as Discord's does."""
+    state = {"done": False}
+
+    async def _answer(*_args: Any, **_kwargs: Any) -> None:
+        state["done"] = True
+
+    interaction = MagicMock()
+    interaction.client = league.cog.bot
+    interaction.guild = league.guild
+    interaction.guild_id = league.guild.id
+    if command is None:
+        interaction.command = None
+    else:
+        interaction.command.qualified_name = command
+        interaction.command._has_any_error_handlers = MagicMock(return_value=False)
+    interaction.user.id = user_id
+    interaction.user.display_name = name
+    interaction.response.is_done = MagicMock(side_effect=lambda: state["done"])
+    interaction.response.defer = AsyncMock(side_effect=_answer)
+    interaction.response.send_message = AsyncMock(side_effect=_answer)
+    interaction.response.edit_message = AsyncMock(side_effect=_answer)
+    interaction.edit_original_response = AsyncMock()
+    interaction.followup.send = AsyncMock(return_value=MagicMock(edit=AsyncMock()))
+    return interaction
+
+
+async def _run(league: SimpleNamespace, channel: Any = None) -> Any:
+    """Alex runs `/test-mode purge`, naming *channel* or none. Gives Alex's interaction."""
+    interaction = _interaction(league)
+    await _body()(league.cog, interaction, channel)
+    return interaction
+
+
+def _shown(interaction: Any) -> list[Any]:
+    """Every follow-up Alex was sent."""
+    return interaction.followup.send.await_args_list
+
+
+def _text(call: Any) -> str:
+    return str(call.args[0]) if call.args else str(call.kwargs.get("content", ""))
+
+
+def _offer(interaction: Any) -> tuple[str, discord.ui.View]:
+    """The one follow-up the command answered with, and the buttons on it."""
+    [call] = _shown(interaction)
+    assert call.kwargs.get("ephemeral") is True
+    view = call.kwargs.get("view")
+    assert view is not None, "the preview offered no buttons"
+    return _text(call), view
+
+
+def _counted(text: str, channel_id: int) -> int | None:
+    """The count the preview gives beside channel *channel_id*, None where it names it not."""
+    for line in text.splitlines():
+        if f"<#{channel_id}>" in line:
+            numbers = re.findall(r"\b\d+\b", re.sub(r"<#\d+>", "", line))
+            return int(numbers[0]) if numbers else None
+    return None
+
+
+def _button(view: discord.ui.View, label: str) -> discord.ui.Button:
+    [button] = [
+        item for item in view.children
+        if isinstance(item, discord.ui.Button) and label in (item.label or "")
+    ]
+    return button
+
+
+async def _press(league: SimpleNamespace, view: discord.ui.View, label: str, *,
+                 user_id: int = ALEX_ID, name: str = "Alex") -> Any:
+    press = _interaction(league, user_id=user_id, name=name, command=None)
+    await _button(view, label).callback(press)
+    await _settle()
+    return press
+
+
+async def _settle() -> None:
+    """Let the work the panel started in the background run to its end."""
+    from leaguebot.framework.utils import background
+
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if background._running:
+            await asyncio.gather(*list(background._running), return_exceptions=True)
+
+
+def _purges_asked(league: SimpleNamespace) -> list[Any]:
+    """Every ask of the purge's change, leaving out the panel's own bookkeeping."""
+    return [
+        call for call in league.cog.bot.change_queue.ask.await_args_list
+        if call.args and call.args[0] == _KIND
+    ]
+
+
+def _log_lines(league: SimpleNamespace) -> list[str]:
+    return [call.args[0] for call in league.cog.bot.output_router.post_log.await_args_list]
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+async def test_purge_defers_then_previews_counts_by_channel_and_queues_nothing_until_confirmed(
+    tmp_path,
+):
+    """The interaction channel 100 holds two stale messages of the bot's and a member's, the hub
+    102 one of the bot's, and the log channel 101 one of the bot's. Alex runs `/test-mode purge`
+    naming no channel: it defers, seen by Alex alone, before reading any channel back, then
+    answers by one follow-up, seen by Alex alone, giving 2 for 100 and 1 for 102 and not naming
+    101, with Confirm and Cancel. Nothing is asked of the purge's change and nothing is logged."""
+    league = await _league(tmp_path)
+    read_at_defer: list[int] = []
+    interaction = _interaction(league)
+    answered = interaction.response.defer.side_effect
+
+    async def _defer(*args: Any, **kwargs: Any) -> None:
+        read_at_defer.extend(len(c.read) for c in (league.interaction, league.log, league.hub))
+        await answered(*args, **kwargs)
+
+    interaction.response.defer = AsyncMock(side_effect=_defer)
+    await _body()(league.cog, interaction, None)
+
+    interaction.response.defer.assert_awaited_once()
+    assert interaction.response.defer.await_args.kwargs.get("ephemeral") is True
+    assert read_at_defer == [0, 0, 0]
+    text, view = _offer(interaction)
+    assert _counted(text, 100) == 2
+    assert _counted(text, 102) == 1
+    assert "<#101>" not in text
+    assert _button(view, "Confirm") and _button(view, "Cancel")
+    assert _purges_asked(league) == []
+    assert _log_lines(league) == []
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+async def test_purge_confirm_asks_the_change_with_the_previewed_channels_and_the_queue_s_now(
+    tmp_path,
+):
+    """Alex runs `/test-mode purge` naming no channel, which previews 100 and 102, and presses
+    Confirm five minutes later by the change queue's clock. The purge's change is asked once, on
+    Alex's press, with the channels previewed, "all" for the channel named, and the time of the
+    press by the queue's clock, written with its offset."""
+    league = await _league(tmp_path)
+    _, view = _offer(await _run(league))
+    league.cog.bot.change_queue.now = MagicMock(return_value=_PRESSED)
+
+    press = await _press(league, view, "Confirm")
+
+    [ask] = _purges_asked(league)
+    payload = ask.args[1]
+    assert sorted(payload["channel_ids"]) == [100, 102]
+    assert payload["channel"] == "all"
+    assert payload["before"] == _PRESSED.isoformat()
+    assert ask.kwargs.get("interaction") is press
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+async def test_only_the_member_who_ran_purge_may_confirm_it(tmp_path):
+    """Alex runs `/test-mode purge`; Blake, another league admin, presses its Confirm. Blake is
+    refused, seen by Blake alone, nothing is asked of the purge's change, and one line in the
+    log channel records the refusal naming Blake. Alex may still confirm it after."""
+    league = await _league(tmp_path)
+    _, view = _offer(await _run(league))
+
+    blake = await _press(league, view, "Confirm", user_id=BLAKE_ID, name="Blake")
+
+    blake.response.send_message.assert_awaited_once()
+    assert blake.response.send_message.await_args.kwargs.get("ephemeral") is True
+    assert _purges_asked(league) == []
+    [line] = _log_lines(league)
+    assert line.startswith("⛔ ")
+    assert f"refused for Blake (<@{BLAKE_ID}>)" in line
+
+    await _press(league, view, "Confirm")
+    assert len(_purges_asked(league)) == 1
+
+
+@pytest.mark.parametrize("ending", ["cancel", "lapse"])
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+async def test_purge_cancel_is_recorded_once_and_a_lapse_once_and_neither_deletes_anything(
+    tmp_path, ending
+):
+    """Alex runs `/test-mode purge`, then presses Cancel, or leaves the confirmation to lapse.
+    Nothing is asked of the purge's change, and one line in the log channel records it: cancelled
+    by Alex, or lapsed unconfirmed having been started by Alex, with what became of it beneath."""
+    league = await _league(tmp_path)
+    _, view = _offer(await _run(league))
+
+    if ending == "cancel":
+        await _press(league, view, "Cancel")
+    else:
+        await view.on_timeout()
+        await _settle()
+
+    assert _purges_asked(league) == []
+    [line] = _log_lines(league)
+    first, *beneath = line.splitlines()
+    named = f"Alex (<@{ALEX_ID}>)"
+    if ending == "cancel":
+        assert first == f"↩️ `/test-mode purge` cancelled by {named}"
+    else:
+        assert first == f"⌛ `/test-mode purge` lapsed unconfirmed (started by {named})"
+    assert beneath
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+async def test_purge_with_nothing_to_delete_says_so_by_follow_up_with_no_buttons_and_logs_nothing(
+    tmp_path,
+):
+    """The interaction channel 100 holds a member's message alone, and the hub 102 and the log
+    channel 101 nothing. Alex runs `/test-mode purge`: one follow-up, seen by Alex alone, says
+    there is nothing to delete and offers no buttons; nothing is asked of the change queue and
+    nothing is logged."""
+    league = await _league(tmp_path, stale=False)
+
+    interaction = await _run(league)
+
+    [call] = _shown(interaction)
+    assert call.kwargs.get("ephemeral") is True
+    assert call.kwargs.get("view") is None
+    assert "nothing to delete" in _text(call).lower()
+    league.cog.bot.change_queue.ask.assert_not_awaited()
+    assert _log_lines(league) == []
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+async def test_purge_given_a_channel_previews_that_channel_alone(tmp_path):
+    """The interaction channel 100 holds two stale messages of the bot's and the hub 102 one.
+    Alex runs `/test-mode purge` naming 102: the preview gives 1 for 102, names no other channel
+    and reads no other back; Alex confirms, and the purge's change is asked of 102 alone."""
+    league = await _league(tmp_path)
+
+    interaction = await _run(league, league.hub)
+
+    text, view = _offer(interaction)
+    assert _counted(text, 102) == 1
+    assert "<#100>" not in text and "<#101>" not in text
+    assert league.interaction.read == [] and league.log.read == []
+    await _press(league, view, "Confirm")
+    [ask] = _purges_asked(league)
+    assert ask.args[1]["channel_ids"] == [102]
+    assert ask.args[1]["channel"] == 102

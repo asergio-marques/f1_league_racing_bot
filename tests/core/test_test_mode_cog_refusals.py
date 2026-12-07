@@ -202,6 +202,14 @@ def _command(method, *args):
     return lambda cog, i: undecorate(getattr(_Cog, method))(cog, i, *args)
 
 
+def _named(name, *args):
+    """The command called *name*, found by its full name when the case runs."""
+    async def run(cog, i):
+        [command] = [c for c in _Cog.test_mode.walk_commands() if c.qualified_name == name]
+        await undecorate(command)(cog, i, *args)
+    return run
+
+
 async def _submit_import_form(cog, interaction):
     form = _RosterImportModal(cog)
     form.csv_text = SimpleNamespace(value="ID,Driver name,Team,Division,Nationality")
@@ -295,10 +303,26 @@ _CASES = {
         _paste_unreadable,
         "The roster was not imported — 1 problem(s)",
     ),
+    # Refused in the words its change is refused in at its turn (#753).
+    "purge outside test mode": (
+        "test-mode purge",
+        _named("test-mode purge", None),
+        _not_in_test_mode,
+        "only available when test mode is enabled",
+    ),
 }
 
+#: The cases whose command is not built yet, and what is not yet true.
+_NOT_YET = {"purge outside test mode": "#753: there is no /test-mode purge yet"}
 
-@pytest.mark.parametrize("case", sorted(_CASES))
+
+def _case(case):
+    if case in _NOT_YET:
+        return pytest.param(case, marks=pytest.mark.xfail(strict=True, reason=_NOT_YET[case]))
+    return case
+
+
+@pytest.mark.parametrize("case", [_case(case) for case in sorted(_CASES)])
 async def test_a_refusal_of_the_test_mode_cog_is_recorded_in_the_log_channel(case, monkeypatch):
     """A league admin the test-mode cog's own checks turn away is answered as today, seen by
     them alone, and one standard line records the refusal; on the import form it names the
