@@ -152,8 +152,8 @@ When inviting the bot, grant it the following OAuth2 bot permissions. All are us
 | **Embed Links** | Posts the signup module info embed (the button drivers click to start a signup), the division lineup and the check-in call, and is asked of the hub channel |
 | **Attach Files** | Attaches the picture where an output is drawn as an image (the calendar, lineup, session results, standings, attendance sheet, check-in call, weather forecasts, verdicts and verdict banner), in that output's channel only while its picture is on |
 | **Manage Channels** | Creates private signup wizard channels; applies and removes channel permission overwrites for the signup module, the hub and per-driver wizard channels; deletes the channels it created during a `/bot factory-reset` |
-| **Manage Messages** | Deletes the old forecast message when a newer phase supersedes it (`forecast_cleanup_service`); deletes its own messages for `/clean-bot` and `/bot factory-reset` |
-| **Read Message History** | Reads back through a channel to find its own messages, for `/clean-bot` and `/bot factory-reset`, and to post again and take down what it posted in the results, standings, verdicts and attendance channels, and to read the check-in call back to redraw it |
+| **Manage Messages** | Deletes the old forecast message when a newer phase supersedes it (`forecast_cleanup_service`); deletes its own messages for `/test-mode purge` and `/bot factory-reset` |
+| **Read Message History** | Reads back through a channel to find its own messages, for `/test-mode purge` and `/bot factory-reset`, and to post again and take down what it posted in the results, standings, verdicts and attendance channels, and to read the check-in call back to redraw it |
 | **Manage Roles** | Grants the driver role on signup approval, or, with the signup module off, when placements are confirmed; grants/revokes division and team roles on driver placement, unassignment, and sacking |
 | **Mention @everyone, @here, and All Roles** | Pings the division role in a division's weather forecast messages (phase 1–3), in the check-in call (posted again when an amendment calls for it), in the attendance cancellation notice and in the weather notice that an amended round's forecasts no longer stand, and the interaction role when a round's results submission channel opens. Required when those roles are not set to "Allow anyone to @mention this role" (the typical default for private league roles) |
 
@@ -1008,7 +1008,7 @@ It reposts in whichever form your configuration calls for: the image where the i
 
 Test mode drives the season's scheduled events on demand, without waiting for their real fire times. Useful for verifying a setup before a live season. See [Testing with test mode](docs/how-to/test-mode.md) for the workflow.
 
-**`toggle`, `nationality`, `set-former-driver` and the roster's `add`, `add-bulk`, `sign-up-bulk`, `remove` and `clear` are changes on the queue**, as [Slash Commands](#slash-commands) sets out, and so is each step `advance` asks for. Each of the eight answers at once that it is under way and updates that reply once it has run; each is recorded in the log channel and audited, the roster's included; asking the same again while the first waits is refused; and each refusal is judged again when its turn comes. A fault in its save stops the queue until it is retried, or discarded by a league admin, when the reply says nothing was changed and to run the command again — save `nationality`, a setting, which saves nothing and stops nothing. `/test-mode backup` stays off the queue.
+**`toggle`, `nationality`, `set-former-driver`, `purge` and the roster's `add`, `add-bulk`, `sign-up-bulk`, `remove` and `clear` are changes on the queue**, as [Slash Commands](#slash-commands) sets out, and so is each step `advance` asks for. Each of the nine answers at once that it is under way and updates that reply once it has run; each is recorded in the log channel and audited, the roster's included, save `purge`, which changes no configuration and is recorded by its log line alone; asking the same again while the first waits is refused; and each refusal is judged again when its turn comes. A fault in its save stops the queue until it is retried, or discarded by a league admin, when the reply says nothing was changed and to run the command again — save `nationality`, a setting, which saves nothing and stops nothing. `purge` stops the queue on a deletion Discord refuses, as [Slash Commands](#slash-commands) sets out. `/test-mode backup` stays off the queue.
 
 #### `/test-mode toggle` — Enable or disable test mode
 *Access: League admin*
@@ -1129,6 +1129,27 @@ Clears the fake drivers seated in the division. It is refused as a whole, naming
 > While test mode is on, no real driver may sign up or be placed: the Sign Up button, `/driver assign` and `/driver assign-bulk` refuse them, and only a league admin's [`/signup start`](#signup-start--start-a-fake-drivers-signup) signs a fake driver up. Every `/driver` command acts on a fake driver as on a real one, named by mention or ID (see [Driver Commands](#driver-commands)).
 
 See [Testing with test mode](docs/how-to/test-mode.md) for how these fit together.
+
+#### `/test-mode purge` — Delete the bot's old posts
+*Access: League admin*
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `channel` | Text channel | | The one channel to clear. Leave it empty for every channel the bot posts to or reads from, in any season, but the log channel |
+
+Clears what earlier test runs left behind. It deletes the bot's **own** messages and never a member's, and it leaves every post the bot still relies on:
+
+- every message the bot holds a record of, in any season, whether or not its module is on: the hub's panel, the lineups and calendars, the results, standings, verdicts and banners, the check-in calls and attendance posts, the forecasts, the signup button and its messages, the review panels and prompts, and the notices of a stopped queue;
+- every message still carrying a button;
+- whatever the bot posts after you confirm.
+
+The command is given in the interaction channel and is refused while test mode is off. It answers "thinking…" while it reads the channels back, which can take a while, then shows you alone how many messages it would take from each channel, with **✅ Confirm** and **Cancel**. Only you can confirm. Where there is nothing to delete it says so and offers no buttons. The counts are as of the preview: the messages are chosen again when the purge runs, so one posted in between is taken and one posted after you confirm is not.
+
+- **The log channel is left alone.** Naming it is refused.
+- **Created channels need naming.** A purge naming no channel does not cover the signup wizard, results submission and amendment channels the bot created; name one to clear it.
+- **A channel that cannot be cleared.** A channel you name that is gone, or where the bot lacks View Channel, Read Message History or Manage Messages, is refused, naming it. In a purge naming none, such a channel is passed over and named, and the rest are cleared.
+- **It is a change on the queue**, one deletion for each message. A deletion Discord refuses stops the queue until it is retried or discarded; a message discarded is left standing and the outcome names it. A message already deleted by hand is left gone. Asking the same purge again while the first waits is refused; a purge of another channel queues behind it.
+- **Recorded.** One line in the log channel, `<member> | /test-mode purge | Success`, with the count deleted in each channel, the channels passed over and the number that could not be deleted. A cancel and a lapse are each recorded once, and delete nothing. There is no audit entry.
 
 #### `/test-mode backup` — Save the database and put it back
 
