@@ -23,6 +23,8 @@ words: test mode not on, and a channel named outright that is gone or where the 
 permission it needs. A channel of a purge naming none that is gone or not manageable at its
 turn, whether or not the preview could read it, is **passed over** and named in the reply and the
 line, the rest going ahead; the confirmation hands the change every channel of the sweep for it.
+A `choose` job a league admin discarded is named the same way, the channel never having been read.
+A `choose` job a league admin discarded is named the same way, the channel never having been read.
 
 **A delete Discord refuses stops the queue** until it is retried or discarded; a Discard leaves
 that message standing, uncounted, and the member's reply names it. A message already gone is left
@@ -144,6 +146,11 @@ def _tally(ctx: OutcomeContext) -> _Tally:
             channel_id = int(step.payload["channel_id"])
             if "passed_over" in result:
                 tally.passed_over[channel_id] = str(result["passed_over"])
+            elif "discarded" in result:
+                # A read Discord failed and a league admin discarded: the channel was never read.
+                tally.passed_over[channel_id] = (
+                    f"❌ <#{channel_id}> could not be read, and the job was discarded"
+                )
             else:
                 tally.deleted.setdefault(channel_id, 0)
         elif step.name == DELETE_MESSAGE:
