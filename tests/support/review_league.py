@@ -52,6 +52,8 @@ DIVISION_ID = 11
 OTHER_DIVISION_ID = 12
 ROUND_ID = 21
 LATER_ROUND_ID = 22
+#: Round 5 of division 11 (Pro), still to run, where a test seeds it (`a_round_to_come`).
+ROUND_TO_COME_ID = 23
 RESULTS_CHANNEL = 700
 STANDINGS_CHANNEL = 701
 SUBMISSION_CHANNEL = 702
@@ -743,6 +745,19 @@ async def race_rows(db_path: str) -> dict[int, dict[str, Any]]:
             "appeal_time_penalties_ms, points_awarded FROM race_session_results"
         )
         return {row["driver_user_id"]: dict(row) for row in await cursor.fetchall()}
+
+
+async def a_round_to_come(db_path: str) -> None:
+    """Division 11 (Pro) gains round 5, still to run, so that round 4 is not the division's last
+    round, at which no sanction applies (#722)."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, scheduled_at, format, "
+            "track_name, status) VALUES (?, ?, 5, '2026-03-15T18:00:00+00:00', 'NORMAL', "
+            "'Monza', 'NOT_RUN')",
+            (ROUND_TO_COME_ID, DIVISION_ID),
+        )
+        await db.commit()
 
 
 def attendance_after_review_of(db_path: str) -> Any:

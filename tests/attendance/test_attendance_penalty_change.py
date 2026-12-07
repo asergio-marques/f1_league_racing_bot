@@ -134,8 +134,9 @@ def _setting_lines(league: _League, command: str) -> list[str]:
 
 async def _second_division(league: _League) -> None:
     """Division 2 of the season: its own Alpha, where the driver also holds a confirmed seat, its
-    lineup and attendance channels, and its round 1 (id 201) approved, the driver having accepted
-    it and not raced."""
+    lineup and attendance channels, its round 1 (id 201) approved, the driver having accepted it
+    and not raced, and its round 2 (id 202) still to run, so that round 1 is not the division's
+    last round, where no sanction applies (#722)."""
     async with get_connection(league.db_path) as db:
         await db.execute(
             "INSERT INTO divisions (id, season_id, name, tier, mention_role_id, "
@@ -167,6 +168,12 @@ async def _second_division(league: _League) -> None:
             "scheduled_at, status) VALUES (?, ?, 1, 'NORMAL', 'Monza', "
             "'2026-09-01T18:00:00+00:00', 'FINAL')",
             (OTHER_ROUND, OTHER_DIVISION),
+        )
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, format, track_name, "
+            "scheduled_at, status) VALUES (?, ?, 2, 'NORMAL', 'Monza', "
+            "'2026-09-15T18:00:00+00:00', 'NOT_RUN')",
+            (OTHER_ROUND + 1, OTHER_DIVISION),
         )
         await db.execute(
             "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
@@ -357,10 +364,11 @@ async def test_a_penalty_change_s_reply_names_the_sheet_drawn_with_notices(tmp_p
 
 
 async def _owed_a_sack_once_raised(tmp_path: Any) -> _League:
-    """Division 1's rounds 1 and 2 final, the driver accepting both and racing neither; the
-    no-show penalty 1 and auto-sack at 3, so the driver's 2 points owe nothing until the penalty
-    is raised."""
-    return await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL"}, no_show_penalty=1)
+    """Division 1's rounds 1 and 2 final and round 3 still to run, the driver accepting both and
+    racing neither; the no-show penalty 1 and auto-sack at 3, so the driver's 2 points owe nothing
+    until the penalty is raised."""
+    return await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL", 3: "NOT_RUN"},
+                         no_show_penalty=1)
 
 
 #: The new no-show penalty, by the round at which it first takes the driver over auto-sack's 3:
@@ -457,8 +465,8 @@ async def test_a_sanction_the_penalty_change_cannot_apply_is_logged_incomplete_w
     auto-reserve with its reason, and ends with the `/attendance sync` command that finishes the
     job, one for each division, Division 1's then Division 2's. The reply's "Still not applied"
     lists the auto-reserve with its reason and gives the same two commands."""
-    league = await _league(tmp_path, rounds={1: "FINAL"}, no_show_penalty=1, autosack=None,
-                           autoreserve=3, reserve=False)
+    league = await _league(tmp_path, no_show_penalty=1, autosack=None, autoreserve=3,
+                           reserve=False)
     await _second_division(league)
 
     interaction = await _ask_penalty(league, "no-show-penalty", 5)

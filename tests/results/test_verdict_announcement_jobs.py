@@ -46,6 +46,7 @@ from tests.support.change_queue import (
 )
 from tests.support.mentions import notified
 from tests.support.review_league import (
+    a_round_to_come,
     AMEND_CHANNEL,
     DIVISION_ID,
     HEADING,
@@ -516,7 +517,9 @@ async def _no_reserve_team(league: ReviewLeague) -> None:
     """Division 11 sets an autoreserve threshold of one point and has no Reserve team. Lewis, in
     the seat of team 3001, raced round 4, the last final round and so where the division's totals
     stand, without an RSVP, which puts him on the threshold. The division has an attendance
-    channel the server holds, for the sheet before the sanction to post to."""
+    channel the server holds, for the sheet before the sanction to post to. Round 5 is still to
+    run, so round 4 is not the division's last round."""
+    await a_round_to_come(league.db_path)
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE attendance_config SET autoreserve_threshold = 1")
         seat = await db.execute(
@@ -758,7 +761,8 @@ async def test_a_review_s_lineup_with_no_channel_stops_the_queue_naming_the_comm
     poster (roles granted and revoked by doubles on the real team-role service), and division 11
     (Pro) has an attendance channel but was never given a lineup channel. Pro sets an autoreserve
     threshold of one point and has a Reserve team with a free seat; Lewis, raced round 4 without
-    an RSVP, is on the threshold. Alex approves round 3's reports: Lewis is moved
+    an RSVP, is on the threshold, and round 5 is still to run. Alex approves round 3's reports:
+    Lewis is moved
     to the Reserve team, and the queue stops at the lineup the sanction owes, its stop line
     naming the command that sets the channel, rather than the lineup completing having posted
     nothing."""
@@ -778,6 +782,7 @@ async def test_a_review_s_lineup_with_no_channel_stops_the_queue_naming_the_comm
                                      drawing=bot.image_drawing)
 
     league = await review_league(tmp_path, attendance=True, attendance_hook=_hook)
+    await a_round_to_come(league.db_path)
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE attendance_config SET autoreserve_threshold = 1")
         seat = await db.execute(

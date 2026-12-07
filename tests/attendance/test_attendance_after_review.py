@@ -57,6 +57,9 @@ DIVISION_ID = 61
 OTHER_DIVISION_ID = 62
 AMENDED_ROUND = 3
 LATEST_ROUND = 7
+#: A round of division Pro still to run after round 7, so that round 7 is not the division's last
+#: round, where no sanction applies (#722).
+UPCOMING_ROUND = 8
 ATTENDANCE_CHANNEL = 7400
 OLD_SHEET = 7401
 #: Full-time drivers of team Alpha, and the one in the reserve team; each profile's Discord id
@@ -69,8 +72,8 @@ PRO_ROLE, ALPHA_ROLE, RESERVE_ROLE = 555, 700, 701
 async def _db(tmp_path, *, attendance: bool = True, autoreserve: int | None = 10,
               autosack: int | None = 20, reserve_team: bool = True) -> str:
     """Season 51's division 61 (Pro): team Alpha seats Lewis and Max full-time, the Reserve team
-    (where *reserve_team*) seats a stand-in. Rounds 3 and 7 are final; round 3's Feature Race
-    classified Max alone. The attendance channel holds the sheet posted earlier. Every
+    (where *reserve_team*) seats a stand-in. Rounds 3 and 7 are final and round 8 is still to run;
+    round 3's Feature Race classified Max alone. The attendance channel holds the sheet posted earlier. Every
     placement is confirmed, and team Alpha and the Reserve team each have a role."""
     db_path = os.path.join(str(tmp_path), "after_review.db")
     await run_migrations(db_path)
@@ -103,6 +106,12 @@ async def _db(tmp_path, *, attendance: bool = True, autoreserve: int | None = 10
                 "'2026-02-01T18:00:00+00:00', 'FINAL')",
                 (round_id, DIVISION_ID, number),
             )
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, format, track_name, "
+            "scheduled_at, status) VALUES (?, ?, 8, 'NORMAL', 'Silverstone', "
+            "'2026-12-01T18:00:00+00:00', 'NOT_RUN')",
+            (UPCOMING_ROUND, DIVISION_ID),
+        )
         await db.execute(
             "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, is_reserve) "
             "VALUES (10, ?, 'Alpha', 'Alpha', 2, 0)",

@@ -16,7 +16,9 @@ line in the log channel.
 Each test runs the command as a manager types it, on the bot the entry point builds, with the
 real queue, attendance's real share of a round's review and a real placement service, "now"
 pinned. The league: Division 1 of season 1, ongoing, its full-time driver (profile 101, a test
-driver, so no role is touched) seated in Alpha; each finalised round has the driver as accepted
+driver, so no role is touched) seated in Alpha; round 1 is final and round 2 still to run, so that
+round 1 is not the division's last round, where no sanction applies (#722); each finalised round
+has the driver as accepted
 and not raced, so the recalculation gives them the no-show penalty; auto-sack is set at 3 points
 and auto-reserve off, and the division has a Reserve team and a lineup channel, unless a test
 says otherwise.
@@ -109,11 +111,12 @@ async def _league(tmp_path, *, rounds: dict[int, str] | None = None,
                   no_show_penalty: int = 5, autosack: int | None = 3,
                   autoreserve: int | None = None, reserve: bool = True) -> _League:
     """The league of the module docstring. *rounds* gives each round of Division 1 by number
-    (its id the same) and its status, round 1 final where none is given; the driver accepted each
+    (its id the same) and its status, round 1 final and round 2 not run where none is given; the
+    driver accepted each
     finalised round and did not race it. The no-show penalty is *no_show_penalty*, the auto-sack
     and auto-reserve thresholds *autosack* and *autoreserve*; without *reserve* the division has
     no Reserve team."""
-    rounds = rounds or {1: "FINAL"}
+    rounds = rounds or {1: "FINAL", 2: "NOT_RUN"}
     db_path = os.path.join(str(tmp_path), "attendance_sync.db")
     await run_migrations(db_path)
     await seed_server(db_path)
