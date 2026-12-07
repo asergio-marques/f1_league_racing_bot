@@ -57,6 +57,7 @@ from tests.support.review_league import (
     one,
     penalty,
     review_league,
+    WarningAttendance,
 )
 from tests.support.mentions import NOBODY, notified
 
@@ -135,6 +136,32 @@ def _refuse_edits_of(league: ReviewLeague, message_id: int) -> Any:
     return undo
 
 
+#: Attendance's warning of forty drivers approving would move to Reserve (#722), long enough to
+#: carry a prompt or an approval question past one message.
+WARNED_OF_FORTY = [
+    "**Attendance limits reached on approval (40):**",
+    *(
+        f"• <@{uid}> (Test Driver {uid} of the Long Display Names) — 7 points, limit 6: "
+        "approving moves them to Reserve."
+        for uid in range(5001, 5041)
+    ),
+]
+
+
+def _refuses_the_buttons_once(view: str) -> Any:
+    """A `fail_when` refusing the first post that carries a view of the class named *view*, and no
+    other: Discord takes a message's earlier parts and refuses the last, once."""
+    refused: list[bool] = []
+
+    def _refuse(_content: Any, kwargs: dict[str, Any]) -> bool:
+        if type(kwargs.get("view")).__name__ == view and not refused:
+            refused.append(True)
+            return True
+        return False
+
+    return _refuse
+
+
 def _lane(change: dict[str, Any]) -> str:
     return change.get("lane") or "league"
 
@@ -144,6 +171,20 @@ async def _approval_row(db_path: str) -> Any:
         db_path, "SELECT approval_message_id FROM round_submission_channels WHERE round_id = ?",
         ROUND_ID,
     )
+
+
+async def _prompt_row(db_path: str) -> tuple[int | None, list[int]]:
+    """The prompt's part carrying the buttons and every part, in the order posted, as round 3's
+    submission row names them (#722); no list kept reads as none."""
+    buttons = await one(
+        db_path, "SELECT prompt_message_id FROM round_submission_channels WHERE round_id = ?",
+        ROUND_ID,
+    )
+    parts = await one(
+        db_path, "SELECT prompt_message_ids FROM round_submission_channels WHERE round_id = ?",
+        ROUND_ID,
+    )
+    return buttons, json.loads(parts or "[]")
 
 
 async def _in_two_parts(league: ReviewLeague, state: Any, *, appeals: bool = False) -> None:
@@ -283,6 +324,45 @@ async def test_a_refused_redraw_stops_the_queue_with_the_item_staged(tmp_path):
     labels = _labels(league, PROMPT)
     assert "Remove #1" in labels
     assert "Remove #2" not in labels
+
+
+async def test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing(tmp_path):
+    """Round 3's prompt stands as one message (8901) when Alex adds a penalty for Lewis, and
+    attendance warns of forty drivers, so the redrawn prompt needs several messages and is posted
+    afresh (#722). Discord takes the earlier parts and refuses the last, which carries the buttons:
+    round 3's lane stops at the redraw, and the old prompt still stands, its row naming it alone.
+    Retried, the redraw takes down the parts its first try posted and posts the prompt whole, its
+    buttons on its last part and the row naming every part; the old prompt is then deleted."""
+    league = await review_league(tmp_path)
+    state = _state(league)
+    state.attendance = WarningAttendance(league.db_path, WARNED_OF_FORTY)
+    submission = league.channel(SUBMISSION_CHANNEL)
+    standing = set(submission.messages)
+    submission.fail_when = _refuses_the_buttons_once("PenaltyReviewView")
+
+    await _add_penalty(state, _alex(league))
+    await run_queue(league.bot)
+
+    stopped = await stopped_job(league.db_path, LANE)
+    assert stopped is not None and stopped["name"] == "redraw"
+    first_try = sorted(set(submission.messages) - standing)
+    assert first_try, "the first try posted no part before its last was refused"
+    assert PROMPT in submission.messages
+    assert "Remove #1" not in _labels(league, PROMPT)
+    assert await _prompt_row(league.db_path) in ((PROMPT, []), (PROMPT, [PROMPT]))
+
+    await retry_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert [part for part in first_try if part in submission.messages] == []
+    assert PROMPT not in submission.messages
+    parts = sorted(set(submission.messages) - standing)
+    assert len(parts) > 1
+    assert [submission.messages[part].view is not None for part in parts] == (
+        [False] * (len(parts) - 1) + [True]
+    )
+    assert "Remove #1" in _labels(league, parts[-1])
+    assert await _prompt_row(league.db_path) == (parts[-1], parts)
 
 
 async def test_a_staging_while_the_queue_is_stopped_is_kept_and_applied_when_it_clears(tmp_path):
