@@ -197,7 +197,9 @@ step after the post** (`redraw_in_parts`, `review_stage_change`): where the new 
 messages as stand, each is edited in place, and otherwise the whole is posted anew with the old
 left standing, so that a refused part leaves the old prompt as it was and the review is never
 without one. The id of the part with the buttons is the row's, and a staging against a prompt
-whose last part a redraw replaced is no longer due. Pinned by
+whose last part a redraw replaced is no longer due. A redraw whose record failed is retried
+without taking down the prompt it left standing, and with the parts it superseded still named in its
+result for deletion (`superseded`). Pinned by
 `test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing` and
 `test_a_prompt_too_long_for_one_message_is_split_posting_every_line`.
 
@@ -837,8 +839,7 @@ approval approves, an amendment corrects, a points amendment's latest round), ca
 round (its design file, "Whom a change sanctions"), so that no sanction rule is restated here. The
 warning is asked of the hook's `sanction_warnings`, which gives the lines and none while attendance
 is off. Results supplies what only it reads: the division's latest approved round
-(`latest_round_reached`, lifted into `review_state` so that the prompt's views import no change
-module), the mode (a report approval's first pass, an amendment's last stage or a points
+(`latest_round_reached`, in `review_state`), the mode (a report approval's first pass, an amendment's last stage or a points
 amendment's review) and the pardons staged. It places the lines on the review's prompt, its
 approval question, an amendment's appeals prompt and the `/results amend review` panel, and none on
 an amendment's report stage, which sanctions nobody. The panel is sent through `chunk_message` as

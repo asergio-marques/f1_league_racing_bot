@@ -96,8 +96,9 @@ One function recomputes them, as `architecture.md`'s "The database" has a stored
 flags as the caller asks for (`recompute`: `"all"`, `"round"` or `"none"`, its docstring says what
 each leaves alone), distributes the points of the round and carries the total through every
 approved round after it, so that a stop leaves the copies of all the rounds as they were or all of
-them carried. A round approved after a later one counts toward the later round's total, which is why
-the report approval sets the round's status before it records the attendance. Its callers:
+them carried. A round approved after a later one counts toward the later round's total (the
+specification's "Updating attendance sheets"), which is why the report approval sets the round's
+status before it records the attendance. Its callers:
 
 | Caller | Mode | Pinned by |
 |---|---|---|
@@ -313,10 +314,9 @@ judged as the sync from that round would. The change
 declares the tables it writes like any setting. *Rejected:* a second copy of the recalculation for
 the setting, which the sync's would drift from.
 
-**A penalty command asks first, on a panel the service decides.** Where the change recalculates the
-season, the command shows a private panel with **Apply** and **Cancel** (`OneShotView`), naming the
-drivers the new value would sanction, or saying it would sanction nobody. Whether a panel is owed,
-and what it says, is `penalty_change_confirmation`'s (`penalty_recalculation`), so the cog holds no
+**A penalty command asks first, on a panel the service decides** (the specification's "Attendance
+points"). The command shows a private panel with **Apply** and **Cancel** (`OneShotView`).
+Whether a panel is owed, and what it says, is `penalty_change_confirmation`'s (`penalty_recalculation`), so the cog holds no
 rule and only shows the text, in as many messages as it needs through `chunk_message`, the buttons
 on the last; where none is owed the command asks the change at once. It reads only, from
 `penalty_change_warnings`, which projects each division as the recalculation would leave it. The
@@ -643,21 +643,14 @@ queue's clock; it also records the kind on the driver's attendance row) and has 
 
 ### Whom a change sanctions
 
-A sanction is judged at the round a change *concerns*, its **subject round**: the round a report
-approval approves, an amendment corrects, a sync names, and the first approved round of a division
-for a penalty change (a sync from there). A points amendment's subject is the division's latest
-approved round. Results passes it to `sanction_candidates(subject_round_id, division_id)`, and
-`owed_sanctions` hands it to `_judged_round_on`, which reads core's `division_round_states_on`
-and answers with the round whose totals decide, **J**, or None:
-
-- **None where the subject is the division's last round** (the highest-numbered round not
-  cancelled): nobody has a race left to be sanctioned for, a driver already over the limit
-  beforehand included.
-- **Otherwise J is the latest approved round that is not the last**, from the subject on, the
-  subject counting as approved because the change concerns it. Totals only grow, so a correction
-  that takes a driver over a limit at an earlier round has them over it at J, and a driver who
-  first reaches the limit at the last round is never sanctioned. Mid-season J is the latest
-  round, as the sanctions were always judged.
+Each change that checks the limits has a **subject round**, the round it concerns, and the rule
+is the attendance specification's, "Updating attendance sheets" and "Attendance points". Results
+passes the subject to `sanction_candidates(subject_round_id, division_id)`, and `owed_sanctions`
+hands it to `_judged_round_on`, which reads core's `division_round_states_on` and answers with the
+round whose stored totals decide, **J**, or None: None where the subject is the division's last
+round, otherwise the latest approved round that is not the last, from the subject on, the subject
+counting as approved because the change concerns it. Totals only grow, which is why a correction
+judged at J still catches a driver it took over a limit at an earlier round.
 
 The sanction is still recorded at, and its line totalled at, the latest round (`apply_sanction_on`,
 `_sanction_facts_on`), and the sheet is posted there. Who is owed from a set of totals is
