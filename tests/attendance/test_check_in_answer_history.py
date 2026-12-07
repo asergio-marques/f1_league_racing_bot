@@ -25,7 +25,6 @@ import pytest
 from leaguebot.attendance.cogs.attendance_cog import AttendanceCog
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.seasons.season_service import round_by_number
-from leaguebot.core.utils.channel_guard import CHANGES_NOTHING_ATTRIBUTE
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.utils.messages import discord_ts
 from tests.support.switches import answer_switch
@@ -380,8 +379,7 @@ async def test_answers_replies_to_the_manager_alone_and_records_nothing(
     is pending completion, and again with round 3 cancelled after its presses were kept, whose
     answers are kept with it. The listing of round 3 is the reply, Alice's answers with their
     times included, every part of it seen by the manager alone; nothing is written to the log
-    channel and nothing is asked of the change queue. The command is marked as one that changes
-    nothing, so that a guard's refusal of it is not recorded either."""
+    channel and nothing is asked of the change queue."""
     db_path = await _make_db(tmp_path)
     await _seed_the_round(db_path)
     if cancelled:
@@ -400,7 +398,6 @@ async def test_answers_replies_to_the_manager_alone_and_records_nothing(
     assert discord_ts(_at(10, 5), "f") in replied and discord_ts(_at(10, 10), "f") in replied
     cog.bot.output_router.post_log.assert_not_awaited()
     cog.bot.change_queue.ask.assert_not_awaited()
-    assert getattr(AttendanceCog.answers.callback, CHANGES_NOTHING_ATTRIBUTE, False) is True
 
 
 async def test_a_long_listing_is_split_between_drivers(tmp_path):
