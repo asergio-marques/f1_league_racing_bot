@@ -1081,6 +1081,48 @@ async def test_an_approval_message_discord_refuses_to_delete_is_still_the_one_wi
     assert state.approval_message_id is None
 
 
+#: The first part of an approval question too long for one message, the buttons on the second,
+#: `_APPROVAL_MESSAGE` (#722).
+_EARLIER_APPROVAL_PART = 899
+
+
+async def test_taking_down_a_split_approval_question_deletes_every_part_and_keeps_those_a_refusal_left(
+    tmp_path,
+):
+    """In an amendment's review the approval question was too long for one message and stands in
+    two parts (899, then 900 with the buttons). Withdrawing it deletes the first part, and Discord
+    refuses to delete the second (403), which raises for the job to stop the round's lane on. The
+    review then still holds the refused part, and that part alone: a Retry deletes it, without
+    asking for the part already gone, and the review holds no approval question any more."""
+    state = _state(staged=[])
+    state.is_amendment = True
+    state.approval_message_id = _APPROVAL_MESSAGE
+    state.approval_message_ids = [_EARLIER_APPROVAL_PART, _APPROVAL_MESSAGE]
+    earlier = MagicMock(delete=AsyncMock())
+    refused = MagicMock(delete=AsyncMock(side_effect=discord.Forbidden(MagicMock(), "no perms")))
+    parts = {_EARLIER_APPROVAL_PART: earlier, _APPROVAL_MESSAGE: refused}
+    channel = MagicMock()
+    channel.fetch_message = AsyncMock(side_effect=lambda message_id: parts[message_id])
+    await _pressed_by_alex(state, channel, tmp_path)
+
+    with in_a_job():
+        with pytest.raises(discord.Forbidden):
+            await pw._take_down_approval(state)
+        earlier.delete.assert_awaited_once()
+        assert state.approval_message_ids == [_APPROVAL_MESSAGE]
+        assert state.approval_message_id == _APPROVAL_MESSAGE
+
+        refused.delete = AsyncMock()
+        channel.fetch_message.reset_mock()
+        await pw._take_down_approval(state)
+
+    channel.fetch_message.assert_awaited_once_with(_APPROVAL_MESSAGE)
+    refused.delete.assert_awaited_once()
+    earlier.delete.assert_awaited_once()
+    assert state.approval_message_ids == []
+    assert state.approval_message_id is None
+
+
 # ---------------------------------------------------------------------------
 # The clear confirmation's cancel and lapse are recorded (#482)
 #
