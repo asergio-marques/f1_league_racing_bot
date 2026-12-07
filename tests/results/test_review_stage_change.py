@@ -327,7 +327,7 @@ async def test_a_refused_redraw_stops_the_queue_with_the_item_staged(tmp_path):
 
 
 async def test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing(tmp_path):
-    """Round 3's prompt stands as one message (8901) when Alex adds a penalty for Lewis, and
+    """Round 3's prompt stands as one message (8900) when Alex adds a penalty for Lewis, and
     attendance warns of forty drivers, so the redrawn prompt needs several messages and is posted
     afresh (#722). Discord takes the earlier parts and refuses the last, which carries the buttons:
     round 3's lane stops at the redraw, and the old prompt still stands, its row naming it alone.
