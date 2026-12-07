@@ -89,11 +89,12 @@ async def redraw_in_parts(
     """Redraw the message *old* (every part, in order) to show *content*, and give the parts that
     now stand, the last carrying *view*.
 
-    Where *content* needs as many messages as stand, each is edited in place. Otherwise the whole
-    is posted afresh and the old parts are deleted once it stands, so that a failure never leaves
-    the review without its prompt: a part that cannot be deleted raises `StepFailedOnDiscord`
-    keeping the new parts (``message_ids``) and what is left standing (``leftover``). A part gone
-    from the channel raises `discord.NotFound`, for the caller to pass over.
+    Where *content* needs as many messages as stand, each is edited in place. Otherwise the
+    whole is posted afresh and *old* is left standing, for the caller to delete in a step after the
+    post, so that a failure never leaves the review
+    without its prompt. A refusal on a later part of the fresh post raises `StepFailedOnDiscord`
+    keeping the parts it posted (``message_ids``), with *old* still standing as it was. A part
+    gone from the channel raises `discord.NotFound`, for the caller to pass over.
     """
     chunks = chunk_message(content)
     if len(chunks) == len(old):
@@ -103,19 +104,21 @@ async def redraw_in_parts(
                 content=chunk, view=view if number == len(chunks) else None,
             )
         return list(old)
-    fresh = await post_in_parts(channel, content, view=view, what=what)
-    try:
-        await delete_parts(channel, old, what=what)
-    except StepFailedOnDiscord as failure:
-        failure.result = {**(failure.result or {}), "message_ids": fresh, "message_id": fresh[-1]}
-        raise
-    return fresh
+    return await post_in_parts(channel, content, view=view, what=what)
 
 
 def standing_parts(ids: list[int], last: int | None) -> list[int]:
     """The parts a review keeps for a message: *ids* where it names them, else the one *last* it
     names alone (a state built with only the part carrying the buttons), else none."""
     return list(ids) if ids else ([] if last is None else [last])
+
+
+def parts_left_by(kept: dict[str, Any] | None) -> list[int]:
+    """The parts a failed try of a step left standing, for the next try to take down: those a
+    deletion could not take down (``leftover``), else those a post was refused after (the parts
+    `parts_of` names)."""
+    leftover = (kept or {}).get("leftover")
+    return [int(part) for part in leftover] if leftover else parts_of(kept)
 
 
 def ids_as_text(ids: Iterable[int]) -> str:

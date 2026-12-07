@@ -44,7 +44,7 @@ from leaguebot.results.services.review import review_state, penalty_review_views
 from leaguebot.results.services.review.penalty_review_views import approval_unreachable
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.results.services.review.review_message_parts import (
-    delete_parts, ids_as_text, parts_of,
+    delete_parts, ids_as_text, parts_left_by, parts_of,
 )
 from leaguebot.results.services.review.review_state import held_review
 from leaguebot.results.services.review.review_stage_change import (
@@ -138,7 +138,7 @@ async def _post_approval(ctx: StepContext) -> StepResult:
     state = held_review(int(ctx.payload["round_id"]), appeals=False)
     if state is None:
         return StepResult(result={"dropped": True})
-    kept = parts_of(ctx.kept)
+    kept = parts_left_by(ctx.kept)
     channel = as_text_channel(state.bot.get_channel(state.submission_channel_id))
     if kept and channel is not None:
         await delete_parts(channel, kept, what="part of the approval question a refused try left")

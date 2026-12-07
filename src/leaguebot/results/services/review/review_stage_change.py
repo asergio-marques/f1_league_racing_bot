@@ -72,6 +72,7 @@ from leaguebot.results.services.review.review_message_parts import (
     delete_parts,
     ids_as_text,
     ids_from_text,
+    parts_left_by,
     standing_parts,
 )
 from leaguebot.framework.utils.channels import as_text_channel
@@ -83,6 +84,7 @@ KIND = "results.review.stage"
 STAGE = "stage"
 WITHDRAW_APPROVAL = review_posting.WITHDRAW_APPROVAL
 REDRAW = "redraw"
+DELETE_SUPERSEDED = "delete_superseded"
 
 #: What an item staged is, as the payload names it.
 PENALTY = "penalty"
@@ -208,26 +210,46 @@ async def _stage(ctx: StepContext) -> StepResult:
 
 async def _redraw(ctx: StepContext) -> StepResult:
     """Edit the review's prompt to show what is staged, as the review's own refresh does (it
-    raises, to stop the round's lane at this job, where Discord refuses the edit)."""
+    raises, to stop the round's lane at this job, where Discord refuses the edit). Where the text
+    now needs another number of messages the prompt is posted afresh, and the parts it supersedes
+    are deleted by steps of their own after this one, whose record names the new parts."""
     state = _review(ctx.payload)
     if state is None:
         return StepResult(result={"gone": True})
     appeals = bool(ctx.payload.get("appeals"))
-    # A try that drew the prompt afresh and could not take the old parts down left them standing.
-    leftover = (ctx.kept or {}).get("leftover")
+    # A try refused part-way through posting the prompt afresh left the parts it posted standing,
+    # beside the prompt as it was.
+    left = parts_left_by(ctx.kept)
     channel = as_text_channel(state.bot.get_channel(state.submission_channel_id))
-    if leftover and channel is not None:
-        await delete_parts(channel, leftover, what="superseded part of the prompt")
+    if left and channel is not None:
+        await delete_parts(channel, left, what="part of the prompt a refused try left")
+    def standing() -> list[int]:
+        return standing_parts(
+            *(
+                (state.appeals_prompt_message_ids, state.appeals_prompt_message_id) if appeals
+                else (state.prompt_message_ids, state.prompt_message_id)
+            )
+        )
+
+    before = standing()
     if appeals:
         await appeals_review_views._refresh_appeals_prompt(state)
     else:
         await penalty_review_views._refresh_prompt(state)
-    parts = state.appeals_prompt_message_ids if appeals else state.prompt_message_ids
+    parts = standing()
+    superseded = [part for part in before if part not in parts]
     return StepResult(
         result={
             "drawn": True, "appeals": appeals, "persist": not state.is_amendment,
             "message_ids": list(parts),
-        }
+        },
+        then=tuple(
+            PlannedStep(DELETE_SUPERSEDED, {
+                "round_id": state.round_id, "channel_id": state.submission_channel_id,
+                "message_id": part, "what": "superseded part of the prompt", "kind": "owned",
+            })
+            for part in superseded
+        ),
     )
 
 
@@ -304,6 +326,7 @@ def review_stage_change() -> ChangeType:
         WITHDRAW_APPROVAL: review_posting.delete_message_step(
             WITHDRAW_APPROVAL, record=review_posting.clear_approval_on_the_row,
         ),
+        DELETE_SUPERSEDED: review_posting.delete_message_step(DELETE_SUPERSEDED),
         REDRAW: Step(
             REDRAW, StepKind.EDIT, _redraw, describe=_describe_redraw, record=_record_redraw,
         ),

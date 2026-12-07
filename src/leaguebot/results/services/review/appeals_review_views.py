@@ -101,16 +101,9 @@ async def _refresh_appeals_prompt(state: PenaltyReviewState) -> None:
     try:
         content = await _render_appeals_prompt_content(state)
         new_view = AppealsReviewView(state)
-        try:
-            parts = await redraw_in_parts(
-                ch, old, content, view=new_view,
-                what="appeals review prompt",
-            )
-        except StepFailedOnDiscord as failure:
-            if failure.result and failure.result.get("message_ids"):
-                state.appeals_prompt_message_ids = list(failure.result["message_ids"])
-                state.appeals_prompt_message_id = state.appeals_prompt_message_ids[-1]
-            raise
+        parts = await redraw_in_parts(
+            ch, old, content, view=new_view, what="appeals review prompt"
+        )
         state.appeals_prompt_message_ids = parts
         state.appeals_prompt_message_id = parts[-1]
         state.bot.add_view(new_view, message_id=parts[-1])

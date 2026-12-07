@@ -201,7 +201,9 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
 
 @posts_in_a_job
 async def _refresh_prompt(state: PenaltyReviewState) -> None:
-    """Edit the existing prompt message to reflect the current staged list.
+    """Edit the existing prompt message to reflect the current staged list. Where the text now needs
+    another number of messages it posts afresh and leaves the old parts standing, for the caller
+    to delete in a step after.
 
     Every change to the review comes through here, and **Make Changes** does too, so this is
     where an approval message confirming the review as it stood is withdrawn (#402). A staging
@@ -209,7 +211,8 @@ async def _refresh_prompt(state: PenaltyReviewState) -> None:
 
     The edit is a job of the staging's change (#439): a message gone is logged and passed over,
     and an edit Discord refuses raises `StepFailedOnDiscord`, for the queue to stop the round's
-    lane on and try again.
+    lane on and try again. A refusal on a later part of a fresh post leaves the state on the
+    parts it had, which stand whole, for the next try.
     """
     await _take_down_approval(state)
     old = standing_parts(state.prompt_message_ids, state.prompt_message_id)
@@ -221,15 +224,9 @@ async def _refresh_prompt(state: PenaltyReviewState) -> None:
     try:
         content = await _render_prompt_content(state)
         new_view = PenaltyReviewView(state)
-        try:
-            parts = await redraw_in_parts(
-                ch, old, content, view=new_view, what="penalty review prompt"
-            )
-        except StepFailedOnDiscord as failure:
-            if failure.result and failure.result.get("message_ids"):
-                state.prompt_message_ids = list(failure.result["message_ids"])
-                state.prompt_message_id = state.prompt_message_ids[-1]
-            raise
+        parts = await redraw_in_parts(
+            ch, old, content, view=new_view, what="penalty review prompt"
+        )
         state.prompt_message_ids = parts
         state.prompt_message_id = parts[-1]
         state.bot.add_view(new_view, message_id=parts[-1])
