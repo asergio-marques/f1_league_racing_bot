@@ -609,7 +609,10 @@ would make the file's write wait on a record of it.
   note landing between two identical requests leaves them one request. A member's request is
   refused, a bot's dropped (the core specification's "How a change is carried out" holds what a member is told, and
   when a request is queued again). A change of a kind that may be repeated, such as a repost, is
-  never turned away as a repeat, since it reads what it posts when it runs. A change that can only
+  never turned away as a repeat, since it reads what it posts when it runs; the bot's own change
+  that puts a division's standings channel right once the league's standings setting is switched
+  is named by the division and the value, and repeatable likewise, so that switching to a value,
+  away and back asks it again. A change that can only
   be done once, such as approving a round's appeals, is refused by the checks once it has been done,
   since the round has moved on. The rule turns a repeat away only while the first has not started;
   a change that must also be refused while the first is under way, or stopped, asks the queue
@@ -691,7 +694,8 @@ cleared last); see "The record is the queue's"), after any step before the save,
 it that the setting does not need (checking it against the templates, arming or removing a timed
 job, granting a role to every driver, asking the hub's panel to be posted again as the bot's own
 change, asking the posts of a moved results or standings channel to be carried as the bot's own
-change, posting the signup information in the new signup channel where a window is open, or carrying
+change, asking each division's standings channel to be put right as the bot's own change once the
+league's standings setting is switched, posting the signup information in the new signup channel where a window is open, or carrying
 the closed notice to it where signups are closed) is work nothing later depends on. Work the save
 waits on may come before it (a module's kept channels checked before it is switched on, the channels
 an output switched to a picture posts to, and what it put back on Discord): it saves nothing, and a
