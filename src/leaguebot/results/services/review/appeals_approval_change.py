@@ -93,6 +93,7 @@ from leaguebot.results.services.review.review_state import (
 )
 from leaguebot.results.services.submission.result_submission_service import recompute_former_drivers_for_round
 from leaguebot.results.services.submission.submission_steps import drop_choices_on
+from leaguebot.results.services.review.review_message_parts import parts_ending_at
 from leaguebot.results.services.review.review_prompts import _apply_staged_appeals_on, _snapshot_staged_drivers_on
 from leaguebot.results.services.round_amendment.amendment_writes import held_by_amendment
 from leaguebot.results.services.review.review_posting import (
@@ -259,7 +260,7 @@ def appeals_approval_change(
             follow_ons=follow_ons,
         )
 
-    async def close(_db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
+    async def close(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         applied = next((view for view in ctx.steps if view.name == _APPLY), None)
         if (
             applied is None or _discarded(applied.result)
@@ -274,6 +275,10 @@ def appeals_approval_change(
                     "round_id": int(ctx.payload["round_id"]),
                     "division_id": int(ctx.payload["division_id"]),
                     "old_prompt_id": ctx.payload.get("appeals_prompt_message_id"),
+                    "old_prompt_ids": await parts_ending_at(
+                        db, int(ctx.payload["round_id"]), "appeals_prompt_message_ids",
+                        ctx.payload.get("appeals_prompt_message_id"),
+                    ),
                     "round_number": ctx.payload.get("round_number"),
                     "division_name": ctx.payload.get("division_name"),
                 },

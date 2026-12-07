@@ -608,16 +608,11 @@ async def test_a_discarded_verdict_is_named_incomplete_and_the_manager_is_told_t
     assert (await penalty_records(league.db_path))[0]["announcement_message_id"] is None
 
 
-NOT_REOPENED_WHOLE = (
-    "#722: a discarded approval's reopened review takes down only the last part of a dead "
-    "prompt posted in several"
-)
 
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
-    pytest.param(True, id="several-parts",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_REOPENED_WHOLE)),
+    pytest.param(True, id="several-parts"),
 ])
 async def test_a_discarded_apply_reopens_the_review_with_a_fresh_prompt(tmp_path, split):
     """The approval's apply is discarded: nothing is changed, and the review is opened again with
@@ -2057,16 +2052,11 @@ async def test_the_approval_writes_penalty_review_approved_with_its_audit_body(t
 #: The earlier parts of a prompt and of an approval question each too long for one message, the
 #: parts carrying the buttons being `PROMPT` and `APPROVAL` (#722).
 EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART = 8890, 8891
-NOT_TAKEN_DOWN_WHOLE = (
-    "#722: approving the reports takes down only the last part of a prompt and of an approval "
-    "question posted in several"
-)
 
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message-each"),
-    pytest.param(True, id="several-parts-each",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_TAKEN_DOWN_WHOLE)),
+    pytest.param(True, id="several-parts-each"),
 ])
 async def test_the_prompt_and_approval_message_are_taken_down_after_the_reposts(tmp_path, split):
     """Approving the reports takes the review's prompt and its approval question down, after the

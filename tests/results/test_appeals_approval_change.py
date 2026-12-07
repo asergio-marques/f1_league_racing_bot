@@ -450,16 +450,11 @@ async def test_a_division_with_no_verdicts_channel_stops_the_queue_at_its_headin
 #: The earlier part of an appeals prompt too long for one message, the part carrying the buttons
 #: being `APPEALS_PROMPT` (#722).
 EARLIER_APPEALS_PART = 8903
-NOT_REOPENED_WHOLE = (
-    "#722: a discarded appeals approval's reopened review takes down only the last part of a "
-    "dead appeals prompt posted in several"
-)
 
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
-    pytest.param(True, id="several-parts",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_REOPENED_WHOLE)),
+    pytest.param(True, id="several-parts"),
 ])
 async def test_a_discarded_appeals_apply_reopens_the_appeals_review(tmp_path, split):
     """The appeals approval's apply is discarded: nothing is changed, and the appeals review is

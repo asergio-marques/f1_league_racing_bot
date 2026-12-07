@@ -16,6 +16,7 @@ import json
 from collections.abc import Iterable
 from typing import Any
 
+import aiosqlite
 import discord
 
 from leaguebot.framework.models.change import StepFailedOnDiscord
@@ -134,3 +135,32 @@ def parts_of(result: dict[str, Any] | None) -> list[int]:
     if result.get("message_ids"):
         return [int(part) for part in result["message_ids"]]
     return [] if result.get("message_id") is None else [int(result["message_id"])]
+
+
+_PART_COLUMNS = frozenset({"prompt_message_ids", "appeals_prompt_message_ids", "approval_message_ids"})
+
+
+async def parts_ending_at(
+    db: aiosqlite.Connection, round_id: int, column: str, pressed: int | None
+) -> list[int]:
+    """Every part of the message a button was pressed on, in the order posted, the part carrying
+    the buttons (*pressed*) last: none where the press names none.
+
+    A press carries only the part with the buttons, so the earlier parts are read from the
+    submission row's *column* (``prompt_message_ids``, ``appeals_prompt_message_ids`` or
+    ``approval_message_ids``). Where the row no longer names *pressed* as the last of its parts,
+    the message was replaced since the press and *pressed* stands alone.
+    """
+    if column not in _PART_COLUMNS:
+        raise ValueError(f"{column!r} names no message's parts")
+    if pressed is None:
+        return []
+    row = await (
+        await db.execute(
+            f"SELECT {column} FROM round_submission_channels WHERE round_id = ?", (round_id,)
+        )
+    ).fetchone()
+    parts = [] if row is None else ids_from_text(row[column])
+    if int(pressed) in parts:
+        return parts[: parts.index(int(pressed)) + 1]
+    return [int(pressed)]

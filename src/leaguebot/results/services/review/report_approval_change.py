@@ -91,6 +91,7 @@ from leaguebot.results.services.review.review_state import (
     review_stage_refusal,
 )
 from leaguebot.results.services.review.review_confirm_change import approval_wait_refusal
+from leaguebot.results.services.review.review_message_parts import parts_ending_at
 from leaguebot.results.services.review.review_prompts import _snapshot_staged_drivers_on
 from leaguebot.results.services.round_amendment.amendment_writes import held_by_amendment
 from leaguebot.results.services.points.scoring import _recompute_session_points_on
@@ -258,6 +259,10 @@ def report_approval_change(
                     "label": "Provisional Results",
                     "publish": not (row is not None and row["results_posted"]),
                     "old_prompt_id": ctx.payload.get("prompt_message_id"),
+                    "old_prompt_ids": await parts_ending_at(
+                        db, int(ctx.payload["round_id"]), "prompt_message_ids",
+                        ctx.payload.get("prompt_message_id"),
+                    ),
                     "round_number": ctx.payload.get("round_number"),
                     "division_name": ctx.payload.get("division_name"),
                 },
@@ -294,13 +299,15 @@ def report_approval_change(
         ).fetchone()
         if row is None or row["channel_id"] is None:
             raise LookupError(f"round {payload['round_id']} has no submission channel")
+        # A message posted in several comes down whole, the part carrying the buttons last: the
+        # press names that part alone, the rest are read from the row.
         takedowns = [
-            {"message_id": int(payload[key]), "what": what}
-            for key, what in (
-                ("prompt_message_id", "penalty review prompt"),
-                ("approval_message_id", "penalty approval message"),
+            {"message_id": part, "what": what}
+            for key, column, what in (
+                ("prompt_message_id", "prompt_message_ids", "penalty review prompt"),
+                ("approval_message_id", "approval_message_ids", "penalty approval message"),
             )
-            if payload.get(key) is not None
+            for part in await parts_ending_at(db, int(payload["round_id"]), column, payload.get(key))
         ]
         return FollowOn(
             REVIEW_PROMPT,
