@@ -71,6 +71,7 @@ from leaguebot.framework.models.change import (
     DRAWN_KEYS,
     drawn_kept,
 )
+from leaguebot.core.models.classification_occasion import ClassificationOccasion
 from leaguebot.core.models.round import Round, RoundStatus
 from leaguebot.core.models.fault_source import FaultSource, source_of
 from leaguebot.core.models.season import SeasonStage
@@ -116,6 +117,7 @@ from leaguebot.results.services.publishing.results_post_service import (
     produce_cancelled_session_line,
     produce_session_results,
     produce_standings,
+    set_classification_message_id_on,
     set_standings_message_id_on,
     standings_display_names,
 )
@@ -1094,6 +1096,9 @@ async def _post_standings(
         ))
         if not table.edited:
             new.extend(table.new)
+    superseded = await _superseded_standings(ctx.db_path, division_id, round_id, channel_id)
+    for channel_of, message_id, what_of in superseded.messages:
+        then.extend(_deletes(channel_of, [message_id], what_of))
     result = {
         "tables": [
             {"new": t.new, "old": t.old, "edited": t.edited, "championship": t.championship}
@@ -1101,6 +1106,7 @@ async def _post_standings(
         ],
         "new": new, "channel_id": channel_id,
         "division_id": division_id, "round_id": round_id,
+        "superseded_rounds": superseded.rounds, "opening": superseded.opening,
     }
     failed = next((t for t in tables if t.fault is not None), None)
     fault = failed.fault if failed is not None else None
@@ -1125,6 +1131,65 @@ async def _post_standings(
     return StepResult(
         result={**result, **drawn.result()}, lines=lines, linked=drawn.linked, then=tuple(then)
     )
+
+
+@dataclasses.dataclass(frozen=True)
+class _Superseded:
+    """What a standings post under "only the latest" takes down, as the job finds it when it runs:
+    each message with the channel it stands in and what to call it, the rounds' ids to clear
+    (round and championship) and the opening classification's (championship)."""
+
+    messages: list[tuple[int, int, str]] = dataclasses.field(default_factory=list)
+    rounds: list[tuple[int, str]] = dataclasses.field(default_factory=list)
+    opening: list[str] = dataclasses.field(default_factory=list)
+
+
+def _standing_messages(
+    row: aiosqlite.Row, championship: str, present: int, what: str, into: _Superseded
+) -> bool:
+    """Add to *into* every message *row* records for *championship*, in the channel it was posted
+    in, and say whether it recorded any."""
+    anchor = row[_STANDINGS_ID_COLUMNS[championship]]
+    if not anchor:
+        return False
+    posted = _parse_ids(row[_STANDINGS_IDS_COLUMNS[championship]]) or [int(anchor)]
+    channel = standing_posts.posted_in(row[_STANDINGS_CHANNEL_COLUMNS[championship]], present)
+    for message_id in dict.fromkeys((int(anchor), *posted)):
+        into.messages.append((channel, message_id, what))
+    return True
+
+
+async def _superseded_standings(
+    db_path: str, division_id: int, round_id: int, present: int
+) -> _Superseded:
+    """What *round_id*'s standings post takes down where the league keeps only the latest round's:
+    every other round's standings of the division and its opening classification, each in the
+    channel it was posted in, read when the job runs. Never the final classification, which stands
+    beside the last round's. Nothing where every round's standings are kept.
+
+    *present* is the division's standings channel, where one was posted without its channel
+    recorded."""
+    found = _Superseded()
+    async with get_connection(db_path) as db:
+        if await standings_kept_on(db) is not StandingsKept.LATEST:
+            return found
+        rows = await (await db.execute(
+            "SELECT * FROM round_standings_posts WHERE division_id = ? AND round_id != ?",
+            (division_id, round_id),
+        )).fetchall()
+        opening = await (await db.execute(
+            "SELECT * FROM classification_posts WHERE division_id = ? AND occasion = ?",
+            (division_id, ClassificationOccasion.SEASON_OPENING.value),
+        )).fetchone()
+    for row in rows:
+        for championship in _STANDINGS_ID_COLUMNS:
+            if _standing_messages(row, championship, present, "round's standings", found):
+                found.rounds.append((int(row["round_id"]), championship))
+    if opening is not None:
+        for championship in _STANDINGS_ID_COLUMNS:
+            if _standing_messages(opening, championship, present, "opening classification", found):
+                found.opening.append(championship)
+    return found
 
 
 def _left_posted(kept: dict[str, Any] | None) -> bool:
@@ -1236,6 +1301,17 @@ async def _record_standings_post(
             db, result.result["division_id"], result.result["round_id"],
             new[0] if new else None, table["championship"],
             message_ids=json.dumps(new) if new else None, channel_id=result.result["channel_id"],
+        )
+    # What the post took down under "only the latest" is forgotten with it, so that nothing later
+    # reaches for a message already gone.
+    for round_id, championship in result.result.get("superseded_rounds", []):
+        await set_standings_message_id_on(
+            db, result.result["division_id"], round_id, None, championship
+        )
+    for championship in result.result.get("opening", []):
+        await set_classification_message_id_on(
+            db, result.result["division_id"], ClassificationOccasion.SEASON_OPENING, None,
+            championship,
         )
 
 

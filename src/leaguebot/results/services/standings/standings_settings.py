@@ -20,7 +20,6 @@ from leaguebot.framework.services.queue.change_types import CheckContext
 from leaguebot.framework.services.queue.setting_change import SAVE, Saved, Setting
 from leaguebot.results.models.standings_kept import StandingsKept
 from leaguebot.results.models.switch import SWITCH_KEY
-from leaguebot.results.services.points.points_settings import MODULE_OFF
 
 if TYPE_CHECKING:
     import aiosqlite
@@ -28,6 +27,11 @@ if TYPE_CHECKING:
     from leaguebot.framework.services.switches.module_service import ModuleService
 
 STANDINGS_KEPT = "results.setting.standings_kept"
+
+#: The refusal where results is off, worded as the points settings' own (`points_settings.MODULE_OFF`)
+#: and held here rather than imported: the review posting reads this module's `standings_kept_on`,
+#: and importing the points settings from here would close a cycle through the channel settings.
+MODULE_OFF = "\u274c The Results & Standings module is not enabled on this server."
 
 #: How a value reads in a reply and in an acknowledgement.
 _REPLY_WORDS = {StandingsKept.EVERY_ROUND: "every round's", StandingsKept.LATEST: "only the latest"}

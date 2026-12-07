@@ -1202,9 +1202,6 @@ async def test_each_later_round_s_standings_are_headed_with_its_own_round_number
 # Only the latest round's standings kept (#721)
 # ---------------------------------------------------------------------------
 
-#: Why each test of a league keeping only the latest round's standings fails until it is built.
-NO_LATEST = "#721: there is no setting to keep only the latest round's standings yet"
-
 
 async def _keep_only_the_latest(league: _League, *, raced: tuple[int, ...] = ()) -> None:
     """The league keeping only the latest round's standings (`/results standings keep
@@ -1262,7 +1259,6 @@ def _headed(league: _League) -> set[int]:
     }
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LATEST)
 async def test_with_only_the_latest_kept_a_correction_reposts_only_the_latest_round_s_standings(
     tmp_path
 ):
@@ -1407,7 +1403,6 @@ def _first_touched(league: _League, message_id: int | None) -> int:
     )
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LATEST)
 async def test_with_only_the_latest_kept_a_round_s_standings_replace_the_previous_round_s(
     tmp_path
 ):
@@ -1437,7 +1432,6 @@ async def test_with_only_the_latest_kept_a_round_s_standings_replace_the_previou
     assert OLD_RESULTS in league.channel(RESULTS_CHANNEL).messages
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LATEST)
 async def test_with_only_the_latest_kept_the_first_round_s_standings_replace_the_opening_classification(
     tmp_path
 ):
