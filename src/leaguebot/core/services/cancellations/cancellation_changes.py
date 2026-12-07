@@ -1021,7 +1021,6 @@ def round_cancel_change(
     steps: dict[str, Step] = {
         **_follow_steps(seasons=seasons, drawing=drawing),
         **steps_of_the_modules(cancellation_steps),
-        UNARM_CALLED_OFF: _unarm_called_off_step(round_jobs),
         UNARM: Step(
             UNARM, StepKind.ACT, unarm,
             describe=_named(
