@@ -97,7 +97,7 @@ REDRAW = "redraw"
 #: What the maintainer's paste is called in the log, in the success line.
 BULK_COMMAND = "/attendance test rsvp"
 
-#: An answer as a log line gives it.
+#: An answer as a log line and `/attendance answers` give it.
 STATUS_WORDS = {
     CheckInAnswer.ACCEPTED: "accepted",
     CheckInAnswer.TENTATIVE: "tentative",

@@ -40,6 +40,14 @@ _ANSWERS = (
 )
 
 
+def driver_named(name: tuple[str, str | None]) -> str:
+    """A driver as attendance's check-in lines name one, from their *name* as core's
+    `driver_service.driver_names_for_profiles` gives it: their mention, with the name a test
+    driver goes by. The one wording the log's record and `/attendance answers` share."""
+    discord_user_id, test_display_name = name
+    return f"<@{discord_user_id}>" + (f" ({test_display_name})" if test_display_name else "")
+
+
 async def checkin_record(db_path: str, division: Any, round_id: int) -> str:
     """The log-channel record of *round_id*'s check-in in *division*, or "" where it had none.
 
@@ -80,8 +88,7 @@ async def checkin_record(db_path: str, division: Any, round_id: int) -> str:
         return int(names[row["driver_profile_id"]][0])
 
     def _name(row: Any) -> str:
-        discord_user_id, test_display_name = names[row["driver_profile_id"]]
-        return f"<@{discord_user_id}>" + (f" ({test_display_name})" if test_display_name else "")
+        return driver_named(names[row["driver_profile_id"]])
 
     ordered = sorted(rows, key=_sort_key)
     lines = [

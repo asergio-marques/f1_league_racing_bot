@@ -13,20 +13,13 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer
 from leaguebot.attendance.services.check_in.attendance_config_service import RsvpOutcome
+from leaguebot.attendance.services.check_in.check_in_answer_changes import STATUS_WORDS
+from leaguebot.attendance.services.check_in.check_in_record import driver_named
 from leaguebot.core.services.cancellations.cancellation_notice_service import round_label
 from leaguebot.core.services.drivers import driver_service
 from leaguebot.framework.db.database import get_connection
 from leaguebot.utils.messages import discord_ts
-
-#: An answer as the listing words it.
-_WORDS = {
-    CheckInAnswer.ACCEPTED: "accepted",
-    CheckInAnswer.TENTATIVE: "tentative",
-    CheckInAnswer.DECLINED: "declined",
-    NO_ANSWER: "no answer",
-}
 
 #: Why a press was refused, as the listing words it, by the `RsvpOutcome` the table holds.
 _REFUSALS = {
@@ -48,7 +41,7 @@ def _entry_line(entry: Any) -> str:
     A press repeating the answer held was refused for that and not for the clock, so the moment
     explains nothing there and is not shown, though it is kept.
     """
-    line = f"  {discord_ts(_moment(entry['answered_at']), 'f')} {_WORDS[entry['answer']]}"
+    line = f"  {discord_ts(_moment(entry['answered_at']), 'f')} {STATUS_WORDS[entry['answer']]}"
     if entry["refused"] is None:
         return line
     line += f" — refused: {_REFUSALS[entry['refused']]}"
@@ -97,8 +90,7 @@ async def answer_history(db_path: str, division: Any, round_row: Any) -> str:
     )
 
     def _who(row: Any) -> str:
-        discord_user_id, test_display_name = names[row["driver_profile_id"]]
-        return f"<@{discord_user_id}>" + (f" ({test_display_name})" if test_display_name else "")
+        return driver_named(names[row["driver_profile_id"]])
 
     by_row: dict[int, list[Any]] = {}
     for entry in sorted(entries, key=lambda e: (_moment(e["answered_at"]), e["id"])):
@@ -110,7 +102,7 @@ async def answer_history(db_path: str, division: Any, round_row: Any) -> str:
     )
     blocks = [title]
     for row in answered:
-        standing = _WORDS.get(row["rsvp_status"], row["rsvp_status"])
+        standing = STATUS_WORDS.get(row["rsvp_status"], row["rsvp_status"])
         lines = [f"{_who(row)} — standing: {standing}"]
         lines += [_entry_line(entry) for entry in by_row[row["id"]]]
         blocks.append("\n".join(lines))
