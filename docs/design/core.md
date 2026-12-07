@@ -335,9 +335,9 @@ declares every attribute the builder attaches (`framework.md`, "How the code is 
 | Group | Cog | Commands |
 |---|---|---|
 | `/bot` | `bot_cog` | `init`, `log-channel`, `interaction-channel`, `interaction-role`, `admin-role`, `base-role`, `driver-role`, `hub-channel`, `pack`, `factory-reset` |
-| `/season` | `season_cog` | `setup`, `placements-review`, `config-review`, `status`, `cancel`, `abort`, `complete` |
+| `/season` | `season_cog` | `setup`, `placements-review`, `config-review`, `status`, `cancel`, `abort`, `complete`, `rearm` |
 | `/division` | `division_cog` | `add`, `duplicate`, `delete`, `rename`, `amend`, `cancel`, `lineup-channel`, `calendar-channel`, `calendar-sync` |
-| `/round` | `round_cog` | `add`, `add-bulk`, `add-xml`, `amend`, `delete`, `cancel` |
+| `/round` | `round_cog` | `add`, `add-bulk`, `add-xml`, `amend`, `delete`, `cancel`, `rearm` |
 | `/driver` | `driver_cog` (the member's), `driver_test_cog` (test mode's) | `reassign`, `assign`, `assign-bulk`, `unassign`, `move`, `release`, `reject`, `sack`, in each |
 | `/team` | `team_cog` | `add`, `modify`, `remove`, `list`, `lineup`, `reserve-role` |
 | `/module` | `module_cog` | `enable`, `disable` |
@@ -445,7 +445,8 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `core.round_amend` | `/round amend` while the season is set up | the round, renumbered | — |
 | `core.round_delete` | `/round delete` | the round and its sessions, renumbered | — |
 | `season.round.amend` | `/round amend` on an ongoing season | the round, the modules' part (`round_amended`) and the audit entries | timed work armed again; the modules' posts and clean-ups |
-| `season.round.rearm` | a cancellation refused in its save | none | the round's timed work armed again |
+| `season.round.rearm` | a cancellation refused in its save, `/round rearm`, or a `season.rounds.rearm` | none | the round's timed work, or its next-day clean-ups alone, armed again |
+| `season.rounds.rearm` | `/round rearm` with no round, `/season rearm` | none: one `season.round.rearm` asked for each round owing work | the rounds' timed work armed again, each logging its own line |
 | `season.round.cancel`, `season.division.cancel` | `/round cancel`, `/division cancel` | the rounds cancelled, the division finished, the season moved on | the modules' notices, the calendar, the closing line |
 | `season.cancel` | `/season cancel` on an ongoing season | `apply`: the divisions and rounds cancelled; then `end`: history, driver pass, season cancelled | the swap of the `/driver` and `/signup` commands, notices, calls taken down, calendars, roles |
 | `season.complete` | `/season complete` | `settle`, then `end` (history, driver pass, season completed) | each division's final posts and the roles, planned by `settle` and run before `end`; after `end`, where test mode was on, the swap of the `/driver` and `/signup` commands |
@@ -528,8 +529,9 @@ recur:
   (`driver_commands.swap_test_mode_commands_step`), each of which ends on a fault instead.
   `/season setup`'s docstring says why its save stops the lane where `/bot init`'s does not.
 - **A step the league cannot discard** is marked so where dropping it would leave a season or a
-  round stuck: the approval's arming, an amendment's arming, a cancellation's save, a re-arming's
-  two jobs, and a review's `forget`. The mid-season confirmation has none, for the reason its
+  round stuck: the approval's arming, an amendment's arming, a cancellation's save, and a review's
+  `forget`. A re-arming's two jobs can be discarded, since `/round rearm` puts the work back, and
+  the stop notice and the log name it. The mid-season confirmation has none, for the reason its
   docstring gives.
 
 ---
@@ -583,6 +585,18 @@ they serve are `architecture.md`'s, "Timed work and restarts"; what follows is c
   round. **The amendment and re-arming** take them from each module's `round_armed`, a
   `RoundArming`, and a round already raced, or ended not held, is armed its clean-up leads alone,
   from the approval's read (`read_round_leads`).
+- **A re-arming** is one change (`round_rearm_change`) with two askers, told apart by the command
+  in its payload. The bot's, after a refused cancellation, keeps the scope it was asked with. A
+  league manager's `/round rearm`, and each re-arming a `season.rounds.rearm` asks, judge the
+  scope from the round when it runs, through `rearm_owed` (`core/models/round.py`), the one
+  judge the refused cancellation's follow-on asks too, so that a round's owed work is decided in
+  one place. A member's request is refused by its season's stage, as `/round cancel` is; a bot's
+  is dropped, since a refusal would stop its lane. The arming takes the round's standing jobs
+  down by the round's id before it arms, since a job left under a number the round no longer
+  has would otherwise fire beside the new one. `season.rounds.rearm` arms nothing: its one job
+  asks a re-arming for each round owing work. A re-arming's judging and arming can be discarded,
+  the arming only where the judging went through; a discard leaves the round as it stands, and
+  `/round rearm` is the remedy.
 - **`results_left_to_advance`** is core's one rule for whether test mode leaves the submission to
   the advance; where it does, the approval and the amendment drop the leads marked as left to it.
 - **`sign_up_kinds`** is where a module signs its round kinds up at build; `RoundJobs` knows a job
@@ -855,6 +869,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 
 | Constraint | Stated in | Pinned by |
 |---|---|---|
+| A re-arming takes the round's standing jobs down before it arms, so a job left under a stale round number does not fire beside the new one | `round_amend_change`'s `arm` docstring | `test_a_re_arming_takes_down_a_job_left_under_the_round_s_old_number` |
 | `server_configs` holds one row; the claim's condition is in its statement, so two servers cannot both win; releasing the claim keeps the row | `config_service`'s docstring, `ConfigService.claim_on` | `test_a_single_row_table_refuses_a_second_row`, `test_only_one_server_claims_a_released_row`, `test_releasing_the_claim_keeps_what_is_the_league_s` |
 | One live season, held by the schema rather than each reader | `idx_seasons_one_live`; `tests/core/test_one_live_season_per_server.py`'s docstring | `test_a_second_live_season_is_refused` |
 | A placed driver's seat stops a division's delete | `delete_division_on` | `test_a_division_with_a_driver_placed_in_it_is_not_deleted` |
