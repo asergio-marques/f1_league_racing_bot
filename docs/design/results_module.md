@@ -180,7 +180,8 @@ payload, so a stop loses none of it. `clear_held_reviews` empties the store on `
 
 **A prompt, an appeals prompt or an approval question may be several messages**
 (`review_message_parts`). Each carries what a manager has staged and attendance's warning of the
-sanctions approving applies, and nothing is trimmed to fit Discord's limit: the text is divided
+sanctions approving applies, and nothing is trimmed to fit Discord's limit (results
+specification, "Penalties and appeals are settled in the submission channel"): the text is divided
 through `chunk_message`, the parts are posted one after another and the buttons sit on the last
 alone. *Rejected:* cutting the staged lists and the warning to a count, which would hide a driver
 the manager is about to sanction. *Rejected:* a second id column for a second message, which cannot
@@ -843,9 +844,10 @@ is off. Results supplies what only it reads: the division's latest approved roun
 (`latest_round_reached`, in `review_state`), the mode (a report approval's first pass, an amendment's last stage or a points
 amendment's review) and the pardons staged. It places the lines on the review's prompt, its
 approval question, an amendment's appeals prompt and the `/results amend review` panel, and none on
-an amendment's report stage, which sanctions nobody. The panel is sent through `chunk_message` as
-the prompts are, the view on its last part. The warning is read when the message is drawn, so it is
-advisory: every change judges again when it runs.
+an amendment's report stage, which sanctions nobody (results specification, "Penalties and appeals
+are settled in the submission channel" and "Changing points system mid-season"). The panel is sent
+through `chunk_message` as the prompts are, the view on its last part. The warning is read when the
+message is drawn, so it is advisory: every change judges again when it runs.
 
 Turning results off takes attendance with it where the league confirmed it: the builder hands
 `register_change_types` attendance's switch-off as `attendance_off_on`, which `switch_off` calls on
