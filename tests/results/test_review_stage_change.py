@@ -21,6 +21,7 @@ message 8901 standing in submission channel 702, Lewis (101) and Max (102) in it
 """
 from __future__ import annotations
 
+import json
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -63,6 +64,13 @@ KIND = "results.review.stage"
 CONFIRM_KIND = "results.review.confirm"
 LANE = f"channel:{SUBMISSION_CHANNEL}"
 APPEALS_PROMPT = 8902
+#: The earlier part of a prompt and of an appeals prompt each posted in two, the part carrying the
+#: buttons being `PROMPT` and `APPEALS_PROMPT` (#722).
+EARLIER_PROMPT_PART, EARLIER_APPEALS_PART = 8890, 8892
+NOT_REDRAWN_WHOLE = (
+    "#722: a redraw edits only the last part of a prompt or appeals prompt posted in several, "
+    "leaving its earlier parts standing"
+)
 
 
 def _state(league: ReviewLeague, *, staged: Any = (), approval: int | None = None,
@@ -142,13 +150,62 @@ async def _approval_row(db_path: str) -> Any:
     )
 
 
-async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_comes(tmp_path):
+async def _in_two_parts(league: ReviewLeague, state: Any, *, appeals: bool = False) -> None:
+    """Round 3's prompt (or appeals prompt) stands in two parts (#722): an earlier part, and the
+    one carrying the buttons that the channel's row and *state* already name. The row and *state*
+    keep both ids, in the order posted."""
+    column = "appeals_prompt_message_ids" if appeals else "prompt_message_ids"
+    parts = [EARLIER_APPEALS_PART, APPEALS_PROMPT] if appeals else [EARLIER_PROMPT_PART, PROMPT]
+    league.channel(SUBMISSION_CHANNEL).seed(parts[0], "review, part 1")
+    async with get_connection(league.db_path) as db:
+        await db.execute(f"UPDATE round_submission_channels SET {column} = ?",
+                         (json.dumps(parts),))
+        await db.commit()
+    setattr(state, column, list(parts))
+
+
+async def _redrawn_whole(league: ReviewLeague, *, appeals: bool = False) -> list[int]:
+    """The parts the channel's row now names for round 3's prompt (or appeals prompt), having
+    checked that the redrawn prompt, short enough for one message, stands as one, posted or edited
+    by the redraw, that the buttons' id is it, and that no part of the prompt as it stood before
+    the redraw is left standing beside it. Returns the parts."""
+    column = "appeals_prompt_message_ids" if appeals else "prompt_message_ids"
+    old = [EARLIER_APPEALS_PART, APPEALS_PROMPT] if appeals else [EARLIER_PROMPT_PART, PROMPT]
+    row = await one(
+        league.db_path,
+        f"SELECT {column} AS parts, {column[:-1]} AS buttons FROM round_submission_channels "
+        "WHERE round_id = ?",
+        ROUND_ID,
+    )
+    parts = json.loads(row["parts"])
+    standing = league.channel(SUBMISSION_CHANNEL).messages
+    assert len(parts) == 1 and parts[0] in standing
+    events = league.events
+    assert ("edit", SUBMISSION_CHANNEL, parts[0]) in events or (
+        "send", SUBMISSION_CHANNEL, parts[0]) in events
+    assert row["buttons"] == parts[-1]
+    assert [part for part in old if part in standing and part not in parts] == []
+    return parts
+
+
+@pytest.mark.parametrize("split", [
+    pytest.param(False, id="one-message"),
+    pytest.param(True, id="two-parts",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_REDRAWN_WHOLE)),
+])
+async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_comes(
+    tmp_path, split,
+):
     """Alex adds a five-second penalty for Lewis in round 3's review. He is answered at once that
     it is under way, and nothing is redrawn yet; the staging is a change on round 3's lane. When
     the queue runs it, the prompt is redrawn with the penalty's Remove button, notifying nobody,
-    and his answer is updated with what was staged."""
+    and his answer is updated with what was staged. Where the prompt stood in two parts (#722),
+    the redrawn prompt, short enough for one, stands whole: no part of the old prompt is left
+    standing beside it, the row names every part it now has, and the buttons sit on its last."""
     league = await review_league(tmp_path)
     state = _state(league)
+    if split:
+        await _in_two_parts(league, state)
     interaction = _alex(league)
 
     await _add_penalty(state, interaction)
@@ -162,11 +219,15 @@ async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_co
 
     [change] = await changes_of(league.db_path, KIND)
     assert change["state"] == "DONE"
+    assert "Staged Penalty" in updated_reply(interaction)
+    if split:
+        parts = await _redrawn_whole(league)
+        assert "Remove #1" in _labels(league, parts[-1])
+        return
     assert _edited(league, PROMPT)
     assert "Remove #1" in _labels(league, PROMPT)
     redraw = league.channel(SUBMISSION_CHANNEL).messages[PROMPT].edit.await_args
     assert notified(redraw.kwargs.get("allowed_mentions")) == NOBODY
-    assert "Staged Penalty" in updated_reply(interaction)
 
 
 async def test_a_staging_against_a_replaced_prompt_is_not_due(tmp_path):
@@ -278,12 +339,19 @@ async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path):
     assert "withdraw_approval" in names
 
 
-async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path):
+@pytest.mark.parametrize("split", [
+    pytest.param(False, id="one-message"),
+    pytest.param(True, id="appeals-prompt-in-two-parts",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_REDRAWN_WHOLE)),
+])
+async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, split):
     """Attendance is on and Max (102) gave no answer to round 3's check-in. Alex stages a NO_RSVP
     pardon for him: it is a staging change on round 3's lane, and the prompt is redrawn with its
     Remove Pardon button when it runs. In a second league whose round 3 awaits its appeal
     verdicts, Alex adds a correction for Lewis: it too is a staging change on the round's lane,
-    and the appeals prompt is redrawn when it runs, notifying nobody."""
+    and the appeals prompt is redrawn when it runs, notifying nobody. Where the appeals prompt
+    stood in two parts (#722), the redrawn one stands whole: no part of the old one is left
+    standing beside it, the row names every part it now has, and the buttons sit on its last."""
     from leaguebot.results.services.review.penalty_review_views import AddPardonModal
 
     league = await review_league(tmp_path, attendance=True)
@@ -312,12 +380,20 @@ async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path):
                                   appeals_prompt=APPEALS_PROMPT)
     appeals.channel(SUBMISSION_CHANNEL).seed(APPEALS_PROMPT, "appeals review")
 
-    await _add_penalty(_state(appeals, appeals=True), _alex(appeals), appeals=True)
+    appeals_state = _state(appeals, appeals=True)
+    if split:
+        await _in_two_parts(appeals, appeals_state, appeals=True)
+
+    await _add_penalty(appeals_state, _alex(appeals), appeals=True)
 
     assert not _edited(appeals, APPEALS_PROMPT)
     [change] = await changes_of(appeals.db_path, KIND)
     assert _lane(change) == LANE
     await run_queue(appeals.bot)
+    if split:
+        parts = await _redrawn_whole(appeals, appeals=True)
+        assert "Remove #1" in _labels(appeals, parts[-1])
+        return
     assert _edited(appeals, APPEALS_PROMPT)
     assert "Remove #1" in _labels(appeals, APPEALS_PROMPT)
     redraw = appeals.channel(SUBMISSION_CHANNEL).messages[APPEALS_PROMPT].edit.await_args
