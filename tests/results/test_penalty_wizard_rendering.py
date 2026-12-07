@@ -51,7 +51,6 @@ DIVISION_ID = 11
 DRIVER_A = 4001
 DRIVER_B = 4002
 
-NOT_WARNED = "#722: the review prompt carries no warning of the sanctions approving applies"
 NOT_SPLIT = "#722: a prompt too long for one message is posted as one, past Discord's limit"
 NOT_WARNED_ON_APPEALS = (
     "#722: an amendment's appeals prompt carries no warning of the sanctions approving applies"
@@ -441,7 +440,6 @@ async def _a_later_round_final(db_path: str) -> None:
         await db.commit()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_WARNED)
 @pytest.mark.parametrize("later_round_final", [False, True], ids=["latest", "out_of_order"])
 async def test_the_prompt_warns_of_each_sanction_approving_applies(tmp_path, later_round_final):
     """**Approve** on the prompt commits the round at once (#722), so the prompt itself names, after
@@ -496,7 +494,6 @@ class _Channel:
         return message
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_SPLIT)
 async def test_a_prompt_too_long_for_one_message_is_split_posting_every_line(tmp_path):
     """Sixty attendees, forty staged penalties and forty drivers warned of make a prompt several
     messages long. It is posted in as many parts as it needs (#722), each within Discord's limit,

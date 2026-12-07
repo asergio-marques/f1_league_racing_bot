@@ -62,6 +62,7 @@ from leaguebot.results.services.review.review_state import (
     _review_moved_on,
     _shown,
     _staged_named,
+    latest_round_reached,
 )
 
 log = logging.getLogger(__name__)
@@ -71,8 +72,27 @@ log = logging.getLogger(__name__)
 # Prompt rendering
 # ---------------------------------------------------------------------------
 
+async def _sanction_warning(state: PenaltyReviewState) -> list[str]:
+    """Attendance's warning of the sanctions approving the review applies (#722), as lines to
+    place whole, or none: for a first pass, which applies them on approving its reports. An
+    amendment's report stage sanctions nobody, and its last stage warns on the appeals prompt.
+
+    The review is judged at the round under review, the division's latest approved round being the
+    last the attendance cascade from it reaches, and the pardons staged on it are counted. Asked
+    of attendance and placed as given: the rule and the wording are its own."""
+    if state.is_amendment:
+        return []
+    async with get_connection(state.db_path) as db:
+        latest = await latest_round_reached(db, state.round_id, state.division_id)
+    return await state.attendance.sanction_warnings(
+        state.division_id, subject_round_id=state.round_id, latest_round_id=latest,
+        mode="review", pardons=state.staged_pardons,
+    )
+
+
 async def _render_prompt_content(state: PenaltyReviewState) -> str:
-    """Build the text content for the penalty review prompt message."""
+    """Build the text content for the penalty review prompt message: the staged penalties and
+    pardons, and after them attendance's warning of the sanctions approving applies (#722)."""
     lines: list[str] = [
         f"🏁 **Penalty Review — Round {state.round_number} | {state.division_name}**",
         "",
@@ -167,6 +187,10 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
                 f"  • {_mention(pardon.driver_user_id)} — **{pardon.pardon_type}** "
                 f"*(justification logged)*  ← Remove Pardon #{i} below"
             )
+
+    warning = await _sanction_warning(state)
+    if warning:
+        lines += ["", *warning]
 
     return "\n".join(lines)
 
@@ -791,6 +815,10 @@ async def _show_approval_step(
     than leaving two approvals standing, and the one posted is recorded so that its buttons can
     tell it from any other.
 
+    **It warns of the sanctions its Approve applies** (#722): attendance's lines naming each
+    driver approving moves to Reserve or sacks, after the pardons, whatever is staged; none on an
+    amendment's, whose last stage warns.
+
     **It lists what its Approve commits, the attendance pardons included** (#403). It is reached
     only with no penalty staged — the prompt's own Approve takes a staged list at once — so a
     review holding only pardons, a first pass's or an amendment's, was approved on a message
@@ -802,6 +830,8 @@ async def _show_approval_step(
         for p in state.staged_pardons
     ]
     pardon_heading = f"**Staged Attendance Pardons ({len(pardons)}):**"
+    warning = await _sanction_warning(state)
+    after = ["", *warning] if warning else []
     if state.staged:
         lines = ["**Review and approve the following penalties:**", ""]
         for i, sp in enumerate(state.staged, 1):
@@ -810,19 +840,22 @@ async def _show_approval_step(
             lines.append(f"{i}. <@{await _shown(state, sp.driver_user_id)}> | {sl} | **{pl}**")
         if pardons:
             lines += ["", pardon_heading, *pardons]
+        lines += after
     elif pardons:
         lines = [
             "✅ **No penalties staged.**",
             "",
             pardon_heading,
             *pardons,
+            *after,
             "",
             "Approve to move on to the appeals with no penalty applied and these pardons granted.",
         ]
     else:
         lines = [
             "✅ **No penalties staged.** "
-            "Approve to move on to the appeals with no penalty applied."
+            "Approve to move on to the appeals with no penalty applied.",
+            *after,
         ]
     content = "\n".join(lines)
 

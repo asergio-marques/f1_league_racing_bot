@@ -53,9 +53,6 @@ CHANNEL_ID = 700
 PROMPT_ID = 880001
 PRESSED_AT = datetime(2026, 2, 1, 20, 0, tzinfo=timezone.utc)
 
-NOT_WARNED = "#722: the approval question carries no warning of the sanctions approving applies"
-NOT_SPLIT = "#722: an approval question too long for one message is posted as one"
-
 #: Attendance's warning of the sanctions approving applies, as the hook would draw it.
 WARNING = [
     "**Attendance limits reached on approval (1):**",
@@ -270,7 +267,6 @@ async def _a_later_round_final(db_path: str) -> None:
         await db.commit()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_WARNED)
 @pytest.mark.parametrize(
     "penalty, pardons, later_round_final",
     [(True, True, False), (False, True, False), (False, False, False), (True, True, True)],
@@ -320,7 +316,6 @@ async def test_an_amendment_s_approval_question_carries_no_warning(tmp_path):
     assert WARNING[0] not in message
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_SPLIT)
 async def test_an_approval_question_too_long_for_one_message_is_split_posting_every_line(tmp_path):
     """Eighty staged penalties and forty drivers warned of make a question several messages long.
     It is posted in as many parts as it needs (#722), each within Discord's limit, every line
