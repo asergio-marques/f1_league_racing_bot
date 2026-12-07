@@ -985,9 +985,6 @@ async def test_the_rebuild_reposts_every_round_s_results_and_standings_in_round_
     assert OLD_ROUND_RESULTS[CANCELLED_ROUND_ID] in league.channel(RESULTS_CHANNEL).messages
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#721: there is no setting to keep only the latest round's standings yet"
-)
 async def test_an_amendment_s_rebuild_with_only_the_latest_kept_draws_no_earlier_round_s_standings(
     tmp_path,
 ):

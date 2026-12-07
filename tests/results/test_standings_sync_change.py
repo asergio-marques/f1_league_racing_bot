@@ -226,9 +226,6 @@ async def test_a_standings_sync_deletes_each_old_table_after_its_new_one(tmp_pat
     assert deleted == [OLD_STANDINGS, OLD_LATER_STANDINGS]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#721: there is no setting to keep only the latest round's standings yet"
-)
 async def test_a_standings_sync_with_only_the_latest_kept_leaves_only_the_latest_round_s_standings(
     tmp_path,
 ):
