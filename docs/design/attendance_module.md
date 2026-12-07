@@ -173,7 +173,7 @@ topic. The table names a service by its file.
 
 | Folder | Services | Chiefly writes |
 |---|---|---|
-| `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided and written with its history row, the call's rows, and `rsvp_lock` and `derive_checkin_deadline`, the rules of the lock and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed, the last notice's text, the call's graphic), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_answer_history` (every press of a round's call, read on its own connection and written to nothing, for `/attendance answers`), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), and the check-in's four changes, below | `driver_round_attendance`, `check_in_answers`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
+| `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided and written with its history row, the call's rows, and `rsvp_lock`, `lock_moment` and `derive_checkin_deadline`, the rules of the lock, of the moment it is judged against and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed, the last notice's text, the call's graphic), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_answer_history` (every press of a round's call, read on its own connection and written to nothing, for `/attendance answers`), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), and the check-in's four changes, below | `driver_round_attendance`, `check_in_answers`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
 | `scoring/` | `attendance_scoring` (who attended and the points a round confers), `attendance_recompute` (the one recompute of the stored copies, and what stands in the way of a recalculation), `attendance_pardons` | `driver_round_attendance`, `attendance_pardons` |
 | `sanctions/` | `attendance_sanctions` (who is owed one and its save), `attendance_sync_change` (`/attendance sync`, its cards among its jobs) | `driver_round_attendance` (the kind of sanction applied, `sanction`); the placement itself is core's, written on the handed connection |
 | `sheet/` | `attendance_sheet` (the rows, the graphic and its posting), `sheet_posting` (the `post_sheet` job, and the opening and final sheets) | `attendance_division_config` (the sheet's id and its channel) |
@@ -369,8 +369,8 @@ leaves the drawing to that one. Pinned by
 **The lock left the check so that a late press can be kept.** A press the lock bars, and one that
 repeats the answer held, is a press a manager may be asked about ("I did accept"), so it is written
 as refused in `check_in_answers`, with the moment it was pressed and the lock moment it was judged
-against (the deadline, or the round's start for a reserve who has not accepted, as `rsvp_lock`
-used it). Only a save writes, so the change's work is now to keep the press, and a late press is an
+against (the deadline, or the round's start for a reserve who has not accepted, as `lock_moment`
+chooses it for `rsvp_lock` too). Only a save writes, so the change's work is now to keep the press, and a late press is an
 outcome of the save, as an unchanged one already was. Judged in the check, it would be refused
 before any save and kept nowhere. *Rejected:* a second small change queued after an instant
 refusal, only to keep the record: more code and a second job for every late press. The price is
@@ -379,9 +379,9 @@ with the same log line, when its turn comes, which waits while the lane is stopp
 lock is judged against the press and not the save, a driver who pressed in time is never refused
 for the queue's lateness. A *refused* press by a driver holding no attendance row (placed after
 the call) has no row to hang from and is not kept; the specification's "Looking up a round's
-check-in answers" says so. The lock moment is a
-record of the judgement, written from what `rsvp_lock` compared, never a second subtraction beside
-`derive_checkin_deadline`. Do not put the lock back in the check.
+check-in answers" says so. The lock moment is written from
+`lock_moment`, the one choice of the moment that `rsvp_lock` also makes, never a second subtraction
+beside `derive_checkin_deadline`, so the record and the lock cannot differ. Do not put the lock back in the check.
 
 The maintainer's form asks the same kind with every entry of a paste, judged by no lock, as a
 rehearsal sets any state, and its answers are saved at the queue's clock and kept in the history as
