@@ -447,7 +447,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.round.amend` | `/round amend` on an ongoing season | the round, the modules' part (`round_amended`) and the audit entries | timed work armed again; the modules' posts and clean-ups |
 | `season.round.rearm` | a cancellation refused in its save | none | the round's timed work armed again |
 | `season.round.cancel`, `season.division.cancel` | `/round cancel`, `/division cancel` | the rounds cancelled, the division finished, the season moved on | the modules' notices, the calendar, the closing line |
-| `season.cancel` | `/season cancel` | `apply`: the divisions and rounds cancelled; then `end`: history, driver pass, season cancelled | the swap of the `/driver` and `/signup` commands, notices, calls taken down, calendars, roles |
+| `season.cancel` | `/season cancel` on an ongoing season | `apply`: the divisions and rounds cancelled; then `end`: history, driver pass, season cancelled | the swap of the `/driver` and `/signup` commands, notices, calls taken down, calendars, roles |
 | `season.complete` | `/season complete` | `settle`, then `end` (history, driver pass, season completed) | each division's final posts and the roles, planned by `settle` and run before `end`; after `end`, where test mode was on, the swap of the `/driver` and `/signup` commands |
 | `season.abort` | `/season abort`, and `/season cancel` before the season is raced (`CANCEL_BEFORE_RACED_STAGES`) | `end`: the driver pass and the season deleted | the swap of the `/driver` and `/signup` commands, signup channels, roles, portraits |
 | `season.wind_down` | a follow-on of what finished the last division | the season turned down to Pending completion | — |
