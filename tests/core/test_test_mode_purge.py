@@ -153,8 +153,8 @@ async def _results_messages(db) -> frozenset[int]:
         "'[3031, 3033]', '[3032, 3034]')"
     )
     await db.execute(
-        "INSERT INTO called_off_notes (division_id, round_id, channel_id, message_id) "
-        "VALUES (2, 2, '900', '3041')"
+        "INSERT INTO called_off_notes (division_id, round_id, channel_id, message_id, "
+        "channel_kind) VALUES (2, 2, '900', '3041', 'results')"
     )
     await db.execute(
         "INSERT INTO round_submission_channels (round_id, channel_id, created_at, "
