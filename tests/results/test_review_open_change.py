@@ -34,6 +34,7 @@ this file's own.
 """
 from __future__ import annotations
 
+import json
 import os
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -93,6 +94,13 @@ SUBMISSION_CHANNEL = 702
 OLD_RESULTS = 8800
 OLD_APPEALS_PROMPT = 8950
 CANCEL_MESSAGE = 8960
+#: The earlier part of a prompt, of an approval question and of an appeals prompt each posted in
+#: two, the parts carrying the buttons being `PROMPT`, `APPROVAL` and `OLD_APPEALS_PROMPT` (#722).
+EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART, EARLIER_APPEALS_PART = 8890, 8891, 8892
+NOT_REPLACED_WHOLE = (
+    "#722: a restart's repost replaces only the last part of a prompt, approval question or "
+    "appeals prompt posted in several"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -1312,25 +1320,42 @@ async def test_recovery_leaves_alone_a_round_whose_paste_is_queued_or_stopped(tm
     assert len(await changes_of(league.db_path, KIND)) == 1
 
 
+@pytest.mark.parametrize("split", [
+    pytest.param(False, id="one-message-each"),
+    pytest.param(True, id="two-parts-each",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_REPLACED_WHOLE)),
+])
 async def test_recovery_reopens_a_report_stage_through_the_queue_replacing_the_old_prompt(
-    tmp_path,
+    tmp_path, split,
 ):
     """Round 3 was in its report stage when the bot stopped, its interim results out, its
     prompt 8900 standing and the approval message of a staged list, 8901, saved on its row. The
     start-up puts the review back: one change on the league lane, carrying both ids, posts the
     fresh prompt itself and deletes the old prompt and the approval message; nothing is asked of
-    the round's lane."""
+    the round's lane. Where the old prompt and approval message each stood in two parts (#722),
+    every part of both is deleted once the fresh prompt stands, and the row names the fresh
+    prompt's parts alone, its buttons registered on the last of them."""
     league = await _league(tmp_path, name="recover_report", in_review=True,
                            results_posted=True, prompt=PROMPT,
                            round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE round_submission_channels SET approval_message_id = ?",
                          (APPROVAL,))
+        if split:
+            await db.execute(
+                "UPDATE round_submission_channels SET prompt_message_ids = ?, "
+                "approval_message_ids = ?",
+                (json.dumps([EARLIER_PROMPT_PART, PROMPT]),
+                 json.dumps([EARLIER_APPROVAL_PART, APPROVAL])),
+            )
         await db.commit()
+    old = [PROMPT, APPROVAL]
+    if split:
+        league.channel(SUBMISSION_CHANNEL).seed(EARLIER_PROMPT_PART, "penalty review, part 1")
+        league.channel(SUBMISSION_CHANNEL).seed(EARLIER_APPROVAL_PART, "approve, part 1")
+        old += [EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART]
 
     await _recover(league)
-
-    import json
 
     asked = await changes_of(league.db_path, KIND)
     assert len(asked) == 1
@@ -1339,16 +1364,25 @@ async def test_recovery_reopens_a_report_stage_through_the_queue_replacing_the_o
     assert await changes_of(league.db_path, "results.review.prompt") == []
     payload = json.loads(asked[0]["payload"])
     assert payload["publish"] is False
-    assert payload["old_prompt_id"] == PROMPT
-    assert payload["old_approval_id"] == APPROVAL
     prompts = _prompts(league)
     assert len(prompts) == 1
-    assert PROMPT not in league.channel(SUBMISSION_CHANNEL).messages
-    assert APPROVAL not in league.channel(SUBMISSION_CHANNEL).messages
-    assert _at(league, "send", SUBMISSION_CHANNEL, prompts[0]) < _at(
-        league, "delete", SUBMISSION_CHANNEL, PROMPT
-    )
+    standing = league.channel(SUBMISSION_CHANNEL).messages
+    assert [part for part in old if part in standing] == []
+    for part in old:
+        assert _at(league, "send", SUBMISSION_CHANNEL, prompts[0]) < _at(
+            league, "delete", SUBMISSION_CHANNEL, part
+        )
     assert league.sent_to(RESULTS_CHANNEL) == []
+    if split:
+        row = await _channel_row(league.db_path)
+        assert json.loads(row["prompt_message_ids"]) == prompts
+        assert row["prompt_message_id"] == prompts[0]
+        assert json.loads(row["approval_message_ids"] or "[]") == []
+        assert any(call.kwargs.get("message_id") == prompts[0]
+                   for call in league.bot.add_view.call_args_list)
+    else:
+        assert payload["old_prompt_id"] == PROMPT
+        assert payload["old_approval_id"] == APPROVAL
 
 
 @pytest.mark.parametrize("case", ["standing", "already-gone", "prompt-discarded"])
@@ -1433,13 +1467,30 @@ async def test_recovery_reopens_a_review_whose_open_was_discarded(tmp_path):
         assert (await cursor.fetchone())[0] == 1
 
 
-async def test_recovery_reposts_the_appeals_prompt_replacing_the_old_one(tmp_path):
+@pytest.mark.parametrize("split", [
+    pytest.param(False, id="one-message"),
+    pytest.param(True, id="two-parts",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_REPLACED_WHOLE)),
+])
+async def test_recovery_reposts_the_appeals_prompt_replacing_the_old_one(tmp_path, split):
     """The appeals prompt is posted again as a change, its id saved for the next restart and its
-    view registered so its buttons keep working across the next restart too."""
+    view registered so its buttons keep working across the next restart too. Where the old
+    appeals prompt stood in two parts (#722), both are deleted, and the row names the fresh
+    prompt's parts alone."""
     league = await _league(tmp_path, name="recover_appeals", in_review=True,
                            results_posted=True, appeals_prompt=OLD_APPEALS_PROMPT,
                            round_status=RoundStatus.AWAITING_APPEAL_VERDICTS.value)
     league.channel(SUBMISSION_CHANNEL).seed(OLD_APPEALS_PROMPT, "appeals review")
+    old = [OLD_APPEALS_PROMPT]
+    if split:
+        league.channel(SUBMISSION_CHANNEL).seed(EARLIER_APPEALS_PART, "appeals review, part 1")
+        async with get_connection(league.db_path) as db:
+            await db.execute(
+                "UPDATE round_submission_channels SET appeals_prompt_message_ids = ?",
+                (json.dumps([EARLIER_APPEALS_PART, OLD_APPEALS_PROMPT]),),
+            )
+            await db.commit()
+        old.append(EARLIER_APPEALS_PART)
 
     await _recover(league)
 
@@ -1448,8 +1499,11 @@ async def test_recovery_reposts_the_appeals_prompt_replacing_the_old_one(tmp_pat
     assert asked[0]["origin"] == "BOT"
     prompts = _prompts(league, "AppealsReviewView")
     assert len(prompts) == 1
-    assert OLD_APPEALS_PROMPT not in league.channel(SUBMISSION_CHANNEL).messages
+    assert [part for part in old if part in league.channel(SUBMISSION_CHANNEL).messages] == []
     assert (await _channel_row(league.db_path))["appeals_prompt_message_id"] == prompts[0]
+    if split:
+        row = await _channel_row(league.db_path)
+        assert json.loads(row["appeals_prompt_message_ids"]) == prompts
     assert any(call.kwargs.get("message_id") == prompts[0]
                for call in league.bot.add_view.call_args_list)
     assert await changes_of(league.db_path, KIND) == []
