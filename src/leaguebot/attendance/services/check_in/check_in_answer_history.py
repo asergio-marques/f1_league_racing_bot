@@ -2,7 +2,8 @@
 
 Every press of a check-in call's buttons is kept in `check_in_answers` (attendance's own table,
 written by `AttendanceService`): its answer, the moment it was pressed, and, where the press was
-refused, the reason and the lock moment it was judged against. `answer_history` reads them on its
+refused, the reason and the lock moment it was judged against (listed only for a press the lock
+barred). `answer_history` reads them on its
 own connection and writes nothing, so looking a round up leaves no record, as a view
 does not. The drivers' names come through core's `driver_service` and the round's through
 `round_label`, never from core's tables.
@@ -42,12 +43,16 @@ def _moment(stored: str) -> datetime:
 
 
 def _entry_line(entry: Any) -> str:
-    """One press: when, what, and where it was refused, why and the moment it was judged against."""
+    """One press: when, what, and where it was refused, why; for a press the lock barred, the moment it was judged against.
+
+    A press repeating the answer held was refused for that and not for the clock, so the moment
+    explains nothing there and is not shown, though it is kept.
+    """
     line = f"  {discord_ts(_moment(entry['answered_at']), 'f')} {_WORDS[entry['answer']]}"
     if entry["refused"] is None:
         return line
     line += f" — refused: {_REFUSALS[entry['refused']]}"
-    if entry["judged_against"] is not None:
+    if entry["judged_against"] is not None and entry["refused"] != RsvpOutcome.UNCHANGED.name:
         line += f" (judged against {discord_ts(_moment(entry['judged_against']), 'f')})"
     return line
 
