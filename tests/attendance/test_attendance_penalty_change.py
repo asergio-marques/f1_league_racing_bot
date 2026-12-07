@@ -52,8 +52,10 @@ from tests.support.change_queue import (
     change_rows,
     discard_job,
     http_error,
+    lapses_at_next_start,
     member,
     member_interaction,
+    panel_closings,
     register,
     restart_queue,
     retry_job,
@@ -79,7 +81,11 @@ ROUND_2_HEADING = "**Season 1 Division 1 Round 2**"
 
 async def _ask_penalty(league: _League, command: str, value: int, *, run: bool = True) -> Any:
     """Manager 77 runs `/attendance config <command> <value>`, then the queue is run unless *run*
-    is False; the interaction is returned."""
+    is False. Where the command answers with its private panel, as it does whenever the change
+    would recalculate the season (#722), manager 77 presses ✅ Apply on it first. Returned is the
+    interaction the change was asked through, the press's where there was a panel and the
+    command's otherwise, its `panel` the panel's view, or None where there was none. That the
+    panel is shown, and what it says, is pinned by the panel's own tests below."""
     cog = AttendanceCog.__new__(AttendanceCog)
     cog.bot = league.bot
     interaction = member_asks(
@@ -89,9 +95,45 @@ async def _ask_penalty(league: _League, command: str, value: int, *, run: bool =
     interaction.guild = league.guild
     method = "config_" + command.replace("-", "_")
     await undecorate(getattr(AttendanceCog, method))(cog, interaction, value)
+    panel = _panel_of(interaction)
+    asked = interaction
+    if panel is not None:
+        asked = _manager_press(league)
+        await _button(panel, "Apply").callback(asked)
+    asked.panel = panel
     if run:
         await run_queue(league.bot)
-    return interaction
+    return asked
+
+
+def _panel_of(interaction: Any) -> Any:
+    """The view of the private panel *interaction* was answered with, or None where it was
+    answered without one."""
+    sent = (interaction.response.send_message.await_args_list
+            + interaction.followup.send.await_args_list)
+    return next((call.kwargs["view"] for call in sent if call.kwargs.get("view") is not None), None)
+
+
+def _panel_call(interaction: Any) -> Any:
+    """The call that sent *interaction*'s private panel."""
+    sent = (interaction.response.send_message.await_args_list
+            + interaction.followup.send.await_args_list)
+    return next(call for call in sent if call.kwargs.get("view") is not None)
+
+
+def _button(view: Any, label: str) -> Any:
+    """The button of *view* whose label carries *label*."""
+    return next(
+        item for item in view.children
+        if isinstance(item, discord.ui.Button) and label in (item.label or "")
+    )
+
+
+def _manager_press(league: _League) -> Any:
+    """Manager 77 pressing a button of a panel: an interaction of its own."""
+    press = member_asks(league.bot, user=member(MANAGER_ID, "Manager", "Manager#0001"))
+    press.guild = league.guild
+    return press
 
 
 async def _sync_in(league: _League, division: str, round_number: int) -> None:
@@ -556,6 +598,7 @@ async def test_a_penalty_changed_with_no_season_to_recalculate_saves_the_value_a
 
     interaction = await _ask_penalty(league, "no-show-penalty", 5)
 
+    assert interaction.panel is None, "a change that recalculates nothing asked first"
     assert await _penalty(league.db_path, "no_show_penalty") == 5
     assert await _rows(league.db_path) == before
     assert await _seated(league.db_path) == [DRIVER_PROFILE]
@@ -566,6 +609,147 @@ async def test_a_penalty_changed_with_no_season_to_recalculate_saves_the_value_a
         f"{NAMED} | /attendance config no-show-penalty | Success\n"
         "  no-show penalty: 5 point(s) (was 1 point(s))"
     ]
+
+
+# ---------------------------------------------------------------------------
+# A penalty change mid-season asks first (#722)
+#
+# The owner's rule (2026-12-04): a penalty change that recalculates the season always asks first,
+# on a private panel with ✅ Apply and ✖ Cancel naming each driver the new value would sanction,
+# where any. Apply asks for the change, which judges again when it runs, so the panel is advisory;
+# Cancel changes nothing. The panel closes in place, and a cancel or a lapse is recorded.
+# ---------------------------------------------------------------------------
+
+
+NOT_ASKED_FIRST = "#722: a penalty change mid-season is saved without asking first"
+
+#: The change a penalty command asks of the queue.
+NO_SHOW_SETTING = "attendance.setting.no_show_penalty"
+
+
+async def _settings_asked(db_path: str) -> list[Any]:
+    """Every change of the no-show penalty asked of the queue."""
+    return [row for row in await change_rows(db_path) if row["kind"] == NO_SHOW_SETTING]
+
+
+async def _opened_panel(league: _League, value: int) -> tuple[Any, Any]:
+    """Manager 77 runs `/attendance config no-show-penalty <value>` and the queue is run; the
+    command's interaction and its panel's view are returned."""
+    cog = AttendanceCog.__new__(AttendanceCog)
+    cog.bot = league.bot
+    interaction = member_asks(
+        league.bot, "attendance config no-show-penalty",
+        user=member(MANAGER_ID, "Manager", "Manager#0001"),
+    )
+    interaction.guild = league.guild
+    await undecorate(AttendanceCog.config_no_show_penalty)(cog, interaction, value)
+    await run_queue(league.bot)
+    return interaction, _panel_of(interaction)
+
+
+#: Each case: the auto-sack threshold, the new value, and the drivers the panel names: at 4 the
+#: driver's 2 points become 8 and they would be sacked; with no threshold nobody would be.
+ASKS_FIRST = {
+    "naming-the-driver": (3, 4, ["<@5101>"]),
+    "naming-nobody": (None, 2, []),
+}
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_ASKED_FIRST)
+@pytest.mark.parametrize("case", list(ASKS_FIRST), ids=list(ASKS_FIRST))
+async def test_a_penalty_change_mid_season_always_asks_first_naming_each_driver_it_would_sanction(
+    tmp_path, case,
+):
+    """Division 1's rounds 1 and 2 are final and round 3 is still to run; the driver accepted both
+    and raced neither, so the no-show penalty of 1 has given them 2 points. Auto-sack is at 3, or
+    off. Manager 77 runs `/attendance config no-show-penalty <value>` and the queue is run. They
+    are answered privately with a panel carrying ✅ Apply and ✖ Cancel, saying the change
+    recalculates the season and naming the driver where the new value would sack them, and nobody
+    where it would sanction no one. Nothing is changed yet: the penalty is still 1, no change of
+    it is asked, the driver is still seated and no card is posted."""
+    autosack, value, named = ASKS_FIRST[case]
+    league = await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL", 3: "NOT_RUN"},
+                           no_show_penalty=1, autosack=autosack)
+
+    interaction, panel = await _opened_panel(league, value)
+
+    assert panel is not None, "the command did not ask first"
+    call = _panel_call(interaction)
+    assert call.kwargs.get("ephemeral") is True
+    text = str(call.args[0] if call.args else call.kwargs.get("content"))
+    assert f"Changing the no-show penalty to {value} recalculates the season" in text
+    assert [mention for mention in ("<@5101>",) if mention in text] == named
+    assert _button(panel, "✅ Apply") is not None
+    assert _button(panel, "✖ Cancel") is not None
+    assert await _penalty(league.db_path, "no_show_penalty") == 1
+    assert await _settings_asked(league.db_path) == []
+    assert await _seated(league.db_path) == [DRIVER_PROFILE]
+    assert league.verdicts() == []
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_ASKED_FIRST)
+@pytest.mark.parametrize("press", ["Apply", "Cancel"])
+async def test_apply_carries_the_change_and_cancel_changes_nothing(tmp_path, press):
+    """As above, auto-sack at 3: manager 77 runs `/attendance config no-show-penalty 4`, is shown
+    the panel naming the driver, presses ✅ Apply or ✖ Cancel, and the queue is run. The panel
+    is closed in place, its buttons taken away. Applied, the penalty is 4, the driver is sacked
+    and carded, and the reply lists the sack. Cancelled, the penalty is still 1, no change of it
+    was asked, no audit entry is written, the driver is still seated with no card, and one line
+    in the log channel records the cancel, naming the command and the manager."""
+    league = await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL", 3: "NOT_RUN"},
+                           no_show_penalty=1)
+    _interaction, panel = await _opened_panel(league, 4)
+    pressing = _manager_press(league)
+
+    await _button(panel, press).callback(pressing)
+    await run_queue(league.bot)
+
+    assert len(panel_closings(pressing.response.edit_message)) == 1
+    if press == "Apply":
+        assert await _penalty(league.db_path, "no_show_penalty") == 4
+        assert await _seated(league.db_path) == []
+        _heading, card = league.verdicts()
+        assert "<@5101>" in card
+        assert "• <@5101> (Full Timer) — autosack" in last_said(pressing)
+    else:
+        assert await _penalty(league.db_path, "no_show_penalty") == 1
+        assert await _settings_asked(league.db_path) == []
+        assert await audit_rows(league.db_path) == []
+        assert await _seated(league.db_path) == [DRIVER_PROFILE]
+        assert league.verdicts() == []
+        cancels = [line for line in league.log_lines() if line.startswith("↩️ ")]
+        assert len(cancels) == 1
+        assert "/attendance config no-show-penalty" in cancels[0]
+        assert f"cancelled by {NAMED}" in cancels[0]
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_ASKED_FIRST)
+async def test_a_penalty_change_panel_left_to_lapse_changes_nothing_and_is_recorded(tmp_path):
+    """As above: manager 77 runs `/attendance config no-show-penalty 4` and nobody answers the
+    panel before it lapses; the queue is run. The penalty is still 1, no change of it was asked,
+    the driver is still seated; the panel is closed in place through the message it was posted
+    as; one line in the log channel records the lapse, naming the command and the manager; and
+    the panel was noted open, so that a stop while it stood would be recorded as the same lapse
+    at the next start."""
+    league = await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL", 3: "NOT_RUN"},
+                           no_show_penalty=1)
+    interaction, panel = await _opened_panel(league, 4)
+
+    await panel.on_timeout()
+    await run_queue(league.bot)
+
+    assert await _penalty(league.db_path, "no_show_penalty") == 1
+    assert await _settings_asked(league.db_path) == []
+    assert await _seated(league.db_path) == [DRIVER_PROFILE]
+    edits = [interaction.edit_original_response,
+             *[message.edit for message in interaction.followup_messages]]
+    assert len(panel_closings(*edits)) == 1
+    lapses = [line for line in league.log_lines() if line.startswith("⌛ ")]
+    assert len(lapses) == 1
+    assert "/attendance config no-show-penalty" in lapses[0]
+    assert f"lapsed unconfirmed (started by {NAMED})" in lapses[0]
+    [at_next_start] = lapses_at_next_start(await change_rows(league.db_path))
+    assert at_next_start.splitlines()[0] == lapses[0].splitlines()[0]
 
 
 #: What stands in the way of the season's recalculation, each changing the league and returning
