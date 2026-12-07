@@ -1509,7 +1509,6 @@ async def test_a_card_falling_due_at_a_round_the_rebuild_posts_no_banner_for_rai
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#722: an amendment asks for sanctions at the latest round")
 async def test_an_amendment_judges_its_sanctions_at_the_round_it_corrects(tmp_path):
     """Results spec, amendment: "The attendance sheet shall be reposted once, against the round
     the running totals stand at". Round 4 is final after the amended round 3, so the sheet is

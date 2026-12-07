@@ -1229,10 +1229,6 @@ async def test_a_failed_sanctions_plan_keeps_the_sync_hint_for_its_discard(tmp_p
     assert raised.value.__cause__ is fault
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "#722: a discarded sanction's sync command names the division's latest round, not the round "
-    "the approval concerns"
-))
 async def test_a_discarded_sanctions_plan_makes_the_penalty_approval_incomplete_naming_attendance_sync(
     tmp_path,
 ):
@@ -1446,10 +1442,6 @@ async def test_an_autoreserve_is_checked_before_it_is_saved(tmp_path):
     assert league.attendance.checks == [MAX_PROFILE]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "#722: a discarded sanction's sync command names the division's latest round, not the round "
-    "the approval concerns"
-))
 async def test_a_discarded_check_leaves_the_autoreserve_unapplied_and_named_with_attendance_sync(
     tmp_path,
 ):

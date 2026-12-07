@@ -527,7 +527,6 @@ async def test_the_attendance_pipeline_does_not_run_where_attendance_is_off(tmp_
     assert await one(league.db_path, "SELECT COUNT(*) FROM attendance_recorded") == 0
 
 
-@pytest.mark.xfail(strict=True, reason="#722: a report approval asks for sanctions at the latest round")
 async def test_a_report_approval_judges_its_sanctions_at_the_round_it_approves(tmp_path):
     """Issue #238. Each round's stored total is the driver's total as at that round, so
     approving round 3 while round 4 is already final leaves the division's current standing on

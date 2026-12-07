@@ -17,7 +17,8 @@ from leaguebot.attendance.services.sheet import attendance_sheet
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.services.drivers.driver_service import driver_test_names_on
 from leaguebot.core.services.drivers.team_service import TeamService, division_team_references
-from leaguebot.core.services.seasons.season_service import division_on
+from leaguebot.core.models.round import RoundStatus
+from leaguebot.core.services.seasons.season_service import division_on, division_round_states_on
 
 
 class SanctionNotApplicable(Exception):
@@ -52,13 +53,56 @@ async def _display_name_of(db_path: str, discord_user_id: int) -> str | None:
         return await _display_name_on(db, discord_user_id)
 
 
-async def owed_sanctions(
-    db_path: str, round_id: int, division_id: int, season_id: int | None = None, *, db=None
-) -> tuple[list[dict], list[tuple[int, int]]]:
-    """The sanctions the division's drivers owe at *round_id*, and who is passed over.
+async def _judged_round_on(db, subject_round_id: int, division_id: int) -> int | None:
+    """The round whose totals decide who is owed a sanction for a change concerning
+    *subject_round_id*, or None where nobody is.
 
-    The first list holds a candidate for each full-time driver whose total as at *round_id*
-    is over a threshold and who is not already sanctioned: ``driver_profile_id``,
+    A division's **last round** is its highest-numbered round that is not cancelled: where none
+    is still to be raced, nobody has a race left to be sanctioned for. A round is **approved**
+    once it awaits its appeals' verdicts or is final. The rule, decided in #722:
+
+    - where the subject is the division's last round, nobody is sanctioned, a driver already over
+      the limit beforehand included (a sanction discarded, or a record corrected);
+    - otherwise the judged round (``J``) is the latest approved round of the division that is not
+      its last, from the subject on, the subject itself counting as approved because the change
+      concerns it. A driver is owed what their total reaches at ``J``. Totals only grow, so a
+      correction that takes a driver over the limit at an earlier round has them over it at ``J``
+      (the rule for a late correction, decided 2026-10-09, stands), and a driver who first reaches
+      the limit at the last round is never sanctioned.
+
+    Mid-season ``J`` is the latest approved round, as the sanctions were always judged. Reads only.
+    """
+    states = await division_round_states_on(db, division_id)
+    subject = states.get(subject_round_id)
+    if subject is None or subject[1] == RoundStatus.CANCELLED.value:
+        return None
+    subject_number = subject[0]
+    last_number = max(
+        number for number, status in states.values() if status != RoundStatus.CANCELLED.value
+    )
+    if subject_number >= last_number:
+        return None
+    approved = (RoundStatus.AWAITING_APPEAL_VERDICTS.value, RoundStatus.FINAL.value)
+    judged = [
+        (number, round_id)
+        for round_id, (number, status) in states.items()
+        if subject_number <= number < last_number
+        and (status in approved or round_id == subject_round_id)
+    ]
+    return max(judged)[1]
+
+
+async def owed_sanctions(
+    db_path: str, subject_round_id: int, division_id: int, season_id: int | None = None, *, db=None
+) -> tuple[list[dict], list[tuple[int, int]]]:
+    """The sanctions the division's drivers owe for a change concerning *subject_round_id*, and
+    who is passed over.
+
+    The round whose totals are read is `_judged_round_on`'s: the division's latest approved round
+    that is not its last, from the subject on, and none at all, so no sanction, where the subject
+    is the division's last round (see there for the rule set). The first list holds a candidate
+    for each full-time driver whose total as at that round is over a threshold and who is not
+    already sanctioned: ``driver_profile_id``,
     ``driver_user_id``, ``sanction`` (``"AUTOSACK"``, which supersedes ``"AUTORESERVE"``,
     FR-025) and ``other_divisions``, the divisions an autosack reaches (issue #220), as the
     sheet of each is posted again. The second holds the ``(profile id, total)`` of each driver
@@ -78,12 +122,15 @@ async def owed_sanctions(
             if division is None:
                 return [], []
             season_id = division.season_id
+        judged_round_id = await _judged_round_on(db, subject_round_id, division_id)
+        if judged_round_id is None:
+            return [], []
         cursor = await db.execute(
             """
             SELECT driver_profile_id, total_points_after FROM driver_round_attendance
             WHERE round_id = ? AND division_id = ? AND total_points_after IS NOT NULL
             """,
-            (round_id, division_id),
+            (judged_round_id, division_id),
         )
         totals = {int(row["driver_profile_id"]): row["total_points_after"] for row in await cursor.fetchall()}
         return await _owed_from_totals_on(db, totals, division_id, season_id)

@@ -450,8 +450,7 @@ async def test_a_driver_the_new_penalty_takes_over_the_limit_is_sanctioned_at_th
 
 @pytest.mark.parametrize("value, sacked", [
     pytest.param(4, True, id="over-at-the-round-before-the-last"),
-    pytest.param(2, False, id="over-only-at-the-last-round", marks=pytest.mark.xfail(
-        strict=True, reason="#722: a penalty change sanctions at a division's last round")),
+    pytest.param(2, False, id="over-only-at-the-last-round"),
 ])
 async def test_a_penalty_change_after_a_division_s_last_round_is_judged_at_the_round_before_it(
     tmp_path, value, sacked,

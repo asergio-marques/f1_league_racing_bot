@@ -123,8 +123,12 @@ class AttendanceAfterReview(Protocol):
         nothing; it reads attendance's switch on *db* and writes nothing while attendance is
         off."""
 
-    async def sanction_candidates(self, round_id: int, division_id: int) -> list[dict[str, Any]]:
-        """Each driver still owed a sanction at *round_id*: a dict of ``driver_profile_id``,
+    async def sanction_candidates(
+        self, subject_round_id: int, division_id: int
+    ) -> list[dict[str, Any]]:
+        """Each driver still owed a sanction for a change concerning *subject_round_id*, the round
+        the change records or corrects, which attendance judges from (none where it is the
+        division's last round): a dict of ``driver_profile_id``,
         ``driver_user_id``, ``sanction`` (``"AUTOSACK"`` or ``"AUTORESERVE"``) and
         ``other_divisions``, the divisions an autosack reaches, whose sheets are posted again.
         A driver already sanctioned is not listed, so a sanction tried again applies only what

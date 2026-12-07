@@ -225,10 +225,14 @@ class AttendanceAfterReview:
             return
         await attendance_sheet.record_sheet_on(db, division_id, posted)
 
-    async def sanction_candidates(self, round_id: int, division_id: int) -> list[dict[str, Any]]:
+    async def sanction_candidates(
+        self, subject_round_id: int, division_id: int
+    ) -> list[dict[str, Any]]:
         if not await self.enabled():
             return []
-        owed, _signed_off = await attendance_sanctions.owed_sanctions(self._db_path, round_id, division_id)
+        owed, _signed_off = await attendance_sanctions.owed_sanctions(
+            self._db_path, subject_round_id, division_id
+        )
         return owed
 
     async def check_sanction(

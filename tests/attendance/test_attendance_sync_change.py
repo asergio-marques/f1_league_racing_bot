@@ -316,7 +316,6 @@ async def test_a_sync_is_one_change_acknowledged_at_once_and_logged_once_done(
     assert f"sanctions applied: {applied}" in line
 
 
-@pytest.mark.xfail(strict=True, reason="#722: a sync naming the last round still sanctions")
 async def test_a_sync_naming_the_last_round_applies_nothing(tmp_path):
     """Rounds 1 and 2 of Division 1 are final and no round is left to run, so round 2 is the
     division's last. The driver accepted both and raced neither; round 1 already gave them the

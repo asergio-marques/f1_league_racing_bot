@@ -334,7 +334,8 @@ async def recalculate_division_on(
     capacity: dict[str, Any],
 ) -> StepResult:
     """One division's recalculation and the sanctions it owes, on *db*: every approved round from
-    *from_round_id* on is recalculated, the sanctions the latest of them owes are applied (those
+    *from_round_id* on is recalculated, the sanctions *from_round_id* concerns are judged
+    (`attendance_sanctions.owed_sanctions`: none where it is the division's last round) and applied (those
     that cannot be are named and the next driver taken), and the roles, cards, lineups and sheets
     that follow are planned as later jobs.
 
@@ -349,7 +350,7 @@ async def recalculate_division_on(
     )
     latest = touched[-1]
     owed, signed_off = await attendance_sanctions.owed_sanctions(
-        db_path, latest, division_id, season_id, db=db
+        db_path, from_round_id, division_id, season_id, db=db
     )
     lines: list[str] = [
         f"ATTENDANCE_AUTOSACK | No-op | driver_profile_id={profile_id} "

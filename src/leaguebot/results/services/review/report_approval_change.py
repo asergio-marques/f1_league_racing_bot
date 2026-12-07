@@ -227,7 +227,8 @@ def report_approval_change(
             review_verdicts.plan_verdicts(round_id, round_number, "penalty_records", records)
         )
         then.extend(review_verdicts.plan_attendance(
-            latest, division_id, division_name, heading_round_id=round_id
+            latest, division_id, division_name, heading_round_id=round_id,
+            subject_round_id=round_id,
         ))
         then.extend(
             await plan_posts(

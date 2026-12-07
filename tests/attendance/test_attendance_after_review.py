@@ -408,10 +408,6 @@ async def test_who_is_owed_a_sanction_turns_on_the_thresholds_and_the_total_reco
     assert _by_profile(candidates) == ({} if owed is None else {LEWIS: owed})
 
 
-#: Why a case of the round-judged rule fails until the subject round is passed and the last
-#: round sanctions nobody.
-JUDGED_AT_THE_SUBJECT = "#722: sanctions are judged at the latest round, not from the subject round"
-
 #: The round-judged rule's cases: ``(round 7's status, round 8's status, Lewis's totals by round,
 #: the subject round, the sanction Lewis is owed or None)``. Rounds 3, 7 and 8 are Pro's, round 3
 #: always final; auto-reserve is at 10 and auto-sack at 20.
@@ -420,31 +416,25 @@ ROUND_JUDGED_CASES = [
     # awaiting its appeals' verdicts is approved, and round 8 still to race keeps 7 from being
     # the last.
     pytest.param("AWAITING_APPEAL_VERDICTS", "AWAITING_REPORT_VERDICTS", {3: 5, 7: 12}, 3,
-                 "AUTORESERVE", id="mid-season-judged-at-the-latest-approved-round",
-                 marks=pytest.mark.xfail(strict=True, reason=JUDGED_AT_THE_SUBJECT)),
+                 "AUTORESERVE", id="mid-season-judged-at-the-latest-approved-round"),
     # The subject is the division's last round: nobody is sanctioned, though Lewis was over the
     # limit at round 7 already.
     pytest.param("FINAL", "FINAL", {3: 5, 7: 12, 8: 14}, 8, None,
-                 id="the-last-round-autoreserve",
-                 marks=pytest.mark.xfail(strict=True, reason=JUDGED_AT_THE_SUBJECT)),
+                 id="the-last-round-autoreserve"),
     pytest.param("FINAL", "FINAL", {3: 5, 7: 25, 8: 30}, 8, None,
-                 id="the-last-round-autosack",
-                 marks=pytest.mark.xfail(strict=True, reason=JUDGED_AT_THE_SUBJECT)),
+                 id="the-last-round-autosack"),
     # A correction to round 3 once round 8, the last, is approved is judged at round 7, the
     # round before the last (case a, the 2026-10-09 rule kept).
     pytest.param("FINAL", "FINAL", {3: 5, 7: 12, 8: 14}, 3, "AUTORESERVE",
-                 id="earlier-round-over-at-the-round-before-the-last-autoreserve",
-                 marks=pytest.mark.xfail(strict=True, reason=JUDGED_AT_THE_SUBJECT)),
+                 id="earlier-round-over-at-the-round-before-the-last-autoreserve"),
     pytest.param("FINAL", "FINAL", {3: 5, 7: 25, 8: 30}, 3, "AUTOSACK",
-                 id="earlier-round-over-at-the-round-before-the-last-autosack",
-                 marks=pytest.mark.xfail(strict=True, reason=JUDGED_AT_THE_SUBJECT)),
+                 id="earlier-round-over-at-the-round-before-the-last-autosack"),
     # Over the limit only at the last round: never sanctioned.
     pytest.param("FINAL", "FINAL", {3: 5, 7: 8, 8: 12}, 3, None,
                  id="earlier-round-over-only-at-the-last-round"),
     # Round 8 cancelled: round 7 is the last, so nobody is sanctioned there.
     pytest.param("FINAL", "CANCELLED", {3: 5, 7: 12}, 7, None,
-                 id="every-later-round-cancelled",
-                 marks=pytest.mark.xfail(strict=True, reason=JUDGED_AT_THE_SUBJECT)),
+                 id="every-later-round-cancelled"),
 ]
 
 
