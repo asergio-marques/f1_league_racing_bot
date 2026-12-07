@@ -239,3 +239,32 @@ def test_cancel_round_with_a_filter_spares_other_rounds():
 
     removed = [c.args[0] for c in service._scheduler.remove_job.call_args_list]
     assert set(removed) == {f"{prefix}_s1_d1_r1" for prefix in WEATHER_PREFIXES}
+
+
+@pytest.mark.xfail(strict=True, reason="#757: RoundJobs keeps no register of the kinds a round "
+                   "called off keeps")
+def test_the_kinds_kept_when_called_off_are_those_signed_up_so():
+    """Weather signs up its three phases and its clean-up, marking Phase 1 kept when a round is
+    called off; attendance its call, last notice, deadline and clean-up, marking the call kept;
+    results its submission, marked kept. The register names exactly those three kinds as kept,
+    and still every one of the nine as a round's. Removing round 11's jobs of every kind but the
+    kept ones takes its other six jobs and leaves Phase 1, the call and the submission standing."""
+    from leaguebot.core.services.rounds.round_jobs import RoundJobs
+    from tests.support.round_jobs import KEPT_WHEN_CALLED_OFF, ROUND_KINDS
+
+    service = _service(_every_job_of(11, season=1, tier=1, rnum=1))
+    round_jobs = RoundJobs(service, "/tmp/not-read.db")
+    round_jobs.sign_up_kinds({"weather_p1": 1, "weather_p2": 2, "weather_p3": 3, "cleanup": 8},
+                             kept_when_called_off=frozenset({"weather_p1"}))
+    round_jobs.sign_up_kinds({"rsvp_notice": 5, "rsvp_last_notice": 6, "rsvp_deadline": 7,
+                              "rsvp_cleanup": 9}, kept_when_called_off=frozenset({"rsvp_notice"}))
+    round_jobs.sign_up_kinds({"results": None}, kept_when_called_off=frozenset({"results"}))
+
+    assert round_jobs.kept_kinds == KEPT_WHEN_CALLED_OFF
+    assert dict(round_jobs.kinds) == ROUND_KINDS
+
+    round_jobs.cancel_round(11, only=frozenset(round_jobs.kinds) - round_jobs.kept_kinds)
+
+    removed = {c.args[0] for c in service._scheduler.remove_job.call_args_list}
+    assert removed == {f"{prefix}_s1_d1_r1" for prefix in ALL_PREFIXES
+                       if prefix not in KEPT_WHEN_CALLED_OFF}

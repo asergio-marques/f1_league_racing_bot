@@ -336,6 +336,18 @@ async def test_every_round_kind_has_its_advance_step_after_build(tmp_path):
     assert missing == []
 
 
+@pytest.mark.xfail(strict=True, reason="#757: no module marks the kind a round called off keeps")
+async def test_each_module_marks_the_kind_a_called_off_round_keeps_after_build(tmp_path):
+    """Straight after `build`, core's round jobs name as kept when a round is called off exactly
+    weather's Phase 1, attendance's check-in call and results' submission, each marked by the
+    module whose job it is as it signs its kinds up."""
+    from tests.support.round_jobs import KEPT_WHEN_CALLED_OFF
+
+    bot = await built_bot(tmp_path, now=_NOW)
+
+    assert bot.round_jobs.kept_kinds == KEPT_WHEN_CALLED_OFF
+
+
 #: Each module's part of a cancellation of rounds, as the module names it: the moment's hook on
 #: the bot, the module, the subscriber, and what the test calls it.
 _CANCELLATION_PARTS = (

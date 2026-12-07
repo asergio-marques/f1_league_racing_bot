@@ -18,6 +18,12 @@ ROUND_KINDS: dict[str, int | None] = {
     "results": None,
 }
 
+#: The round kinds a round called off keeps, as the three modules mark them when they sign them up:
+#: weather's Phase 1 (which also carries a mystery round's notice), attendance's call and results'
+#: submission. Each, falling due for a round called off, posts its module's cancellation notice in
+#: place of its usual post (#757).
+KEPT_WHEN_CALLED_OFF: frozenset[str] = frozenset({"weather_p1", "rsvp_notice", "results"})
+
 
 def round_jobs_over(scheduler: Any, db_path: str) -> Any:
     """Core's round jobs over *scheduler* and the league database *db_path*, every round kind
