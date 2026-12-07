@@ -7,6 +7,7 @@ Commands:
   /round amend    — amend a round's track, format or date
   /round delete   — remove a round and renumber (setup only)
   /round cancel   — cancel a round in the active season
+  /round rearm    — arm a round's, or a division's, timed work again (league manager)
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from leaguebot.core.models.round import Round as RoundModel
 from leaguebot.core.models.round import RoundFormat
 from leaguebot.core.services.cancellations.cancellation_changes import (
     ROUND_CANCEL,
+    ROUND_REARM,
     cancellation_holding_amendment,
 )
 from leaguebot.core.services.rounds.round_amend_change import ROUND_AMEND, payload_changes
@@ -34,6 +36,12 @@ from leaguebot.core.services.rounds.round_add_changes import (
     import_payload,
 )
 from leaguebot.core.services.rounds.round_delete_change import ROUND_DELETE
+from leaguebot.core.services.rounds.round_rearm_requests import (
+    REARM_COMMAND,
+    ROUNDS_REARM,
+    rearm_payload,
+    rearm_stage_refusal,
+)
 from leaguebot.core.services.rounds.setup_round_amend_change import (
     ROUND_AMEND_SETUP,
     amend_payload as amend_setup_payload,
@@ -609,6 +617,79 @@ class RoundCog(commands.Cog):
                 "division_name": div.name,
                 "season_number": season.season_number,
             },
+            interaction=interaction,
+            what=describe(interaction),
+        )
+
+    @round.command(
+        name="rearm",
+        description="Arm the timed work of a round, or of every round of a division, again.",
+    )
+    @app_commands.describe(
+        division_name="Name of the division containing the round",
+        round_number="The round to arm again; leave blank for every round of the division",
+    )
+    @league_manager_only
+    async def round_rearm(
+        self,
+        interaction: discord.Interaction,
+        division_name: str,
+        round_number: int | None = None,
+    ) -> None:
+        """Ask the change queue to arm a round's timed work again, or each round's of a division.
+
+        The command resolves the names and asks; the season's gates (its end in hand, its stage,
+        its archive) are the change's check, made now and again as the change runs, and what each
+        round owes is judged when it runs (`round_rearm_requests`)."""
+        season = await self.bot.season_service.get_confirmed_season()
+        if season is None:
+            await refuse(
+                interaction,
+                await rearm_stage_refusal(self.bot.season_service, REARM_COMMAND),
+                what=describe(interaction),
+            )
+            return
+
+        divisions = await self.bot.season_service.get_divisions(season.id)
+        div = next((d for d in divisions if d.name.lower() == division_name.lower()), None)
+        if div is None:
+            await refuse(
+                interaction,
+                f"\u274c Division `{division_name}` not found.",
+                what=describe(interaction),
+            )
+            return
+
+        if round_number is None:
+            await self.bot.change_queue.ask(
+                ROUNDS_REARM,
+                {
+                    "season_id": season.id,
+                    "season_number": season.season_number,
+                    "division_id": div.id,
+                    "division_name": div.name,
+                },
+                interaction=interaction,
+                what=describe(interaction),
+            )
+            return
+
+        rounds = await self.bot.season_service.get_division_rounds(div.id)
+        rnd = next((r for r in rounds if r.round_number == round_number), None)
+        if rnd is None:
+            await refuse(
+                interaction,
+                f"\u274c Round {round_number} not found in division `{div.name}`.",
+                what=describe(interaction),
+            )
+            return
+
+        await self.bot.change_queue.ask(
+            ROUND_REARM,
+            rearm_payload(
+                round_id=rnd.id, round_number=rnd.round_number,
+                division_id=div.id, division_name=div.name,
+            ),
             interaction=interaction,
             what=describe(interaction),
         )

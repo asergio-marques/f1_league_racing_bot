@@ -37,7 +37,6 @@ from tests.support.undecorate import undecorate
 MANAGER_ID = 78
 MANAGER_NAMED = "Manager (`<@78>`)"
 ADMIN_NAMED = "Admin (`<@77>`)"
-NOT_YET = "#718: there is no `/round rearm` or `/season rearm` command"
 
 
 def _interaction(league: Any, command: str) -> Any:
@@ -80,7 +79,6 @@ async def _asked(league: Any) -> list[tuple[str, dict[str, Any]]]:
             if row["kind"] in ("season.round.rearm", "season.rounds.rearm")]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_rearming_a_round_asks_the_queue_with_the_round(tmp_path):
     """A league manager runs `/round rearm` for round 3 of Pro, Not run, in the ongoing season
     3. It asks the queue for round 3's re-arming, naming the round, its division and
@@ -100,7 +98,6 @@ async def test_rearming_a_round_asks_the_queue_with_the_round(tmp_path):
     assert "Arming round 3 in **Pro** again" in acknowledgement(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("form", ["division", "season"])
 async def test_rearming_a_division_or_the_season_asks_for_their_rounds(tmp_path, form):
     """(division) A league manager runs `/round rearm` for Pro with no round number; (season) a
@@ -123,7 +120,6 @@ async def test_rearming_a_division_or_the_season_asks_for_their_rounds(tmp_path,
     assert said in acknowledgement(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("case", [
     "division not found", "round not found", "no season", "no season, /season rearm",
 ])
