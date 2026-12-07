@@ -24,7 +24,6 @@ permission it needs. A channel of a purge naming none that is gone or not manage
 turn, whether or not the preview could read it, is **passed over** and named in the reply and the
 line, the rest going ahead; the confirmation hands the change every channel of the sweep for it.
 A `choose` job a league admin discarded is named the same way, the channel never having been read.
-A `choose` job a league admin discarded is named the same way, the channel never having been read.
 
 **A delete Discord refuses stops the queue** until it is retried or discarded; a Discard leaves
 that message standing, uncounted, and the member's reply names it. A message already gone is left
