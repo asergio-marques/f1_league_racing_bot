@@ -362,7 +362,6 @@ async def test_an_amendment_projects_its_rebuild_and_exact_pardons(tmp_path):
     assert _named(lines) == {LEWIS: "AUTORESERVE"}
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_penalty_change_projects_every_round_at_the_new_value(tmp_path):
     """Rounds 1 to 3 of Pro are final, round 4 still to race, and the season is ongoing: Lewis was
     a no-show in round 1 (4 points) and Max neither RSVPed nor raced (5). Raising the no-show
