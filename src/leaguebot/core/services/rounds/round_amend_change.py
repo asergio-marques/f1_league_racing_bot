@@ -22,8 +22,9 @@ cancellation refused at its save has already removed the timed work of its round
 `season.round.rearm` for each round that is still to be run or awaiting its results, which judges
 the round as it stands when it runs and arms it as an amended round is armed, catching up what fell
 due meanwhile. For a round already raced, or one that ended cancelled for every session being
-entered as not held, it arms the next-day clean-ups alone (the payload's `cleanups_only`). Neither
-of its two jobs can be discarded.
+entered as not held, it arms the next-day clean-ups alone (the payload's `cleanups_only`). Either
+of its two jobs can be discarded, a league admin's Discard leaving the round's timed work as it
+stands and naming `/round rearm` as what puts it right; a discarded judging arms nothing.
 
 **A league manager's `/round rearm` asks the same change** (its payload names `REARM_COMMAND`),
 and its scope is not the payload's: it is what the one judge (`rearm_owed`) says of the round as it
@@ -71,7 +72,12 @@ from leaguebot.core.services.rounds.amendment_rules_service import (
     status_refusal,
 )
 from leaguebot.core.models.season import SeasonStage
-from leaguebot.core.services.rounds.round_rearm_requests import REARM_COMMAND, REARM_STAGES
+from leaguebot.core.services.rounds.round_rearm_requests import (
+    DISCARD_WARNING,
+    REARM_COMMAND,
+    REARM_STAGES,
+    not_armed_again,
+)
 from leaguebot.core.services.rounds.round_moments import read_round_leads, results_left_to_advance
 from leaguebot.core.services.rounds.round_steps import (
     JUDGE,
@@ -93,7 +99,7 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
     StepView,
 )
-from leaguebot.core.services.seasons.season_service import renumber_rounds_on, round_called
+from leaguebot.core.services.seasons.season_service import renumber_rounds_on
 from leaguebot.core.utils.formatting import format_round_list
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
 from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
@@ -253,7 +259,7 @@ def round_rearm_change(
     The payload is ``{"round_id", "round_number", "division_id", "division_name", "command"}``,
     *command* naming the cancellation that was refused, and ``"cleanups_only": True`` for a round
     already raced or ended cancelled as not held, whose next-day clean-ups alone are armed. It opens with the amendment's own
-    judging and arming, unchanged but for when they are due and that neither can be discarded.
+    judging and arming, unchanged but for when they are due and that either can be discarded.
     The bot asks it, on the league's lane, one for each round.
     """
     return _round_change(
@@ -319,6 +325,10 @@ def _round_change(
 
     async def rearm_due(ctx: StepContext | CheckContext) -> bool:
         return await rearm_scope(ctx) is not RearmOwed.NONE
+
+    async def rearm_arm_due(ctx: StepContext) -> bool:
+        """The arming is due where the judging went through: a discarded judging arms nothing."""
+        return judged(ctx) is not None and await rearm_due(ctx)
 
     async def check(ctx: CheckContext) -> Verdict:
         payload = ctx.payload
@@ -643,18 +653,30 @@ def _round_change(
             "would never run"
         )
 
-    async def would_be_left_unarmed(ctx: StepContext) -> str:
-        """What dropping a re-arming's judging or arming would leave: the timed work removed for
-        a cancellation that was refused, and nothing to run the round (or, for a round already
-        raced, to take its call and forecasts down), so it is retried, never discarded."""
-        called = await round_called(ctx.db_path, int(ctx.payload["round_id"]))
-        if ctx.payload.get("cleanups_only"):
-            return f"the call and forecasts of {called} would never be taken down"
-        return f"{called} would be left with no timed work, never run"
+    def rearm_discarded(ctx: OutcomeContext) -> bool:
+        """Whether a league admin discarded the re-arming's judging or its arming, which leaves
+        the round's timed work as it stood."""
+        return discarded(view(ctx, JUDGE)) or discarded(view(ctx, ARM))
+
+    def rearm_outcome(ctx: OutcomeContext) -> str:
+        """What a league manager's `/round rearm` is told once its re-arming is done, none where
+        the bot asked for it."""
+        if ctx.payload.get("command") != REARM_COMMAND or ctx.actor_id is None:
+            return ""
+        if rearm_discarded(ctx):
+            return "⚠️ **Not done**\n  • " + not_armed_again(
+                ctx.payload["round_number"], str(ctx.payload["division_name"])
+            )
+        return ""
 
     def armed_again(ctx: OutcomeContext) -> tuple[str, ...]:
         """The one line a re-arming writes to the log channel once its arming has run, with what
         a league admin discarded of its catch-up beneath it; none where it was dropped."""
+        if rearm_discarded(ctx):
+            return (
+                "⚠️ A re-arming was discarded: "
+                + not_armed_again(ctx.payload["round_number"], str(ctx.payload["division_name"])),
+            )
         result = view(ctx, ARM).result
         if not result or not result.get("armed"):
             return ()
@@ -754,11 +776,12 @@ def _round_change(
         for gone in (UNARM, APPLY, CLOSE):
             del steps[gone]
         steps[JUDGE] = dataclasses.replace(
-            steps[JUDGE], still_due=rearm_due, undiscardable=would_be_left_unarmed,
+            steps[JUDGE], still_due=rearm_due, discard_warning=DISCARD_WARNING,
             describe=named("judging whether the timed work of round {number} in **{division}** can be armed again"),
         )
         steps[ARM] = dataclasses.replace(
-            steps[ARM], still_due=rearm_due, undiscardable=would_be_left_unarmed,
+            steps[ARM], still_due=rearm_arm_due, undiscardable=None,
+            discard_warning=DISCARD_WARNING,
         )
         return ChangeType(
             kind=ROUND_REARM,
@@ -770,7 +793,7 @@ def _round_change(
                 f"Arming the timed work of round {payload['round_number']} in "
                 f"**{payload['division_name']}** again"
             ),
-            outcome=lambda _ctx: "",
+            outcome=rearm_outcome,
             finished_lines=armed_again,
         )
     return ChangeType(

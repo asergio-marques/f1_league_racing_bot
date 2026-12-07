@@ -71,7 +71,6 @@ NOT_ARMED_DISCARDED = (
     "the timed work of round 3 in **Pro** was not armed again, and a league admin discarded it; "
     "run `/round rearm` once the fault is cleared"
 )
-DISCARDABLE_NOT_YET = "#718: a re-arming's judging and arming cannot yet be discarded"
 MANAGER_NOT_YET = "#718: a manager's `/round rearm` has no reply, log line or season gate of its own"
 
 
@@ -453,7 +452,6 @@ async def test_a_re_arming_takes_down_a_job_left_under_the_round_s_old_number(tm
 # ── It can be discarded, naming the remedy ─────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=DISCARDABLE_NOT_YET)
 @pytest.mark.parametrize("asker", ["bot", "manager"])
 @pytest.mark.parametrize("job", ["judge", "arm"])
 async def test_a_stopped_re_arming_can_be_discarded_and_names_the_remedy(
@@ -496,7 +494,6 @@ async def test_a_stopped_re_arming_can_be_discarded_and_names_the_remedy(
         assert NOT_ARMED_DISCARDED in reply(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=DISCARDABLE_NOT_YET)
 async def test_a_re_arming_stopped_at_its_check_is_discarded_whole(tmp_path):
     """Pro's round 3's re-arming is asked; when it comes up, the rounds cannot be read, so its
     check fails and the queue stops on it before any job has run. A league admin's Discard drops
