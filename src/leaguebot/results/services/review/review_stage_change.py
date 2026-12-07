@@ -68,6 +68,8 @@ from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review import review_state, appeals_review_views, penalty_review_views
 from leaguebot.results.services.review.review_state import PenaltyReviewState, StagedPardon, held_review
 from leaguebot.results.services.review import review_posting
+from leaguebot.results.services.review.review_message_parts import delete_parts, ids_as_text
+from leaguebot.framework.utils.channels import as_text_channel
 
 __all__ = ["KIND", "review_stage_change"]
 
@@ -187,11 +189,43 @@ async def _redraw(ctx: StepContext) -> StepResult:
     state = _review(ctx.payload)
     if state is None:
         return StepResult(result={"gone": True})
-    if ctx.payload.get("appeals"):
+    appeals = bool(ctx.payload.get("appeals"))
+    # A try that drew the prompt afresh and could not take the old parts down left them standing.
+    leftover = (ctx.kept or {}).get("leftover")
+    channel = as_text_channel(state.bot.get_channel(state.submission_channel_id))
+    if leftover and channel is not None:
+        await delete_parts(channel, leftover, what="superseded part of the prompt")
+    if appeals:
         await appeals_review_views._refresh_appeals_prompt(state)
     else:
         await penalty_review_views._refresh_prompt(state)
-    return StepResult(result={"drawn": True})
+    parts = state.appeals_prompt_message_ids if appeals else state.prompt_message_ids
+    return StepResult(
+        result={
+            "drawn": True, "appeals": appeals, "persist": not state.is_amendment,
+            "message_ids": list(parts),
+        }
+    )
+
+
+async def _record_redraw(
+    db: aiosqlite.Connection, ctx: StepContext, result: StepResult
+) -> None:
+    """The record of a redraw: the submission row names the parts the prompt now stands in, the
+    last carrying the buttons. An amendment keeps its prompt in memory alone, and a redraw that
+    found no prompt names none."""
+    drawn = result.result or {}
+    parts = [int(part) for part in drawn.get("message_ids") or []]
+    if not parts or not drawn.get("persist"):
+        return
+    ids, last = (
+        ("appeals_prompt_message_ids", "appeals_prompt_message_id") if drawn.get("appeals")
+        else ("prompt_message_ids", "prompt_message_id")
+    )
+    await db.execute(
+        f"UPDATE round_submission_channels SET {last} = ?, {ids} = ? WHERE round_id = ?",
+        (parts[-1], ids_as_text(parts), int(ctx.payload["round_id"])),
+    )
 
 
 async def _describe_stage(ctx: StepContext) -> str:
@@ -247,7 +281,9 @@ def review_stage_change() -> ChangeType:
         WITHDRAW_APPROVAL: review_posting.delete_message_step(
             WITHDRAW_APPROVAL, record=review_posting.clear_approval_on_the_row,
         ),
-        REDRAW: Step(REDRAW, StepKind.EDIT, _redraw, describe=_describe_redraw),
+        REDRAW: Step(
+            REDRAW, StepKind.EDIT, _redraw, describe=_describe_redraw, record=_record_redraw,
+        ),
     }
     return ChangeType(
         kind=KIND,

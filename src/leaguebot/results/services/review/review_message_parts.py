@@ -19,7 +19,11 @@ from typing import Any
 import discord
 
 from leaguebot.framework.models.change import StepFailedOnDiscord
-from leaguebot.framework.services.posting.owned_channel_handler import post_in_owned_channel
+from leaguebot.framework.services.posting.owned_channel_handler import (
+    delete_in_owned_channel,
+    edit_in_owned_channel,
+    post_in_owned_channel,
+)
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.utils.messages import chunk_message
 
@@ -54,6 +58,63 @@ async def post_in_parts(
                 result={"message_ids": list(posted), "message_id": posted[-1]},
             ) from failure
     return posted
+
+
+@posts_in_a_job
+async def delete_parts(channel: Any, ids: Iterable[int], *, what: str) -> None:
+    """Delete each of the messages *ids* from *channel*, a part already gone passed over, every
+    other deletion attempted. A part Discord refuses to delete raises `StepFailedOnDiscord` once
+    the rest are tried, keeping the ids still standing (``leftover``) for the next try."""
+    left: list[int] = []
+    failure: discord.HTTPException | None = None
+    for part in ids:
+        try:
+            await delete_in_owned_channel(await channel.fetch_message(part))
+        except discord.NotFound:
+            continue
+        except discord.HTTPException as refused:
+            left.append(int(part))
+            failure = refused
+    if failure is not None:
+        raise StepFailedOnDiscord(
+            f"the {what} could not be taken down", result={"leftover": left}
+        ) from failure
+
+
+@posts_in_a_job
+async def redraw_in_parts(
+    channel: Any, old: list[int], content: str, *, view: discord.ui.View, what: str
+) -> list[int]:
+    """Redraw the message *old* (every part, in order) to show *content*, and give the parts that
+    now stand, the last carrying *view*.
+
+    Where *content* needs as many messages as stand, each is edited in place. Otherwise the whole
+    is posted afresh and the old parts are deleted once it stands, so that a failure never leaves
+    the review without its prompt: a part that cannot be deleted raises `StepFailedOnDiscord`
+    keeping the new parts (``message_ids``) and what is left standing (``leftover``). A part gone
+    from the channel raises `discord.NotFound`, for the caller to pass over.
+    """
+    chunks = chunk_message(content)
+    if len(chunks) == len(old):
+        for number, (part, chunk) in enumerate(zip(old, chunks), 1):
+            await edit_in_owned_channel(
+                await channel.fetch_message(part), mentions=discord.AllowedMentions.none(),
+                content=chunk, view=view if number == len(chunks) else None,
+            )
+        return list(old)
+    fresh = await post_in_parts(channel, content, view=view, what=what)
+    try:
+        await delete_parts(channel, old, what=what)
+    except StepFailedOnDiscord as failure:
+        failure.result = {**(failure.result or {}), "message_ids": fresh, "message_id": fresh[-1]}
+        raise
+    return fresh
+
+
+def standing_parts(ids: list[int], last: int | None) -> list[int]:
+    """The parts a review keeps for a message: *ids* where it names them, else the one *last* it
+    names alone (a state built with only the part carrying the buttons), else none."""
+    return list(ids) if ids else ([] if last is None else [last])
 
 
 def ids_as_text(ids: Iterable[int]) -> str:

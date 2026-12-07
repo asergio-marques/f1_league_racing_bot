@@ -15,11 +15,12 @@ import logging
 import discord
 
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.framework.services.posting.owned_channel_handler import (
-    edit_in_owned_channel,
-)
 from leaguebot.framework.db.database import get_connection
-from leaguebot.results.services.review.review_message_parts import post_in_parts
+from leaguebot.results.services.review.review_message_parts import (
+    post_in_parts,
+    redraw_in_parts,
+    standing_parts,
+)
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.framework.models.change import StepFailedOnDiscord
 from leaguebot.core.models.season import SeasonStatus
@@ -183,19 +184,27 @@ async def _refresh_prompt(state: PenaltyReviewState) -> None:
     lane on and try again.
     """
     await _take_down_approval(state)
-    if state.prompt_message_id is None:
+    old = standing_parts(state.prompt_message_ids, state.prompt_message_id)
+    if not old:
         return
     ch = as_text_channel(state.bot.get_channel(state.submission_channel_id))
     if ch is None:
         return
     try:
-        msg = await ch.fetch_message(state.prompt_message_id)
         content = await _render_prompt_content(state)
         new_view = PenaltyReviewView(state)
-        await edit_in_owned_channel(
-            msg, mentions=discord.AllowedMentions.none(), content=content, view=new_view
-        )
-        state.bot.add_view(new_view, message_id=state.prompt_message_id)
+        try:
+            parts = await redraw_in_parts(
+                ch, old, content, view=new_view, what="penalty review prompt"
+            )
+        except StepFailedOnDiscord as failure:
+            if failure.result and failure.result.get("message_ids"):
+                state.prompt_message_ids = list(failure.result["message_ids"])
+                state.prompt_message_id = state.prompt_message_ids[-1]
+            raise
+        state.prompt_message_ids = parts
+        state.prompt_message_id = parts[-1]
+        state.bot.add_view(new_view, message_id=parts[-1])
     except discord.NotFound as exc:
         log.warning("_refresh_prompt: failed to edit prompt: %s", exc)
     except discord.HTTPException as exc:
