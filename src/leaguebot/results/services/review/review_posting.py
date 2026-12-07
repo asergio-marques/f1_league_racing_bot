@@ -1167,6 +1167,11 @@ async def _superseded_standings(
     channel it was posted in, read when the job runs. Never the final classification, which stands
     beside the last round's. Nothing where every round's standings are kept.
 
+    Read when the job runs and not when it is planned, since a reading at planning could be stale
+    by the time the lane reaches the job; and read here, by the job every standings post goes
+    through, so that a sync, a correction and the apply that puts a channel right all take down
+    what is superseded by one reading, none leaving earlier standings to pile up.
+
     *present* is the division's standings channel, where one was posted without its channel
     recorded."""
     found = _Superseded()

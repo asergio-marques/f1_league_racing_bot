@@ -672,6 +672,8 @@ def review_open_change(
             if await standings_kept_on(db) is StandingsKept.LATEST:
                 # Only the latest round's standings stand, and a round reviewed late is not it:
                 # the rounds after it are worked out again, so that what is posted counts it.
+                # Where every round's standings are kept the opening posts only this round's, and
+                # the report and appeals approvals recompute and repost the rounds after it.
                 await cascade_recompute_from_round_on(
                     db, division_id, round_id, display_names(ctx)
                 )

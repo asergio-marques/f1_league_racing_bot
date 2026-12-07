@@ -655,26 +655,26 @@ docstring holds the shape:
   channel (`plan_division_posts`'s docstring); where the league keeps only the latest round's
   standings, whole means every round's results and the latest raced round's standings alone.
 - **Where only the latest round's standings are kept, the planners plan one standings job**, for
-  the latest raced round (`final_round_on`, the one reading of "the last round with results"),
-  wherever a round's own or a later round's would have been planned (`plan_posts`,
-  `plan_division_posts`), and **what it supersedes is decided when the job runs**, not when it is
+  the latest raced round, wherever a round's own or a later round's would have been planned.
+  `plan_posts` reads it through `final_round_on`, the reading of "the last round with results";
+  `plan_division_posts` takes the last raced round of the rounds it plans, which is the same round.
+  **What it supersedes is decided when the job runs**, not when it is
   planned: `_post_standings` reads the setting and the posts then standing, and plans a
   `delete_message` after its new post for every other round's standings of the division and for the
   opening classification, from the channel each was posted in, never for the final classification,
-  which stands beside the last round's. A plan cannot say it, for a deletion planned beforehand
-  would take down messages a refused post had not yet replaced, and one read at planning could be
-  stale by the time the lane reaches it. The job's result names what it superseded, and
+  which stands beside the last round's. A reading at planning could be stale by the time the lane
+  reaches the job, and one reading in the job serves the sync, a correction and the apply alike
+  (`_superseded_standings`'s docstring). The job's result names what it superseded, and
   `_record_standings_post` clears those ids from the result alone, with no read of its own, so that
   the switch-off never reaches for a message already gone. A refused deletion stops the queue with
   the old message standing, and a discarded one is named for deletion by hand, as any replaced
-  message is. *Rejected:* a deletion planned by the apply alone, which leaves a correction's or a
-  sync's standings to pile up under "only the latest". A withdrawn round that leaves no raced round
+  message is. A withdrawn round that leaves no raced round
   plans none, and the channel stands empty until the next round.
 - **A late review recomputes the rounds after it under "only the latest"** (`open_review`, through
   `cascade_recompute_from_round_on`): the latest round's stored standings are the ones posted, and
-  a round reviewed late is not it, so they must count it before they are posted. *Rejected:*
-  doing so under "every round" too, where each round's own standings are posted and the later
-  rounds' are untouched by a review of this one.
+  a round reviewed late is not it, so they must count it before they are posted. Under "every
+  round" the opening posts only the round's own standings, and the report and appeals approvals
+  recompute and repost the rounds after it, so the opening does not recompute them.
 - **A moved channel's posts are carried by the same plan**, `plan_division_posts` limited to the
   tables or to the standings, so that a carry posts and deletes as a sync does
   (`results.channel.carry`, under "What starts each change").
