@@ -97,7 +97,8 @@ def stage_refusal(
         return (
             f"❌ Every division of this season is done, so `/{command}` no longer has "
             f"anything to act on. What is left is repairing a division's channels, "
-            f"amending the results of a round already final, and `/season complete`."
+            f"amending the results of a round already final, arming a finished round's "
+            f"next-day clean-ups again with `/round rearm`, and `/season complete`."
         )
     return f"❌ `/{command}` is not available while the season stands at **{stage_label(stage)}**."
 
