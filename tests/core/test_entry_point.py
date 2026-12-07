@@ -336,7 +336,6 @@ async def test_every_round_kind_has_its_advance_step_after_build(tmp_path):
     assert missing == []
 
 
-@pytest.mark.xfail(strict=True, reason="#757: no module marks the kind a round called off keeps")
 async def test_each_module_marks_the_kind_a_called_off_round_keeps_after_build(tmp_path):
     """Straight after `build`, core's round jobs name as kept when a round is called off exactly
     weather's Phase 1, attendance's check-in call and results' submission, each marked by the

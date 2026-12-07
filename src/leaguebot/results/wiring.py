@@ -54,10 +54,14 @@ def sign_up(bot: "LeagueBot") -> None:
 def sign_up_round_kinds(bot: "LeagueBot") -> None:
     """Sign results' kind of round job, the submission, up with core's round jobs as a round's
     with no advance phase: `/test-mode advance` reads the submission from the round's state, so
-    core's pending read of jobs leaves it out (phase 4 stays in results' own test-mode map)."""
+    core's pending read of jobs leaves it out (phase 4 stays in results' own test-mode map). It is
+    marked as kept when a round is called off: it falls due at the round's moment, and posts the
+    cancellation notes in place of opening the submission."""
     from leaguebot.results.services.submission.round_start import ROUND_START_KIND
 
-    bot.round_jobs.sign_up_kinds({ROUND_START_KIND: None})
+    bot.round_jobs.sign_up_kinds(
+        {ROUND_START_KIND: None}, kept_when_called_off=frozenset({ROUND_START_KIND})
+    )
 
 
 def sign_up_to_confirmation_refused(bot: "LeagueBot") -> None:

@@ -241,8 +241,6 @@ def test_cancel_round_with_a_filter_spares_other_rounds():
     assert set(removed) == {f"{prefix}_s1_d1_r1" for prefix in WEATHER_PREFIXES}
 
 
-@pytest.mark.xfail(strict=True, reason="#757: RoundJobs keeps no register of the kinds a round "
-                   "called off keeps")
 def test_the_kinds_kept_when_called_off_are_those_signed_up_so():
     """Weather signs up its three phases and its clean-up, marking Phase 1 kept when a round is
     called off; attendance its call, last notice, deadline and clean-up, marking the call kept;

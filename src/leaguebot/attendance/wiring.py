@@ -46,10 +46,14 @@ def sign_up_round_kinds(bot: "LeagueBot") -> None:
     """Sign attendance's kinds of round job up with core's round jobs, each with its advance
     phase: the check-in's call, its last notice, its deadline and its clean-up, from the map its
     test-mode steps hold (`ADVANCE_KINDS`), inverted, so the register and the steps cannot
-    drift."""
+    drift. The call is marked as kept when a round is called off: it falls due at the moment the
+    call would have posted, and posts the cancellation notice in its place."""
     from leaguebot.attendance.services.hooks.test_mode_steps import ADVANCE_KINDS
 
-    bot.round_jobs.sign_up_kinds({kind: phase for phase, kind in ADVANCE_KINDS.items()})
+    bot.round_jobs.sign_up_kinds(
+        {kind: phase for phase, kind in ADVANCE_KINDS.items()},
+        kept_when_called_off=frozenset({"rsvp_notice"}),
+    )
 
 
 def sign_up_to_round_leads(bot: "LeagueBot") -> None:
