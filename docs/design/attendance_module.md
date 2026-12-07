@@ -312,15 +312,15 @@ sanctions owe them. The value, the recalculation and the sanctions are one save,
 leaves the penalty saved with the figures at the old one; the Reserve team's capacity is read before
 it (`CHECK_CAPACITY`), for a value that changes something, and the check is the sync's. Each
 division's recalculation names its first approved round as the subject, so that the sanctions are
-judged as the sync from that round would. The change
-declares the tables it writes like any setting. *Rejected:* a second copy of the recalculation for
-the setting, which the sync's would drift from.
+judged as the sync from that round would. The change declares the tables it writes like any setting.
+*Rejected:* a second copy of the recalculation for the setting, which the sync's would drift from.
 
 **A penalty command asks first, on a panel the service decides** (the specification's "Attendance
-points"). The command shows a private panel with **Apply** and **Cancel** (`OneShotView`).
-Whether a panel is owed, and what it says, is `penalty_change_confirmation`'s (`penalty_recalculation`), so the cog holds no
-rule and only shows the text, in as many messages as it needs through `chunk_message`, the buttons
-on the last; where none is owed the command asks the change at once. It reads only, from
+points"). Where a panel is owed, the command shows a private one with **Apply** and **Cancel**
+(`OneShotView`); where none is (a negative value, no live season, or nothing to recalculate) it asks
+the change at once. Whether a panel is owed, and what it says, is `penalty_change_confirmation`'s
+(`penalty_recalculation`), so the cog holds no rule and only shows the text, in as many messages as
+it needs through `chunk_message`, the buttons on the last. It reads only, from
 `penalty_change_warnings`, which projects each division as the recalculation would leave it. The
 change judges again when it runs, so the panel is advisory. A cancel and a lapse are recorded as
 every one-decision panel's are.
