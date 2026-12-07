@@ -273,7 +273,7 @@ The services sit flat in `signup/services/`, each file a topic. The table groups
 
 | Topic | Files | Holds |
 |---|---|---|
-| The service | `signup_module_service` | `SignupModuleService`, the reads and the `*_on` writers of every table, and signup's subscribers to core's hooks (the confirmation's copy, a driver's names, the turn-down, the account change, the season's delete, the pack, the review's section, and `signed_up_on`, which says which accounts hold any signup) |
+| The service | `signup_module_service` | `SignupModuleService`, the reads and the `*_on` writers of every table, and signup's subscribers to core's hooks (the confirmation's copy, a driver's names, the turn-down, the account change, the season's delete, the pack, the review's section, and `signed_up_on`, which says which accounts hold any signup, and `held_messages`, the messages it holds for the test-mode purge) |
 | Settings | `signup_settings`, `channel_setting`, `close_time_settings`, `module_switch_settings` | the five `/signup` settings that are not the channel or the close time, and `open_to_change`, the refusal they share; `/signup channel`; the close-time group; the switch-on |
 | The helper's signup | `fake_signups` | signup's two subscribers for `/test-mode roster sign-up-bulk`: the faults that stand in its way, and each fake driver's signup, recorded and approved |
 | The switch-off | `signup_off_change` | `module.off:signup` |
@@ -726,6 +726,7 @@ several modules join a hook the entry point calls the function in its order.
 | `season_end_closes`, `drivers_returned`, `driver_returned_jobs`, `season_end_steps` | `closing_steps`, `window_changes.season_end_steps` | the window closed at a season's end, each returned driver's wizard ended, told and their channel closed |
 | `season_deleted`, `bot_packed` | `season_deleted_on`, `bot_packed_on` | see "The database" |
 | `channel_uses_read`, `setting_channels_read` | `channel_uses` | the channels signup holds: `channel_uses` only while it is on, `setting_channels` whatever its switch |
+| `held_messages_read` | `signup_module_service.held_messages` | the ids of the signup button, the closed message and the review panels it holds, in any season and whatever the switch, which the test-mode purge leaves |
 | `fingerprint_areas_read` | `fingerprint_areas.fingerprint_areas` | its channel, window, settings and slots in the season's fingerprint, whatever its switch |
 | `in_memory_state_cleared` | `signup_views.clear_pending_reasons` | drops the pending reasons |
 | `fake_signups_ready_read` | `fake_signups.fake_signups_faults_on` | the faults that stand in the way of signing fake drivers up, as values, whatever the switch says: the module off, or else unconfigured, or else signups not open and no availability slot |
@@ -739,7 +740,8 @@ the turn-down (`driver_turned_down_on`) and the account change (`driver_account_
 `test_a_held_channel_stays_while_the_signup_module_is_off`). A season's end returning its drivers
 (`drivers_returned_on`), the season's delete and the pack write whatever the switch says, reading
 none. The names a signup gives, the channels, the fingerprint and the accounts that hold a signup
-(`signed_up_on`, a signup being kept whatever the switch says) read none either, as their
+(`signed_up_on`, a signup being kept whatever the switch says) and the messages it holds
+(`held_messages`, a post kept being kept whatever the switch says) read none either, as their
 docstrings say (`driver_names`, `channel_uses`, `fingerprint_areas`): a signup kept still names its
 driver, and rows and channels held are held off or on.
 
