@@ -425,13 +425,33 @@ async def test_no_pardons_adds_no_pardon_section(tmp_path):
     assert "Attendance limits reached" not in content
 
 
+LATER_ROUND_ID = 6
+
+
+async def _a_later_round_final(db_path: str) -> None:
+    """Round 4 of the division, after the round under review, is already final, as it is where
+    an earlier round is reviewed out of order or amended once later rounds are approved."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, format, track_name, "
+            "scheduled_at, status) VALUES (?, ?, 4, 'NORMAL', 'Monza', "
+            "'2026-06-08T00:00:00+00:00', 'FINAL')",
+            (LATER_ROUND_ID, DIVISION_ID),
+        )
+        await db.commit()
+
+
 @pytest.mark.xfail(strict=True, reason=NOT_WARNED)
-async def test_the_prompt_warns_of_each_sanction_approving_applies(tmp_path):
+@pytest.mark.parametrize("later_round_final", [False, True], ids=["latest", "out_of_order"])
+async def test_the_prompt_warns_of_each_sanction_approving_applies(tmp_path, later_round_final):
     """**Approve** on the prompt commits the round at once (#722), so the prompt itself names, after
     the staged pardons, each driver approving moves to Reserve or sacks. Attendance draws the
-    lines; the prompt asks for them with the round under review as the subject, counting the
+    lines; the prompt asks for them with the round under review as the subject and the division's
+    latest approved round as the latest, a later round already final where one is, counting the
     pardons staged on it, and places them whole."""
     db_path = await _make_db(tmp_path, attendees=(DRIVER_A,))
+    if later_round_final:
+        await _a_later_round_final(db_path)
     pardon = StagedPardon(
         driver_user_id=DRIVER_A, driver_profile_id=1, attendance_id=1,
         pardon_type="NO_SHOW", justification="Power cut", grantor_id=77,
@@ -444,7 +464,8 @@ async def test_the_prompt_warns_of_each_sanction_approving_applies(tmp_path):
     assert "\n".join(WARNING) in content
     assert content.index(WARNING[0]) > content.index("Staged Attendance Pardons")
     assert state.attendance.asked == [{
-        "division_id": DIVISION_ID, "subject_round_id": ROUND_ID, "latest_round_id": ROUND_ID,
+        "division_id": DIVISION_ID, "subject_round_id": ROUND_ID,
+        "latest_round_id": LATER_ROUND_ID if later_round_final else ROUND_ID,
         "mode": "review", "pardons": [pardon],
     }]
 
@@ -570,12 +591,18 @@ async def _amended(db_path: str) -> None:
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_WARNED_ON_APPEALS)
-async def test_an_amendment_s_appeals_prompt_warns_of_each_sanction_its_approval_applies(tmp_path):
+@pytest.mark.parametrize("later_round_final", [False, True], ids=["latest", "earlier_round"])
+async def test_an_amendment_s_appeals_prompt_warns_of_each_sanction_its_approval_applies(
+    tmp_path, later_round_final,
+):
     """Approving an amendment's last stage applies its sanctions (#722), so its prompt names each
     driver approving moves to Reserve or sacks. Attendance projects the corrected round with
-    exactly the pardons the amendment carries, the round amended being the subject."""
+    exactly the pardons the amendment carries, the round amended being the subject and the
+    division's latest approved round the latest, a later round already final where one is."""
     db_path = await _make_db(tmp_path, attendees=(DRIVER_A,))
     await _amended(db_path)
+    if later_round_final:
+        await _a_later_round_final(db_path)
     pardon = StagedPardon(
         driver_user_id=DRIVER_A, driver_profile_id=1, attendance_id=1,
         pardon_type="NO_SHOW", justification="Power cut", grantor_id=77,
@@ -588,7 +615,8 @@ async def test_an_amendment_s_appeals_prompt_warns_of_each_sanction_its_approval
 
     assert "\n".join(WARNING) in content
     assert state.attendance.asked == [{
-        "division_id": DIVISION_ID, "subject_round_id": ROUND_ID, "latest_round_id": ROUND_ID,
+        "division_id": DIVISION_ID, "subject_round_id": ROUND_ID,
+        "latest_round_id": LATER_ROUND_ID if later_round_final else ROUND_ID,
         "mode": "amendment", "pardons": [pardon],
     }]
 
