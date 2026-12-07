@@ -204,9 +204,10 @@ async def test_the_listing_shows_every_driver_s_answers_in_order_with_their_time
     """Round 3 of Pro as `_seed_the_round` has it. The listing names the round; gives each driver
     with an entry one block, in the order of their first entry, headed by their name and the
     answer standing, with every press beneath it in order, each at its moment to the minute and
-    with its answer; marks a refused press with its reason, and a press refused at a lock with the
-    deadline it was judged against too, which a recorded answer does not show; names a test driver
-    by the name they go by; and lists the driver who never pressed under "Never answered"."""
+    with its answer; marks a refused press with its reason, and a press refused at a lock with
+    "(judged against …)" and the deadline, which neither a recorded answer nor a repeated one
+    shows; names a test driver by the name they go by; and lists the driver who never pressed
+    under "Never answered"."""
     db_path = await _make_db(tmp_path)
     await _seed_the_round(db_path)
 
@@ -234,7 +235,7 @@ async def test_the_listing_shows_every_driver_s_answers_in_order_with_their_time
     assert "declined" in second_line.lower() and "refused" not in second_line
     assert "accepted" in late_line.lower()
     assert "refused: the deadline had passed" in late_line
-    assert discord_ts(DEADLINE, "f") in late_line
+    assert f"(judged against {discord_ts(DEADLINE, 'f')})" in late_line
     assert "\n".join(alice).count(discord_ts(DEADLINE, "f")) == 1
 
     bruno = _block(text, BRUNO)
@@ -246,6 +247,9 @@ async def test_the_listing_shows_every_driver_s_answers_in_order_with_their_time
     assert discord_ts(DEADLINE, "f") not in first_line
     assert "accepted" in again_line.lower()
     assert "refused: already their answer" in again_line
+    # A repeated answer was refused for itself, not for the clock: no moment is shown beside it.
+    assert "judged against" not in again_line
+    assert discord_ts(DEADLINE, "f") not in again_line
 
     reserve = _block(text, RESERVE)
     assert "accepted" in reserve[0].lower() and "declined" not in reserve[0].lower()
@@ -255,7 +259,7 @@ async def test_the_listing_shows_every_driver_s_answers_in_order_with_their_time
     assert "accepted" in first_line.lower() and "refused" not in first_line
     assert "declined" in late_line.lower()
     assert "refused: already accepted and the deadline had passed" in late_line
-    assert discord_ts(DEADLINE, "f") in late_line
+    assert f"(judged against {discord_ts(DEADLINE, 'f')})" in late_line
     assert "\n".join(reserve).count(discord_ts(DEADLINE, "f")) == 1
 
     assert _mention(NEVER) in _never_answered(text)
