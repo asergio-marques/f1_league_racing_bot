@@ -184,10 +184,12 @@ async def _describe_close(_ctx: StepContext) -> str:
 
 
 def _outcome(ctx: OutcomeContext) -> str:
+    """The member's reply. Its channel count is of the channels something was deleted in, not of
+    every channel read: the log line names each channel read, with its count."""
     tally = _tally(ctx)
+    cleared = sum(1 for count in tally.deleted.values() if count)
     parts = [
-        f"✅ Deleted {sum(tally.deleted.values())} bot message(s) "
-        f"in {len(tally.deleted)} channel(s)."
+        f"✅ Deleted {sum(tally.deleted.values())} bot message(s) in {cleared} channel(s)."
     ]
     if tally.passed_over:
         parts.append(
