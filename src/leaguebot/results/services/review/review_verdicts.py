@@ -139,6 +139,9 @@ _PENDING = "pending_completion"
 #: The payload key, beside `_PENDING`, holding the number of the round the change concerns, which
 #: the hint's amend command names.
 _SUBJECT_NUMBER = "subject_round_number"
+#: The payload key, on a sheet the sanctions post again in another division, naming the division
+#: whose round the amend command names, where it is not the sheet's own.
+_AMENDED_DIVISION = "amended_division"
 
 
 def verdict_steps(
@@ -484,10 +487,9 @@ async def _sync_hint(
     division and the round the change concerns where the payload holds them."""
     if payload.get(_PENDING):
         command = _AMEND
-        if "division" in payload and _SUBJECT_NUMBER in payload:
-            command += (
-                f" division_name:{payload['division']} round_number:{payload[_SUBJECT_NUMBER]}"
-            )
+        amended = payload.get(_AMENDED_DIVISION, payload.get("division"))
+        if amended is not None and _SUBJECT_NUMBER in payload:
+            command += f" division_name:{amended} round_number:{payload[_SUBJECT_NUMBER]}"
         return amend_again_line(command)
     try:
         return await hook.sync_hint(division_id, round_id)
@@ -901,13 +903,21 @@ async def _plan_sanctions(ctx: StepContext, hook: AttendanceAfterReview) -> Step
             )
             if sheet_round is None:
                 continue
-            planned.append(PlannedStep(ATTENDANCE_SHEET, {
+            later_sheet: dict[str, Any] = {
                 "round_id": sheet_round,
                 "division_id": sheet_division,
                 "division": division if sheet_division == division_id
                 else await _division_name(ctx.db_path, sheet_division),
                 "sanctioned": sorted(sheets[sheet_division]), "after_sanctions": True,
-            }))
+            }
+            if payload.get(_PENDING):
+                # A discarded sheet names amending this round again, as the sanctions do: the
+                # sync is refused while the season is pending completion.
+                later_sheet[_PENDING] = True
+                later_sheet[_AMENDED_DIVISION] = division
+                if _SUBJECT_NUMBER in payload:
+                    later_sheet[_SUBJECT_NUMBER] = payload[_SUBJECT_NUMBER]
+            planned.append(PlannedStep(ATTENDANCE_SHEET, later_sheet))
     return StepResult(result={"owed": len(owed)}, then=tuple(planned))
 
 
