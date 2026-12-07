@@ -32,7 +32,7 @@ from leaguebot.core.services.modules.image_drawing import DivisionTeams, ImageDr
 from leaguebot.framework.services.switches.module_service import ModuleService, SwitchNotSignedUp
 from leaguebot.core.services.seasons.season_service import SeasonService, round_holding
 from leaguebot.core.services.drivers.team_service import (
-    TeamService, validate_full_name, validate_team_name,
+    TeamService, full_name_key, validate_full_name, validate_team_name,
 )
 from leaguebot.core.utils.asset_slug import normalise
 from leaguebot.utils.messages import discord_ts
@@ -474,7 +474,7 @@ async def team_name_problems(team_service: TeamService, season_id: int | None) -
                 fault = validate_full_name(full_name, seen_full)
                 if fault is not None:
                     problems.append(f"{label}: the full name of team {name}: {fault}")
-                seen_full.setdefault((full_name or "").strip().casefold(), full_name)
+                seen_full.setdefault(full_name_key(full_name), full_name)
     except Exception as exc:  # noqa: BLE001 — a stated exception, see the docstring
         log.error("season: team name check failed: %s", exc, exc_info=True)
         return []
