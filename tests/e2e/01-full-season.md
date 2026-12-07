@@ -2582,7 +2582,7 @@ of phase 0: the notice of step 102 is the one message in `#d1-weather`.
 
 130. **Do:** press **No Penalties / Confirm** on the review.
 
-     **Expect:** as step 73, for round 3 of Division 2.
+     **Expect:** as step 73, for round 3 of Division 2, with no warning.
 
 131. **Do:** press **✅ Approve** on the question.
 
