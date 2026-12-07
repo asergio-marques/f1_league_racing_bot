@@ -24,11 +24,13 @@ async def _seed(
     submitted: bool = False,
     in_hand: bool = False,
     notes_given: bool = False,
+    channels: tuple[int | None, int | None] = (606, 602),
 ) -> None:
     """Round 1 (Bahrain, Division A) of the active season, in *status*, with results on or off:
     a session's results submitted where *submitted* is set, its submission asked of the change
     queue and not yet opened where *in_hand* is, and its results and standings notes that it was
-    cancelled recorded where *notes_given* is."""
+    cancelled recorded where *notes_given* is. Division A's results and standings channels are
+    *channels*, None where that channel is not set."""
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
         await db.execute(
@@ -46,6 +48,11 @@ async def _seed(
         await db.execute(
             "INSERT INTO divisions (id, season_id, name, mention_role_id, forecast_channel_id) "
             "VALUES (1, 1, 'Division A', 11, 21)"
+        )
+        await db.execute(
+            "INSERT INTO division_results_config (division_id, results_channel_id, "
+            "standings_channel_id) VALUES (1, ?, ?)",
+            channels,
         )
         await db.execute(
             "INSERT INTO rounds (id, division_id, round_number, format, track_name, scheduled_at, "
@@ -96,13 +103,21 @@ def _round(status: str):
                  id="called off, its notes not yet posted"),
     pytest.param({"status": "CANCELLED", "notes_given": True}, [],
                  id="called off, its notes posted"),
+    pytest.param({"status": "CANCELLED", "channels": (None, 602)}, [(4, "results")],
+                 id="called off, only its standings channel set"),
+    pytest.param({"status": "CANCELLED", "channels": (None, None)}, [],
+                 id="called off, neither its results nor its standings channel set",
+                 marks=pytest.mark.xfail(strict=True, reason=(
+                     "#757: advance still offers a called-off round's notes with neither its "
+                     "results nor its standings channel set"))),
 ])
 async def test_results_hands_back_its_own_pending_step(tmp_path, state, pending) -> None:
     """It is noon on 12 October 2026, and round 1 (Bahrain) raced an hour ago. Results hands back
     the round's result submission while the round is not yet run or awaiting its results, no
     session's results stand and no submission is already asked of the change queue; and for a
-    round called off on its own, while its results and standings notes are not yet posted (#757).
-    It passes nothing over, and while it is off it hands back nothing."""
+    round called off on its own, while its results and standings notes are not yet posted and at
+    least one of the division's results and standings channels is set (#757). It passes nothing
+    over, and while it is off it hands back nothing."""
     from leaguebot.results.services.module.test_mode_steps import pending_steps
 
     db_path = str(tmp_path / "results_steps.db")

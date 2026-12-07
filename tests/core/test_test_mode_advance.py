@@ -1561,14 +1561,19 @@ _KEPT_JOBS = (("rsvp_notice", 5, (5, 25)), ("weather_p1", 1, (5, 27)), ("results
 
 
 async def _called_off_db(tmp_path) -> str:
-    """`_make_db`'s league with test mode, weather, attendance and results on, and Division 1's
-    round 3 (1 June) called off on its own: recorded cancelled, not as not held, with nothing
-    posted for it."""
+    """`_make_db`'s league with test mode, weather, attendance and results on, Division 1's results
+    and standings channels set, and its round 3 (1 June) called off on its own: recorded
+    cancelled, not as not held, with nothing posted for it."""
     db_path = await _make_db(tmp_path)
     async with get_connection(db_path) as db:
         await db.execute("UPDATE server_configs SET weather_module_enabled = 1")
         await db.execute("INSERT INTO attendance_config (id, module_enabled) VALUES (1, 1)")
         await db.execute("INSERT INTO results_module_config (id, module_enabled) VALUES (1, 1)")
+        await db.execute(
+            "INSERT INTO division_results_config (division_id, results_channel_id, "
+            "standings_channel_id) VALUES (?, 606, 602)",
+            (DIVISION_ID,),
+        )
         await db.execute("UPDATE rounds SET status = 'CANCELLED', not_held = 0 WHERE id = ?",
                          (ROUND_ID,))
         await db.commit()
