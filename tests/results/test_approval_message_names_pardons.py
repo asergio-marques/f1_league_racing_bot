@@ -255,19 +255,37 @@ async def test_the_approval_message_with_nothing_staged_names_no_pardon_and_does
     assert "finali" not in message.lower()
 
 
+LATER_ROUND_ID = 22
+
+
+async def _a_later_round_final(db_path: str) -> None:
+    """Round 4 of the division, after the round under review, is already final, as it is where
+    an earlier round is reviewed out of order once later rounds are approved."""
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, scheduled_at, format, "
+            "status) VALUES (?, ?, 4, '2026-02-08T18:00:00+00:00', 'NORMAL', 'FINAL')",
+            (LATER_ROUND_ID, DIVISION_ID),
+        )
+        await db.commit()
+
+
 @pytest.mark.xfail(strict=True, reason=NOT_WARNED)
 @pytest.mark.parametrize(
-    "penalty, pardons",
-    [(True, True), (False, True), (False, False)],
-    ids=["penalties-staged", "only-pardons", "nothing-staged"],
+    "penalty, pardons, later_round_final",
+    [(True, True, False), (False, True, False), (False, False, False), (True, True, True)],
+    ids=["penalties-staged", "only-pardons", "nothing-staged", "out-of-order"],
 )
 async def test_the_approval_question_warns_of_each_sanction_approving_applies(
-    tmp_path, penalty, pardons
+    tmp_path, penalty, pardons, later_round_final
 ):
     """Its Approve commits the round, so it names each driver approving moves to Reserve or sacks
-    (#722), whatever is staged, asking attendance with the round under review as the subject and
-    the pardons staged on it."""
+    (#722), whatever is staged, asking attendance with the round under review as the subject, the
+    division's latest approved round as the latest, a later round already final where one is,
+    and the pardons staged on it."""
     db_path = await _make_db(tmp_path)
+    if later_round_final:
+        await _a_later_round_final(db_path)
     state = _state(db_path, pardons=_pardons() if pardons else None)
     if penalty:
         state.staged.append(_penalty())
@@ -280,7 +298,8 @@ async def test_the_approval_question_warns_of_each_sanction_approving_applies(
     (message,) = channel.sent
     assert "\n".join(WARNING) in message
     assert state.attendance.asked == [{
-        "division_id": DIVISION_ID, "subject_round_id": ROUND_ID, "latest_round_id": ROUND_ID,
+        "division_id": DIVISION_ID, "subject_round_id": ROUND_ID,
+        "latest_round_id": LATER_ROUND_ID if later_round_final else ROUND_ID,
         "mode": "review", "pardons": state.staged_pardons,
     }]
 
