@@ -691,7 +691,7 @@ Answers to `architecture.md`, "Errors and failures".
 | Starting point | Attendance's part |
 |---|---|
 | A command, button or form | the base classes and `report_failure`; the cog catches by name only what it turns into a refusal. A button id the bot cannot read is a fault of the bot's, raised and reported through `report_failure`; an action it does not know is a refusal (`test_an_unparseable_check_in_button_id_is_a_fault_not_a_refusal`) |
-| A change | its check refuses a member's request and drops the bot's where the work is no longer due (an answer's check leaves the lock to its save: below); a job that fails stops its lane, with the stop notice, Retry and Discard |
+| A change | its check refuses a member's request and drops the bot's where the work is no longer due (an answer's check leaves the lock to its save: above, "The answer is judged when it is pressed"); a job that fails stops its lane, with the stop notice, Retry and Discard |
 | A timed job | the scheduler's job runner: a timer's callback asks its change, and one that raises is reported there |
 | A start-up step | `RecoveryFailed`, below |
 | A picture | the fallback above: the fault returned as a line of the job |
