@@ -1793,6 +1793,75 @@ async def test_a_sanction_posts_each_lineup_it_touches_once(tmp_path):
     assert [event for event in league.events if event[1] == 9098] == [("delete", 9098, 9099)]
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "#722: a report approved after a later round records its attendance before the round counts "
+    "as approved, so the later round's total leaves its points out"
+))
+async def test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_total(tmp_path):
+    """Attendance is on, with its real hook and the real placement service. Pro's autoreserve
+    threshold is two points and each penalty one. Round 4 is already final and round 5 still to
+    run; Lewis raced round 3 and round 4 without an RSVP, a point each. Alex approves round 3's
+    reports after round 4: round 4's stored total for Lewis counts round 3's point as well as
+    its own, two, and so Lewis, whom round 3 takes to the limit before the division's last
+    round, is moved to Pro's Reserve team."""
+    from leaguebot.attendance.services.hooks.attendance_after_review import AttendanceAfterReview
+    from leaguebot.core.services.drivers.lineup_posting import LineupPosted, LineupPoster
+    from leaguebot.core.services.drivers.placement_service import PlacementService
+    from leaguebot.core.services.drivers.team_role_service import TeamRoleService
+    from tests.support.review_league import channel
+
+    def _hook(bot: Any, db_path: str) -> Any:
+        roles = TeamRoleService(db_path)
+        roles._grant_roles = AsyncMock()
+        roles._revoke_roles = AsyncMock()
+        roles.grant_roles = AsyncMock()
+        roles.revoke_roles = AsyncMock()
+        poster = LineupPoster(db_path)
+        poster._refresh_lineup_post = AsyncMock(return_value=LineupPosted(
+            message_id=9100, channel_id=9101, previous=None, previous_channel=None,
+            division_name="Pro", form="text",
+        ))
+        placement = PlacementService(db_path, roles=roles)
+        return AttendanceAfterReview(bot, placement, roles=roles, lineups=poster)
+
+    league = await review_league(tmp_path, attendance=True, attendance_hook=_hook)
+    await _lewis_owed_an_autoreserve(league)
+    league.channels[707] = channel(707, league.events)
+    league.channels[707].guild = league.guild
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE attendance_config SET autoreserve_threshold = 2")
+        await db.execute(
+            "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+            "rsvp_status, attended) VALUES (?, ?, ?, 'NO_RSVP', 1)",
+            (ROUND_ID, DIVISION_ID, LEWIS_PROFILE),
+        )
+        await db.execute(
+            "INSERT INTO attendance_division_config (division_id, attendance_channel_id) "
+            "VALUES (?, ?)",
+            (DIVISION_ID, "707"),
+        )
+        await db.commit()
+    set_user(league.bot, MagicMock(id=9000))
+    league.bot.user.__str__.return_value = "LeagueBot"
+
+    await _approve(league, staged=[penalty(LEWIS)])
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    assert await one(
+        league.db_path,
+        "SELECT total_points_after FROM driver_round_attendance "
+        "WHERE round_id = ? AND driver_profile_id = ?", LATER_ROUND_ID, LEWIS_PROFILE,
+    ) == 2, "round 4's total left out round 3's point"
+    assert await one(
+        league.db_path,
+        "SELECT ti.is_reserve FROM driver_season_assignments dsa "
+        "JOIN team_seats ts ON ts.id = dsa.team_seat_id "
+        "JOIN team_instances ti ON ti.id = ts.team_instance_id "
+        "WHERE dsa.driver_profile_id = ?", LEWIS_PROFILE,
+    ) == 1, "Lewis was not moved to the Reserve team"
+
+
 @pytest.mark.parametrize("case", [
     "applied",
     "discarded",
