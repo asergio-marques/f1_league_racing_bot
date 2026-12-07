@@ -840,14 +840,15 @@ approval approves, an amendment corrects, a points amendment's latest round), ca
 `PLAN_SANCTIONS` payload by `review_verdicts`, and attendance decides who is owed and at which round
 (its design file, "Whom a change sanctions"), so that no sanction rule is restated here. The warning
 is asked of the hook's `sanction_warnings`, which gives the lines and none while attendance is off.
-Results supplies the division's latest approved round (`latest_round_reached`, in `review_state`),
-the mode (a report approval's first pass, an amendment's last stage or a points amendment's review)
-and the pardons staged. It places the lines on the review's prompt, its approval question, an
-amendment's appeals prompt and the `/results amend review` panel, and none on an amendment's report
-stage, which sanctions nobody (results specification, "Penalties and appeals are settled in the
-submission channel" and "Changing points system mid-season"). The panel is sent through
-`chunk_message` as the prompts are, the view on its last part. The warning is read when the message
-is drawn, so it is advisory: every change judges again when it runs.
+Results supplies the division's latest approved round (`latest_round_reached`, in `review_state`,
+for a review; `approval_divisions_on` for the points panel), the mode (a report approval's first
+pass, an amendment's last stage or a points amendment's review) and the pardons staged. It places
+the lines on the review's prompt, its approval question, an amendment's appeals prompt and the
+`/results amend review` panel, and none on an amendment's report stage, which sanctions nobody
+(results specification, "Penalties and appeals are settled in the submission channel" and "Changing
+points system mid-season"). The panel is sent through `chunk_message` as the prompts are, the view
+on its last part. The warning is read when the message is drawn, so it is advisory: every change
+judges again when it runs.
 
 Turning results off takes attendance with it where the league confirmed it: the builder hands
 `register_change_types` attendance's switch-off as `attendance_off_on`, which `switch_off` calls on

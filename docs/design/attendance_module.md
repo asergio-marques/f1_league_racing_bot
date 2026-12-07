@@ -646,13 +646,14 @@ queue's clock; it also records the kind on the driver's attendance row) and has 
 
 Each change that checks the limits has a **subject round**, the round it concerns, and the rule is
 the attendance specification's, "Updating attendance sheets" and "Attendance points". Results'
-changes pass the subject through `sanction_candidates(subject_round_id, division_id)`, the sync and
-the penalty change hand it to `owed_sanctions` directly, and `owed_sanctions` hands it to
-`_judged_round_on`, which reads core's `division_round_states_on` and answers with the round whose
-stored totals decide, **J**, or None: None where the subject is the division's last round, otherwise
-the latest approved round that is not the last, from the subject on, the subject counting as
-approved because the change concerns it. Totals only grow, which is why a correction judged at J
-still catches a driver it took over a limit at an earlier round.
+changes pass the subject through `sanction_candidates(subject_round_id, division_id)`, the sync's
+per-division save, which the penalty change runs for each division, hands it to `owed_sanctions`
+directly, and `owed_sanctions` hands it to `_judged_round_on`, which reads core's
+`division_round_states_on` and answers with the round whose stored totals decide, **J**, or None:
+None where the subject is the division's last round, otherwise the latest approved round that is not
+the last, from the subject on, the subject counting as approved because the change concerns it.
+Totals only grow, which is why a correction judged at J still catches a driver it took over a limit
+at an earlier round.
 
 The sanction is still recorded at, and its line totalled at, the latest round (`apply_sanction_on`,
 `_sanction_facts_on`), and the sheet is posted there. Who is owed from a set of totals is
