@@ -51,6 +51,7 @@ none of them: what each means for a round is weather's rule.
 |---|---|
 | `rounds.phase1_done`, `phase2_done`, `phase3_done` | a draw of the phase stands: it has been drawn and not withdrawn since |
 | `rounds.mystery_notice_given` | a mystery round's notice has been recorded; the notice is no forecast, so it raises no phase flag |
+| `rounds.cancellation_note_given` | the note that no forecast is coming has been recorded for a round called off, which is what drops the kept Phase 1 timer when it fires |
 | `sessions.phase2_slot_type` | the phase 2 draw for the session: `rain`, `mixed` or `sunny` |
 | `divisions.forecast_channel_id` | the channel the division's forecasts are posted in |
 | `server_configs.weather_module_enabled` | the module's switch |
@@ -111,6 +112,7 @@ again, which the confirmation's faults and the check both use.
 | `rounds.phaseN_done` | the draws | raised with the draw |
 | | `phase_withdrawal` | lowered with the withdrawal |
 | `rounds.mystery_notice_given` | `mystery_notice_service` | raised in the save that goes before the notice's post |
+| `rounds.cancellation_note_given` | `cancellation_notice` (the note's record) | raised as the note is recorded, at once or at the kept timer's moment |
 | | `forecast_cleanup_service` (`forget_forecast_on`) | lowered as the notice's record is dropped, except under a clean-up |
 | `sessions.phase2_slot_type` | `phase2_service`; `phase_withdrawal` | written with the draw; cleared with the withdrawal |
 | `divisions.forecast_channel_id` | `forecast_channel` (`set_division_forecast_channel`) | the channel, in the setting's save |
@@ -295,9 +297,22 @@ instead.
 
 A round, division or season called off posts weather's note through `cancellation_notice`, a job of
 its own on the queue, as the weather specification's "Changes to a round after generation" asks. A
-channel never set is a line saying so; a channel set and gone, or a send Discord refuses, stops the
-queue for Retry. A round called off has its weather timers removed by core's cancellation
-(`RoundJobs.cancel_round`), and a timer that still fires asks a change its check drops.
+channel never set is a line saying so, naming the command that sets it; a channel set and gone, or
+a send Discord refuses, stops the queue for Retry.
+
+**A round called off keeps one weather timer, Phase 1's, and it carries the note.** Core's
+cancellation removes the others (`RoundJobs.kept_kinds` is what weather marks as kept at its
+wiring: `weather_p1`, which a mystery round's notice shares). Where no forecast stands the note
+waits for that timer: the forecast change finds the round called off and, in place of drawing,
+plans the note, while the race is ahead and the note not yet given; it never draws for a cancelled
+round, `draw_guard` being unchanged. Where a forecast stands, the cancellation plans the note and
+the deletion of each forecast at once, the note first as attendance's is before the call's
+take-down, and the timer finds the note given. Phases 2 and 3 and the clean-up are dropped as
+before. The deletions are subscribed to `cancellation_steps` alone, not all of `season_end_steps`,
+whose `flush_forecasts` a cancellation has no use for; a deletion a league admin discards is named
+from its payload, since a discarded job may leave no result. A division's or a season's
+cancellation is the same note posted at once for every round it calls off, its kept timers removed
+after the save.
 
 ### What must be all or nothing
 
