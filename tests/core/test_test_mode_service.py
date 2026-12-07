@@ -1841,8 +1841,6 @@ async def test_the_steps_passed_over_are_the_modules_in_the_order_the_rounds_rac
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#757: advance hands no module a called-off round, whose "
-                   "kept notices are still to come")
 async def test_each_module_is_handed_the_active_season_s_rounds_as_core_reads_them(
     tmp_path,
 ) -> None:

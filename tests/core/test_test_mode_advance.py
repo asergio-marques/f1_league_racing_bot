@@ -1590,8 +1590,6 @@ def _kept_round_jobs(held: list[str]) -> MagicMock:
     return round_jobs
 
 
-@pytest.mark.xfail(strict=True, reason="#757: advance leaves a called-off round out, and rounds "
-                   "has no cancellation_note_given column")
 async def test_advance_offers_a_called_off_round_s_kept_steps_in_their_turn(tmp_path):
     """Test mode, weather, attendance and results on. Division 1's round 3 (1 June) was called off
     with nothing posted for it, and the scheduler holds its three kept events: the check-in call
@@ -1711,8 +1709,6 @@ _KEPT_STEPS_ASKED = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="#757: advance gives a called-off round's kept step its "
-                   "usual reply and change")
 @pytest.mark.parametrize("phase,round_format,kind,reply", _KEPT_STEPS_ASKED)
 async def test_an_advanced_kept_step_says_its_cancellation_notice_is_on_the_queue(
     tmp_path, phase, round_format, kind, reply

@@ -14,7 +14,9 @@ mystery round's notice, stands. A
 step of a round whose race has been run is passed over: the change queue drops a forecast for a
 race already run as not due, so advance does not offer it, though it names it. The clean-up is
 never passed over, and never a step already asked of the change queue and not yet run: the advance
-that asked for it cancelled the scheduler's job, so the database alone would offer it again. While
+that asked for it cancelled the scheduler's job, so the database alone would offer it again. A
+round called off has one step only, its first forecast's (0 or 1), standing for the note of its
+cancellation, while its race is ahead and neither a forecast nor the note is done. While
 weather is off nothing of it is armed and nothing is handed back.
 
 The review's marks of a round come through core's `review_marks_read` hook: Phases 1 to 3 and the
@@ -101,6 +103,18 @@ async def pending_steps(
     passed_over: list[PendingStep] = []
     for rnd in rounds:
         raced = rnd.scheduled_at <= now
+        if rnd.status == "CANCELLED" and not rnd.not_held:
+            # A round called off is owed the note of its cancellation in its first forecast's
+            # place, and nothing else: only while its race is ahead, nothing is drawn for it, and
+            # the note is not given. Nothing of it is passed over, nor is a clean-up offered.
+            first = 0 if rnd.format.upper() == "MYSTERY" else 1
+            drawn = done[rnd.round_id]
+            if (
+                not raced and not drawn.first_done(mystery=first == 0) and not drawn.note_given
+                and (rnd.round_id, first) not in forecasts_in_hand
+            ):
+                pending.append(PendingStep(rnd.round_id, first, _STEP_KINDS[first]))
+            continue
         for phase in _owed(rnd, done[rnd.round_id]):
             if (rnd.round_id, phase) in forecasts_in_hand:
                 continue

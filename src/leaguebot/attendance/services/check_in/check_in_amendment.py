@@ -81,7 +81,7 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.amendment import AmendmentPart, RoundArming
 from leaguebot.framework.models.change import ChangeOrigin, PlannedStep, StepKind, StepResult
 from leaguebot.attendance.services.check_in.check_in_leads import check_in_leads, check_in_moments
-from leaguebot.core.models.round import ROUND_CANCELLABLE, Round
+from leaguebot.core.models.round import ROUND_CANCELLABLE, Round, RoundStatus
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.change_types import Step, StepContext, StepView
 from leaguebot.core.services.rounds.round_moments import clean_up_moment
@@ -612,8 +612,15 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
                 "round_id": entry["round_id"], "division_name": division,
                 "round_number": number, "advanced": True,
             }
+            called_off = False
             if kind == CHECK_IN_CALL:
                 payload |= {"replaces": None, "late": False}
+                async with get_connection(db_path) as db:
+                    facts = await season_service.round_facts_on(db, entry["round_id"])
+                called_off = (
+                    facts is not None and facts.status is RoundStatus.CANCELLED
+                    and not facts.not_held
+                )
             try:
                 change = await queue.ask(
                     kind, payload, what=f"{what} of round {number} in **{division}**",
@@ -625,7 +632,14 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
                 return AdvanceOutcome.not_due(
                     f"{emoji} The **{name}** for **{division}** — **Round {number}** was not due."
                 )
-            if taken_down is not None:
+            if called_off:
+                # A round called off is told its cancellation in the call's place (#757).
+                reply = (
+                    f"📢 The **cancellation notice** for **{division}** — **Round {number}** is "
+                    f"on the change queue: it goes to the check-in channel as soon as the queue "
+                    f"reaches it."
+                )
+            elif taken_down is not None:
                 reply = (
                     f"{emoji} The **{name}** for **{division}** — **Round {number}** is on the "
                     f"change queue: it {taken_down} as soon as the queue reaches it."

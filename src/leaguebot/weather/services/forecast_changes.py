@@ -644,10 +644,12 @@ def forecast_change(
 @dataclass(frozen=True)
 class ForecastAsked:
     """What `ask_forecast` asked: the *phase* asked (0 where a mystery round's phase 1 became its
-    notice) and the queue's *change* id, None where it dropped the ask as not due."""
+    notice), the queue's *change* id, None where it dropped the ask as not due, and whether the
+    round was *called_off*, in which case what the change posts is the note of its cancellation."""
 
     phase: int
     change: int | None
+    called_off: bool = False
 
 
 async def ask_forecast(
@@ -679,7 +681,7 @@ async def ask_forecast(
         "round_number": facts.round_number,
     }
     change = await queue.ask(FORECAST, payload, what=_doing(payload), origin=ChangeOrigin.BOT)
-    return ForecastAsked(phase, change)
+    return ForecastAsked(phase, change, called_off(facts))
 
 
 def _clean_up_doing(payload: dict[str, Any]) -> str:
@@ -840,6 +842,19 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
                 if notice:
                     raise AdvanceStepFailed("the Mystery Round notice") from exc
                 raise AdvanceStepFailed(f"Phase {phase}", track=entry["track_name"]) from exc
+            if asked is not None and asked.called_off:
+                # A round called off is owed the note of its cancellation in the forecast's place.
+                if asked.change is None:
+                    return AdvanceOutcome.not_due(
+                        f"📢 The **cancellation note** for **{division}** — "
+                        f"**Round {number}** was not due."
+                    )
+                return AdvanceOutcome.asked(
+                    f"📢 The **cancellation note** for **{division}** — **Round {number}** is on "
+                    f"the change queue: it goes to the forecast channel as soon as the queue "
+                    f"reaches it.",
+                    f"  phase: cancellation note\n  division: {division}\n  round: Round {number}",
+                )
             if asked is not None and asked.phase == 0:
                 if asked.change is None:
                     return AdvanceOutcome.not_due(

@@ -9,8 +9,11 @@ core hands it the rounds as it reads them, their status among it, and orders wha
 A round's result submission (4) is pending while the round is not yet run or is awaiting its
 results, no session's results stand and no submission is already asked of the change queue: it
 never comes from the job store, so database state alone says it is due, whatever the round's
-format. Results passes nothing over, and while it is off nothing of it is armed and nothing is
-handed back.
+format. Of a round called off (cancelled, and not ended as not held) it hands back the same step
+while no note of the round is recorded in `called_off_notes` and its cancellation notes are not
+already asked of the change queue: advance asks the notes in the submission's place (#757).
+Results passes nothing over, and while it is off nothing of it is armed and nothing is handed
+back.
 
 The review's mark of a round comes through core's `review_marks_read` hook: its result submission
 is finalized (✅) once the round is final, pending review (⏸️) once a session's results stand, and
@@ -34,6 +37,7 @@ from leaguebot.core.services.test_mode.test_mode_service import (
     phase_mark,
 )
 from leaguebot.results.services.module.module_switch_settings import results_enabled_on
+from leaguebot.results.services.publishing.cancellation_notice import CANCELLED_NOTICE_KIND
 from leaguebot.results.services.submission.round_start import ROUND_START_KIND
 from leaguebot.results.services.submission.submission_changes import KIND as SUBMISSION_OPEN
 
@@ -55,6 +59,18 @@ async def _with_results(db: aiosqlite.Connection, round_ids: Sequence[int]) -> s
     }
 
 
+async def _with_notes(db: aiosqlite.Connection, round_ids: Sequence[int]) -> set[int]:
+    """The rounds of *round_ids* whose cancellation note stands recorded."""
+    return {
+        int(r[0])
+        for r in await tuple_rows_in(
+            db,
+            "SELECT DISTINCT round_id FROM called_off_notes WHERE round_id IN ({marks})",
+            round_ids,
+        )
+    }
+
+
 async def pending_steps(
     db_path: str, rounds: Sequence[ActiveRound], *, now: datetime
 ) -> ModuleSteps:
@@ -64,16 +80,22 @@ async def pending_steps(
         if not await results_enabled_on(db):
             return ModuleSteps(pending=[])
         with_results = await _with_results(db, [r.round_id for r in rounds])
-    # Rounds whose submission an earlier advance asked of the queue and which it has not opened
-    # yet: the database alone would offer the round start again.
-    in_hand = {int(p["round_id"]) for p in await unfinished(db_path, (SUBMISSION_OPEN,))}
+        with_notes = await _with_notes(db, [r.round_id for r in rounds])
+    # Rounds whose submission, or whose cancellation notes, an earlier advance asked of the queue
+    # and which it has not carried out yet: the database alone would offer the round start again.
+    in_hand = {
+        int(p["round_id"])
+        for p in await unfinished(db_path, (SUBMISSION_OPEN, CANCELLED_NOTICE_KIND))
+    }
     return ModuleSteps(
         pending=[
             PendingStep(r.round_id, SUBMISSION_PHASE, ROUND_START_KIND)
             for r in rounds
-            if r.status in _DUE_STATUSES
-            and r.round_id not in with_results
-            and r.round_id not in in_hand
+            if r.round_id not in in_hand
+            and (
+                (r.status in _DUE_STATUSES and r.round_id not in with_results)
+                or (r.status == "CANCELLED" and not r.not_held and r.round_id not in with_notes)
+            )
         ]
     )
 

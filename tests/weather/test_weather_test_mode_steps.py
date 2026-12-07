@@ -18,8 +18,6 @@ NOW = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
 AHEAD = "2026-10-19T12:00:00+00:00"
 RACED = "2026-10-12T11:00:00+00:00"
 
-CALLED_OFF_STEPS = "#757: weather offers a called-off round's Phases 2 and 3"
-NO_NOTE_COLUMN = "#757: rounds has no cancellation_note_given column"
 
 
 async def _seed(
@@ -136,12 +134,10 @@ def _round(*, format: str, scheduled_at: str, status: str = "NOT_RUN"):
     pytest.param({"weather_on": False, "scheduled_at": RACED, "done": (1,), "standing": (1,)},
                  [], [], id="weather off, with a raced round's forecast still up"),
     pytest.param({"called_off": True}, [(1, "weather_p1")], [],
-                 marks=pytest.mark.xfail(strict=True, reason=CALLED_OFF_STEPS),
                  id="a called-off round with nothing posted"),
     pytest.param({"called_off": True, "format": "MYSTERY"}, [(0, "weather_p1")], [],
                  id="a called-off mystery round with nothing posted"),
     pytest.param({"called_off": True, "note_given": True}, [], [],
-                 marks=pytest.mark.xfail(strict=True, reason=NO_NOTE_COLUMN),
                  id="a called-off round with its note given"),
 ])
 async def test_weather_hands_back_its_own_pending_steps_and_those_passed_over(

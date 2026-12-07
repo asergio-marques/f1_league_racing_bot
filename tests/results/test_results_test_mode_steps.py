@@ -14,7 +14,6 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 NOW = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
 RACED = "2026-10-12T11:00:00+00:00"
 
-CALLED_OFF_NOT_OFFERED = "#757: results offers no step for a called-off round"
 
 
 async def _seed(
@@ -94,7 +93,6 @@ def _round(status: str):
     pytest.param({"status": "FINAL"}, [], id="final"),
     pytest.param({"results_on": False}, [], id="results off"),
     pytest.param({"status": "CANCELLED"}, [(4, "results")],
-                 marks=pytest.mark.xfail(strict=True, reason=CALLED_OFF_NOT_OFFERED),
                  id="called off, its notes not yet posted"),
     pytest.param({"status": "CANCELLED", "notes_given": True}, [],
                  id="called off, its notes posted"),

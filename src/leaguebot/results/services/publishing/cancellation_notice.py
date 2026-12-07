@@ -305,18 +305,21 @@ def notify_results_steps(*, modules: "ModuleService", seasons: SeasonService) ->
     }
 
 
-async def ask_cancelled_notice(queue: "ChangeQueue", db_path: str, round_id: int) -> None:
+async def ask_cancelled_notice(
+    queue: "ChangeQueue", db_path: str, round_id: int
+) -> int | None:
     """Ask the queue, as the bot, to post the notes of the round *round_id*, called off, in the
-    results and standings channels. Nothing is asked where the round is gone. What is due is judged
-    by the change's check, when it is asked and again when it comes up to run.
+    results and standings channels, and return the change's id, None where the queue dropped it as
+    not due or the round is gone (nothing is asked then). What is due is judged by the change's
+    check, when it is asked and again when it comes up to run.
 
     The round, its division and its season are read here, on a connection of its own, to name the
     change and to hand its jobs what they post."""
     async with get_connection(db_path) as db:
         facts = await season_service.round_facts_on(db, round_id)
     if facts is None:
-        return
-    await queue.ask(
+        return None
+    return await queue.ask(
         CANCELLED_NOTICE_KIND,
         {
             "round_id": round_id, "division_id": facts.division_id,
