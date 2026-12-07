@@ -552,6 +552,46 @@ async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_disca
     assert len(league.texts(PRO_CH.calendar)) == 1
 
 
+async def test_a_discarded_deletion_of_an_earlier_forecast_part_is_named(tmp_path):
+    """Weather is on, and Pro's round 3 has its Phase 1 forecast up in two parts: 8100 posted
+    first, then 8101, the part its record names. Discord deletes 8101 but refuses to delete 8100
+    as round 3 is cancelled: the queue stops at that part's deletion, `delete_forecast_part`. A
+    league admin discards it: the reply's Not notified section and the success line name the part
+    to delete by hand, "**Pro** — forecast: 1 message(s) could not be deleted and must be removed
+    by hand (ids 8100)", and the calendar is still posted."""
+    league = await ongoing_league(tmp_path, weather=True)
+    await posted_forecast(league, R3, 1, 8101)
+    await league.write(
+        "UPDATE forecast_messages SET message_ids = '[8100, 8101]' WHERE message_id = 8101"
+    )
+    forecast = league.channel(PRO_CH.forecast)
+    forecast.seed(8100, "Phase 1 forecast, first part")
+    league.undeletable.add(8100)
+    refused = forecast.messages[8100].delete.side_effect
+
+    async def _refusing(*args: Any, **kwargs: Any) -> None:
+        if 8100 in league.undeletable:
+            raise http_error(discord.Forbidden, status=403, text="Missing Permissions")
+        await refused(*args, **kwargs)
+
+    forecast.messages[8100].delete = AsyncMock(side_effect=_refusing)
+    interaction = await _asked(league)
+
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "delete_forecast_part"
+    assert 8101 not in forecast.messages
+    assert 8100 in forecast.messages
+
+    await discard_job(league.bot)
+
+    named = ("**Pro** — forecast: 1 message(s) could not be deleted and must be removed by "
+             "hand (ids 8100)")
+    assert named in _not_notified(reply(interaction))
+    assert f"\n  not notified: {named}" in _success_lines(league)[0]
+    assert CANCELLED in reply(interaction)
+    assert len(league.texts(PRO_CH.calendar)) == 1
+
+
 @pytest.mark.parametrize(
     ("module", "steps_of", "job"),
     [
