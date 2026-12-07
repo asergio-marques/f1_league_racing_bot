@@ -416,8 +416,6 @@ async def _checkin_cleared(league: SeasonLeague) -> int:
     return int(round_["checkin_cleared"])
 
 
-@pytest.mark.xfail(strict=True, reason="#757: a call falling due for a round called off is "
-                   "dropped, posting nothing")
 async def test_a_call_due_for_a_called_off_round_posts_the_cancellation_notice_instead(tmp_path):
     """Pro's round 4 (Silverstone), three days off, was called off before its call was posted.
     Its kept call timer fires at the call's moment, handed round 4, and the queue runs: Pro's
@@ -448,8 +446,6 @@ async def test_a_call_due_for_a_called_off_round_posts_the_cancellation_notice_i
     assert league.texts(CHECK_IN) == [ROUND_4_NOTICE]
 
 
-@pytest.mark.xfail(strict=True, reason="#757: a call falling due for a round called off is "
-                   "dropped, leaving its check-in open")
 async def test_a_called_off_round_s_notice_past_its_deadline_is_not_posted(tmp_path):
     """Pro's round 4 was called off before its call was posted, and is an hour off, inside its
     two-hour check-in deadline, when its kept call timer fires (the bot having been down). Nothing
@@ -500,8 +496,6 @@ NOTICE_DISCARDED = (
 )
 
 
-@pytest.mark.xfail(strict=True, reason="#757: a call falling due for a round called off is "
-                   "dropped, telling the log channel nothing")
 @pytest.mark.parametrize("fault", ["no channel set", "discarded"])
 async def test_a_called_off_round_s_notice_finding_no_channel_or_discarded_is_named_in_the_log_alone(
     tmp_path, fault,

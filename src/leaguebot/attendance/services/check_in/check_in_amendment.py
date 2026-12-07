@@ -339,7 +339,10 @@ def amendment_steps(
     again asks for its picture. Subscribed to core's `amendment_steps`.
     """
     taken_down = take_down_steps(seasons=seasons, modules=modules, deletes=deletes)
-    call = check_in_steps(service, router, now=now, view_of=view_of, drawing=drawing)
+    call = check_in_steps(
+        service, router, now=now, view_of=view_of, drawing=drawing, seasons=seasons,
+        modules=modules,
+    )
     deadline = check_in_deadline_steps(service, now=now)
     clean_up = check_in_clean_up_steps()
 

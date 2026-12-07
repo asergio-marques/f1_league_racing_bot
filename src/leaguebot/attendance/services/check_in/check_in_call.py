@@ -21,6 +21,15 @@ A round is owed one call: a call asked of a round that has one standing, a cance
 whose results are in or whose check-in is over, or with attendance off is dropped, judged when it
 is asked and again when it runs. A call is not repeatable.
 
+**A round called off is owed the notice of its cancellation instead** (#757): its kept call timer
+fires at the moment the call would have posted, and `give_up` plans the check-in notice
+(`NOTIFY_CHECKIN`, mentioning nobody) in place of the call while the check-in deadline is ahead,
+or the ask is advance's. Past the deadline nothing is posted and the round's check-in is closed
+without a word, the notice being owed to drivers who could still have answered. The notice's
+record closes the check-in, which is what drops a second ask. A hand post of a call is refused as
+for any cancelled round. Where the notice found no channel set, or a league admin discarded it,
+the change's closing line names it in the log channel, there being no command to reply to.
+
 A step that `/test-mode advance` asks carries `advanced` in its payload and is judged by no clock:
 a past-dated round's call is posted rather than given up. Under test mode a restart posts no call
 that fell due while the bot was down (`left_to_advance`).
@@ -53,6 +62,7 @@ from leaguebot.attendance.services.check_in.check_in_changes import (
     CallRow,
     CheckInViewFactory,
     call_row,
+    called_off_notice_owed,
     deadline_of,
     left_to_advance,
     round_not_owed,
@@ -60,6 +70,7 @@ from leaguebot.attendance.services.check_in.check_in_changes import (
     standing_call_row,
 )
 from leaguebot.attendance.services.check_in.check_in_clean_up import earlier_messages, forget_vanished_call
+from leaguebot.attendance.services.hooks.cancellation_notice import NOTIFY_CHECKIN, notify_checkin_steps
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.utils.log_lines import drawn_notices_section, framed_picture_lines
 from leaguebot.framework.models.change import (
@@ -70,7 +81,10 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
+from leaguebot.core.models.cancellation import SCOPE_ROUND
 from leaguebot.core.models.round import ROUND_CANCELLABLE, RoundFormat
+from leaguebot.core.services.cancellations.cancellation_changes import not_notified
+from leaguebot.core.services.cancellations.cancellation_notice_service import failure_log_lines
 from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.posting.notice_handler import send_notice
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -86,7 +100,9 @@ from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.utils.channels import as_text_channel
 
 if TYPE_CHECKING:
+    from leaguebot.core.services.seasons.season_service import SeasonService
     from leaguebot.framework.services.posting.output_router import OutputRouter
+    from leaguebot.framework.services.switches.module_service import ModuleService
     from leaguebot.image.services.render.image_drawing import ImageDrawing
 
 log = logging.getLogger(__name__)
@@ -108,11 +124,17 @@ def _doing(payload: dict[str, Any]) -> str:
 
 
 def _not_due(
-    row: CallRow | None, standing: aiosqlite.Row | None, replaces: str | None
+    row: CallRow | None, standing: aiosqlite.Row | None, replaces: str | None,
+    *, notice_owed: bool = False,
 ) -> str | None:
     """Why the round is owed no call (or no call more), else None.
 
-    A call standing is left alone, unless it is the very one this call was asked to replace."""
+    A call standing is left alone, unless it is the very one this call was asked to replace. With
+    *notice_owed*, the judgement of a job that may tell a round called off its cancellation instead
+    of posting the call (`give_up`, and the change's check): such a round is owed that notice while
+    no call stands and its check-in is open. A job that posts the call never asks it."""
+    if notice_owed and called_off_notice_owed(row):
+        return "a check-in call already stands for the round" if standing is not None else None
     reason = round_not_owed(row)
     if reason is not None:
         return reason
@@ -248,26 +270,56 @@ def check_in_steps(
     now: Callable[[], datetime],
     view_of: CheckInViewFactory,
     drawing: ImageDrawing,
+    seasons: SeasonService,
+    modules: ModuleService,
 ) -> dict[str, Step]:
     """The jobs of a check-in call, *service* being attendance's, *router* the log channel's
-    writer, *now* the queue's clock, *view_of* the way to build the buttons the call carries and
-    *drawing* the image module's, which the post job asks for the call's picture."""
+    writer, *now* the queue's clock, *view_of* the way to build the buttons the call carries,
+    *drawing* the image module's, which the post job asks for the call's picture, and *seasons*
+    and *modules* what the cancellation notice a round called off is told in the call's place
+    reads its division and its switch by (`notify_checkin_steps`)."""
 
-    async def still_due(ctx: StepContext) -> bool:
+    async def still_due(ctx: StepContext, *, notice_owed: bool) -> bool:
         async with get_connection(ctx.db_path) as db:
             row = await call_row(db, int(ctx.payload["round_id"]))
             standing = await standing_call_row(db, int(ctx.payload["round_id"]))
-        reason = _not_due(row, standing, ctx.payload.get("replaces"))
+        reason = _not_due(row, standing, ctx.payload.get("replaces"), notice_owed=notice_owed)
         if reason is not None:
             log.info("The check-in call of round %s is no longer owed: %s.",
                      ctx.payload["round_id"], reason)
         return reason is None
+
+    async def call_still_due(ctx: StepContext) -> bool:
+        return await still_due(ctx, notice_owed=False)
+
+    async def give_up_still_due(ctx: StepContext) -> bool:
+        return await still_due(ctx, notice_owed=True)
+
+    async def tell_called_off(db: aiosqlite.Connection, row: CallRow, *, advanced: bool) -> StepResult:
+        """The call of a round called off, falling due: its cancellation notice is planned in the
+        call's place while the check-in deadline is ahead (or the ask is advance's); past it the
+        round's check-in is closed and nothing is posted, said nowhere."""
+        if not advanced and now() >= deadline_of(row):
+            await db.execute("UPDATE rounds SET checkin_cleared = 1 WHERE id = ?", (row["id"],))
+            log.info("round %d's deadline has passed — its cancellation notice is not posted",
+                     row["id"])
+            return StepResult(result={"too_late": True})
+        notice = {
+            "division_id": row["division_id"], "division_name": row["division_name"],
+            "season_id": row["season_id"], "round_id": row["id"],
+            "round_number": row["round_number"], "track_name": row["track_name"],
+            "scope": SCOPE_ROUND, "notice_target": "check-in channel",
+            "notice_command": "/attendance channel rsvp", "called_off": True,
+        }
+        return StepResult(result={"notice": True}, then=(PlannedStep(NOTIFY_CHECKIN, notice),))
 
     async def give_up(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         round_id = int(ctx.payload["round_id"])
         row = await call_row(db, round_id)
         if row is None:
             return StepResult(result={"dropped": True})
+        if called_off_notice_owed(row):
+            return await tell_called_off(db, row, advanced=bool(ctx.payload.get("advanced")))
         if ctx.payload.get("advanced") or now() < deadline_of(row):
             return StepResult(result={"in_time": True}, then=(PlannedStep(POST_CALL),))
         if not await close_check_in_on(db, round_id):
@@ -498,11 +550,12 @@ def check_in_steps(
         )
 
     return {
-        GIVE_UP: Step(GIVE_UP, StepKind.SAVE, give_up, still_due=still_due,
+        GIVE_UP: Step(GIVE_UP, StepKind.SAVE, give_up, still_due=give_up_still_due,
                       describe=describe_give_up),
-        POST_CALL: Step(POST_CALL, StepKind.ACT, post, still_due=still_due,
+        POST_CALL: Step(POST_CALL, StepKind.ACT, post, still_due=call_still_due,
                         describe=describe_post, record=record_call),
         DELETE_EARLIER: standing_posts.delete_replaced_step(DELETE_EARLIER),
+        **notify_checkin_steps(modules=modules, seasons=seasons),
     }
 
 
@@ -513,9 +566,12 @@ def check_in_call_change(
     now: Callable[[], datetime],
     view_of: CheckInViewFactory,
     drawing: ImageDrawing,
+    seasons: SeasonService,
+    modules: ModuleService,
 ) -> ChangeType:
     """`attendance.check_in.call`: the bot's change that posts a round's check-in call, or gives
-    it up where its deadline has passed. Not repeatable: a round is owed one call."""
+    it up where its deadline has passed, or tells a round called off that it is, in the call's
+    place. Not repeatable: a round is owed one call."""
 
     async def check(ctx: CheckContext) -> Verdict:
         round_id = int(ctx.payload["round_id"])
@@ -529,7 +585,7 @@ def check_in_call_change(
             refusal = hand_post_refusal(row, standing, await service.get_config(), now=now())
             if refusal is not None:
                 return Verdict.refuse(refusal)
-        reason = _not_due(row, standing, ctx.payload.get("replaces"))
+        reason = _not_due(row, standing, ctx.payload.get("replaces"), notice_owed=True)
         if reason is None:
             async with get_connection(ctx.db_path) as db:
                 reason = await left_to_advance(db, row, "rsvp_notice", ctx, now=now())
@@ -562,14 +618,32 @@ def check_in_call_change(
             f"no longer owed when it came to run."
         )
 
+    def notice_not_given_lines(ctx: OutcomeContext) -> tuple[str, ...]:
+        """The log channel's line for the cancellation notice of a round called off that found no
+        check-in channel set or that a league admin discarded, there being no command to reply
+        to; none for a call, or for a notice that was posted."""
+        failures = not_notified(ctx)
+        if not failures:
+            return ()
+        return (
+            "ATTENDANCE | cancellation notice | NOT POSTED\n"
+            f"  division: {ctx.payload.get('division_name', '?')}\n"
+            f"  round: {ctx.payload.get('round_number', '?')}"
+            + failure_log_lines(failures),
+        )
+
     return ChangeType(
         kind=CHECK_IN_CALL,
         opening=(PlannedStep(GIVE_UP),),
-        steps=check_in_steps(service, router, now=now, view_of=view_of, drawing=drawing),
+        steps=check_in_steps(
+            service, router, now=now, view_of=view_of, drawing=drawing, seasons=seasons,
+            modules=modules,
+        ),
         check=check,
         key=lambda payload: f"{CHECK_IN_CALL}:{payload['round_id']}",
         doing=_doing,
         outcome=outcome,
+        finished_lines=notice_not_given_lines,
     )
 
 

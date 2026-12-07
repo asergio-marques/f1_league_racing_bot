@@ -361,6 +361,7 @@ def register_change_types(bot: "LeagueBot") -> None:
             bot.attendance_service, bot.output_router,
             now=lambda: bot.change_queue.now(), view_of=_check_in_view(),
             drawing=as_image_drawing(bot.image_drawing),
+            seasons=bot.season_service, modules=bot.module_service,
         )
     )
     bot.change_queue.register(

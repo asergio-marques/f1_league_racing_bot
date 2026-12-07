@@ -79,7 +79,8 @@ async def call_row(db: aiosqlite.Connection, round_id: int) -> CallRow | None:
         "track_name": facts.track_name, "scheduled_at": facts.scheduled_at.isoformat(),
         "round_status": facts.status.value, "not_held": int(facts.not_held),
         "checkin_cleared": int(bool(await check_ins_cleared(db, [round_id]))),
-        "division_status": facts.division_status.value, "division_name": facts.division_name,
+        "division_status": facts.division_status.value,
+        "season_status": facts.season_status.value, "division_name": facts.division_name,
         "division_tier": facts.division_tier,
         "mention_role_id": division.mention_role_id if division else None,
         "season_id": facts.season_id, "season_number": facts.season_number,
@@ -112,6 +113,26 @@ def round_not_owed(row: CallRow | None) -> str | None:
     if row["checkin_cleared"]:
         return "the round's check-in is over"
     return None
+
+
+def called_off_notice_owed(row: CallRow | None) -> bool:
+    """Whether a round called off is still owed its cancellation notice in the check-in channel,
+    which its kept call timer posts at the call's moment: the round is cancelled and not ended as
+    not held (that ending's notice is told at once), its division is not cancelled and its season
+    is neither completed nor cancelled (a note owed to an archive is dropped), attendance is on, and
+    its check-in is not closed, which a notice given, a call given up and a call taken down each do.
+
+    It does not judge whether a call stands: a standing call is told at once at the cancellation
+    and taken down, and the callers that must refuse it have the call's row to hand."""
+    return (
+        row is not None
+        and row["round_status"] == "CANCELLED"
+        and not row["not_held"]
+        and row["division_status"] != "CANCELLED"
+        and row["season_status"] not in ("COMPLETED", "CANCELLED")
+        and bool(row["attendance_on"])
+        and not row["checkin_cleared"]
+    )
 
 
 #: How long after its moment a timer's ask still counts as on time under test mode: the five
