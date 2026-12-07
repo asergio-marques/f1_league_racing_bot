@@ -200,8 +200,9 @@ without one. The id of the part with the buttons is the row's, and a staging aga
 whose last part a redraw replaced is no longer due. A redraw whose record failed is retried
 without taking down the prompt it left standing, and with the parts it superseded still named in its
 result for deletion (`superseded`). Pinned by
-`test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing` and
-`test_a_prompt_too_long_for_one_message_is_split_posting_every_line`.
+`test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing`,
+`test_a_redraw_whose_record_failed_is_retried_leaving_the_standing_prompt_and_deleting_what_it_superseded`
+and `test_a_prompt_too_long_for_one_message_is_split_posting_every_line`.
 
 A prompt or approval message standing over a restart has no view: the review's three views
 (`PenaltyReviewView`, `ApprovalView`, `AppealsReviewView`) take their state as a required argument and
