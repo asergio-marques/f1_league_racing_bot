@@ -56,7 +56,6 @@ NOT_ARMED_DISCARDED = (
     "the timed work of the rounds of **Pro** was not armed again, and a league admin discarded "
     "it; run `/round rearm` once the fault is cleared"
 )
-NOT_YET = "#718: there is no request to re-arm a division's or the season's rounds"
 
 
 # ── Helpers ─────────────────────────────────────────────────────────────────────────
@@ -65,15 +64,14 @@ NOT_YET = "#718: there is no request to re-arm a division's or the season's roun
 async def _ask_rounds(league: Any, form: str = "division") -> Any:
     """Ask, as the command asks it, for the rounds of Pro (*form* "division", league manager 78
     through `/round rearm`) or of season 3 (*form* "season", league admin 77 through `/season
-    rearm`) to be armed again. The queue is not run. Gives the interaction."""
+    rearm`) to be armed again, named as the command names it. The queue is not run. Gives the
+    interaction."""
     if form == "division":
         user = tier_member("manager", member_id=MANAGER_ID, display_name="Manager")
-        command, division, what = "round rearm", (PRO, "Pro"), "arming the rounds of **Pro** again"
+        command, division = "round rearm", (PRO, "Pro")
     else:
         user = tier_member("admin", member_id=ADMIN_ID, display_name="Admin")
-        command, division, what = "season rearm", (None, None), (
-            f"arming the rounds of season {SEASON_NUMBER} again"
-        )
+        command, division = "season rearm", (None, None)
     interaction = member_interaction(league.bot, user=user)
     interaction.guild = league.guild
     interaction.command = SimpleNamespace(qualified_name=command)
@@ -81,7 +79,7 @@ async def _ask_rounds(league: Any, form: str = "division") -> Any:
         ROUNDS_KIND,
         {"season_id": SEASON_ID, "season_number": SEASON_NUMBER, "division_id": division[0],
          "division_name": division[1]},
-        interaction=interaction, what=what,
+        interaction=interaction, what=f"`/{command}`",
     )
     return interaction
 
@@ -196,7 +194,6 @@ async def test_re_arming_a_division_in_pending_completion_arms_its_rounds_clean_
 # ── Refused by the season ───────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("form", ["division", "season"])
 @pytest.mark.parametrize("case", [
     "season's cancellation in hand", "season not yet racing",
@@ -205,7 +202,8 @@ async def test_re_arming_a_division_in_pending_completion_arms_its_rounds_clean_
 async def test_a_request_to_re_arm_rounds_is_refused_by_the_season(tmp_path, case, form):
     """A league manager's `/round rearm` for Pro, or a league admin's `/season rearm`. (season's
     cancellation in hand) Season 3's cancellation waits on the queue: the request is refused at
-    once in the season's own words naming the job, and nothing is asked. (season not yet racing)
+    once in the season's own words naming the job, and nothing is asked; the queue is not run,
+    which would take the waiting cancellation up. (season not yet racing)
     Season 3 is still having its drivers placed: the request is refused at once. Otherwise it is
     asked and, before it runs, season 3 is completed or cancelled (archived): it is refused when
     it comes up. Either way the reply is a refusal (a line of it begins ⛔ or ❌, or for the
@@ -226,7 +224,8 @@ async def test_a_request_to_re_arm_rounds_is_refused_by_the_season(tmp_path, cas
         ended = "COMPLETED" if "completed" in case else "CANCELLED"
         await league.write("UPDATE seasons SET status = ?, stage = ? WHERE id = ?",
                            ended, ended, SEASON_ID)
-    await run_queue(league.bot)
+    if job is None:
+        await run_queue(league.bot)
 
     if job is not None:
         assert reply(interaction) == SEASON_END_IN_HAND[SEASON_CANCEL_KIND].format(job=job)
