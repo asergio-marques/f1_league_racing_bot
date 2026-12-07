@@ -769,7 +769,7 @@ def _round_change(
             )
         result = view(ctx, ARM).result
         if asked_by_manager(ctx):
-            head = f"{ctx.named} | {REARM_COMMAND} | "
+            head = f"{ctx.named} | {ctx.payload.get('asked_as', REARM_COMMAND)} | "
             where = f"\n  {rearm_called(ctx)} (round_id: {ctx.payload['round_id']})"
             if not result or not result.get("armed") or result.get("nothing"):
                 return (

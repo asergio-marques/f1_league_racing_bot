@@ -145,9 +145,6 @@ async def test_re_arming_a_division_asks_one_re_arming_for_each_round_that_owes_
         assert len(armed) == 1, league.bot.log_channel.sent
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "#718: a /season rearm logs each round's line as /round rearm, not /season rearm"
-))
 async def test_re_arming_the_season_arms_every_division_s_rounds(tmp_path):
     """Results on. Pro's rounds 1 and 2 are called off; Pro's rounds 3 and 4 and Am's four are
     Not run. A league admin's `/season rearm` runs: it asks one re-arming of each of the six

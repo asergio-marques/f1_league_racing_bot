@@ -117,17 +117,20 @@ async def rearm_stage_refusal(seasons: "SeasonService", command: str) -> str:
 
 
 def rearm_payload(
-    *, round_id: int, round_number: int, division_id: int, division_name: str
+    *, round_id: int, round_number: int, division_id: int, division_name: str,
+    asked_as: str = REARM_COMMAND,
 ) -> dict[str, Any]:
     """The payload of one round's re-arming asked for by `/round rearm`, or for each round of a
     division or the season: it names the command and carries no scope, which the change judges
-    when it runs."""
+    when it runs. *asked_as* is the command the member typed, which the log line of the round's
+    arming names: "/season rearm" for a round of the season's request."""
     return {
         "round_id": round_id,
         "round_number": round_number,
         "division_id": division_id,
         "division_name": division_name,
         "command": REARM_COMMAND,
+        "asked_as": asked_as,
     }
 
 
@@ -205,6 +208,7 @@ def rounds_rearm_change(*, seasons: "SeasonService") -> ChangeType:
                 rearm_payload(
                     round_id=int(row["id"]), round_number=int(row["round_number"]),
                     division_id=int(row["division_id"]), division_name=str(row["division_name"]),
+                    asked_as=_command_of(payload),
                 ),
                 f"arming round {row['round_number']} in **{row['division_name']}** again",
             ))
