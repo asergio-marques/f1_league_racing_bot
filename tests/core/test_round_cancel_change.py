@@ -1294,18 +1294,12 @@ async def test_the_save_hands_the_round_s_division_to_the_notices_hook(tmp_path)
     }, True)]
 
 
-#: Why a channel never set is not yet named with the command that sets it.
-_NO_COMMAND_NAMED = "#757: a channel never set is named without the command that sets it"
-
-
 @pytest.mark.parametrize("unset, job, target, command", [
     pytest.param("UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?",
-                 "notify_forecast", "forecast channel", "/weather channel", id="forecast",
-                 marks=pytest.mark.xfail(strict=True, reason=_NO_COMMAND_NAMED)),
+                 "notify_forecast", "forecast channel", "/weather channel", id="forecast"),
     pytest.param("UPDATE division_results_config SET results_channel_id = NULL "
                  "WHERE division_id = ?", "notify_results", "results channel",
-                 "/results channel results", id="results",
-                 marks=pytest.mark.xfail(strict=True, reason=_NO_COMMAND_NAMED)),
+                 "/results channel results", id="results"),
     pytest.param("UPDATE division_results_config SET standings_channel_id = NULL "
                  "WHERE division_id = ?", "notify_standings", "standings channel",
                  "/results channel standings", id="standings",

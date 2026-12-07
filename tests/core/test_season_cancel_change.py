@@ -1546,8 +1546,6 @@ async def test_a_module_turned_off_before_its_notice_drops_the_notice(tmp_path):
     assert await _status(league) == "CANCELLED"
 
 
-@pytest.mark.xfail(strict=True, reason="#757: a channel never set is named without the command "
-                   "that sets it")
 async def test_a_channel_never_set_is_named_and_a_calendar_posted_as_text_is_not(
     tmp_path, monkeypatch,
 ):

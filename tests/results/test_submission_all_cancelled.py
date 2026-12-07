@@ -612,8 +612,6 @@ async def test_a_discarded_notice_is_named_in_the_round_s_log_line(tmp_path):
             "league admin discarded it") in line
 
 
-@pytest.mark.xfail(strict=True, reason="#757: a channel never set is named without the command "
-                   "that sets it")
 @pytest.mark.parametrize("unset, target, command", [
     pytest.param("UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?",
                  "forecast channel", "/weather channel", id="forecast"),

@@ -106,7 +106,9 @@ async def notices_on(
     return CancellationNotices(
         after_with_division=(
             PlannedStep(
-                NOTIFY_FORECAST, {**target, "scope": scope, "notice_target": "forecast channel"}
+                NOTIFY_FORECAST,
+                {**target, "scope": scope, "notice_target": "forecast channel",
+                 "notice_command": "/weather channel"},
             ),
         )
     )

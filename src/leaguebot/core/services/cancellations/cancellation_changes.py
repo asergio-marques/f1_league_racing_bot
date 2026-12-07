@@ -644,7 +644,8 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
     A module's own notice job is named by `notice_target`, its own word for what it is
     ("check-in channel", "forecast channel", "results channel") carried on the job's own payload
     (`cancellation_notice.notices_on`, each module), so that core names it without naming the
-    module or its job. A channel a job could not delete is named the same way, by its own
+    module or its job; a channel never set is named with `notice_command`, the command that sets
+    it, from the same payload. A channel a job could not delete is named the same way, by its own
     `channel_target` (results' `close_called_off_on`); a call Discord would not delete is named
     by its own `call_target` (attendance's `take_down_called_off_on`), read without naming either
     job. Both a channel's and a call's discard are named from the job's own payload rather than
@@ -661,7 +662,11 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
             if _discarded(view):
                 failures.append(notices.NoticeFailure(name, target, _DISCARDED_NOTICE))
             elif result.get("unset"):
-                failures.append(notices.NoticeFailure(name, target, "no channel is set"))
+                command = view.payload.get("notice_command")
+                failures.append(notices.NoticeFailure(
+                    name, target,
+                    "no channel is set" + (f"; set one with `{command}`" if command else ""),
+                ))
         elif channel_target is not None:
             if _discarded(view):
                 failures.append(notices.NoticeFailure(

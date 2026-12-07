@@ -129,7 +129,10 @@ async def notices_on(
     none posted yet nothing is planned, and the round's kept call timer posts the notice at the
     call's moment. The job of a round called off says so (`called_off`), so that its record closes
     the round's check-in. Reads on *db*, the save's connection; judges nothing by *now*."""
-    payload = {**target, "scope": scope, "notice_target": "check-in channel"}
+    payload = {
+        **target, "scope": scope, "notice_target": "check-in channel",
+        "notice_command": "/attendance channel rsvp",
+    }
     if scope == SCOPE_ROUND:
         facts = await season_service.round_facts_on(db, int(target["round_id"]))
         if facts is not None and not facts.not_held:

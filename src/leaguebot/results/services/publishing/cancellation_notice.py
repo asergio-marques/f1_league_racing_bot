@@ -148,7 +148,9 @@ async def notices_on(
     return CancellationNotices(
         after_with_division=(
             PlannedStep(
-                NOTIFY_RESULTS, {**target, "scope": scope, "notice_target": "results channel"}
+                NOTIFY_RESULTS,
+                {**target, "scope": scope, "notice_target": "results channel",
+                 "notice_command": "/results channel results"},
             ),
         )
     )
