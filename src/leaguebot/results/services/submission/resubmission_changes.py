@@ -60,6 +60,7 @@ from leaguebot.core.services.seasons import season_service
 from leaguebot.results.services.submission import result_submission_service as submissions
 from leaguebot.results.services.review import review_open_change
 from leaguebot.results.services.review.review_posting import DELETE_MESSAGE, posting_steps
+from leaguebot.results.services.review.review_message_parts import standing_parts
 from leaguebot.results.services.review.review_state import ReadServerConfig
 from leaguebot.results.services.submission.submission_changes import ALL_CANCELLED_KIND
 from leaguebot.results.services.submission.submission_turn_change import SWAP_KIND
@@ -143,14 +144,18 @@ async def _check(ctx: CheckContext) -> Verdict:
 def _plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
     channel_id = int(payload["channel_id"])
     steps = [PlannedStep(MARK, dict(payload))]
-    if payload.get("prompt_message_id") is not None:
+    # A prompt or approval question posted in several messages comes down whole (#722), the part
+    # carrying the buttons last.
+    for part in standing_parts(payload.get("prompt_message_ids") or [], payload.get("prompt_message_id")):
         steps.append(PlannedStep(DELETE_PROMPT, {
-            "channel_id": channel_id, "message_id": int(payload["prompt_message_id"]),
+            "channel_id": channel_id, "message_id": part,
             "what": "penalty review prompt", "kind": "owned",
         }))
-    if payload.get("approval_message_id") is not None:
+    for part in standing_parts(
+        payload.get("approval_message_ids") or [], payload.get("approval_message_id")
+    ):
         steps.append(PlannedStep(DELETE_APPROVAL, {
-            "channel_id": channel_id, "message_id": int(payload["approval_message_id"]),
+            "channel_id": channel_id, "message_id": part,
             "what": "approval message", "kind": "owned",
         }))
     steps.append(PlannedStep(POST_ANNOUNCEMENT, {
@@ -396,7 +401,9 @@ async def ask_resubmission_start(
         "channel_id": state.submission_channel_id,
         "started_by": interaction.user.id,
         "prompt_message_id": state.prompt_message_id,
+        "prompt_message_ids": list(state.prompt_message_ids),
         "approval_message_id": state.approval_message_id,
+        "approval_message_ids": list(state.approval_message_ids),
         "discarded": [
             {
                 "driver_user_id": penalty.driver_user_id,
@@ -426,6 +433,7 @@ async def ask_resubmission_start(
     state.staged.clear()
     state.staged_pardons.clear()
     state.approval_message_id = None
+    state.approval_message_ids = []
 
 
 async def ask_resubmission_cancel(

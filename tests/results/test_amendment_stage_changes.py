@@ -1563,13 +1563,8 @@ async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
 #: The earlier part of the amendment's report-stage prompt and of its approval question, each
 #: posted in two, the parts carrying the buttons being `AMEND_PROMPT` and `AMEND_APPROVAL` (#722).
 EARLIER_AMEND_PROMPT_PART, EARLIER_AMEND_APPROVAL_PART = 8948, 8949
-NOT_TAKEN_DOWN_WHOLE = (
-    "#722: approving an amendment's report stage takes down only the last part of a prompt and "
-    "approval question posted in several, leaving their earlier parts standing"
-)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_TAKEN_DOWN_WHOLE)
 async def test_approving_an_amendment_s_report_stage_takes_its_screens_down_whole(tmp_path):
     """Round 3 is under an amendment whose report stage stands in the amendment channel, Lewis's
     5-second report staged, its prompt and its approval question each too long for one message

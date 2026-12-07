@@ -47,6 +47,7 @@ from leaguebot.results.services.review.review_state import held_review
 from leaguebot.results.services.review.review_stage_change import (
     KIND as STAGE_KIND,
     approval_on_the_row,
+    approval_parts_on_the_row,
     conversation_open,
     lane_of,
 )
@@ -133,7 +134,8 @@ async def _post_approval(ctx: StepContext) -> StepResult:
     if state is None:
         return StepResult(result={"dropped": True})
     if state.approval_message_id is None and not ctx.payload.get("amendment"):
-        state.approval_message_id = await approval_on_the_row(ctx.db_path, state.round_id)
+        state.approval_message_ids = await approval_parts_on_the_row(ctx.db_path, state.round_id)
+        state.approval_message_id = state.approval_message_ids[-1] if state.approval_message_ids else None
     parts = await penalty_review_views._show_approval_step(None, state)
     if parts is None:
         return StepResult(result={"unreachable": True})

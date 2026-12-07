@@ -22,6 +22,7 @@ from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.utils.channel_guard import is_league_manager
 from leaguebot.framework.services.posting.one_shot_view import OneShotView
 from leaguebot.framework.utils.log_lines import record_refusal, refuse, reply_reason
+from leaguebot.results.services.review.review_message_parts import standing_parts
 from leaguebot.results.services.review.review_state import (
     PenaltyReviewState,
     ReadServerConfig,
@@ -313,6 +314,13 @@ async def _take_down_approval(state: PenaltyReviewState) -> None:
     buttons refuse on any message but the one recorded here.
     """
     # Cleared once the delete returns: a refusal raises for the job to stop the lane on, and an
-    # amendment keeps the id in memory alone, so a Retry must still find the message.
-    await _delete_review_message(state, state.approval_message_id)
+    # amendment keeps the id in memory alone, so a Retry must still find the message. A question
+    # posted in several messages comes down whole (#722), each part leaving the list as it goes,
+    # so that a Retry deletes only what still stands.
+    state.approval_message_ids = standing_parts(
+        state.approval_message_ids, state.approval_message_id
+    )
+    for part in list(state.approval_message_ids):
+        await _delete_review_message(state, part)
+        state.approval_message_ids.remove(part)
     state.approval_message_id = None

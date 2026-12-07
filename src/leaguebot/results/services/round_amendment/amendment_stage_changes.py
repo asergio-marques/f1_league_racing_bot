@@ -49,7 +49,8 @@ card. Ones left standing are named, with a link, for deletion by hand.
 
 **The payloads** are `round_id`, `division_id`, `session_types` (the sessions amended, as their
 values), `staged` (the reports of the report stage, the corrections of the appeals stage, each as
-plain data), `pardons`, and for the report stage `prompt_message_id` and `approval_message_id`, for
+plain data), `pardons`, and for the report stage `prompt_message_id` and `approval_message_id` (and `prompt_message_ids` and
+`approval_message_ids`, every part of either posted in several messages), for
 the appeals stage `appeals_prompt_message_id`; `round_number` and `division_name` too, where the
 review that asks knows them, which name the round in the acknowledgement. The time every writer
 stamps is the queue's clock, handed in, never `datetime.now`.
@@ -109,7 +110,7 @@ from leaguebot.results.services.review.review_state import (
     _pen_label,
     latest_round_reached,
 )
-from leaguebot.results.services.review.review_message_parts import parts_of
+from leaguebot.results.services.review.review_message_parts import parts_of, standing_parts
 from leaguebot.results.services.review.review_prompts import _apply_staged_appeals_on, send_appeals_prompt
 from leaguebot.results.services.round_amendment.amendment_writes import (
     _AMENDMENT_NOT_OPEN,
@@ -398,13 +399,14 @@ def amendment_stage_changes(
                 "channel_id": int(result["channel_id"]),
                 "session_types": list(payload["session_types"]),
                 "pardons": list(payload["pardons"]),
+                # A message posted in several comes down whole, the part with the buttons last.
                 "takedowns": [
-                    {"message_id": int(payload[key]), "what": what}
-                    for key, what in (
-                        ("prompt_message_id", "report review prompt"),
-                        ("approval_message_id", "approval message"),
+                    {"message_id": part, "what": what}
+                    for ids, last, what in (
+                        ("prompt_message_ids", "prompt_message_id", "report review prompt"),
+                        ("approval_message_ids", "approval_message_id", "approval message"),
                     )
-                    if payload.get(key) is not None
+                    for part in standing_parts(payload.get(ids) or [], payload.get(last))
                 ],
                 "round_number": result["round_number"],
                 "division_name": result["division_name"],
