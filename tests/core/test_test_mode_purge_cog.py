@@ -338,3 +338,72 @@ async def test_purge_given_a_channel_previews_that_channel_alone(tmp_path):
     [ask] = _purges_asked(league)
     assert ask.args[1]["channel_ids"] == [102]
     assert ask.args[1]["channel"] == 102
+
+
+def _out_of_reach(league: SimpleNamespace, how: str) -> None:
+    """Make the hub 102 *how*: "gone" from the server, or one where the bot may not manage
+    messages ("no-manage-messages")."""
+    if how == "gone":
+        known = league.guild.get_channel.side_effect
+        league.guild.get_channel = MagicMock(
+            side_effect=lambda channel_id: None if channel_id == 102 else known(channel_id)
+        )
+        league.cog.bot.get_channel = MagicMock(side_effect=league.guild.get_channel.side_effect)
+    else:
+        league.hub.permissions_for = MagicMock(return_value=SimpleNamespace(
+            view_channel=True, read_message_history=True, manage_messages=False,
+        ))
+
+
+@pytest.mark.parametrize("named, how, phrase", [
+    pytest.param(101, None, "log channel", id="log-channel"),
+    pytest.param(102, "gone", "<#102>", id="gone"),
+    pytest.param(102, "no-manage-messages", "<#102>", id="no-manage-messages"),
+])
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+async def test_purge_naming_a_channel_it_may_not_clear_is_refused_to_alex_alone_and_recorded(
+    tmp_path, named, how, phrase
+):
+    """The log channel 101 and the hub 102 each hold a stale message of the bot's. Alex runs
+    `/test-mode purge` naming the log channel 101, or naming the hub 102 once it is gone from the
+    server or the bot may not manage messages there. Alex is answered once, seen by Alex alone,
+    with no buttons: the log channel is refused as the log channel, the hub refused naming
+    <#102>. One line in the log channel records the refusal for Alex with its reason, and
+    nothing is asked of the change queue."""
+    league = await _league(tmp_path)
+    if how is not None:
+        _out_of_reach(league, how)
+
+    interaction = await _run(league, league.log if named == 101 else league.hub)
+
+    sent = interaction.response.send_message.await_args_list + _shown(interaction)
+    assert len(sent) == 1 and sent[0].kwargs.get("ephemeral") is True
+    assert sent[0].kwargs.get("view") is None
+    assert phrase in _text(sent[0])
+    [line] = _log_lines(league)
+    assert line.startswith(f"⛔ `/test-mode purge` refused for Alex (<@{ALEX_ID}>)")
+    assert phrase in line
+    league.cog.bot.change_queue.ask.assert_not_awaited()
+
+
+@pytest.mark.parametrize("how", ["gone", "no-manage-messages"])
+@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
+async def test_purge_naming_no_channel_previews_without_one_it_cannot_clear_and_names_it(
+    tmp_path, how
+):
+    """The interaction channel 100 holds two stale messages of the bot's; the hub 102, holding
+    one, is gone from the server, or one where the bot may not manage messages. Alex runs
+    `/test-mode purge` naming no channel: the preview, seen by Alex alone, still gives 2 for 100
+    and offers Confirm, and names 102 as passed over without counting anything for it. Nothing
+    is logged and nothing is asked of the purge's change."""
+    league = await _league(tmp_path)
+    _out_of_reach(league, how)
+
+    text, view = _offer(await _run(league))
+
+    assert _counted(text, 100) == 2
+    assert "<#102>" in text
+    assert not _counted(text, 102)
+    assert _button(view, "Confirm")
+    assert _log_lines(league) == []
+    assert _purges_asked(league) == []
