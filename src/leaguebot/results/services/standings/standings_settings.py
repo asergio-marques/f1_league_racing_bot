@@ -21,7 +21,6 @@ import dataclasses
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from leaguebot.core.models.division import DivisionStatus
 from leaguebot.framework.models.change import (
     AuditRecord,
     FollowOn,
@@ -141,12 +140,8 @@ def _standings_kept(modules: "ModuleService", seasons: "SeasonService") -> Setti
         season = await seasons.get_setup_or_active_season()
         if season is None:
             return StepResult(result={"asking": False})
-        divisions = [
-            each for each in await seasons.get_divisions(season.id)
-            if each.status != DivisionStatus.CANCELLED.value
-        ]
         follow_ons = []
-        for division in divisions:
+        for division in await seasons.get_divisions(season.id):
             apply = {
                 "division_id": division.id, "division_name": division.name,
                 "kept": _kept(ctx.payload).value,

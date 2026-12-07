@@ -687,16 +687,12 @@ AM = 12
 OLD_DIVISION = 13
 CALLED_OFF = 14
 
-CALLED_OFF_FOLLOWS = (
-    "#721: a called-off division of the live season is asked no apply of its standings channel"
-)
-
 
 @pytest.mark.parametrize("season", [
     pytest.param(None, id="none"),
     "setup",
-    pytest.param("active", marks=pytest.mark.xfail(strict=True, reason=CALLED_OFF_FOLLOWS)),
-    pytest.param("pending", marks=pytest.mark.xfail(strict=True, reason=CALLED_OFF_FOLLOWS)),
+    "active",
+    "pending",
 ])
 async def test_a_changed_standings_setting_asks_one_apply_for_each_division_of_the_live_season(
     tmp_path, season
