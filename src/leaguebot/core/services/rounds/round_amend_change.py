@@ -264,13 +264,16 @@ def round_rearm_change(
     round_leads_read: AwaitedHook,
     now: Callable[[], datetime],
 ) -> ChangeType:
-    """The change that arms a round's timed work again after a refused cancellation; see the module.
+    """The change that arms a round's timed work again; see the module.
 
-    The payload is ``{"round_id", "round_number", "division_id", "division_name", "command"}``,
-    *command* naming the cancellation that was refused, and ``"cleanups_only": True`` for a round
-    already raced or ended cancelled as not held, whose next-day clean-ups alone are armed. It opens with the amendment's own
-    judging and arming, unchanged but for when they are due and that either can be discarded.
-    The bot asks it, on the league's lane, one for each round.
+    The payload is ``{"round_id", "round_number", "division_id", "division_name", "command"}``.
+    The bot asks it after a refused cancellation, *command* naming the cancellation, with
+    ``"cleanups_only": True`` for a round already raced or ended cancelled as not held, whose
+    next-day clean-ups alone are armed. A league manager asks it with `/round rearm`, and the
+    request for many rounds (`season.rounds.rearm`) asks one for each round owing work, the bot's
+    again; for those the scope is judged from the round when it runs, and the season gates apply.
+    It opens with the amendment's own judging and arming, which can be discarded here and take the
+    round's standing jobs down before they arm.
     """
     return _round_change(
         rearm=True, modules=modules, seasons=seasons, round_jobs=round_jobs,
