@@ -80,8 +80,8 @@ reorders and drops snapshot rows. `set_standings_message_id_on` writes it and
 classifications have no round to key them by, so their ids sit in `classification_posts`, keyed by
 the division and the occasion, written in the record that marks their posting done. Where the
 league keeps only the latest round's standings, the post that takes an earlier round's standings or
-the opening classification down clears their ids in that same record (below, "Posting and
-reposting a batch"), so that nothing later reaches for a message already gone.
+the opening classification down clears their ids in the record that marks its own posting done
+(`_record_standings_post`; below, "Posting and reposting a batch"), so that nothing later reaches for a message already gone.
 
 **Called-off notes**
 
