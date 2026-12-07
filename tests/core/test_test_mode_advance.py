@@ -1714,6 +1714,32 @@ _KEPT_STEPS_ASKED = [
 ]
 
 
+async def test_a_called_off_round_s_check_in_step_the_queue_drops_says_its_notice_was_not_due(
+    tmp_path,
+):
+    """Test mode, weather, attendance and results on. Division 1's round 3 was called off and its
+    check-in notice already given (`checkin_cleared` = 1), and its check-in call (5) is next. The
+    change queue drops the ask as not due. Advance replies that the round's cancellation notice,
+    not the check-in call, was not due, as weather's and results' steps of a called-off round
+    do, and writes nothing to the log channel, as the step did nothing."""
+    db_path = await _called_off_db(tmp_path)
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE rounds SET checkin_cleared = 1 WHERE id = ?", (ROUND_ID,))
+        await db.commit()
+    cog = _make_cog(db_path)
+    cog.bot.change_queue.ask = AsyncMock(return_value=None)
+    interaction = _interaction()
+
+    await _advance(cog, interaction, _entry(5))
+
+    [(asked_kind, payload, _what, _origin)] = _asked(cog)
+    assert (asked_kind, payload["round_id"]) == (CHECK_IN_CALL, ROUND_ID)
+    assert _replied(interaction) == (
+        "📢 The **cancellation notice** for **Division 1** — **Round 3** was not due."
+    )
+    assert _log_lines(cog) == []
+
+
 @pytest.mark.parametrize("phase,round_format,kind,reply", _KEPT_STEPS_ASKED)
 async def test_an_advanced_kept_step_says_its_cancellation_notice_is_on_the_queue(
     tmp_path, phase, round_format, kind, reply
