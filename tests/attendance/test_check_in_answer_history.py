@@ -207,10 +207,10 @@ def _never_answered(text: str) -> str:
 async def test_the_listing_shows_every_driver_s_answers_in_order_with_their_times(tmp_path):
     """Round 3 of Pro as `_seed_the_round` has it. The listing names the round; gives each driver
     with an entry one block, in the order of their first entry, headed by their name and the
-    answer standing, with every press beneath it in order, each at its moment to the minute; marks
-    a refused press with its reason and the deadline it was judged against, which a recorded
-    answer does not show; names a test driver by the name they go by; and lists the driver who
-    never pressed under "Never answered"."""
+    answer standing, with every press beneath it in order, each at its moment to the minute and
+    with its answer; marks a refused press with its reason, and a press refused at a lock with the
+    deadline it was judged against too, which a recorded answer does not show; names a test driver
+    by the name they go by; and lists the driver who never pressed under "Never answered"."""
     db_path = await _make_db(tmp_path)
     await _seed_the_round(db_path)
 
@@ -243,14 +243,24 @@ async def test_the_listing_shows_every_driver_s_answers_in_order_with_their_time
 
     bruno = _block(text, BRUNO)
     assert "accepted" in bruno[0].lower()
-    assert "refused" not in _line_at(bruno, _at(10, 15))[1]
-    assert "refused: already their answer" in _line_at(bruno, _at(10, 20))[1]
+    first, first_line = _line_at(bruno, _at(10, 15))
+    again, again_line = _line_at(bruno, _at(10, 20))
+    assert 0 < first < again
+    assert "accepted" in first_line.lower() and "refused" not in first_line
+    assert discord_ts(DEADLINE, "f") not in first_line
+    assert "accepted" in again_line.lower()
+    assert "refused: already their answer" in again_line
 
     reserve = _block(text, RESERVE)
-    assert "accepted" in reserve[0].lower()
-    assert "refused: already accepted and the deadline had passed" in (
-        _line_at(reserve, _at(13, 5))[1]
-    )
+    assert "accepted" in reserve[0].lower() and "declined" not in reserve[0].lower()
+    first, first_line = _line_at(reserve, _at(10, 25))
+    late, late_line = _line_at(reserve, _at(13, 5))
+    assert 0 < first < late
+    assert "accepted" in first_line.lower() and "refused" not in first_line
+    assert "declined" in late_line.lower()
+    assert "refused: already accepted and the deadline had passed" in late_line
+    assert discord_ts(DEADLINE, "f") in late_line
+    assert "\n".join(reserve).count(discord_ts(DEADLINE, "f")) == 1
 
     assert _mention(NEVER) in _never_answered(text)
     for driver in (GHOST, ALICE, BRUNO, RESERVE, LATE_RESERVE):
