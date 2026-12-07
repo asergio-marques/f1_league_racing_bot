@@ -608,8 +608,29 @@ async def test_a_discarded_verdict_is_named_incomplete_and_the_manager_is_told_t
     assert (await penalty_records(league.db_path))[0]["announcement_message_id"] is None
 
 
-async def test_a_discarded_apply_reopens_the_review_with_a_fresh_prompt(tmp_path):
+NOT_REOPENED_WHOLE = (
+    "#722: a discarded approval's reopened review takes down only the last part of a dead "
+    "prompt posted in several"
+)
+
+
+@pytest.mark.parametrize("split", [
+    pytest.param(False, id="one-message"),
+    pytest.param(True, id="several-parts",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_REOPENED_WHOLE)),
+])
+async def test_a_discarded_apply_reopens_the_review_with_a_fresh_prompt(tmp_path, split):
+    """The approval's apply is discarded: nothing is changed, and the review is opened again with
+    a fresh prompt in place of the dead one. Where the dead prompt was too long for one message
+    and was posted in two parts, the buttons on the second, both parts are taken down (#722),
+    though the press carries only the part with the buttons."""
     league = await review_league(tmp_path)
+    if split:
+        async with get_connection(league.db_path) as db:
+            await db.execute("UPDATE round_submission_channels SET prompt_message_ids = ?",
+                             (f"[{EARLIER_PROMPT_PART}, {PROMPT}]",))
+            await db.commit()
+        league.channel(SUBMISSION_CHANNEL).seed(EARLIER_PROMPT_PART, "penalty review, part 1")
     with points_fail():
         interaction = await _approve(league)
         await run_queue(league.bot)
@@ -620,6 +641,7 @@ async def test_a_discarded_apply_reopens_the_review_with_a_fresh_prompt(tmp_path
     assert len(reopened) == 1
     assert reopened[0]["origin"] == "BOT"
     assert PROMPT not in league.channel(SUBMISSION_CHANNEL).messages
+    assert EARLIER_PROMPT_PART not in league.channel(SUBMISSION_CHANNEL).messages
     fresh = await one(league.db_path, "SELECT prompt_message_id FROM round_submission_channels")
     assert fresh != PROMPT and fresh in league.channel(SUBMISSION_CHANNEL).messages
     reply = updated_reply(interaction)
