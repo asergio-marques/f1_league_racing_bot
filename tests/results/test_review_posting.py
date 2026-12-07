@@ -1288,7 +1288,6 @@ async def test_with_only_the_latest_kept_a_correction_reposts_only_the_latest_ro
     assert _headed(league) == {7}
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LATEST)
 @pytest.mark.parametrize("standings_only", [False, pytest.param(True, id="standings-only")])
 async def test_with_only_the_latest_kept_a_division_rebuild_plans_only_the_latest_round_s_standings(
     tmp_path, standings_only
@@ -1321,7 +1320,6 @@ async def test_with_only_the_latest_kept_a_division_rebuild_plans_only_the_lates
     )
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LATEST)
 async def test_with_only_the_latest_kept_a_withdrawn_latest_round_puts_the_previous_round_s_standings_back(
     tmp_path
 ):
@@ -1345,7 +1343,6 @@ async def test_with_only_the_latest_kept_a_withdrawn_latest_round_puts_the_previ
     assert await get_standings_message_id(league.db_path, DIVISION_ID, ROUND_ID) in new
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LATEST)
 async def test_with_only_the_latest_kept_a_withdrawn_only_raced_round_leaves_the_channel_empty(
     tmp_path
 ):
@@ -1468,7 +1465,6 @@ async def test_with_only_the_latest_kept_the_first_round_s_standings_replace_the
     assert ids is None or all(value is None for value in ids)
 
 
-@pytest.mark.xfail(strict=True, reason=NO_LATEST)
 async def test_with_only_the_latest_kept_the_final_classification_is_left_standing(tmp_path):
     """Round 3 the last round of Pro raced (round 4's standings never posted), Pro's final
     classification posted beside its standings as messages 4100 (drivers) and 4101 (teams), the

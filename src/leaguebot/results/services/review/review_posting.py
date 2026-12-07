@@ -71,7 +71,7 @@ from leaguebot.framework.models.change import (
     DRAWN_KEYS,
     drawn_kept,
 )
-from leaguebot.core.models.round import RoundStatus
+from leaguebot.core.models.round import Round, RoundStatus
 from leaguebot.core.models.fault_source import FaultSource, source_of
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.modules.image_drawing import picture_remedy, with_host_remedy
@@ -89,11 +89,14 @@ from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.log_lines import drawn_notices_section, framed_picture_lines
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.results.models.points_config import SessionType
+from leaguebot.results.models.standings_kept import StandingsKept
 from leaguebot.results.models.standings_snapshot import (
     DriverStandingsSnapshot,
     TeamStandingsSnapshot,
 )
 from leaguebot.results.services.standings import standings_service
+from leaguebot.results.services.standings.season_standings_posts import final_round_on
+from leaguebot.results.services.standings.standings_settings import standings_kept_on
 from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.publishing.results_post_service import (
     DRAWN_LINES_ATTRIBUTE,
@@ -246,6 +249,12 @@ async def plan_posts(
     not cancelled and has standings posted, in round order, each under its own lifecycle label.
     A round with no ACTIVE session had nothing posted and plans none of its own.
 
+    Where the league keeps only the latest round's standings (`standings_kept_on`), the standings
+    are one job, for the division's latest raced round under its own label, wherever one of the
+    above would have been planned: the round's own, or any asked for by *later_rounds*, which then
+    plans it whether or not an earlier round's standings stood, so that a round withdrawn puts the
+    one before it back. No raced round left plans none.
+
     Each posting job carries the command that finishes it should a league admin discard it
     (`/results rounds amend` while the season is pending completion, where the sync commands are
     refused), since an outcome is formed with nothing awaited.
@@ -266,6 +275,7 @@ async def plan_posts(
         "standings_channel_id": None if config is None else config["standings_channel_id"],
     }
     pending = await _pending_completion(db)
+    only_the_latest = await standings_kept_on(db) is StandingsKept.LATEST
     planned: list[PlannedStep] = []
 
     notice_channel = notice_channel_id
@@ -301,10 +311,20 @@ async def plan_posts(
                     "session": f"{_session_name(session['session_type'])} results",
                     "remedy": _AMEND if pending else _RESULTS_SYNC,
                 }))
-        if row["standings_channel_id"]:
+        if row["standings_channel_id"] and not only_the_latest:
             planned.append(_standings_job(round_id, row["round_number"], label, pending))
 
-    if later_rounds and row["standings_channel_id"]:
+    if only_the_latest:
+        own = any(session["status"] == "ACTIVE" for session in sessions)
+        if row["standings_channel_id"] and (own or later_rounds):
+            latest = await _latest_raced_round(db, facts.division_id)
+            if latest is not None:
+                planned.append(_standings_job(
+                    latest.id, latest.round_number,
+                    label if latest.id == round_id else _label_from_status(latest.status),
+                    pending,
+                ))
+    elif later_rounds and row["standings_channel_id"]:
         after = [
             r for r in await season_service.rounds_from_on(db, facts.division_id, round_id)
             if r.id != round_id and r.status != RoundStatus.CANCELLED.value
@@ -319,6 +339,22 @@ async def plan_posts(
     if notice and notice_channel is not None:
         planned.append(PlannedStep(DELETE_BATCH_NOTICE, {"channel_id": notice_channel}))
     return planned
+
+
+async def _latest_raced_round(db: aiosqlite.Connection, division_id: int) -> Round | None:
+    """*division_id*'s latest round with results, in round order, or None where none is raced.
+
+    The round is `final_round_on`'s, the one reading of "the last round with results", and its
+    row is found among the rounds core holds for the division, read on *db*.
+    """
+    latest = await final_round_on(db, division_id)
+    if latest is None:
+        return None
+    return next(
+        (r for r in await season_service.division_rounds_in_order_on(db, division_id)
+         if r.id == latest),
+        None,
+    )
 
 
 async def _pending_completion(db: aiosqlite.Connection) -> bool:
@@ -430,6 +466,9 @@ async def plan_division_posts(
     With *standings_only*, the results jobs are left out and each standings job is the one that
     draws the round's standings again from its results when it runs (`post_standings_afresh`,
     which `/results standings sync` plans), not the one that draws the stored snapshot.
+
+    Where the league keeps only the latest round's standings (`standings_kept_on`), the standings
+    jobs are one, for the latest raced round; every round's results jobs stay.
     """
     config = await (
         await db.execute(
@@ -447,6 +486,7 @@ async def plan_division_posts(
         {"id": r.id, "round_number": r.round_number, "status": r.status}
         for r in held if r.id in raced
     ]
+    only_the_latest = await standings_kept_on(db) is StandingsKept.LATEST
     results: list[PlannedStep] = []
     standings: list[PlannedStep] = []
     for rnd in rounds:
@@ -466,7 +506,10 @@ async def plan_division_posts(
                     "session": f"{_session_name(session['session_type'])} results",
                     "remedy": _AMEND if pending else _RESULTS_SYNC,
                 }))
-        if config["standings_channel_id"] and not results_only:
+        if (
+            config["standings_channel_id"] and not results_only
+            and not (only_the_latest and rnd is not rounds[-1])
+        ):
             standings.append(_standings_job(
                 int(rnd["id"]), rnd["round_number"], label, pending, fresh=True,
                 step=POST_STANDINGS_AFRESH if standings_only else POST_STANDINGS,
