@@ -786,31 +786,54 @@ async def test_a_discarded_repost_during_pending_completion_names_results_rounds
     assert "/results rounds sync" not in reply
 
 
-async def test_a_sanction_discarded_during_pending_completion_names_no_attendance_sync(tmp_path):
+_AMEND_AGAIN = "`/results rounds amend division_name:Pro round_number:3`"
+
+
+@pytest.mark.parametrize("fails", [
+    pytest.param("apply_sanction", id="the-sanction"),
+    pytest.param("attendance_sheet", id="the-sheet-after-the-sanctions"),
+])
+async def test_a_sanction_discarded_during_pending_completion_names_no_attendance_sync(
+    tmp_path, fails
+):
     """The season is pending completion, attendance on. Round 3's amendment has its reports
-    approved, and Alex approves its appeals stage; the rebuild finds Max owed an autoreserve, which
-    Discord refuses. A league admin discards it. The reply and the log name Max's sanction as not
-    applied, and name no `/attendance sync`, a command refused while the season is pending
-    completion, but re-running the round's amendment with `/results rounds amend`, as for a
+    approved, and Alex approves its appeals stage; the rebuild finds Max owed an autoreserve.
+    Discord refuses either his sanction or the sheet posted again after it, and a league admin
+    discards it. The reply and the log name what was not done, and name no `/attendance sync`, a
+    command refused while the season is pending completion, but re-running the round's amendment
+    with the full command, `/results rounds amend division_name:Pro round_number:3`, as for a
     discarded repost."""
     league = await _amend_league(
         tmp_path, reports_approved=True, attendance=True, season_stage="PENDING_COMPLETION",
     )
     league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
-    league.attendance.apply_fails = {MAX_PROFILE: http_error(status=403, text="Missing Access")}
+    if fails == "apply_sanction":
+        league.attendance.apply_fails = {MAX_PROFILE: http_error(status=403, text="Missing Access")}
+    else:
+        posted = league.attendance.post_sheet
+        tries: list[int] = []
+
+        async def _later_sheet_refused(*args: Any, **kwargs: Any) -> Any:
+            tries.append(1)
+            if len(tries) > 1:
+                raise http_error(status=403, text="Missing Access")
+            return await posted(*args, **kwargs)
+
+        league.attendance.post_sheet = _later_sheet_refused
     interaction = await _approve_appeals(league)
     await run_queue(league.bot)
-    assert await stopped_at(league) == "apply_sanction"
+    assert await stopped_at(league) == fails
 
     await discard_job(league.bot)
 
     assert await stopped_at(league) is None
     reply = updated_reply(interaction)
-    assert f"<@{MAX}>" in reply, reply
+    if fails == "apply_sanction":
+        assert f"<@{MAX}>" in reply, reply
     assert "/attendance sync" not in reply, reply
     assert "/attendance sync" not in league.log()
-    assert "/results rounds amend" in reply, reply
-    assert "/results rounds amend" in league.log()
+    assert _AMEND_AGAIN in reply, reply
+    assert _AMEND_AGAIN in league.log()
 
 
 async def test_the_rebuild_goes_in_the_order_a_league_reads_it(tmp_path):
