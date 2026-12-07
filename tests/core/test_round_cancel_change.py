@@ -41,6 +41,7 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.season_league import (
+    call_posted,
     AM,
     CALENDAR_MESSAGE,
     CALL_MESSAGES,
@@ -57,13 +58,16 @@ from tests.support.season_league import (
     accept_session,
     amend_round,
     amendment_changes,
+    attendance_from_the_database,
     cancel_division,
     cancel_round,
     cancellation_changes,
+    notes_due,
     notices_handed,
     ongoing_league,
     open_submission,
     picker_rows,
+    posted_forecast,
     plant_picker,
     RENAMED_JOB,
     removed_jobs,
@@ -103,8 +107,16 @@ CALENDAR_DISCARDED = (
     "**Pro** — calendar: the calendar could not be posted, and a league admin discarded it; run "
     "`/division calendar-sync` while the season is still being raced"
 )
-ALL_JOBS = ["unarm", "apply", "notify_checkin", "take_down_call", "notify_forecast",
-            "notify_results", "post_calendar", "delete_replaced", "close"]
+#: The jobs of a cancellation of Pro's round 3, whose check-in call stands and which nothing else
+#: was posted for: the check-in notice and the call's take-down, and no forecast or results note,
+#: those being left to the round's kept timers (#757).
+ALL_JOBS = ["unarm", "apply", "notify_checkin", "take_down_call", "post_calendar",
+            "delete_replaced", "close"]
+#: The same, where round 3's Phase 1 forecast stands and its start has passed: the forecast note
+#: and the forecast's deletion, and the results and standings notes, are due at once too.
+ALL_JOBS_ALL_DUE = ["unarm", "apply", "notify_checkin", "take_down_call", "notify_forecast",
+                    "delete_forecast", "notify_results", "notify_standings", "post_calendar",
+                    "delete_replaced", "close"]
 WIND_DOWN = "season.wind_down"
 #: The case of a job discarded under a name of the test's own (`rename_module_job`).
 _RENAMED = pytest.param("discarded under another name")
@@ -241,8 +253,10 @@ async def _asked(league: Any, division: str = "Pro", number: int = 3, **kwargs: 
 
 
 async def _stopped_blocker(league: Any) -> None:
-    """Am's round 3 cancelled with Am's check-in channel deleted: the queue stops at its notice,
-    and whatever is asked after it waits."""
+    """Am's round 3, its check-in call standing, cancelled with Am's check-in channel deleted: the
+    queue stops at its notice, and whatever is asked after it waits. (A round whose call is not
+    posted is told at its call's moment instead, #757.)"""
+    await call_posted(league, AM, 3)
     league.remove_channel(AM_CH.checkin)
     await _asked(league, "Am", 3)
     await run_queue(league.bot)
@@ -260,7 +274,16 @@ async def _clear_blocker(league: Any) -> None:
 async def test_a_stop_after_the_round_is_cancelled_still_tells_the_modules_takes_its_call_down_and_reposts_its_calendar_on_restart(
     tmp_path,
 ):
+    """Weather, results and attendance are on, and Pro's round 3 has its check-in call standing,
+    its Phase 1 forecast posted (message 8101) and its start an hour past. It is cancelled, and the
+    bot stops just after the save. On restart the queue finishes it: the check-in channel gets the
+    check-in notice, mentioning nobody and posted silently; the call comes down; the forecast
+    channel gets the forecast note and the forecast is deleted; the results and standings channels
+    each get their note, silently; the calendar is posted again with the round cancelled; and the
+    success line carries the round's check-in."""
     league = await ongoing_league(tmp_path, weather=True, results=True, attendance=True)
+    await posted_forecast(league, R3, 1, 8101)
+    await notes_due(league)
     await _asked(league)
     await _run_through(league, "apply")
     assert [job["name"] for job in await _jobs(league) if job["done_at"]] == ["unarm", "apply"]
@@ -269,20 +292,27 @@ async def test_a_stop_after_the_round_is_cancelled_still_tells_the_modules_takes
     await run_queue(league.bot)
 
     assert league.texts(PRO_CH.checkin) == [
-        "<@&801>\n📢 **Round 3 Cancelled: Pro**\nRound 3 (Silverstone) has been cancelled. There "
+        "📢 **Round 3 Cancelled: Pro**\nRound 3 (Silverstone) has been cancelled. There "
         "is no check-in to answer for it, and nobody is charged for it."
     ]
+    sent = league.channel(PRO_CH.checkin).send.await_args.kwargs
+    assert sent["allowed_mentions"].to_dict() == discord.AllowedMentions.none().to_dict()
     assert not set(CALL_MESSAGES) & set(league.channel(PRO_CH.checkin).messages)
     assert await league.rows("SELECT * FROM rsvp_embed_messages WHERE round_id = ?", R3) == []
     assert league.texts(PRO_CH.forecast) == [
         "📢 **Round 3 Cancelled: Pro**\nRound 3 (Silverstone) has been cancelled. No weather "
         "forecast will be posted for it."
     ]
+    assert 8101 not in league.channel(PRO_CH.forecast).messages
     assert league.texts(PRO_CH.results) == [
         "📢 **Round 3 Cancelled: Pro**\nRound 3 (Silverstone) has been cancelled. No results will "
         "be posted for it."
     ]
-    for cid in (PRO_CH.forecast, PRO_CH.results):
+    assert league.texts(PRO_CH.standings) == [
+        "📢 **Round 3 Cancelled: Pro**\nRound 3 (Silverstone) has been cancelled. The standings "
+        "do not change for it."
+    ]
+    for cid in (PRO_CH.checkin, PRO_CH.forecast, PRO_CH.results, PRO_CH.standings):
         assert league.channel(cid).send.await_args.kwargs.get("silent") is True
     calendar = league.texts(PRO_CH.calendar)
     assert len(calendar) == 1 and calendar[0].count("— Cancelled") == 1
@@ -291,7 +321,12 @@ async def test_a_stop_after_the_round_is_cancelled_still_tells_the_modules_takes
 
 
 async def test_a_stop_after_the_timed_work_is_removed_cancels_the_round_on_restart(tmp_path):
+    """Attendance and results are on, and Pro's round 3 has its check-in call standing and its
+    start an hour past. It is cancelled, and the bot stops once its timed work is removed. On
+    restart the round is recorded cancelled from not run, audited once, and the check-in notice
+    and the results note are each posted once."""
     league = await ongoing_league(tmp_path, attendance=True)
+    await notes_due(league)
     await _asked(league)
     await _run_through(league, "unarm")
     assert league.unarmed == [R3]
@@ -353,17 +388,23 @@ async def test_the_round_s_audit_records_the_status_it_was_cancelled_from(tmp_pa
                  PRO_CH.results, id="forecast"),
     pytest.param(PRO_CH.results, "notify_results", "results note", "results channel",
                  PRO_CH.forecast, id="results"),
+    pytest.param(PRO_CH.standings, "notify_standings", "standings note", "standings channel",
+                 PRO_CH.results, id="standings"),
 ])
 async def test_a_notice_discord_refuses_stops_the_queue_and_once_discarded_is_named_not_notified(
     tmp_path, refused, job, note, target, other,
 ):
-    """Weather and results are on. Discord refuses Pro's forecast note, or its results note, for
-    round 3's cancellation: the queue stops at it before the calendar, and the log channel's stop
-    line names it as "posting the forecast note for **Pro**" or "posting the results note for
+    """Weather and results are on, and Pro's round 3 has its Phase 1 forecast posted and its start
+    an hour past, so its forecast, results and standings notes are all due at its cancellation.
+    Discord refuses Pro's forecast note, its results note or its standings note: the queue stops
+    at it before the calendar, and the log channel's stop line names it as "posting the forecast
+    note for **Pro**", "posting the results note for **Pro**" or "posting the standings note for
     **Pro**". A league admin discards it: the reply's "Not notified" section and the success line
-    name the forecast channel, or the results channel, and the other note and the calendar are
-    still posted."""
+    name the forecast, results or standings channel, and another note and the calendar are still
+    posted."""
     league = await ongoing_league(tmp_path, weather=True)
+    await posted_forecast(league, R3, 1, 8101)
+    await notes_due(league)
     _refused(league, refused)
     interaction = await _asked(league)
 
@@ -476,14 +517,92 @@ async def test_a_take_down_stopped_by_a_fault_not_discord_s_still_names_the_call
     assert f"\n  not notified: {named}" in _success_lines(league)[0]
 
 
+@pytest.mark.parametrize("cleared", ["retried", "discarded"])
+async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_discarded_is_named(
+    tmp_path, cleared,
+):
+    """Weather is on, Pro's round 3 has its Phase 1 forecast up (message 8101), and Discord
+    refuses to delete it as round 3 is cancelled: the forecast note is posted first, then the queue
+    stops at the forecast's deletion, before the calendar. Retried once Discord allows it, the
+    forecast comes down and nothing is named; discarded, the reply's Not notified section and the
+    success line name the forecast to delete by hand, "**Pro** — forecast: 1 message(s) could not
+    be deleted and must be removed by hand (ids 8101)", and the calendar is still posted."""
+    league = await ongoing_league(tmp_path, weather=True)
+    await posted_forecast(league, R3, 1, 8101)
+    league.undeletable.add(8101)
+    interaction = await _asked(league)
+
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "delete_forecast"
+    assert len(league.texts(PRO_CH.forecast)) == 1
+    assert league.texts(PRO_CH.calendar) == []
+
+    if cleared == "retried":
+        league.undeletable.clear()
+        await retry_job(league.bot)
+        assert 8101 not in league.channel(PRO_CH.forecast).messages
+        assert "Not notified" not in reply(interaction)
+    else:
+        await discard_job(league.bot)
+        named = ("**Pro** — forecast: 1 message(s) could not be deleted and must be removed by "
+                 "hand (ids 8101)")
+        assert named in _not_notified(reply(interaction))
+        assert f"\n  not notified: {named}" in _success_lines(league)[0]
+    assert CANCELLED in reply(interaction)
+    assert len(league.texts(PRO_CH.calendar)) == 1
+
+
+async def test_a_discarded_deletion_of_an_earlier_forecast_part_is_named(tmp_path):
+    """Weather is on, and Pro's round 3 has its Phase 1 forecast up in two parts: 8100 posted
+    first, then 8101, the part its record names. Discord deletes 8101 but refuses to delete 8100
+    as round 3 is cancelled: the queue stops at that part's deletion, `delete_forecast_part`. A
+    league admin discards it: the reply's Not notified section and the success line name the part
+    to delete by hand, "**Pro** — forecast: 1 message(s) could not be deleted and must be removed
+    by hand (ids 8100)", and the calendar is still posted."""
+    league = await ongoing_league(tmp_path, weather=True)
+    await posted_forecast(league, R3, 1, 8101)
+    await league.write(
+        "UPDATE forecast_messages SET message_ids = '[8100, 8101]' WHERE message_id = 8101"
+    )
+    forecast = league.channel(PRO_CH.forecast)
+    forecast.seed(8100, "Phase 1 forecast, first part")
+    league.undeletable.add(8100)
+    refused = forecast.messages[8100].delete.side_effect
+
+    async def _refusing(*args: Any, **kwargs: Any) -> None:
+        if 8100 in league.undeletable:
+            raise http_error(discord.Forbidden, status=403, text="Missing Permissions")
+        await refused(*args, **kwargs)
+
+    forecast.messages[8100].delete = AsyncMock(side_effect=_refusing)
+    interaction = await _asked(league)
+
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == "delete_forecast_part"
+    assert 8101 not in forecast.messages
+    assert 8100 in forecast.messages
+
+    await discard_job(league.bot)
+
+    named = ("**Pro** — forecast: 1 message(s) could not be deleted and must be removed by "
+             "hand (ids 8100)")
+    assert named in _not_notified(reply(interaction))
+    assert f"\n  not notified: {named}" in _success_lines(league)[0]
+    assert CANCELLED in reply(interaction)
+    assert len(league.texts(PRO_CH.calendar)) == 1
+
+
 @pytest.mark.parametrize(
     ("module", "steps_of", "job"),
     [
         ("attendance", "notify_checkin_steps", "notify_checkin"),
         ("weather", "notify_forecast_steps", "notify_forecast"),
         ("results", "notify_results_steps", "notify_results"),
+        pytest.param(
+            "results", "notify_results_steps", "notify_standings",
+        ),
     ],
-    ids=["check-in notice", "forecast note", "results note"],
+    ids=["check-in notice", "forecast note", "results note", "standings note"],
 )
 async def test_a_notice_stops_where_the_league_s_server_is_not_in_the_cache(
     module: str, steps_of: str, job: str, tmp_path: Any
@@ -924,7 +1043,7 @@ async def test_a_round_renumbered_while_its_cancellation_waits_is_announced_by_i
         return
     assert outcome == "✅ Round **2** in **Pro** cancelled."
     checkin = league.texts(PRO_CH.checkin)
-    assert len(checkin) == 1 and checkin[0].startswith("<@&801>\n📢 **Round 2 Cancelled: Pro**")
+    assert len(checkin) == 1 and checkin[0].startswith("📢 **Round 2 Cancelled: Pro**")
     assert "Round 3" not in checkin[0]
     lines = [line for line in _success_lines(league) if "division: Pro" in line]
     assert len(lines) == 1
@@ -968,7 +1087,7 @@ async def test_the_timed_work_is_removed_before_the_round_is_recorded_cancelled(
     league = await ongoing_league(tmp_path)
     seen: list[str] = []
 
-    def _unarm(rid: int) -> None:
+    def _unarm(rid: int, **_kwargs: Any) -> None:
         with contextlib.closing(sqlite3.connect(league.db_path)) as db, db:
             seen.append(db.execute("SELECT status FROM rounds WHERE id = ?", (rid,)).fetchone()[0])
         league.unarmed.append(rid)
@@ -1018,47 +1137,182 @@ async def test_a_round_number_that_cannot_be_read_stops_the_job_before_its_timed
     assert await _status(league) == "NOT_RUN"
 
 
-#: Each set of modules on: the channels told, in order, after the round is cancelled.
+async def _call_out(_league: Any) -> None:
+    """Round 3's check-in call stands, as `ongoing_league` leaves it, and nothing else."""
+
+
+async def _nothing_out(league: Any) -> None:
+    """Nothing was posted for round 3: its check-in call is not up."""
+    await league.write("DELETE FROM rsvp_embed_messages WHERE round_id = ?", R3)
+
+
+async def _forecast_out_and_start_passed(league: Any) -> None:
+    """Round 3's check-in call stands, its Phase 1 forecast is up (8101), its start passed."""
+    await posted_forecast(league, R3, 1, 8101)
+    await notes_due(league)
+
+
+async def _mystery_notice_out(league: Any) -> None:
+    """Round 3 is a mystery round whose notice is up (8100), its check-in call standing."""
+    await posted_forecast(league, R3, 0, 8100)
+
+
+async def _two_forecasts_out(league: Any) -> None:
+    """Round 3's Phase 1 and Phase 2 forecasts are up (8101, 8102), its check-in call standing."""
+    await posted_forecast(league, R3, 1, 8101)
+    await posted_forecast(league, R3, 2, 8102)
+
+
+async def _start_passed(league: Any) -> None:
+    """Round 3's check-in call stands and its start passed an hour ago."""
+    await notes_due(league)
+
+
+#: The jobs of a cancellation of round 3 with nothing posted for it: the calendar alone.
+_CALENDAR_ONLY = ["unarm", "apply", "post_calendar", "delete_replaced", "close"]
+#: The jobs where round 3's check-in call stands and one forecast or notice of it is up.
+_FORECAST_JOBS = ["unarm", "apply", "notify_checkin", "take_down_call", "notify_forecast",
+                  "delete_forecast", "post_calendar", "delete_replaced", "close"]
+
+#: Each set of modules on, what was out for round 3 when it is cancelled, the jobs planned, the
+#: channels told in order, and the forecasts deleted. Attendance's notice is due at once only where
+#: the call stands; weather's only where a forecast or a mystery notice is up, with one deletion for
+#: each; results' and standings' only where the start has passed. Otherwise each is left to the
+#: round's kept timers.
 _MODULES = {
-    "every module": ({"attendance": True, "weather": True, "results": True},
-                     [PRO_CH.checkin, PRO_CH.forecast, PRO_CH.results, PRO_CH.calendar]),
-    "attendance alone": ({"attendance": True, "results": False},
-                         [PRO_CH.checkin, PRO_CH.calendar]),
-    "weather alone": ({"weather": True, "results": False}, [PRO_CH.forecast, PRO_CH.calendar]),
-    "results alone": ({}, [PRO_CH.results, PRO_CH.calendar]),
-    "none": ({"results": False}, [PRO_CH.calendar]),
+    "every module": ({"attendance": True, "weather": True, "results": True}, _call_out,
+                     ALL_JOBS, [PRO_CH.checkin, PRO_CH.calendar], ()),
+    "every module, nothing posted": (
+        {"attendance": True, "weather": True, "results": True}, _nothing_out,
+        _CALENDAR_ONLY, [PRO_CH.calendar], ()),
+    "every module, forecast out and start passed": (
+        {"attendance": True, "weather": True, "results": True}, _forecast_out_and_start_passed,
+        ALL_JOBS_ALL_DUE,
+        [PRO_CH.checkin, PRO_CH.forecast, PRO_CH.results, PRO_CH.standings, PRO_CH.calendar],
+        (8101,)),
+    "attendance alone": ({"attendance": True, "results": False}, _call_out, ALL_JOBS,
+                         [PRO_CH.checkin, PRO_CH.calendar], ()),
+    "weather alone": ({"weather": True, "results": False}, _call_out, ALL_JOBS,
+                      [PRO_CH.calendar], ()),
+    "weather alone, mystery notice out": (
+        {"weather": True, "results": False}, _mystery_notice_out, _FORECAST_JOBS,
+        [PRO_CH.forecast, PRO_CH.calendar], (8100,)),
+    "weather alone, two forecasts out": (
+        {"weather": True, "results": False}, _two_forecasts_out,
+        _FORECAST_JOBS[:6] + ["delete_forecast"] + _FORECAST_JOBS[6:],
+        [PRO_CH.forecast, PRO_CH.calendar], (8101, 8102)),
+    "results alone": ({}, _call_out, ALL_JOBS, [PRO_CH.calendar], ()),
+    "results alone, start passed": (
+        {}, _start_passed,
+        ALL_JOBS[:4] + ["notify_results", "notify_standings"] + ALL_JOBS[4:],
+        [PRO_CH.results, PRO_CH.standings, PRO_CH.calendar], ()),
+    "none": ({"results": False}, _call_out, ALL_JOBS, [PRO_CH.calendar], ()),
 }
 
 
 @pytest.mark.parametrize("modules", [
-    pytest.param(name) for name in sorted(_MODULES)
+    pytest.param(name)
+    for name in sorted(_MODULES)
 ])
 async def test_each_enabled_module_says_its_piece_in_its_own_channel_as_a_job_of_its_own(
     tmp_path, modules,
 ):
-    switched, told = _MODULES[modules]
+    """Round 3 in Pro is cancelled under each set of modules on, with its check-in call standing
+    and nothing else posted for it; with nothing at all posted for it; with its Phase 1 forecast,
+    its mystery round's notice, or its Phase 1 and 2 forecasts up; or with its start an hour past.
+    Each module whose post is out, or whose moment has passed, says its piece at once in its own
+    channel as a job of its own: the check-in notice, then the call's take-down; the forecast note,
+    then one deletion for each forecast or notice up, each of which is deleted; the results note,
+    then the standings note. A module that is off has its jobs dropped, and nothing else is posted
+    but the calendar: a round nothing was posted for has its calendar posted and nothing more."""
+    switched, out, jobs, told, deleted = _MODULES[modules]
     league = await ongoing_league(tmp_path, **switched)
+    await out(league)
     await _asked(league)
 
     await _done(league)
 
-    assert await _names(league) == ALL_JOBS
+    assert await _names(league) == jobs
     dropped = {job["name"] for job in await _jobs(league)
                if (job["result"] or {}).get("dropped")}
     on = {"attendance": switched.get("attendance", False),
           "weather": switched.get("weather", False),
           "results": switched.get("results", True)}
-    assert dropped == ({"notify_checkin", "take_down_call"} if not on["attendance"] else set()) \
-        | ({"notify_forecast"} if not on["weather"] else set()) \
-        | ({"notify_results"} if not on["results"] else set())
+    assert dropped == (({"notify_checkin", "take_down_call"} & set(jobs))
+                       if not on["attendance"] else set())
     sent = [cid for kind, cid, _mid in league.events if kind == "send"]
     assert sent == told
+    for message in deleted:
+        assert message not in league.channel(PRO_CH.forecast).messages
+
+
+def _kept_timer(league: Any, kind: str) -> Any:
+    """The handler weather or attendance signs up for the round's timer *kind* (`weather_p1` or
+    `rsvp_notice`), as the scheduler fires it, handed a round's id."""
+    from leaguebot.attendance.wiring import register_scheduler_callbacks as attendance_timers
+    from leaguebot.weather.wiring import register_scheduler_callbacks as weather_timers
+
+    attendance_timers(league.bot)
+    weather_timers(league.bot)
+    return [call.args[1] for call in league.bot.scheduler_service.register_timer.call_args_list
+            if call.args[0] == kind][-1]
+
+
+@pytest.mark.parametrize("phase, message", [
+    pytest.param(1, 8101, id="its phase 1 forecast up"),
+    pytest.param(0, 8100, id="its mystery notice up"),
+])
+async def test_a_notice_given_at_the_cancellation_is_not_given_again_when_its_kept_timer_fires(
+    tmp_path, phase, message,
+):
+    """Weather and attendance are on, and Pro's round 3, three days off, has its check-in call
+    standing and its Phase 1 forecast (or, a mystery round, its notice) up. It is cancelled: the
+    check-in notice and the forecast note are posted at once, and the call and the forecast come
+    down. Then its kept check-in call timer and its kept Phase 1 timer fall due, and the queue
+    runs. The check-in channel holds the one check-in notice and the forecast channel the one
+    forecast note, nothing more, and the queue does not stop."""
+    league = await ongoing_league(tmp_path, weather=True, attendance=True)
+    attendance_from_the_database(league)
+    await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",
+                       (league.clock.now + timedelta(days=3)).isoformat(), R3)
+    await posted_forecast(league, R3, phase, message)
+    await _asked(league)
+    await _done(league)
+    notice = "📢 **Round 3 Cancelled: Pro**\n"
+    assert [text[:len(notice)] for text in league.texts(PRO_CH.checkin)] == [notice]
+    assert [text[:len(notice)] for text in league.texts(PRO_CH.forecast)] == [notice]
+
+    await _kept_timer(league, "rsvp_notice")(R3)
+    await _kept_timer(league, "weather_p1")(R3)
+    await run_queue(league.bot)
+
+    assert [text[:len(notice)] for text in league.texts(PRO_CH.checkin)] == [notice]
+    assert [text[:len(notice)] for text in league.texts(PRO_CH.forecast)] == [notice]
+    assert message not in league.channel(PRO_CH.forecast).messages
+    assert await stopped_job(league.db_path) is None
+
+
+async def test_the_round_keeps_its_phase_1_call_and_start_timers_and_loses_the_rest(tmp_path):
+    """Round 3 in Pro is cancelled with weather, attendance and results on. Its timed work is
+    removed once, of every kind of a round's job but the three kept when a round is called off:
+    its Phase 1 forecast (or mystery notice), its check-in call and its start stay armed, and its
+    Phase 2 and 3, last notice, deadline and both clean-ups go."""
+    from tests.support.round_jobs import KEPT_WHEN_CALLED_OFF, ROUND_KINDS
+
+    league = await ongoing_league(tmp_path, weather=True, results=True, attendance=True)
+    await _asked(league)
+
+    await _done(league)
+
+    assert league.unarmed_with == [
+        (R3, {"only": frozenset(ROUND_KINDS) - KEPT_WHEN_CALLED_OFF}),
+    ]
 
 
 async def test_the_save_hands_the_round_s_division_to_the_notices_hook(tmp_path):
     """Round 3 (Silverstone) in Pro is cancelled. Inside the save, on the save's own connection,
     the hook the modules' notices are planned through is called once, handed the round scope and
-    Pro as the save finds it: its id, name and season, and the round's number and track."""
+    Pro as the save finds it: its id, name and season, and the round's id, number and track."""
     league = await ongoing_league(tmp_path)
     handed = notices_handed(league)
     await _asked(league)
@@ -1067,30 +1321,38 @@ async def test_the_save_hands_the_round_s_division_to_the_notices_hook(tmp_path)
 
     assert handed == [("round", {
         "division_id": PRO, "division_name": "Pro", "season_id": SEASON_ID,
-        "round_number": 3, "track_name": "Silverstone",
+        "round_id": R3, "round_number": 3, "track_name": "Silverstone",
     }, True)]
 
 
-@pytest.mark.parametrize("unset, job, target", [
+@pytest.mark.parametrize("unset, job, target, command", [
     pytest.param("UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?",
-                 "notify_forecast", "forecast channel", id="forecast"),
+                 "notify_forecast", "forecast channel", "/weather channel", id="forecast"),
     pytest.param("UPDATE division_results_config SET results_channel_id = NULL "
-                 "WHERE division_id = ?", "notify_results", "results channel", id="results"),
+                 "WHERE division_id = ?", "notify_results", "results channel",
+                 "/results channel results", id="results"),
+    pytest.param("UPDATE division_results_config SET standings_channel_id = NULL "
+                 "WHERE division_id = ?", "notify_standings", "standings channel",
+                 "/results channel standings", id="standings"),
 ])
 async def test_a_channel_never_set_is_named_not_notified_and_stops_nothing(
-    tmp_path, unset, job, target,
+    tmp_path, unset, job, target, command,
 ):
-    """Weather and results are on, and Pro has no forecast channel set, or no results channel.
-    Round 3 is cancelled: the note is not posted, the reply's "Not notified" section and the
-    success line name "**Pro** — forecast channel: no channel is set", or the results channel,
-    and the calendar is still posted."""
+    """Weather and results are on, Pro's round 3 has its Phase 1 forecast posted and its start an
+    hour past, and Pro has no forecast channel set, or no results channel, or no standings
+    channel. Round 3 is cancelled: that note is not posted, the reply's "Not notified" section and
+    the success line name "**Pro** — forecast channel: no channel is set; set one with
+    `/weather channel`", or the results or standings channel with `/results channel results` or
+    `/results channel standings` (owner, #757, 2026-12-07), and the calendar is still posted."""
     league = await ongoing_league(tmp_path, weather=True)
+    await posted_forecast(league, R3, 1, 8101)
+    await notes_due(league)
     await league.write(unset, PRO)
     interaction = await _asked(league)
 
     await _done(league)
 
-    named = f"**Pro** — {target}: no channel is set"
+    named = f"**Pro** — {target}: no channel is set; set one with `{command}`"
     assert (await _job(league, job))["result"] == {"unset": True}
     assert named in _not_notified(reply(interaction))
     assert f"\n  not notified: {named}" in _success_lines(league)[0]
@@ -1249,7 +1511,13 @@ async def test_a_discarded_unarming_cancels_nothing(tmp_path):
 
 
 async def test_a_module_turned_off_before_its_notice_drops_the_notice(tmp_path):
+    """Weather and results are on, and Pro's round 3 has its Phase 1 forecast posted and its start
+    an hour past. It is cancelled, and weather is turned off once the save is done: the forecast
+    note is dropped, nothing is sent to the forecast channel and the reply names no forecast,
+    while the results note is still posted."""
     league = await ongoing_league(tmp_path, weather=True)
+    await posted_forecast(league, R3, 1, 8101)
+    await notes_due(league)
     interaction = await _asked(league)
     await _run_through(league, "apply")
     await league.switch("weather", False)

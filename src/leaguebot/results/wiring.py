@@ -54,10 +54,14 @@ def sign_up(bot: "LeagueBot") -> None:
 def sign_up_round_kinds(bot: "LeagueBot") -> None:
     """Sign results' kind of round job, the submission, up with core's round jobs as a round's
     with no advance phase: `/test-mode advance` reads the submission from the round's state, so
-    core's pending read of jobs leaves it out (phase 4 stays in results' own test-mode map)."""
+    core's pending read of jobs leaves it out (phase 4 stays in results' own test-mode map). It is
+    marked as kept when a round is called off: it falls due at the round's moment, and posts the
+    cancellation notes in place of opening the submission."""
     from leaguebot.results.services.submission.round_start import ROUND_START_KIND
 
-    bot.round_jobs.sign_up_kinds({ROUND_START_KIND: None})
+    bot.round_jobs.sign_up_kinds(
+        {ROUND_START_KIND: None}, kept_when_called_off=frozenset({ROUND_START_KIND})
+    )
 
 
 def sign_up_to_confirmation_refused(bot: "LeagueBot") -> None:
@@ -406,6 +410,9 @@ def register_change_types(
     )
     from leaguebot.results.services.review.review_stage_change import review_stage_change
     from leaguebot.results.services.publishing.channel_move import channel_move_change
+    from leaguebot.results.services.publishing.cancellation_notice import (
+        round_cancelled_notice_change,
+    )
     from leaguebot.results.services.publishing.rounds_sync_change import rounds_sync_change
     from leaguebot.results.services.standings.standings_kept_apply import standings_kept_apply_change
     from leaguebot.results.services.standings.standings_settings import standings_settings
@@ -447,6 +454,9 @@ def register_change_types(
         )
     )
     bot.change_queue.register(submission_close_change())
+    bot.change_queue.register(
+        round_cancelled_notice_change(modules=bot.module_service, seasons=bot.season_service)
+    )
     bot.change_queue.register(
         resubmission_start_change(
             queue=bot.change_queue, server_config=bot.config_service.get_server_config

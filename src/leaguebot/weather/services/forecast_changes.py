@@ -24,6 +24,13 @@ for the forecasts' timers of a round armed again and for the phases the amendmen
   forecasts, or its mystery round notice, still stands, a day after it) or a flush (every forecast, when test mode is switched off) deletes, and plans a
   `delete_forecast` for each, so that each deletion is a job of its own.
 
+A round called off is owed no forecast, and its first one's moment (Phase 1, or a mystery round's
+notice) brings its cancellation note in its place (#757): the check lets that phase through while
+the race is ahead and the note not given, the draw plans `notify_forecast` in place of drawing,
+and nothing is drawn, recorded or posted as a forecast. Where the note found no forecast channel
+set, or a league admin discarded it, the change's closing line names it in the log channel, there
+being no command to reply to.
+
 A forecast whose turn comes after its round's race is dropped as the change starts (its check) and
 again as the post comes up, a draw already made being kept. The draws are reached through their
 modules as they run, so that a test sees them. A forecast is not repeatable: a phase is done once.
@@ -53,6 +60,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
+from leaguebot.core.models.cancellation import SCOPE_ROUND
 from leaguebot.core.models.division import DivisionStatus
 from leaguebot.core.models.round import Round, RoundFormat, RoundStatus
 from leaguebot.framework.services.posting import standing_posts
@@ -68,6 +76,8 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
     StepView,
 )
+from leaguebot.core.services.cancellations.cancellation_changes import not_notified
+from leaguebot.core.services.cancellations.cancellation_notice_service import failure_log_lines
 from leaguebot.framework.services.posting.notice_handler import send_notice
 from leaguebot.core.services.modules.image_drawing import with_host_remedy
 from leaguebot.core.services.seasons.season_service import division_on, round_facts_on
@@ -91,9 +101,11 @@ from leaguebot.weather.services import (
     phase2_service,
     phase3_service,
 )
+from leaguebot.weather.services.cancellation_notice import notify_forecast_steps, note_job
 from leaguebot.weather.services.draw_guard import (
     Lapse,
     WeatherRound,
+    called_off,
     lapse,
     weather_enabled_on,
     weather_round_on,
@@ -155,7 +167,23 @@ def _not_due(
     These are the guards each runner held (`draw_guard.lapse`), judged again as the change starts
     and as the post comes up, with the round's format and its race time added: a forecast for a
     race already run is dropped.
+
+    A round called off is owed the note of its cancellation in the place of its first forecast
+    (Phase 1, or a mystery round's notice, phase 0), while weather is on, its race is ahead and the
+    note is not given; it is owed no forecast, so nothing is ever *posting*, nor drawn for it.
     """
+    if rnd is not None and called_off(rnd.facts):
+        if posting or phase not in (0, 1):
+            return Lapse.CANCELLED.value
+        if not weather_on:
+            return Lapse.OFF.value
+        if (phase == 0) != (rnd.facts.format == RoundFormat.MYSTERY):
+            return "the round's format is no longer the one this forecast is for"
+        if rnd.facts.scheduled_at <= now:
+            return "the round's race time has passed"
+        if rnd.drawn.note_given:
+            return "the cancellation note is already given"
+        return None
     why = lapse(rnd, weather_on)
     if why is not None:
         return why.value
@@ -215,6 +243,14 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
     async def draw(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         phase = int(_value(ctx, "phase"))
         round_id = int(_value(ctx, "round_id"))
+        rnd = await weather_round_on(db, round_id)
+        if rnd is not None and called_off(rnd.facts):
+            # Nothing is drawn for a round called off: its note is posted in the forecast's place.
+            return StepResult(result={"note": True}, then=(note_job(SCOPE_ROUND, {
+                "division_id": rnd.division.id, "division_name": rnd.division.name,
+                "season_id": rnd.facts.season_id, "round_id": round_id,
+                "round_number": rnd.facts.round_number, "track_name": rnd.facts.track_name,
+            }, called_off=True),))
         if phase == 0:
             drawn: Drawn = await mystery_notice_service.record_mystery_notice_on(db, round_id)
         else:
@@ -425,8 +461,14 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
                 f" could not be deleted",
                 result=kept,
             ) from exc
+        # A round's cancellation names what it could not delete by the deletion's own
+        # `call_target`; each part carries it on, so that a part a league admin discarded is named.
+        carried = (
+            {"call_target": ctx.step_payload["call_target"]}
+            if "call_target" in ctx.step_payload else {}
+        )
         then = tuple(
-            step
+            PlannedStep(step.name, {**step.payload, **carried})
             for part in parts
             if int(part) != message_id
             for step in standing_posts.replaced(
@@ -554,8 +596,13 @@ def _doing(payload: dict[str, Any]) -> str:
     return f"drawing the Phase {phase} forecast of {where}"
 
 
-def forecast_change(*, now: Callable[[], datetime], drawing: ImageDrawing) -> ChangeType:
-    """`weather.forecast`: the bot's change that draws, posts and supersedes one phase's forecast.
+def forecast_change(
+    *, now: Callable[[], datetime], drawing: ImageDrawing, seasons: SeasonService,
+    modules: ModuleService,
+) -> ChangeType:
+    """`weather.forecast`: the bot's change that draws, posts and supersedes one phase's forecast,
+    or posts a round called off its note in its first forecast's place. *seasons* and *modules* are
+    what that note reads its division and the switch by (`notify_forecast_steps`).
 
     Not repeatable: a phase is done once, and its check drops a second request once it is.
     """
@@ -571,24 +618,44 @@ def forecast_change(*, now: Callable[[], datetime], drawing: ImageDrawing) -> Ch
     def outcome(_ctx: OutcomeContext) -> str:
         return ""
 
+    def note_not_given_lines(ctx: OutcomeContext) -> tuple[str, ...]:
+        """The log channel's line for the note of a round called off that found no forecast
+        channel set or that a league admin discarded, there being no command to reply to; none
+        for a forecast, or for a note that was posted."""
+        failures = not_notified(ctx)
+        if not failures:
+            return ()
+        return (
+            "WEATHER | cancellation note | NOT POSTED\n"
+            f"  division: {ctx.payload.get('division_name', '?')}\n"
+            f"  round: {ctx.payload.get('round_number', '?')}"
+            + failure_log_lines(failures),
+        )
+
     return ChangeType(
         kind=FORECAST,
         opening=(PlannedStep(DRAW_FORECAST),),
-        steps=forecast_steps(now=now, drawing=drawing),
+        steps={
+            **forecast_steps(now=now, drawing=drawing),
+            **notify_forecast_steps(modules=modules, seasons=seasons),
+        },
         check=check,
         key=lambda payload: f"{FORECAST}:{payload['round_id']}:{payload['phase']}",
         doing=_doing,
         outcome=outcome,
+        finished_lines=note_not_given_lines,
     )
 
 
 @dataclass(frozen=True)
 class ForecastAsked:
     """What `ask_forecast` asked: the *phase* asked (0 where a mystery round's phase 1 became its
-    notice) and the queue's *change* id, None where it dropped the ask as not due."""
+    notice), the queue's *change* id, None where it dropped the ask as not due, and whether the
+    round was *called_off*, in which case what the change posts is the note of its cancellation."""
 
     phase: int
     change: int | None
+    called_off: bool = False
 
 
 async def ask_forecast(
@@ -620,7 +687,7 @@ async def ask_forecast(
         "round_number": facts.round_number,
     }
     change = await queue.ask(FORECAST, payload, what=_doing(payload), origin=ChangeOrigin.BOT)
-    return ForecastAsked(phase, change)
+    return ForecastAsked(phase, change, called_off(facts))
 
 
 def _clean_up_doing(payload: dict[str, Any]) -> str:
@@ -781,6 +848,19 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
                 if notice:
                     raise AdvanceStepFailed("the Mystery Round notice") from exc
                 raise AdvanceStepFailed(f"Phase {phase}", track=entry["track_name"]) from exc
+            if asked is not None and asked.called_off:
+                # A round called off is owed the note of its cancellation in the forecast's place.
+                if asked.change is None:
+                    return AdvanceOutcome.not_due(
+                        f"📢 The **cancellation note** for **{division}** — "
+                        f"**Round {number}** was not due."
+                    )
+                return AdvanceOutcome.asked(
+                    f"📢 The **cancellation note** for **{division}** — **Round {number}** is on "
+                    f"the change queue: it goes to the forecast channel as soon as the queue "
+                    f"reaches it.",
+                    f"  phase: cancellation note\n  division: {division}\n  round: Round {number}",
+                )
             if asked is not None and asked.phase == 0:
                 if asked.change is None:
                     return AdvanceOutcome.not_due(
@@ -979,6 +1059,22 @@ def season_end_steps(
     steps = forecast_steps(now=now, drawing=drawing)
     return {
         FLUSH_FORECASTS: _flush_forecasts_step(),
+        DELETE_FORECAST: dataclasses.replace(steps[DELETE_FORECAST], not_done=forecast_kept),
+        DELETE_FORECAST_PART: steps[DELETE_FORECAST_PART],
+    }
+
+
+def cancellation_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dict[str, Step]:
+    """The jobs weather defines for a round's cancellation, by name: the deletion of a forecast
+    (`DELETE_FORECAST`) and of a forecast's earlier part (`DELETE_FORECAST_PART`), which the notice
+    hook plans for each forecast standing at the cancellation. *now* is the queue's clock and
+    *drawing* the image module's. Subscribed to core's `cancellation_steps`; a round's discarded
+    deletion is named by core from the job's own `call_target`. The deletion carries the same
+    `not_done` as at a season's end (`forecast_kept`), because a season's cancellation merges these
+    steps after `season_end_steps` and a bare step here would replace the one that names a
+    test-mode forecast's discarded deletion."""
+    steps = forecast_steps(now=now, drawing=drawing)
+    return {
         DELETE_FORECAST: dataclasses.replace(steps[DELETE_FORECAST], not_done=forecast_kept),
         DELETE_FORECAST_PART: steps[DELETE_FORECAST_PART],
     }

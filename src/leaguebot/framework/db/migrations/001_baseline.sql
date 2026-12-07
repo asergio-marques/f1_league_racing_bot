@@ -279,8 +279,9 @@ CREATE TABLE classification_posts (
 
 -- called_off_notes: the note results posted of a round or a division called off, kept so that
 -- switching results off can take it down. One row for the posting, keyed by what was called off:
--- a division's (round_id NULL) or a round's (both set). A season's note is not recorded, the
--- purge reading the live season alone.
+-- a division's (round_id NULL) or a round's (both set), and by the kind of channel it was posted
+-- in: the results channel or the standings channel. A season's note is not recorded, the purge
+-- reading the live season alone.
 CREATE TABLE called_off_notes (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     division_id INTEGER NOT NULL
@@ -288,12 +289,14 @@ CREATE TABLE called_off_notes (
     round_id    INTEGER
                     REFERENCES rounds(id),
     channel_id  TEXT    NOT NULL,
-    message_id  TEXT    NOT NULL
+    message_id  TEXT    NOT NULL,
+    channel_kind TEXT   NOT NULL  -- 'results' | 'standings': the channel the note was posted in
 );
 
--- One note for each thing called off: the posting replaces an earlier row of its own.
+-- One note for each thing called off in each kind of channel: the posting replaces an earlier row
+-- of its own.
 CREATE UNIQUE INDEX uq_called_off_notes_target
-    ON called_off_notes(division_id, IFNULL(round_id, 0));
+    ON called_off_notes(division_id, IFNULL(round_id, 0), channel_kind);
 
 -- team_standings_snapshots
 CREATE TABLE team_standings_snapshots (
@@ -574,6 +577,8 @@ CREATE TABLE "rounds" (
     phase3_done     INTEGER NOT NULL DEFAULT 0,
     mystery_notice_given INTEGER NOT NULL DEFAULT 0,  -- weather's: 1 once a mystery round's notice is
                                                       -- recorded; it is no forecast, so no phase flag
+    cancellation_note_given INTEGER NOT NULL DEFAULT 0,  -- weather's: 1 once the note of a round called
+                                                         -- off is posted, or its forecasts are deleted
     checkin_cleared INTEGER NOT NULL DEFAULT 0,  -- 1 once no call is owed: the check-in cleanup has run,
                                                  -- or a restart gave up a call whose deadline had passed
     not_held        INTEGER NOT NULL DEFAULT 0,  -- 1 where the round ended CANCELLED because every session

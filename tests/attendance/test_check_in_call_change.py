@@ -36,6 +36,7 @@ from tests.support.change_queue import (
     stopped_job,
     updated_reply,
 )
+from tests.support.mentions import NOBODY, notified
 from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISIONS,
@@ -362,22 +363,171 @@ async def test_a_call_asked_past_its_deadline_gives_up_and_clears_the_answers(tm
     assert [step["name"] for step in await step_rows(league.db_path, change["id"])] == ["give_up"]
 
 
-@pytest.mark.parametrize("why", ["cancelled", "attendance off"])
+@pytest.mark.parametrize("why", [
+    "division cancelled", "attendance off", "called off, attendance off",
+    "called off, season completed",
+])
 async def test_a_call_for_a_cancelled_round_or_with_attendance_off_is_dropped(tmp_path, why):
-    """Round 4 is cancelled, or attendance switched off, once the call is asked: nothing is
-    posted or recorded, and the queue does not stop."""
+    """Once the call is asked, Pro is cancelled, round 4 with it; or attendance is switched off;
+    or round 4 is called off on its own and then attendance switched off, or the season completed
+    (#757): nothing is posted or recorded, not even a cancellation notice, and the queue does not
+    stop. (A round called off on its own, its module on and its season running, is told at its
+    call's moment instead: see
+    `test_a_call_due_for_a_called_off_round_posts_the_cancellation_notice_instead`.)"""
     league = await _call_league(tmp_path)
     await _ask(league)
-    if why == "cancelled":
+    if why == "division cancelled":
         await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", ROUND_4)
-    else:
+        await league.write("UPDATE divisions SET status = 'CANCELLED' WHERE id = ?", PRO)
+    elif why == "attendance off":
         await league.switch("attendance", False)
+    else:
+        await _called_off(league)
+        if why == "called off, attendance off":
+            await league.switch("attendance", False)
+        else:
+            await league.write("UPDATE seasons SET status = 'COMPLETED', stage = 'COMPLETED'")
 
     await run_queue(league.bot)
 
     assert _sent(league) == []
     assert await _call_record(league) == []
     assert await _answers(league) == {}
+    assert await stopped_job(league.db_path) is None
+
+
+#: Round 4's check-in notice, posted in place of its call where the round was called off (#757).
+ROUND_4_NOTICE = (
+    "📢 **Round 4 Cancelled: Pro**\nRound 4 (Silverstone) has been cancelled. There is no "
+    "check-in to answer for it, and nobody is charged for it."
+)
+
+
+async def _called_off(league: SeasonLeague, round_: int = ROUND_4) -> None:
+    """*round_* was called off by `/round cancel`, its call never posted: recorded cancelled, not
+    as not held, its division still running."""
+    await league.write(
+        "UPDATE rounds SET status = 'CANCELLED', not_held = 0 WHERE id = ?", round_
+    )
+
+
+async def _checkin_cleared(league: SeasonLeague) -> int:
+    [round_] = await league.rows("SELECT checkin_cleared FROM rounds WHERE id = ?", ROUND_4)
+    return int(round_["checkin_cleared"])
+
+
+async def test_a_call_due_for_a_called_off_round_posts_the_cancellation_notice_instead(tmp_path):
+    """Pro's round 4 (Silverstone), three days off, was called off before its call was posted.
+    Its kept call timer fires at the call's moment, handed round 4, and the queue runs: Pro's
+    check-in channel gets the round's cancellation notice, word for word, silently and mentioning
+    nobody, in place of the call; no call is recorded and no answers opened; the round's check-in
+    is marked done, and the queue does not stop. The timer firing again posts nothing more."""
+    from tests.support.season_league import _content
+
+    league = await _call_league(tmp_path)
+    await _called_off(league)
+
+    await timer_of(league, "rsvp_notice")(ROUND_4)
+    await run_queue(league.bot)
+
+    assert league.texts(CHECK_IN) == [ROUND_4_NOTICE]
+    [send] = league.channel(CHECK_IN).send.call_args_list
+    assert _content(send) == ROUND_4_NOTICE
+    assert send.kwargs.get("silent") is True
+    assert notified(send.kwargs.get("allowed_mentions")) == NOBODY
+    assert await _call_record(league) == []
+    assert await _answers(league) == {}
+    assert await _checkin_cleared(league) == 1
+    assert await stopped_job(league.db_path) is None
+
+    await timer_of(league, "rsvp_notice")(ROUND_4)
+    await run_queue(league.bot)
+
+    assert league.texts(CHECK_IN) == [ROUND_4_NOTICE]
+
+
+async def test_a_called_off_round_s_notice_past_its_deadline_is_not_posted(tmp_path):
+    """Pro's round 4 was called off before its call was posted, and is an hour off, inside its
+    two-hour check-in deadline, when its kept call timer fires (the bot having been down). Nothing
+    is posted in the check-in channel, and the log channel is not told the round counts nothing:
+    the round's check-in is closed silently, so the notice is never owed again, and the queue does
+    not stop."""
+    league = await _call_league(tmp_path)
+    await _round_4_in(league, timedelta(hours=1))
+    await _called_off(league)
+
+    await timer_of(league, "rsvp_notice")(ROUND_4)
+    await run_queue(league.bot)
+
+    assert _sent(league) == []
+    assert COUNTS_NOTHING_GIVEN_UP not in league.log()
+    assert await _checkin_cleared(league) == 1
+    assert await stopped_job(league.db_path) is None
+
+
+async def test_a_called_off_round_s_notice_overdue_at_a_restart_under_test_mode_is_left_to_advance(
+    tmp_path,
+):
+    """Test mode is on. Pro's round 4 was called off before its call was posted, and its call's
+    moment passed two days ago while the bot was down, its check-in deadline still ahead. As the
+    bot starts again the kept call timer fires, handed round 4, and the queue runs: nothing is
+    posted, the round's check-in is left open for `/test-mode advance` to post the notice in its
+    turn, and the queue does not stop."""
+    league = await _call_league(tmp_path)
+    await league.set_test_mode(True)
+    await _called_off(league)
+
+    await timer_of(league, "rsvp_notice")(ROUND_4)
+    await run_queue(league.bot)
+
+    assert _sent(league) == []
+    assert await _checkin_cleared(league) == 0
+    assert await stopped_job(league.db_path) is None
+
+
+#: How the log channel names round 4's check-in notice where it found no check-in channel set, or
+#: a league admin discarded it, there being no command to reply to (core spec, Announcing a
+#: cancellation; #757), naming the command that sets the channel (owner, #757, 2026-12-07).
+NOTICE_UNSET = (
+    "**Pro** — check-in channel: no channel is set; set one with `/attendance channel rsvp`"
+)
+NOTICE_DISCARDED = (
+    "**Pro** — check-in channel: the notice could not be posted, and a league admin discarded it"
+)
+
+
+@pytest.mark.parametrize("fault", ["no channel set", "discarded"])
+async def test_a_called_off_round_s_notice_finding_no_channel_or_discarded_is_named_in_the_log_alone(
+    tmp_path, fault,
+):
+    """Pro's round 4, three days off, was called off before its call was posted, and Pro has no
+    check-in channel set, or its check-in channel refuses every post. The kept call timer fires,
+    handed round 4, and the queue runs; where the notice was refused, the queue stops at it and a
+    league admin discards it. Nothing is posted in the check-in channel, the log channel names
+    "**Pro** — check-in channel: no channel is set; set one with `/attendance channel rsvp`", or
+    "**Pro** — check-in channel: the notice could not be posted, and a league admin discarded
+    it", and the queue goes on."""
+    league = await _call_league(tmp_path)
+    await _called_off(league)
+    if fault == "no channel set":
+        await league.write(
+            "UPDATE attendance_division_config SET rsvp_channel_id = NULL WHERE division_id = ?",
+            PRO,
+        )
+    else:
+        league.channel(CHECK_IN).send_fails = http_error(discord.Forbidden, status=403,
+                                                         text="Missing Access")
+
+    await timer_of(league, "rsvp_notice")(ROUND_4)
+    await run_queue(league.bot)
+    if fault == "discarded":
+        stopped = await stopped_job(league.db_path)
+        assert stopped is not None and stopped["name"] == "notify_checkin"
+        await discard_job(league.bot)
+
+    assert (NOTICE_UNSET if fault == "no channel set" else NOTICE_DISCARDED) in league.log()
+    assert _sent(league) == []
+    assert await _call_record(league) == []
     assert await stopped_job(league.db_path) is None
 
 

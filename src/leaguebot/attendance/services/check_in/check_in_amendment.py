@@ -81,7 +81,7 @@ from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.amendment import AmendmentPart, RoundArming
 from leaguebot.framework.models.change import ChangeOrigin, PlannedStep, StepKind, StepResult
 from leaguebot.attendance.services.check_in.check_in_leads import check_in_leads, check_in_moments
-from leaguebot.core.models.round import ROUND_CANCELLABLE, Round
+from leaguebot.core.models.round import ROUND_CANCELLABLE, Round, RoundStatus
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.change_types import Step, StepContext, StepView
 from leaguebot.core.services.rounds.round_moments import clean_up_moment
@@ -339,7 +339,10 @@ def amendment_steps(
     again asks for its picture. Subscribed to core's `amendment_steps`.
     """
     taken_down = take_down_steps(seasons=seasons, modules=modules, deletes=deletes)
-    call = check_in_steps(service, router, now=now, view_of=view_of, drawing=drawing)
+    call = check_in_steps(
+        service, router, now=now, view_of=view_of, drawing=drawing, seasons=seasons,
+        modules=modules,
+    )
     deadline = check_in_deadline_steps(service, now=now)
     clean_up = check_in_clean_up_steps()
 
@@ -609,8 +612,15 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
                 "round_id": entry["round_id"], "division_name": division,
                 "round_number": number, "advanced": True,
             }
+            called_off = False
             if kind == CHECK_IN_CALL:
                 payload |= {"replaces": None, "late": False}
+                async with get_connection(db_path) as db:
+                    facts = await season_service.round_facts_on(db, entry["round_id"])
+                called_off = (
+                    facts is not None and facts.status is RoundStatus.CANCELLED
+                    and not facts.not_held
+                )
             try:
                 change = await queue.ask(
                     kind, payload, what=f"{what} of round {number} in **{division}**",
@@ -619,10 +629,23 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
             except Exception as exc:  # noqa: BLE001 — named by the command, which reports it
                 raise AdvanceStepFailed(step) from exc
             if change is None:
+                if called_off:
+                    # The step of a round called off is its cancellation notice, not the call.
+                    return AdvanceOutcome.not_due(
+                        f"📢 The **cancellation notice** for **{division}** — "
+                        f"**Round {number}** was not due."
+                    )
                 return AdvanceOutcome.not_due(
                     f"{emoji} The **{name}** for **{division}** — **Round {number}** was not due."
                 )
-            if taken_down is not None:
+            if called_off:
+                # A round called off is told its cancellation in the call's place (#757).
+                reply = (
+                    f"📢 The **cancellation notice** for **{division}** — **Round {number}** is "
+                    f"on the change queue: it goes to the check-in channel as soon as the queue "
+                    f"reaches it."
+                )
+            elif taken_down is not None:
                 reply = (
                     f"{emoji} The **{name}** for **{division}** — **Round {number}** is on the "
                     f"change queue: it {taken_down} as soon as the queue reaches it."
@@ -633,9 +656,15 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
                     f"(**{entry['track_name']}**) is on the change queue: it goes to the RSVP "
                     f"channel as soon as the queue reaches it."
                 )
-            return AdvanceOutcome.asked(
-                reply, f"  phase: {job}\n  division: {division}\n  round: {number}"
-            )
+            if called_off:
+                # Logged as weather's and results' notices of a round called off are.
+                log = (
+                    f"  phase: cancellation notice\n  division: {division}\n"
+                    f"  round: Round {number}"
+                )
+            else:
+                log = f"  phase: {job}\n  division: {division}\n  round: {number}"
+            return AdvanceOutcome.asked(reply, log)
 
         return run
 

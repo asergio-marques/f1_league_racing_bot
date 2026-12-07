@@ -53,7 +53,6 @@ from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISIONS,
     PRO,
-    PRO_ROLE,
     SEASON_ID,
     SUBMISSION_CHANNEL,
     SeasonLeague,
@@ -92,6 +91,8 @@ FORECAST = DIVISIONS[PRO][3].forecast
 CHECKIN_NOTICE = "There is no check-in to answer for it, and nobody is charged for it."
 FORECAST_NOTE = "No weather forecast will be posted for it."
 RESULTS_NOTE = "No results will be posted for it."
+STANDINGS_NOTE = "The standings do not change for it."
+STANDINGS = DIVISIONS[PRO][3].standings
 
 QUALIFYING, RACE = (
     results_formatter.format_session_label(session, is_sprint=False)
@@ -503,9 +504,10 @@ async def test_a_round_ending_cancelled_posts_the_round_cancelled_notices_in_che
 ):
     """Round 3 (Silverstone) ends cancelled when the admin types CANCELLED for its race. Each
     module that is on posts its "round cancelled" notice once, in `/round cancel`'s words, word
-    for word: Pro's check-in channel a notice opening with Pro's role and pinging it, Pro's
-    forecast and results channels a silent note, each naming the round and its track. A module
-    that is off posts nothing (owner, check 1, "Post the notices"; Q-E5)."""
+    for word, silently and mentioning nobody: Pro's check-in channel a notice, Pro's forecast,
+    results and standings channels a note, each naming the round and its track; no round's notice
+    pings the division role (owner, #757). A module that is off posts nothing (owner, check 1,
+    "Post the notices"; Q-E5)."""
     league = await _league(tmp_path, weather=weather, attendance=attendance)
 
     await _cancel_the_race(league)
@@ -518,6 +520,12 @@ async def test_a_round_ending_cancelled_posts_the_round_cancelled_notices_in_che
         "be posted for it."
     )
     assert results.kwargs.get("silent") is True
+    [standings] = _sends(league, STANDINGS, STANDINGS_NOTE)
+    assert str(standings.args[0]) == (
+        "📢 **Round 3 Cancelled: Pro**\nRound 3 (Silverstone) has been cancelled. The standings "
+        "do not change for it."
+    )
+    assert standings.kwargs.get("silent") is True
     forecasts = _sends(league, FORECAST, FORECAST_NOTE)
     checkins = _sends(league, CHECKIN, CHECKIN_NOTICE)
     if not weather:
@@ -531,10 +539,10 @@ async def test_a_round_ending_cancelled_posts_the_round_cancelled_notices_in_che
     assert forecast.kwargs.get("silent") is True
     [checkin] = checkins
     assert str(checkin.args[0]) == (
-        f"<@&{PRO_ROLE}>\n📢 **Round 3 Cancelled: Pro**\nRound 3 (Silverstone) has been cancelled. "
-        "There is no check-in to answer for it, and nobody is charged for it."
+        "📢 **Round 3 Cancelled: Pro**\nRound 3 (Silverstone) has been cancelled. There is no "
+        "check-in to answer for it, and nobody is charged for it."
     )
-    assert not checkin.kwargs.get("silent")
+    assert checkin.kwargs.get("silent") is True
 
 
 async def test_a_round_ending_cancelled_hands_its_division_to_the_notices_hook(tmp_path):
@@ -599,6 +607,33 @@ async def test_a_discarded_notice_is_named_in_the_round_s_log_line(tmp_path):
     [line] = _ended_lines(league)
     assert ("\n  not notified: **Pro** — forecast channel: the notice could not be posted, and a "
             "league admin discarded it") in line
+
+
+@pytest.mark.parametrize("unset, target, command", [
+    pytest.param("UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?",
+                 "forecast channel", "/weather channel", id="forecast"),
+    pytest.param("UPDATE attendance_division_config SET rsvp_channel_id = NULL "
+                 "WHERE division_id = ?", "check-in channel", "/attendance channel rsvp",
+                 id="check-in"),
+])
+async def test_a_channel_never_set_is_named_with_its_command_in_the_round_s_log_line(
+    tmp_path, unset, target, command,
+):
+    """Weather and attendance are on, and Pro has no forecast channel set, or no check-in channel.
+    Round 3 ends cancelled when the admin types CANCELLED for its race: the queue does not stop,
+    the results note is still posted, and the round's one `ROUND_CANCELLED` line names "**Pro** —
+    forecast channel: no channel is set; set one with `/weather channel`", or the check-in
+    channel with `/attendance channel rsvp` (owner, #757, 2026-12-07)."""
+    league = await _league(tmp_path, weather=True, attendance=True)
+    await league.write(unset, PRO)
+
+    await _cancel_the_race(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert len(_sends(league, RESULTS, RESULTS_NOTE)) == 1
+    [line] = _ended_lines(league)
+    assert f"\n  not notified: **Pro** — {target}: no channel is set; set one with `{command}`" in line
 
 
 # ---------------------------------------------------------------------------
@@ -782,7 +817,7 @@ async def test_a_round_ending_cancelled_plans_its_jobs_in_today_s_order(tmp_path
     """Weather and attendance are on. Round 3 ends cancelled when the admin types CANCELLED for
     its race. Its change runs, in this order: the ending, the reading of its check-in, the
     qualifying's and the race's cancelled lines, the check-in notice, the forecast note, the
-    results note, the calendar struck through, the deletion of the calendar it replaces, and the
+    results note, the standings note, the calendar struck through, the deletion of the calendar it replaces, and the
     asking for the channel's closing."""
     league = await _league(tmp_path, weather=True, attendance=True)
 
@@ -794,8 +829,8 @@ async def test_a_round_ending_cancelled_plans_its_jobs_in_today_s_order(tmp_path
                 if row["kind"] == ALL_CANCELLED_KIND]
     assert [row["name"] for row in await step_rows(league.db_path, change["id"])] == [
         "end_round", READ_CHECK_IN, "post_session_results", "post_session_results",
-        "notify_checkin", "notify_forecast", "notify_results", "post_calendar", "delete_replaced",
-        "ask_close",
+        "notify_checkin", "notify_forecast", "notify_results", "notify_standings",
+        "post_calendar", "delete_replaced", "ask_close",
     ]
 
 

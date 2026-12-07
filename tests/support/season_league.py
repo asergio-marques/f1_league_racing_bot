@@ -41,7 +41,10 @@ days ago), rounds 3 and 4 NOT_RUN; Am's four rounds are NOT_RUN. Round 3's check
 in Pro's check-in channel (603) as messages 7001 to 7003 (`CALL_MESSAGES`, recorded in
 `rsvp_embed_messages`), Lewis having accepted and Max not answered; Pro's calendar was posted as message 6001 in 601
 (`CALENDAR_MESSAGE`). The round jobs' double records each round `cancel_round` or `cancel_rounds` is
-handed in `league.unarmed`, and gives the jobs it removed of each (`removed_jobs`), and a
+handed in `league.unarmed` (`cancel_round`'s keyword arguments with it in `league.unarmed_with`),
+and gives the jobs it removed of each (`removed_jobs`); it reads the kinds the modules signed up,
+and those they keep for a round called off, as core's own round jobs do. `notes_due` moves Pro's
+round 3's moment an hour into the past. A
 message id in `league.undeletable` is one Discord refuses to delete. `open_submission` opens a
 results submission for a round, its channel standing on the server; `cancel_round` and
 `cancel_division` run `/round cancel` and `/division cancel` as admin 77 and give the interaction;
@@ -227,6 +230,9 @@ class SeasonLeague:
         #: The round ids `round_jobs.cancel_round` and `round_jobs.cancel_rounds` were handed
         #: (`ongoing_league`), in order.
         self.unarmed: list[int] = []
+        #: Each round `round_jobs.cancel_round` was handed (`ongoing_league`), with the keyword
+        #: arguments it was handed, in order.
+        self.unarmed_with: list[tuple[int, dict[str, Any]]] = []
         #: Message ids Discord refuses to delete (`ongoing_league`'s check-in call).
         self.undeletable: set[int] = set()
         #: The channels `remove_channel` took off the server, for `restore_channel`.
@@ -268,6 +274,7 @@ class SeasonLeague:
         round_jobs = MagicMock()
         round_jobs.arm_leads = MagicMock(side_effect=self._arm_leads)
         self.bot = bot = await league_bot(db_path, round_jobs=round_jobs, real_config=True)
+        _keep_the_register(round_jobs, db_path)
         ids = [REVIEW_CHANNEL]
         for _name, _tier, _role, chans in DIVISIONS.values():
             ids += list(vars(chans).values())
@@ -940,8 +947,9 @@ async def ongoing_league(
     league.bot.attendance_service.get_embed_message = AttendanceService(
         league.db_path
     ).get_embed_message
-    def _cancel_round(rid: int, **_kwargs: Any) -> list[str]:
+    def _cancel_round(rid: int, **kwargs: Any) -> list[str]:
         league.unarmed.append(rid)
+        league.unarmed_with.append((rid, kwargs))
         return removed_jobs(rid)
 
     def _cancel_rounds(round_ids: Any, **_kwargs: Any) -> dict[int, list[str]]:
@@ -1002,6 +1010,43 @@ def attendance_from_the_database(league: SeasonLeague) -> None:
     the league's stub, and held by the check-in's change types: the builder's own service with
     the stub dropped, which its change types already hold."""
     vars(league.bot.attendance_service).pop("get_config_or_defaults", None)
+
+
+def _keep_the_register(round_jobs: Any, db_path: str) -> None:
+    """Give the round jobs' double the register of round kinds the modules signed up with it as
+    the bot was built (`RoundJobs.sign_up_kinds`), read through `kinds` and `kept_kinds` as core's
+    own round jobs give it: each signing-up is replayed, with its marks, into a real register over
+    a bare scheduler, so a cancellation reads the kinds the modules really sign up (#757)."""
+    from leaguebot.core.services.rounds.round_jobs import RoundJobs
+
+    register = RoundJobs(MagicMock(), db_path)
+    for call in round_jobs.sign_up_kinds.call_args_list:
+        register.sign_up_kinds(*call.args, **call.kwargs)
+    type(round_jobs).kinds = property(lambda _self: register.kinds)
+    type(round_jobs).kept_kinds = property(lambda _self: register.kept_kinds)
+
+
+async def call_posted(league: SeasonLeague, division: int, number: int) -> None:
+    """*division*'s round *number*'s check-in call stands in its check-in channel: a cancellation
+    now tells its check-in channel at once, the call being replaced (#757); a round whose call is
+    not posted is told at its call's moment instead."""
+    rid = round_id(division, number)
+    await league.write(
+        "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
+        "posted_at) VALUES (?, ?, ?, ?, ?)",
+        rid, division, str(8000 + rid), str(DIVISIONS[division][3].checkin),
+        league.clock.now.isoformat(),
+    )
+
+
+async def notes_due(league: SeasonLeague) -> None:
+    """Pro's round 3's moment, and with it its results submission's, passed an hour ago: a
+    cancellation now finds its start already gone by, so results' notes are due at once (#757)."""
+    await league.write(
+        "UPDATE rounds SET scheduled_at = ? WHERE id = ?",
+        (league.clock.now - timedelta(hours=1)).astimezone(timezone.utc).isoformat(),
+        round_id(PRO, 3),
+    )
 
 
 def removed_jobs(rid: int) -> list[str]:
@@ -1757,14 +1802,15 @@ def rename_module_job(
 
 def notices_handed(league: SeasonLeague) -> list[tuple[str, dict[str, Any], bool]]:
     """Sign a subscriber of the test's own up to the hook the modules' cancellation notices are
-    planned through (`cancellation_notices`), after the modules', planning nothing. The list it
+    planned through (`cancellation_notices`), after the modules', planning nothing, whatever else
+    the hook hands it by keyword (the moment it judges at). The list it
     gives fills as the hook is called, one entry for each division told: the scope, the division
     as the cancellation hands it, and whether the connection handed is in the middle of a save."""
     from leaguebot.core.models.cancellation import CancellationNotices
 
     handed: list[tuple[str, dict[str, Any], bool]] = []
 
-    async def record(db: Any, scope: str, target: dict[str, Any]) -> CancellationNotices:
+    async def record(db: Any, scope: str, target: dict[str, Any], **_handed: Any) -> CancellationNotices:
         handed.append((scope, dict(target), db.in_transaction))
         return CancellationNotices()
 

@@ -86,6 +86,7 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
 )
 from leaguebot.core.services.seasons import season_service
+from leaguebot.results.services.publishing.cancellation_notice import ask_cancelled_notice
 from leaguebot.core.services.rounds.calendar_post_service import POST_CALENDAR, calendar_steps
 from leaguebot.core.services.cancellations.cancellation_changes import not_notified
 from leaguebot.core.services.cancellations.cancellation_notice_service import failure_log_lines
@@ -414,6 +415,9 @@ def advance_step(queue: ChangeQueue, db_path: str) -> AdvanceStep:
     verdicts, whose report verdicts are settled already. The round's results job is already down by
     then (`run_advance_step`): a refusal means the submission is open, so the job has run.
 
+    **A round called off keeps this step** (#757), for its cancellation notes: advance asks them
+    (`ask_cancelled_notice`) in the opening's place, and the reply says the notes are on the queue.
+
     **Where the queue drops the opening as not due, it replies so and records nothing** (core
     specification, "Test mode"), as a check-in step does: the round was cancelled or deleted, or its
     submission opened, between advance choosing the step and the queue checking it, which waits out
@@ -422,6 +426,25 @@ def advance_step(queue: ChangeQueue, db_path: str) -> AdvanceStep:
 
     async def step(entry: PhaseEntry) -> AdvanceOutcome:
         division, number = entry["division_name"], entry["round_number"]
+        async with get_connection(db_path) as db:
+            facts = await season_service.round_facts_on(db, entry["round_id"])
+        if facts is not None and facts.status is RoundStatus.CANCELLED and not facts.not_held:
+            # A round called off keeps this step for its notes, asked in the opening's place.
+            try:
+                noted = await ask_cancelled_notice(queue, db_path, entry["round_id"])
+            except Exception as exc:  # noqa: BLE001 — named by the command, which reports it
+                raise AdvanceStepFailed("the round start") from exc
+            if noted is None:
+                return AdvanceOutcome.not_due(
+                    f"📢 The **cancellation notes** for **{division}** — **Round {number}** were "
+                    f"not due."
+                )
+            return AdvanceOutcome.asked(
+                f"📢 The **cancellation notes** for **{division}** — **Round {number}** are on "
+                f"the change queue: they go to the results and standings channels as soon as the "
+                f"queue reaches them.",
+                f"  phase: cancellation notes\n  division: {division}\n  round: Round {number}",
+            )
         if await is_submission_open(db_path, entry["round_id"]):
             status = await round_result_status(db_path, entry["round_id"])
             review = {

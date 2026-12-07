@@ -38,6 +38,7 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.season_league import (
+    call_posted,
     AM,
     CALL_MESSAGES,
     DIVISION_CANCEL_KIND,
@@ -622,6 +623,52 @@ async def test_the_unarming_removes_the_division_s_rounds_in_one_pass(tmp_path):
     assert call.kwargs.get("season_end", False) is False
 
 
+#: The job that, straight after the save, removes the timers a round called off earlier still
+#: keeps (#757).
+UNARM_CALLED_OFF = "unarm_called_off"
+
+
+@pytest.mark.parametrize("not_held", [
+    pytest.param(False, id="called_off"),
+    pytest.param(True, id="not_held"),
+])
+async def test_a_division_cancelled_after_one_of_its_rounds_leaves_that_round_s_kept_timers_alone(
+    tmp_path, not_held,
+):
+    """Pro's round 4 is already cancelled: called off by `/round cancel`, so it keeps its Phase 1,
+    check-in call and start timers to post its notices; or ended cancelled because every session
+    was entered as not held, keeping its clean-ups. Pro is then cancelled. A round called off is
+    left out of the removal before the save, and its kept timers are removed by a job of their own
+    straight after the save, never before it; a not-held round loses its timed work before the
+    save with the other rounds, as today, and no such job is planned."""
+    from tests.support.round_jobs import KEPT_WHEN_CALLED_OFF
+
+    league = await ongoing_league(tmp_path)
+    await league.write(
+        "UPDATE rounds SET status = 'CANCELLED', not_held = ? WHERE id = ?", int(not_held), R4,
+    )
+    await _asked(league)
+
+    await _run_through(league, "apply")
+
+    first_pass = league.bot.round_jobs.cancel_rounds.call_args.args[0]
+    assert league.unarmed_with == []
+    if not_held:
+        assert sorted(first_pass) == [round_id(PRO, n) for n in range(1, 5)]
+    else:
+        assert sorted(first_pass) == [round_id(PRO, n) for n in range(1, 4)]
+
+    await _done(league)
+
+    names = [job["name"] for job in await _jobs(league)]
+    if not_held:
+        assert UNARM_CALLED_OFF not in names
+        league.bot.round_jobs.cancel_round.assert_not_called()
+    else:
+        assert names[:3] == ["unarm", "apply", UNARM_CALLED_OFF]
+        assert league.unarmed_with == [(R4, {"only": KEPT_WHEN_CALLED_OFF})]
+
+
 async def test_the_wind_down_follows_as_a_change_of_its_own(tmp_path):
     league = await ongoing_league(tmp_path)
     await league.write("UPDATE seasons SET stage = 'ONGOING_PLACEMENTS' WHERE id = ?", SEASON_ID)
@@ -707,6 +754,13 @@ async def test_a_round_s_cancellation_queued_first_runs_first_and_the_division_s
     tmp_path,
 ):
     league = await ongoing_league(tmp_path, attendance=True)
+    # Am's round 3's check-in call stands, so its cancellation posts the check-in notice at once.
+    await league.write(
+        "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
+        "posted_at) VALUES (?, ?, '7201', ?, ?)",
+        round_id(AM, 3), AM, str(AM_CH.checkin), league.clock.now.isoformat(),
+    )
+    league.channel(AM_CH.checkin).seed(7201, "Round 3 check-in")
     league.remove_channel(AM_CH.checkin)
     await cancel_round(league, "Am", 3)
     await run_queue(league.bot)
@@ -794,6 +848,13 @@ async def test_a_division_that_finishes_while_its_cancellation_waits_is_refused_
     Meanwhile Pro's last results come in and Pro finishes. When the queue goes on, Pro's
     cancellation is refused: the reply says so, Pro stays finished and its rounds untouched."""
     league = await ongoing_league(tmp_path, attendance=True)
+    # Am's round 3's check-in call stands, so its cancellation posts the check-in notice at once.
+    await league.write(
+        "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
+        "posted_at) VALUES (?, ?, '7201', ?, ?)",
+        round_id(AM, 3), AM, str(AM_CH.checkin), league.clock.now.isoformat(),
+    )
+    league.channel(AM_CH.checkin).seed(7201, "Round 3 check-in")
     league.remove_channel(AM_CH.checkin)
     await cancel_round(league, "Am", 3)
     await run_queue(league.bot)
@@ -837,6 +898,7 @@ async def _amendment_in_hand(league: Any, how: str) -> int | None:
     own job removing the round's timed work, which the scheduler refuses. Gives the job it waits
     on, its first not done; None where no amendment is on the queue."""
     if how == "waiting":
+        await call_posted(league, AM, 3)
         league.remove_channel(AM_CH.checkin)
         await cancel_round(league, "Am", 3)
         await run_queue(league.bot)
@@ -1064,6 +1126,7 @@ async def test_a_division_with_a_round_whose_submission_has_accepted_results_is_
         assert reply(interaction) == _accepted(3)
         assert await cancellation_changes(league) == []
     else:
+        await call_posted(league, AM, 3)
         league.remove_channel(AM_CH.checkin)
         await cancel_round(league, "Am", 3)
         await run_queue(league.bot)

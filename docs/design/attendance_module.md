@@ -42,8 +42,10 @@ themselves, so none depends on the order the modules were built in.
 ### Attendance's own column on core's tables
 
 `rounds.checkin_cleared`: one once no call is owed, either because the check-in clean-up has run or
-because the call was given up with its deadline passed. It is attendance's alone (`OWN_COLUMNS`),
-and core reads none of it: what it means for a round is attendance's rule, and a round's status,
+because the call was given up with its deadline passed, or because the notice of a round called
+off was given, at the cancellation or at the kept call timer's moment (never for a round ended as
+not held, whose next-day clean-up must still take its call down). It is attendance's alone
+(`OWN_COLUMNS`), and core reads none of it: what it means for a round is attendance's rule, and a round's status,
 which is core's, is read and moved through core's functions. Attendance reads it in its own
 services (`READS_OF_OWN_COLUMNS`).
 
@@ -262,7 +264,7 @@ a league is told.
 
 | Kind | Asked by | Jobs |
 |---|---|---|
-| `attendance.check_in.call` | the `rsvp_notice` timer, the restart, `/attendance post-check-in`, `/test-mode advance` | `give_up`, `post_call`, `delete_earlier` |
+| `attendance.check_in.call` | the `rsvp_notice` timer, the restart, `/attendance post-check-in`, `/test-mode advance` | `give_up`, `post_call`, `delete_earlier`; or, for a round called off, `notify_checkin` |
 | `attendance.check_in.last_notice` | the `rsvp_last_notice` timer, `/test-mode advance` | `post_last_notice` |
 | `attendance.check_in.deadline` | the `rsvp_deadline` timer, the restart, `/test-mode advance` | `distribute`, `lock_call`, `announce`; or `close_without_call` |
 | `attendance.check_in.clean_up` | the `rsvp_cleanup` timer, the restart, `/test-mode advance` | `plan`, `delete_message` for each message, `mark_cleared` |
@@ -277,6 +279,23 @@ cancellation and a season approved or completed: the reopening of a round's chec
 amendment's save and the call posted again, or posted where none stands and it has fallen due, when the round is armed, the take-down of a call and the
 reading of its record before a cancellation, and attendance's own notice of the cancellation
 (`NOTIFY_CHECKIN`).
+
+**A round called off keeps the call's timer, and it carries the notice.** Attendance marks
+`rsvp_notice` as kept at its wiring, so core's cancellation of a round leaves it and removes the
+last notice, the deadline and the clean-up. Where a call stands, the cancellation takes it down and
+posts the notice at once, and closes the check-in (`checkin_cleared`), which is what tells the
+timer it has nothing to post. Otherwise the timer, when it falls due, finds the round called off
+and owed its notice (`called_off_notice_owed`: the round called off and not ended as not held, its
+division not cancelled, its season neither completed nor cancelled, attendance on, the check-in not
+cleared; the change's check, `_not_due`, adds that no call stands), and `give_up`, which on any
+other round posts the call or gives it up, plans the notice in its place. When the notice is owed
+and when it is late are the rules of the attendance specification's "Changes to a round" and the
+core specification's "Announcing a cancellation"; the change holds the notice to them through the
+call's own lateness rules, so that the call's deadline (`deadline_of`) and a restart under test mode
+(`left_to_advance`) judge the notice as they judge the call, and past the deadline it closes the
+check-in and posts nothing. Where the kept timer, or advance, finds the notice owed, a channel not
+set or a job discarded is named by the change's closing line in the log channel, the change having
+no command to reply to (`notice_not_given_lines`).
 
 ### Settings are `Setting` changes
 
@@ -496,7 +515,7 @@ a job of a change, and goes through the framework's handler for its kind of post
 | the call's redraw as answers come in | notice | the call's own | `edit_notice` | the call's own |
 | the call's take-down | notice | the call's own | the one delete step every standing post shares (`delete_standing`) when a call is replaced or cleaned up; `delete_notice` when a cancellation or an amendment takes it down | the row, forgotten as it goes |
 | the attendance sheet | standing post | the division's attendance channel | `post_standing`: the new one is up before the old is deleted | `attendance_division_config.attendance_message_id`, with `attendance_message_channel_id`, the channel it was posted in |
-| the cancellation notice | notice | the division's check-in channel | `post_cancellation_notice`, core's | not kept |
+| the cancellation notice | notice | the division's check-in channel | `post_cancellation_notice`, core's, with no mention for a round and the division's role for a division or a season | not kept |
 | the sanction cards and their banner | results' `review_verdicts` jobs | the division's verdicts channel | results' handlers | results' |
 
 The call is a notice and not a standing post: it is edited in place as drivers answer, and its id is

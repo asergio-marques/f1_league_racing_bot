@@ -12,7 +12,8 @@ not been taken down, then, once it stands or is in hand on the change queue, its
 until it is sent (never where the league set it to 0), the deadline (7) until it has run, and the
 clean-up (9) while the call stands. A step already asked of the change queue and not yet run is
 not handed back: the advance that asked for it cancelled the scheduler's job, so the database alone
-would offer it again. But it counts as done when judging the steps after it, as the change queue
+would offer it again. A round called off has the one step, the check-in call (5), which posts its
+cancellation notice in the call's place while its check-in is open and no call stands (#757). But it counts as done when judging the steps after it, as the change queue
 runs the check-in's changes one at a time in the order asked: otherwise a call still waiting there
 would leave its last notice and deadline looking stale to core, which would pass their jobs over
 and offer later steps first. Attendance passes nothing over, and while it is off nothing of it is
@@ -142,7 +143,16 @@ async def pending_steps(
         if (rid, phase) not in in_hand:
             pending.append(PendingStep(rid, phase, ADVANCE_KINDS[phase]))
 
+    called_off = {r.round_id for r in rounds if r.status == "CANCELLED" and not r.not_held}
     for rid in round_ids:
+        if rid in called_off:
+            # A round called off is owed the notice of its cancellation in the call's place, and
+            # nothing after it: not while its check-in is closed, which a notice given, a call
+            # given up and a call taken down each do, nor while a call stands, which is told at
+            # once and taken down.
+            if rid not in cleared and rid not in calls:
+                add(rid, 5)
+            continue
         call = calls.get(rid)
         if call is None:
             # A round whose check-in has been taken down has no call recorded either, and is not

@@ -1,7 +1,8 @@
 """A division told of a cancellation, for the tests of each module's own notice (#175, #283).
 
 Season 1's division Pro (11), whose role is 555, has a forecast channel (701), a results channel
-(702) and a check-in channel (703) on the server, each a double recording its sends. Each module
+(702), a check-in channel (703) and a standings channel (704) on the server, each a double
+recording its sends. Each module
 words, finds its channel for and posts its own notice of a round's, a division's or a season's
 cancellation (`post_notice` of `notice_module(<module>)`), as its own job does.
 """
@@ -22,11 +23,12 @@ SEASON_ID = 1
 DIVISION_ID = 11
 ROLE_ID = 555
 FORECAST, RESULTS, RSVP = 701, 702, 703
+STANDINGS = 704
 
 
 async def notice_db(tmp_path: Any, *, results: bool = True, rsvp: bool = True) -> str:
-    """Pro's database, its forecast channel set; with *results* its results channel, and with
-    *rsvp* its check-in channel."""
+    """Pro's database, its forecast channel set; with *results* its results and standings
+    channels, and with *rsvp* its check-in channel."""
     db_path = os.path.join(str(tmp_path), "cancel.db")
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
@@ -42,9 +44,9 @@ async def notice_db(tmp_path: Any, *, results: bool = True, rsvp: bool = True) -
         )
         if results:
             await db.execute(
-                "INSERT INTO division_results_config (division_id, results_channel_id) "
-                "VALUES (?, ?)",
-                (DIVISION_ID, RESULTS),
+                "INSERT INTO division_results_config (division_id, results_channel_id, "
+                "standings_channel_id) VALUES (?, ?, ?)",
+                (DIVISION_ID, RESULTS, STANDINGS),
             )
         if rsvp:
             await db.execute(
@@ -67,8 +69,8 @@ def notice_bot(db_path: str) -> Any:
 
 
 def notice_guild(missing: tuple[int, ...] = ()) -> tuple[Any, dict[int, Any]]:
-    """The server, and Pro's three channels on it by id; the channels in *missing* are gone."""
-    channels = {cid: NS(id=cid, send=AsyncMock()) for cid in (FORECAST, RESULTS, RSVP)}
+    """The server, and Pro's four channels on it by id; the channels in *missing* are gone."""
+    channels = {cid: NS(id=cid, send=AsyncMock()) for cid in (FORECAST, RESULTS, RSVP, STANDINGS)}
     guild = MagicMock()
     guild.get_channel = MagicMock(
         side_effect=lambda cid: None if cid in missing else channels.get(cid)

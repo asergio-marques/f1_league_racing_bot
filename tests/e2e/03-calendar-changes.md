@@ -755,8 +755,14 @@ round has started cannot be reached with a round dated a year ahead.
 ## Part F — Cancelling rounds
 
 Division 2's round 3, which nothing has touched, is cancelled first; then Division 1's round 1,
-whose forecast and call are out. The bot announces nothing of its own: each enabled module posts
-its own word in its own channel, and the calendar is reposted with the round covered.
+whose forecast and call are out. The bot announces nothing of its own, and the calendar is reposted
+with the round covered. Each enabled module tells a round called off in its own channel, silently
+and mentioning nobody, at the moment its own post would have come: the check-in notice at the
+call's, the forecast note at Phase 1's, or a mystery round's notice's, and the results and standings
+notes at the round's own time. A post already out is replaced at once: the call taken down and the
+check-in notice posted, the forecasts deleted and the forecast note posted, and where the round's
+time has passed, the results and standings notes posted. Under test mode the later notices come
+out through `/test-mode advance` in their turn (core specification, "Announcing a cancellation").
 
 48. **Do:** `/round cancel division_name:Division 2 round_number:3 confirm:confirm`
 
@@ -779,24 +785,12 @@ its own word in its own channel, and the calendar is reposted with the round cov
     - **Then:** `✅ Round **3** in **Division 2** cancelled.`, and any notices section for the
       calendar.
     - **Posts:**
-      - `#d2-rsvp`, mentioning the division role, although no call was ever posted for the round:
-        ```
-        <@&<Division 2 role id>>
-        📢 **Round 3 Cancelled: Division 2**
-        Round 3 (Circuit Zandvoort) has been cancelled. There is no check-in to answer for it, and nobody is charged for it.
-        ```
-      - `#d2-results`, silently, mentioning nobody:
-        ```
-        📢 **Round 3 Cancelled: Division 2**
-        Round 3 (Circuit Zandvoort) has been cancelled. No results will be posted for it.
-        ```
-      - `#d2-weather`, silently, mentioning nobody:
-        ```
-        📢 **Round 3 Cancelled: Division 2**
-        Round 3 (Circuit Zandvoort) has been cancelled. No weather forecast will be posted for it.
-        ```
       - `#d2-calendar`: a new calendar, a picture with no text, round 3 covered by its
         cancellation overlay; then the calendar posted at approval is deleted.
+      - Nothing in `#d2-rsvp`, `#d2-weather`, `#d2-results` or `#d2-standings`: no call, forecast
+        or result was out for the round, and its start is a year away. Its check-in call, Phase 1
+        and start keep their timers to carry the three notices at their own moments; Division 2
+        is cancelled in Part G before any of them comes up, and they are removed with it.
     - **Log:**
       ```
       <you> | /round cancel | Success
@@ -834,20 +828,21 @@ its own word in its own channel, and the calendar is reposted with the round cov
     - **Then:** `✅ Round **1** in **Division 1** cancelled.`, and any notices section for the
       calendar.
     - **Posts:**
-      - `#d1-rsvp`: the notice, mentioning the division role:
+      - `#d1-rsvp`: the notice, silently, mentioning nobody, the call standing:
         ```
-        <@&<Division 1 role id>>
         📢 **Round 1 Cancelled: Division 1**
         Round 1 (Suzuka International Racing Course) has been cancelled. There is no check-in to answer for it, and nobody is charged for it.
         ```
         then the call of step 47 deleted, with its picture.
-      - `#d1-results` and `#d1-weather`: the silent notes of step 50, reading
-        `📢 **Round 1 Cancelled: Division 1**` and
-        `Round 1 (Suzuka International Racing Course) has been cancelled. …`.
-      - `#d1-weather` keeps the Phase 1 forecast of step 46 and the notice of step 44: a forecast
-        already posted is not deleted when its round is called off, and the clean-up a day after
-        the round is unscheduled with the rest (weather specification, "Forecasts already posted
-        shall not be deleted").
+      - `#d1-weather`: the note, silently, mentioning nobody, the Phase 1 forecast standing:
+        ```
+        📢 **Round 1 Cancelled: Division 1**
+        Round 1 (Suzuka International Racing Course) has been cancelled. No weather forecast will be posted for it.
+        ```
+        then the Phase 1 forecast of step 46 deleted, with its picture. The notice of step 44
+        stays: it is no forecast.
+      - Nothing in `#d1-results` or `#d1-standings` yet: the round's start is a year away, and
+        its notes wait for it (step 55).
       - `#d1-calendar`: a new calendar, round 1 covered by its cancellation overlay; then step
         38's calendar deleted.
     - **Log:** the round's line, with the check-in it held beneath, read before the call came
@@ -883,8 +878,34 @@ its own word in its own channel, and the calendar is reposted with the round cov
 
 55. **Do:** `/test-mode advance`
 
-    **Expect:** the next step is Division 2's round 1, not anything of Division 1's round 1,
-    whose timed work is gone.
+    **Expect:** Division 1's round 1, called off at step 53, comes first: its check-in notice and
+    forecast note were given at its cancellation, and its start still owes the results and
+    standings notes. Advance offers a step no timer stands for, as the round start's is, ahead of
+    a later round's timer.
+    - **Reply:** `📢 The **cancellation notes** for **Division 1** — **Round 1** are on the change queue: they go to the results and standings channels as soon as the queue reaches them.`
+    - **Log:**
+      ```
+      <you> | /test-mode advance | Success
+        phase: cancellation notes
+        division: Division 1
+        round: Round 1
+      ```
+    - **Posts**, each silently, mentioning nobody:
+      - `#d1-results`:
+        ```
+        📢 **Round 1 Cancelled: Division 1**
+        Round 1 (Suzuka International Racing Course) has been cancelled. No results will be posted for it.
+        ```
+      - `#d1-standings`:
+        ```
+        📢 **Round 1 Cancelled: Division 1**
+        Round 1 (Suzuka International Racing Course) has been cancelled. The standings do not change for it.
+        ```
+
+56. **Do:** `/test-mode advance`
+
+    **Expect:** the next step is Division 2's round 1, nothing of Division 1's round 1 being
+    owed any longer.
     - **Reply:** ``⏩ **Phase 1** for **Division 2** — **Autodromo Nazionale Monza** is on the change queue: its forecast goes to the forecast channel and its calculation to the log channel as soon as the queue reaches it.``
     - **Posts** (`#d2-weather`): `<@&<Division 2 role id>>` with the Phase 1 picture, headed
       `Initial chance of rain`, the track `Autodromo Nazionale Monza`.
@@ -899,7 +920,7 @@ its own word in its own channel, and the calendar is reposted with the round cov
       then `📋 **Phase 1 Calculation Log** | Round 1 in **Division 2** | Autodromo Nazionale Monza`
       with its JSON, `"mu": 0.15, "sigma": 0.03`, and any notice block.
 
-56. **Do:** `/test-mode advance`
+57. **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:** `📨 The **RSVP notice** for **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: it goes to the RSVP channel as soon as the queue reaches it.`
@@ -914,21 +935,22 @@ its own word in its own channel, and the calendar is reposted with the round cov
 ## Part G — Cancelling a division
 
 Division 2 is cancelled last, with its round 1's forecast and call out and its round 3 already
-cancelled. Division 1 runs on, so the season stays ongoing.
+called off, its three notices still waiting on their timers. Division 1 runs on, so the season
+stays ongoing.
 
-57. **Do:** `/division cancel name:Division 2 confirm:yes`
+58. **Do:** `/division cancel name:Division 2 confirm:yes`
 
     **Expect:**
     - **Reply:** ``❌ Type exactly `CONFIRM` in the `confirm` field to proceed.``
     - **Log:** ``⛔ `/division cancel` refused for <you> — Type exactly `CONFIRM` in the `confirm` field to proceed.``
 
-58. **Do:** `/division cancel name:Division 9 confirm:CONFIRM`
+59. **Do:** `/division cancel name:Division 9 confirm:CONFIRM`
 
     **Expect:**
     - **Reply:** ``❌ Division `Division 9` not found.``
     - **Log:** ``⛔ `/division cancel` refused for <you> — Division `Division 9` not found.``
 
-59. **Do:** `/division cancel name:Division 2 confirm:CONFIRM`
+60. **Do:** `/division cancel name:Division 2 confirm:CONFIRM`
 
     **Expect:**
     - **Ack:** `Cancelling **Division 2**`
@@ -940,7 +962,7 @@ cancelled. Division 1 runs on, so the season stays ongoing.
         📢 **Division Cancelled: Division 2**
         This division has been cancelled. There are no further check-ins to answer.
         ```
-        then the call of step 56 deleted, with its picture.
+        then the call of step 57 deleted, with its picture.
       - `#d2-results`, silently:
         ```
         📢 **Division Cancelled: Division 2**
@@ -951,11 +973,12 @@ cancelled. Division 1 runs on, so the season stays ongoing.
         📢 **Division Cancelled: Division 2**
         No further weather forecasts will be posted for this division.
         ```
-        The Phase 1 forecast of step 55 stays.
+        The Phase 1 forecast of step 56 stays.
       - `#d2-calendar`: a new calendar with rounds 1 and 2 covered by the cancellation overlay as
         well as round 3; then step 50's calendar deleted.
-      - One notice per channel: the division is told once, and round 3, cancelled already, is not
-        told again.
+      - One notice per channel: the division is told once, and round 3, called off at step 50,
+        is not told on its own. Its kept timers are removed after the save, so none of its
+        notices comes later either.
     - **Log:**
       ```
       <you> | /division cancel | Success
@@ -971,13 +994,13 @@ cancelled. Division 1 runs on, so the season stays ongoing.
     - Nothing else: Division 1 is still running, so the season is not wound down and stays
       ongoing.
 
-60. **A repeat.** **Do** step 59's command again.
+61. **A repeat.** **Do** step 60's command again.
 
     **Expect:**
     - **Reply:** `❌ Division **Division 2** is already cancelled.`
     - **Log:** ``⛔ `/division cancel` refused for <you> — Division **Division 2** is already cancelled.``
 
-61. **Do:** `/round amend division_name:Division 2 round_number:1 format:NORMAL`
+62. **Do:** `/round amend division_name:Division 2 round_number:1 format:NORMAL`
 
     **Expect:**
     - **Reply:**
@@ -990,24 +1013,24 @@ cancelled. Division 1 runs on, so the season stays ongoing.
       The division's cancellation cancelled each of its rounds.
     - **Log:** ``⛔ `/round amend` of round 1 in Division 2 refused for <you> — This round has been cancelled and can no longer be amended.``
 
-62. **Do:** `/round cancel division_name:Division 2 round_number:2 confirm:CONFIRM`
+63. **Do:** `/round cancel division_name:Division 2 round_number:2 confirm:CONFIRM`
 
     **Expect:**
     - **Reply:** `❌ Round 2 in **Division 2** is already cancelled.`
     - **Log:** ``⛔ `/round cancel` refused for <you> — Round 2 in **Division 2** is already cancelled.``
 
-63. **Do:** `/division calendar-sync name:Division 2`
+64. **Do:** `/division calendar-sync name:Division 2`
 
     **Expect:**
     - **Ack:** `Posting the calendar of **Division 2** again`
     - **Then:** `✅ Calendar for **Division 2** reposted as image.`
-    - **Posts** (`#d2-calendar`): the calendar of step 59 again, every round covered; then step
-      58's deleted.
+    - **Posts** (`#d2-calendar`): the calendar of step 60 again, every round covered; then step
+      60's deleted.
     - **Log:** as step 31, with `division: Division 2`.
     The calendar of a cancelled division is reposted, as the core specification provides: a
     division's calendar may be reposted on demand whether or not the division is cancelled.
 
-64. **Do:** `/test-mode review`
+65. **Do:** `/test-mode review`
 
     **Expect:**
     - **Reply:** Division 2 is gone from it, and Division 1 is as in step 54:
@@ -1019,9 +1042,10 @@ cancelled. Division 1 runs on, so the season stays ongoing.
       and the legend.
     - **Log:** nothing; it is a view.
 
-65. **Do:** `/test-mode advance`
+66. **Do:** `/test-mode advance`
 
-    **Expect:** Division 1's mystery round, round 2 since step 26; nothing of Division 2.
+    **Expect:** Division 1's mystery round, round 2 since step 26; nothing of Division 2, nor of
+    Division 1's round 1, whose notes went out at step 55.
     - **Reply:** ``🔮 The **Mystery Round notice** for **Division 1** — **Round 2** is on the change queue: it goes to the division forecast channel as soon as the queue reaches it.``
     - **Posts** (`#d1-weather`): the mystery notice, a picture with no text, as
       `01-full-season.md` step 99.

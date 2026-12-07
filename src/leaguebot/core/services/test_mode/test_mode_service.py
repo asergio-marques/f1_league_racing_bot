@@ -76,6 +76,7 @@ class ActiveRound:
     track_name: str | None
     scheduled_at: datetime
     status: str
+    not_held: bool = False
 
 
 @dataclass(frozen=True)
@@ -333,7 +334,7 @@ _ENDED_STATUSES = frozenset({"FINAL", "AWAITING_APPEAL_VERDICTS", "CANCELLED"})
 
 _ROUND_COLUMNS = """
     SELECT r.id AS round_id, r.round_number, r.division_id, r.format, r.track_name,
-           r.status, r.scheduled_at, d.name AS division_name
+           r.status, r.not_held, r.scheduled_at, d.name AS division_name
     FROM rounds r
     JOIN divisions d ON d.id = r.division_id
     JOIN seasons   s ON s.id = d.season_id
@@ -357,6 +358,7 @@ async def _read_rounds(db_path: str, condition: str, order: str) -> list[ActiveR
                 track_name=row["track_name"],
                 scheduled_at=read_scheduled_at(row["scheduled_at"]),
                 status=row["status"],
+                not_held=bool(row["not_held"]),
             )
             for row in await cursor.fetchall()
         ]
@@ -364,11 +366,10 @@ async def _read_rounds(db_path: str, condition: str, order: str) -> list[ActiveR
 
 async def _active_rounds(db_path: str) -> list[ActiveRound]:
     """The rounds of the active season as core reads them, by race time and then division: those
-    of a cancelled division are left out, and a cancelled round unless it ended so because every
-    session was entered as not held, which still has its clean-ups."""
-    return await _read_rounds(
-        db_path, "(r.status != 'CANCELLED' OR r.not_held = 1)", "r.scheduled_at ASC, d.id ASC"
-    )
+    of a cancelled division are left out. A cancelled round is read: one that ended so because
+    every session was entered as not held still has its clean-ups, and one called off still has
+    the notices its kept timers owe (`get_next_pending_phase`)."""
+    return await _read_rounds(db_path, "1 = 1", "r.scheduled_at ASC, d.id ASC")
 
 
 def _entry(rnd: ActiveRound, step: PendingStep, job_id: str | None = None) -> PhaseEntry:
@@ -399,7 +400,11 @@ async def get_next_pending_phase(
     which of its steps of them are still pending as *now* stands; it knows no module's tables.
     A module that is off hands nothing back. A round that has ended (FINAL, its appeals being
     judged, or cancelled because every session was entered as not held) keeps only its clean-ups.
-    Nothing is returned where there is no active season, or nothing is pending.
+    **A round called off** (cancelled, and not ended as not held) keeps, beside them, the steps of
+    the kinds of job it keeps armed (`RoundJobs.kept_kinds`): each module hands one back only while
+    its notice is still owed, and advance offers it in its turn. Core names no kind: it asks
+    *round_jobs* which are kept. Nothing is returned where there is no active season, or nothing
+    is pending.
 
     The scheduler orders what it holds by fire time, and a job is matched to the step its module
     hands back by round and kind: the step is offered with the job's id, and a job its module
@@ -424,13 +429,18 @@ async def get_next_pending_phase(
         for step in answer.pending:
             if step.round_id in steps:
                 steps[step.round_id].append(step)
+
+    def offered(rnd: ActiveRound, step: PendingStep) -> bool:
+        """Whether advance still offers *step* of *rnd*: any step of a round not ended, the
+        clean-ups of one that has, and the kept kinds' steps of one called off."""
+        if rnd.status not in _ENDED_STATUSES or step.phase_number in CLEAN_UP_PHASES:
+            return True
+        called_off = rnd.status == "CANCELLED" and not rnd.not_held
+        return called_off and step.kind in round_jobs.kept_kinds
+
     for rnd in rounds:
-        ended = rnd.status in _ENDED_STATUSES
         steps[rnd.round_id] = sorted(
-            (
-                step for step in steps[rnd.round_id]
-                if not ended or step.phase_number in CLEAN_UP_PHASES
-            ),
+            (step for step in steps[rnd.round_id] if offered(rnd, step)),
             key=lambda step: STEP_ORDER[step.phase_number],
         )
 

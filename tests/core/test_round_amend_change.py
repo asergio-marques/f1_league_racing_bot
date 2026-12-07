@@ -47,6 +47,7 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.season_league import (
+    call_posted,
     AM,
     CALL_MESSAGES,
     CHARLES,
@@ -392,7 +393,9 @@ def _unarming_fails(league: Any) -> None:
 
 
 def _unarming_mended(league: Any) -> None:
-    league.bot.round_jobs.cancel_round = MagicMock(side_effect=league.unarmed.append)
+    league.bot.round_jobs.cancel_round = MagicMock(
+        side_effect=lambda round_id, **_only: league.unarmed.append(round_id)
+    )
 
 
 def _judging_fails(monkeypatch: Any) -> Callable[[], None]:
@@ -417,8 +420,9 @@ def _judging_fails(monkeypatch: Any) -> Callable[[], None]:
 
 
 async def _stopped_blocker(league: Any) -> None:
-    """Am's round 3 cancelled with Am's check-in channel deleted: the queue stops at its notice,
-    and whatever is asked after it waits."""
+    """Am's round 3, its check-in call standing, cancelled with Am's check-in channel deleted: the
+    queue stops at its notice, and whatever is asked after it waits."""
+    await call_posted(league, AM, 3)
     league.remove_channel(AM_CH.checkin)
     await cancel_round(league, "Am", 3)
     assert not league.errors, league.errors
@@ -1249,11 +1253,19 @@ async def test_a_module_turned_off_before_its_job_drops_it(tmp_path):
 
 
 async def test_a_cancellation_queued_behind_an_amendment_runs_after_its_renumbering(tmp_path):
-    """Attendance on; the queue is stopped. Pro's round 3 is moved past round 4 and confirmed,
-    then Pro's round 4 is cancelled, each ask blind to the other as two asks in the same instant
-    are. Once the queue goes on, the amendment renumbers the division first, so the cancellation
-    names the round it cancels by its new number, 3, in its notice, its line and its reply."""
+    """Attendance on; round 4's check-in call stands as well as round 3's; the queue is stopped.
+    Pro's round 3 is moved past round 4 and confirmed, then Pro's round 4 is cancelled, each ask
+    blind to the other as two asks in the same instant are. Once the queue goes on, the amendment
+    renumbers the division first, so the cancellation names the round it cancels by its new
+    number, 3, in its check-in notice (posted at once, its call standing, and mentioning nobody),
+    its line and its reply."""
     league = await ongoing_league(tmp_path, attendance=True)
+    await league.write(
+        "INSERT INTO rsvp_embed_messages (round_id, division_id, message_id, channel_id, "
+        "posted_at) VALUES (?, ?, '7101', ?, ?)",
+        R4, PRO, str(PRO_CH.checkin), league.clock.now.isoformat(),
+    )
+    league.channel(PRO_CH.checkin).seed(7101, "Round 4 check-in")
     await _stopped_blocker(league)
     await _amended(league, scheduled_at=_at(league, days=150))
     with _blind_to_the_queue():
@@ -1272,7 +1284,7 @@ async def test_a_cancellation_queued_behind_an_amendment_runs_after_its_renumber
         "✅ Round **3** in **Pro** cancelled."
     )
     notices = [text for text in league.texts(PRO_CH.checkin) if "Cancelled" in text]
-    assert len(notices) == 1 and notices[0].startswith("<@&801>\n📢 **Round 3 Cancelled: Pro**")
+    assert len(notices) == 1 and notices[0].startswith("📢 **Round 3 Cancelled: Pro**")
     [line] = [line for line in league.bot.log_channel.sent
               if "| /round cancel | Success" in line and "division: Pro" in line]
     assert "\n  round: 3" in line and "round: 4" not in line

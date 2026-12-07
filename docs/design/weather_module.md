@@ -44,13 +44,14 @@ schema's too, as a key, not the service's: `test_a_second_standing_draw_for_one_
 
 ### Weather's own columns on core's tables
 
-Four of core's tables carry seven columns that are weather's alone (`OWN_COLUMNS`), and core reads
+Four of core's tables carry eight columns that are weather's alone (`OWN_COLUMNS`), and core reads
 none of them: what each means for a round is weather's rule.
 
 | Column | Meaning |
 |---|---|
 | `rounds.phase1_done`, `phase2_done`, `phase3_done` | a draw of the phase stands: it has been drawn and not withdrawn since |
 | `rounds.mystery_notice_given` | a mystery round's notice has been recorded; the notice is no forecast, so it raises no phase flag |
+| `rounds.cancellation_note_given` | the note that no forecast is coming has been recorded for a round called off, which is what drops the kept Phase 1 timer when it fires |
 | `sessions.phase2_slot_type` | the phase 2 draw for the session: `rain`, `mixed` or `sunny` |
 | `divisions.forecast_channel_id` | the channel the division's forecasts are posted in |
 | `server_configs.weather_module_enabled` | the module's switch |
@@ -112,6 +113,7 @@ again, which the confirmation's faults and the check both use.
 | | `phase_withdrawal` | lowered with the withdrawal |
 | `rounds.mystery_notice_given` | `mystery_notice_service` | raised in the save that goes before the notice's post |
 | | `forecast_cleanup_service` (`forget_forecast_on`) | lowered as the notice's record is dropped, except under a clean-up |
+| `rounds.cancellation_note_given` | `cancellation_notice` (the note's record) | raised as the note is recorded, at once or at the kept timer's moment |
 | `sessions.phase2_slot_type` | `phase2_service`; `phase_withdrawal` | written with the draw; cleared with the withdrawal |
 | `divisions.forecast_channel_id` | `forecast_channel` (`set_division_forecast_channel`) | the channel, in the setting's save |
 | `server_configs.weather_module_enabled` | `module_switch_settings` | the flag, naming only it |
@@ -219,7 +221,8 @@ Answers to `architecture.md`, "How a change is carried out".
 ### The forecast change and its steps
 
 `weather.forecast` draws, posts and supersedes one phase's forecast, as three kinds of job of one
-change, so that a stop between any two resumes where it stopped:
+change, so that a stop between any two resumes where it stopped (a round called off is asked a
+fourth, `notify_forecast`, which posts the cancellation note in place of the draw):
 
 1. **`draw_forecast`**, a save: the phase is drawn and recorded, its flag set and its calculation
    line written to the log channel, in one save (weather specification, "Supersession and cleanup"),
@@ -295,9 +298,27 @@ instead.
 
 A round, division or season called off posts weather's note through `cancellation_notice`, a job of
 its own on the queue, as the weather specification's "Changes to a round after generation" asks. A
-channel never set is a line saying so; a channel set and gone, or a send Discord refuses, stops the
-queue for Retry. A round called off has its weather timers removed by core's cancellation
-(`RoundJobs.cancel_round`), and a timer that still fires asks a change its check drops.
+channel never set is a line saying so, naming the command that sets it; a channel set and gone, or
+a send Discord refuses, stops the queue for Retry.
+
+**A round called off keeps one weather timer, Phase 1's, and it carries the note.** Core's
+cancellation removes the others (`RoundJobs.kept_kinds` is what weather marks as kept at its
+wiring: `weather_p1`, which a mystery round's notice shares). Where no forecast stands the note
+waits for that timer: the forecast change asks `draw_guard.called_off` and, for a round it names,
+plans the note in place of drawing, while the note is still due by the rule of the weather
+specification's "Changes to a round after generation" (the round's `cancellation_note_given`
+records it given). The draw's guard (`draw_guard.lapse`) still refuses a cancelled round, so
+nothing is drawn for one. Where a forecast stands, the cancellation plans the note and the
+deletion of each forecast at once, the note first as attendance's is before the call's take-down,
+and the timer finds the note given. Phases 2 and 3 and the clean-up are removed with the round's
+other timers. The deletions go on `cancellation_steps` (`forecast_changes.cancellation_steps`). A
+season's cancellation merges them after `season_end_steps`, so the deletion keeps season end's
+words (`forecast_kept`), lest the cancellation's bare step replace the one that names a discarded
+test-mode forecast; a deletion a league admin discards is named from its payload, since a
+discarded job may leave no result, and each part of a forecast posted in parts carries the name
+too. A division's or a season's cancellation posts one note per division at once, in its own
+words, and its notice plans no deletion; the kept timers of rounds called off earlier are removed
+after the save (`unarm_called_off`).
 
 ### What must be all or nothing
 
@@ -441,7 +462,7 @@ together" has a module sign up, through `wiring.py`.
 | `round_armed` | `forecast_amendment.round_armed` | answers the forecast leads the round is armed with, less the phases drawn at once, and the steps owed |
 | `round_clean_ups_due` | `forecast_changes.amendment_clean_ups` | the clean-ups due |
 | `amendment_steps`, `amendment_step_failure` | `forecast_changes.amendment_steps`, `forecast_failure` | the steps an amendment asks of weather, and its words for one left undone; the entry point signs the second up, weather then attendance |
-| `cancellation_notices`, `cancellation_steps` | `cancellation_notice` | its note |
+| `cancellation_notices`, `cancellation_steps` | `cancellation_notice`; `forecast_changes.cancellation_steps` | its note and the note's job; `notices_on` plans, for a round called off where a forecast stands, the note and the deletion of each, and the second hands the deletions' steps |
 | `season_end_steps` | `forecast_changes.season_end_steps` | the deletion of forecasts left standing at the season's end, and `flush_forecasts`, each with its words |
 | `test_mode_flushed` | `forecast_changes.test_mode_flushed_on` | hands back the `flush_forecasts` job |
 | `rounds_deleted`, `bot_packed` | `forecast_cleanup_service` | see "The database" |

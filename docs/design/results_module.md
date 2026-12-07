@@ -87,7 +87,7 @@ the opening classification down clears their ids in the record that marks its ow
 
 | Table | One row is | Held to it by |
 |---|---|---|
-| `called_off_notes` | the note results posted of a round or a division called off, so that the switch-off can take it down | `uq_called_off_notes_target`, one note for each thing called off |
+| `called_off_notes` | a note results posted of a round or a division called off, in the results or the standings channel (`channel_kind`, held in `NoteChannel`), so that the switch-off can take it down | `uq_called_off_notes_target`, one note for each thing called off and each kind of channel |
 
 A season's note has no row: the switch-off reads the live season alone (`cancellation_notice`'s
 module docstring).
@@ -348,6 +348,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 | Kind | Asked by | Jobs |
 |---|---|---|
 | `results.submission.open` | the round's `results` job, through `ask_round_start` | `start_round`†, the round off Not run through core's writer, or, with results off, the round FINAL and the wind-down asked; `create_channel`†, the channel recorded with its mark; `post_opening`; the first prompt |
+| `results.round.cancelled_notice` | the round's `results` job, through `ask_round_start`, for a round called off; or advance | `notify_results`, then `notify_standings` (`notify_results_steps`), and a closing line to the log channel naming a channel never set or a note a league admin discarded. Keyed by round, on the league lane, as the bot, and not repeatable |
 | `results.amend.lapse` | the `amend_lapse` timer, the amendment sweep, or a restart | `names`; **`revert`**, as the cancel's, which plans `record_lapse` then `delete_channel` or, where a restart finds the amendment already closed, `forget_channel` alone, and, where the sweep finds it claimed, nothing. Repeatable |
 | `results.review.lock.clear` | the `review_lock_clear` timer | `delete_warning`, its record deleting the row |
 
@@ -359,7 +360,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 | `results.submission.restart` | `recover_orphaned_submission_channels`, for a first paste cut short | **`clear`**†: the round's sessions and the submission row, with the line; `delete_channel`; `results.submission.open` asked afresh |
 | `results.submission.close_channel` | `recover_review`, for a round ended as not held | as under "A follow-on" |
 | `results.amend.lapse` | `recover_orphaned_amend_channels` | as under "A timer" |
-| `results.submission.open` | `recover_missed_round_starts`, through `ask_round_start` | as under "A timer" |
+| `results.submission.open`, or for a round called off `results.round.cancelled_notice` | `recover_missed_round_starts`, through `ask_round_start` | as under "A timer" |
 
 **A follow-on**, asked in another change's save
 
@@ -504,6 +505,20 @@ function, so a job run on time and one caught up take one path. It reads the rou
 the late job and the catch-up, in either order, ask once
 (`test_the_late_job_and_the_catch_up_both_firing_open_the_round_once`).
 
+**A round called off keeps this timer** (core's `RoundJobs.kept_kinds`, marked by results' wiring),
+and its handler asks `results.round.cancelled_notice` in place of the opening, under the same
+test-mode rule: a start before the bot came up, under test mode, is left to advance. The notes are
+a change of their own, on the league lane and keyed by round, and not a branch of the opening,
+which runs on the round's own lane and cannot be discarded, neither of which suits a notice. The
+change's check drops it once the round is not called off, its division is cancelled, its season is
+completed or cancelled, results is off, or a note of the round is recorded. Where the start has
+passed at the cancellation, the cancellation plans the same two notes at once, since no timer of
+the start is left to post them, and advance finds them recorded (`pending_steps`' `with_notes`).
+When advance offers the step is the core specification's "Test mode"; `pending_steps` reads it
+from the notes recorded and the division's two channels (`_with_a_note_channel`), because a note
+never posted leaves no record, and without the channels a division with neither would be offered
+the step on every advance and hold up the rounds behind it.
+
 **Results answers the submission for every round, whatever its switch,** on the leads read and on
 the round armed again, since it is the round's one way off Not run and its handler moves a round on
 where results is off. Two of the lead's marks are set: that an amendment
@@ -600,7 +615,7 @@ results makes is a job of a change, and every function that posts carries `posts
 | A verdict | notice | the division's verdicts channel | the driver it names, and no role (`_VERDICT_MENTIONS`) | `penalty_records` or `appeal_records`, announcement columns, saved in the job's `record` (`_record_announcement_on`) | takes it down |
 | The heading over a round's verdicts | notice, through `send_notice`, its picture drawn by `ImageDrawing.draw_banner` | the verdicts channel | — | `verdict_banner_messages`, saved in the job's `record` | takes it down, but where it heads a sanction card |
 | An attendance sanction card | notice | the verdicts channel | the driver it names | not kept; its banner is marked `heads_sanctions` | leaves it, as attendance's |
-| The called-off note | notice, silent, through core's `post_cancellation_message` | the division's results channel | nobody | `called_off_notes`, saved in the job's `record` (`record_note_on`) | takes it down |
+| The called-off note | notice, silent, through core's `post_cancellation_message` | the division's results channel, and the standings channel for a round's second note | nobody | `called_off_notes`, saved in the job's `record` (`record_note_on`), one row for each channel | takes both down |
 | The line told where a reply went with its channel | notice, a follow-on `channel.tell` of the framework's queue | the interaction channel | nobody (the presser is named, not pinged) | not kept | leaves it |
 | The batch notice | notice | the submission or amendment channel | nobody | the job's result, read by `delete_batch_notice` | goes with the channel |
 | A submission or amendment channel | bot-owned channel | beside the interaction channel | — | `round_submission_channels.channel_id`, `round_amend_channels.channel_id`, saved in the job's `record` | takes it down |
@@ -765,8 +780,8 @@ held or turns itself off, it hands core's writer the hook (`cancellation_notices
 | `confirmation_refused` | `season_points_service.confirmation_refusals` | refuses a season's confirmation for its own settings |
 | `cancellation_refused` | `result_submission_service.cancellation_refusal` | refuses a cancellation of a round whose submission accepted results |
 | `rounds_called_off` | `result_submission_service.close_called_off_on` | closes the empty submissions of the rounds called off |
-| `cancellation_notices` | `cancellation_notice.notices_on` | plans the called-off note |
-| `cancellation_steps` (twice) | `review_posting.cancellation_steps`, `cancellation_notice.notify_results_steps` | defines the deletion of a submission channel and the note's job |
+| `cancellation_notices` | `cancellation_notice.notices_on` | plans the called-off notes: a round's two at once only where its start has passed, otherwise its kept timer's change posts them |
+| `cancellation_steps` (twice) | `review_posting.cancellation_steps`, `cancellation_notice.notify_results_steps` | defines the deletion of a submission channel and the notes' jobs (`NOTIFY_RESULTS`, `NOTIFY_STANDINGS`) |
 | `rounds_made_final` | `result_submission_service.rounds_made_final_on` | marks the drivers who raced as former drivers |
 | `season_approved` | `season_points_service.snapshot_configs_to_season_on` | copies the attached configurations onto the season |
 | `placements_confirmed`, `placements_confirmed_steps` | `season_standings_posts.placements_confirmed_on`, `opening_steps` | plans and defines the opening classification |

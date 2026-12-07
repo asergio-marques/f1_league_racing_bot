@@ -20,6 +20,7 @@ from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import unfinished
 from leaguebot.core.services.seasons.season_end_changes import test_mode_on
 from leaguebot.core.services.seasons.season_service import round_in_division
+from leaguebot.results.services.publishing.cancellation_notice import ask_cancelled_notice
 from leaguebot.results.services.submission.submission_changes import KIND, ask_submission_open
 
 __all__ = ["ROUND_START_KIND", "ask_round_start", "round_armed", "submission_lead", "submission_leads"]
@@ -77,14 +78,28 @@ async def ask_round_start(
     its turn, as it does for a round with weather off, whose job is not armed at all. A start at or
     after it fires while the bot is up and opens on time, test mode or not. Outside test mode a
     late start opens at once.
+
+    **A round called off keeps this timer** (#757) and is asked the change that posts its
+    cancellation notes in the results and standings channels (`ask_cancelled_notice`) in place of
+    the opening, under the same test-mode rule. The change's own check judges whether the round is
+    owed them (called off and not ended as not held, its division and season standing, results on,
+    no note recorded), so this asks for any cancelled round and a round that is owed nothing is
+    dropped there.
     """
     found = await round_in_division(db_path, round_id)
-    if found is None or found.status != RoundStatus.NOT_RUN.value:
+    if found is None:
         return
-    if any(p.get("round_id") == round_id for p in await unfinished(db_path, (KIND,))):
-        return
+    called_off = found.status == RoundStatus.CANCELLED.value
+    if not called_off:
+        if found.status != RoundStatus.NOT_RUN.value:
+            return
+        if any(p.get("round_id") == round_id for p in await unfinished(db_path, (KIND,))):
+            return
     if found.scheduled_at < came_up_at():
         async with get_connection(db_path) as db:
             if await test_mode_on(db):
                 return
-    await ask_submission_open(queue, db_path, round_id, at_its_start=True)
+    if called_off:
+        await ask_cancelled_notice(queue, db_path, round_id)
+    else:
+        await ask_submission_open(queue, db_path, round_id, at_its_start=True)

@@ -447,8 +447,8 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.round.amend` | `/round amend` on an ongoing season | the round, the modules' part (`round_amended`) and the audit entries | timed work armed again; the modules' posts and clean-ups |
 | `season.round.rearm` | a cancellation refused in its save, `/round rearm`, or a `season.rounds.rearm` | none | the round's timed work, or its next-day clean-ups alone, armed again |
 | `season.rounds.rearm` | `/round rearm` with no round, `/season rearm` | none: one `season.round.rearm` asked for each round owing work (`round_rearm_requests`, which holds the stages and words every re-arming request shares) | the rounds' timed work armed again, each logging its own line |
-| `season.round.cancel`, `season.division.cancel` | `/round cancel`, `/division cancel` | the rounds cancelled, the division finished, the season moved on | the modules' notices, the calendar, the closing line |
-| `season.cancel` | `/season cancel` on an ongoing season | `apply`: the divisions and rounds cancelled; then `end`: history, driver pass, season cancelled | the swap of the `/driver` and `/signup` commands, notices, calls taken down, calendars, roles |
+| `season.round.cancel`, `season.division.cancel` | `/round cancel`, `/division cancel` | the rounds cancelled, the division finished, the season moved on | the modules' notices, the calendar, the closing line; for a division, the kept timers of a round called off earlier, removed after the save (`unarm_called_off`) |
+| `season.cancel` | `/season cancel` on an ongoing season | `apply`: the divisions and rounds cancelled; then `end`: history, driver pass, season cancelled | the kept timers of a round called off earlier, removed after `apply` (`unarm_called_off`); the swap of the `/driver` and `/signup` commands, notices, calls taken down, calendars, roles |
 | `season.complete` | `/season complete` | `settle`, then `end` (history, driver pass, season completed) | each division's final posts and the roles, planned by `settle` and run before `end`; after `end`, where test mode was on, the swap of the `/driver` and `/signup` commands |
 | `season.abort` | `/season abort`, and `/season cancel` before the season is raced (`CANCEL_BEFORE_RACED_STAGES`) | `end`: the driver pass and the season deleted | the swap of the `/driver` and `/signup` commands, signup channels, roles, portraits |
 | `season.wind_down` | a follow-on of what finished the last division | the season turned down to Pending completion | — |
@@ -555,8 +555,18 @@ handed it by the builder, a module's wiring or a cog; the cogs, the wirings and 
 read `bot.round_jobs`. It is handed the database path as well as the scheduler, to read the rounds
 it cancels for (`cancel_live_rounds`, which weather's switch-off asks for its own kinds). It holds
 the scheduler under a name other than `_scheduler`, which the check that nothing reaches past the
-scheduler reads as a reach wherever it appears outside the scheduler. A module's own standing job
-is its module's (`architecture.md`, "Timed work and restarts").
+scheduler reads as a reach wherever it appears outside the scheduler.
+
+**A module signs up which of its kinds a round called off keeps** (`sign_up_kinds`'s
+`kept_when_called_off`, read back as `kept_kinds`). Core names none: attendance marks its call,
+weather its first forecast (which also carries a mystery round's notice) and results the round's
+own time, because each of those posts a notice of its own in the post's place, at the post's
+moment, and so needs its timer. A round's cancellation removes the others (`only`, the kinds less
+the kept) and leaves the three to find the round called off when they fall due; no new kind of
+timer carries a notice, so the restart rule that each handler judges its own moment from the
+database holds for it as for any timer.
+
+A module's own standing job is its module's (`architecture.md`, "Timed work and restarts").
 
 ### Core's own timed events
 
@@ -746,8 +756,8 @@ which each `_sign_up_to_*` docstring states where it matters.
 | `amendment_step_failure` | P | weather, attendance | `round_amend_change` |
 | `cancellation_refused` | A | results | `cancellation_changes` |
 | `rounds_called_off` | A | results, attendance | `cancellation_changes` |
-| `cancellation_notices` | A | attendance, weather, results | `cancellation_changes`, and `season_service.end_round_not_held_on`, results' not-held round end's writer |
-| `cancellation_steps` | P | results, attendance (three), weather, results | `cancellation_changes` |
+| `cancellation_notices` | A | attendance, weather, results | `cancellation_changes`, and `season_service.end_round_not_held_on`, results' not-held round end's writer; each hands the hook the round, where one is cancelled, and the moment it judges at (`now`) |
+| `cancellation_steps` | P | results, attendance (three), weather (twice: its note, and a round's forecast deletions), results | `cancellation_changes` |
 | `rounds_made_final` | A | results | `season_service` (`end_rounds_awaiting_results_on`, `close_raced_rounds_on`) |
 | `placements_confirmed`, `placements_confirmed_steps` | A, P | results, attendance | `season_approval_change` |
 | `configuration_confirmed` | A | signup | `configuration_confirm_change` |
@@ -1154,7 +1164,11 @@ pending steps through `pending_steps_read`, and core orders them by `STEP_ORDER`
 kind of a round's job is signed up on `AdvanceSteps`; `run_advance_step` takes the round's job of
 that kind down before it runs the step, so a step that raises leaves no job to ask it again. The
 review (`build_review_summary`) lays out the divisions and rounds and asks the modules' marks
-through `review_marks_read`.
+through `review_marks_read`. A round called off (cancelled and not ended not held) is read too,
+its division not cancelled: its clean-ups as for any ended round, and beside them the steps whose
+kind is one of `kept_kinds`, so that advance offers a notice still owed, while the review leaves a
+cancelled round out; the modules' own steps judge whether the notice is given. A round ended not
+held is not read so: its timers are those of any round raced.
 
 **A saved state is a copy of the whole database, restored at start-up.** `backup_service` copies
 through SQLite's backup API, and a restore is staged, then swapped in by `main()` before any service

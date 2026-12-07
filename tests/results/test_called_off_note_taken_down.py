@@ -9,6 +9,9 @@ switch-off's purge reads it and deletes it, as it does the verdicts and banners.
 The league is `ongoing_league`'s, results on: Pro's round 3 not yet run, its results channel
 `PRO_RESULTS`. Each case calls round 3 (or Pro) off as the league would, runs the queue, then
 presses the confirmation `/module disable results` shows, as admin 77, and runs the queue again.
+
+A round's cancellation also posts a note in the standings channel, `PRO_STANDINGS`, that the
+standings do not change for it, and the switch-off takes it down with the results note (#757).
 """
 from __future__ import annotations
 
@@ -40,12 +43,14 @@ from tests.support.season_league import (
     accept_session,
     cancel_division,
     cancel_round,
+    notes_due,
     ongoing_league,
     open_submission,
     round_id,
 )
 
 PRO_RESULTS = DIVISIONS[PRO][3].results
+PRO_STANDINGS = DIVISIONS[PRO][3].standings
 ROUND_3 = round_id(PRO, 3)
 
 
@@ -59,7 +64,9 @@ def _no_panel_to_refresh(monkeypatch):
 
 
 async def _round_called_off(league: SeasonLeague) -> None:
-    """`/round cancel` for Pro's round 3."""
+    """`/round cancel` for Pro's round 3, an hour after its start, so that its notes are due at
+    once (#757)."""
+    await notes_due(league)
     await cancel_round(league, "Pro", 3)
 
 
@@ -88,9 +95,9 @@ async def _round_ended_not_held(league: SeasonLeague) -> None:
     await ResultsCog(league.bot).on_message(message)
 
 
-def _notes(league: SeasonLeague) -> list[int]:
-    """The ids of the "called off" notes standing in Pro's results channel."""
-    channel = league.channel(PRO_RESULTS)
+def _notes(league: SeasonLeague, channel_id: int = PRO_RESULTS) -> list[int]:
+    """The ids of the "called off" notes standing in Pro's results channel, or in *channel_id*."""
+    channel = league.channel(channel_id)
     return [mid for mid, message in channel.messages.items()
             if (message.content or "").startswith("📢")]
 
@@ -117,26 +124,34 @@ async def _switch_results_off(league: SeasonLeague) -> Any:
 
 
 @pytest.mark.parametrize(
-    "call_off",
+    "call_off, standings_notes",
     [
-        pytest.param(_round_called_off, id="round called off"),
-        pytest.param(_division_called_off, id="division called off"),
-        pytest.param(_round_ended_not_held, id="round ended not held"),
+        pytest.param(_round_called_off, 1, id="round called off"),
+        pytest.param(_division_called_off, 0, id="division called off"),
+        pytest.param(_round_ended_not_held, 1, id="round ended not held"),
     ],
 )
-async def test_turning_results_off_takes_down_the_called_off_note(tmp_path, call_off):
-    """Round 3 (or Pro) is called off, and results posts its note in Pro's results channel. Then
-    results is switched off: the queue runs to the end and the note is gone from the channel."""
+async def test_turning_results_off_takes_down_the_called_off_note(
+    tmp_path, call_off, standings_notes,
+):
+    """Round 3 is called off after its start or ends not held, and results posts its note in
+    Pro's results channel and another in its standings channel; or Pro is called off, and results
+    posts its note in the results channel alone. Then results is switched off: the queue runs to
+    the end and every note is gone from its channel."""
     league = await ongoing_league(tmp_path)
     await call_off(league)
     await run_queue(league.bot)
     assert await stopped_job(league.db_path) is None
     [note] = _notes(league)
+    standings = _notes(league, PRO_STANDINGS)
+    assert len(standings) == standings_notes
 
     await _switch_results_off(league)
 
     assert await stopped_job(league.db_path) is None
     assert note not in league.channel(PRO_RESULTS).messages
+    for each in standings:
+        assert each not in league.channel(PRO_STANDINGS).messages
 
 
 async def test_a_called_off_note_discord_refuses_to_delete_stops_the_switch_off_and_is_linked(

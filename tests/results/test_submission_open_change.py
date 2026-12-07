@@ -39,6 +39,7 @@ from tests.support.change_queue import (
 )
 from tests.support.review_league import block_queue, channel
 from tests.support.season_league import (
+    DIVISIONS,
     PRO,
     SeasonLeague,
     amend_round,
@@ -692,3 +693,71 @@ async def test_the_late_job_and_the_catch_up_both_firing_open_the_round_once(
     assert await _status(league) == "AWAITING_RESULTS"
     [made] = league.created
     assert await _submission(league) == [{"channel_id": made, "closed": 0}]
+
+
+# ---------------------------------------------------------------------------
+# A called-off round's start posts its notes in place of the opening (#757)
+# ---------------------------------------------------------------------------
+
+#: Pro's results and standings channels, where a called-off round's notes go at its start.
+PRO_RESULTS = DIVISIONS[PRO][3].results
+PRO_STANDINGS = DIVISIONS[PRO][3].standings
+#: The kind of results' change that posts a called-off round's two notes.
+CANCELLED_NOTICE_KIND = "results.round.cancelled_notice"
+
+
+async def test_a_called_off_round_s_start_posts_the_results_and_standings_notes(
+    tmp_path, monkeypatch,
+):
+    """Pro's round 3 (Silverstone) was called off before its start: it is recorded cancelled, not
+    as not held, and its `results` timer was kept. Its start passes a minute before the bot's clock
+    and the timer fires, and the queue runs. In place of the opening, results' cancelled-notice
+    change is asked once and posts its two notes, silently: Pro's results channel gets "📢 **Round
+    3 Cancelled: Pro**" then "Round 3 (Silverstone) has been cancelled. No results will be posted
+    for it.", and Pro's standings channel the same heading then "Round 3 (Silverstone) has been
+    cancelled. The standings do not change for it." No opening is asked, no submission channel is
+    made, the queue does not stop, and round 3 stays cancelled."""
+    league = await _league(tmp_path)
+    await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", ROUND_3)
+    await _start_passed(league, minutes=1)
+
+    await _fire_job(league, monkeypatch)
+    await run_queue(league.bot)
+
+    asked = [row for row in await change_rows(league.db_path)
+             if row["kind"] == CANCELLED_NOTICE_KIND]
+    assert len(asked) == 1
+    assert await _opened_rounds(league) == []
+    assert await stopped_job(league.db_path) is None
+    heading = "\U0001f4e2 **Round 3 Cancelled: Pro**\nRound 3 (Silverstone) has been cancelled. "
+    for cid, text in ((PRO_RESULTS, "No results will be posted for it."),
+                      (PRO_STANDINGS, "The standings do not change for it.")):
+        [sent] = league.channel(cid).send.call_args_list
+        assert str(sent.args[0]) == heading + text
+        assert sent.kwargs.get("silent") is True
+    assert league.created == []
+    assert await _submission(league) == []
+    assert await _status(league) == "CANCELLED"
+
+
+async def test_a_called_off_round_s_start_before_the_bot_came_up_under_test_mode_is_left_to_advance(
+    tmp_path, monkeypatch,
+):
+    """Test mode and weather are on. Pro's round 3 was called off, recorded cancelled and not as
+    not held, and its `results` timer kept. Its start fell two hours before the bot's clock, while
+    the bot was down, and at the restart the late timer fires and the queue runs. Nothing is asked
+    of the queue for round 3, neither the opening nor the cancelled-notice change, and Pro's
+    results and standings channels are sent nothing: the notes are left to `/test-mode advance`,
+    as a late start is under test mode."""
+    league = await _league(tmp_path, test_mode=True, weather=True)
+    await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", ROUND_3)
+    await _start_passed(league, hours=2)
+
+    await _fire_job(league, monkeypatch)
+    await run_queue(league.bot)
+
+    assert [row for row in await change_rows(league.db_path)
+            if row["kind"] in (KIND, CANCELLED_NOTICE_KIND)] == []
+    league.channel(PRO_RESULTS).send.assert_not_called()
+    league.channel(PRO_STANDINGS).send.assert_not_called()
+    assert await _status(league) == "CANCELLED"

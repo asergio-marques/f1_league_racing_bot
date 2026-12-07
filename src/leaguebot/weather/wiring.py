@@ -47,7 +47,11 @@ def sign_up_round_kinds(bot: "LeagueBot") -> None:
     The phases are those its test-mode steps hold (`ADVANCE_KINDS`), inverted, so the register
     and the steps cannot drift. The kinds must be exactly `WEATHER_JOB_KINDS`, the set weather's
     switch-off cancels, so that what is registered and what is switched off cannot drift either:
-    a kind in one and not the other fails here, at build."""
+    a kind in one and not the other fails here, at build.
+
+    Phase 1, which also carries a mystery round's notice, is marked as kept when a round is called
+    off: it falls due at the moment the forecast would have posted, and posts the note in its
+    place."""
     from leaguebot.weather.services.forecast_leads import WEATHER_JOB_KINDS
     from leaguebot.weather.services.test_mode_steps import ADVANCE_KINDS
 
@@ -57,7 +61,7 @@ def sign_up_round_kinds(bot: "LeagueBot") -> None:
             f"weather's advance kinds {sorted(phases)} are not its switch-off's "
             f"{sorted(WEATHER_JOB_KINDS)}"
         )
-    bot.round_jobs.sign_up_kinds(phases)
+    bot.round_jobs.sign_up_kinds(phases, kept_when_called_off=frozenset({"weather_p1"}))
 
 
 def sign_up_to_phases_drawn_read(bot: "LeagueBot") -> None:
@@ -172,13 +176,18 @@ def sign_up_to_cancellation_notices(bot: "LeagueBot") -> None:
 
 
 def sign_up_to_cancellation_steps(bot: "LeagueBot") -> None:
-    """Sign weather's notice step up to the hook the steps a cancellation plans are read through."""
-    from leaguebot.weather.services import cancellation_notice
+    """Sign weather's steps up to the hook the steps a cancellation plans are read through: its
+    forecast note, and the two deletions a round's cancellation plans for the forecasts standing."""
+    from leaguebot.weather.services import cancellation_notice, forecast_changes
 
     bot.cancellation_steps.subscribe(partial(
         cancellation_notice.notify_forecast_steps,
         modules=bot.module_service,
         seasons=bot.season_service,
+    ))
+    bot.cancellation_steps.subscribe(partial(
+        forecast_changes.cancellation_steps, now=lambda: bot.change_queue.now(),
+        drawing=as_image_drawing(bot.image_drawing),
     ))
 
 
@@ -314,7 +323,10 @@ def register_change_types(bot: "LeagueBot") -> None:
     )
 
     bot.change_queue.register(
-        forecast_change(now=lambda: bot.change_queue.now(), drawing=as_image_drawing(bot.image_drawing))
+        forecast_change(
+            now=lambda: bot.change_queue.now(), drawing=as_image_drawing(bot.image_drawing),
+            seasons=bot.season_service, modules=bot.module_service,
+        )
     )
     bot.change_queue.register(
         forecast_clean_up_change(now=lambda: bot.change_queue.now(), drawing=as_image_drawing(bot.image_drawing))

@@ -64,6 +64,7 @@ from tests.support.season_league import (
     SEASON_CANCEL_KIND,
     SEASON_COMPLETE_KIND,
     SEASON_ID,
+    SERVER_ID,
     SIGNING_UP,
     SUBMISSION_CHANNEL,
     TEST_DRIVER,
@@ -78,6 +79,7 @@ from tests.support.season_league import (
     notices_handed,
     ongoing_league,
     open_submission,
+    posted_forecast,
     profile_id,
     removed_jobs,
     reply,
@@ -1107,6 +1109,54 @@ async def test_the_unarming_reads_every_division_s_rounds_before_removing_any(tm
     round_jobs.cancel_season_end.assert_not_called()
 
 
+#: The job that, straight after the first save, removes the timers a round called off earlier
+#: still keeps (#757).
+UNARM_CALLED_OFF = "unarm_called_off"
+
+
+@pytest.mark.parametrize("not_held", [
+    pytest.param(False, id="called_off"),
+    pytest.param(True, id="not_held"),
+])
+async def test_a_season_cancelled_after_one_of_its_rounds_leaves_that_round_s_kept_timers_alone(
+    tmp_path, not_held,
+):
+    """Pro's round 4 is already cancelled: called off by `/round cancel`, so it keeps its Phase 1,
+    check-in call and start timers to post its notices; or ended cancelled because every session
+    was entered as not held, keeping its clean-ups. The season is then cancelled. A round called
+    off is left out of the removal before the first save, and its kept timers are removed by a job
+    of their own straight after that save, never before it; a not-held round loses its timed work
+    before the save with every other round, as today, and no such job is planned."""
+    from tests.support.round_jobs import KEPT_WHEN_CALLED_OFF
+
+    league = await ongoing_league(tmp_path)
+    await league.write(
+        "UPDATE rounds SET status = 'CANCELLED', not_held = ? WHERE id = ?", int(not_held), R4,
+    )
+    await _asked(league)
+
+    await _run_through(league, "apply")
+
+    first_pass = league.bot.round_jobs.cancel_rounds.call_args.args[0]
+    assert league.unarmed_with == []
+    every_round = sorted(await _rounds(league))
+    if not_held:
+        assert sorted(first_pass) == every_round
+    else:
+        assert sorted(first_pass) == [rid for rid in every_round if rid != R4]
+
+    await run_queue(league.bot)
+
+    assert await _status(league) == "CANCELLED"
+    names = [job["name"] for job in await _jobs(league)]
+    if not_held:
+        assert UNARM_CALLED_OFF not in names
+        league.bot.round_jobs.cancel_round.assert_not_called()
+    else:
+        assert names[:3] == ["unarm", "apply", UNARM_CALLED_OFF]
+        assert league.unarmed_with == [(R4, {"only": KEPT_WHEN_CALLED_OFF})]
+
+
 async def test_every_division_still_running_is_told_in_the_season_s_words(tmp_path):
     league = await ongoing_league(tmp_path, weather=True, attendance=True)
     await _asked(league)
@@ -1503,8 +1553,8 @@ async def test_a_channel_never_set_is_named_and_a_calendar_posted_as_text_is_not
 ):
     """Season 3 is cancelled: Pro has no forecast channel set, and Am's calendar, drawn as a
     picture, fails to draw and is posted again as text. The reply and the cancellation's line
-    name Pro's forecast channel as not notified, and not Am's calendar, which was posted: its
-    fallback is its job's own line."""
+    name Pro's forecast channel as not notified, with `/weather channel` to set it (owner, #757,
+    2026-12-07), and not Am's calendar, which was posted: its fallback is its job's own line."""
     league = await ongoing_league(tmp_path, weather=True, attendance=True, images=True)
     await league.write("UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?", PRO)
     await league.write("UPDATE divisions SET calendar_message_id = NULL WHERE id = ?", PRO)
@@ -1517,7 +1567,7 @@ async def test_a_channel_never_set_is_named_and_a_calendar_posted_as_text_is_not
 
     assert await stopped_job(league.db_path) is None
     assert all(job["done_at"] for job in await _jobs(league))
-    unset = "**Pro** — forecast channel: no channel is set"
+    unset = "**Pro** — forecast channel: no channel is set; set one with `/weather channel`"
     bullets = _not_notified(reply(interaction))
     assert unset in bullets
     assert not [bullet for bullet in bullets if "calendar" in bullet]
@@ -1595,6 +1645,39 @@ async def test_a_discarded_job_is_named_with_what_to_do_by_hand_beneath_the_succ
     [line] = _success_lines(league)
     assert f"  not done: {_logged(text)}" in line
     assert await _status(league) == "CANCELLED"
+
+
+async def test_a_test_mode_forecast_whose_flush_deletion_is_discarded_is_named_in_the_reply_and_the_log(
+    tmp_path,
+):
+    """The season ongoing under test mode, with Pro's Phase 1 forecast of round 3 (8101) standing
+    in Pro's forecast channel, and Discord refusing to delete it. Admin 77 cancels the season and
+    the queue runs: `flush_forecasts` plans the forecast's deletion, and the queue stops at it. A
+    league admin discards it: the season is cancelled, and the reply's Not everything section and
+    the closing line name it word for word as 'The Phase 1 forecast of round 3 could not be
+    deleted: delete it by hand (<the message's link>).', as a season's end does, though a round's
+    cancellation subscribes a forecast deletion of its own (#757)."""
+    league = await ongoing_league(tmp_path, test_mode=True)
+    await posted_forecast(league, R3, 1, 8101)
+    league.undeletable.add(8101)
+    interaction = await _asked(league)
+
+    await run_queue(league.bot)
+    assert await _stopped_name(league) == "delete_forecast"
+    assert 8101 in league.channel(PRO_CH.forecast).messages
+
+    await discard_job(league.bot)
+    await run_queue(league.bot)
+
+    assert await _status(league) == "CANCELLED"
+    named = (
+        "The Phase 1 forecast of round 3 could not be deleted: delete it by hand "
+        f"(https://discord.com/channels/{SERVER_ID}/{PRO_CH.forecast}/8101)."
+    )
+    assert CANCELLED in reply(interaction)
+    assert named in _not_done(reply(interaction))
+    [line] = _success_lines(league)
+    assert f"  not done: {_logged(named)}" in line
 
 
 # ── A signup channel's notice, before its lock (F2) ─────────────────────────────────

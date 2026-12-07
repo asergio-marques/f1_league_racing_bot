@@ -29,10 +29,13 @@ manager pastes.
 **The timed work is removed first, then everything the cancellation writes is one save** (`apply`,
 architecture.md, "All or nothing in one step"): the round recorded cancelled with the status it was
 cancelled from, its division finished and the season moved on where that was the last it waited on,
-reading nothing but the connection it is handed. The removal goes first because a cancelled round
-whose weather jobs stood would have its forecasts posted; a stop there means the scheduler itself
-failed, and the removal of a division's or a season's rounds lists every round before it takes any,
-so that a stopped removal has taken none. **The save cannot be discarded**: with the timed work off,
+reading nothing but the connection it is handed. **A round's removal keeps the kinds its modules
+marked as kept** (`RoundJobs.kept_kinds`): the timer of its Phase 1 forecast, of its check-in call
+and of its start fall due at their usual moments, each finds the round called off, and posts its
+module's notice in place of its usual post. The removal goes first so that no other timer of the
+round, a later forecast phase or a check-in deadline, outlives the save; a stop there means the
+scheduler itself failed, and the removal of a division's or a season's rounds lists every round
+before it takes any, so that a stopped removal has taken none. **The save cannot be discarded**: with the timed work off,
 dropping it would leave the rounds neither cancelled nor ever run, so a stopped save can only be
 retried. **A save that refuses arms the timed work again**: the check lies before the removal and
 the save after it, so a session accepted on a round's submission between them, or a round that moved
@@ -45,7 +48,9 @@ the save as a job of its own**, each of which stops the queue where it fails: ea
 notice, the check-in call's take-down, the calendar's repost, and a closing job that writes the one
 line. The wind-down is a change of its own, asked in the save where the division finished. A job is
 planned whether or not its module is on, and drops itself as it runs where it is not; a notice job
-whose channel was never set is done, and named in the reply.
+whose channel was never set is done, and named in the reply. A module plans a round's notice at
+once only where the post it replaces is already out, or its moment has already passed, which it
+judges at the *now* the hook is handed; otherwise the module's kept timer posts it.
 
 **A division's cancellation is the same change over a whole division** (`division_cancel_change`):
 the timed work of every round of it is removed, read as the job runs; the save cancels the division
@@ -55,6 +60,15 @@ called off that has one. It cancels a round whose results submission stands open
 while that submission has accepted nothing: it is refused, naming the lowest-numbered round, once
 any round of the division has one that has (a round in its review counts), and it closes the empty
 ones in the save and deletes their channels, in round order, first after it.
+
+**A division's or a season's cancellation leaves a round called off earlier to its kept timers
+until after the save.** Such a round (cancelled, and not ended so because every session was entered
+as not held) has only the timers `RoundJobs.kept_kinds` names left; the removal before the save
+leaves it out, so that a save that refuses has nothing of it to arm again (`_rearm_on` reads what
+the removal took), and `unarm_called_off`, planned first after the save and only where there is
+such a round, removes them: a timer is disarmed after the save that made its work no longer due
+(architecture.md, "Timed work and restarts"), and one that still fires finds its division
+cancelled and drops itself.
 
 **A second cancellation is refused at once, naming the job**: a cancellation of the round or of its
 division in hand refuses a round's, and one of the division a division's, read through
@@ -383,11 +397,15 @@ async def _planned_by_the_modules(
 
 
 async def _notices_planned_by_the_modules(
-    hook: AwaitedHook, db: aiosqlite.Connection, scope: str, target: dict[str, Any]
+    hook: AwaitedHook, db: aiosqlite.Connection, scope: str, target: dict[str, Any],
+    *, now: datetime,
 ) -> tuple[tuple[PlannedStep, ...], tuple[PlannedStep, ...]]:
     """Each module's own steps for *target*'s notice, told inside the save on *db*
     (`cancellation_notices`), together in the order the modules signed up: attendance's
     check-in notice, weather's forecast note, then results' results note.
+
+    *now* is the moment the save judges at, handed to each module so that it plans, for a round,
+    only the notice already due (`cancellation_notices`).
 
     Returns the steps planned before the rounds-called-off modules' `with_division` steps, and
     those planned after, each in that order: today, attendance's check-in notice before, and
@@ -395,7 +413,7 @@ async def _notices_planned_by_the_modules(
     """
     steps: list[PlannedStep] = []
     after: list[PlannedStep] = []
-    for planned in await hook.call(db, scope, target):
+    for planned in await hook.call(db, scope, target, now=now):
         steps += planned.steps
         after += planned.after_with_division
     return tuple(steps), tuple(after)
@@ -403,6 +421,9 @@ async def _notices_planned_by_the_modules(
 
 #: The job names, as the stop notice and the tests know them.
 UNARM = "unarm"
+#: The job, after a division's or a season's save, that removes the kept timers of the rounds
+#: called off before it (`called_off_before`).
+UNARM_CALLED_OFF = "unarm_called_off"
 APPLY = "apply"
 CLOSE = "close"
 
@@ -438,6 +459,44 @@ SEASON_END_DISCARDED = (
 )
 
 _EMPTY = StepView(name="", payload={}, result=None, done=False)
+
+
+async def called_off_before(
+    db: aiosqlite.Connection, *, division_id: int | None = None, season_id: int | None = None
+) -> list[int]:
+    """The rounds of a division, or of a season's divisions still standing, that were called off
+    before: cancelled, and not ended so because every session was entered as not held, whose
+    clean-ups go with the rest of its timed work as always. Read on *db*, in round order by
+    division tier."""
+    if division_id is not None:
+        cursor = await db.execute(
+            "SELECT id FROM rounds WHERE division_id = ? AND status = 'CANCELLED' "
+            "AND not_held = 0 ORDER BY round_number",
+            (division_id,),
+        )
+    else:
+        cursor = await db.execute(
+            "SELECT r.id FROM rounds r JOIN divisions d ON d.id = r.division_id "
+            "WHERE d.season_id = ? AND d.status != 'CANCELLED' AND r.status = 'CANCELLED' "
+            "AND r.not_held = 0 ORDER BY d.tier, r.round_number",
+            (season_id,),
+        )
+    return [int(row["id"]) for row in await cursor.fetchall()]
+
+
+def _unarm_called_off_step(round_jobs: "RoundJobs") -> Step:
+    """The job that removes the kept timers of the rounds a division's or a season's cancellation
+    finds already called off (`called_off_before`), named by `round_ids` on its payload."""
+
+    async def run(ctx: StepContext) -> StepResult:
+        for round_id in ctx.step_payload["round_ids"]:
+            round_jobs.cancel_round(int(round_id), only=round_jobs.kept_kinds)
+        return StepResult(result={"unarmed": True})
+
+    async def describe(ctx: StepContext) -> str:
+        return "removing the timers a round called off earlier kept"
+
+    return Step(UNARM_CALLED_OFF, StepKind.ACT, run, describe=describe)
 
 
 def _view(ctx: OutcomeContext, name: str) -> StepView:
@@ -585,10 +644,11 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
     A module's own notice job is named by `notice_target`, its own word for what it is
     ("check-in channel", "forecast channel", "results channel") carried on the job's own payload
     (`cancellation_notice.notices_on`, each module), so that core names it without naming the
-    module or its job. A channel a job could not delete is named the same way, by its own
+    module or its job; a channel never set is named with `notice_command`, the command that sets
+    it, from the same payload. A channel a job could not delete is named the same way, by its own
     `channel_target` (results' `close_called_off_on`); a call Discord would not delete is named
-    by its own `call_target` (attendance's `take_down_called_off_on`), read without naming either
-    job. Both a channel's and a call's discard are named from the job's own payload rather than
+    by its own `call_target` (attendance's `take_down_called_off_on`, weather's deletion of a
+    forecast), read without naming either job. Both a channel's and a call's discard are named from the job's own payload rather than
     its result, so a fault that is not Discord's — one that leaves no partial result to keep, such
     as the division going missing — is still named. The reasons stay core's text."""
     failures: list[notices.NoticeFailure] = []
@@ -602,7 +662,11 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
             if _discarded(view):
                 failures.append(notices.NoticeFailure(name, target, _DISCARDED_NOTICE))
             elif result.get("unset"):
-                failures.append(notices.NoticeFailure(name, target, "no channel is set"))
+                command = view.payload.get("notice_command")
+                failures.append(notices.NoticeFailure(
+                    name, target,
+                    "no channel is set" + (f"; set one with `{command}`" if command else ""),
+                ))
         elif channel_target is not None:
             if _discarded(view):
                 failures.append(notices.NoticeFailure(
@@ -611,7 +675,11 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                 ))
         elif call_target is not None:
             if _discarded(view):
-                ids = [str(each) for each in result.get("undeleted", [])]
+                # A discarded job may leave no result: a forecast's deletion names its message
+                # by its payload.
+                ids = [str(each) for each in result["undeleted"]] if "undeleted" in result else (
+                    [str(view.payload["message_id"])] if "message_id" in view.payload else []
+                )
                 failures.append(notices.NoticeFailure(
                     name,
                     call_target,
@@ -789,7 +857,9 @@ def round_cancel_change(
         # removal stopped and discarded would be named as nothing done.
         number = await _round_number_now(ctx)
         round_id = int(ctx.payload["round_id"])
-        removed = round_jobs.cancel_round(round_id)
+        removed = round_jobs.cancel_round(
+            round_id, only=frozenset(round_jobs.kinds) - round_jobs.kept_kinds
+        )
         return StepResult(
             result={"unarmed": True, "round_number": number, "removed": {str(round_id): removed}}
         )
@@ -828,6 +898,7 @@ def round_cancel_change(
         if ctx.actor_id is None or ctx.actor_name is None:
             raise RuntimeError("cancelling a round is the act of a member, and none is recorded")
         round_id = int(ctx.payload["round_id"])
+        moment = now()
         cursor = await db.execute(
             "SELECT d.id, d.season_id, d.status, r.round_number, r.track_name FROM rounds r "
             "JOIN divisions d ON d.id = r.division_id WHERE r.id = ?",
@@ -849,7 +920,7 @@ def round_cancel_change(
             if refusal is not None:
                 return await _refused_rearming(db, ctx, refusal, _ROUND_REARM_COMMAND)
             previous = await cancel_round_on(
-                db, round_id, actor_id=ctx.actor_id, actor_name=ctx.actor_name, now=now()
+                db, round_id, actor_id=ctx.actor_id, actor_name=ctx.actor_name, now=moment
             )
         if division is None or previous is None:
             # A backstop: the check passed, and something wrote the database after it.
@@ -868,6 +939,7 @@ def round_cancel_change(
             "division_id": int(division["id"]),
             "division_name": str(ctx.payload["division_name"]),
             "season_id": int(division["season_id"]),
+            "round_id": round_id,
             "round_number": int(division["round_number"]),
             "track_name": division["track_name"],
         }
@@ -875,7 +947,7 @@ def round_cancel_change(
         # deleted first of all after it, since that is where a manager pastes.
         by_modules = await _planned_by_the_modules(rounds_called_off, db, SCOPE_ROUND, this_round)
         by_notices, after_notices = await _notices_planned_by_the_modules(
-            cancellation_notices, db, SCOPE_ROUND, target
+            cancellation_notices, db, SCOPE_ROUND, target, now=moment
         )
         planned = list(by_modules.first)
         planned += by_notices
@@ -1063,9 +1135,14 @@ def division_cancel_change(
 
     async def unarm(ctx: StepContext) -> StepResult:
         """Remove the timed work of every round of the division, read as the job runs: a round
-        whose results are in loses its jobs too, as the division it belongs to is called off."""
+        whose results are in loses its jobs too, as the division it belongs to is called off. A
+        round called off earlier is left to `unarm_called_off`, after the save."""
+        division_id = int(ctx.payload["division_id"])
+        async with get_connection(ctx.db_path) as db:
+            kept = set(await called_off_before(db, division_id=division_id))
         round_ids = [
-            each.id for each in await seasons.get_division_rounds(int(ctx.payload["division_id"]))
+            each.id for each in await seasons.get_division_rounds(division_id)
+            if each.id not in kept
         ]
         removed = round_jobs.cancel_rounds(round_ids)
         return StepResult(result={
@@ -1112,6 +1189,7 @@ def division_cancel_change(
             # A backstop: the check passed, and something wrote the database after it.
             return await _refused_rearming(db, ctx, refusal or "", _DIVISION_REARM_COMMAND)
 
+        kept = await called_off_before(db, division_id=division_id)
         cursor = await db.execute(
             "SELECT id, round_number, track_name, status FROM rounds WHERE division_id = ? "
             "ORDER BY round_number",
@@ -1148,9 +1226,10 @@ def division_cancel_change(
             "season_id": int(division["season_id"]),
         }
         by_notices, after_notices = await _notices_planned_by_the_modules(
-            cancellation_notices, db, SCOPE_DIVISION, target
+            cancellation_notices, db, SCOPE_DIVISION, target, now=now()
         )
-        planned = list(after.first)
+        planned = [PlannedStep(UNARM_CALLED_OFF, {"round_ids": kept})] if kept else []
+        planned += after.first
         planned += by_notices
         planned += after.with_division.get(division_id, ())
         planned += after_notices
@@ -1199,6 +1278,7 @@ def division_cancel_change(
     steps: dict[str, Step] = {
         **_follow_steps(seasons=seasons, drawing=drawing),
         **steps_of_the_modules(cancellation_steps),
+        UNARM_CALLED_OFF: _unarm_called_off_step(round_jobs),
         UNARM: Step(
             UNARM, StepKind.ACT, unarm,
             describe=_named("removing the timed work of the rounds of **{division}**"),
@@ -1312,11 +1392,16 @@ def season_cancel_change(
 
     async def unarm(ctx: StepContext) -> StepResult:
         """Remove the timed work of every round of every division, read as the job runs, and the
-        job that would end the season on its own."""
+        job that would end the season on its own. A round called off earlier, in a division not
+        cancelled, is left to `unarm_called_off`, after the first save."""
+        season_id = int(ctx.payload["season_id"])
+        async with get_connection(ctx.db_path) as db:
+            kept = set(await called_off_before(db, season_id=season_id))
         round_ids = [
             each.id
-            for division in await seasons.get_divisions(int(ctx.payload["season_id"]))
+            for division in await seasons.get_divisions(season_id)
             for each in await seasons.get_division_rounds(division.id)
+            if each.id not in kept
         ]
         removed = round_jobs.cancel_rounds(round_ids, season_end=True)
         return StepResult(result={
@@ -1366,6 +1451,7 @@ def season_cancel_change(
             )
             for row in await cursor.fetchall()
         ]
+        kept = await called_off_before(db, season_id=season_id)
         # A backstop for the check: `unarm` lies between them, and a session may have been
         # accepted since. Nothing is written then, and the timed work `unarm` took is armed again.
         refusal = await _refusal_of_the_modules(
@@ -1399,7 +1485,8 @@ def season_cancel_change(
             db, season_id, actor_id=ctx.actor_id, actor_name=ctx.actor_name, now=now()
         )
 
-        planned = list(after.first)
+        planned = [PlannedStep(UNARM_CALLED_OFF, {"round_ids": kept})] if kept else []
+        planned += after.first
         for division_id, division_name in running:
             target = {
                 "division_id": division_id,
@@ -1407,7 +1494,7 @@ def season_cancel_change(
                 "season_id": season_id,
             }
             by_notices, after_notices = await _notices_planned_by_the_modules(
-                cancellation_notices, db, SCOPE_SEASON, target
+                cancellation_notices, db, SCOPE_SEASON, target, now=now()
             )
             planned += by_notices
             rounds = called_off.get(division_id, [])
@@ -1566,6 +1653,7 @@ def season_cancel_change(
         ),
         **steps_of_the_modules(cancellation_steps),
         SWAP_TEST_MODE_COMMANDS: swap_commands,
+        UNARM_CALLED_OFF: _unarm_called_off_step(round_jobs),
         UNARM: Step(
             UNARM, StepKind.ACT, unarm,
             describe=describing("removing the timed work of the rounds of season {number}"),

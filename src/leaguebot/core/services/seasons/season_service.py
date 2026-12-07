@@ -1063,7 +1063,7 @@ async def end_round_not_held_on(
         "season_number": int(ended["season_number"]), "round_number": int(ended["round_number"]),
         "track_name": ended["track_name"],
     }
-    notices = await cancellation_notices.call(db, SCOPE_ROUND, target)
+    notices = await cancellation_notices.call(db, SCOPE_ROUND, target, now=now)
     return RoundEndedNotHeld(previous, target, notices)
 
 

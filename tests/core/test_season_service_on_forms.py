@@ -757,8 +757,9 @@ async def _not_held(db) -> list[int]:
 
 def _notices_hook() -> tuple[Any, list[tuple[Any, ...]], Any]:
     """A hook with one subscriber of the test's own, as `cancellation_notices` is made: it records
-    what it is handed (the connection, the scope and the round's target) and hands back one
-    module's notice of its own. Returns the hook, the record, and that notice."""
+    what it is handed (the connection, the scope, the round's target, and what it is handed by
+    keyword: the moment it judges at) and hands back one module's notice of its own. Returns the
+    hook, the record, and that notice."""
     from leaguebot.core.models.cancellation import CancellationNotices
     from leaguebot.framework.models.change import PlannedStep
     from leaguebot.framework.utils.hooks import AwaitedHook
@@ -766,8 +767,8 @@ def _notices_hook() -> tuple[Any, list[tuple[Any, ...]], Any]:
     planned = CancellationNotices(steps=(PlannedStep("notify_test", {"round": 1}),))
     handed: list[tuple[Any, ...]] = []
 
-    async def subscriber(db: Any, scope: str, target: dict[str, Any]) -> Any:
-        handed.append((db, scope, dict(target)))
+    async def subscriber(db: Any, scope: str, target: dict[str, Any], **by_keyword: Any) -> Any:
+        handed.append((db, scope, dict(target), by_keyword))
         return planned
 
     hook = AwaitedHook()
@@ -800,7 +801,7 @@ async def test_end_round_not_held_on_moves_only_a_round_awaiting_results_or_repo
     Ending the middle of three rounds, round 1 final, marks that round alone. Where it moves the
     round it calls the notices hook it is handed once, on its own connection, for the round scope
     and the round (its id and number, Pro's id and name, the season's id and number, and its
-    track), and answers what the hook's subscribers planned beside the status and that same target.
+    track), handing it the moment the round is ended at as `now`, and answers what the hook's subscribers planned beside the status and that same target.
     From any other status it answers None, writes nothing and calls no subscriber: the round keeps
     its status, unmarked, and no audit is written."""
     from leaguebot.core.services.seasons.season_service import end_round_not_held_on
@@ -819,7 +820,7 @@ async def test_end_round_not_held_on_moves_only_a_round_awaiting_results_or_repo
                 "round_id": ROUND_ID + ended, "division_id": DIVISION_ID, "division_name": "Pro",
                 "season_id": SEASON_ID, "season_number": 3, "round_number": ended + 1,
                 "track_name": None,
-            })]
+            }, {"now": NOW})]
             assert answer.target == handed[0][2], "the round's target, handed back"
             assert await _round_statuses(db) == [
                 "CANCELLED" if n == ended else status for n, status in enumerate(statuses)

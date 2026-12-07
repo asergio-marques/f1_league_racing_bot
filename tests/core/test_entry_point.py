@@ -336,6 +336,17 @@ async def test_every_round_kind_has_its_advance_step_after_build(tmp_path):
     assert missing == []
 
 
+async def test_each_module_marks_the_kind_a_called_off_round_keeps_after_build(tmp_path):
+    """Straight after `build`, core's round jobs name as kept when a round is called off exactly
+    weather's Phase 1, attendance's check-in call and results' submission, each marked by the
+    module whose job it is as it signs its kinds up."""
+    from tests.support.round_jobs import KEPT_WHEN_CALLED_OFF
+
+    bot = await built_bot(tmp_path, now=_NOW)
+
+    assert bot.round_jobs.kept_kinds == KEPT_WHEN_CALLED_OFF
+
+
 #: Each module's part of a cancellation of rounds, as the module names it: the moment's hook on
 #: the bot, the module, the subscriber, and what the test calls it.
 _CANCELLATION_PARTS = (
@@ -529,10 +540,11 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     of a round whose open submission has accepted results; the rounds called off, results' close of
     their empty submissions, then attendance's take-down of their calls; the notices posted for a
     division, each handed the save's connection, the scope and the division told, attendance's
-    check-in notice, then weather's forecast note, then results' results note; and the steps a
-    module plans, results' deletion of a submission channel, attendance's take-down of a call,
-    attendance's reading of a round's check-in record, then attendance's check-in notice, weather's
-    forecast note and results' results note. A round's leads read: attendance's check-in, then
+    check-in notice, then weather's forecast note, then results' results note; and the steps the
+    modules plan, by name: results' deletion of a submission channel, attendance's take-down of a
+    call, its reading of a round's check-in record and its check-in notice, weather's forecast note
+    and its deletions of a forecast and of a forecast's part, and results' results and standings
+    notes (#757). A round's leads read: attendance's check-in, then
     weather's forecasts, then results' submission; no round's timing windows read is made. A round
     amended: as it is judged,
     attendance's judgement of its check-in, then weather's of its forecasts; inside the
@@ -658,14 +670,15 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     called.clear()
     cancellation_handed.clear()
     told = {"division_id": 0, "division_name": "Pro", "season_id": 0}
-    await bot.cancellation_notices.call(None, SCOPE_ROUND, told)
+    await bot.cancellation_notices.call(None, SCOPE_ROUND, told, now=_NOW)
     assert called == [part for each, _module, _name, part in _CANCELLATION_PARTS
                       if each == "cancellation_notices"]
     # Each part is handed the save's connection, the scope, then the division told.
     assert cancellation_handed == [(None, SCOPE_ROUND, told)] * len(called)
-    assert [sorted(steps) for steps in bot.cancellation_steps.call()] == [
-        ["delete_channel"], ["take_down_call"], ["read_check_in"], ["notify_checkin"],
-        ["notify_forecast"], ["notify_results"],
+    assert sorted(name for steps in bot.cancellation_steps.call() for name in steps) == [
+        "delete_channel", "delete_forecast", "delete_forecast_part", "notify_checkin",
+        "notify_forecast", "notify_results", "notify_standings", "read_check_in",
+        "take_down_call",
     ]
     called.clear()
     await bot.round_leads_read.call()
