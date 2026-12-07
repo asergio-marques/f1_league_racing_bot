@@ -624,8 +624,6 @@ async def test_a_penalty_changed_with_no_season_to_recalculate_saves_the_value_a
 # ---------------------------------------------------------------------------
 
 
-NOT_ASKED_FIRST = "#722: a penalty change mid-season is saved without asking first"
-
 #: The change a penalty command asks of the queue.
 NO_SHOW_SETTING = "attendance.setting.no_show_penalty"
 
@@ -727,7 +725,6 @@ async def test_apply_carries_the_change_and_cancel_changes_nothing(tmp_path, pre
         assert f"cancelled by {NAMED}" in cancels[0]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_ASKED_FIRST)
 async def test_a_penalty_change_panel_left_to_lapse_changes_nothing_and_is_recorded(tmp_path):
     """As above: manager 77 runs `/attendance config no-show-penalty 4` and nobody answers the
     panel before it lapses; the queue is run. The penalty is still 1, no change of it was asked,
@@ -753,7 +750,9 @@ async def test_a_penalty_change_panel_left_to_lapse_changes_nothing_and_is_recor
     assert "/attendance config no-show-penalty" in lapses[0]
     assert f"lapsed unconfirmed (started by {NAMED})" in lapses[0]
     [at_next_start] = lapses_at_next_start(await change_rows(league.db_path))
-    assert at_next_start.splitlines()[0] == lapses[0].splitlines()[0]
+    # The log channel's line carries the mention in backticks, as the output router writes it.
+    lapse = lapses[0].splitlines()[0].replace(f"`<@{MANAGER_ID}>`", f"<@{MANAGER_ID}>")
+    assert at_next_start.splitlines()[0] == lapse
 
 
 #: What stands in the way of the season's recalculation, each changing the league and returning
