@@ -414,7 +414,6 @@ async def _taken(channel: Any, *, held: frozenset[int] = frozenset()) -> set[int
     return {message.id for message in await purgeable(channel, _ME, held, _CONFIRMED)}
 
 
-@pytest.mark.xfail(strict=True, reason="#753: there is no purge choosing the messages to delete yet")
 async def test_a_purge_deletes_only_the_bot_s_messages():
     """Channel 700 holds, oldest first, the bot's stale message 11, a member's message 12 and the
     bot's stale message 13, all posted the day before the purge was confirmed. The purge takes 11
@@ -428,7 +427,6 @@ async def test_a_purge_deletes_only_the_bot_s_messages():
     assert await _taken(channel) == {11, 13}
 
 
-@pytest.mark.xfail(strict=True, reason="#753: there is no purge choosing the messages to delete yet")
 async def test_a_purge_leaves_the_posts_the_bot_relies_on():
     """Channel 700 holds three of the bot's messages from the day before: 21, a post some part of
     the bot still holds a record of (a lineup, say); 22, a post still carrying a button (as a
@@ -445,7 +443,6 @@ async def test_a_purge_leaves_the_posts_the_bot_relies_on():
     assert await _taken(channel, held=frozenset({21})) == {23}
 
 
-@pytest.mark.xfail(strict=True, reason="#753: there is no purge choosing the messages to delete yet")
 async def test_a_purge_spares_what_was_posted_after_it_was_confirmed():
     """Channel 700 holds the bot's message 31, posted a minute before the purge was confirmed,
     32 posted the moment it was confirmed (its own acknowledgement, say) and 33 a minute after.
@@ -515,7 +512,6 @@ async def _seed_channels(db) -> None:
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#753: there is no purge choosing its channels yet")
 async def test_a_purge_with_no_channel_covers_every_configured_channel_but_the_log(tmp_path):
     """The league holds every kind of channel `_seed_channels` gives, over a completed season and
     a live one. A purge naming no channel covers every one of them the bot posts to or reads
@@ -575,7 +571,6 @@ async def _preview(path: str, guild: Any, *, channel_id: int | None) -> Any:
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#753: there is no purge preview to refuse the log channel")
 async def test_a_purge_naming_the_log_channel_is_refused(tmp_path):
     """The log channel 101 holds a stale message of the bot's. A league admin asks to purge 101
     by name: the preview refuses it, saying it is the log channel, counts nothing, and never
@@ -600,7 +595,6 @@ _UNREACHABLE = [
 
 
 @pytest.mark.parametrize("manage", _UNREACHABLE)
-@pytest.mark.xfail(strict=True, reason="#753: there is no purge preview to pass a channel over")
 async def test_a_purge_refuses_a_channel_it_cannot_clear_when_named_and_passes_it_over_in_a_sweep(
     tmp_path, manage
 ):
