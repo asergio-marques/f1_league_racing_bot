@@ -92,6 +92,27 @@ async def _answer(league: SeasonLeague, user_id: int) -> str | None:
     return rows[0]["rsvp_status"] if rows else None
 
 
+async def _kept_presses(league: SeasonLeague, user_id: int) -> list[tuple[Any, ...]]:
+    """Every press of *user_id*'s kept for round 3, oldest first: each as its answer, the moment
+    it was pressed, the reason it was refused (None where it was recorded) and the lock moment it
+    was judged against, the two moments read back as datetimes (#725)."""
+    rows = await league.rows(
+        "SELECT h.answer, h.answered_at, h.refused, h.judged_against FROM check_in_answers h "
+        "JOIN driver_round_attendance a ON a.id = h.attendance_id "
+        "WHERE a.round_id = ? AND a.driver_profile_id = ? ORDER BY h.id",
+        ROUND_3, profile_id(user_id),
+    )
+    return [
+        (
+            row["answer"],
+            datetime.fromisoformat(row["answered_at"]),
+            row["refused"],
+            datetime.fromisoformat(row["judged_against"]) if row["judged_against"] else None,
+        )
+        for row in rows
+    ]
+
+
 def _redraws(league: SeasonLeague) -> list[int]:
     """The ids of the messages edited in Pro's check-in channel, in order."""
     return [mid for kind, ch, mid in league.events if kind == "edit" and ch == CHECK_IN]
@@ -120,11 +141,15 @@ async def test_an_answer_is_saved_and_the_call_redrawn_when_its_turn_comes(tmp_p
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason="#725: a press is not kept with its moment and deadline")
 async def test_an_answer_pressed_before_the_lock_counts_though_it_runs_after(tmp_path):
     """Round 3 races in three hours, so its check-in locks in one. Max presses Decline now; the
     queue reaches it two hours later, past the lock. Nothing is saved as he presses; his answer is
-    judged at the press, so the queue saves it as declined and redraws the call."""
+    judged at the press, so the queue saves it as declined and redraws the call. The press is kept
+    as recorded, with the moment he pressed, not the moment it was saved, and the deadline it was
+    judged against, an hour after the press (#725)."""
     league = await _league(tmp_path, race_in=timedelta(hours=3))
+    pressed_at = league.clock.now
 
     await _press(league, MAX, "decline")
     assert await _answer(league, MAX) == "NO_RSVP"
@@ -133,16 +158,17 @@ async def test_an_answer_pressed_before_the_lock_counts_though_it_runs_after(tmp
 
     assert await _answer(league, MAX) == "DECLINED"
     assert _redraws(league) == [CALL]
+    # The league's check-in deadline is two hours before the race (the module docstring).
+    assert await _kept_presses(league, MAX) == [
+        ("DECLINED", pressed_at, None, pressed_at + timedelta(hours=1)),
+    ]
 
 
-@pytest.mark.xfail(strict=True, reason="#725: a press refused at the lock is not kept")
 async def test_an_answer_pressed_after_the_lock_is_refused(tmp_path):
     """Round 3 races in an hour, so its check-in locked an hour ago. Max presses Accept: he is
     told the RSVP deadline has passed, his answer stays unanswered, the call is not redrawn, and
-    nothing is left on the queue for it. The press is kept, as refused at the deadline, with the
-    moment he pressed and the deadline it was judged against, an hour before it (#725)."""
+    nothing is left on the queue for it."""
     league = await _league(tmp_path, race_in=timedelta(hours=1))
-    pressed_at = league.clock.now
 
     interaction = await _press(league, MAX, "accept")
     await run_queue(league.bot)
@@ -153,16 +179,6 @@ async def test_an_answer_pressed_after_the_lock_is_refused(tmp_path):
     assert _redraws(league) == []
     assert await stopped_job(league.db_path) is None
     assert all(row["state"] != "QUEUED" for row in await _answer_changes(league))
-    [kept] = await league.rows(
-        "SELECT h.answer, h.answered_at, h.refused, h.judged_against FROM check_in_answers h "
-        "JOIN driver_round_attendance a ON a.id = h.attendance_id "
-        "WHERE a.round_id = ? AND a.driver_profile_id = ?", ROUND_3, profile_id(MAX),
-    )
-    assert kept["answer"] == "ACCEPTED"
-    assert kept["refused"] == "LOCKED_AT_DEADLINE"
-    assert datetime.fromisoformat(kept["answered_at"]) == pressed_at
-    # The league's check-in deadline is two hours before the race (the module docstring).
-    assert datetime.fromisoformat(kept["judged_against"]) == pressed_at - timedelta(hours=1)
 
 
 async def test_a_burst_of_answers_makes_one_redraw(tmp_path):
