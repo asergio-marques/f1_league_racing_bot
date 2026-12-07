@@ -518,6 +518,7 @@ _HELD_FOR_THE_CATCH_UP = {
     "attendance config autosack", "attendance config autoreserve", "attendance sync",
     "bot pack", "bot factory-reset",
     "test-mode backup save", "test-mode backup lock", "test-mode backup restore",
+    "test-mode purge",
 }
 
 
@@ -538,7 +539,7 @@ def _the_wait_of(callback):
 
 async def test_the_off_queue_commands_wait_for_the_catch_up(monkeypatch):
     """The bot has restarted and holds its change queue for the catch-up. Of every command the
-    signup, attendance, bot and test-mode cogs carry, exactly the twenty-three listed in
+    signup, attendance, bot and test-mode cogs carry, exactly the twenty-four listed in
     `_HELD_FOR_THE_CATCH_UP` wear the wait, `/attendance sync` among them; `/attendance config show`
     and `/test-mode backup status`, which change nothing, do not. A league manager then invokes one held
     command of each cog (`/signup nationality`, `/attendance config no-rsvp-penalty`, `/bot pack`,
