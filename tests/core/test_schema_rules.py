@@ -447,6 +447,17 @@ async def test_a_classification_post_s_occasions_match_the_enum(db_path):
     )
 
 
+async def test_the_standings_kept_choices_match_the_enum(db_path):
+    """How many rounds' standings a standings channel keeps is written twice, in the CHECK list
+    on `results_module_config.standings_kept` and in results' `StandingsKept`, and must not
+    drift."""
+    from leaguebot.results.models.standings_kept import StandingsKept
+
+    assert _check_list(db_path, "results_module_config", "standings_kept") == {
+        k.value for k in StandingsKept
+    }
+
+
 def _draw(db: sqlite3.Connection, phase: int, status: str = "ACTIVE") -> None:
     """Store a draw of *phase* for round 1 of Pro, in *status*."""
     db.execute(

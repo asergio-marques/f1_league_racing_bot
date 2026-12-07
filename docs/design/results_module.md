@@ -78,7 +78,10 @@ snapshot of whoever leads it: a posting's ids sit on a row whose identity is the
 reorders and drops snapshot rows. `set_standings_message_id_on` writes it and
 `_drop_superseded_driver_rows` leaves it alone (their docstrings). A division's opening and final
 classifications have no round to key them by, so their ids sit in `classification_posts`, keyed by
-the division and the occasion, written in the record that marks their posting done.
+the division and the occasion, written in the record that marks their posting done. Where the
+league keeps only the latest round's standings, the post that takes an earlier round's standings or
+the opening classification down clears their ids in the record that marks its own posting done
+(`_record_standings_post`; below, "Posting and reposting a batch"), so that nothing later reaches for a message already gone.
 
 **Called-off notes**
 
@@ -116,10 +119,13 @@ the approval's save; only the approval of a points amendment replaces it
 | Table | One row is | Held to it by |
 |---|---|---|
 | `division_results_config` | one division's results, standings and verdicts channels, and whether its standings show reserves | keyed by the division |
-| `results_module_config` | results' switch | `CHECK (id = 1)` |
+| `results_module_config` | results' switch and the league's standings setting (`standings_kept`, one value for the league, read as every round where none was chosen) | `CHECK (id = 1)`; `CHECK` on `standings_kept`, `StandingsKept`, tied to it by `test_the_standings_kept_choices_match_the_enum` |
 
 `division_channels` writes each channel by an upsert naming its one column, and gives the channel it
-replaced back (its module docstring).
+replaced back (its module docstring). The switch-on and the switch-off write the switch the same
+way, an upsert naming `module_enabled`, never a replacement of the row, since the row also holds the
+standings setting, which a league finds as it stood when it turns results off and on again
+(`test_turning_results_off_and_on_keeps_the_standings_kept_setting`).
 
 ### Results' own columns on core's tables
 
@@ -207,7 +213,7 @@ beside the configurations it amends. The table names a service by its file.
 | `review/` | `review_open_change` (the review opened, its prompt put up, the appeals prompt put back, a stale review closed), `review_stage_change` (a staging), `review_confirm_change` (the approval question), `review_lock_change` (the locked channel's warning), `report_approval_change` and `appeals_approval_change` (the two approvals), `review_posting` (every posting job a review plans), `review_verdicts` (the verdict, sheet and sanction jobs), `review_changes` (what holds a round or a division), `review_prompts` (the prompts and the appeal records), `review_state` (what a review holds, and the store above), `penalty_service` (a penalty validated and applied), `verdict_records` (the verdict join), `verdict_announcement_service` (a verdict or a card posted, the banners' records, and the sanction's wording, which results hands the verdict's drawing), `penalty_wizard`, `penalty_review_views`, `appeals_review_views` (the review's buttons and forms) | `penalty_records`, `appeal_records`, `verdict_banner_messages`, `review_lock_warnings` |
 | `round_amendment/` | `amend_changes` (the amendment opened), `amend_turn_change` (each paste a turn, stage one recorded, the channel closed), `amend_end_changes` (the cancel, the lapse, the lapse's timer and the restart's recovery), `amendment_stage_changes` (the two stages approved), `amendment_writes` (the snapshot, the rewrite, the revert, the holds and the sweep), `amend_views` (Cancel Amendment) | `round_amend_channels`, `amend_drafts` |
 | `points/` | `points_config_service` (the league's configurations), `points_settings` (`/results config` and the reserves toggle as settings), `points_paste` (a points table pasted at once), `season_points_service` (attaching, the season's copy, validation, the staged changes and their install, and test mode's seeding, which sits beside `attach_config_on` because it attaches through it), `amendment_mode_service` and `amendment_settings` (the amendment mode and its settings), `points_amendment_change` (its approval), `points_amendment_faults` (what stops its publication), `scoring` (points applied to a session's rows) | the points tables, the season's copy and the modification store |
-| `standings/` | `standings_service` (standings computed, the snapshots and the cascade), `season_standings_posts` (the opening and final classifications, and the season's history reads), `standings_sync_change` | the snapshots |
+| `standings/` | `standings_service` (standings computed, the snapshots and the cascade), `season_standings_posts` (the opening and final classifications, and the season's history reads), `standings_sync_change`, `standings_settings` (the standings setting's reader, writer and `Setting`), `standings_kept_apply` (a division's standings channel put right once the setting is switched) | the snapshots, `results_module_config`'s `standings_kept` |
 | `publishing/` | `results_post_service` (a table or standings posted, edited and deleted, the standings posting's and the classifications' ids, the reserves flag, the repost faults), `results_drawing_composer` and `standings_drawing_composer` (a session's results, and a round's two standings, composed into the models the image module declares), `preview_sources` (results' share of the image module's `PreviewSources`), `rounds_sync_change`, `channel_move` (the posts of a moved results or standings channel carried across), `cancellation_notice` (the called-off note) | `round_standings_posts`, `classification_posts`, `called_off_notes` |
 | `module/` | `module_switch_settings` (the switch-on and the switch reader), `results_off_change` (the switch-off), `results_purge_service` (the season erased, and the delete, merge and pack hooks), `channel_settings` and `division_channels` (a division's channels), `fingerprint_areas`, `test_mode_steps`, `attendance_hook` (`AttendanceAfterReview`) | `division_results_config`, `results_module_config` |
 
@@ -255,8 +261,9 @@ drivers who started and were not disqualified (results specification, "After sub
 results" and "Sprint Race and Feature Race"). `results/models/` holds plain data: a session's result, a points
 configuration, a standings snapshot, the amendment mode's state, `PointsChanged` (what a points
 amendment changes: read by the review's diff, and formed by its approval, from one comparison),
-`RecoveryFailed` (below, "Errors and failures"), and `SWITCH_KEY` (`switch.py`), the key results'
-switch is read by.
+`RecoveryFailed` (below, "Errors and failures"), `StandingsKept` (`standings_kept.py`, whether a
+standings channel keeps every round's standings or only the latest, tied to its column's `CHECK`),
+and `SWITCH_KEY` (`switch.py`), the key results' switch is read by.
 
 ---
 
@@ -270,7 +277,7 @@ league is told.
 The code gives a results change one of three lanes:
 
 - **the league lane**, the default: every command's change, every approval, an opening, a swap, a
-  lapse, a sync and the switch;
+  lapse, a sync, the apply of the standings setting and the switch;
 - **the round's lane**, `channel:<submission channel>`, the conversation of a round's submission and
   its review: a paste's turn, the configuration's choice, a resubmission's start, a staging, the
   approval question, the locked channel's warning and its clear, the review's prompt put up, and
@@ -296,10 +303,11 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 |---|---|---|
 | `results.setting.config_*` (seven), `results.setting.amend_*` (four), `results.setting.reserves` | the `/results config` and `/results amend` commands that change a value, `/results reserves toggle` | a `Setting`: **the value and its audit entry** (`core.md`, "A league's settings") |
 | `results.setting.results_channel`, `standings_channel` | `/results channel results`, `standings` | a `Setting` that overtakes a stopped job (`Setting.repairs_the_bot`): **the column and the audit entry**; the setting's check, which refuses a move away from a channel that still stands (results specification, "Assigning channels to divisions"; core specification, "Building a season"); and, where the save replaced a channel, the `After` step `ask_carry`, which asks `results.channel.carry` only where the channel the posts stand in still stands and is not the channel set, and the sync's plan has posts up |
+| `results.setting.standings_kept` | `/results standings keep` | a `Setting`: **the column and the audit entry**; its check refuses only where results is off, with no season gate (results specification, "Standings"); and, where the save changed the value, the `After` step `ask_apply`, which asks `results.standings.kept_apply` once for each division of the live season (none with no live season), and answers a fault of its own by naming what was not done |
 | `results.setting.verdicts_channel` | `/results channel verdicts` | a `Setting` that overtakes a stopped job: **the column and the audit entry**; it carries nothing, and has no such refusal |
 | `module.on:results` | core's `/module enable results` | a `Setting`: before it, `check_kept_channels`; then **the flag, the clear of each channel another setting took, and the audit entries**; then the hub's refresh and the sweep armed, each an `After` step |
 | `module.off:results` | core's `/module disable results` | **`switch_off`**: the season erased, the flag down, attendance off where cascaded, the rounds waiting on results closed; `disarm_sweep`; one `take_down` for each message or channel; **`close`** |
-| `results.rounds.sync`, `results.standings.sync` | `/results rounds sync`, `/results standings sync` | each round's posts, each followed by the deletion of what it replaces; `close`. Repeatable |
+| `results.rounds.sync`, `results.standings.sync` | `/results rounds sync`, `/results standings sync` | each round's posts, each followed by the deletion of what it replaces (where only the latest round's standings are kept, the standings are the latest raced round's alone, and the post takes the earlier rounds' and the opening classification down); `close`. Repeatable |
 | `results.amend.open` | `/results rounds amend` | `plan_open`, which plans `delete_stale` (where a finished amendment's row stands) and the channel's creation; the channel made and recorded, which plans `post_opening`, the first prompt and `arm_lapse` |
 | `results.submission.open` | `/test-mode advance`, through `advance_step` | as under "A timer" |
 
@@ -357,15 +365,16 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 
 | Kind | Asked by | Jobs |
 |---|---|---|
-| `results.review.open` | the last paste, a swap, a resubmission's Cancel, a restart, or an approval whose `apply` a league admin discards | `names`; **`open`**: the snapshots, the review flag, the round's status, a return's flags cleared; the posting jobs; the prompt, and the old prompt's deletion; `close`†. A member's request hands the prompt to `results.review.prompt` on the round's lane |
+| `results.review.open` | the last paste, a swap, a resubmission's Cancel, a restart, or an approval whose `apply` a league admin discards | `names`; **`open`**: the snapshots (where only the latest round's standings are kept, the rounds after the reviewed one are worked out again with it: below, "Posting and reposting a batch"), the review flag, the round's status, a return's flags cleared; the posting jobs; the prompt, and the old prompt's deletion; `close`†. A member's request hands the prompt to `results.review.prompt` on the round's lane |
 | `results.review.prompt` | the review's or the report approval's `close` | the prompt (the appeals prompt for stage two) put up on the round's lane, with its line; `close`† |
 | `results.resubmission.swap` | the last resubmission draft | **`swap`**: the round's results replaced by the drafts, the drafts deleted, the review asked again |
-| `results.submission.all_cancelled` | the last paste, or the swap, where every session is cancelled | `names`; **`end_round`**†, through core's `end_round_not_held_on`; each session's line; the old tables and standings deleted; the later rounds' standings; the notices; the calendar; `ask_close` |
+| `results.submission.all_cancelled` | the last paste, or the swap, where every session is cancelled | `names`; **`end_round`**†, through core's `end_round_not_held_on`; each session's line; the old tables and standings deleted; the later rounds' standings (where only the latest round's are kept, the latest raced round's alone, which puts the round before back); the notices; the calendar; `ask_close` |
 | `results.submission.close_channel` | `results.submission.all_cancelled` | the closing line and the channel deleted, on the round's lane |
 | `results.amend.stage_one` | the last amendment draft | `names`; **`record_stage_one`**: the round snapshotted, the classification rewritten, points and standings recomputed, nothing posted |
 | `results.amend.prompt` | stage one's save, and the report stage's `close` | a stage's prompt put up, on the amendment's lane |
 | `results.amend.close` | an amendment ending itself (a refused paste, stage one refused) | the channel deleted, on the amendment's lane |
-| `results.channel.carry` | the save of a results or standings channel where the channel the posts stand in still stands, through `ask_carry` | `note_old_channel`: the old channel, as `channel_settings._where_posts_stand` found it when the carry was asked, recorded on posts that name none; `plan_carry`: the sync's plan of the division's tables or standings, each post followed by the deletion of its old message; `close`. On the league lane, behind any stopped job as a sync is |
+| `results.standings.kept_apply` | the save of the standings setting where it changed the value, through `ask_apply`, once for each division of the live season | `plan_apply`: the sync's plan of the division's standings (`plan_division_posts`, `standings_only`), which reads the setting; `close`. On the league lane, behind any stopped job as a sync is. Repeatable, its key the division and the value |
+| `results.channel.carry` | the save of a results or standings channel where the channel the posts stand in still stands, through `ask_carry` | `note_old_channel`: the old channel, as `channel_settings._where_posts_stand` found it when the carry was asked, recorded on posts that name none; `plan_carry`: the sync's plan of the division's tables or standings, each post followed by the deletion of its old message (where only the latest round's standings are kept, the standings are the latest raced round's alone); `close`. On the league lane, behind any stopped job as a sync is |
 
 **A hook.** Core's changes call results' functions inside their own saves (below, "How modules and
 core fit together"): the deletes and the pack, the rounds called off and made final, the season's
@@ -394,6 +403,30 @@ not stopped, and carries its line so the log channel says why (results specifica
 channels to divisions"); a new channel that has gone or that the bot cannot post in is refused,
 stopping the lane for the league to repair and press Retry. Its docstring
 (`publishing/channel_move`) holds the conditions and the line.
+
+**Switching the standings setting is a change of its own beside the setting, as the carry is**
+(results specification, "Standings"). The setting saves the value and stays a plain setting that
+never stops the queue; its check refuses only where results is off, since the setting is the
+league's and no season gates it. `ask_apply`, an `After` step, asks `results.standings.kept_apply`
+once for each division of the live season, in setup, being raced or pending completion, a called-off division included, and none
+with no live season, a completed season being an archive that is never changed. *Rejected:* putting
+the channels right as steps of the setting, which would let a refused post or deletion stop the
+lane at a setting; and leaving the channels to the next post, which the results specification
+rules out ("Standings": changing the setting changes every division's standings channel at once). The apply reuses the sync's plan rather than deleting around
+the latest round's standings, so a channel is never left with nothing where a post is refused, and
+it takes down what is no longer kept in the posting job (below), not in a plan of its own, which
+keeps one reading of what is superseded for the sync, a correction and the apply. **The apply's check
+is judged as it starts**: results off, the setting changed since (a later switch asked its own
+apply), no season or division left, a division with nothing raced and one with no standings channel
+are dropped with their reason in the log; **a division with an amendment open is dropped too**,
+since the amendment's rebuild applies the setting when approved and an apply now would publish
+unapproved standings (results specification, "A division with an amendment open shall commit
+nothing else"); a standings channel that is gone or lacks a permission is refused, which stops the
+lane for the league to put it right and press Retry, as the carry's does. Its docstring
+(`standings/standings_kept_apply`) holds the conditions and the lines. Where `ask_apply` itself
+fails, the setting stays saved and the reply names what was not done and the command that finishes
+it (`/results standings sync`, or `/results rounds amend` at pending completion, the sync being
+refused then).
 
 Each file's docstring holds its change's check, its jobs and the reason for each.
 
@@ -619,7 +652,29 @@ docstring holds the shape:
 - **The job reads its channel when it runs**, so a channel set while it stands stopped is posted to
   on its next try.
 - **A division is rebuilt whole and in round order**, a repost landing at the bottom of a
-  channel (`plan_division_posts`'s docstring).
+  channel (`plan_division_posts`'s docstring); where the league keeps only the latest round's
+  standings, whole means every round's results and the latest raced round's standings alone.
+- **Where only the latest round's standings are kept, the planners plan one standings job**, for
+  the latest raced round, wherever a round's own or a later round's would have been planned.
+  `plan_posts` reads it through `final_round_on`, the reading of "the last round with results";
+  `plan_division_posts` takes the last raced round of the rounds it plans, which is the same round.
+  **What it supersedes is decided when the job runs**, not when it is
+  planned: `_post_standings` reads the setting and the posts then standing, and plans a
+  `delete_message` after its new post for every other round's standings of the division and for the
+  opening classification, from the channel each was posted in, never for the final classification,
+  which stands beside the last round's. A reading at planning could be stale by the time the lane
+  reaches the job, and one reading in the job serves the sync, a correction and the apply alike
+  (`_superseded_standings`'s docstring). The job's result names what it superseded, and
+  `_record_standings_post` clears those ids from the result alone, with no read of its own, so that
+  the switch-off never reaches for a message already gone. A refused deletion stops the queue with
+  the old message standing, and a discarded one is named for deletion by hand, as any replaced
+  message is. A withdrawn round that leaves no raced round
+  plans none (results specification, "Standings").
+- **A late review recomputes the rounds after it under "only the latest"** (`open_review`, through
+  `cascade_recompute_from_round_on`): the latest round's stored standings are the ones posted, and
+  a round reviewed late is not it, so they must count it before they are posted. Under "every
+  round" the opening posts only the round's own standings, and the report and appeals approvals
+  recompute and repost the rounds after it, so the opening does not recompute them.
 - **A moved channel's posts are carried by the same plan**, `plan_division_posts` limited to the
   tables or to the standings, so that a carry posts and deletes as a sync does
   (`results.channel.carry`, under "What starts each change").
@@ -802,7 +857,7 @@ its own posts.
 | `config` | `ConfigCommands` | `add`, `remove`, `session`, `fl`, `fl-plimit`, `append`, `detach`, `list`, `view`, `bulk-session`, `xml-import` |
 | `amend` | `PointsAmendCommands` | `toggle`, `revert`, `session`, `fl`, `fl-plimit`, `bulk-session`, `review` |
 | `reserves` | `ReservesCommands` | `toggle` |
-| `standings` | `StandingsCommands` | `sync` |
+| `standings` | `StandingsCommands` | `sync`, `keep` |
 | `rounds` | `RoundsCommands` | `sync`, `amend` |
 | `channel` | `ChannelCommands` | `results`, `standings`, `verdicts` |
 
@@ -906,6 +961,9 @@ Each is stated where it lives and pinned by the test named.
 |---|---|---|
 | Scoring compares every row for the fastest lap, the posted holder skips the disqualified and non-starters | `track_fastest_lap_holder_id`'s docstring, beside `fastest_lap`'s module docstring | `test_a_disqualified_drivers_lowest_lap_does_not_pass_the_bonus_on` (scoring), `test_the_holder_is_marked_whether_or_not_it_scored` (its disqualified-driver case, the posted holder) |
 | A replacement is posted before the message it replaces is deleted | `review_posting`'s docstring | `test_a_replacement_is_posted_before_the_old_message_is_deleted` |
+| Switching results on or off upserts the switch's column and never replaces the row, which also holds the standings setting | the comments in `module_on_results`'s save and `results_off_change` | `test_turning_results_off_and_on_keeps_the_standings_kept_setting` |
+| Under "only the latest" the standings post decides what it supersedes when it runs, takes it down after its own post and clears its ids from its result alone, and never takes the final classification | `review_posting`'s `_superseded_standings` and `_record_standings_post` | `test_with_only_the_latest_kept_a_round_s_standings_replace_the_previous_round_s`, `test_with_only_the_latest_kept_the_final_classification_is_left_standing` |
+| The standings apply leaves a division with an amendment open to its rebuild | `standings_kept_apply`'s docstring | `test_a_division_with_an_amendment_open_is_left_to_its_rebuild_and_the_log_says_so` |
 | A round's standings posting is kept on its own row, never on a snapshot | `set_standings_message_id_on`, `_drop_superseded_driver_rows` | `test_a_recomputation_that_reorders_a_round_leaves_its_standings_posting_found` |
 | A posting's chunks are the ids recorded; nothing that follows it is deleted | `_send_chunked`, `_delete_posting` | `test_nothing_that_merely_follows_the_posting_is_deleted`, `test_a_posting_that_fails_part_way_takes_its_first_chunks_down` |
 | The opening re-judges the round as it comes up to run; nothing holds it back | `ask_round_start`, `submission_changes`' docstring | `test_a_round_whose_amendment_stopped_across_the_restart_moves_its_start_ahead_is_not_opened`, `test_the_late_job_and_the_catch_up_both_firing_open_the_round_once` |

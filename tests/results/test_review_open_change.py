@@ -44,6 +44,10 @@ import pytest
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.models.round import ROUND_CANCELLABLE, RoundStatus
 from leaguebot.results.models.points_config import SessionType
+from leaguebot.results.services.publishing.results_post_service import (
+    get_standings_message_id,
+    set_standings_message_id_on,
+)
 from tests.support.change_queue import (
     MEMBER_ID,
     SERVER_ID,
@@ -403,6 +407,83 @@ async def test_the_standings_are_ordered_by_the_names_they_are_posted_under(tmp_
             (ROUND_ID,),
         )
         assert [row[0] for row in await cursor.fetchall()] == [LEWIS, MAX]
+
+
+LATER_ROUND_ID = 22
+LATER_STANDINGS = 8870
+
+
+async def _round_four_raced_and_posted(league: ReviewLeague) -> None:
+    """Round 4 of Pro at Spa raced and final before round 3's review opens: Max (102) won with 25
+    points and Lewis (101) came second with 15, its standings counting round 4 alone (Max 25,
+    Lewis 15) and posted as message 8870 in the standings channel; the league keeping only the
+    latest round's standings."""
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "INSERT INTO results_module_config (id, module_enabled, standings_kept) "
+            "VALUES (1, 1, 'LATEST') ON CONFLICT(id) DO UPDATE SET standings_kept = 'LATEST'"
+        )
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, scheduled_at, format, "
+            "track_name, status) VALUES (?, ?, 4, '2026-02-08T18:00:00+00:00', 'NORMAL', "
+            "'Spa', 'FINAL')",
+            (LATER_ROUND_ID, DIVISION_ID),
+        )
+        session = await db.execute(
+            "INSERT INTO session_results (round_id, division_id, session_type, status) "
+            "VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE')",
+            (LATER_ROUND_ID, DIVISION_ID),
+        )
+        for position, (profile, driver, points) in enumerate(
+            ((MAX_PROFILE, MAX, 25), (LEWIS_PROFILE, LEWIS, 15)), start=1,
+        ):
+            await db.execute(
+                "INSERT INTO race_session_results (session_result_id, driver_user_id, "
+                "team_instance_id, finishing_position, outcome, base_time_ms, "
+                "points_awarded, driver_profile_id) "
+                "VALUES (?, ?, 3001, ?, 'CLASSIFIED', ?, ?, ?)",
+                (session.lastrowid, driver, position, 3_600_000 + position * 1000, points,
+                 profile),
+            )
+            await db.execute(
+                "INSERT INTO driver_standings_snapshots (round_id, division_id, driver_user_id, "
+                "standing_position, total_points) VALUES (?, ?, ?, ?, ?)",
+                (LATER_ROUND_ID, DIVISION_ID, driver, position, points),
+            )
+        await set_standings_message_id_on(
+            db, DIVISION_ID, LATER_ROUND_ID, LATER_STANDINGS,
+            message_ids=f"[{LATER_STANDINGS}]",
+        )
+        await db.commit()
+    league.channel(STANDINGS_CHANNEL).seed(LATER_STANDINGS, "round 4 standings")
+
+
+async def test_with_only_the_latest_kept_an_earlier_round_s_review_recomputes_the_latest_standings_it_posts(
+    tmp_path
+):
+    """Round 4 of Pro raced and posted (Max 25, Lewis 15) before round 3's results come in late,
+    the league keeping only the latest. Round 3's review opens (Lewis 25, Max 18): round 4's
+    standings are worked out again to count round 3 (Max 43, Lewis 40), and those are the
+    standings posted, as round 4's, under its own number; round 3's own standings are not
+    posted."""
+    league = await _league(tmp_path, name="open_latest")
+    await _round_four_raced_and_posted(league)
+
+    await _open(league)
+
+    assert await stopped_job(league.db_path) is None
+    async with get_connection(league.db_path) as db:
+        cursor = await db.execute(
+            "SELECT driver_user_id, total_points FROM driver_standings_snapshots "
+            "WHERE round_id = ? ORDER BY standing_position",
+            (LATER_ROUND_ID,),
+        )
+        assert [tuple(row) for row in await cursor.fetchall()] == [(MAX, 43), (LEWIS, 40)]
+    posted = await get_standings_message_id(league.db_path, DIVISION_ID, LATER_ROUND_ID)
+    content = league.channel(STANDINGS_CHANNEL).messages[posted].content
+    assert "Pro Round 4 " in content
+    assert "**43 pts**" in content and "**40 pts**" in content
+    assert await get_standings_message_id(league.db_path, DIVISION_ID, ROUND_ID) is None
 
 
 async def test_a_resubmission_says_so_on_both_posts(tmp_path):

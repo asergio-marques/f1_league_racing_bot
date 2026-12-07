@@ -1196,7 +1196,8 @@ async def test_the_admin_is_told_at_once_and_the_reply_is_updated_with_what_went
     assert updated_reply(interaction) == (
         f"{SUCCESS}\n🗑️ This season's results are gone: 1 session result(s) and 2 standings "
         "row(s) deleted, 3 results and standings message(s) and 0 verdict(s) removed, "
-        "1 round(s) closed with no results.\nPoints configurations and division channels are kept."
+        "1 round(s) closed with no results.\nPoints configurations, division channels and the "
+        "standings setting are kept."
     )
 
 

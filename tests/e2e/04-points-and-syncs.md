@@ -4,8 +4,9 @@ Restores the base and works the season's points from every side a league manager
 the points configurations the server holds and the copy the season took at approval, built by
 hand, by paste and by XML, with their refusals once the season is under way; one round raced and
 scored, so that there are standings to change; a mid-season amendment of the season's points,
-staged, reviewed, refused, approved and reverted, with the standings recomputed; and the two
-reposts, `/results rounds sync` and `/results standings sync`. Read [the README](README.md) first
+staged, reviewed, refused, approved and reverted, with the standings recomputed; the two
+reposts, `/results rounds sync` and `/results standings sync`; and the league's choice of what a
+standings channel keeps, `/results standings keep`. Read [the README](README.md) first
 for the step format and how to report a failure, and run [`00-base.md`](00-base.md) first: this
 spec reuses its **Fixture** throughout, and the results paste of
 [`01-full-season.md`](01-full-season.md) for Division 1's round 1.
@@ -1198,5 +1199,82 @@ division counts as having something to post once any round of it holds results, 
       ```
     - Nothing posted in `#d2-standings`: the opening classification of the approval stands.
 
+### What a standings channel keeps
+
+`/results standings keep` is the league's choice of what each standings channel keeps: every
+round's standings with the opening classification above them, as the base was built, or only the
+latest raced round's. Switching it puts every division's standings channel right at once, one job
+on the change queue for each division of the season; a division with nothing raced is left as it
+stands.
+
+89. **Do:** `/results standings keep rounds:Only the latest`
+
+    **Expect:**
+    - **Ack:** `Setting the standings channels to keep **only the latest** standings`
+    - **Then:** `✅ The standings channels now keep **only the latest** standings. Each division's standings channel is being changed to match.`
+    - **Posts** (`#d1-standings`): drivers and teams again, `Final Results`, with the totals of
+      step 87; then the pair step 87 posted, and the opening classification above it, drivers'
+      and teams', deleted. The channel holds round 1's standings alone. Nothing in
+      `#d1-results`, and nothing in `#d2-standings`, whose opening classification stands: Division
+      2 has nothing raced.
+    - **Log:** the setting's line, then one for each division:
+      ```
+      <you> | /results standings keep | Success
+        standings_kept: only the latest
+      ```
+      ```
+      <you> | putting Division 1's standings channel right | Success
+        division: Division 1
+        kept: only the latest
+      ```
+      followed, where a picture drew with notices, by the `⚠️ **Image notices**` section, as in
+      step 87; and
+      ```
+      ℹ️ The standings channel of **Division 2** was not changed to keep only the latest: no round of it has been raced yet.
+      ```
+
+90. **The value already held.** **Do:** step 89 again.
+
+    **Expect:**
+    - **Ack:** `Setting the standings channels to keep **only the latest** standings`
+    - **Then:** `ℹ️ Nothing changed: the standings channels already keep **only the latest** standings.`
+    - **Posts:** none, in either standings channel.
+    - **Log:**
+      ```
+      <you> | /results standings keep | Nothing changed
+        standings_kept: only the latest
+      ```
+
+91. **Do:** `/results standings sync division:Division 1`
+
+    **Expect:** as step 87, the sync now posting the latest raced round's standings alone: drivers
+    and teams again, `Final Results`, with the same totals, and the pair before them deleted. The
+    opening classification stays gone.
+
+92. **Do:** `/results standings keep rounds:Every round`
+
+    **Expect:**
+    - **Ack:** `Setting the standings channels to keep **every round's** standings`
+    - **Then:** `✅ The standings channels now keep **every round's** standings. Each division's standings channel is being changed to match.`
+    - **Posts** (`#d1-standings`): drivers and teams again, `Final Results`, with the same
+      totals, and the pair before them deleted. The opening classification is not brought back:
+      the channel reads round 1's standings alone, as though the setting had always been
+      "every round". Nothing in `#d2-standings`.
+    - **Log:**
+      ```
+      <you> | /results standings keep | Success
+        standings_kept: every round
+      ```
+      ```
+      <you> | putting Division 1's standings channel right | Success
+        division: Division 1
+        kept: every round
+      ```
+      with any `⚠️ **Image notices**` section, as in step 89; and
+      ```
+      ℹ️ The standings channel of **Division 2** was not changed to keep every round: no round of it has been raced yet.
+      ```
+
 The season is still ongoing, with Division 1's round 1 final and scored by the amended
-`Standard`, and the server's store holding `Standard` alone. Restore the base before the next spec.
+`Standard`, the standings channels keeping every round's standings again, and the server's store
+holding `Standard` alone. Restore the base before the next spec.

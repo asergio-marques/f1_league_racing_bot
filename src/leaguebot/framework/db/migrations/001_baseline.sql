@@ -710,7 +710,11 @@ CREATE TABLE "driver_portraits" (
 -- results_module_config
 CREATE TABLE "results_module_config" (
     id             INTEGER PRIMARY KEY CHECK (id = 1),
-    module_enabled INTEGER NOT NULL DEFAULT 0
+    module_enabled INTEGER NOT NULL DEFAULT 0,
+    -- How many rounds' standings a standings channel keeps (results' StandingsKept): every
+    -- round's, or only the latest. The league's setting, kept when the module is switched off.
+    standings_kept TEXT    NOT NULL DEFAULT 'EVERY_ROUND'
+        CHECK (standings_kept IN ('EVERY_ROUND', 'LATEST'))
 );
 
 -- points_config_store
