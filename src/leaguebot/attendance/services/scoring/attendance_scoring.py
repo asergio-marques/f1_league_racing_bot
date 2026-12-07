@@ -16,7 +16,7 @@ from typing import Any
 
 import aiosqlite
 
-from leaguebot.attendance.models.attendance import PardonType
+from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer, PardonType
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.round import RoundStatus
 from leaguebot.core.services.drivers.team_service import TeamService
@@ -281,11 +281,11 @@ async def distribute_attendance_points(
         # "Checked-in" = any RSVP response (ACCEPTED/TENTATIVE/DECLINED).
         # "Failure to check-in" = NO_RSVP.
         base = 0
-        if rsvp == "NO_RSVP":
+        if rsvp == NO_ANSWER:
             base = no_rsvp_pen + (absent_pen if not attended else 0)
-        elif rsvp == "ACCEPTED" and not attended:
+        elif rsvp == CheckInAnswer.ACCEPTED and not attended:
             base = no_show_pen
-        elif rsvp in {"TENTATIVE", "DECLINED"} and not attended:
+        elif rsvp in {CheckInAnswer.TENTATIVE, CheckInAnswer.DECLINED} and not attended:
             base = absent_pen
 
         # Load pardons for this DRA row.
@@ -327,7 +327,7 @@ async def distribute_attendance_points(
         for r in round_rows
         if r["driver_profile_id"] in reserve_ids
         and r["assigned_team_id"] is not None
-        and r["rsvp_status"] == "ACCEPTED"
+        and r["rsvp_status"] == CheckInAnswer.ACCEPTED
     ]
 
     for row in reserve_dra_rows:

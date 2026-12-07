@@ -16,6 +16,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
+from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer
 from leaguebot.attendance.models.switch import SWITCH_KEY
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult
@@ -32,10 +33,10 @@ READ_CHECK_IN = "read_check_in"
 
 #: The order the audit lists the answers in, and the words it lists them under.
 _ANSWERS = (
-    ("ACCEPTED", "accepted"),
-    ("TENTATIVE", "tentative"),
-    ("DECLINED", "declined"),
-    ("NO_RSVP", "no answer"),
+    (CheckInAnswer.ACCEPTED, "accepted"),
+    (CheckInAnswer.TENTATIVE, "tentative"),
+    (CheckInAnswer.DECLINED, "declined"),
+    (NO_ANSWER, "no answer"),
 )
 
 

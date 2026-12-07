@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import discord
 
+from leaguebot.attendance.models.attendance import CheckInAnswer
 from leaguebot.attendance.models.switch import SWITCH_KEY
 from leaguebot.attendance.services.check_in.check_in_answer_changes import ask_check_in_answer
 from leaguebot.framework.utils.league_bot import bot_of
@@ -17,10 +18,10 @@ from leaguebot.framework.utils.log_lines import refuse
 # ── RSVP button interaction handler (T011 / T012 / T014) ─────────────────────
 
 # Status string mapped from button action name
-_ACTION_TO_STATUS = {
-    "accept":   "ACCEPTED",
-    "tentative": "TENTATIVE",
-    "decline":  "DECLINED",
+_ACTION_TO_STATUS: dict[str, CheckInAnswer] = {
+    "accept":   CheckInAnswer.ACCEPTED,
+    "tentative": CheckInAnswer.TENTATIVE,
+    "decline":  CheckInAnswer.DECLINED,
 }
 
 #: Each button's label as a log line names it, without its emoji.

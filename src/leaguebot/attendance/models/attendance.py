@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import Final
 
 #: The kinds of attendance's four check-in changes. Core names none of them: attendance asks for
 #: each itself and reads what is still unfinished of each for its own steps of `/test-mode
@@ -11,6 +12,25 @@ CHECK_IN_CALL = "attendance.check_in.call"
 CHECK_IN_LAST_NOTICE = "attendance.check_in.last_notice"
 CHECK_IN_DEADLINE = "attendance.check_in.deadline"
 CHECK_IN_CLEAN_UP = "attendance.check_in.clean_up"
+
+
+class CheckInAnswer(str, Enum):
+    """The three answers a driver gives a check-in call, as `rsvp_status` and
+    `check_in_answers.answer` record them.
+
+    Written twice, in the history column's CHECK list and here; a test ties the two. A driver
+    who has not answered holds `NO_ANSWER` instead, which is no answer and so no member. The
+    `str` mixin keeps a member equal to, and hashing as, the plain word the row holds.
+    """
+
+    ACCEPTED = "ACCEPTED"
+    TENTATIVE = "TENTATIVE"
+    DECLINED = "DECLINED"
+
+
+#: What `rsvp_status` holds before a driver has answered. Kept apart from `CheckInAnswer`, which
+#: is the three answers a driver can give.
+NO_ANSWER: Final = "NO_RSVP"
 
 
 class SanctionKind(str, Enum):
@@ -72,7 +92,7 @@ class DriverRoundAttendance:
     round_id: int
     division_id: int
     driver_profile_id: int
-    rsvp_status: str        # NO_RSVP | ACCEPTED | TENTATIVE | DECLINED
+    rsvp_status: str        # `NO_ANSWER`, or a `CheckInAnswer`'s value
     accepted_at: str | None
     assigned_team_id: int | None
     is_standby: bool

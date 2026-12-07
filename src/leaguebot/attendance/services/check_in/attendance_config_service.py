@@ -22,7 +22,9 @@ import aiosqlite
 from leaguebot.attendance.models.attendance import (
     AttendanceConfig,
     AttendanceDivisionConfig,
+    CheckInAnswer,
     DriverRoundAttendance,
+    NO_ANSWER,
     RsvpEmbedMessage,
 )
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
@@ -128,7 +130,7 @@ def rsvp_lock(
     start = deadline_at + timedelta(hours=deadline_hours)
     if not is_reserve:
         return RsvpOutcome.LOCKED_AT_DEADLINE if now >= deadline_at else None
-    if found == "ACCEPTED":
+    if found == CheckInAnswer.ACCEPTED:
         return RsvpOutcome.LOCKED_ACCEPTED if now >= deadline_at else None
     return RsvpOutcome.LOCKED_AT_START if now >= start else None
 
@@ -331,7 +333,7 @@ class AttendanceService:
         ``accepted_at`` follows the ordinary rule above rather than a special case of it.
         Every other column takes the same default ``bulk_insert_attendance_rows_on`` gives it.
         """
-        accepted_at = now.isoformat() if status == "ACCEPTED" else None
+        accepted_at = now.isoformat() if status == CheckInAnswer.ACCEPTED else None
         return await AttendanceService._write_answer(
             db, round_id, division_id, driver_profile_id, status, accepted_at
         )
@@ -399,7 +401,7 @@ class AttendanceService:
             (round_id, division_id, driver_profile_id),
         )
         row = await cursor.fetchone()
-        found: str = row["rsvp_status"] if row is not None else "NO_RSVP"
+        found: str = row["rsvp_status"] if row is not None else NO_ANSWER
         locked = rsvp_lock(
             found, is_reserve=is_reserve, now=now, scheduled_at=scheduled_at,
             deadline_hours=deadline_hours,
@@ -408,7 +410,7 @@ class AttendanceService:
             return RsvpAnswer(locked, found)
         if found == status:
             return RsvpAnswer(RsvpOutcome.UNCHANGED, found)
-        accepted_at = now.isoformat() if status == "ACCEPTED" else None
+        accepted_at = now.isoformat() if status == CheckInAnswer.ACCEPTED else None
         recorded = await AttendanceService._write_answer(
             db, round_id, division_id, driver_profile_id, status, accepted_at
         )

@@ -39,6 +39,7 @@ import aiohttp
 import aiosqlite
 import discord
 
+from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer
 from leaguebot.attendance.services.check_in import rsvp_service
 from leaguebot.attendance.services.check_in.attendance_config_service import (
     AttendanceService,
@@ -90,18 +91,18 @@ BULK_COMMAND = "/attendance test rsvp"
 
 #: An answer as a log line gives it.
 STATUS_WORDS = {
-    "ACCEPTED": "accepted",
-    "TENTATIVE": "tentative",
-    "DECLINED": "declined",
-    "NO_RSVP": "no answer",
+    CheckInAnswer.ACCEPTED: "accepted",
+    CheckInAnswer.TENTATIVE: "tentative",
+    CheckInAnswer.DECLINED: "declined",
+    NO_ANSWER: "no answer",
 }
 
 #: An answer as the driver is told it.
 STATUS_LABELS = {
-    "ACCEPTED": "✅ Accepted",
-    "TENTATIVE": "❓ Tentative",
-    "DECLINED": "❌ Declined",
-    "NO_RSVP": "(no response)",
+    CheckInAnswer.ACCEPTED: "✅ Accepted",
+    CheckInAnswer.TENTATIVE: "❓ Tentative",
+    CheckInAnswer.DECLINED: "❌ Declined",
+    NO_ANSWER: "(no response)",
 }
 
 #: What a press the locks bar is told, by lock.
@@ -192,7 +193,7 @@ async def _facts(db: aiosqlite.Connection, payload: dict[str, Any]) -> _Facts | 
     )
     held = await cursor.fetchone()
     return _Facts(
-        found=held["rsvp_status"] if held is not None else "NO_RSVP",
+        found=held["rsvp_status"] if held is not None else NO_ANSWER,
         scheduled_at=round_facts.scheduled_at,
         deadline_hours=config_row["rsvp_deadline_hours"] or 0,
         is_reserve=seat.is_reserve,
@@ -244,7 +245,7 @@ def _success_line(ctx: OutcomeContext, *, not_redrawn: bool) -> str:
         return _bulk_success_line(ctx, not_redrawn=not_redrawn)
     saved = _saved(ctx) or {}
     status = ctx.payload["status"]
-    was = STATUS_WORDS.get(saved.get("found", "NO_RSVP"), saved.get("found", "NO_RSVP"))
+    was = STATUS_WORDS.get(saved.get("found", NO_ANSWER), saved.get("found", NO_ANSWER))
     line = f"{ctx.named} | {ctx.what} | Success\n  answer: {STATUS_WORDS[status]} (was: {was})"
     return line + "\n  call not redrawn" if not_redrawn else line
 
