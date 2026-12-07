@@ -447,8 +447,34 @@ async def test_a_division_with_no_verdicts_channel_stops_the_queue_at_its_headin
     assert await round_status(league.db_path) == "FINAL"
 
 
-async def test_a_discarded_appeals_apply_reopens_the_appeals_review(tmp_path):
+#: The earlier part of an appeals prompt too long for one message, the part carrying the buttons
+#: being `APPEALS_PROMPT` (#722).
+EARLIER_APPEALS_PART = 8903
+NOT_REOPENED_WHOLE = (
+    "#722: a discarded appeals approval's reopened review takes down only the last part of a "
+    "dead appeals prompt posted in several"
+)
+
+
+@pytest.mark.parametrize("split", [
+    pytest.param(False, id="one-message"),
+    pytest.param(True, id="several-parts",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_REOPENED_WHOLE)),
+])
+async def test_a_discarded_appeals_apply_reopens_the_appeals_review(tmp_path, split):
+    """The appeals approval's apply is discarded: nothing is changed, and the appeals review is
+    opened again with a fresh prompt in place of the dead one. Where the dead prompt was too long
+    for one message and was posted in two parts, the buttons on the second, both parts are taken
+    down (#722), though the press carries only the part with the buttons."""
     league = await _league(tmp_path)
+    if split:
+        async with get_connection(league.db_path) as db:
+            await db.execute(
+                "UPDATE round_submission_channels SET appeals_prompt_message_ids = ?",
+                (f"[{EARLIER_APPEALS_PART}, {APPEALS_PROMPT}]",),
+            )
+            await db.commit()
+        league.channel(SUBMISSION_CHANNEL).seed(EARLIER_APPEALS_PART, "appeals review, part 1")
     with points_fail():
         interaction = await _approve(league)
         await run_queue(league.bot)
@@ -461,6 +487,7 @@ async def test_a_discarded_appeals_apply_reopens_the_appeals_review(tmp_path):
     assert len(reopened) == 1
     assert reopened[0]["origin"] == "BOT"
     assert APPEALS_PROMPT not in league.channel(SUBMISSION_CHANNEL).messages
+    assert EARLIER_APPEALS_PART not in league.channel(SUBMISSION_CHANNEL).messages
     prompts = appeals_prompts(league)
     assert len(prompts) == 1
     assert await one(
