@@ -795,6 +795,8 @@ Each is stated where it lives and pinned by the test named.
 | A read of a round's leads creates no row | `attendance_hooks.round_leads` | `test_reading_a_round_s_window_writes_nothing` |
 | A cross-setting rule is judged by the setting's change as it starts | `attendance_settings`' docstring | `test_set_setting_refuses_a_timing_that_breaks_the_invariant` and its two companions |
 | A stored copy has one recompute, run on its caller's connection | `_recalculate_forward`'s docstring | the five tests of "The stored copies of derived figures" |
+| A report approval sets its round's status before it records the attendance, so that a round approved after a later one counts toward the later round's total | `report_approval_change`'s comment on the status | `test_a_round_approved_after_a_later_one_counts_in_the_later_round_s_total` |
+| The warning's projection mirrors each of the four writers' rebuilds | `sanction_warnings`' module docstring | `test_the_warning_names_exactly_whom_the_change_then_sanctions` |
 | The sync's recalculation and sanctions are one save, its cards later jobs | `attendance_sync_change`'s docstring | `test_a_stop_between_the_sanctions_and_their_cards_finishes_on_restart` |
 | A penalty's change stops the lane where Discord refuses its posts, as the sync's do | `penalty_recalculation`'s docstring | `test_a_penalty_change_s_card_discord_refuses_stops_the_queue_and_a_discard_names_it` |
 | A penalty's save refuses to recalculate on a Reserve capacity nobody read | `penalty_recalculation`'s docstring | `test_a_capacity_read_that_faults_ends_on_a_fault_and_never_stops_the_lane` |
