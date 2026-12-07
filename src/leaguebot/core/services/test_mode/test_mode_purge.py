@@ -107,20 +107,26 @@ async def purgeable(
     return taken
 
 
-def unreachable(guild: Any, channel_id: int) -> str | None:
-    """Why the purge cannot clear *channel_id*, naming it, or None where it can: the channel is
-    gone from the *guild* or is no text channel, or the bot lacks a permission it needs there. The
-    one wording a refusal and a pass-over both use, at the command and again at the change's
-    turn."""
+def clearable(guild: discord.Guild | None, channel_id: int) -> discord.TextChannel | str:
+    """The text channel *channel_id* of the *guild* where the bot may clear its messages, or why
+    it may not, naming the channel: it is gone from the server or is no text channel, or the bot
+    lacks a permission it needs there. The one judgement a refusal and a pass-over both rest on,
+    at the command and again at the change's turn."""
     mention = f"<#{channel_id}>"
     channel = None if guild is None else guild.get_channel(channel_id)
-    if not isinstance(channel, discord.TextChannel):
+    if guild is None or not isinstance(channel, discord.TextChannel):
         return f"{mention} is no longer on the server"
     permissions = channel.permissions_for(guild.me)
     missing = [name for attribute, name in _NEEDED if not getattr(permissions, attribute, False)]
     if missing:
         return f"the bot is missing {', '.join(missing)} in {mention}"
-    return None
+    return channel
+
+
+def refusal_text(reason: str) -> str:
+    """*reason*, as `clearable` gives it, as the sentence a purge naming that channel is refused
+    in, at the command and again at the change's turn."""
+    return f"❌ {reason[0].upper()}{reason[1:]}. Nothing was deleted."
 
 
 @dataclass(frozen=True)
@@ -140,7 +146,7 @@ class PurgePreview:
 
 async def preview(
     db_path: str,
-    guild: Any,
+    guild: discord.Guild,
     me: Any,
     *,
     channel_id: int | None,
@@ -152,7 +158,7 @@ async def preview(
     None, would take from each channel, as of *before*: the one call the command makes.
 
     A channel named outright is refused where it is the log channel, which a purge leaves alone
-    and is never read back, or where the bot cannot clear it (`unreachable`); in a purge naming
+    and is never read back, or where the bot cannot clear it (`clearable`); in a purge naming
     none, a channel the bot cannot clear is passed over and named instead. The held messages are
     asked of every part (*held_messages_read*) once, for every channel.
     """
@@ -167,19 +173,19 @@ async def preview(
         [channel_id] if channel_id is not None
         else list(await purge_channels(db_path, setting_channels_read=setting_channels_read))
     )
-    reachable: list[int] = []
+    reachable: dict[int, discord.TextChannel] = {}
     passed_over: list[int] = []
     for each in wanted:
-        reason = unreachable(guild, each)
-        if reason is None:
-            reachable.append(each)
+        found = clearable(guild, each)
+        if not isinstance(found, str):
+            reachable[each] = found
         elif channel_id is not None:
-            return PurgePreview(refusal=f"❌ {reason[0].upper()}{reason[1:]}. Nothing was deleted.")
+            return PurgePreview(refusal=refusal_text(found))
         else:
             passed_over.append(each)
     held = frozenset().union(*await held_messages_read.call())
     counts = {
-        each: len(await purgeable(guild.get_channel(each), me, held, before))
-        for each in reachable
+        each: len(await purgeable(channel, me, held, before))
+        for each, channel in reachable.items()
     }
     return PurgePreview(counts=counts, passed_over=tuple(passed_over))

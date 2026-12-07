@@ -748,7 +748,6 @@ def _purge_lines(league: Any) -> list[str]:
     return [line for line in sent if "/test-mode purge | Success" in line]
 
 
-@pytest.mark.xfail(strict=True, reason="#753: there is no core.test_mode_purge change yet")
 async def test_a_purge_is_refused_at_its_turn_once_test_mode_is_off(purge_league):
     """Channel 700 holds a stale message of the bot's. Admin confirms a purge of 700 while test
     mode is on; before its turn comes test mode is switched off. At its turn the purge is
@@ -769,7 +768,6 @@ async def test_a_purge_is_refused_at_its_turn_once_test_mode_is_off(purge_league
     assert purge_league.purged.deleted == []
 
 
-@pytest.mark.xfail(strict=True, reason="#753: there is no core.test_mode_purge change yet")
 async def test_a_purge_is_refused_where_the_bot_may_not_manage_messages_when_named(purge_league):
     """Channel 700 holds a stale message of the bot's, but the bot may not manage messages
     there. Admin confirms a purge naming 700: it is refused at once, the refusal naming the
@@ -793,7 +791,6 @@ async def test_a_purge_is_refused_where_the_bot_may_not_manage_messages_when_nam
     pytest.param("gone", id="gone"),
     pytest.param("no-manage-messages", id="no-manage-messages"),
 ])
-@pytest.mark.xfail(strict=True, reason="#753: there is no core.test_mode_purge change yet")
 async def test_a_purge_naming_no_channel_passes_over_one_it_cannot_clear_and_names_it(
     purge_league, unreachable
 ):
@@ -830,7 +827,6 @@ async def test_a_purge_naming_no_channel_passes_over_one_it_cannot_clear_and_nam
     assert "<#701>" in line
 
 
-@pytest.mark.xfail(strict=True, reason="#753: there is no core.test_mode_purge change yet")
 async def test_a_purge_writes_one_log_line_with_its_counts_and_names_a_discarded_delete(
     purge_league,
 ):
@@ -880,7 +876,6 @@ async def test_a_purge_writes_one_log_line_with_its_counts_and_names_a_discarded
     assert "could not delete: 1" in line
 
 
-@pytest.mark.xfail(strict=True, reason="#753: there is no core.test_mode_purge change yet")
 async def test_a_second_purge_of_the_same_channels_is_a_repeat_but_of_another_is_not(
     purge_league,
 ):

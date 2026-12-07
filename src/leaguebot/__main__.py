@@ -678,6 +678,7 @@ def register_change_types(bot: LeagueBot) -> None:
     from leaguebot.core.services.test_mode.test_mode_former_driver_change import (
         test_mode_former_driver_change,
     )
+    from leaguebot.core.services.test_mode.test_mode_purge_change import test_mode_purge_change
     from leaguebot.core.services.test_mode.test_roster_sign_up_change import (
         test_roster_sign_up_bulk_change,
     )
@@ -987,6 +988,7 @@ def register_change_types(bot: LeagueBot) -> None:
         )
     )
     bot.change_queue.register(test_mode_former_driver_change())
+    bot.change_queue.register(test_mode_purge_change(held_messages_read=bot.held_messages_read))
     bot.change_queue.register(test_roster_add_change(signed_up_read=bot.signed_up_read))
     bot.change_queue.register(
         test_roster_add_bulk_change(signed_up_read=bot.signed_up_read, modules=bot.module_service)
