@@ -141,7 +141,6 @@ async def test_an_answer_is_saved_and_the_call_redrawn_when_its_turn_comes(tmp_p
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#725: a press is not kept with its moment and deadline")
 async def test_an_answer_pressed_before_the_lock_counts_though_it_runs_after(tmp_path):
     """Round 3 races in three hours, so its check-in locks in one. Max presses Decline now; the
     queue reaches it two hours later, past the lock. Nothing is saved as he presses; his answer is

@@ -101,11 +101,29 @@ class RsvpOutcome(Enum):
 
 @dataclass(frozen=True)
 class RsvpAnswer:
-    """The result of `AttendanceService.answer_rsvp_on`: the *outcome*, and *found*, the answer
-    the driver held when it was decided (``NO_RSVP`` for a driver with no row)."""
+    """The result of `AttendanceService.answer_rsvp_on`: the *outcome*, *found*, the answer the
+    driver held when it was decided (``NO_RSVP`` for a driver with no row), and *judged_against*,
+    the moment the press was compared with (`lock_moment`), where a press was judged."""
 
     outcome: RsvpOutcome
     found: str
+    judged_against: datetime | None = None
+
+
+def lock_moment(
+    found: str,
+    *,
+    is_reserve: bool,
+    scheduled_at: datetime,
+    deadline_hours: int,
+) -> datetime:
+    """The moment from which an answer is barred to a driver holding *found*: the deadline, or the
+    round's start for a reserve who has not accepted. The one place the moment is chosen, so the
+    lock (`rsvp_lock`) and the record of what a press was judged against can never differ."""
+    deadline_at = derive_checkin_deadline(scheduled_at, deadline_hours)
+    if is_reserve and found != CheckInAnswer.ACCEPTED:
+        return deadline_at + timedelta(hours=deadline_hours)
+    return deadline_at
 
 
 def rsvp_lock(
@@ -126,13 +144,14 @@ def rsvp_lock(
     - any other reserve is locked at the round's start (``LOCKED_AT_START``);
     - a deadline of 0 puts the deadline at the round's start.
     """
-    deadline_at = derive_checkin_deadline(scheduled_at, deadline_hours)
-    start = deadline_at + timedelta(hours=deadline_hours)
+    locks_at = lock_moment(
+        found, is_reserve=is_reserve, scheduled_at=scheduled_at, deadline_hours=deadline_hours
+    )
+    if now < locks_at:
+        return None
     if not is_reserve:
-        return RsvpOutcome.LOCKED_AT_DEADLINE if now >= deadline_at else None
-    if found == CheckInAnswer.ACCEPTED:
-        return RsvpOutcome.LOCKED_ACCEPTED if now >= deadline_at else None
-    return RsvpOutcome.LOCKED_AT_START if now >= start else None
+        return RsvpOutcome.LOCKED_AT_DEADLINE
+    return RsvpOutcome.LOCKED_ACCEPTED if found == CheckInAnswer.ACCEPTED else RsvpOutcome.LOCKED_AT_START
 
 
 async def windows_on(db: aiosqlite.Connection) -> AttendanceWindows:
@@ -335,7 +354,8 @@ class AttendanceService:
         """
         accepted_at = now.isoformat() if status == CheckInAnswer.ACCEPTED else None
         return await AttendanceService._write_answer(
-            db, round_id, division_id, driver_profile_id, status, accepted_at
+            db, round_id, division_id, driver_profile_id, status, accepted_at,
+            answered_at=now, judged_against=None,
         )
 
     @staticmethod
@@ -346,11 +366,21 @@ class AttendanceService:
         driver_profile_id: int,
         status: str,
         accepted_at: str | None,
+        *,
+        answered_at: datetime,
+        judged_against: datetime | None,
     ) -> bool:
         """Write one driver's answer on *db* without committing, and say whether a row holds it.
 
         The one statement `upsert_rsvp_status_on` and `answer_rsvp_on` share, so the row an answer
         opens and the `accepted_at` it carries are decided in one place. The caller commits.
+
+        Where the write changed a row, the answer is appended to the row's history
+        (`check_in_answers`) in the same save, so the standing answer and the record of it are
+        never written apart: *answered_at* is the moment it was given, and *judged_against* the
+        lock moment (`lock_moment`) the press was compared with, None for a test-mode form entry,
+        which no lock judges. That moment is a record of the judgement made, not a copy to keep in
+        step with the deadline. A write that changed no row appends nothing.
         """
         cursor = await db.execute(
             """
@@ -363,7 +393,22 @@ class AttendanceService:
             """,
             (round_id, division_id, driver_profile_id, status, accepted_at),
         )
-        return cursor.rowcount > 0
+        if cursor.rowcount <= 0:
+            return False
+        await db.execute(
+            """
+            INSERT INTO check_in_answers (attendance_id, answer, answered_at, judged_against)
+            SELECT id, ?, ?, ? FROM driver_round_attendance
+             WHERE round_id = ? AND division_id = ? AND driver_profile_id = ?
+            """,
+            (
+                status,
+                answered_at.isoformat(),
+                judged_against.isoformat() if judged_against is not None else None,
+                round_id, division_id, driver_profile_id,
+            ),
+        )
+        return True
 
     @staticmethod
     async def answer_rsvp_on(
@@ -402,20 +447,24 @@ class AttendanceService:
         )
         row = await cursor.fetchone()
         found: str = row["rsvp_status"] if row is not None else NO_ANSWER
+        judged = lock_moment(
+            found, is_reserve=is_reserve, scheduled_at=scheduled_at, deadline_hours=deadline_hours
+        )
         locked = rsvp_lock(
             found, is_reserve=is_reserve, now=now, scheduled_at=scheduled_at,
             deadline_hours=deadline_hours,
         )
         if locked is not None:
-            return RsvpAnswer(locked, found)
+            return RsvpAnswer(locked, found, judged)
         if found == status:
-            return RsvpAnswer(RsvpOutcome.UNCHANGED, found)
+            return RsvpAnswer(RsvpOutcome.UNCHANGED, found, judged)
         accepted_at = now.isoformat() if status == CheckInAnswer.ACCEPTED else None
         recorded = await AttendanceService._write_answer(
-            db, round_id, division_id, driver_profile_id, status, accepted_at
+            db, round_id, division_id, driver_profile_id, status, accepted_at,
+            answered_at=now, judged_against=judged,
         )
         return RsvpAnswer(
-            RsvpOutcome.RECORDED if recorded else RsvpOutcome.NOT_RECORDED, found
+            RsvpOutcome.RECORDED if recorded else RsvpOutcome.NOT_RECORDED, found, judged
         )
 
     async def get_attendance_rows(

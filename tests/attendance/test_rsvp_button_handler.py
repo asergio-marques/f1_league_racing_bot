@@ -1189,7 +1189,6 @@ async def test_answer_rsvp_reports_an_answer_it_could_not_write(tmp_path):
     assert await _kept(db_path) == 0
 
 
-@pytest.mark.xfail(strict=True, reason=NO_HISTORY)
 async def test_answer_rsvp_keeps_every_answer_with_its_time(tmp_path):
     """The full-time driver answers tentative at `NOW`, then declined a minute later, both well
     before the deadline. Both are kept, in order, each with the moment it was given and the
