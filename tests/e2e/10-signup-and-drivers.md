@@ -7,7 +7,8 @@ question in the driver's own channel by you, a league admin, standing in for a d
 account; the review panel, with one signup approved, one rejected and one sent back for a
 correction and approved once corrected; `/test-mode roster sign-up-bulk`, the quick route; then
 `/signup close`, `/driver assign`, a refused `/driver assign-bulk` and the mid-season confirmation of the placements; and last
-`/driver sack` and `/driver move` on fake drivers. Every post and line of the signup names a fake
+`/driver sack` and `/driver move` on fake drivers, and a further seat in another division given
+two seated drivers mid-season, confirmed at once, by `/driver assign` and `/driver assign-bulk`. Every post and line of the signup names a fake
 driver by its test name, never by a mention. Read [the README](README.md) first for the step format and how to
 report a failure, and run [`00-base.md`](00-base.md) first: this spec reuses its **Fixture**
 throughout, every name, value and driver, and its conventions for the acknowledgement and the
@@ -52,9 +53,9 @@ to 9000000000000000045, so the three created at step 8 are given the IDs below.
 
 | ID | Driver | Created by | Becomes |
 |---|---|---|---|
-| 9000000000000000046 | Wade Walsh | `roster add`, step 8 | approved (step 29); `BRV`, then moved to `CHL` |
+| 9000000000000000046 | Wade Walsh | `roster add`, step 8 | approved (step 29); `BRV`, then moved to `CHL`; a further seat in Division 1's `Reserve` (step 50) |
 | 9000000000000000047 | Xavi Ximenez | `roster add`, step 8 | rejected (step 32) |
-| 9000000000000000048 | Yuri Yashin | `roster add`, step 8 | a correction round, then approved (step 37); `BRV` |
+| 9000000000000000048 | Yuri Yashin | `roster add`, step 8 | a correction round, then approved (step 37); `BRV`; a further seat in Division 1's `Reserve` (step 51) |
 | 9000000000000000049 | Zeno Zappa | `sign-up-bulk`, step 39 | `CHL`, then sacked |
 | 9000000000000000050 | Vito Vargas | `sign-up-bulk`, step 39 | turned down with `/driver reject` |
 
@@ -938,27 +939,73 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
         to: Charlie GP, Division 2
       ```
 
+50. **A further seat, confirmed at once.** Wade Walsh holds a confirmed seat in Division 2, so
+    mid-season he may be given a seat in a division where he holds none, confirmed at once, as a
+    move is (`driver_changes.driver_assign_change`). Every racing team of Division 1 is full; the
+    Reserve team always has a seat.
+
+    **Do:** `/driver assign user:9000000000000000046 division:Division 1 team:Reserve`
+
+    **Expect:**
+    - **Ack:** `Assigning **Wade Walsh** to **Reserve** in **Division 1**`
+    - **Then:** `✅ Assigned **Wade Walsh** to **Reserve** in **Division 1**, confirmed at once.`
+    - **Posts** (`#d1-lineup`): Division 1's lineup, as a picture, Wade Walsh among the reserves
+      with Willem Wouters and Xavier Xu, and the lineup the base posted there deleted. Nothing in
+      `#d2-lineup`: Wade Walsh keeps his seat at `Charlie GP` in Division 2.
+    - **Roles:** none granted: the driver is fake.
+    - **Log:**
+      ```
+      <you> | /driver assign | Success
+        user: Wade Walsh (<@9000000000000000046>)
+        team: Reserve
+        division: Division 1
+        confirmed at once
+      ```
+
+51. **The same from a pasted list.** Yuri Yashin holds a confirmed seat in Division 2, so his line
+    is placed as step 50 is, confirmed at once (`driver_assign_bulk_change`).
+
+    **Do:** `/driver assign-bulk`, and submit the form with:
+
+    ```
+    <@9000000000000000048>, Division 1, Reserve
+    ```
+
+    **Expect:**
+    - **Ack:** `Assigning **1** driver(s) from a pasted list`
+    - **Then:** `✅ Assigned **1** driver(s), **1** confirmed at once.`
+    - **Posts** (`#d1-lineup`): Division 1's lineup once, Yuri Yashin among the reserves with
+      Willem Wouters, Xavier Xu and Wade Walsh, and step 50's deleted. Nothing in `#d2-lineup`.
+    - **Roles:** none granted: the driver is fake.
+    - **Log:**
+      ```
+      <you> | /driver assign-bulk | Success
+        placed: 1
+        Yuri Yashin (<@9000000000000000048>) → Reserve in Division 1 (confirmed at once)
+      ```
+
 ---
 
 ## Part K — Restoring the base
 
-50. **Do:** steps 1 to 4 again: `/test-mode backup status`, `/test-mode backup restore` and
+52. **Do:** steps 1 to 4 again: `/test-mode backup status`, `/test-mode backup restore` and
     **♻️ Restore**, restart the bot and reload Discord.
 
     **Expect:** as steps 1 to 4: still `Readable: yes` and locked; `Started on a restored
     database.` in the host's log.
 
-51. **Do:** `/signup config view`
+53. **Do:** `/signup config view`
 
     **Expect:** as step 5: **Signups Open** `No`. The window, the five fake drivers and their
-    signups, and every placement of Part I are gone from the bot.
+    signups, and every placement of Parts I and J are gone from the bot.
 
 Discord is not restored with the database. Left behind by this spec, for you to delete by hand if
 you wish: the channels `#wade-walsh-signup`, `#xavi-ximenez-signup` and `#yuri-yashin-signup`,
 whose deletion a day on the restore has taken away with the scheduler's store; the
 `🔒 Signups are now closed.` notice of step 40 in `#signup`, which the base does not record; and
-the Division 2 lineup of step 49 in `#d2-lineup`, the base's own having been deleted at step 46.
-A later spec that opens signups, or posts Division 2's lineup, finds the message the base recorded
+the Division 2 lineup of step 49 in `#d2-lineup`, the base's own having been deleted at step 46;
+and the Division 1 lineup of step 51 in `#d1-lineup`, the base's own having been deleted at step 50.
+A later spec that opens signups, or posts either division's lineup, finds the message the base recorded
 gone and carries on (`standing_posts` passes over a message already deleted).
 
 The base is as `00-base.md` left it, its backup still saved and locked.
