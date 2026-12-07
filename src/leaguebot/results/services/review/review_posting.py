@@ -1186,9 +1186,14 @@ async def _superseded_standings(
             "SELECT * FROM classification_posts WHERE division_id = ? AND occasion = ?",
             (division_id, ClassificationOccasion.SEASON_OPENING.value),
         )).fetchone()
+        numbers = {
+            r.id: r.round_number
+            for r in await season_service.division_rounds_in_order_on(db, division_id)
+        }
     for row in rows:
+        what = f"round {numbers.get(int(row['round_id']), '?')}'s standings"
         for championship in _STANDINGS_ID_COLUMNS:
-            if _standing_messages(row, championship, present, "round's standings", found):
+            if _standing_messages(row, championship, present, what, found):
                 found.rounds.append((int(row["round_id"]), championship))
     if opening is not None:
         for championship in _STANDINGS_ID_COLUMNS:
