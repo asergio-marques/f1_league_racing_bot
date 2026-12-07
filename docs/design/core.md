@@ -462,7 +462,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `core.team_*` (four) | `/team add`, `modify`, `remove`, `reserve-role` | the list and the role mapping, audited | role moves |
 | `core.test_mode_toggle` | `/test-mode toggle` | the flag, the modules' part, the audit entries (its own and those the modules' part hands back); turned off, only the flag cleared: every fake driver is kept | the swap of the `/driver` and `/signup` commands, the jobs the modules hand back for what test mode posted, the backup deleted |
 | `core.test_mode_former_driver` | `/test-mode set-former-driver` | the flag and the audit entry | — |
-| `core.test_mode_purge` | `/test-mode purge` | nothing in the database; the line in the log channel | one deletion per bot message taken in the channels asked of, held and button-bearing posts left |
+| `core.test_mode_purge` | `/test-mode purge` | `close`, last: a save writing the line | before it: one `choose` for each channel previewed, then one `delete_message` for each message it chose |
 | `core.test_roster_add` | `/test-mode roster add` | the fake driver at Not Signed Up, with no seat, and the audit entry | — |
 | `core.test_roster_add_bulk` | `/test-mode roster add-bulk` | every driver of the file the server does not already hold, created at Not Signed Up with no seat, and an audit entry for each created; a held driver is left as it stands | — |
 | `core.test_roster_sign_up_bulk` | `/test-mode roster sign-up-bulk` | every driver of the list created as `add-bulk` creates one, a held driver at Not Signed Up taken as it stands, signed up and approved by signup's hook, and left Unassigned with no seat; an audit entry for each addition made, and signup's for each start and approval | — |
@@ -1051,32 +1051,24 @@ is the first job (`swap_test_mode_commands_step`). Whether a real driver stands 
 counted by `count_live_real_drivers`. `/test-mode nationality` is a `Setting`.
 
 **The purge clears what the parts do not hold, and asks each part what it holds.**
-`/test-mode purge` (`core.test_mode_purge`, `test_mode_purge_change`) deletes the bot's own
-messages in the channels it is asked of, and the parts' records of what the bot relies on, not a
-register, decide what is spared. Each table is its owner's alone (architecture.md, "Each table is
-read and written by its owner alone"), so core asks every part for the ids of the messages it holds
-through `held_messages_read`: core's own (the hub panel, the lineups, the calendars, the review
-prompts and the reports under them, and the stop notices still standing, read through
-`queue_records.notice_message_ids_on`) and each module's from its own service, whatever its switch,
-in any season. A guard test ties every column that records a message to one of those readers, so a
-column added later is refused until a reader holds it. A message still carrying a button is spared
-besides, held or not: a driver's signup-channel buttons are found by reading the channel back and
-their ids are kept nowhere, so the rule is theirs alone. The cut-off is the time of the
-confirmation, from the queue's clock and handed in, so that the purge's own acknowledgement and
-whatever the bot posts while it waits are left. The messages are chosen at the change's turn, not
-at the confirmation, so the preview's counts are advisory, and one deletion job is planned for each
-message chosen: a refusal by Discord stops the lane at that message, as for any post, and a
-discarded one is named in the outcome. A sweep covers the channels the bot posts to or reads from,
-as the factory reset's clean-up visits them, less the log channel and the channels the bot created,
-which only naming one reaches; the channels are asked of core's registry and of `setting_channels_read`,
-never named by a module's column, and each channel is read back through Discord, since the bot keeps
-no list of its own posts. The one repeat the queue refuses is the same purge (the channel named, or
-every channel), so a purge of another channel waits behind it. *Rejected:* one register of every
-post the bot makes, for it would be a second place to forget a post and every older post would be
-missing from it; widening the old clean command to a bounded count or a look-back, which could not
-tell a stale post from a live one and is retired; and an off-queue sweep as the factory reset's is,
-since a purge asks for one deletion at a time that a member can retry or discard and that the log
-records, which a reset that destroys the league has no use for.
+`/test-mode purge` (`core.test_mode_purge`, `test_mode_purge_change`) carries out the core
+specification's "Clearing the bot's posts", which holds its rules. Each table is its owner's alone
+(architecture.md, "Each table is read and written by its owner alone"), so core asks every part for
+the ids of the messages it holds through `held_messages_read`: core's own (the hub panel, the
+lineups, the calendars, the review prompts and the reports under them, and the stop notices still
+standing, read through `queue_records.notice_message_ids_on`) and each module's from its own
+service, whatever its switch, in any season. A guard test ties every column that records a message
+to one of those readers, so a column added later is refused until a reader holds it. A message still
+carrying a button is spared besides, held or not: a driver's signup-channel buttons are found by
+reading the channel back and their ids are kept nowhere, so the rule is theirs alone. The cut-off is
+the time of the confirmation, from the queue's clock and handed in. The messages are chosen in
+`choose`, at the change's turn, which plans one `delete_message` job for each message chosen, so a
+refusal by Discord stops the lane at that message as for any post. The channels of a sweep are
+asked of core's registry (`core_channels_on`) and of `setting_channels_read`, never named by a
+module's column, and each channel is read back through Discord, since the bot keeps no list of its
+own posts. *Rejected:* widening the old clean command to a bounded count or a look-back, which is
+retired for going against the full auditing the bot keeps; and an off-queue sweep as the factory
+reset's is, since the specification makes a confirmed clearing a change on the queue.
 
 **Six more test-mode commands are each a change of their own, in one shape:**
 `/test-mode set-former-driver` (`core.test_mode_former_driver`), the four roster commands of
