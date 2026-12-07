@@ -737,7 +737,7 @@ A final classification or a final attendance sheet drawn with notices is named i
 
 An archived season cannot be edited. Start the next one with `/season setup` and a new game edition; your team list, your modules and your `/bot init` settings all carry over.
 
-**You cannot build next season while this one is still live.** A server holds one live season at a time, whatever its stage, so the season has to be completed, cancelled or aborted before `/season setup` will start another. Archived seasons are not live and never get in the way: every completed and cancelled season you have ever run stays in the database, with its rounds, results, standings and driver histories intact, and the stats commands keep reading them.
+**You cannot build next season while this one is still live.** A server holds one live season at a time, whatever its stage, so the season has to be completed, cancelled or aborted before `/season setup` will start another. Archived seasons are not live and never get in the way: every completed season, and every season cancelled once it was raced, that you have ever run stays in the database, with its rounds, results, standings and driver histories intact, and the stats commands keep reading them.
 
 If you need to stop a season rather than finish it, which command depends on whether its signup window has opened: `/season abort` before, `/season cancel` from then on.
 
