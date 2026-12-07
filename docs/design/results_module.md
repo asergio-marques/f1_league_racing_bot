@@ -411,8 +411,8 @@ league's and no season gates it. `ask_apply`, an `After` step, asks `results.sta
 once for each division of the live season, in setup, being raced or pending completion, a called-off division included, and none
 with no live season, a completed season being an archive that is never changed. *Rejected:* putting
 the channels right as steps of the setting, which would let a refused post or deletion stop the
-lane at a setting; and leaving the channels to the next post, which the league's decision that a
-switch changes them at once rules out. The apply reuses the sync's plan rather than deleting around
+lane at a setting; and leaving the channels to the next post, which the results specification
+rules out ("Standings": changing the setting changes every division's standings channel at once). The apply reuses the sync's plan rather than deleting around
 the latest round's standings, so a channel is never left with nothing where a post is refused, and
 it takes down what is no longer kept in the posting job (below), not in a plan of its own, which
 keeps one reading of what is superseded for the sync, a correction and the apply. **The apply's check
