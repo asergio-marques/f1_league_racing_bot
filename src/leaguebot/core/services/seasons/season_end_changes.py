@@ -280,6 +280,7 @@ def _stage_refusal(payload: Mapping[str, Any], stage: SeasonStage | None) -> str
         return ABORT_ONLY_BEFORE
     return CANCEL_ONLY_ONCE_OPEN if stage in ABORT_STAGES else CANCEL_OVERTAKEN
 
+
 COMPLETED = "✅ Season marked as complete."
 SETTLE_DISCARDED = (
     "Nothing was completed: season {number} stands as it was. Run `/season complete` again."
@@ -897,14 +898,15 @@ def season_abort_change(
     """The change that aborts the season being set up; see the module.
 
     The payload is ``{"season_id", "command"}``, *command* being `BY_ABORT` (the default) or
-    `BY_CANCEL`: a season set up has no number until its placements are confirmed. The builder hands in the *seasons* service (the season the check reads), the
-    *scheduler* (whose job store holds the saved test-mode state's scheduler half), the
-    the team-role service, *roles* (which takes back roles), the hooks the modules sign up to
-    (*season_end_closes*, *drivers_returned*, *driver_returned_jobs*, *season_end_steps*,
-    *test_mode_flushed*, *drivers_deleted*), the hooks the season's deletion calls
-    (*rounds_deleted*, *divisions_deleted*, *season_deleted*), the hook each driver deleted calls
-    (*profiles_deleted*), the job that swaps `/driver` and `/signup` back where test mode was on (*swap_commands*)
-    and the queue's clock *now*, which stamps the driver pass's audit entry.
+    `BY_CANCEL`: a season being set up has no number until its placements are confirmed. The
+    builder hands in the *seasons* service (the season the check reads), the *scheduler* (whose
+    job store holds the saved test-mode state's scheduler half), the team-role service, *roles*
+    (which takes back roles), the hooks the modules sign up to (*season_end_closes*,
+    *drivers_returned*, *driver_returned_jobs*, *season_end_steps*, *test_mode_flushed*,
+    *drivers_deleted*), the hooks the season's deletion calls (*rounds_deleted*,
+    *divisions_deleted*, *season_deleted*), the hook each driver deleted calls
+    (*profiles_deleted*), the job that swaps `/driver` and `/signup` back where test mode was on
+    (*swap_commands*) and the queue's clock *now*, which stamps the driver pass's audit entry.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
