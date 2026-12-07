@@ -140,11 +140,15 @@ async def test_the_standings_note_is_silent_and_posts_only_to_the_standings_chan
 
 
 @pytest.mark.xfail(strict=True, reason="#757: results has no cancelled-notice change")
-async def test_the_cancelled_notice_change_is_dropped_once_the_division_is_cancelled(tmp_path):
+@pytest.mark.parametrize("why", ["division cancelled", "results off", "season completed"])
+async def test_the_cancelled_notice_change_is_dropped_once_the_division_is_cancelled(
+    tmp_path, why,
+):
     """Pro's round 3 was called off, and at its start results' cancelled-notice change is asked for
-    it, as the bot. Before the queue reaches it, Pro itself is cancelled. When the queue runs the
-    change is dropped as no longer due: it ends dropped, the queue does not stop, and Pro's results
-    and standings channels are sent nothing, the division's own cancellation carrying its notes."""
+    it, as the bot. Before the queue reaches it, Pro itself is cancelled, or results is switched
+    off, or the season is completed. When the queue runs the change is dropped as no longer due:
+    it ends dropped, the queue does not stop, and Pro's results and standings channels are sent
+    nothing, a cancelled division's own cancellation carrying its notes."""
     from leaguebot.results.services.publishing.cancellation_notice import ask_cancelled_notice
     from tests.support.change_queue import change_rows, run_queue, stopped_job
 
@@ -152,7 +156,12 @@ async def test_the_cancelled_notice_change_is_dropped_once_the_division_is_cance
     round_3 = round_id(PRO, 3)
     await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", round_3)
     await ask_cancelled_notice(league.bot.change_queue, league.db_path, round_3)
-    await league.write("UPDATE divisions SET status = 'CANCELLED' WHERE id = ?", PRO)
+    if why == "division cancelled":
+        await league.write("UPDATE divisions SET status = 'CANCELLED' WHERE id = ?", PRO)
+    elif why == "results off":
+        await league.switch("results", False)
+    else:
+        await league.write("UPDATE seasons SET status = 'COMPLETED', stage = 'COMPLETED'")
 
     await run_queue(league.bot)
 

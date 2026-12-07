@@ -1247,18 +1247,28 @@ _GONE_OR_CANCELLED = [
                  id="round cancelled, phase 2"),
     pytest.param("UPDATE divisions SET status = 'CANCELLED' WHERE id = ?", 1,
                  id="division cancelled"),
+    pytest.param("weather off", 1, id="round called off, weather off"),
+    pytest.param("season completed", 1, id="round called off, season completed"),
 ])
 async def test_a_phase_whose_round_is_gone_or_cancelled_before_its_turn_is_dropped(
     tmp_path, undone, phase,
 ):
     """Phase 1 of round 3 asked, and before its turn the round is gone from the database or Pro
     is cancelled; or Phase 2 asked, and before its turn the round is called off, a called-off
-    round keeping its Phase 1 alone (#757): the change is dropped at its check, nothing drawn or
-    posted and the queue not stopped."""
+    round keeping its Phase 1 alone (#757); or Phase 1 asked, and before its turn the round is
+    called off and then weather switched off, or the season completed (#757): the change is
+    dropped at its check, nothing drawn or posted, not even the cancellation note, and the queue
+    not stopped."""
     league = await _league(tmp_path)
     await _ask(league, phase)
     if undone == "DELETE":
         await _remove_round(league)
+    elif undone in ("weather off", "season completed"):
+        await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", ROUND)
+        if undone == "weather off":
+            await league.switch("weather", False)
+        else:
+            await league.write("UPDATE seasons SET status = 'COMPLETED', stage = 'COMPLETED'")
     else:
         await league.write(undone, PRO if "divisions" in undone else ROUND)
 

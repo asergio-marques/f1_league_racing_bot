@@ -363,19 +363,30 @@ async def test_a_call_asked_past_its_deadline_gives_up_and_clears_the_answers(tm
     assert [step["name"] for step in await step_rows(league.db_path, change["id"])] == ["give_up"]
 
 
-@pytest.mark.parametrize("why", ["division cancelled", "attendance off"])
+@pytest.mark.parametrize("why", [
+    "division cancelled", "attendance off", "called off, attendance off",
+    "called off, season completed",
+])
 async def test_a_call_for_a_cancelled_round_or_with_attendance_off_is_dropped(tmp_path, why):
-    """Pro is cancelled, round 4 with it, or attendance switched off, once the call is asked:
-    nothing is posted or recorded, not even a cancellation notice, and the queue does not stop.
-    (A round called off on its own is told at its call's moment instead: see
+    """Once the call is asked, Pro is cancelled, round 4 with it; or attendance is switched off;
+    or round 4 is called off on its own and then attendance switched off, or the season completed
+    (#757): nothing is posted or recorded, not even a cancellation notice, and the queue does not
+    stop. (A round called off on its own, its module on and its season running, is told at its
+    call's moment instead: see
     `test_a_call_due_for_a_called_off_round_posts_the_cancellation_notice_instead`.)"""
     league = await _call_league(tmp_path)
     await _ask(league)
     if why == "division cancelled":
         await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", ROUND_4)
         await league.write("UPDATE divisions SET status = 'CANCELLED' WHERE id = ?", PRO)
-    else:
+    elif why == "attendance off":
         await league.switch("attendance", False)
+    else:
+        await _called_off(league)
+        if why == "called off, attendance off":
+            await league.switch("attendance", False)
+        else:
+            await league.write("UPDATE seasons SET status = 'COMPLETED', stage = 'COMPLETED'")
 
     await run_queue(league.bot)
 
