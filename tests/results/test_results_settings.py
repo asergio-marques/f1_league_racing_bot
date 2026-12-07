@@ -681,24 +681,37 @@ async def test_choosing_the_standings_the_league_already_keeps_changes_nothing_a
     assert len(await change_rows(league.db_path)) == 1
 
 
-#: The second division of the live season, and a division of an earlier, completed season.
+#: The second division of the live season, a division of an earlier, completed season, and a
+#: division of the live season called off once it was under way.
 AM = 12
 OLD_DIVISION = 13
+CALLED_OFF = 14
+
+CALLED_OFF_FOLLOWS = (
+    "#721: a called-off division of the live season is asked no apply of its standings channel"
+)
 
 
-@pytest.mark.parametrize("season", [pytest.param(None, id="none"), "setup", "active", "pending"])
+@pytest.mark.parametrize("season", [
+    pytest.param(None, id="none"),
+    "setup",
+    pytest.param("active", marks=pytest.mark.xfail(strict=True, reason=CALLED_OFF_FOLLOWS)),
+    pytest.param("pending", marks=pytest.mark.xfail(strict=True, reason=CALLED_OFF_FOLLOWS)),
+])
 async def test_a_changed_standings_setting_asks_one_apply_for_each_division_of_the_live_season(
     tmp_path, season
 ):
     """`/results standings keep rounds:Only the latest` with season 1 in setup, under way, or
-    pending completion, its divisions Pro and Am, and an earlier season, completed, holding a
-    division of its own; and with that completed season alone, no season live. None is refused,
-    unlike the commands that belong to a season being raced: each is acknowledged, and once run
-    the league keeps only the latest and its Success line is written. With a season live the
-    reply confirms the setting and says each division's standings channel is being changed to
-    match; the bot asks one change putting a standings channel right for Pro and one for Am, each
-    naming its division and "only the latest", and none for the completed season's division. With no season live the reply only confirms the setting, and no change is
-    asked of any division's standings channel, the completed season's included."""
+    pending completion, its divisions Pro and Am, and once under way a third, Called off, called
+    off; an earlier season, completed, holding a division of its own; and with that completed
+    season alone, no season live. None is refused, unlike the commands that belong to a season
+    being raced: each is acknowledged, and once run the league keeps only the latest and its
+    Success line is written. With a season live the reply confirms the setting and says each
+    division's standings channel is being changed to match; the bot asks one change putting a
+    standings channel right for Pro, one for Am and, once under way, one for Called off, each
+    naming its division and "only the latest", and none for the completed season's division. With
+    no season live the reply only confirms the setting, and no change is asked of any division's
+    standings channel, the completed season's included."""
     league = await _league(tmp_path, season=season)
     async with get_connection(league.db_path) as db:
         if season is not None:
@@ -706,6 +719,12 @@ async def test_a_changed_standings_setting_asks_one_apply_for_each_division_of_t
                 "INSERT INTO divisions (id, season_id, name, tier, status, mention_role_id) "
                 "VALUES (?, ?, 'Am', 2, ?, 556)",
                 (AM, SEASON_ID, "SETUP" if season == "setup" else "ACTIVE"),
+            )
+        if season in ("active", "pending"):
+            await db.execute(
+                "INSERT INTO divisions (id, season_id, name, tier, status, mention_role_id) "
+                "VALUES (?, ?, 'Called off', 3, 'CANCELLED', 558)",
+                (CALLED_OFF, SEASON_ID),
             )
         await db.execute(
             "INSERT INTO seasons (id, season_number, start_date, status, stage) "
@@ -736,7 +755,9 @@ async def test_a_changed_standings_setting_asks_one_apply_for_each_division_of_t
                         if row["kind"] == "results.standings.kept_apply")
     )
     assert applies == (
-        [] if season is None else [(PRO, "Pro", "LATEST"), (AM, "Am", "LATEST")]
+        [] if season is None else
+        [(PRO, "Pro", "LATEST"), (AM, "Am", "LATEST")] if season == "setup" else
+        [(PRO, "Pro", "LATEST"), (AM, "Am", "LATEST"), (CALLED_OFF, "Called off", "LATEST")]
     )
 
 
