@@ -453,7 +453,9 @@ class TestModeCog(commands.Cog):
             member=interaction.user,
             change_queue=self.bot.change_queue,
             output_router=self.bot.output_router,
-            channel_ids=list(shown.counts),
+            # The channels passed over go too: each is judged again at the change's turn, so the
+            # log line names one still out of reach and one put right since is cleared.
+            channel_ids=[*shown.counts, *shown.passed_over],
             channel=_PURGE_ALL if channel is None else channel.id,
         )
         counted = "\n".join(

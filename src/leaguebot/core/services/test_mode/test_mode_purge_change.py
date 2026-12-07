@@ -20,8 +20,9 @@ entry: a purge changes no configuration.
 
 **The refusals are the check's**, judged at the ask and again as the change starts, in the same
 words: test mode not on, and a channel named outright that is gone or where the bot lacks a
-permission it needs. A channel of a purge naming none, previewed and since gone or no longer
-manageable, is **passed over** and named in the reply and the line, the rest going ahead.
+permission it needs. A channel of a purge naming none that is gone or not manageable at its
+turn, whether or not the preview could read it, is **passed over** and named in the reply and the
+line, the rest going ahead; the confirmation hands the change every channel of the sweep for it.
 
 **A delete Discord refuses stops the queue** until it is retried or discarded; a Discard leaves
 that message standing, uncounted, and the member's reply names it. A message already gone is left
