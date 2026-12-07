@@ -43,6 +43,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from leaguebot.attendance.models.attendance import CheckInAnswer
 from leaguebot.attendance.services.sanctions import attendance_sanctions
 from leaguebot.attendance.services.scoring import attendance_scoring
 from leaguebot.core.models.round import RoundStatus
@@ -184,7 +185,7 @@ async def projected_totals_on(
                 )
             elif (
                 profile_id in reserve_ids and row["assigned_team_id"] is not None
-                and row["rsvp_status"] == "ACCEPTED"
+                and row["rsvp_status"] == CheckInAnswer.ACCEPTED
             ):
                 net = attendance_scoring._net_points(
                     row["rsvp_status"], bool(row["attended"]), kinds, config,
