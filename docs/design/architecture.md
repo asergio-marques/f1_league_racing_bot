@@ -1674,7 +1674,7 @@ one that says otherwise below.
 - The season's team-name check (`approval_checks.team_name_problems`) finds nothing wrong, so each
   review and confirmation that checks the names carries on with them unchecked: the check only keeps
   a team's names from breaking the rules a team's names are held to (core specification, "The rules
-  each name is held to"), so a reader that cannot answer must not be the thing that refuses a season.
+  each name is held to"), so a check that cannot run must not be the thing that refuses a season.
 - Results' reader of an attendance switch (`points_amendment_faults.approval_faults`) and core's
   reader of whether a channel can be used as its posting needs (`approval_checks.judged_presence`,
   which `channel_on_server`, the check of a command setting a channel
