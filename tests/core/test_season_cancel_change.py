@@ -1113,9 +1113,7 @@ UNARM_CALLED_OFF = "unarm_called_off"
 
 
 @pytest.mark.parametrize("not_held", [
-    pytest.param(False, id="called_off", marks=pytest.mark.xfail(
-        strict=True, reason="#757: a season's cancellation removes every timer of a round called "
-        "off earlier before its save, and no job after it")),
+    pytest.param(False, id="called_off"),
     pytest.param(True, id="not_held"),
 ])
 async def test_a_season_cancelled_after_one_of_its_rounds_leaves_that_round_s_kept_timers_alone(
