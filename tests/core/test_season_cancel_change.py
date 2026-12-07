@@ -64,6 +64,7 @@ from tests.support.season_league import (
     SEASON_CANCEL_KIND,
     SEASON_COMPLETE_KIND,
     SEASON_ID,
+    SERVER_ID,
     SIGNING_UP,
     SUBMISSION_CHANNEL,
     TEST_DRIVER,
@@ -78,6 +79,7 @@ from tests.support.season_league import (
     notices_handed,
     ongoing_league,
     open_submission,
+    posted_forecast,
     profile_id,
     removed_jobs,
     reply,
@@ -1643,6 +1645,39 @@ async def test_a_discarded_job_is_named_with_what_to_do_by_hand_beneath_the_succ
     [line] = _success_lines(league)
     assert f"  not done: {_logged(text)}" in line
     assert await _status(league) == "CANCELLED"
+
+
+async def test_a_test_mode_forecast_whose_flush_deletion_is_discarded_is_named_in_the_reply_and_the_log(
+    tmp_path,
+):
+    """The season ongoing under test mode, with Pro's Phase 1 forecast of round 3 (8101) standing
+    in Pro's forecast channel, and Discord refusing to delete it. Admin 77 cancels the season and
+    the queue runs: `flush_forecasts` plans the forecast's deletion, and the queue stops at it. A
+    league admin discards it: the season is cancelled, and the reply's Not everything section and
+    the closing line name it word for word as 'The Phase 1 forecast of round 3 could not be
+    deleted: delete it by hand (<the message's link>).', as a season's end does, though a round's
+    cancellation subscribes a forecast deletion of its own (#757)."""
+    league = await ongoing_league(tmp_path, test_mode=True)
+    await posted_forecast(league, R3, 1, 8101)
+    league.undeletable.add(8101)
+    interaction = await _asked(league)
+
+    await run_queue(league.bot)
+    assert await _stopped_name(league) == "delete_forecast"
+    assert 8101 in league.channel(PRO_CH.forecast).messages
+
+    await discard_job(league.bot)
+    await run_queue(league.bot)
+
+    assert await _status(league) == "CANCELLED"
+    named = (
+        "The Phase 1 forecast of round 3 could not be deleted: delete it by hand "
+        f"(https://discord.com/channels/{SERVER_ID}/{PRO_CH.forecast}/8101)."
+    )
+    assert CANCELLED in reply(interaction)
+    assert named in _not_done(reply(interaction))
+    [line] = _success_lines(league)
+    assert f"  not done: {_logged(named)}" in line
 
 
 # ── A signup channel's notice, before its lock (F2) ─────────────────────────────────
