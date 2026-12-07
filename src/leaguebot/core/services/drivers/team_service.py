@@ -179,6 +179,12 @@ def validate_team_name(name: str, existing_keys: dict[str, str] | None = None) -
     return None
 
 
+def full_name_key(full_name: str) -> str:
+    """The key two full names are compared by: trimmed, composed (NFC) and casefolded, so that
+    ``\u00c9quipe`` typed with a combining accent is the same name as typed precomposed."""
+    return unicodedata.normalize("NFC", (full_name or "").strip()).casefold()
+
+
 def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> str | None:
     """Why *full_name* cannot be a team's **full name**, or None where it can.
 
@@ -197,7 +203,7 @@ def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> s
        sheet show for a driver holding no seat. A name merely containing that word is a name;
     6. unique — two teams showing the same name could not be told apart in a standings table.
 
-    *taken* maps an already-taken full name, casefolded, to the full name that holds it, the
+    *taken* maps an already-taken full name, by ``full_name_key``, to the full name that holds it, the
     Reserve team's included. Omit it to check only the properties of the name itself.
 
     Returns a message ready to show a user, or None.
@@ -226,7 +232,7 @@ def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> s
             f"holds no seat, so it cannot be a team's full name. Choose another name."
         )
 
-    clash = (taken or {}).get(trimmed.casefold())
+    clash = (taken or {}).get(full_name_key(trimmed))
     if clash is not None:
         return f'"{clash}" is already the full name of a team. A full name names one team only.'
 
@@ -261,14 +267,14 @@ class TeamService:
 
     @staticmethod
     async def _server_full_names(db, *, exclude_id: int | None = None) -> dict[str, str]:
-        """Casefolded full name → full name, across the server's team list, Reserve included.
+        """Full name by ``full_name_key`` → full name, across the server's team list, Reserve included.
 
         *exclude_id* drops one team, so a team keeping its own full name does not clash with
         itself.
         """
         rows = await (await db.execute("SELECT id, full_name FROM default_teams")).fetchall()
         return {
-            r["full_name"].casefold(): r["full_name"]
+            full_name_key(r["full_name"]): r["full_name"]
             for r in rows
             if r["id"] != exclude_id
         }

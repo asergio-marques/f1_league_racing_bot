@@ -480,14 +480,7 @@ async def test_a_team_is_added_with_its_full_name_beside_its_shorthand(tmp_path)
     [
         "oracle RED BULL racing",
         "reserve",
-        pytest.param(
-            "E\u0301quipe Rouge",
-            id="decomposed-accent",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#741: a full name typed with a decomposed accent is not yet the same name as one typed composed",
-            ),
-        ),
+        pytest.param("E\u0301quipe Rouge", id="decomposed-accent"),
     ],
 )
 async def test_a_team_is_refused_a_full_name_another_team_shows(tmp_path, full_name):
