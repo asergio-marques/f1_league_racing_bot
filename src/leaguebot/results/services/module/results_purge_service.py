@@ -35,7 +35,7 @@ recorded but not taken down.
 **One case is left standing, knowingly** (accepted 2026-09-21). An amendment still open past its
 report stage has rewritten the amended sessions' verdict records without ids, and holds the
 originals' ids only in ``round_amend_channels.superseded_announcements`` until its final stage.
-Nothing here reads that column, and :func:`erase_season_on` then deletes the row, so those
+:func:`erase_season_on` does not read that column, and then deletes the row, so those
 announcements stay in the channel for the league's managers to delete by hand. It takes a disable
 inside an amendment's half-hour window to reach.
 
@@ -50,6 +50,7 @@ what becomes of the announcement of a ban that itself survives the module being 
 """
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -58,7 +59,7 @@ from typing import Any
 import aiosqlite
 import discord
 
-from leaguebot.framework.db.database import sole_row
+from leaguebot.framework.db.database import get_connection, sole_row
 from leaguebot.framework.models.change import GuildUnavailable, StepFailedOnDiscord
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
 from leaguebot.framework.services.posting import standing_posts
@@ -352,6 +353,60 @@ async def erase_season_on(db: aiosqlite.Connection) -> SeasonErase:
         amend_channels=count("amendment"),
         items=tuple(items),
     )
+
+
+#: Every read of a message id results records, each a table and its columns in full: an id kept
+#: as one value, or as a list of the ids a long post was split into. Written out so that each
+#: table read is plain (architecture.md, "Each table is read and written by its owner alone").
+_HELD_READS = (
+    "SELECT results_message_id, results_message_ids FROM session_results",
+    "SELECT standings_message_id, constructor_standings_message_id, standings_message_ids, "
+    "constructor_standings_message_ids FROM round_standings_posts",
+    "SELECT standings_message_id, constructor_standings_message_id, standings_message_ids, "
+    "constructor_standings_message_ids FROM classification_posts",
+    "SELECT message_id FROM called_off_notes",
+    "SELECT prompt_message_id, resubmit_prompt_message_id, appeals_prompt_message_id, "
+    "approval_message_id FROM round_submission_channels",
+    "SELECT message_id FROM config_choices",
+    "SELECT announcement_message_id, announcement_message_ids FROM penalty_records",
+    "SELECT announcement_message_id, announcement_message_ids FROM appeal_records",
+    "SELECT message_id FROM verdict_banner_messages",
+    "SELECT message_id FROM review_lock_warnings",
+)
+
+
+def _ids_in(value: Any) -> set[int]:
+    """The message ids a column holds: none for an empty one, those of a list kept as JSON, and
+    otherwise the one id, whether the column keeps it as a number or as text."""
+    if value is None or value == "":
+        return set()
+    if isinstance(value, str) and value.startswith("["):
+        return {int(item) for item in json.loads(value)}
+    return {int(value)}
+
+
+async def held_messages(db_path: str) -> frozenset[int]:
+    """The ids of every message results holds a record of, in any season, whatever the module's
+    switch: results and standings posts and their parts, called-off notes, a submission
+    channel's prompts, points-configuration pickers, verdict and appeal announcements and their
+    banners, the announcements an open amendment has superseded and noted, and review lock
+    warnings. The messages the test-mode purge must leave (it asks each part through
+    `held_messages_read`).
+    """
+    held: set[int] = set()
+    async with get_connection(db_path) as db:
+        for read in _HELD_READS:
+            for row in await (await db.execute(read)).fetchall():
+                for value in row:
+                    held |= _ids_in(value)
+        noted = await db.execute(
+            "SELECT superseded_announcements FROM round_amend_channels "
+            "WHERE superseded_announcements IS NOT NULL"
+        )
+        for row in await noted.fetchall():
+            for entry in json.loads(row["superseded_announcements"]):
+                held |= _ids_in(entry.get("anchor")) | _ids_in(entry.get("chunks"))
+    return frozenset(held)
 
 
 async def take_down(bot: LeagueBot, item: dict[str, Any]) -> dict[str, Any]:

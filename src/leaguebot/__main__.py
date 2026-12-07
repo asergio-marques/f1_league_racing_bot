@@ -390,6 +390,7 @@ def _sign_up_to_held_messages_read(bot: LeagueBot) -> None:
     bot.held_messages_read = AwaitedHook()
     bot.held_messages_read.subscribe(partial(test_mode_purge.core_held_messages, bot.db_path))
     weather_wiring.sign_up_to_held_messages_read(bot)
+    results_wiring.sign_up_to_held_messages_read(bot)
 
 
 def _sign_up_to_division_channel_faults_read(bot: LeagueBot) -> None:
