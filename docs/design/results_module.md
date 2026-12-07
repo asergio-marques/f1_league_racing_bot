@@ -840,7 +840,7 @@ approval approves, an amendment corrects, a points amendment's latest round), ca
 `PLAN_SANCTIONS` payload by `review_verdicts`, and attendance decides who is owed and at which
 round (its design file, "Whom a change sanctions"), so that no sanction rule is restated here. The
 warning is asked of the hook's `sanction_warnings`, which gives the lines and none while attendance
-is off. Results supplies what only it reads: the division's latest approved round
+is off. Results supplies the division's latest approved round
 (`latest_round_reached`, in `review_state`), the mode (a report approval's first pass, an amendment's last stage or a points
 amendment's review) and the pardons staged. It places the lines on the review's prompt, its
 approval question, an amendment's appeals prompt and the `/results amend review` panel, and none on

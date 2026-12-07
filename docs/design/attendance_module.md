@@ -343,12 +343,11 @@ are ordered by what each may fail at:
    read templates off the loop, which a save may not wait on. It concerns the team and not the
    driver, so one answer serves every autoreserve of the run.
 2. **One save:** the rounds the specification names are recalculated from their results
-   (`recompute="all"`), then the sanctions the round it names concerns are judged ("Whom a change
-sanctions") and applied, through core's
-   placement functions on the same connection, so a stop leaves both done or neither. Who is owed
-   is read there, on the totals just written. A sanction that cannot apply is named and the next
-   driver taken (`SanctionNotApplicable`, or the framework's `Refused`), as the specification's
-   "Resynchronising attendance" has it.
+   (`recompute="all"`), then the sanctions owed for the round it names are judged ("Whom a change
+   sanctions") and applied, through core's placement functions on the same connection, so a stop
+   leaves both done or neither. Who is owed is read there, on the totals just written. A sanction
+   that cannot apply is named and the next driver taken (`SanctionNotApplicable`, or the framework's
+   `Refused`), as the specification's "Resynchronising attendance" has it.
 3. **The roles** of each driver sanctioned, ending on a fault rather than stopping the lane: the
    sanction stands, and the fault goes to the host's log.
 4. **The cards, the lineups and the sheets,** results', core's and attendance's own jobs, which stop
@@ -643,14 +642,15 @@ queue's clock; it also records the kind on the driver's attendance row) and has 
 
 ### Whom a change sanctions
 
-Each change that checks the limits has a **subject round**, the round it concerns, and the rule
-is the attendance specification's, "Updating attendance sheets" and "Attendance points". Results
-passes the subject to `sanction_candidates(subject_round_id, division_id)`, and `owed_sanctions`
-hands it to `_judged_round_on`, which reads core's `division_round_states_on` and answers with the
-round whose stored totals decide, **J**, or None: None where the subject is the division's last
-round, otherwise the latest approved round that is not the last, from the subject on, the subject
-counting as approved because the change concerns it. Totals only grow, which is why a correction
-judged at J still catches a driver it took over a limit at an earlier round.
+Each change that checks the limits has a **subject round**, the round it concerns, and the rule is
+the attendance specification's, "Updating attendance sheets" and "Attendance points". Results'
+changes pass the subject through `sanction_candidates(subject_round_id, division_id)`, the sync and
+the penalty change hand it to `owed_sanctions` directly, and `owed_sanctions` hands it to
+`_judged_round_on`, which reads core's `division_round_states_on` and answers with the round whose
+stored totals decide, **J**, or None: None where the subject is the division's last round, otherwise
+the latest approved round that is not the last, from the subject on, the subject counting as
+approved because the change concerns it. Totals only grow, which is why a correction judged at J
+still catches a driver it took over a limit at an earlier round.
 
 The sanction is still recorded at, and its line totalled at, the latest round (`apply_sanction_on`,
 `_sanction_facts_on`), and the sheet is posted there. Who is owed from a set of totals is
@@ -659,11 +659,12 @@ The sanction is still recorded at, and its line totalled at, the latest round (`
 **The warning is a read-only projection, not a rehearsal.** `sanction_warnings.projected_totals_on`
 works out in memory the totals a change would leave in each of four modes (`"review"`,
 `"amendment"`, `"points"`, `"penalties"`), mirroring the writer of each, through the scoring helpers
-the writers share (`_net_points`, the prior totals), and `warning_lines_on` judges them with
-`_judged_round_on` and `_owed_from_totals_on`. Where the subject is the last round it names whoever
-would otherwise be owed, saying no sanction applies. Attendance composes the wording, as it does the
-cards', and results only places the lines. The hook's `sanction_warnings` gives none while
-attendance is off.
+the writers share (`_net_points`, the prior totals), and `warning_items_on` judges them with
+`_judged_round_on` and `_owed_from_totals_on`, `warning_lines_on` adding the heading the approvals
+carry; the penalty panel reads `warning_items_on`, under a heading of its own. Where the subject is
+the last round it names whoever would otherwise be owed, saying no sanction applies. Attendance
+composes the wording, as it does the cards', and results only places the lines. The hook's
+`sanction_warnings` gives none while attendance is off.
 
 *Rejected:* running the change on a connection that is rolled back, which would write outside the
 change queue's one write lock, so that a warning drawn while another change saves would wait on it.
