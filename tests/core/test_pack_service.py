@@ -288,10 +288,7 @@ async def test_pack_clears_the_confirmations_left_open(db_path):
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
-    pytest.param(True, id="prompt-in-two-parts", marks=pytest.mark.xfail(
-        strict=True,
-        reason="#722: the pack keeps the ids of a penalty review prompt posted in several parts",
-    )),
+    pytest.param(True, id="prompt-in-two-parts"),
 ])
 async def test_pack_clears_the_message_ids_the_bot_edits_by(db_path, split):
     """Packing clears every id the bot edits a posted message by. Where round 1's penalty review

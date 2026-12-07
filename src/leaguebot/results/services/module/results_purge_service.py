@@ -611,7 +611,8 @@ async def bot_packed_on(db: aiosqlite.Connection) -> None:
     """
     await db.execute(
         "UPDATE round_submission_channels "
-        "SET prompt_message_id = NULL, resubmit_prompt_message_id = NULL"
+        "SET prompt_message_id = NULL, prompt_message_ids = NULL, "
+        "resubmit_prompt_message_id = NULL"
     )
     await db.execute("DELETE FROM config_choices")
 

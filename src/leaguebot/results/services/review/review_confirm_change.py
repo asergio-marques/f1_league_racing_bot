@@ -42,6 +42,7 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.results.services.review import review_state, penalty_review_views
 from leaguebot.results.services.review.penalty_review_views import approval_unreachable
+from leaguebot.results.services.review.review_message_parts import ids_as_text, parts_of
 from leaguebot.results.services.review.review_state import held_review
 from leaguebot.results.services.review.review_stage_change import (
     KIND as STAGE_KIND,
@@ -133,8 +134,8 @@ async def _post_approval(ctx: StepContext) -> StepResult:
         return StepResult(result={"dropped": True})
     if state.approval_message_id is None and not ctx.payload.get("amendment"):
         state.approval_message_id = await approval_on_the_row(ctx.db_path, state.round_id)
-    message_id = await penalty_review_views._show_approval_step(None, state)
-    if message_id is None:
+    parts = await penalty_review_views._show_approval_step(None, state)
+    if parts is None:
         return StepResult(result={"unreachable": True})
     log = ctx.payload.get("log")
     lines: tuple[str, ...] = ()
@@ -142,7 +143,7 @@ async def _post_approval(ctx: StepContext) -> StepResult:
         lines = (f"{ctx.named} | {log['what']} | Success" + "".join(
             f"\n  {detail}" for detail in log["detail"]
         ),)
-    return StepResult(result={"message_id": message_id}, lines=lines)
+    return StepResult(result={"message_id": parts[-1], "message_ids": parts}, lines=lines)
 
 
 async def _save_the_id(
@@ -153,8 +154,12 @@ async def _save_the_id(
     if message_id is None or ctx.payload.get("amendment"):
         return
     await db.execute(
-        "UPDATE round_submission_channels SET approval_message_id = ? WHERE round_id = ?",
-        (int(message_id), int(ctx.payload["round_id"])),
+        "UPDATE round_submission_channels SET approval_message_id = ?, "
+        "approval_message_ids = ? WHERE round_id = ?",
+        (
+            int(message_id), ids_as_text(parts_of(result.result)),
+            int(ctx.payload["round_id"]),
+        ),
     )
 
 

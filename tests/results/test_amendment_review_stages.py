@@ -217,15 +217,9 @@ async def test_a_round_that_was_never_penalised_still_opens_the_stage(tmp_path):
     assert channel._sent
 
 
-NOT_SPLIT = (
-    "#722: an amendment's report stage too long for one message is posted as one, past "
-    "Discord's limit, and only its one id is kept"
-)
-
-
 @pytest.mark.parametrize("reports", [
     pytest.param(0, id="one-message"),
-    pytest.param(60, id="several-parts", marks=pytest.mark.xfail(strict=True, reason=NOT_SPLIT)),
+    pytest.param(60, id="several-parts"),
 ])
 async def test_the_prompt_message_is_remembered(tmp_path, reports):
     """The refresh edits it in place as entries are added and removed. Where round 3 carries sixty

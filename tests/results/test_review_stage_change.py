@@ -71,10 +71,6 @@ NOT_REDRAWN_WHOLE = (
     "#722: a redraw edits only the last part of a prompt or appeals prompt posted in several, "
     "leaving its earlier parts standing"
 )
-NOT_KEPT_IN_PARTS = (
-    "#722: the channel's row keeps no list of a prompt's parts, so a staging against a prompt "
-    "replaced by one in several parts cannot be judged"
-)
 
 
 def _state(league: ReviewLeague, *, staged: Any = (), approval: int | None = None,
@@ -236,8 +232,7 @@ async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_co
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
-    pytest.param(True, id="two-parts",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_KEPT_IN_PARTS)),
+    pytest.param(True, id="two-parts"),
 ])
 async def test_a_staging_against_a_replaced_prompt_is_not_due(tmp_path, split):
     """Round 3's lane is stopped when Alex adds a penalty for Lewis, so his staging waits. Before

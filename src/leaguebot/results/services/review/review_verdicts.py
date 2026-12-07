@@ -98,6 +98,7 @@ from leaguebot.image.models import verdict_banner_drawing
 from leaguebot.results.services.review import verdict_announcement_service as vas
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.review.review_state import ReadServerConfig
+from leaguebot.results.services.review.review_message_parts import ids_as_text, parts_of
 from leaguebot.results.services.review.review_prompts import _build_penalty_review_state, send_appeals_prompt
 from leaguebot.results.services.publishing.results_post_service import _delete_posting
 from leaguebot.results.services.review.review_posting import _channel, _deletes, _league_guild
@@ -532,9 +533,12 @@ def appeals_prompt_step(
 
     async def record(db: Any, ctx: StepContext, result: StepResult) -> None:
         await db.execute(
-            "UPDATE round_submission_channels SET appeals_prompt_message_id = ? "
-            "WHERE round_id = ?",
-            (int(result.result["message_id"]), int(ctx.step_payload["round_id"])),
+            "UPDATE round_submission_channels SET appeals_prompt_message_id = ?, "
+            "appeals_prompt_message_ids = ? WHERE round_id = ?",
+            (
+                int(result.result["message_id"]), ids_as_text(parts_of(result.result)),
+                int(ctx.step_payload["round_id"]),
+            ),
         )
 
     return Step(
@@ -573,15 +577,17 @@ async def _post_appeals_prompt(
     guild = await _league_guild(ctx.bot)
     channel = _channel(guild, channel_id, "submission")
     # A try that posted the prompt and failed to save its id left the message standing.
-    kept = (ctx.kept or {}).get("message_id")
-    if kept is not None:
-        await _delete_posting(channel, int(kept), [int(kept)], label="appeals review prompt",
+    kept = parts_of(ctx.kept)
+    if kept:
+        await _delete_posting(channel, kept[-1], kept, label="appeals review prompt",
                               delete=delete_in_owned_channel, failures=[])
     state = await _build_penalty_review_state(
         ctx.bot, queue, server_config, router, attendance, round_id, division_id, channel.id
     )
-    message_id = await send_appeals_prompt(ctx.bot, channel, state)
-    return StepResult(result={"message_id": message_id, "channel_id": channel.id})
+    parts = await send_appeals_prompt(ctx.bot, channel, state)
+    return StepResult(
+        result={"message_id": parts[-1], "message_ids": parts, "channel_id": channel.id}
+    )
 
 
 # ---------------------------------------------------------------------------

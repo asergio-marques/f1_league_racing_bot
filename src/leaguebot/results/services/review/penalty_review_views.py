@@ -17,9 +17,9 @@ import discord
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.services.posting.owned_channel_handler import (
     edit_in_owned_channel,
-    post_in_owned_channel,
 )
 from leaguebot.framework.db.database import get_connection
+from leaguebot.results.services.review.review_message_parts import post_in_parts
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.framework.models.change import StepFailedOnDiscord
 from leaguebot.core.models.season import SeasonStatus
@@ -767,11 +767,12 @@ class _ConfirmClearView(OneShotView):
 @posts_in_a_job
 async def _show_approval_step(
     interaction: discord.Interaction | None, state: PenaltyReviewState
-) -> int | None:
+) -> list[int] | None:
     """Post an :class:`ApprovalView` message to the submission channel: the job of
-    `results.review.confirm` (#439, C56).
+    `results.review.confirm` (#439, C56), in as many messages as it needs, its buttons on the last
+    (#722).
 
-    Returns the message's id, or None where it was not posted. *interaction* is the press that
+    Returns every part's id in the order posted, or None where it was not posted. *interaction* is the press that
     asked, none for the change's job. Where the submission channel cannot
     be reached nothing is posted and nothing is said here: the change's check refuses the press
     beforehand and tells the member (`_approval_not_posted`). A message Discord refuses raises,
@@ -820,12 +821,11 @@ async def _show_approval_step(
     if ch is not None:
         await _take_down_approval(state)
         view = ApprovalView(state=state)
-        message_id = await post_in_owned_channel(
-            ch, content, mentions=discord.AllowedMentions.none(), view=view
-        )
-        state.approval_message_id = message_id
-        state.bot.add_view(view, message_id=message_id)
-        return message_id
+        parts = await post_in_parts(ch, content, view=view, what="approval question")
+        state.approval_message_ids = parts
+        state.approval_message_id = parts[-1]
+        state.bot.add_view(view, message_id=parts[-1])
+        return parts
     return None
 
 

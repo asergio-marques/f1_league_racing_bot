@@ -102,11 +102,18 @@ class PenaltyReviewState:
     staged: list[StagedPenalty] = field(default_factory=list)
     staged_appeals: list[StagedPenalty] = field(default_factory=list)
     staged_pardons: list[StagedPardon] = field(default_factory=list)
+    #: The prompt, the appeals prompt and the approval question each run to as many messages as
+    #: their text needs (#722): the `*_ids` hold every part in the order posted, and the id
+    #: without the *s* the last, the one carrying the buttons, which a button's refusal on a
+    #: replaced message compares.
     prompt_message_id: int | None = None
+    prompt_message_ids: list[int] = field(default_factory=list)
     appeals_prompt_message_id: int | None = None
+    appeals_prompt_message_ids: list[int] = field(default_factory=list)
     #: The approval message **No Penalties / Confirm** posted, while it stands (#402). Its buttons
     #: act only while they sit on this message; see :func:`_take_down_approval`.
     approval_message_id: int | None = None
+    approval_message_ids: list[int] = field(default_factory=list)
     round_number: int = 0
     division_name: str = ""
     #: True where this review is an **amendment replaying a settled round**, not the round's

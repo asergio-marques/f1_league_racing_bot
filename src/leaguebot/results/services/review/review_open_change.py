@@ -132,6 +132,7 @@ from leaguebot.results.services.module.attendance_hook import AttendanceAfterRev
 from leaguebot.results.services.review import review_posting, review_verdicts
 from leaguebot.results.services.submission.result_submission_service import send_cancelled_line, take_down_cancel_message
 from leaguebot.results.services.review.review_state import ReadServerConfig
+from leaguebot.results.services.review.review_message_parts import ids_as_text, parts_of
 from leaguebot.results.services.review.review_prompts import _build_penalty_review_state, send_review_prompt
 from leaguebot.results.services.round_amendment.amendment_writes import held_by_amendment
 from leaguebot.results.services.publishing.results_post_service import _delete_posting
@@ -294,16 +295,18 @@ async def _post_review_prompt(
     guild = await _league_guild(ctx.bot)
     channel = _channel(guild, int(row["channel_id"]), "submission")
     # A try that posted the prompt and failed to save its id left the message standing.
-    kept = (ctx.kept or {}).get("message_id")
-    if kept is not None:
-        await _delete_posting(channel, int(kept), [int(kept)], label="penalty review prompt",
+    kept = parts_of(ctx.kept)
+    if kept:
+        await _delete_posting(channel, kept[-1], kept, label="penalty review prompt",
                               delete=delete_in_owned_channel, failures=[])
     state = await _build_penalty_review_state(
         ctx.bot, queue, server_config, router, attendance, round_id, int(row["division_id"]),
         channel.id,
     )
-    message_id = await send_review_prompt(ctx.bot, channel, state)
-    return StepResult(result={"message_id": message_id, "channel_id": channel.id})
+    parts = await send_review_prompt(ctx.bot, channel, state)
+    return StepResult(
+        result={"message_id": parts[-1], "message_ids": parts, "channel_id": channel.id}
+    )
 
 
 def _post_prompt_job(
@@ -337,9 +340,12 @@ async def _record_prompt(
         )
         posted = bool(ctx.payload.get("publish", True)) and not discarded
     await db.execute(
-        "UPDATE round_submission_channels SET prompt_message_id = ?, "
+        "UPDATE round_submission_channels SET prompt_message_id = ?, prompt_message_ids = ?, "
         "results_posted = CASE WHEN ? THEN 1 ELSE results_posted END WHERE round_id = ?",
-        (result.result["message_id"], int(posted), int(ctx.payload["round_id"])),
+        (
+            result.result["message_id"], ids_as_text(parts_of(result.result)), int(posted),
+            int(ctx.payload["round_id"]),
+        ),
     )
 
 

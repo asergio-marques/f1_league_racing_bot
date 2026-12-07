@@ -414,10 +414,10 @@ def _refuses_the_buttons_once() -> Any:
     return _refuse
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_RETRIED_WHOLE)
 @pytest.mark.parametrize("stage, job", [
     pytest.param("reports", "post_reports_prompt", id="report-stage"),
-    pytest.param("appeals", "post_appeals_prompt", id="appeals-stage"),
+    pytest.param("appeals", "post_appeals_prompt", id="appeals-stage",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_RETRIED_WHOLE)),
 ])
 async def test_a_stage_prompt_retried_after_its_last_part_was_refused_leaves_one_whole_prompt(
     tmp_path, stage, job,
@@ -1636,7 +1636,7 @@ async def test_the_report_stage_offers_the_pardons_the_builder_s_hook_gives(monk
         server_config=AsyncMock(return_value=None),
         router=MagicMock(),
     )
-    review = AsyncMock(return_value=SimpleNamespace(prompt_message_id=8990))
+    review = AsyncMock(return_value=SimpleNamespace(prompt_message_id=8990, prompt_message_ids=[8990]))
     monkeypatch.setattr(amendment_writes, "run_amendment_review_stages", review)
     channel = SimpleNamespace(id=AMEND_CHANNEL)
     monkeypatch.setattr(review_posting, "_league_guild", AsyncMock(return_value=MagicMock()))

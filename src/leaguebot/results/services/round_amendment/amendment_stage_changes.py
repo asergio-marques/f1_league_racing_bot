@@ -109,6 +109,7 @@ from leaguebot.results.services.review.review_state import (
     _pen_label,
     latest_round_reached,
 )
+from leaguebot.results.services.review.review_message_parts import parts_of
 from leaguebot.results.services.review.review_prompts import _apply_staged_appeals_on, send_appeals_prompt
 from leaguebot.results.services.round_amendment.amendment_writes import (
     _AMENDMENT_NOT_OPEN,
@@ -562,10 +563,10 @@ def amendment_stage_changes(
         guild = await review_posting._league_guild(ctx.bot)
         channel = review_posting._channel(guild, int(payload["channel_id"]), "amendment")
         # A try that posted the prompt and failed to save the job's mark left it standing.
-        kept = (ctx.kept or {}).get("message_id")
-        if kept is not None:
+        kept = parts_of(ctx.kept)
+        if kept:
             await _delete_posting(
-                channel, int(kept), [int(kept)], label="amendment appeals prompt",
+                channel, kept[-1], kept, label="amendment appeals prompt",
                 delete=delete_in_owned_channel, failures=[],
             )
         session_types = [SessionType(value) for value in ctx.payload["session_types"]]
@@ -593,8 +594,10 @@ def amendment_stage_changes(
             division_name=division_name,
             is_amendment=True,
         )
-        message_id = await send_appeals_prompt(ctx.bot, channel, state)
-        return StepResult(result={"message_id": message_id, "channel_id": channel.id})
+        parts = await send_appeals_prompt(ctx.bot, channel, state)
+        return StepResult(
+            result={"message_id": parts[-1], "message_ids": parts, "channel_id": channel.id}
+        )
 
     async def describe_reports_prompt(ctx: StepContext) -> str:
         return f"posting the amendment's report stage in <#{ctx.step_payload['channel_id']}>"
@@ -608,10 +611,10 @@ def amendment_stage_changes(
         guild = await review_posting._league_guild(ctx.bot)
         channel = review_posting._channel(guild, int(payload["channel_id"]), "amendment")
         # A try that posted the prompt and failed to save the job's mark left it standing.
-        kept = (ctx.kept or {}).get("message_id")
-        if kept is not None:
+        kept = parts_of(ctx.kept)
+        if kept:
             await _delete_posting(
-                channel, int(kept), [int(kept)], label="amendment report prompt",
+                channel, kept[-1], kept, label="amendment report prompt",
                 delete=delete_in_owned_channel, failures=[],
             )
         state = await run_amendment_review_stages(
@@ -621,7 +624,12 @@ def amendment_stage_changes(
             session_types=[SessionType(value) for value in payload["session_types"]],
             attendance=attendance,
         )
-        return StepResult(result={"message_id": state.prompt_message_id, "channel_id": channel.id})
+        return StepResult(
+            result={
+                "message_id": state.prompt_message_id, "message_ids": state.prompt_message_ids,
+                "channel_id": channel.id,
+            }
+        )
 
     async def replacements_posted(ctx: StepContext) -> bool:
         """A round's old announcements and banner come down only once every verdict replacing
