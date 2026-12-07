@@ -674,11 +674,7 @@ _PRESS_REFUSALS = {
 }
 
 
-@pytest.mark.parametrize("case", [
-    case if case == "the word"
-    else pytest.param(case)
-    for case in sorted(_PRESS_REFUSALS)
-])
+@pytest.mark.parametrize("case", sorted(_PRESS_REFUSALS))
 async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
     """`/season abort` is refused at once, with nothing asked of the queue, the season standing
     and Lewis still placed: without the exact word, with no season, or with the season past its

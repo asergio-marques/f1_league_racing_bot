@@ -939,10 +939,7 @@ async def test_a_second_completion_is_refused_at_once_naming_the_job(tmp_path, h
     assert len(await season_end_changes(league)) == 1
 
 
-@pytest.mark.parametrize("kind", [
-    SEASON_CANCEL_KIND,
-    pytest.param(SEASON_ABORT_KIND),
-])
+@pytest.mark.parametrize("kind", [SEASON_CANCEL_KIND, SEASON_ABORT_KIND])
 @pytest.mark.parametrize("stopped", [False, True], ids=["waiting", "stopped"])
 async def test_a_completion_is_refused_at_once_while_another_end_of_the_season_is_in_hand(
     tmp_path, kind, stopped,
@@ -2136,7 +2133,7 @@ async def _refuse_returning(league: Any, user_id: int) -> None:
 ENDS = [
     "completion",
     "cancellation",
-    pytest.param("cancellation before it was raced"),
+    "cancellation before it was raced",
     "wind-down",
 ]
 
@@ -2341,8 +2338,8 @@ async def _ending(league: Any, end: str) -> Any:
 @pytest.mark.parametrize(("end", "named"), [
     ("completion", "closing the signup window as season 3 ends"),
     ("cancellation", "closing the signup window as season 3 ends"),
-    pytest.param("cancellation before it was raced",
-                 "closing the signup window as the season being set up is abandoned"),
+    ("cancellation before it was raced",
+     "closing the signup window as the season being set up is abandoned"),
     ("wind-down", "winding the season down"),
 ], ids=["completion", "cancellation", "cancellation before it was raced", "wind-down"])
 async def test_a_season_s_close_that_fails_is_named_in_the_stop_notice_as_today(
