@@ -595,9 +595,9 @@ they serve are `architecture.md`'s, "Timed work and restarts"; what follows is c
   them, is dropped, since a refusal would stop its lane. The arming takes the round's standing jobs
   down by the round's id before it arms, since a job left under a number the round no longer has
   would otherwise fire beside the new one. `season.rounds.rearm` arms nothing: its one job asks a
-  re-arming for each round owing work. A re-arming's judging and arming can be discarded, the arming
-  only where the judging went through; a discard leaves the round as it stands, and `/round rearm`
-  is the remedy.
+  re-arming for each round owing work. A re-arming's judging and arming can each be discarded; a
+  discarded judging arms nothing, a discard leaves the round as it stands, and `/round rearm` is the
+  remedy.
 - **`results_left_to_advance`** is core's one rule for whether test mode leaves the submission to
   the advance; where it does, the approval and the amendment drop the leads marked as left to it.
 - **`sign_up_kinds`** is where a module signs its round kinds up at build; `RoundJobs` knows a job
