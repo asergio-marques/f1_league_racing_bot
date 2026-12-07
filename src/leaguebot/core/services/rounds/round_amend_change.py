@@ -542,7 +542,10 @@ def _round_change(
         to the advance is dropped (`results_left_to_advance`) and no `results` job is armed at all,
         as the season's approval arms none; otherwise the round's job is taken down again where its
         moment has passed, which a job armed with no lateness limit would run at once. Its call is
-        still posted (`post_call`)."""
+        still posted (`post_call`).
+
+        A re-arming takes the round's standing jobs down by its id before it arms anything, so that
+        a job left under a number the round no longer bears is not doubled by the arming."""
         rnd = await seasons.get_round(int(ctx.payload["round_id"]))
         if rnd is None:
             raise LookupError(f"round {ctx.payload['round_id']} is no longer there")
@@ -558,6 +561,11 @@ def _round_change(
         if found is None:
             raise LookupError(f"division {rnd.division_id} is no longer there")
         season_number, tier = int(found["season_number"]), int(found["tier"])
+        if rearm:
+            # A job left under a number the round bore when it was armed would fire beside the one
+            # armed now, and a step would happen twice: every job of the round, whatever its
+            # kind, comes down by the round's id, and only then is its timed work armed.
+            round_jobs.cancel_round(rnd.id)
         if rearm and await rearm_scope(ctx) is RearmOwed.CLEAN_UPS:
             # A round raced, or ended cancelled as not held: only the clean-ups of a day after it
             # are owed, armed through the round jobs and, where the day has come, run as the

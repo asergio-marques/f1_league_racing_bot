@@ -431,8 +431,6 @@ async def test_a_manager_s_re_arming_in_pending_completion_arms_the_last_round_s
     assert league.armed == [("cleanups", [R3])]
 
 
-@pytest.mark.xfail(strict=True, reason="#718: a re-arming arms over the round's standing jobs "
-                   "without taking them down")
 async def test_a_re_arming_takes_down_a_job_left_under_the_round_s_old_number(tmp_path):
     """Pro's round 3, Not run, still has jobs standing from when it was armed under another
     number (a division renumbered since). Its re-arming takes every job of the round down by the
