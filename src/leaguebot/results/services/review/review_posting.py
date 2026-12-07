@@ -100,10 +100,12 @@ from leaguebot.results.services.standings.season_standings_posts import final_ro
 from leaguebot.results.services.standings.standings_settings import standings_kept_on
 from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.publishing.results_post_service import (
+    AMEND_COMMAND,
     DRAWN_LINES_ATTRIBUTE,
     PICTURE_FAULTS_ATTRIBUTE,
     UploadFault,
     _delete_posting,
+    amend_again_line,
     _label_from_status,
     _parse_ids,
     _sr_from_row,
@@ -142,17 +144,7 @@ DEFAULT_NOTICE = "\U0001f3a8 Updating results and standings — one moment."
 
 _RESULTS_SYNC = "/results rounds sync"
 _STANDINGS_SYNC = "/results standings sync"
-_AMEND = "/results rounds amend"
-
-
-def amend_again_line(command: str = _AMEND) -> str:
-    """The line telling a manager how to finish what a change left undone while the season is
-    pending completion, where every sync command is refused: amend the round again with
-    *command*. Held once, for a discarded repost's and a discarded sanction's alike."""
-    return (
-        f"Repair the cause, then amend the round again with `{command}`: the sync commands are "
-        "closed while the season is pending completion."
-    )
+_AMEND = AMEND_COMMAND
 
 
 #: The job that deletes an approval message a review no longer stands behind.

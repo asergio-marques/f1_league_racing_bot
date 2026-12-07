@@ -101,8 +101,9 @@ from leaguebot.results.services.review.review_state import ReadServerConfig
 from leaguebot.results.services.review.review_message_parts import ids_as_text, parts_of
 from leaguebot.results.services.review.review_prompts import _build_penalty_review_state, send_appeals_prompt
 from leaguebot.results.services.publishing.results_post_service import _delete_posting
+from leaguebot.results.services.publishing.results_post_service import amend_again_line
 from leaguebot.results.services.review.review_posting import (
-    _AMEND, _channel, _deletes, _league_guild, amend_again_line,
+    _AMEND, _channel, _deletes, _league_guild,
 )
 
 if TYPE_CHECKING:

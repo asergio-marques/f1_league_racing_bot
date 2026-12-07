@@ -1782,9 +1782,23 @@ def merge_faults(*fault_lists: list[str]) -> list[str]:
     return merged
 
 
-#: Why amending the round again is the repost once a season is pending completion: the reason
-#: both `results_sync_hint` and a restart's amendment line give (results specification,
-#: standings), held once so that the two cannot drift.
+#: The command that amends a round, which is what reposts once a season is pending completion.
+AMEND_COMMAND = "/results rounds amend"
+
+
+def amend_again_line(command: str = AMEND_COMMAND) -> str:
+    """The line telling a manager how to finish what a change left undone while the season is
+    pending completion, where every sync command is refused: amend the round again with
+    *command*. Held once, for a discarded repost's, a discarded sanction's and a stopped repost's
+    hint (`results_sync_hint`) alike, so that none can drift from the others."""
+    return (
+        f"Repair the cause, then amend the round again with `{command}`: the sync commands are "
+        "closed while the season is pending completion."
+    )
+
+
+#: Why amending the round again is the repost once a season is pending completion: the reason a
+#: restart's amendment line gives (results specification, standings).
 PENDING_COMPLETION_REPOST = (
     "every division of this season is done, so the sync commands are closed and the amendment "
     "is what reposts."
@@ -1812,10 +1826,7 @@ async def results_sync_hint(db_path: str, division_id: int) -> str:
         stage = None if division is None else await season_stage_on(db, division.season_id)
     name = (division.name if division is not None else None) or f"division {division_id}"
     if stage == SeasonStage.PENDING_COMPLETION:
-        return (
-            f"Repair the cause, then amend the round again with `/results rounds amend "
-            f"division_name:{name}` — {PENDING_COMPLETION_REPOST}"
-        )
+        return amend_again_line(f"{AMEND_COMMAND} division_name:{name}")
     return (
         f"Repair the cause, then run `/results rounds sync division:{name}` and "
         f"`/results standings sync division:{name}`."

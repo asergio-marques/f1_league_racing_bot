@@ -1125,9 +1125,10 @@ async def test_the_pending_completion_hint_names_results_rounds_amend(tmp_path):
 
     hint = await results_sync_hint(db_path, division_id)
 
-    assert hint.startswith(
+    assert hint == (
         "Repair the cause, then amend the round again with "
-        "`/results rounds amend division_name:Main` — "
+        "`/results rounds amend division_name:Main`: the sync commands are closed while the "
+        "season is pending completion."
     )
 
 
