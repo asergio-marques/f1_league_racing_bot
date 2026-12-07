@@ -69,7 +69,7 @@ from discord import Interaction
 # `functools.wraps` gives each guard's wrapper the identity of the function it wraps, but not
 # its globals: the wrapper is defined here, so `wrapper.__globals__` is this module's. Cogs
 # run under `from __future__ import annotations`, so a parameter annotated
-# `app_commands.Range[int, 1, 10]` reaches discord.py as the *string* "app_commands.Range[...]",
+# `app_commands.Range[int, 1, 9999]` reaches discord.py as the *string* "app_commands.Range[...]",
 # and `_extract_parameters_from_callback` resolves it against `callback.__globals__` — this
 # namespace. A name a command signature uses must therefore be importable here, however
 # unused it looks. Pinned by `test_a_command_annotation_resolves_against_this_module`.
