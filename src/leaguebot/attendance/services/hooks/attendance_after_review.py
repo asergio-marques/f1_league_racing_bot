@@ -39,7 +39,7 @@ from leaguebot.attendance.services.scoring import (
     attendance_recompute,
     attendance_scoring,
 )
-from leaguebot.attendance.services.sanctions import attendance_sanctions
+from leaguebot.attendance.services.sanctions import attendance_sanctions, sanction_warnings
 from leaguebot.attendance.services.sheet import attendance_sheet
 from leaguebot.attendance.services.check_in import check_in_record
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
@@ -234,6 +234,18 @@ class AttendanceAfterReview:
             self._db_path, subject_round_id, division_id
         )
         return owed
+
+    async def sanction_warnings(
+        self, division_id: int, *, subject_round_id: int, latest_round_id: int, mode: str,
+        pardons: Sequence[Any] = (),
+    ) -> list[str]:
+        if not await self.enabled():
+            return []
+        async with get_connection(self._db_path) as db:
+            return await sanction_warnings.warning_lines_on(
+                db, division_id, subject_round_id=subject_round_id,
+                latest_round_id=latest_round_id, mode=mode, pardons=pardons,
+            )
 
     async def check_sanction(
         self, round_id: int, division_id: int, candidate: dict[str, Any]

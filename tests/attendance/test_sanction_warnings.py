@@ -31,9 +31,6 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.services.review.review_state import StagedPardon
 
 
-#: Why every test here fails until the projection and the hook's warning are built.
-NOT_BUILT = "#722: attendance gives no warning of the sanctions an approval applies"
-
 NOW = datetime(2026, 10, 5, 12, 0, tzinfo=timezone.utc)
 SEASON_ID = 51
 DIVISION_ID = 61
@@ -251,7 +248,6 @@ def _line_of(lines: list[str], profile: int) -> str:
     return next(line for line in lines if f"<@{profile}>" in line)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_the_warning_names_each_driver_the_review_carries_over_the_limit(tmp_path):
     """Rounds 1 and 2 of Pro are final and round 3 is under review, round 4 still to race.
     Round 3 takes Lewis, a no-show, to 8 points (auto-reserve at 6) and Max, who neither RSVPed
@@ -271,7 +267,6 @@ async def test_the_warning_names_each_driver_the_review_carries_over_the_limit(t
     assert "10" in _line_of(lines, MAX)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_staged_pardon_keeping_a_driver_under_the_limit_drops_them(tmp_path):
     """As above, but the manager has staged a no-show pardon for Lewis in round 3's review, which
     keeps him at 4, and Max carries a no-RSVP pardon already recorded on round 3, which takes him
@@ -290,7 +285,6 @@ async def test_a_staged_pardon_keeping_a_driver_under_the_limit_drops_them(tmp_p
     assert _named(lines) == {MAX: "AUTORESERVE"}
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_at_the_last_round_the_warning_says_no_sanction_applies(tmp_path):
     """Round 3 is under review and round 4 is cancelled, so round 3 is Pro's last round. Lewis was
     already at 8, over the auto-reserve limit, after round 2 (a sanction discarded then); round 3
@@ -312,7 +306,6 @@ async def test_at_the_last_round_the_warning_says_no_sanction_applies(tmp_path):
     assert _named(lines) == {LEWIS: "NONE", MAX: "NONE"}
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_driver_in_reserve_or_signed_off_is_not_named(tmp_path):
     """Round 3 under review takes Lewis to 8 and Max to 10, as in the first test, but Max has
     signed off; and the Reserve team's stand-in, allocated to Alpha in rounds 1 and 3 and a
@@ -340,7 +333,6 @@ async def test_a_driver_in_reserve_or_signed_off_is_not_named(tmp_path):
 ALL_FINAL = {**ROUNDS_1_AND_2, 3: BOTH_RACE_ROUND_3}
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_an_amendment_projects_its_rebuild_and_exact_pardons(tmp_path):
     """Rounds 1 to 3 of Pro are final, round 4 still to race; Lewis has a no-show pardon recorded
     on round 2. An amendment of round 2 has committed a classification without Lewis or Max, and
@@ -486,7 +478,6 @@ CONSISTENCY_CASES = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 @pytest.mark.parametrize("case,statuses,attendance,pardons,before", CONSISTENCY_CASES)
 async def test_the_warning_names_exactly_whom_the_change_then_sanctions(
     tmp_path, case, statuses, attendance, pardons, before,
@@ -515,7 +506,6 @@ NO_WARNING_CASES = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 @pytest.mark.parametrize("attendance_on,autoreserve,autosack,round_3", NO_WARNING_CASES)
 async def test_no_warning_while_attendance_is_off_or_no_threshold_is_set(
     tmp_path, attendance_on, autoreserve, autosack, round_3,

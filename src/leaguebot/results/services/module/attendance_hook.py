@@ -134,6 +134,19 @@ class AttendanceAfterReview(Protocol):
         A driver already sanctioned is not listed, so a sanction tried again applies only what
         is owed."""
 
+    async def sanction_warnings(
+        self, division_id: int, *, subject_round_id: int, latest_round_id: int, mode: str,
+        pardons: Sequence[Any] = (),
+    ) -> list[str]:
+        """The lines warning of each driver the change concerning *subject_round_id* would
+        sanction in the division, for results to place on its prompt, question or panel: a heading
+        and one line a driver, or none where nobody is, attendance is off or no limit is set.
+        *latest_round_id* is the division's latest approved round, which results reads
+        (`latest_round_reached`), *mode* is ``"review"`` (a report approval), ``"amendment"`` (an
+        amendment's last stage) or ``"points"`` (a points amendment), and *pardons* the staged
+        pardons the first two count. Reads only; the change judges again when it runs, so the
+        warning is advisory."""
+
     async def check_sanction(
         self, round_id: int, division_id: int, candidate: dict[str, Any]
     ) -> None:
