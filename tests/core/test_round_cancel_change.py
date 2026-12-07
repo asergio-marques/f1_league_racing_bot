@@ -1721,8 +1721,8 @@ async def test_a_cancellation_s_save_finds_a_paste_saved_after_its_check(tmp_pat
         league.unarmed.append(round_id)
         with contextlib.closing(sqlite3.connect(league.db_path)) as db, db:
             db.execute(
-                "INSERT INTO session_results (round_id, division_id, session_type, status, "
-                "config_name, submitted_by, submitted_at) VALUES (?, ?, 'FEATURE_RACE', "
+                "INSERT OR IGNORE INTO session_results (round_id, division_id, session_type, "
+                "status, config_name, submitted_by, submitted_at) VALUES (?, ?, 'FEATURE_RACE', "
                 "'ACTIVE', 'Standard', 77, ?)",
                 (R3, R3 // 10, league.clock.now.isoformat()),
             )

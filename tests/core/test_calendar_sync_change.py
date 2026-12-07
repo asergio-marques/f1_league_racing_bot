@@ -305,7 +305,8 @@ _NOT_YET = (
     pytest.param(SeasonStage.PENDING_COMPLETION,
                  "❌ Every division of this season is done, so `/division calendar-sync` no "
                  "longer has anything to act on. What is left is repairing a division's "
-                 "channels, amending the results of a round already final, and "
+                 "channels, amending the results of a round already final, arming a "
+                 "finished round's next-day clean-ups again with `/round rearm`, and "
                  "`/season complete`.",
                  id="pending completion"),
     pytest.param(SeasonStage.COMPLETED,

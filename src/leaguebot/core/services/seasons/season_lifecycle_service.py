@@ -677,8 +677,8 @@ async def modules_frozen_for_completion(db_path: str) -> bool:
     """True while the server's season stands in Pending completion.
 
     Nothing but repairing a division's channels, amending the results of a round already
-    final, and completing the season may be done then — not the season's points amendment — so
-    no module may be disabled.
+    final, arming a finished round's next-day clean-ups again, and completing the season may be
+    done then — not the season's points amendment — so no module may be disabled.
     """
     found = await live_season_stage(db_path)
     return found is not None and found[1] is SeasonStage.PENDING_COMPLETION

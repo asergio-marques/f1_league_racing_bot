@@ -9,6 +9,7 @@ Commands:
                      opens (league admin only)
   /season cancel   — cancel a season from its signup window on: delete it where it is not yet
                      raced, archive it where it is (league admin only, irreversible)
+  /season rearm    — arm every round's timed work of the season again (league admin only)
 """
 
 from __future__ import annotations
@@ -38,6 +39,11 @@ from leaguebot.core.services.seasons.review_sections import (
     module_review_lines,
     read_division_lines,
     read_review_sections,
+)
+from leaguebot.core.services.rounds.round_rearm_requests import (
+    ROUNDS_REARM,
+    SEASON_REARM_COMMAND,
+    rearm_stage_refusal,
 )
 from leaguebot.core.services.seasons.season_setup_change import KIND as SEASON_SETUP
 from leaguebot.core.services.seasons.season_review_changes import POST as SEASON_REVIEW_POST, REVIEW_WINDOW
@@ -1173,6 +1179,38 @@ class SeasonCog(commands.Cog):
         await self.bot.change_queue.ask(
             SEASON_CANCEL,
             {"season_id": season.id, "season_number": season.season_number},
+            interaction=interaction,
+            what=describe(interaction),
+        )
+
+    @season.command(
+        name="rearm",
+        description="Arm the timed work of every round of the season again (league admin only).",
+    )
+    @league_admin_only
+    async def season_rearm(self, interaction: discord.Interaction) -> None:
+        """Ask the change queue to arm each round of the season's timed work again.
+
+        What each round owes is judged when it runs, and the season's gates are the change's
+        check (`round_rearm_requests`); this command only finds the season and asks. A division,
+        or one round, is a league manager's `/round rearm`."""
+        season = await self.bot.season_service.get_confirmed_season()
+        if season is None:
+            await refuse(
+                interaction,
+                await rearm_stage_refusal(self.bot.season_service, SEASON_REARM_COMMAND),
+                what=describe(interaction),
+            )
+            return
+
+        await self.bot.change_queue.ask(
+            ROUNDS_REARM,
+            {
+                "season_id": season.id,
+                "season_number": season.season_number,
+                "division_id": None,
+                "division_name": None,
+            },
             interaction=interaction,
             what=describe(interaction),
         )

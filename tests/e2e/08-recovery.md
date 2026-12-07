@@ -5,7 +5,8 @@ comes back, a forecast and a check-in call on the change queue, a results submis
 a penalty review and an appeals review standing with something staged, an amendment of a round's
 results before and after its corrected results are in, a staged amendment of the season's points
 with its panel open, and a season review standing and being posted. Each says what the bot takes
-up when it starts again and what the log channel says of it. Read [the README](README.md) first
+up when it starts again and what the log channel says of it. Last, on the restored base, a round's
+timed work is armed again by command. Read [the README](README.md) first
 for the step format and how to report a failure, and run [`00-base.md`](00-base.md) first: this
 spec reuses its **Fixture** throughout, every name, value and driver, and its conventions for the
 acknowledgement and the log line.
@@ -882,6 +883,30 @@ catch-up runs on the base, which has nothing to catch up.
 
     **Expect:** as step 4: Season #1 ongoing again, every mark of every round `⏳`. Season #2, the
     cancellation and everything Parts B to G did are gone from the bot. No log line.
+
+---
+
+## Part J — Arming a round's timed work again
+
+A restore brings the scheduler's job store back with the database (step 4), so no timer a tester
+can reach is lost; `/round rearm` puts back one lost to a fault or a discarded job. Here it is run
+on a round whose timers all stand, to check that it takes them down and arms them again with
+nothing fired twice. Every round is a year ahead under test mode, so nothing has fallen due.
+
+50. **Do:** `/round rearm division_name:Division 1 round_number:1`
+
+    **Expect:**
+    - **Ack:** `Arming round 1 in **Division 1** again`
+    - **Then:** `✅ The timed work of round 1 in **Division 1** is armed again.`
+    - **Log:**
+      ```
+      <you> | /round rearm | Success
+        round 1 in **Division 1** (round_id: <id: Division 1's round 1>)
+        armed: timed work
+      ```
+    - Nothing posted anywhere else on Discord: no forecast, no check-in call, no submission
+      channel.
+    - `/test-mode review` afterwards shows every mark of every round `⏳`, as at step 49.
 
 Discord is not restored with the database. Left behind by this spec, for you to delete by hand if
 you wish: the forecast, check-in call, step 15's last notice and reserve distribution notice, and

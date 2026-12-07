@@ -64,6 +64,9 @@ LEAGUE_ADMIN_COMMANDS: dict[str, str] = {
     "season complete": ADMIN,
     # Deletes a season whose placements were never confirmed, its signups included (#220).
     "season abort": ADMIN,
+    # Arms every round of the season again at once, a whole season's timers in one request
+    # (#718); one round or one division is a league manager's, through `/round rearm`.
+    "season rearm": ADMIN,
     "division cancel": ADMIN,
     "division delete": ADMIN,
     "round cancel": ADMIN,

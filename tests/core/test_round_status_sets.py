@@ -7,6 +7,8 @@ is not a failing test somewhere else — it is a season that cannot be completed
 """
 from __future__ import annotations
 
+import pytest
+
 from leaguebot.core.models.round import (
     ROUND_AWAITING_RESULTS_MODULE,
     ROUND_CANCELLABLE,
@@ -53,3 +55,25 @@ def test_the_three_sets_account_for_every_state_between_them() -> None:
     they name is a real round status."""
     covered = ROUND_TERMINAL | ROUND_CANCELLABLE | ROUND_AWAITING_RESULTS_MODULE
     assert covered == {s.value for s in RoundStatus}
+
+
+@pytest.mark.parametrize("not_held", [False, True], ids=["held", "not held"])
+@pytest.mark.parametrize(("status", "owed"), [
+    ("NOT_RUN", "FULL"),
+    ("AWAITING_RESULTS", "FULL"),
+    ("AWAITING_REPORT_VERDICTS", "CLEAN_UPS"),
+    ("AWAITING_APPEAL_VERDICTS", "CLEAN_UPS"),
+    ("FINAL", "CLEAN_UPS"),
+    ("CANCELLED", None),
+])
+def test_what_a_re_arming_owes_a_round(status: str, owed: str | None, not_held: bool) -> None:
+    """The one judge every re-arming asks, the bot's after a refused cancellation and a
+    manager's `/round rearm` alike. A round that may still be cancelled owes its whole timed
+    work; one raced (awaiting verdicts, or final) owes its next-day clean-ups alone; one ended
+    cancelled for every session being entered as not held keeps its clean-ups, and one called
+    off owes nothing. Whether its sessions were held matters only to a cancelled round."""
+    from leaguebot.core.models.round import RearmOwed, rearm_owed
+
+    expected = owed or ("CLEAN_UPS" if not_held else "NONE")
+    assert rearm_owed(status, not_held) is RearmOwed[expected]
+    assert {each.name for each in RearmOwed} == {"FULL", "CLEAN_UPS", "NONE"}

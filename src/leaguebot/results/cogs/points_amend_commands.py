@@ -208,7 +208,8 @@ class PointsAmendCommands(ResultsSubgroup):
     #     Nothing is raced, so a standings repost, a results repost and the reserves display
     #     describe nothing anyone will drive under, and the season's points are settled.
     #     What remains open there is repairing a division's channels, amending the results of
-    #     a round already final, and completing the season (decided 2026-09-20).
+    #     a round already final, arming a finished round's next-day clean-ups again, and
+    #     completing the season (decided 2026-09-20).
     #
     # Amendment mode left switched on when a season reaches Pending completion therefore
     # cannot be switched off again. That is accepted: nothing blocks `/season complete` on
