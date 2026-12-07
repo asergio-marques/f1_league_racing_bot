@@ -1179,7 +1179,8 @@ league manager's `/round rearm` asks one for a round; for a division, or for a l
 `/season rearm`, `season.rounds.rearm` asks one for each round owing work, arming no lead itself.
 A re-arming asked by command judges its scope from the round when it runs, and takes the round's
 standing jobs down before it arms. The arming step the amendment and the re-arming share runs at
-once the lead marked so of a round still to be run whose moment has passed, save under test mode. Every path arms through these calls. **Core names no kind of a round's timer:**
+once the lead marked so of a round still to be run whose moment has passed, save under test mode.
+Every path arms through these calls. **Core names no kind of a round's timer:**
 each module signs its kinds up with `RoundJobs` at build, each with the phase `/test-mode advance`
 numbers it by, and `RoundJobs` knows a job is a round's, and which phase it is, by that register
 alone. Results signs its kind up with no advance phase, since the advance reads its phase from the
