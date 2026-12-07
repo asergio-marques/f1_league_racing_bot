@@ -763,12 +763,16 @@ async def test_a_paste_with_nothing_saved_is_refused(tmp_path):
     assert "900000001" in logged[0] and "900000002" in logged[0]
 
 
+@pytest.mark.xfail(strict=True, reason="#725: an answer set by the form is not kept with its time")
 async def test_every_answer_of_a_paste_is_saved_at_the_time_the_form_read(tmp_path):
     """The service takes the time rather than reading the clock: the form reads it once, from
     the queue's clock, and hands the same moment to every answer it saves. The queue's clock, the
     bot's, stands an hour past the host's, the check-in deadline of round 21 still days ahead at
     both; a maintainer submits accepts for the two drivers, and both carry the queue's moment,
-    with its zone, not the host's."""
+    with its zone, not the host's.
+
+    Each answer is kept too, at that moment, never as refused and judged against no lock, since
+    the form judges none (#725)."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_now"))
     queue_now = datetime.now(timezone.utc) + timedelta(hours=1)
     league_queue(bot, bot.db_path, now=queue_now)
@@ -786,3 +790,15 @@ async def test_every_answer_of_a_paste_is_saved_at_the_time_the_form_read(tmp_pa
     assert datetime.fromisoformat(stamps[0]).tzinfo is not None
     assert stamps[0] == stamps[1]
     assert datetime.fromisoformat(stamps[0]) == queue_now
+    async with get_connection(bot.db_path) as db:
+        cursor = await db.execute(
+            "SELECT h.answer, h.answered_at, h.refused, h.judged_against "
+            "FROM check_in_answers h JOIN driver_round_attendance a ON a.id = h.attendance_id "
+            "WHERE a.round_id = ? ORDER BY a.driver_profile_id, h.id", (ROUND_ID,),
+        )
+        kept = [dict(row) for row in await cursor.fetchall()]
+    assert [
+        (row["answer"], datetime.fromisoformat(row["answered_at"]), row["refused"],
+         row["judged_against"])
+        for row in kept
+    ] == [("ACCEPTED", queue_now, None, None)] * 2

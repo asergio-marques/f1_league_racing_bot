@@ -20,7 +20,7 @@ them all (`save_answers`) and redraw the call once.
 """
 from __future__ import annotations
 
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -135,11 +135,14 @@ async def test_an_answer_pressed_before_the_lock_counts_though_it_runs_after(tmp
     assert _redraws(league) == [CALL]
 
 
+@pytest.mark.xfail(strict=True, reason="#725: a press refused at the lock is not kept")
 async def test_an_answer_pressed_after_the_lock_is_refused(tmp_path):
     """Round 3 races in an hour, so its check-in locked an hour ago. Max presses Accept: he is
     told the RSVP deadline has passed, his answer stays unanswered, the call is not redrawn, and
-    nothing is left on the queue for it."""
+    nothing is left on the queue for it. The press is kept, as refused at the deadline, with the
+    moment he pressed and the deadline it was judged against, an hour before it (#725)."""
     league = await _league(tmp_path, race_in=timedelta(hours=1))
+    pressed_at = league.clock.now
 
     interaction = await _press(league, MAX, "accept")
     await run_queue(league.bot)
@@ -150,6 +153,16 @@ async def test_an_answer_pressed_after_the_lock_is_refused(tmp_path):
     assert _redraws(league) == []
     assert await stopped_job(league.db_path) is None
     assert all(row["state"] != "QUEUED" for row in await _answer_changes(league))
+    [kept] = await league.rows(
+        "SELECT h.answer, h.answered_at, h.refused, h.judged_against FROM check_in_answers h "
+        "JOIN driver_round_attendance a ON a.id = h.attendance_id "
+        "WHERE a.round_id = ? AND a.driver_profile_id = ?", ROUND_3, profile_id(MAX),
+    )
+    assert kept["answer"] == "ACCEPTED"
+    assert kept["refused"] == "LOCKED_AT_DEADLINE"
+    assert datetime.fromisoformat(kept["answered_at"]) == pressed_at
+    # The league's check-in deadline is two hours before the race (the module docstring).
+    assert datetime.fromisoformat(kept["judged_against"]) == pressed_at - timedelta(hours=1)
 
 
 async def test_a_burst_of_answers_makes_one_redraw(tmp_path):

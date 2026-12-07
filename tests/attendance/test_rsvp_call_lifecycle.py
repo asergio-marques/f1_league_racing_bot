@@ -964,10 +964,12 @@ async def test_reopening_a_check_in_on_the_connection_handed_commits_nothing(tmp
         }
 
 
+@pytest.mark.xfail(strict=True, reason="#725: no check-in answer is kept with its time")
 async def test_clearing_a_round_s_answers_on_the_connection_handed_commits_nothing(tmp_path):
-    """Round 1's reserve placed in Alpha, a second reserve on standby, both having accepted.
-    Clearing the round's check-in answers on a connection deletes both answers, their placements
-    with them. Nothing of it outlasts a rollback."""
+    """Round 1's reserve placed in Alpha, a second reserve on standby, both having accepted, each
+    answer kept in the round's history. Clearing the round's check-in answers on a connection
+    deletes both answers, their placements and their history with them (#725). Nothing of it
+    outlasts a rollback."""
     from leaguebot.attendance.services.check_in.rsvp_service import clear_check_in_answers_on
 
     db_path = await _make_db(tmp_path)
@@ -983,11 +985,21 @@ async def test_clearing_a_round_s_answers_on_the_connection_handed_commits_nothi
                 "rsvp_status, assigned_team_id, is_standby) VALUES (?, ?, ?, 'ACCEPTED', ?, ?)",
                 (ROUND_ID, DIVISION_ID, profile_id, team_id, standby),
             )
+        await db.execute(
+            "INSERT INTO check_in_answers (attendance_id, answer, answered_at) "
+            "SELECT id, 'ACCEPTED', '2026-05-01T12:00:00+00:00' FROM driver_round_attendance "
+            "WHERE round_id = ?", (ROUND_ID,),
+        )
         await db.commit()
+
+    async def kept(db) -> int:
+        cursor = await db.execute("SELECT COUNT(*) AS n FROM check_in_answers")
+        return (await cursor.fetchone())["n"]
 
     async with get_connection(db_path) as db:
         await clear_check_in_answers_on(db, ROUND_ID)
         assert await _distributed(db) == {}
+        assert await kept(db) == 0
         await db.rollback()
 
     async with get_connection(db_path) as db:
@@ -995,3 +1007,4 @@ async def test_clearing_a_round_s_answers_on_the_connection_handed_commits_nothi
             RESERVE_PROFILE: ("ACCEPTED", 10, 0),
             STANDBY_PROFILE: ("ACCEPTED", None, 1),
         }
+        assert await kept(db) == 2
