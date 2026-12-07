@@ -255,8 +255,7 @@ _HELD_CASES = [
     pytest.param("core", id="core"),
     pytest.param("weather", id="weather"),
     pytest.param("results", id="results"),
-    pytest.param("attendance", id="attendance", marks=pytest.mark.xfail(
-        strict=True, reason="#753: attendance has no reader of the check-in posts it holds yet")),
+    pytest.param("attendance", id="attendance"),
     pytest.param("signup", id="signup", marks=pytest.mark.xfail(
         strict=True, reason="#753: signup has no reader of the posts it holds yet")),
 ]

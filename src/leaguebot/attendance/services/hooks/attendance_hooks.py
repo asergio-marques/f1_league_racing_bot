@@ -3,7 +3,8 @@
 Core declares the hooks and attendance signs up to them in its wiring (architecture.md, "How
 modules and core fit together"). Each delete clears attendance's own rows on the connection core's
 delete was handed and commits nothing; the readers give core attendance's leads for a round, its
-lead times, its section of a season's review and the channel lines the placements review shows.
+lead times, its section of a season's review and the channel lines the placements review shows,
+and the ids of the messages it holds a record of, for the test-mode purge to leave.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from typing import Any, TYPE_CHECKING
 
 import aiosqlite
 
+from leaguebot.framework.db.database import get_connection
 from leaguebot.attendance.models.switch import SWITCH_KEY
 from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
 from leaguebot.attendance.services.check_in.check_in_leads import check_in_leads
@@ -232,3 +234,19 @@ async def division_channel_faults(
                 lines.append(fault)
         found[division_id] = lines
     return found
+
+
+async def held_messages(db_path: str) -> frozenset[int]:
+    """The ids of every message attendance holds a record of, in any season, whatever the
+    module's switch: each round's check-in call with the last notice and the distribution posted
+    beneath it, and each division's attendance sheet. The messages the test-mode purge must leave
+    (it asks each part through `held_messages_read`). The ids kept as text are held as ids."""
+    held: set[int] = set()
+    async with get_connection(db_path) as db:
+        for read in (
+            "SELECT message_id, last_notice_msg_id, distribution_msg_id FROM rsvp_embed_messages",
+            "SELECT attendance_message_id FROM attendance_division_config",
+        ):
+            for row in await (await db.execute(read)).fetchall():
+                held.update(int(value) for value in row if value is not None and value != "")
+    return frozenset(held)
