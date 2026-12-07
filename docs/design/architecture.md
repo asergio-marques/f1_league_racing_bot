@@ -123,7 +123,7 @@ the readers of a season's confirmation and review), `cancellations/`, `rounds/` 
 and their amendments, tracks, the calendar post, and the arming of a round's timed work through the
 framework's scheduler), `drivers/` (drivers, teams, placements, the lineup and the changes to them),
 `settings/` (which answers the framework's questions of the league), `test_mode/`, `upkeep/`
-(backup, pack, factory reset, the in-memory state and clean-up) and `modules/` (the hub and its
+(backup, pack, factory reset and the in-memory state) and `modules/` (the hub and its
 About option, and what core asks of the modules, such as the drawing protocol and the check a
 switch-on runs on the channels its module kept, and the one an output's switch to a picture runs on the
 channels it posts to). A folder is not a kind: every check reads a file's
