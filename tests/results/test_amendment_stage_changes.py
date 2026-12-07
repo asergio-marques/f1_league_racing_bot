@@ -71,6 +71,7 @@ from tests.support.review_league import (
     MAX,
     MAX_PROFILE,
     NOW,
+    OTHER_DIVISION_ID,
     OLD_RESULTS,
     RESULTS_CHANNEL,
     ROUND_ID,
@@ -787,11 +788,14 @@ async def test_a_discarded_repost_during_pending_completion_names_results_rounds
 
 
 _AMEND_AGAIN = "`/results rounds amend division_name:Pro round_number:3`"
+#: Division Am's latest scored round, which a sack reaching it posts Am's sheet again at.
+AM_ROUND_ID = 9201
 
 
 @pytest.mark.parametrize("fails", [
     pytest.param("apply_sanction", id="the-sanction"),
     pytest.param("attendance_sheet", id="the-sheet-after-the-sanctions"),
+    pytest.param("other_division_sheet", id="another-division-s-sheet-after-a-sack"),
 ])
 async def test_a_sanction_discarded_during_pending_completion_names_no_attendance_sync(
     tmp_path, fails
@@ -802,12 +806,46 @@ async def test_a_sanction_discarded_during_pending_completion_names_no_attendanc
     discards it. The reply and the log name what was not done, and name no `/attendance sync`, a
     command refused while the season is pending completion, but re-running the round's amendment
     with the full command, `/results rounds amend division_name:Pro round_number:3`, as for a
-    discarded repost."""
+    discarded repost.
+
+    Where Max is sacked instead, the sack reaching division Am, and Am's own sheet, posted again
+    at its latest scored round (its round 2), is the one refused, the command named is amending
+    that round, `/results rounds amend division_name:Am round_number:2`, which posts Am's sheet
+    again: amending Pro's round would not, Max being sacked already."""
     league = await _amend_league(
         tmp_path, reports_approved=True, attendance=True, season_stage="PENDING_COMPLETION",
     )
     league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
-    if fails == "apply_sanction":
+    amend_again = _AMEND_AGAIN
+    if fails == "other_division_sheet":
+        amend_again = "`/results rounds amend division_name:Am round_number:2`"
+        async with get_connection(league.db_path) as db:
+            await db.execute(
+                "INSERT INTO rounds (id, division_id, round_number, scheduled_at, format, "
+                "track_name, status) VALUES (?, ?, 2, '2026-01-25T18:00:00+00:00', 'NORMAL', "
+                "'Monza', 'FINAL')",
+                (AM_ROUND_ID, OTHER_DIVISION_ID),
+            )
+            await db.commit()
+        league.attendance.candidates = [
+            candidate(MAX_PROFILE, MAX, "AUTOSACK", other_divisions=(OTHER_DIVISION_ID,))
+        ]
+        scored = league.attendance.latest_scored_round
+
+        async def _am_scored(division_id: int) -> int | None:
+            return AM_ROUND_ID if division_id == OTHER_DIVISION_ID else await scored(division_id)
+
+        league.attendance.latest_scored_round = _am_scored
+        posted_sheet = league.attendance.post_sheet
+
+        async def _am_sheet_refused(round_id: int, division_id: int, **kwargs: Any) -> Any:
+            if division_id == OTHER_DIVISION_ID:
+                raise http_error(status=403, text="Missing Access")
+            return await posted_sheet(round_id, division_id, **kwargs)
+
+        league.attendance.post_sheet = _am_sheet_refused
+        fails = "attendance_sheet"
+    elif fails == "apply_sanction":
         league.attendance.apply_fails = {MAX_PROFILE: http_error(status=403, text="Missing Access")}
     else:
         posted = league.attendance.post_sheet
@@ -832,8 +870,8 @@ async def test_a_sanction_discarded_during_pending_completion_names_no_attendanc
         assert f"<@{MAX}>" in reply, reply
     assert "/attendance sync" not in reply, reply
     assert "/attendance sync" not in league.log()
-    assert _AMEND_AGAIN in reply, reply
-    assert _AMEND_AGAIN in league.log()
+    assert amend_again in reply, reply
+    assert amend_again in league.log()
 
 
 async def test_the_rebuild_goes_in_the_order_a_league_reads_it(tmp_path):
