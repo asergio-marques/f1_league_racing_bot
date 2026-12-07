@@ -1424,13 +1424,19 @@ async def test_an_autoreserve_is_checked_before_it_is_saved(tmp_path):
     assert league.attendance.checks == [MAX_PROFILE]
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "#722: a discarded sanction's sync command names the division's latest round, not the round "
+    "the approval concerns"
+))
 async def test_a_discarded_check_leaves_the_autoreserve_unapplied_and_named_with_attendance_sync(
     tmp_path,
 ):
-    """Max is owed an autoreserve in Pro, and its check finds Pro has no Reserve team, stopping
+    """Max is owed an autoreserve in Pro on the approval of round 3's reports, round 4, the
+    division's last round, being already final; its check finds Pro has no Reserve team, stopping
     the queue at the check. A league admin discards it: Max is not sanctioned, no role is changed
     and no card posted, and the reply and the log say his autoreserve was not applied, naming
-    `/attendance sync`."""
+    `/attendance sync division:Pro round:3`, the round approved, and not round 4, at which a sync
+    applies nothing (#722)."""
     league = await review_league(tmp_path, attendance=True)
     league.attendance.candidates = [candidate(MAX_PROFILE, MAX)]
     league.attendance.check_fails = {
@@ -1448,9 +1454,10 @@ async def test_a_discarded_check_leaves_the_autoreserve_unapplied_and_named_with
     assert league.attendance._calls("announce_sanction") == []
     reply = updated_reply(interaction)
     assert f"The autoreserve of <@{MAX}> was not applied" in reply
-    assert "/attendance sync" in reply
+    assert "`/attendance sync division:Pro round:3`" in reply
     # The log channel wraps the mention in code, so that it names without notifying.
     assert f"The autoreserve of `<@{MAX}>` was not applied" in league.log()
+    assert "`/attendance sync division:Pro round:3`" in league.log()
 
 
 async def test_a_test_driver_s_sanction_plans_no_role_job(tmp_path):
