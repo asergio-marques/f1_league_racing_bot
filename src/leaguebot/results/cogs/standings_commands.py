@@ -1,4 +1,4 @@
-"""`StandingsCommands`: the `/results standings` subgroup, the standings repost.
+"""`StandingsCommands`: the `/results standings` subgroup, the standings repost and what it keeps.
 
 It is its own subgroup class and file, as the architecture's cog bullet gives it
 (`docs/design/architecture.md`). Its command reads `self.bot` and calls `ResultsCog`'s gates, which
@@ -15,10 +15,37 @@ from leaguebot.framework.utils.league_server import guild_of
 from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.core.utils.season_gate import season_for_command
 from leaguebot.results.cogs.results_group import STANDINGS_GROUP, ResultsSubgroup
+from leaguebot.results.models.standings_kept import StandingsKept
+from leaguebot.results.services.standings.standings_settings import STANDINGS_KEPT
+
+_KEPT_CHOICES = [
+    app_commands.Choice(name="Every round", value=StandingsKept.EVERY_ROUND.value),
+    app_commands.Choice(name="Only the latest", value=StandingsKept.LATEST.value),
+]
 
 
 class StandingsCommands(ResultsSubgroup):
     standings_group = STANDINGS_GROUP
+
+    @standings_group.command(
+        name="keep",
+        description="Choose whether the standings channels keep every round's standings or only the latest.",
+    )
+    @app_commands.describe(rounds="Which rounds' standings each standings channel keeps")
+    @app_commands.choices(rounds=_KEPT_CHOICES)
+    @league_manager_only
+    async def standings_keep(
+        self, interaction: discord.Interaction, rounds: app_commands.Choice[str]
+    ) -> None:
+        # The setting is the league's, so no season gates it: the change's check judges the module.
+        if not await self._module_gate(interaction):
+            return
+        await self.bot.change_queue.ask(
+            STANDINGS_KEPT,
+            {"kept": StandingsKept(rounds.value).value},
+            interaction=interaction,
+            what=describe(interaction),
+        )
 
     @standings_group.command(name="sync", description="Force a standings repost for a division.")
     @app_commands.describe(division="Division name")

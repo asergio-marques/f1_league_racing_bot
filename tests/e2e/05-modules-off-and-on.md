@@ -614,7 +614,7 @@ is named, and attendance's cascade is shown in Part J instead.
       ```
       ✅ Results & Standings module disabled.
       🗑️ This season's results are gone: 0 session result(s) and 0 standings row(s) deleted, 4 results and standings message(s) and 0 verdict(s) removed, 1 round(s) closed with no results.
-      Points configurations and division channels are kept.
+      Points configurations, division channels and the standings setting are kept.
       ```
       The four messages are the opening classifications the base's approval posted, drivers' and
       teams' in each division; the round closed is Division 1's Round 1, waiting on the results

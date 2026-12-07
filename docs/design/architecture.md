@@ -691,8 +691,9 @@ cleared last); see "The record is the queue's"), after any step before the save,
 it that the setting does not need (checking it against the templates, arming or removing a timed
 job, granting a role to every driver, asking the hub's panel to be posted again as the bot's own
 change, asking the posts of a moved results or standings channel to be carried as the bot's own
-change, posting the signup information in the new signup channel where a window is open, or carrying
-the closed notice to it where signups are closed) is work nothing later depends on. Work the save
+change, asking each division's standings channel to be put right as the bot's own change once the
+league's standings setting is switched, posting the signup information in the new signup channel
+where a window is open, or carrying the closed notice to it where signups are closed) is work nothing later depends on. Work the save
 waits on may come before it (a module's kept channels checked before it is switched on, the channels
 an output switched to a picture posts to, and what it put back on Discord): it saves nothing, and a
 fault in it, or a refusal by it, ends the setting with nothing saved and no audit record, what a

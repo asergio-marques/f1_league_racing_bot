@@ -152,8 +152,11 @@ def results_off_change(
         if ctx.actor_id is None or ctx.actor_name is None:
             raise RuntimeError("turning results off is the act of a member, and none is recorded")
         erased = await erase_season_on(db)
+        # An upsert, not a replacement: the row also holds the league's standings setting, which
+        # is kept while results is off.
         await db.execute(
-            "INSERT OR REPLACE INTO results_module_config (id, module_enabled) VALUES (1, 0)"
+            "INSERT INTO results_module_config (id, module_enabled) VALUES (1, 0) "
+            "ON CONFLICT (id) DO UPDATE SET module_enabled = 0"
         )
         cascaded = False
         if ctx.payload.get("cascade_attendance"):
@@ -271,7 +274,7 @@ def results_off_change(
                 f"result(s) and {counts['standings']} standings row(s) deleted, "
                 f"{taken['messages']} results and standings message(s) and "
                 f"{taken['verdicts']} verdict(s) removed" + tail
-                + "\nPoints configurations and division channels are kept."
+                + "\nPoints configurations, division channels and the standings setting are kept."
             )
         if any((view.result or {}).get("discarded") for view in ctx.steps):
             reply += "\n⚠️ " + SWITCHED_OFF_THEN_FAULTED

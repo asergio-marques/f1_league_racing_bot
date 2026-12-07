@@ -200,7 +200,8 @@ def test_the_season_s_end_is_registered():
 #: The settings commands of results, weather and images as the builder registers them (#439,
 #: slice 7), core's seven `/bot` settings, its two division channels and its test-mode nationality
 #: switch, weather's forecast channel, results' three division channels, attendance's two (#283),
-#: its eight timings and sanctions (#285) and signup's channel, five toggles and slots (#286): one
+#: its eight timings and sanctions (#285), signup's channel, five toggles and slots (#286) and
+#: results' standings setting (#721): one
 #: change type per setting, every one built by `setting_change`.
 SETTING_KINDS = (
     *(f"core.setting.{name}" for name in (
@@ -214,7 +215,7 @@ SETTING_KINDS = (
         "config_add", "config_remove", "config_points", "config_fastest_lap", "config_import",
         "config_attach", "config_detach", "reserves", "amend_mode", "amend_revert",
         "amend_points", "amend_fastest_lap", "results_channel", "standings_channel",
-        "verdicts_channel",
+        "verdicts_channel", "standings_kept",
     )),
     *(f"image.setting.{name}" for name in (
         "directory", "template_directory", "template", "aspect", "presentation",
@@ -234,7 +235,7 @@ SETTING_KINDS = (
 
 
 def test_the_settings_changes_are_registered():
-    """The builder registers the fifty-four settings changes of core, results, weather, images,
+    """The builder registers the fifty-five settings changes of core, results, weather, images,
     attendance and signup, once each, and no other kind carrying ".setting." (#439, slice 7; #283;
     #285)."""
     from leaguebot.__main__ import register_change_types
@@ -245,7 +246,7 @@ def test_the_settings_changes_are_registered():
     kinds = [call.args[0].kind for call in bot.change_queue.register.call_args_list]
     settings = sorted(kind for kind in kinds if ".setting." in kind)
     assert settings == sorted(SETTING_KINDS)
-    assert len(SETTING_KINDS) == 54
+    assert len(SETTING_KINDS) == 55
 
 
 #: Each channel the channel registry knows, by its key, and the setting that points the bot at it.

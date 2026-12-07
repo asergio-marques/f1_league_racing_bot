@@ -148,7 +148,12 @@ from leaguebot.results.services.review.review_posting import (
     plan_posts,
     posting_steps,
 )
-from leaguebot.results.services.standings.standings_service import compute_and_persist_round_on
+from leaguebot.results.models.standings_kept import StandingsKept
+from leaguebot.results.services.standings.standings_service import (
+    cascade_recompute_from_round_on,
+    compute_and_persist_round_on,
+)
+from leaguebot.results.services.standings.standings_settings import standings_kept_on
 from leaguebot.results.services.submission.submission_steps import (
     TAKE_DOWN_CHOICE,
     drop_choices_on,
@@ -664,7 +669,16 @@ def review_open_change(
         publish = bool(payload.get("publish", True))
         label = payload.get("label") or "Provisional Results"
         if publish:
-            await compute_and_persist_round_on(db, round_id, division_id, display_names(ctx))
+            if await standings_kept_on(db) is StandingsKept.LATEST:
+                # Only the latest round's standings stand, and a round reviewed late is not it:
+                # the rounds after it are worked out again, so that what is posted counts it.
+                # Where every round's standings are kept the opening posts only this round's, and
+                # the report and appeals approvals recompute and repost the rounds after it.
+                await cascade_recompute_from_round_on(
+                    db, division_id, round_id, display_names(ctx)
+                )
+            else:
+                await compute_and_persist_round_on(db, round_id, division_id, display_names(ctx))
         returning = payload.get("returning")
         await db.execute(
             "UPDATE round_submission_channels SET in_penalty_review = 1"

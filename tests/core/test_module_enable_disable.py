@@ -458,6 +458,31 @@ async def test_a_results_enable_that_cannot_be_written_says_the_module_is_still_
     ]
 
 
+async def test_turning_results_off_and_on_keeps_the_standings_kept_setting(tmp_path):
+    """Results on, no season, the league keeping only the latest round's standings.
+    `/module disable results` runs, then `/module enable results`: the league still keeps only
+    the latest, for a disabled module keeps every setting of it and finds them as they stood when
+    switched back on (core specification, Modules)."""
+    from leaguebot.results.models.standings_kept import StandingsKept
+    from leaguebot.results.services.standings.standings_settings import standings_kept_on
+    from tests.support.change_queue import run_queue
+
+    league, cog = await _league(tmp_path, "results")
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE results_module_config SET standings_kept = 'LATEST'")
+        await db.commit()
+
+    await cog._disable_results(_asked(league, "disable"))
+    await run_queue(league.bot)
+    assert await _flag(league.db_path, "results_module_config") == 0
+    await cog._enable_results(_asked(league, "enable"))
+    await run_queue(league.bot)
+
+    assert await _flag(league.db_path, "results_module_config") == 1
+    async with get_connection(league.db_path) as db:
+        assert await standings_kept_on(db) is StandingsKept.LATEST
+
+
 # ---------------------------------------------------------------------------
 # Attendance — the dependency
 # ---------------------------------------------------------------------------
