@@ -971,7 +971,8 @@ in three passes, each naming every fault of its kind: the text at the form (`par
 a line that is not `<@id>, division, team`); the names by the command (the driver, the division, the
 team, the profile); and the seats, the drivers' states, test mode and the capacity by the change.
 Between the first and the second, before any line is looked up, the command refuses the whole list
-once where the stage places no drivers or the season is archived; the change judges the stage, and the profile, again. Each group hands `AssignBulkModal` a `Resolver` for the mention on a line: the
+once where the stage places no drivers or the season is archived; the change judges the stage, and
+the profile, again. Each group hands `AssignBulkModal` a `Resolver` for the mention on a line: the
 member group's checks that the account is in the server and swaps a past account for the current
 one, as a single `/driver assign` does; the test-mode group's goes through `resolve_driver`. The core
 specification's "Placement into a division and team" and "Fake drivers and rosters" give the rule.
