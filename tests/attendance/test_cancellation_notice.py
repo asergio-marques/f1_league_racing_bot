@@ -44,7 +44,7 @@ async def test_the_check_in_notice_posts_only_to_the_check_in_channel(tmp_path):
 
 
 @pytest.mark.parametrize("scope", [
-    SCOPE_ROUND,
+    pytest.param(SCOPE_ROUND),
     SCOPE_DIVISION,
     SCOPE_SEASON,
 ])
