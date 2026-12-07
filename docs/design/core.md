@@ -1003,9 +1003,8 @@ the capacity refusals.
 
 Whether a line's driver holds a confirmed seat is read in the third pass (`_judged`) with the stage,
 and marks the line `confirmed`: the line is then judged and saved as `/driver assign` judges and
-saves a further seat, `uncommitted_only` off, so the list stays all or nothing (the core
-specification's "Placement into a division and team" gives the rules for which lines are refused and
-what follows a confirmed one). A confirmed line's grant and division are gathered while the save
+saves a further seat, `uncommitted_only` off (the core specification's "Placement into a division
+and team" gives the rules for which lines are refused and what follows a confirmed one). A confirmed line's grant and division are gathered while the save
 writes and handed back as the jobs to plan after it, in a fixed order: the grants of an account's
 lines joined without repeats, then the divisions in the order first touched, planned with
 `steps_after_save`, which `_change` plans a move's with.
