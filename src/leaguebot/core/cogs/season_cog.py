@@ -42,6 +42,7 @@ from leaguebot.core.services.seasons.review_sections import (
 from leaguebot.core.services.seasons.season_setup_change import KIND as SEASON_SETUP
 from leaguebot.core.services.seasons.season_review_changes import POST as SEASON_REVIEW_POST, REVIEW_WINDOW
 from leaguebot.core.services.seasons.season_end_changes import (
+    ABORT_NO_SEASON,
     ABORT_ONLY_BEFORE,
     ABORT_STAGES,
     CANCEL_BEFORE_RACED_STAGES,
@@ -1203,7 +1204,7 @@ class SeasonCog(commands.Cog):
 
         season = await self.bot.season_service.get_setup_or_active_season()
         if season is None:
-            await refuse(interaction, ABORT_ONLY_BEFORE, what=describe(interaction))
+            await refuse(interaction, ABORT_NO_SEASON, what=describe(interaction))
             return
 
         # Another end of the season in hand is named before the stage is judged, whatever stage

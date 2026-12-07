@@ -40,12 +40,6 @@ def _interaction():
     return interaction
 
 
-_ABORT_REFUSED = (
-    "\u274c `/season abort` is available only before the season's signup window first opens. "
-    "From then on the season is cancelled with `/season cancel`."
-)
-
-
 @pytest.mark.parametrize(
     "stage, word, reply",
     [
@@ -55,7 +49,7 @@ _ABORT_REFUSED = (
             id="abort-without-the-confirmation-word",
         ),
         pytest.param(
-            None, "CONFIRM", _ABORT_REFUSED, id="abort-with-no-season",
+            None, "CONFIRM", "\u274c There is no season to abort.", id="abort-with-no-season",
         ),
     ],
 )

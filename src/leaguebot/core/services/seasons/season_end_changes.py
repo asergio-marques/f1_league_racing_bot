@@ -197,6 +197,8 @@ ABORT_ONLY_BEFORE = (
     "❌ `/season abort` is available only before the season's signup window first opens. From "
     "then on the season is cancelled with `/season cancel`."
 )
+#: `/season abort` with no season set up or being raced, which has nothing to abort.
+ABORT_NO_SEASON = "❌ There is no season to abort."
 ABORTED = (
     "✅ The season has been aborted. Nothing of it remains, and a new season may be set up with "
     "`/season setup`."
