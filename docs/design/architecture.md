@@ -1174,11 +1174,11 @@ Results answers its submission as a lead for every round, whatever its switch (t
 specification's "What confirming placements does"), since it is the round's one way off Not run.
 Only three changes arm leads: a season's approval, the amendment of a round (`round_amend_change`),
 and the re-arming of a round, a change of its own (`round_rearm_change`, `season.round.rearm`)
-built from the amendment's steps. The bot asks it after a refused cancellation, and a league
-manager's `/round rearm` asks it; so does each re-arming that `season.rounds.rearm` asks, a change
-which `/round rearm` for a division and a league admin's `/season rearm` ask and whose one job arms
-no lead. The arming step those two share runs at once the lead marked so of a round still to be run whose moment has passed, save
-under test mode. Every path arms through these calls. **Core names no kind of a round's timer:**
+built from the amendment's steps. The bot asks a re-arming after a refused cancellation, and a
+league manager's `/round rearm` asks one for a round; for a division, or for a league admin's
+`/season rearm`, `season.rounds.rearm` asks one for each round owing work, arming no lead itself.
+The arming step the amendment and the re-arming share runs at once the lead marked so of a round
+still to be run whose moment has passed, save under test mode. Every path arms through these calls. **Core names no kind of a round's timer:**
 each module signs its kinds up with `RoundJobs` at build, each with the phase `/test-mode advance`
 numbers it by, and `RoundJobs` knows a job is a round's, and which phase it is, by that register
 alone. Results signs its kind up with no advance phase, since the advance reads its phase from the
