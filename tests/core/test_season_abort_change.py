@@ -96,6 +96,7 @@ ONLY_BEFORE = (
     "❌ `/season abort` is available only before the season's signup window first opens. From "
     "then on the season is cancelled with `/season cancel`."
 )
+NO_SEASON = "❌ There is no season to abort."
 ABORT_END_DISCARDED = (
     "Nothing was aborted: the season stands as it was. Run `/season abort` again."
 )
@@ -661,7 +662,7 @@ async def _taking_signups(league: Any) -> None:
 #: reply.
 _PRESS_REFUSALS = {
     "the word": (_nothing, "confirm", WORD),
-    "no season": (_no_season, "CONFIRM", ONLY_BEFORE),
+    "no season": (_no_season, "CONFIRM", NO_SEASON),
     "an ongoing season": (_confirmed, "CONFIRM", ONLY_BEFORE),
     "a season taking signups while ongoing": (_active_at("ONGOING_SIGNUPS"), "CONFIRM",
                                               ONLY_BEFORE),
