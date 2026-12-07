@@ -456,7 +456,7 @@ CASES: dict[str, Case] = {
         _slash("standings_keep", "results standings keep", rounds=ONLY_THE_LATEST),
         "Setting the standings channels to keep **only the latest** standings",
         "✅ The standings channels now keep **only the latest** standings.",
-        "/results standings keep | Success\n  standings_kept: latest",
+        "/results standings keep | Success\n  standings_kept: only the latest",
         (("STANDINGS_KEPT_SET", {"standings_kept": "EVERY_ROUND"},
           {"standings_kept": "LATEST"}),),
         STANDINGS_KEPT, [("LATEST",)],

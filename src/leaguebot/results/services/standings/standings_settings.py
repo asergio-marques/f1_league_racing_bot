@@ -53,6 +53,8 @@ MODULE_OFF = "\u274c The Results & Standings module is not enabled on this serve
 
 #: How a value reads in a reply and in an acknowledgement.
 _REPLY_WORDS = {StandingsKept.EVERY_ROUND: "every round's", StandingsKept.LATEST: "only the latest"}
+#: How a value reads in a log line: the setting's own line and each division's apply alike.
+LOG_WORDS = {StandingsKept.EVERY_ROUND.value: "every round", StandingsKept.LATEST.value: "only the latest"}
 
 
 def apply_what(payload: dict[str, Any]) -> str:
@@ -120,7 +122,7 @@ def _standings_kept(modules: "ModuleService", seasons: "SeasonService") -> Setti
         saved = await set_standings_kept_on(db, _kept(payload))
         return dataclasses.replace(
             saved,
-            details=(f"standings_kept: {_kept(payload).value.lower()}",),
+            details=(f"standings_kept: {LOG_WORDS[_kept(payload).value]}",),
             then=(PlannedStep(ASK_APPLY),) if saved.changed else (),
         )
 

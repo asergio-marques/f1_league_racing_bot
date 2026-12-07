@@ -1220,7 +1220,7 @@ stands.
     - **Log:** the setting's line, then one for each division:
       ```
       <you> | /results standings keep | Success
-        standings_kept: latest
+        standings_kept: only the latest
       ```
       ```
       <you> | putting Division 1's standings channel right | Success
@@ -1242,7 +1242,7 @@ stands.
     - **Log:**
       ```
       <you> | /results standings keep | Nothing changed
-        standings_kept: latest
+        standings_kept: only the latest
       ```
 
 91. **Do:** `/results standings sync division:Division 1`
@@ -1263,7 +1263,7 @@ stands.
     - **Log:**
       ```
       <you> | /results standings keep | Success
-        standings_kept: every_round
+        standings_kept: every round
       ```
       ```
       <you> | putting Division 1's standings channel right | Success

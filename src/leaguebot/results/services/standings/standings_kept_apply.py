@@ -47,7 +47,6 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.results.models.standings_kept import StandingsKept
 from leaguebot.results.models.switch import SWITCH_KEY
 from leaguebot.results.services.module.channel_settings import held_channel
 from leaguebot.results.services.module.division_channels import channel_needs
@@ -56,6 +55,7 @@ from leaguebot.results.services.round_amendment.amendment_writes import open_ame
 from leaguebot.results.services.standings.season_standings_posts import final_round_on
 from leaguebot.results.services.standings.standings_settings import (
     KEPT_APPLY,
+    LOG_WORDS,
     apply_what,
     standings_kept_on,
 )
@@ -69,14 +69,13 @@ PLAN_APPLY = "plan_apply"
 CLOSE = "close"
 
 #: The words of each value in a log line.
-_WORDS = {StandingsKept.EVERY_ROUND.value: "every round", StandingsKept.LATEST.value: "only the latest"}
 
 
 def _left(payload: dict[str, object], why: str) -> str:
     """The log channel's line of an apply dropped: the channel is left as it stands, and *why*."""
     return (
         f"ℹ️ The standings channel of **{payload['division_name']}** was not changed to keep "
-        f"{_WORDS[str(payload['kept'])]}: {why}."
+        f"{LOG_WORDS[str(payload['kept'])]}: {why}."
     )
 
 
@@ -166,7 +165,7 @@ def standings_kept_apply_change(
         line = "\n".join((
             f"{ctx.named} | {ctx.what} | {outcome}",
             f"  division: {ctx.payload['division_name']}",
-            f"  kept: {_WORDS[str(ctx.payload['kept'])]}",
+            f"  kept: {LOG_WORDS[str(ctx.payload['kept'])]}",
             *(f"  {each}" for each in left),
         ))
         return StepResult(
