@@ -273,7 +273,7 @@ The services sit flat in `signup/services/`, each file a topic. The table groups
 
 | Topic | Files | Holds |
 |---|---|---|
-| The service | `signup_module_service` | `SignupModuleService`, the reads and the `*_on` writers of every table, and signup's subscribers to core's hooks (the confirmation's copy, a driver's names, the turn-down, the account change, the season's delete, the pack, the review's section, and `signed_up_on`, which says which accounts hold any signup, and `held_messages`, the messages it holds for the test-mode purge) |
+| The service | `signup_module_service` | `SignupModuleService`, the reads and the `*_on` writers of every table, and signup's subscribers to core's hooks (the confirmation's copy, a driver's names, the turn-down, the account change, the season's delete, the pack, the review's section, `signed_up_on`, which says which accounts hold any signup, and `held_messages`, the messages it holds for the test-mode purge) |
 | Settings | `signup_settings`, `channel_setting`, `close_time_settings`, `module_switch_settings` | the five `/signup` settings that are not the channel or the close time, and `open_to_change`, the refusal they share; `/signup channel`; the close-time group; the switch-on |
 | The helper's signup | `fake_signups` | signup's two subscribers for `/test-mode roster sign-up-bulk`: the faults that stand in its way, and each fake driver's signup, recorded and approved |
 | The switch-off | `signup_off_change` | `module.off:signup` |
@@ -741,7 +741,7 @@ the turn-down (`driver_turned_down_on`) and the account change (`driver_account_
 (`drivers_returned_on`), the season's delete and the pack write whatever the switch says, reading
 none. The names a signup gives, the channels, the fingerprint and the accounts that hold a signup
 (`signed_up_on`, a signup being kept whatever the switch says) and the messages it holds
-(`held_messages`, a post kept being kept whatever the switch says) read none either, as their
+(`held_messages`, a post held whatever the switch says) read none either, as their
 docstrings say (`driver_names`, `channel_uses`, `fingerprint_areas`): a signup kept still names its
 driver, and rows and channels held are held off or on.
 
