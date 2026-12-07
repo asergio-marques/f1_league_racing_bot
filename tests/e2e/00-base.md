@@ -1019,7 +1019,7 @@ picture's notices are headed in `#bot-log`.
 | Standings, after each round | Drivers, then constructors | `#dN-standings` | `**Season 1 Division N Round <R> — <last session>**`, then the label | `Season 1 Division N round <R> — drivers standings` (and `— constructors standings`) |
 | Attendance, at each report approval and at `/attendance sync` | The attendance sheet; posted twice where a threshold is crossed, the second marking the driver sanctioned | `#dN-attendance` | `**Attendance Standings**` | `Season 1 Division N — attendance after round <R>` |
 | Verdicts, where a penalty or a correction is applied | A banner over the batch, then one verdict per penalty, no further action included | `#dN-verdicts` | the verdict: `<@<driver id>>` | `Season 1 · Division N · Round <R> · <session> · <driver>`; the banner `Season 1 · Division N · Round <R> · Verdict banner` |
-| A threshold crossed (Division 1 Round 3, Division 2 Round 3) | The sanction's card, then the lineup again | `#dN-verdicts`, `#dN-lineup` | see steps 108 and 130 | not settled from `src/`: record it |
+| A threshold crossed (Division 1 Round 2, Division 2 Round 2) | The sanction's card, then the lineup again | `#dN-verdicts`, `#dN-lineup` | see `01-full-season.md` steps 78 and 98 | not settled from `src/`: record it |
 | Completion (Part G) | Final standings (drivers, constructors), final attendance sheet | `#dN-standings`, `#dN-attendance` | none | `Season 1 Division N — Final Classification — drivers standings`; `Season 1 Division N — attendance, Final Classification` |
 
 ### Previews
