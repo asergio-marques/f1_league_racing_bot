@@ -9,7 +9,8 @@ Under "only the latest" that is one table, the latest raced round's, and the pos
 takes the earlier rounds' standings and the opening classification down after it; under "every
 round" it is every raced round's, in round order, each old message deleted after its new one. The
 final classification is never touched. The payload is `{"division_id", "division_name", "kept"}`,
-`kept` being the `StandingsKept` value the setting was switched to.
+`kept` being the `StandingsKept` value the setting was switched to. The change is repeatable, as a
+repost is, for it reads what it posts when it runs and so is never a repeat of the one before.
 
 **Whether the apply is still due is judged as it starts, never at the ask**, for a change ahead of
 it may have switched results off, switched the setting again, opened an amendment or taken the
