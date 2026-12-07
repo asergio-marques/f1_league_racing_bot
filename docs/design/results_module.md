@@ -512,9 +512,9 @@ a change of their own, on the league lane and keyed by round, and not a branch o
 which runs on the round's own lane and cannot be discarded, neither of which suits a notice. The
 change's check drops it once the round is not called off, its division is cancelled, its season is
 completed or cancelled, results is off, or a note of the round is recorded. Where the start has
-passed at the cancellation, the cancellation plans the same two notes at once, the kept timer having
-already fired, and advance and the restart's catch-up find them recorded. Advance offers the
-step while no note is recorded and the division has a results or a standings channel set: a note
+passed at the cancellation, the cancellation plans the same two notes at once, since no timer of
+the start is left to post them, and advance finds them recorded (`pending_steps`' `with_notes`).
+Advance offers the step while no note is recorded and the division has a results or a standings channel set: a note
 never posted leaves no record, so without that a division with neither channel would be offered the
 step on every advance and hold up the rounds behind it.
 
