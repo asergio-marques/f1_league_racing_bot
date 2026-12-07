@@ -68,8 +68,6 @@ if TYPE_CHECKING:
 PLAN_APPLY = "plan_apply"
 CLOSE = "close"
 
-_COMMAND = "results standings keep"
-
 #: The words of each value in a log line.
 _WORDS = {StandingsKept.EVERY_ROUND.value: "every round", StandingsKept.LATEST.value: "only the latest"}
 
