@@ -1687,12 +1687,13 @@ async def test_advance_offers_nothing_of_a_called_off_round_of_a_cancelled_divis
 
 
 #: Each kept step of a called-off round advance runs: its phase, the round's format, the change
-#: it asks and its reply once that is on the change queue.
+#: it asks, its reply once that is on the change queue and the phase its log line names.
 _KEPT_STEPS_ASKED = [
     pytest.param(
         5, "NORMAL", CHECK_IN_CALL,
         "📢 The **cancellation notice** for **Division 1** — **Round 3** is on the change queue: "
         "it goes to the check-in channel as soon as the queue reaches it.",
+        "cancellation notice",
         id="check-in call",
     ),
     *(
@@ -1700,6 +1701,7 @@ _KEPT_STEPS_ASKED = [
             phase, round_format, FORECAST,
             "📢 The **cancellation note** for **Division 1** — **Round 3** is on the change "
             "queue: it goes to the forecast channel as soon as the queue reaches it.",
+            "cancellation note",
             id=name,
         )
         for phase, round_format, name in ((1, "NORMAL", "phase 1"),
@@ -1709,6 +1711,7 @@ _KEPT_STEPS_ASKED = [
         4, "NORMAL", "results.round.cancelled_notice",
         "📢 The **cancellation notes** for **Division 1** — **Round 3** are on the change queue: "
         "they go to the results and standings channels as soon as the queue reaches them.",
+        "cancellation notes",
         id="round start",
     ),
 ]
@@ -1740,9 +1743,9 @@ async def test_a_called_off_round_s_check_in_step_the_queue_drops_says_its_notic
     assert _log_lines(cog) == []
 
 
-@pytest.mark.parametrize("phase,round_format,kind,reply", _KEPT_STEPS_ASKED)
+@pytest.mark.parametrize("phase,round_format,kind,reply,logged", _KEPT_STEPS_ASKED)
 async def test_an_advanced_kept_step_says_its_cancellation_notice_is_on_the_queue(
-    tmp_path, phase, round_format, kind, reply
+    tmp_path, phase, round_format, kind, reply, logged
 ):
     """Test mode, weather, attendance and results on. Division 1's round 3 at Silverstone (a
     normal round, or a mystery one for its notice) was called off with nothing posted for it, and
@@ -1750,7 +1753,8 @@ async def test_an_advanced_kept_step_says_its_cancellation_notice_is_on_the_queu
     Advance asks the change queue, as the bot, for that step's change of the round: the check-in
     call, the forecast, or results' cancellation notice in place of the submission. It replies
     that the round's cancellation notice, note or notes are on the change queue, naming the
-    channel each goes to."""
+    channel each goes to, and logs each alike: the notice, note or notes as its phase, and the
+    round as "Round 3"."""
     db_path = await _called_off_db(tmp_path)
     async with get_connection(db_path) as db:
         await db.execute("UPDATE rounds SET format = ? WHERE id = ?", (round_format, ROUND_ID))
@@ -1765,3 +1769,9 @@ async def test_an_advanced_kept_step_says_its_cancellation_notice_is_on_the_queu
         (kind, ROUND_ID, ChangeOrigin.BOT)
     ]
     assert _replied(interaction) == reply
+    assert _log_lines(cog) == [
+        "Maintainer (<@77>) | /test-mode advance | Success\n"
+        f"  phase: {logged}\n"
+        "  division: Division 1\n"
+        "  round: Round 3"
+    ]

@@ -656,9 +656,15 @@ def advance_steps(queue: ChangeQueue, db_path: str) -> dict[str, AdvanceStep]:
                     f"(**{entry['track_name']}**) is on the change queue: it goes to the RSVP "
                     f"channel as soon as the queue reaches it."
                 )
-            return AdvanceOutcome.asked(
-                reply, f"  phase: {job}\n  division: {division}\n  round: {number}"
-            )
+            if called_off:
+                # Logged as weather's and results' notices of a round called off are.
+                log = (
+                    f"  phase: cancellation notice\n  division: {division}\n"
+                    f"  round: Round {number}"
+                )
+            else:
+                log = f"  phase: {job}\n  division: {division}\n  round: {number}"
+            return AdvanceOutcome.asked(reply, log)
 
         return run
 
