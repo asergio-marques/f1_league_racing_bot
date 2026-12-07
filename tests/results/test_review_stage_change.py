@@ -598,6 +598,50 @@ async def test_a_refused_approval_message_stops_the_queue(tmp_path):
     assert await _approval_row(league.db_path) is not None
 
 
+async def test_a_refused_part_of_an_approval_question_is_taken_down_on_the_retry(tmp_path):
+    """Nothing is staged in round 3's review when Alex presses No Penalties / Confirm, and
+    attendance warns of forty drivers, so the approval question needs several messages (#722).
+    Discord takes the earlier parts and refuses the last, which carries the buttons: round 3's
+    lane stops at the post, the earlier parts standing and no id saved. Retried, the job takes
+    down every part its first try posted before posting the question again, so one whole question
+    stands, its buttons on its last part, whose id the row keeps with every part's."""
+    from leaguebot.results.services.review.penalty_review_views import PenaltyReviewView
+
+    league = await review_league(tmp_path)
+    state = _state(league)
+    state.attendance = WarningAttendance(league.db_path, WARNED_OF_FORTY)
+    submission = league.channel(SUBMISSION_CHANNEL)
+    before = set(submission.messages)
+    submission.fail_when = _refuses_the_buttons_once("ApprovalView")
+
+    await _press(PenaltyReviewView(state), "No Penalties / Confirm",
+                 _alex(league, message=PROMPT))
+    await run_queue(league.bot)
+
+    stopped = await stopped_job(league.db_path, LANE)
+    assert stopped is not None and stopped["name"] == "post_approval"
+    first_try = sorted(set(submission.messages) - before)
+    assert first_try, "the first try posted no part before its last was refused"
+    assert await _approval_row(league.db_path) is None
+
+    await retry_job(league.bot, lane=LANE)
+
+    assert await stopped_job(league.db_path) is None
+    assert [part for part in first_try if part in submission.messages] == []
+    parts = sorted(set(submission.messages) - before)
+    assert len(parts) > 1
+    assert [type(submission.messages[part].view).__name__ == "ApprovalView" for part in parts] == (
+        [False] * (len(parts) - 1) + [True]
+    )
+    assert await _approval_row(league.db_path) == parts[-1]
+    row = await one(
+        league.db_path,
+        "SELECT approval_message_ids FROM round_submission_channels WHERE round_id = ?",
+        ROUND_ID,
+    )
+    assert json.loads(row) == parts
+
+
 async def test_a_standing_approval_message_discord_refuses_to_delete_stops_the_lane(tmp_path):
     """Round 3's approval message 8901 stands, its id on the submission's row, when Alex presses
     No Penalties / Confirm again, and Discord refuses to delete 8901 (403). Round 3's lane stops
