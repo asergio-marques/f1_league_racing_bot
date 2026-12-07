@@ -19,7 +19,7 @@ and the hold of an open round amendment.
 from __future__ import annotations
 
 from itertools import groupby
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import aiosqlite
 
@@ -156,6 +156,39 @@ async def get_modification_store_diff(db_path: str, season_id: int) -> str:
     return header + "\n" + "\n".join(lines)
 
 
+class ApprovalDivision(NamedTuple):
+    """One division of the season as the approval reads it."""
+
+    id: int
+    name: str
+    #: The first round that was not cancelled, None where it has none.
+    first_round_id: int | None
+    #: The latest round awaiting appeal verdicts or final, None where it has none.
+    latest_round_id: int | None
+
+
+async def approval_divisions_on(
+    db: aiosqlite.Connection, season_id: int
+) -> list[ApprovalDivision]:
+    """The season's divisions in tier order, a cancelled one included, each with its first round
+    that was not cancelled and its latest round awaiting appeals or final (None where it has
+    none), read through core's services. The one reading of them, for the approval of a points
+    amendment judges its sanctions at the latest round that the review panel's warning names."""
+    divisions: list[ApprovalDivision] = []
+    for division in await season_divisions_on(db, season_id):
+        rounds = await division_rounds_in_order_on(db, division.id)
+        first = next((r.id for r in rounds if r.status != RoundStatus.CANCELLED), None)
+        latest = next(
+            (
+                r.id for r in reversed(rounds)
+                if r.status in (RoundStatus.AWAITING_APPEAL_VERDICTS, RoundStatus.FINAL)
+            ),
+            None,
+        )
+        divisions.append(ApprovalDivision(division.id, division.name, first, latest))
+    return divisions
+
+
 async def _sanction_warning_on(
     db_path: str, season_id: int, attendance: AttendanceAfterReview
 ) -> list[str]:
@@ -165,15 +198,11 @@ async def _sanction_warning_on(
     lines, which are none while attendance is off or nobody reaches a limit."""
     lines: list[str] = []
     async with get_connection(db_path) as db:
-        latest: list[tuple[int, int]] = []
-        for division in await season_divisions_on(db, season_id):
-            rounds = await division_rounds_in_order_on(db, division.id)
-            approved = [
-                r.id for r in rounds
-                if r.status in (RoundStatus.AWAITING_APPEAL_VERDICTS, RoundStatus.FINAL)
-            ]
-            if approved:
-                latest.append((division.id, approved[-1]))
+        latest = [
+            (division.id, division.latest_round_id)
+            for division in await approval_divisions_on(db, season_id)
+            if division.latest_round_id is not None
+        ]
     for division_id, round_id in latest:
         lines.extend(await attendance.sanction_warnings(
             division_id, subject_round_id=round_id, latest_round_id=round_id, mode="points",

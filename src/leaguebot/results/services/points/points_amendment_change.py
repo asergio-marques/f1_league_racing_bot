@@ -52,7 +52,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any
 
 import aiosqlite
 
@@ -65,7 +65,6 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
-from leaguebot.core.models.round import RoundStatus
 from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.services.queue.queue_records import (
     in_hand,
@@ -77,11 +76,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
-from leaguebot.core.services.seasons.season_service import (
-    division_rounds_in_order_on,
-    live_season,
-    season_divisions_on,
-)
+from leaguebot.core.services.seasons.season_service import live_season
 from leaguebot.framework.utils.log_lines import refusal_line, refuse, reply_reason
 from leaguebot.core.utils.season_gate import stage_refusal
 from leaguebot.results.services.review import review_posting, review_verdicts
@@ -90,6 +85,7 @@ from leaguebot.results.services.points.points_amendment_faults import (
     approval_faults,
 )
 from leaguebot.results.services.points.amendment_mode_service import (
+    approval_divisions_on,
     get_amendment_state,
     validate_modification_ordering,
 )
@@ -214,36 +210,6 @@ async def refuse_while_approval_in_hand(
     return True
 
 
-class _Division(NamedTuple):
-    """One division of the season as the approval reads it."""
-
-    id: int
-    name: str
-    #: The first round that was not cancelled, None where it has none.
-    first_round_id: int | None
-    #: The latest round awaiting appeal verdicts or final, None where it has none.
-    latest_round_id: int | None
-
-
-async def _divisions(db: aiosqlite.Connection, season_id: int) -> list[_Division]:
-    """The season's divisions in tier order, a cancelled one included, each with its first round
-    that was not cancelled and its latest round awaiting appeals or final (None where it has
-    none), read through core's services."""
-    divisions: list[_Division] = []
-    for division in await season_divisions_on(db, season_id):
-        rounds = await division_rounds_in_order_on(db, division.id)
-        first = next((r.id for r in rounds if r.status != RoundStatus.CANCELLED), None)
-        latest = next(
-            (
-                r.id for r in reversed(rounds)
-                if r.status in (RoundStatus.AWAITING_APPEAL_VERDICTS, RoundStatus.FINAL)
-            ),
-            None,
-        )
-        divisions.append(_Division(division.id, division.name, first, latest))
-    return divisions
-
-
 def _applied(ctx: OutcomeContext) -> bool:
     """Whether the save went through: it was done, and neither it nor a job it waits on was
     discarded or dropped."""
@@ -351,7 +317,7 @@ def points_amendment_change(
     async def plan_names(ctx: StepContext) -> StepResult:
         """Plan one `names` job for each division with a round that was not cancelled."""
         async with get_connection(ctx.db_path) as db:
-            divisions = await _divisions(db, int(ctx.payload["season_id"]))
+            divisions = await approval_divisions_on(db, int(ctx.payload["season_id"]))
         return StepResult(
             result={"divisions": len(divisions)},
             then=tuple(
@@ -375,7 +341,7 @@ def points_amendment_change(
             return StepResult(result={"refused": refused.reply, "reason": refused.reason})
         await rescore_season(db, season_id)
 
-        divisions = await _divisions(db, season_id)
+        divisions = await approval_divisions_on(db, season_id)
         for division in divisions:
             if division.first_round_id is not None:
                 await cascade_recompute_from_round_on(
