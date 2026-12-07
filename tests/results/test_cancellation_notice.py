@@ -162,3 +162,56 @@ async def test_the_cancelled_notice_change_is_dropped_once_the_division_is_cance
     assert await stopped_job(league.db_path) is None
     league.channel(DIVISIONS[PRO][3].results).send.assert_not_called()
     league.channel(DIVISIONS[PRO][3].standings).send.assert_not_called()
+
+
+@pytest.mark.xfail(strict=True, reason="#757: results has no cancelled-notice change")
+@pytest.mark.parametrize("kind, fault", [
+    pytest.param("results", "no channel set", id="results channel not set"),
+    pytest.param("standings", "no channel set", id="standings channel not set"),
+    pytest.param("results", "discarded", id="results note discarded"),
+    pytest.param("standings", "discarded", id="standings note discarded"),
+])
+async def test_a_cancelled_notice_finding_no_channel_or_discarded_is_named_in_the_log_alone(
+    tmp_path, kind, fault,
+):
+    """Pro's round 3 was called off, and at its start results' cancelled-notice change is asked
+    for it, as the bot. Pro has no results channel set, or no standings channel, or that channel
+    refuses every post; the queue runs, and where the note was refused it stops there and a
+    league admin discards it. That note is not posted, the other one is; the log channel names
+    "**Pro** — results channel: no channel is set" (or the standings channel), or "**Pro** —
+    results channel: the notice could not be posted, and a league admin discarded it"; and the
+    queue goes on."""
+    import discord
+
+    from leaguebot.results.services.publishing.cancellation_notice import ask_cancelled_notice
+    from tests.support.change_queue import discard_job, http_error, run_queue, stopped_job
+
+    league = await ongoing_league(tmp_path)
+    round_3 = round_id(PRO, 3)
+    channel, other = (
+        (DIVISIONS[PRO][3].results, DIVISIONS[PRO][3].standings) if kind == "results"
+        else (DIVISIONS[PRO][3].standings, DIVISIONS[PRO][3].results)
+    )
+    await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", round_3)
+    if fault == "no channel set":
+        await league.write(
+            f"UPDATE division_results_config SET {kind}_channel_id = NULL WHERE division_id = ?",
+            PRO,
+        )
+    else:
+        league.channel(channel).send_fails = http_error(discord.Forbidden, status=403,
+                                                        text="Missing Access")
+    await ask_cancelled_notice(league.bot.change_queue, league.db_path, round_3)
+
+    await run_queue(league.bot)
+    if fault == "discarded":
+        stopped = await stopped_job(league.db_path)
+        assert stopped is not None and stopped["name"] == f"notify_{kind}"
+        await discard_job(league.bot)
+
+    reason = ("no channel is set" if fault == "no channel set"
+              else "the notice could not be posted, and a league admin discarded it")
+    assert f"**Pro** — {kind} channel: {reason}" in league.log()
+    assert len(league.texts(other)) == 1
+    assert league.texts(channel) == []
+    assert await stopped_job(league.db_path) is None

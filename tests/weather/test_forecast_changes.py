@@ -28,6 +28,7 @@ import pytest
 from tests.support.change_queue import (
     acknowledgement,
     change_rows,
+    discard_job,
     http_error,
     in_a_job,
     retry_job,
@@ -1338,6 +1339,48 @@ async def test_a_called_off_round_s_note_whose_race_has_passed_is_dropped(tmp_pa
     await _ask(league, 1)
     await run_queue(league.bot)
 
+    assert _events(league) == []
+    assert await league.rows("SELECT * FROM phase_results WHERE round_id = ?", ROUND) == []
+    assert await stopped_job(league.db_path) is None
+
+
+#: How the log channel names round 3's note where it found no forecast channel set, or a league
+#: admin discarded it, there being no command to reply to (core spec, Announcing a cancellation;
+#: #757).
+NOTE_UNSET = "**Pro** — forecast channel: no channel is set"
+NOTE_DISCARDED = (
+    "**Pro** — forecast channel: the notice could not be posted, and a league admin discarded it"
+)
+
+
+@pytest.mark.xfail(strict=True, reason="#757: a called-off round's Phase 1 is dropped, telling "
+                   "the log channel nothing")
+@pytest.mark.parametrize("fault", ["no channel set", "discarded"])
+async def test_a_called_off_round_s_note_finding_no_channel_or_discarded_is_named_in_the_log_alone(
+    tmp_path, fault,
+):
+    """Pro's round 3 is called off with no forecast of it up, and Pro has no forecast channel set,
+    or its forecast channel refuses every post. The kept Phase 1 timer falls due, asking Phase 1,
+    and the queue runs; where the note was refused, the queue stops at it and a league admin
+    discards it. Nothing is posted or drawn, the log channel names "**Pro** — forecast channel: no
+    channel is set", or "**Pro** — forecast channel: the notice could not be posted, and a league
+    admin discarded it", and the queue goes on."""
+    league = await _league(tmp_path)
+    await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", ROUND)
+    if fault == "no channel set":
+        await league.write("UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?", PRO)
+    else:
+        league.channel(FORECAST).send_fails = http_error(discord.Forbidden, status=403,
+                                                         text="Missing Access")
+
+    await _ask(league, 1)
+    await run_queue(league.bot)
+    if fault == "discarded":
+        stopped = await stopped_job(league.db_path)
+        assert stopped is not None and stopped["name"] == "notify_forecast"
+        await discard_job(league.bot)
+
+    assert (NOTE_UNSET if fault == "no channel set" else NOTE_DISCARDED) in await _said(league)
     assert _events(league) == []
     assert await league.rows("SELECT * FROM phase_results WHERE round_id = ?", ROUND) == []
     assert await stopped_job(league.db_path) is None

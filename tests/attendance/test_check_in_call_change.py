@@ -478,6 +478,51 @@ async def test_a_called_off_round_s_notice_overdue_at_a_restart_under_test_mode_
     assert await stopped_job(league.db_path) is None
 
 
+#: How the log channel names round 4's check-in notice where it found no check-in channel set, or
+#: a league admin discarded it, there being no command to reply to (core spec, Announcing a
+#: cancellation; #757).
+NOTICE_UNSET = "**Pro** — check-in channel: no channel is set"
+NOTICE_DISCARDED = (
+    "**Pro** — check-in channel: the notice could not be posted, and a league admin discarded it"
+)
+
+
+@pytest.mark.xfail(strict=True, reason="#757: a call falling due for a round called off is "
+                   "dropped, telling the log channel nothing")
+@pytest.mark.parametrize("fault", ["no channel set", "discarded"])
+async def test_a_called_off_round_s_notice_finding_no_channel_or_discarded_is_named_in_the_log_alone(
+    tmp_path, fault,
+):
+    """Pro's round 4, three days off, was called off before its call was posted, and Pro has no
+    check-in channel set, or its check-in channel refuses every post. The kept call timer fires,
+    handed round 4, and the queue runs; where the notice was refused, the queue stops at it and a
+    league admin discards it. Nothing is posted in the check-in channel, the log channel names
+    "**Pro** — check-in channel: no channel is set", or "**Pro** — check-in channel: the notice
+    could not be posted, and a league admin discarded it", and the queue goes on."""
+    league = await _call_league(tmp_path)
+    await _called_off(league)
+    if fault == "no channel set":
+        await league.write(
+            "UPDATE attendance_division_config SET rsvp_channel_id = NULL WHERE division_id = ?",
+            PRO,
+        )
+    else:
+        league.channel(CHECK_IN).send_fails = http_error(discord.Forbidden, status=403,
+                                                         text="Missing Access")
+
+    await timer_of(league, "rsvp_notice")(ROUND_4)
+    await run_queue(league.bot)
+    if fault == "discarded":
+        stopped = await stopped_job(league.db_path)
+        assert stopped is not None and stopped["name"] == "notify_checkin"
+        await discard_job(league.bot)
+
+    assert (NOTICE_UNSET if fault == "no channel set" else NOTICE_DISCARDED) in league.log()
+    assert _sent(league) == []
+    assert await _call_record(league) == []
+    assert await stopped_job(league.db_path) is None
+
+
 async def test_a_hand_posted_call_an_admin_discards_tells_the_manager_it_was_discarded(tmp_path):
     """A manager runs `/attendance post-check-in` for round 4, Discord refuses the call and a
     league admin discards it: the manager's acknowledgement is updated to say the call was
