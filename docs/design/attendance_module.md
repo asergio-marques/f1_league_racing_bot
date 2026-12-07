@@ -28,7 +28,7 @@ runs, on a connection the change queue or a core hook hands in.
 |---|---|---|
 | `attendance_config` | the module's switch and its eight settings: the three lead times of the check-in (`rsvp_notice_days`, `rsvp_last_notice_hours`, `rsvp_deadline_hours`), the three penalties, and the autoreserve and autosack thresholds (null where off) | `CHECK (id = 1)`; every value but the thresholds is `NOT NULL` with a column default |
 | `attendance_division_config` | one division's check-in channel, its attendance channel, the id of its live sheet and the channel that sheet was posted in | keyed by the division |
-| `driver_round_attendance` | one driver's attendance of one round of one division: the answer and when it was accepted, the reserve's placement (`assigned_team_id`, `is_standby`), whether the driver attended, the points that attendance conferred and the total after them, and the kind of sanction applied to the driver at that round (`sanction`, `SanctionKind`, the check list tied to it by `test_an_attendance_row_s_sanction_kinds_match_the_enum`) | `UNIQUE (round_id, division_id, driver_profile_id)` |
+| `driver_round_attendance` | one driver's attendance of one round of one division: the answer (`rsvp_status`, `NO_ANSWER` or a `CheckInAnswer`'s value, with no `CHECK` on the column) and when it was accepted, the reserve's placement (`assigned_team_id`, `is_standby`), whether the driver attended, the points that attendance conferred and the total after them, and the kind of sanction applied to the driver at that round (`sanction`, `SanctionKind`, the check list tied to it by `test_an_attendance_row_s_sanction_kinds_match_the_enum`) | `UNIQUE (round_id, division_id, driver_profile_id)` |
 | `rsvp_embed_messages` | a round's check-in call and what follows it: the call's message and channel, the last notice's and the distribution's, and `deadline_run_at`, the mark that the deadline has run | `UNIQUE (round_id, division_id)` |
 | `attendance_pardons` | one pardon of one kind (`NO_RSVP`, `ABSENT` or `NO_SHOW`) on one attendance row, with its justification and who granted it | `UNIQUE (attendance_id, pardon_type)`, `CHECK` on the kind, `PardonType`, tied to it by `test_a_pardon_s_types_match_the_enum`; goes with its attendance row by cascade |
 | `check_in_answers` | one press of a check-in button by a driver holding an attendance row: the answer, the moment it was pressed, `refused` (null where it was recorded as the driver's answer, otherwise an `RsvpOutcome` name) and `judged_against`, the lock moment the press was compared with (null for the maintainer's form, which no lock judges) | `CHECK` on the answer, `CheckInAnswer`, tied to it by `test_a_check_in_answer_s_values_match_the_enum`; no `CHECK` on `refused`, whose values live in `RsvpOutcome`; goes with its attendance row by cascade |
@@ -243,8 +243,11 @@ function of `check_in_recovery`, handed the bot and its queue, and every `now` a
 hook is handed is the queue's clock (`bot.change_queue.now`).
 
 `attendance/models/` holds plain data: the dataclasses of four of its tables, the names of the
-check-in's four kinds of change, `RecoveryFailed` (below, "Errors and failures"), and `SWITCH_KEY`
-(`switch.py`), the key attendance's switch is read by.
+check-in's four kinds of change, `CheckInAnswer` (the three answers, tied to the `CHECK` on
+`check_in_answers.answer`) and `NO_ANSWER` (what `rsvp_status` holds before any answer, kept out of
+the enum since it is no answer), the enums of the sanctions and the pardons, `RecoveryFailed`
+(below, "Errors and failures"), and `SWITCH_KEY` (`switch.py`), the key attendance's switch is read
+by.
 
 ---
 
