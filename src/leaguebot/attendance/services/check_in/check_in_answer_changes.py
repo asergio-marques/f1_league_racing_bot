@@ -4,14 +4,21 @@ change's turn comes.
 
 The press is judged at the moment it was made (Constitution XIII: the choice locks at the
 threshold), never at the moment its turn comes: a driver who pressed in time has answered in time
-though the queue reaches the press after the deadline. The change's check judges it, as the press
-asks and again as the change starts, in the words the button always answered with; the answer's
-save judges it once more with the write, since the answer held at that moment decides the lock of
-a reserve who has accepted.
+though the queue reaches the press after the deadline. **The lock is judged once, in the answer's
+save, and not in the change's check.** The check refuses what is not the lock (the round gone, the
+call taken down, a driver who is not a member); a press the lock bars is not refused there but
+saved, since the save is where a refused press is kept, with the moment it was pressed and the
+lock moment it was judged against, for a manager to look up. So the member is told at once that
+the answer is being saved, and told the lock's reply when the change's turn comes, which is the
+price of keeping the press; the words and the log line are the ones the button always answered
+with. Do not put the lock back in the check: a press it refused would never reach the save to be
+kept. The lock is judged against the press, so a driver who pressed in time is never refused
+because the queue ran late.
 
-- `save_answer` (a save) writes the answer through `answer_rsvp_on`. A press that changes nothing,
-  a write that took no row and a lock found at the save write their log line here, and the member's
-  reply says what became of it.
+- `save_answer` (a save) writes the answer through `answer_rsvp_on`, which also keeps a press the
+  lock refuses, or that repeats the answer held, as refused. A press that changes nothing, a write
+  that took no row and a lock found at the save write their log line here, and the member's reply
+  says what became of it.
 - `redraw` (an edit) draws the call again from every answer, with a fresh view of the buttons (built by the `view_of` wiring hands in), and writes the
   answer's success line, naming a call it could not redraw because it is gone. A burst of answers
   to one call makes one redraw: one whose turn comes with a later answer to the same call in hand
@@ -44,7 +51,6 @@ from leaguebot.attendance.services.check_in import rsvp_service
 from leaguebot.attendance.services.check_in.attendance_config_service import (
     AttendanceService,
     RsvpOutcome,
-    rsvp_lock,
 )
 from leaguebot.attendance.services.check_in.check_in_changes import CheckInViewFactory
 from leaguebot.framework.db.database import get_connection
@@ -486,11 +492,9 @@ def check_in_answer_change(
             facts = await _facts(db, payload)
         if isinstance(facts, str):
             return Verdict.refuse(facts)
-        locked = rsvp_lock(
-            facts.found, is_reserve=facts.is_reserve, now=_aware(payload["pressed_at"]),
-            scheduled_at=facts.scheduled_at, deadline_hours=facts.deadline_hours,
-        )
-        return Verdict.go() if locked is None else Verdict.refuse(LOCK_REPLIES[locked])
+        # The lock is not judged here: it is the save's (`save_answer`), which keeps a press it
+        # refuses.
+        return Verdict.go()
 
     def finished_lines(ctx: OutcomeContext) -> tuple[str, ...]:
         # A redraw a league admin discarded wrote no success line, and the answer it tells is
@@ -550,8 +554,9 @@ async def ask_check_in_answer(
     The driver and the round are read here, to name the press in the log as every refusal of it is
     named: "the “Accept” button of the check-in call for round 3 of Division 1". A driver with no
     profile and a round that is gone are refused at once; every other refusal is the change's
-    check's, as the press asks and again as it comes to run. The press carries the moment it was
-    made, which is the moment its answer is judged at.
+    check's, as the press asks and again as it comes to run, and the lock is not the check's: a
+    press the lock bars is saved, to be refused and kept as refused by the answer's save. The press
+    carries the moment it was made, which is the moment its answer is judged at.
     """
     async with get_connection(db_path) as db:
         profile_id = await resolve_driver_profile_id(interaction.user.id, db)

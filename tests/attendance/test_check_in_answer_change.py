@@ -163,12 +163,6 @@ async def test_an_answer_pressed_before_the_lock_counts_though_it_runs_after(tmp
     ]
 
 
-LATE_PRESS_ANSWERED_AT_THE_SAVE = (
-    "#725: a late press is refused as it is pressed, not acknowledged and refused at its save"
-)
-
-
-@pytest.mark.xfail(strict=True, reason=LATE_PRESS_ANSWERED_AT_THE_SAVE)
 async def test_an_answer_pressed_after_the_lock_is_refused(tmp_path):
     """Round 3 races in an hour, so its check-in locked an hour ago. Max presses Accept: he is
     first told his answer to round 3's call is being saved, then, as the queue saves it, told the
@@ -189,7 +183,6 @@ async def test_an_answer_pressed_after_the_lock_is_refused(tmp_path):
     assert all(row["state"] != "QUEUED" for row in await _answer_changes(league))
 
 
-@pytest.mark.xfail(strict=True, reason=LATE_PRESS_ANSWERED_AT_THE_SAVE)
 async def test_an_answer_pressed_after_the_lock_waits_while_the_queue_is_stopped(tmp_path):
     """Round 3 races in an hour, so its check-in locked an hour ago, and the queue is stopped at
     another job. Max presses Accept: he is told at once, privately, that his answer is being

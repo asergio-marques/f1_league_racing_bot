@@ -77,9 +77,10 @@ async def handle_rsvp_button(interaction: discord.Interaction, custom_id: str) -
     read is a fault, raised, and an action it does not know a refusal) and
     asks the change queue for the answer (`attendance.check_in.answer`, #439), which saves it and
     redraws the call when its turn comes. The press is acknowledged privately as under way and
-    the acknowledgement updated with what became of it; a press the locks, the round or the
-    driver's place bar is refused as it is asked, and again if it is barred as it comes to run.
-    The answer is judged at the moment the button was pressed (Constitution XIII).
+    the acknowledgement updated with what became of it; a press the round or the driver's place
+    bars is refused as it is asked, and again if it is barred as it comes to run. A press the
+    locks bar is acknowledged like any other and refused when its save runs, which keeps it as
+    refused. The answer is judged at the moment the button was pressed (Constitution XIII).
 
     It carries its own module gate. The cog's slash commands get theirs from
     ``_module_gate``, but this is a module-level handler reached straight from a

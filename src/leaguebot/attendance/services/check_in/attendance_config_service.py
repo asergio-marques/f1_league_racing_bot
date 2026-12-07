@@ -380,7 +380,8 @@ class AttendanceService:
         never written apart: *answered_at* is the moment it was given, and *judged_against* the
         lock moment (`lock_moment`) the press was compared with, None for a test-mode form entry,
         which no lock judges. That moment is a record of the judgement made, not a copy to keep in
-        step with the deadline. A write that changed no row appends nothing.
+        step with the deadline. A write that changed no row appends nothing. A press that was
+        refused is kept by `_keep_refused_on`, which this does not call.
         """
         cursor = await db.execute(
             """
@@ -411,6 +412,39 @@ class AttendanceService:
         return True
 
     @staticmethod
+    async def _keep_refused_on(
+        db: aiosqlite.Connection,
+        round_id: int,
+        division_id: int,
+        driver_profile_id: int,
+        status: str,
+        *,
+        answered_at: datetime,
+        judged_against: datetime,
+        refused: RsvpOutcome,
+    ) -> None:
+        """Keep a press that was refused in the row's history on *db* without committing, as
+        *refused*: the outcome's name, the lock it met or ``UNCHANGED``.
+
+        The answer the driver holds is not touched; only the record of the press is written, with
+        the moment it was pressed and the lock moment it was judged against, so a manager can see
+        what a driver pressed and why it did not count. A driver holding no attendance row (placed
+        after the call went out, and refused at the lock) has no history to put it in, and nothing
+        is kept: the specification gives that driver no record of the round.
+        """
+        await db.execute(
+            """
+            INSERT INTO check_in_answers (attendance_id, answer, answered_at, refused, judged_against)
+            SELECT id, ?, ?, ?, ? FROM driver_round_attendance
+             WHERE round_id = ? AND division_id = ? AND driver_profile_id = ?
+            """,
+            (
+                status, answered_at.isoformat(), refused.name, judged_against.isoformat(),
+                round_id, division_id, driver_profile_id,
+            ),
+        )
+
+    @staticmethod
     async def answer_rsvp_on(
         db: aiosqlite.Connection,
         round_id: int,
@@ -432,11 +466,16 @@ class AttendanceService:
         decides on the answer the first left (#482, F1). That is what keeps an accepted reserve
         locked at the deadline whatever presses follow (F2).
 
-        Past the locks, an answer equal to *status* is ``UNCHANGED`` and nothing is written, so a
-        reserve's ``accepted_at`` stays as it was. Otherwise it is written, with ``accepted_at``
-        set from *now* by `upsert_rsvp_status_on`'s rule, and ``RECORDED`` or, where the write
-        changed no row, ``NOT_RECORDED``. Nothing is committed; every Discord call is the job's
-        after, so the lock is held for the database alone.
+        Past the locks, an answer equal to *status* is ``UNCHANGED`` and the answer is not
+        written, so a reserve's ``accepted_at`` stays as it was. Otherwise it is written, with
+        ``accepted_at`` set from *now* by `upsert_rsvp_status_on`'s rule, and ``RECORDED`` or,
+        where the write changed no row, ``NOT_RECORDED``. Nothing is committed; every Discord call
+        is the job's after, so the lock is held for the database alone.
+
+        **A press refused here is kept**, a lock and an ``UNCHANGED`` alike, in the history
+        (`_keep_refused_on`) with the moment pressed and the lock moment judged against, whatever
+        the answer held. This is the one place the lock is judged, and the change's check does not
+        judge it before: a press the check refused would never reach here to be kept.
         """
         cursor = await db.execute(
             """
@@ -454,10 +493,15 @@ class AttendanceService:
             found, is_reserve=is_reserve, now=now, scheduled_at=scheduled_at,
             deadline_hours=deadline_hours,
         )
-        if locked is not None:
-            return RsvpAnswer(locked, found, judged)
-        if found == status:
-            return RsvpAnswer(RsvpOutcome.UNCHANGED, found, judged)
+        refused = locked if locked is not None else (
+            RsvpOutcome.UNCHANGED if found == status else None
+        )
+        if refused is not None:
+            await AttendanceService._keep_refused_on(
+                db, round_id, division_id, driver_profile_id, status,
+                answered_at=now, judged_against=judged, refused=refused,
+            )
+            return RsvpAnswer(refused, found, judged)
         accepted_at = now.isoformat() if status == CheckInAnswer.ACCEPTED else None
         recorded = await AttendanceService._write_answer(
             db, round_id, division_id, driver_profile_id, status, accepted_at,

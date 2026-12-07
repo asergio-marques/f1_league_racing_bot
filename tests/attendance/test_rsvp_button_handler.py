@@ -91,10 +91,6 @@ DEADLINE_HOURS = 6
 #: The moment `answer_rsvp_on` is told it is, in the tests that call it directly.
 NOW = datetime(2026, 5, 10, 12, 0, tzinfo=timezone.utc)
 
-#: Why a test reading a round's kept check-in answers fails until #725 is built.
-NO_HISTORY = "#725: no check-in answer is kept with its time"
-
-
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
 # ---------------------------------------------------------------------------
@@ -488,7 +484,6 @@ async def test_a_driver_may_change_their_answer_before_the_deadline(tmp_path):
     assert await _status(db_path, FULL_TIME_PROFILE) == "DECLINED"
 
 
-@pytest.mark.xfail(strict=True, reason=NO_HISTORY)
 async def test_pressing_the_button_already_pressed_is_a_no_op(tmp_path):
     """Says so rather than rewriting the row. `attendance_module_specification.md`: "Every
     time a reserve changes RSVP status to accepted, the time will be updated. So flip-flopping
@@ -821,7 +816,6 @@ REFUSALS = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason=NO_HISTORY)
 @pytest.mark.parametrize(
     "starts_in,profile,custom_id,arrange,what,reason,kept",
     [case[1:] for case in REFUSALS],
@@ -1085,7 +1079,6 @@ ANSWER_CASES = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason=NO_HISTORY)
 @pytest.mark.parametrize(
     "profile,held,given,starts_in,deadline_hours,outcome,judged",
     [case[1:] for case in ANSWER_CASES],
