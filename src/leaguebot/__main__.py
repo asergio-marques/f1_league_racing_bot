@@ -682,6 +682,7 @@ def register_change_types(bot: LeagueBot) -> None:
         round_amend_change,
         round_rearm_change,
     )
+    from leaguebot.core.services.rounds.round_rearm_requests import rounds_rearm_change
     from leaguebot.core.services.seasons.configuration_confirm_change import (
         configuration_confirm_change,
     )
@@ -1057,6 +1058,7 @@ def register_change_types(bot: LeagueBot) -> None:
             now=lambda: bot.change_queue.now(),
         )
     )
+    bot.change_queue.register(rounds_rearm_change(seasons=bot.season_service))
     bot.change_queue.register(
         round_cancel_change(
             seasons=bot.season_service,

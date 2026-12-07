@@ -115,7 +115,6 @@ async def _called_off(league: Any, *round_ids: int) -> None:
 # ── A division's rounds, and the season's ───────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_re_arming_a_division_asks_one_re_arming_for_each_round_that_owes_work(tmp_path):
     """Results on. Pro's rounds 1 and 2 are called off; its rounds 3 and 4 are Not run. A league
     manager's `/round rearm` for Pro runs: it asks one re-arming of round 3 and one of round 4,
@@ -148,7 +147,6 @@ async def test_re_arming_a_division_asks_one_re_arming_for_each_round_that_owes_
         assert len(armed) == 1, league.bot.log_channel.sent
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_re_arming_the_season_arms_every_division_s_rounds(tmp_path):
     """Results on. Pro's rounds 1 and 2 are called off; Pro's rounds 3 and 4 and Am's four are
     Not run. A league admin's `/season rearm` runs: it asks one re-arming of each of the six
@@ -171,7 +169,6 @@ async def test_re_arming_the_season_arms_every_division_s_rounds(tmp_path):
     )
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_re_arming_a_division_in_pending_completion_arms_its_rounds_clean_ups(tmp_path):
     """Weather and attendance on. Every round of season 3 is final and the season is pending
     completion; Pro's round 4 was raced two hours ago, its rounds 1 to 3 weeks before. A league
@@ -251,7 +248,6 @@ async def test_a_request_to_re_arm_rounds_is_refused_by_the_season(tmp_path, cas
 # ── Discarded ───────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_discarded_request_to_re_arm_rounds_is_answered_that_nothing_was_armed(
     tmp_path, monkeypatch,
 ):
