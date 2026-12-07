@@ -564,8 +564,9 @@ own time, because each of those posts a notice of its own in the post's place, a
 moment, and so needs its timer. A round's cancellation removes the others (`only`, the kinds less
 the kept) and leaves the three to find the round called off when they fall due; no new kind of
 timer carries a notice, so the restart rule that each handler judges its own moment from the
-database holds for it unchanged. A module's own standing job
-is its module's (`architecture.md`, "Timed work and restarts").
+database holds for it as for any timer.
+
+A module's own standing job is its module's (`architecture.md`, "Timed work and restarts").
 
 ### Core's own timed events
 
@@ -1164,10 +1165,10 @@ kind of a round's job is signed up on `AdvanceSteps`; `run_advance_step` takes t
 that kind down before it runs the step, so a step that raises leaves no job to ask it again. The
 review (`build_review_summary`) lays out the divisions and rounds and asks the modules' marks
 through `review_marks_read`. A round called off (cancelled and not ended not held) is read too,
-its division not cancelled, but only for the steps whose kind is one of `kept_kinds`, so that
-advance offers a notice still owed and the review, which leaves a cancelled round out, is
-unchanged; the modules' own steps judge whether the notice is given. A round ended not held is not
-read so: its timers are those of any round raced.
+its division not cancelled: its clean-ups as for any ended round, and beside them the steps whose
+kind is one of `kept_kinds`, so that advance offers a notice still owed, while the review leaves a
+cancelled round out; the modules' own steps judge whether the notice is given. A round ended not
+held is not read so: its timers are those of any round raced.
 
 **A saved state is a copy of the whole database, restored at start-up.** `backup_service` copies
 through SQLite's backup API, and a restore is staged, then swapped in by `main()` before any service
