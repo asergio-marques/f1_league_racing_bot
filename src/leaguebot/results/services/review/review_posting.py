@@ -145,6 +145,16 @@ _STANDINGS_SYNC = "/results standings sync"
 _AMEND = "/results rounds amend"
 
 
+def amend_again_line(command: str = _AMEND) -> str:
+    """The line telling a manager how to finish what a change left undone while the season is
+    pending completion, where every sync command is refused: amend the round again with
+    *command*. Held once, for a discarded repost's and a discarded sanction's alike."""
+    return (
+        f"Repair the cause, then amend the round again with `{command}`: the sync commands are "
+        "closed while the season is pending completion."
+    )
+
+
 #: The job that deletes an approval message a review no longer stands behind.
 WITHDRAW_APPROVAL = "withdraw_approval"
 
@@ -662,8 +672,7 @@ def not_done(ctx: OutcomeContext, *, reposted: bool = False) -> list[str]:
         lines.append("Every table is posted again with the review.")
     elif unposted:
         lines.append(
-            f"Repair the cause, then amend the round again with `{_AMEND}`: the sync commands are "
-            "closed while the season is pending completion."
+            amend_again_line()
             if pending else
             f"Repair the cause, then run `{_RESULTS_SYNC}` and `{_STANDINGS_SYNC}`."
         )

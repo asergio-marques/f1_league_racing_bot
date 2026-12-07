@@ -101,7 +101,9 @@ from leaguebot.results.services.review.review_state import ReadServerConfig
 from leaguebot.results.services.review.review_message_parts import ids_as_text, parts_of
 from leaguebot.results.services.review.review_prompts import _build_penalty_review_state, send_appeals_prompt
 from leaguebot.results.services.publishing.results_post_service import _delete_posting
-from leaguebot.results.services.review.review_posting import _channel, _deletes, _league_guild
+from leaguebot.results.services.review.review_posting import (
+    _AMEND, _channel, _deletes, _league_guild, amend_again_line,
+)
 
 if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
@@ -134,6 +136,9 @@ _OWN_HEADING = "own_heading"
 #: The payload key, on the sheet's job and on the jobs of the sanctions, that the season is pending
 #: completion, where a discarded job's hint names the amendment and not `/attendance sync`.
 _PENDING = "pending_completion"
+#: The payload key, beside `_PENDING`, holding the number of the round the change concerns, which
+#: the hint's amend command names.
+_SUBJECT_NUMBER = "subject_round_number"
 
 
 def verdict_steps(
@@ -291,7 +296,7 @@ def plan_round_verdicts(
 def plan_attendance(
     round_id: int, division_id: int, division_name: str, *, heading_round_id: int | None = None,
     own_heading: bool = False, subject_round_id: int | None = None,
-    pending_completion: bool = False,
+    pending_completion: bool = False, subject_round_number: int | None = None,
 ) -> list[PlannedStep]:
     """The division's attendance sheet as at *round_id*, then the job that plans the sanctions the
     round's attendance owes. Callers pass the latest round the totals were carried to, which is
@@ -312,7 +317,8 @@ def plan_attendance(
 
     *pending_completion* is whether the season is pending completion, where `/attendance sync` is
     refused: a job of the plan that is discarded then names re-running the round's amendment, as a
-    discarded repost does, and never the sync (`_sync_hint`).
+    discarded repost does, and never the sync (`_sync_hint`); *subject_round_number*, the subject's
+    number, completes the amend command it names.
 
     *own_heading* is the round amendment's rule for the banner, which no other caller keeps: the
     rebuild reposts the verdicts of every round it covers under banners of its own, and a card
@@ -333,6 +339,8 @@ def plan_attendance(
         sanctions[_OWN_HEADING] = True
     if pending_completion:
         sanctions[_PENDING] = sheet[_PENDING] = True
+        if subject_round_number is not None:
+            sanctions[_SUBJECT_NUMBER] = sheet[_SUBJECT_NUMBER] = subject_round_number
     return [
         PlannedStep(ATTENDANCE_SHEET, sheet),
         PlannedStep(PLAN_SANCTIONS, sanctions),
@@ -472,13 +480,15 @@ async def _sync_hint(
     to the failure it rides on. Any other fault is a defect and is raised.
 
     While the season is pending completion (the job's *payload* says so), where `/attendance sync`
-    is refused, the line names amending the round again, as a discarded repost's does."""
+    is refused, the line names amending the round again, as a discarded repost's does, with the
+    division and the round the change concerns where the payload holds them."""
     if payload.get(_PENDING):
-        return (
-            "Repair the cause, then amend the round again with `/results rounds amend "
-            f"division_name:{payload.get('division', 'the division')}`: the sync commands are "
-            "closed while the season is pending completion."
-        )
+        command = _AMEND
+        if "division" in payload and _SUBJECT_NUMBER in payload:
+            command += (
+                f" division_name:{payload['division']} round_number:{payload[_SUBJECT_NUMBER]}"
+            )
+        return amend_again_line(command)
     try:
         return await hook.sync_hint(division_id, round_id)
     except sqlite3.Error:
@@ -862,6 +872,8 @@ async def _plan_sanctions(ctx: StepContext, hook: AttendanceAfterReview) -> Step
             job[_OWN_HEADING] = True
         if payload.get(_PENDING):
             job[_PENDING] = True
+            if _SUBJECT_NUMBER in payload:
+                job[_SUBJECT_NUMBER] = payload[_SUBJECT_NUMBER]
         if candidate["sanction"] == "AUTORESERVE":
             planned.append(PlannedStep(CHECK_SANCTION, job))
         planned.append(PlannedStep(APPLY_SANCTION, job))
