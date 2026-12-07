@@ -366,7 +366,8 @@ _HELD_READS = (
     "constructor_standings_message_ids FROM classification_posts",
     "SELECT message_id FROM called_off_notes",
     "SELECT prompt_message_id, resubmit_prompt_message_id, appeals_prompt_message_id, "
-    "approval_message_id FROM round_submission_channels",
+    "approval_message_id, prompt_message_ids, appeals_prompt_message_ids, approval_message_ids "
+    "FROM round_submission_channels",
     "SELECT message_id FROM config_choices",
     "SELECT announcement_message_id, announcement_message_ids FROM penalty_records",
     "SELECT announcement_message_id, announcement_message_ids FROM appeal_records",
@@ -388,10 +389,10 @@ def _ids_in(value: Any) -> set[int]:
 async def held_messages(db_path: str) -> frozenset[int]:
     """The ids of every message results holds a record of, in any season, whatever the module's
     switch: results and standings posts and their parts, called-off notes, a submission
-    channel's prompts, points-configuration pickers, verdict and appeal announcements and their
-    banners, the announcements an open amendment has superseded and noted, and review lock
-    warnings. The messages the test-mode purge must leave (it asks each part through
-    `held_messages_read`).
+    channel's prompts and their parts, points-configuration pickers, verdict and appeal
+    announcements and their banners, the announcements an open amendment has superseded and
+    noted, and review lock warnings. The messages the test-mode purge must leave (it asks each
+    part through `held_messages_read`).
     """
     held: set[int] = set()
     async with get_connection(db_path) as db:
