@@ -1466,6 +1466,63 @@ async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
     assert (await _amend_row(league))["reports_approved_at"] is None
 
 
+#: The earlier part of the amendment's report-stage prompt and of its approval question, each
+#: posted in two, the parts carrying the buttons being `AMEND_PROMPT` and `AMEND_APPROVAL` (#722).
+EARLIER_AMEND_PROMPT_PART, EARLIER_AMEND_APPROVAL_PART = 8948, 8949
+NOT_TAKEN_DOWN_WHOLE = (
+    "#722: approving an amendment's report stage takes down only the last part of a prompt and "
+    "approval question posted in several, leaving their earlier parts standing"
+)
+
+
+@pytest.mark.parametrize("split", [
+    pytest.param(False, id="one-message-each"),
+    pytest.param(True, id="two-parts-each",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_TAKEN_DOWN_WHOLE)),
+])
+async def test_approving_an_amendment_s_report_stage_takes_its_screens_down_whole(tmp_path, split):
+    """Round 3 is under an amendment whose report stage stands in the amendment channel, Lewis's
+    5-second report staged. Alex presses Approve on it. The stage is approved, its prompt and its
+    approval question are taken down, and the appeals stage's prompt is put up. Where the prompt
+    and the question were each too long for one message and stand in two parts, the buttons on
+    the second (#722), every part of both is taken down, none left standing in the channel."""
+    from leaguebot.results.models.points_config import SessionType
+    from leaguebot.results.services.review.penalty_review_views import _ask_reports_approved
+    from leaguebot.results.services.review.review_state import PenaltyReviewState
+
+    league = await _amend_league(tmp_path)
+    state = PenaltyReviewState(
+        round_id=ROUND_ID, division_id=DIVISION_ID, submission_channel_id=AMEND_CHANNEL,
+        session_types_present=[SessionType.FEATURE_RACE], db_path=league.db_path,
+        bot=league.bot, queue=league.bot.change_queue,
+        server_config=league.bot.config_service.get_server_config,
+        router=league.bot.output_router, attendance=attendance_after_review_of(league.db_path),
+        staged=[penalty(LEWIS)], prompt_message_id=AMEND_PROMPT,
+        approval_message_id=AMEND_APPROVAL, round_number=3, division_name="Pro",
+        is_amendment=True,
+    )
+    parts = [AMEND_PROMPT, AMEND_APPROVAL]
+    if split:
+        amend = league.channel(AMEND_CHANNEL)
+        amend.seed(EARLIER_AMEND_PROMPT_PART, "the amendment's reports, part 1")
+        amend.seed(EARLIER_AMEND_APPROVAL_PART, "approve these reports?, part 1")
+        state.prompt_message_ids = [EARLIER_AMEND_PROMPT_PART, AMEND_PROMPT]
+        state.approval_message_ids = [EARLIER_AMEND_APPROVAL_PART, AMEND_APPROVAL]
+        parts += [EARLIER_AMEND_PROMPT_PART, EARLIER_AMEND_APPROVAL_PART]
+
+    await _ask_reports_approved(
+        _manager(league), state, queue=league.bot.change_queue,
+        what="✅ Approve on round 3's amendment reports",
+    )
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    assert (await _amend_row(league))["reports_approved_at"] is not None
+    messages = league.channel(AMEND_CHANNEL).messages
+    assert [part for part in parts if part in messages] == []
+    assert len(_amend_appeals_prompts(league)) == 1
+
+
 # ---------------------------------------------------------------------------
 # The report stage's pardons come from the builder's hook (#439 slice 8, G4)
 # ---------------------------------------------------------------------------
