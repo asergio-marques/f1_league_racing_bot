@@ -3,19 +3,26 @@
 Results words, finds its channel for and posts its own note: to the division's results channel,
 that no results are coming, sent as a Discord silent message that pings nobody. It is a job of its
 own on the change queue: a channel never set answers "no channel is set", which the cancellation
-names, and a fault of the bot's own is raised as it is.
+names, and a fault of the bot's own is raised as it is. A round's cancellation posts a like note to
+the division's standings channel, that the standings do not change for it (#757).
 """
 from __future__ import annotations
+
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from leaguebot.core.models.cancellation import SCOPE_DIVISION, SCOPE_ROUND, SCOPE_SEASON
 from tests.support.cancellation_notice import (
+    DIVISION_ID,
     RESULTS,
+    SEASON_ID,
+    STANDINGS,
     notice_bot,
     notice_db,
     notice_guild,
     post_notice,
+    pro,
 )
 from tests.support.mentions import NOBODY, notified
 
@@ -80,3 +87,52 @@ async def test_a_raising_notice_names_a_channel_never_set(tmp_path):
     assert await post_notice("results", bot, guild) == "no channel is set"
     for channel in channels.values():
         channel.send.assert_not_awaited()
+
+
+@pytest.mark.xfail(strict=True, reason="#757: results has no standings note")
+async def test_the_standings_note_is_silent_and_posts_only_to_the_standings_channel(tmp_path):
+    """Pro's round 3 (Monza) is called off, and results' standings-note job runs. Pro's standings
+    channel, and no other, gets "📢 **Round 3 Cancelled: Pro**" then "Round 3 (Monza) has been
+    cancelled. The standings do not change for it.", silently and notifying nobody; the job
+    answers the message it posted, for the note to be kept and taken down later."""
+    from leaguebot.core.services.seasons.season_service import SeasonService
+    from leaguebot.framework.services.queue.change_types import StepContext
+    from leaguebot.framework.services.switches.module_service import ModuleService
+    from leaguebot.results.services.publishing.cancellation_notice import notify_results_steps
+    from tests.support.change_queue import in_a_job
+
+    db_path = await notice_db(tmp_path)
+    bot = notice_bot(db_path)
+    guild, channels = notice_guild()
+    bot.config_service.get_league_server_id = AsyncMock(return_value=1)
+    bot.league_settings = bot.config_service
+    bot.get_guild = MagicMock(return_value=guild)
+    seasons = MagicMock(spec=SeasonService)
+    seasons.get_divisions = AsyncMock(return_value=[pro()])
+    steps = notify_results_steps(modules=MagicMock(spec=ModuleService), seasons=seasons)
+    ctx = StepContext(
+        bot=bot, db_path=db_path, change_id=1, kind="round.cancel", payload={},
+        what="cancelling round 3", actor_id=None, actor_name=None, named="Tester", steps=(),
+        step_name="notify_standings",
+        step_payload={
+            "division_id": DIVISION_ID, "division_name": "Pro", "season_id": SEASON_ID,
+            "round_id": 31, "round_number": 3, "track_name": "Monza", "scope": SCOPE_ROUND,
+        },
+    )
+
+    with in_a_job():
+        result = await steps["notify_standings"].run(ctx)
+
+    for cid, channel in channels.items():
+        if cid == STANDINGS:
+            channel.send.assert_awaited_once()
+        else:
+            channel.send.assert_not_awaited()
+    call = channels[STANDINGS].send.await_args
+    assert call.args[0] == (
+        "\U0001f4e2 **Round 3 Cancelled: Pro**\n"
+        "Round 3 (Monza) has been cancelled. The standings do not change for it."
+    )
+    assert call.kwargs.get("silent") is True
+    assert notified(call.kwargs.get("allowed_mentions")) == NOBODY
+    assert "message_id" in result.result
