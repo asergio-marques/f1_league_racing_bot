@@ -1567,17 +1567,14 @@ NOT_TAKEN_DOWN_WHOLE = (
 )
 
 
-@pytest.mark.parametrize("split", [
-    pytest.param(False, id="one-message-each"),
-    pytest.param(True, id="two-parts-each",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_TAKEN_DOWN_WHOLE)),
-])
-async def test_approving_an_amendment_s_report_stage_takes_its_screens_down_whole(tmp_path, split):
+@pytest.mark.xfail(strict=True, reason=NOT_TAKEN_DOWN_WHOLE)
+async def test_approving_an_amendment_s_report_stage_takes_its_screens_down_whole(tmp_path):
     """Round 3 is under an amendment whose report stage stands in the amendment channel, Lewis's
-    5-second report staged. Alex presses Approve on it. The stage is approved, its prompt and its
-    approval question are taken down, and the appeals stage's prompt is put up. Where the prompt
-    and the question were each too long for one message and stand in two parts, the buttons on
-    the second (#722), every part of both is taken down, none left standing in the channel."""
+    5-second report staged, its prompt and its approval question each too long for one message
+    and standing in two parts, the buttons on the second (#722). Alex presses Approve on it. The
+    stage is approved, every part of both is taken down, none left standing in the channel, and
+    the appeals stage's prompt is put up. The same press with each in one message is pinned by
+    test_the_report_stage_writes_the_reports_the_manager_approved."""
     from leaguebot.results.models.points_config import SessionType
     from leaguebot.results.services.review.penalty_review_views import _ask_reports_approved
     from leaguebot.results.services.review.review_state import PenaltyReviewState
@@ -1593,14 +1590,12 @@ async def test_approving_an_amendment_s_report_stage_takes_its_screens_down_whol
         approval_message_id=AMEND_APPROVAL, round_number=3, division_name="Pro",
         is_amendment=True,
     )
-    parts = [AMEND_PROMPT, AMEND_APPROVAL]
-    if split:
-        amend = league.channel(AMEND_CHANNEL)
-        amend.seed(EARLIER_AMEND_PROMPT_PART, "the amendment's reports, part 1")
-        amend.seed(EARLIER_AMEND_APPROVAL_PART, "approve these reports?, part 1")
-        state.prompt_message_ids = [EARLIER_AMEND_PROMPT_PART, AMEND_PROMPT]
-        state.approval_message_ids = [EARLIER_AMEND_APPROVAL_PART, AMEND_APPROVAL]
-        parts += [EARLIER_AMEND_PROMPT_PART, EARLIER_AMEND_APPROVAL_PART]
+    amend = league.channel(AMEND_CHANNEL)
+    amend.seed(EARLIER_AMEND_PROMPT_PART, "the amendment's reports, part 1")
+    amend.seed(EARLIER_AMEND_APPROVAL_PART, "approve these reports?, part 1")
+    state.prompt_message_ids = [EARLIER_AMEND_PROMPT_PART, AMEND_PROMPT]
+    state.approval_message_ids = [EARLIER_AMEND_APPROVAL_PART, AMEND_APPROVAL]
+    parts = [AMEND_PROMPT, AMEND_APPROVAL, EARLIER_AMEND_PROMPT_PART, EARLIER_AMEND_APPROVAL_PART]
 
     await _ask_reports_approved(
         _manager(league), state, queue=league.bot.change_queue,
