@@ -1971,21 +1971,50 @@ async def test_the_approval_writes_penalty_review_approved_with_its_audit_body(t
     assert "AWAITING_APPEAL_VERDICTS" in line
 
 
-async def test_the_prompt_and_approval_message_are_taken_down_after_the_reposts(tmp_path):
+#: The earlier parts of a prompt and of an approval question each too long for one message, the
+#: parts carrying the buttons being `PROMPT` and `APPROVAL` (#722).
+EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART = 8890, 8891
+NOT_TAKEN_DOWN_WHOLE = (
+    "#722: approving the reports takes down only the last part of a prompt and of an approval "
+    "question posted in several"
+)
+
+
+@pytest.mark.parametrize("split", [
+    pytest.param(False, id="one-message-each"),
+    pytest.param(True, id="several-parts-each",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_TAKEN_DOWN_WHOLE)),
+])
+async def test_the_prompt_and_approval_message_are_taken_down_after_the_reposts(tmp_path, split):
+    """Approving the reports takes the review's prompt and its approval question down, after the
+    reposts. Where each was too long for one message and was posted in two parts, the buttons on
+    the second, every part of both is taken down (#722), though the press carries only the parts
+    with the buttons."""
     league = await review_league(tmp_path)
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE round_submission_channels SET approval_message_id = ?",
                          (APPROVAL,))
+        if split:
+            await db.execute(
+                "UPDATE round_submission_channels SET prompt_message_ids = ?, "
+                "approval_message_ids = ?",
+                (f"[{EARLIER_PROMPT_PART}, {PROMPT}]", f"[{EARLIER_APPROVAL_PART}, {APPROVAL}]"),
+            )
         await db.commit()
+    parts = [PROMPT, APPROVAL]
+    if split:
+        league.channel(SUBMISSION_CHANNEL).seed(EARLIER_PROMPT_PART, "penalty review, part 1")
+        league.channel(SUBMISSION_CHANNEL).seed(EARLIER_APPROVAL_PART, "approve, part 1")
+        parts += [EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART]
     await _approve(league, approval=APPROVAL)
     await run_queue(league.bot)
 
     submission = league.channel(SUBMISSION_CHANNEL).messages
-    assert PROMPT not in submission and APPROVAL not in submission
+    assert not [part for part in parts if part in submission]
     events = league.events
     posted = events.index(("send", RESULTS_CHANNEL, league.sent_to(RESULTS_CHANNEL)[0]))
-    assert events.index(("delete", SUBMISSION_CHANNEL, PROMPT)) > posted
-    assert events.index(("delete", SUBMISSION_CHANNEL, APPROVAL)) > posted
+    for part in parts:
+        assert events.index(("delete", SUBMISSION_CHANNEL, part)) > posted
 
 
 async def test_the_appeals_prompt_id_is_saved(tmp_path):
