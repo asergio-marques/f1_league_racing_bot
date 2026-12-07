@@ -252,8 +252,7 @@ _PARTS = {
 }
 
 _HELD_CASES = [
-    pytest.param("core", id="core", marks=pytest.mark.xfail(
-        strict=True, reason="#753: core has no reader of the messages it holds yet")),
+    pytest.param("core", id="core"),
     pytest.param("weather", id="weather", marks=pytest.mark.xfail(
         strict=True, reason="#753: weather has no reader of the forecasts it holds yet")),
     pytest.param("results", id="results", marks=pytest.mark.xfail(

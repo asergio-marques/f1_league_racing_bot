@@ -191,13 +191,21 @@ class LeagueBot(commands.Bot):
     #: core's check reads no module's table (architecture.md, "A hook core declares is a list of
     #: subscribers"); `picture_channels_check` gathers what they hand back.
     picture_channels_read: AwaitedHook
-    #: The moment the factory reset gathers the channels it cleans up: each module signs up a
-    #: function handing back, as `DiscordTargets`, every channel it holds in any season (the
-    #: database's path is bound as it signs up), whatever its switch: those its settings name and
-    #: those it posted to, and apart from them those it created. The builder makes it and signs
-    #: them up in the same order, so that core's reset reads no module's table
-    #: (architecture.md, "A hook core declares is a list of subscribers").
+    #: The moment the factory reset and `/test-mode purge` gather the channels they clean up:
+    #: each module signs up a function handing back, as `DiscordTargets`, every channel it holds
+    #: in any season (the database's path is bound as it signs up), whatever its switch: those
+    #: its settings name and those it posted to, and apart from them those it created. The
+    #: builder makes it and signs them up in the same order, so that core's reset and purge read
+    #: no module's table (architecture.md, "A hook core declares is a list of subscribers").
     setting_channels_read: AwaitedHook
+    #: The moment `/test-mode purge` gathers the messages it must leave: each part, core first,
+    #: signs up a function handing back, as a frozenset of ids, every message it holds a record
+    #: of in any season, whatever its module's switch (the database's path is bound as it signs
+    #: up), reading its own tables only. The builder makes it and signs them up in the order a
+    #: division's channels read (core's, weather, results, attendance, signup), so that core's
+    #: purge reads no module's table (architecture.md, "A hook core declares is a list of
+    #: subscribers"); the purge's preview and its change take the union.
+    held_messages_read: AwaitedHook
     #: The moment a season's fingerprint is taken (a review's post, and every check that compares
     #: the season with its review): each module signs up a function handing back the rows of its
     #: own configuration, by the area each belongs to, whatever its switch, handed the connection

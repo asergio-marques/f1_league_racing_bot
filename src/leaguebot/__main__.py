@@ -369,8 +369,8 @@ def _sign_up_to_channel_uses_read(bot: LeagueBot) -> None:
 
 
 def _sign_up_to_setting_channels_read(bot: LeagueBot) -> None:
-    """Make the hook the factory reset asks each module through for every channel it
-    holds (those its settings name, those it posted to and those it created), in any season, and
+    """Make the hook the factory reset and the test-mode purge ask each module through for every
+    channel it holds (those its settings name, those it posted to and those it created), in any season, and
     sign each module up to it, handed the database's path, in the same
     order (architecture.md, "How modules and core fit together")."""
     bot.setting_channels_read = AwaitedHook()
@@ -378,6 +378,17 @@ def _sign_up_to_setting_channels_read(bot: LeagueBot) -> None:
     results_wiring.sign_up_to_setting_channels_read(bot)
     attendance_wiring.sign_up_to_setting_channels_read(bot)
     signup_wiring.sign_up_to_setting_channels_read(bot)
+
+
+def _sign_up_to_held_messages_read(bot: LeagueBot) -> None:
+    """Make the hook the test-mode purge asks each part through for the messages it holds a record
+    of, and sign core's part and each module's up to it, handed the database's path: core's first,
+    then in the order a division's channels read (architecture.md, "How modules and core fit
+    together")."""
+    from leaguebot.core.services.test_mode import test_mode_purge
+
+    bot.held_messages_read = AwaitedHook()
+    bot.held_messages_read.subscribe(partial(test_mode_purge.core_held_messages, bot.db_path))
 
 
 def _sign_up_to_division_channel_faults_read(bot: LeagueBot) -> None:
@@ -1282,6 +1293,7 @@ async def build(settings: Settings) -> LeagueBot:
     _sign_up_to_division_lines_read(bot)
     _sign_up_to_channel_uses_read(bot)
     _sign_up_to_setting_channels_read(bot)
+    _sign_up_to_held_messages_read(bot)
     _sign_up_to_fingerprint_areas_read(bot)
     _sign_up_to_pending_steps_read(bot)
     _sign_up_to_review_marks_read(bot)
