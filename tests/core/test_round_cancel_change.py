@@ -57,6 +57,7 @@ from tests.support.season_league import (
     accept_session,
     amend_round,
     amendment_changes,
+    attendance_from_the_database,
     cancel_division,
     cancel_round,
     cancellation_changes,
@@ -1209,6 +1210,53 @@ async def test_each_enabled_module_says_its_piece_in_its_own_channel_as_a_job_of
     assert sent == told
     for message in deleted:
         assert message not in league.channel(PRO_CH.forecast).messages
+
+
+def _kept_timer(league: Any, kind: str) -> Any:
+    """The handler weather or attendance signs up for the round's timer *kind* (`weather_p1` or
+    `rsvp_notice`), as the scheduler fires it, handed a round's id."""
+    from leaguebot.attendance.wiring import register_scheduler_callbacks as attendance_timers
+    from leaguebot.weather.wiring import register_scheduler_callbacks as weather_timers
+
+    attendance_timers(league.bot)
+    weather_timers(league.bot)
+    return [call.args[1] for call in league.bot.scheduler_service.register_timer.call_args_list
+            if call.args[0] == kind][-1]
+
+
+@pytest.mark.xfail(strict=True, reason=NOTICES_AT_THEIR_MOMENT)
+@pytest.mark.parametrize("phase, message", [
+    pytest.param(1, 8101, id="its phase 1 forecast up"),
+    pytest.param(0, 8100, id="its mystery notice up"),
+])
+async def test_a_notice_given_at_the_cancellation_is_not_given_again_when_its_kept_timer_fires(
+    tmp_path, phase, message,
+):
+    """Weather and attendance are on, and Pro's round 3, three days off, has its check-in call
+    standing and its Phase 1 forecast (or, a mystery round, its notice) up. It is cancelled: the
+    check-in notice and the forecast note are posted at once, and the call and the forecast come
+    down. Then its kept check-in call timer and its kept Phase 1 timer fall due, and the queue
+    runs. The check-in channel holds the one check-in notice and the forecast channel the one
+    forecast note, nothing more, and the queue does not stop."""
+    league = await ongoing_league(tmp_path, weather=True, attendance=True)
+    attendance_from_the_database(league)
+    await league.write("UPDATE rounds SET scheduled_at = ? WHERE id = ?",
+                       (league.clock.now + timedelta(days=3)).isoformat(), R3)
+    await posted_forecast(league, R3, phase, message)
+    await _asked(league)
+    await _done(league)
+    notice = "📢 **Round 3 Cancelled: Pro**\n"
+    assert [text[:len(notice)] for text in league.texts(PRO_CH.checkin)] == [notice]
+    assert [text[:len(notice)] for text in league.texts(PRO_CH.forecast)] == [notice]
+
+    await _kept_timer(league, "rsvp_notice")(R3)
+    await _kept_timer(league, "weather_p1")(R3)
+    await run_queue(league.bot)
+
+    assert [text[:len(notice)] for text in league.texts(PRO_CH.checkin)] == [notice]
+    assert [text[:len(notice)] for text in league.texts(PRO_CH.forecast)] == [notice]
+    assert message not in league.channel(PRO_CH.forecast).messages
+    assert await stopped_job(league.db_path) is None
 
 
 @pytest.mark.xfail(strict=True, reason="#757: a round's cancellation removes every one of its "
