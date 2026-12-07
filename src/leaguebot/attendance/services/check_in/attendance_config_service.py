@@ -101,13 +101,11 @@ class RsvpOutcome(Enum):
 
 @dataclass(frozen=True)
 class RsvpAnswer:
-    """The result of `AttendanceService.answer_rsvp_on`: the *outcome*, *found*, the answer the
-    driver held when it was decided (``NO_RSVP`` for a driver with no row), and *judged_against*,
-    the moment the press was compared with (`lock_moment`), where a press was judged."""
+    """The result of `AttendanceService.answer_rsvp_on`: the *outcome*, and *found*, the answer
+    the driver held when it was decided (``NO_RSVP`` for a driver with no row)."""
 
     outcome: RsvpOutcome
     found: str
-    judged_against: datetime | None = None
 
 
 def lock_moment(
@@ -501,15 +499,13 @@ class AttendanceService:
                 db, round_id, division_id, driver_profile_id, status,
                 answered_at=now, judged_against=judged, refused=refused,
             )
-            return RsvpAnswer(refused, found, judged)
+            return RsvpAnswer(refused, found)
         accepted_at = now.isoformat() if status == CheckInAnswer.ACCEPTED else None
         recorded = await AttendanceService._write_answer(
             db, round_id, division_id, driver_profile_id, status, accepted_at,
             answered_at=now, judged_against=judged,
         )
-        return RsvpAnswer(
-            RsvpOutcome.RECORDED if recorded else RsvpOutcome.NOT_RECORDED, found, judged
-        )
+        return RsvpAnswer(RsvpOutcome.RECORDED if recorded else RsvpOutcome.NOT_RECORDED, found)
 
     async def get_attendance_rows(
         self,
