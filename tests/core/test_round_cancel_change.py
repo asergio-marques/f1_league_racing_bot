@@ -1295,24 +1295,33 @@ async def test_the_save_hands_the_round_s_division_to_the_notices_hook(tmp_path)
     }, True)]
 
 
-@pytest.mark.parametrize("unset, job, target", [
+#: Why a channel never set is not yet named with the command that sets it.
+_NO_COMMAND_NAMED = "#757: a channel never set is named without the command that sets it"
+
+
+@pytest.mark.parametrize("unset, job, target, command", [
     pytest.param("UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?",
-                 "notify_forecast", "forecast channel", id="forecast"),
+                 "notify_forecast", "forecast channel", "/weather channel", id="forecast",
+                 marks=pytest.mark.xfail(strict=True, reason=_NO_COMMAND_NAMED)),
     pytest.param("UPDATE division_results_config SET results_channel_id = NULL "
-                 "WHERE division_id = ?", "notify_results", "results channel", id="results"),
+                 "WHERE division_id = ?", "notify_results", "results channel",
+                 "/results channel results", id="results",
+                 marks=pytest.mark.xfail(strict=True, reason=_NO_COMMAND_NAMED)),
     pytest.param("UPDATE division_results_config SET standings_channel_id = NULL "
-                 "WHERE division_id = ?", "notify_standings", "standings channel", id="standings",
+                 "WHERE division_id = ?", "notify_standings", "standings channel",
+                 "/results channel standings", id="standings",
                  marks=pytest.mark.xfail(strict=True, reason="#757: no standings note is posted "
                                          "for a round called off")),
 ])
 async def test_a_channel_never_set_is_named_not_notified_and_stops_nothing(
-    tmp_path, unset, job, target,
+    tmp_path, unset, job, target, command,
 ):
     """Weather and results are on, Pro's round 3 has its Phase 1 forecast posted and its start an
     hour past, and Pro has no forecast channel set, or no results channel, or no standings
     channel. Round 3 is cancelled: that note is not posted, the reply's "Not notified" section and
-    the success line name "**Pro** — forecast channel: no channel is set", or the results or
-    standings channel, and the calendar is still posted."""
+    the success line name "**Pro** — forecast channel: no channel is set; set one with
+    `/weather channel`", or the results or standings channel with `/results channel results` or
+    `/results channel standings` (owner, #757, 2026-12-07), and the calendar is still posted."""
     league = await ongoing_league(tmp_path, weather=True)
     await posted_forecast(league, R3, 1, 8101)
     await notes_due(league)
@@ -1321,7 +1330,7 @@ async def test_a_channel_never_set_is_named_not_notified_and_stops_nothing(
 
     await _done(league)
 
-    named = f"**Pro** — {target}: no channel is set"
+    named = f"**Pro** — {target}: no channel is set; set one with `{command}`"
     assert (await _job(league, job))["result"] == {"unset": True}
     assert named in _not_notified(reply(interaction))
     assert f"\n  not notified: {named}" in _success_lines(league)[0]

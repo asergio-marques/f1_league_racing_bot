@@ -612,6 +612,35 @@ async def test_a_discarded_notice_is_named_in_the_round_s_log_line(tmp_path):
             "league admin discarded it") in line
 
 
+@pytest.mark.xfail(strict=True, reason="#757: a channel never set is named without the command "
+                   "that sets it")
+@pytest.mark.parametrize("unset, target, command", [
+    pytest.param("UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?",
+                 "forecast channel", "/weather channel", id="forecast"),
+    pytest.param("UPDATE attendance_division_config SET rsvp_channel_id = NULL "
+                 "WHERE division_id = ?", "check-in channel", "/attendance channel rsvp",
+                 id="check-in"),
+])
+async def test_a_channel_never_set_is_named_with_its_command_in_the_round_s_log_line(
+    tmp_path, unset, target, command,
+):
+    """Weather and attendance are on, and Pro has no forecast channel set, or no check-in channel.
+    Round 3 ends cancelled when the admin types CANCELLED for its race: the queue does not stop,
+    the results note is still posted, and the round's one `ROUND_CANCELLED` line names "**Pro** —
+    forecast channel: no channel is set; set one with `/weather channel`", or the check-in
+    channel with `/attendance channel rsvp` (owner, #757, 2026-12-07)."""
+    league = await _league(tmp_path, weather=True, attendance=True)
+    await league.write(unset, PRO)
+
+    await _cancel_the_race(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert len(_sends(league, RESULTS, RESULTS_NOTE)) == 1
+    [line] = _ended_lines(league)
+    assert f"\n  not notified: **Pro** — {target}: no channel is set; set one with `{command}`" in line
+
+
 # ---------------------------------------------------------------------------
 # Its check-in record, beneath its line (Part E, E3b; owner, check 2, "Write the record")
 # ---------------------------------------------------------------------------

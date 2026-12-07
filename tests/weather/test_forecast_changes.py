@@ -1356,8 +1356,8 @@ async def test_a_called_off_round_s_note_whose_race_has_passed_is_dropped(tmp_pa
 
 #: How the log channel names round 3's note where it found no forecast channel set, or a league
 #: admin discarded it, there being no command to reply to (core spec, Announcing a cancellation;
-#: #757).
-NOTE_UNSET = "**Pro** — forecast channel: no channel is set"
+#: #757), naming the command that sets the channel (owner, #757, 2026-12-07).
+NOTE_UNSET = "**Pro** — forecast channel: no channel is set; set one with `/weather channel`"
 NOTE_DISCARDED = (
     "**Pro** — forecast channel: the notice could not be posted, and a league admin discarded it"
 )
@@ -1373,8 +1373,8 @@ async def test_a_called_off_round_s_note_finding_no_channel_or_discarded_is_name
     or its forecast channel refuses every post. The kept Phase 1 timer falls due, asking Phase 1,
     and the queue runs; where the note was refused, the queue stops at it and a league admin
     discards it. Nothing is posted or drawn, the log channel names "**Pro** — forecast channel: no
-    channel is set", or "**Pro** — forecast channel: the notice could not be posted, and a league
-    admin discarded it", and the queue goes on."""
+    channel is set; set one with `/weather channel`", or "**Pro** — forecast channel: the notice
+    could not be posted, and a league admin discarded it", and the queue goes on."""
     league = await _league(tmp_path)
     await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", ROUND)
     if fault == "no channel set":

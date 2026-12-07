@@ -491,8 +491,10 @@ async def test_a_called_off_round_s_notice_overdue_at_a_restart_under_test_mode_
 
 #: How the log channel names round 4's check-in notice where it found no check-in channel set, or
 #: a league admin discarded it, there being no command to reply to (core spec, Announcing a
-#: cancellation; #757).
-NOTICE_UNSET = "**Pro** — check-in channel: no channel is set"
+#: cancellation; #757), naming the command that sets the channel (owner, #757, 2026-12-07).
+NOTICE_UNSET = (
+    "**Pro** — check-in channel: no channel is set; set one with `/attendance channel rsvp`"
+)
 NOTICE_DISCARDED = (
     "**Pro** — check-in channel: the notice could not be posted, and a league admin discarded it"
 )
@@ -508,8 +510,9 @@ async def test_a_called_off_round_s_notice_finding_no_channel_or_discarded_is_na
     check-in channel set, or its check-in channel refuses every post. The kept call timer fires,
     handed round 4, and the queue runs; where the notice was refused, the queue stops at it and a
     league admin discards it. Nothing is posted in the check-in channel, the log channel names
-    "**Pro** — check-in channel: no channel is set", or "**Pro** — check-in channel: the notice
-    could not be posted, and a league admin discarded it", and the queue goes on."""
+    "**Pro** — check-in channel: no channel is set; set one with `/attendance channel rsvp`", or
+    "**Pro** — check-in channel: the notice could not be posted, and a league admin discarded
+    it", and the queue goes on."""
     league = await _call_league(tmp_path)
     await _called_off(league)
     if fault == "no channel set":

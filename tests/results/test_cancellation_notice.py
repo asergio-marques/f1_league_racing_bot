@@ -187,9 +187,9 @@ async def test_a_cancelled_notice_finding_no_channel_or_discarded_is_named_in_th
     for it, as the bot. Pro has no results channel set, or no standings channel, or that channel
     refuses every post; the queue runs, and where the note was refused it stops there and a
     league admin discards it. That note is not posted, the other one is; the log channel names
-    "**Pro** — results channel: no channel is set" (or the standings channel), or "**Pro** —
-    results channel: the notice could not be posted, and a league admin discarded it"; and the
-    queue goes on."""
+    "**Pro** — results channel: no channel is set; set one with `/results channel results`" (or
+    the standings channel, with `/results channel standings`), or "**Pro** — results channel: the
+    notice could not be posted, and a league admin discarded it"; and the queue goes on."""
     import discord
 
     from leaguebot.results.services.publishing.cancellation_notice import ask_cancelled_notice
@@ -218,7 +218,8 @@ async def test_a_cancelled_notice_finding_no_channel_or_discarded_is_named_in_th
         assert stopped is not None and stopped["name"] == f"notify_{kind}"
         await discard_job(league.bot)
 
-    reason = ("no channel is set" if fault == "no channel set"
+    reason = (f"no channel is set; set one with `/results channel {kind}`"
+              if fault == "no channel set"
               else "the notice could not be posted, and a league admin discarded it")
     assert f"**Pro** — {kind} channel: {reason}" in league.log()
     assert len(league.texts(other)) == 1

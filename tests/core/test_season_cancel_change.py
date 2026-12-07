@@ -1548,13 +1548,15 @@ async def test_a_module_turned_off_before_its_notice_drops_the_notice(tmp_path):
     assert await _status(league) == "CANCELLED"
 
 
+@pytest.mark.xfail(strict=True, reason="#757: a channel never set is named without the command "
+                   "that sets it")
 async def test_a_channel_never_set_is_named_and_a_calendar_posted_as_text_is_not(
     tmp_path, monkeypatch,
 ):
     """Season 3 is cancelled: Pro has no forecast channel set, and Am's calendar, drawn as a
     picture, fails to draw and is posted again as text. The reply and the cancellation's line
-    name Pro's forecast channel as not notified, and not Am's calendar, which was posted: its
-    fallback is its job's own line."""
+    name Pro's forecast channel as not notified, with `/weather channel` to set it (owner, #757,
+    2026-12-07), and not Am's calendar, which was posted: its fallback is its job's own line."""
     league = await ongoing_league(tmp_path, weather=True, attendance=True, images=True)
     await league.write("UPDATE divisions SET forecast_channel_id = NULL WHERE id = ?", PRO)
     await league.write("UPDATE divisions SET calendar_message_id = NULL WHERE id = ?", PRO)
@@ -1567,7 +1569,7 @@ async def test_a_channel_never_set_is_named_and_a_calendar_posted_as_text_is_not
 
     assert await stopped_job(league.db_path) is None
     assert all(job["done_at"] for job in await _jobs(league))
-    unset = "**Pro** — forecast channel: no channel is set"
+    unset = "**Pro** — forecast channel: no channel is set; set one with `/weather channel`"
     bullets = _not_notified(reply(interaction))
     assert unset in bullets
     assert not [bullet for bullet in bullets if "calendar" in bullet]
