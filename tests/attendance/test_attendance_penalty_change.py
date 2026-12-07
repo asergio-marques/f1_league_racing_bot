@@ -760,6 +760,84 @@ async def test_a_penalty_change_panel_left_to_lapse_changes_nothing_and_is_recor
 
 #: What stands in the way of the season's recalculation, each changing the league and returning
 #: the words its refusal carries.
+#: The team of the crowd of drivers below, and the first id of each of their rows.
+BRAVO, CROWD_PROFILE, CROWD_SEAT, CROWD_USER = 13, 1000, 1000, 6000
+
+#: How many drivers beside the full-time driver the crowd holds: enough that the panel naming
+#: each of them runs past one message.
+CROWD = 40
+
+
+async def _a_crowd_seated(league: _League) -> list[str]:
+    """Forty more test drivers, each in a seat of Division 1's Bravo, each accepting rounds 1
+    and 2 and racing neither, as the full-time driver does; given are their mentions."""
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, "
+            "is_reserve) VALUES (?, ?, 'Bravo', 'Bravo', ?, 0)",
+            (BRAVO, DIVISION_ID, CROWD),
+        )
+        for n in range(CROWD):
+            profile, seat, user = CROWD_PROFILE + n, CROWD_SEAT + n, CROWD_USER + n
+            await db.execute(
+                "INSERT INTO driver_profiles (id, discord_user_id, current_state, "
+                "is_test_driver, test_display_name) VALUES (?, ?, 'ASSIGNED', 1, ?)",
+                (profile, str(user), f"Crowd Driver Number {n:02d}"),
+            )
+            await db.execute(
+                "INSERT INTO team_seats (id, team_instance_id, seat_number, driver_profile_id) "
+                "VALUES (?, ?, ?, ?)",
+                (seat, BRAVO, n + 1, profile),
+            )
+            await db.execute(
+                "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                "division_id, team_seat_id, committed) VALUES (?, ?, ?, ?, 1)",
+                (profile, SEASON_ID, DIVISION_ID, seat),
+            )
+            for round_id in (1, 2):
+                await db.execute(
+                    "INSERT INTO driver_round_attendance (round_id, division_id, "
+                    "driver_profile_id, rsvp_status) VALUES (?, ?, ?, 'ACCEPTED')",
+                    (round_id, DIVISION_ID, profile),
+                )
+        await db.commit()
+    return [f"<@{CROWD_USER + n}>" for n in range(CROWD)]
+
+
+async def test_a_penalty_change_panel_longer_than_one_message_is_sent_in_parts(tmp_path):
+    """Division 1's rounds 1 and 2 are final and round 3 is still to run; auto-sack is at 3 and
+    the no-show penalty 1. Beside the full-time driver, forty more drivers are seated in Bravo,
+    each having accepted both rounds and raced neither, so each holds 2 points. Manager 77 runs
+    `/attendance config no-show-penalty 4`, which would take all forty-one to 8 and sack them, and
+    the queue is run. The panel naming them is too long for one message, so it is sent privately
+    as several, each within Discord's limit and none cut: every driver's mention stands, whole,
+    in one part, and the opening in the first. ✅ Apply and ✖ Cancel are on the last part alone.
+    Nothing is changed yet: the penalty is still 1 and no change of it is asked."""
+    from leaguebot.utils.messages import DISCORD_MESSAGE_LIMIT
+
+    league = await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL", 3: "NOT_RUN"},
+                           no_show_penalty=1)
+    mentions = ["<@5101>", *await _a_crowd_seated(league)]
+
+    interaction, panel = await _opened_panel(league, 4)
+    await settle_background()
+
+    sent = (interaction.response.send_message.await_args_list
+            + interaction.followup.send.await_args_list)
+    parts = [str(call.args[0] if call.args else call.kwargs.get("content")) for call in sent]
+    assert len(parts) > 1, "the panel was sent as one message"
+    assert all(call.kwargs.get("ephemeral") is True for call in sent)
+    assert all(len(part) <= DISCORD_MESSAGE_LIMIT for part in parts)
+    assert "Changing the no-show penalty to 4 recalculates the season" in parts[0]
+    for mention in mentions:
+        assert sum(mention in part for part in parts) == 1, mention
+    assert [call.kwargs.get("view") is not None for call in sent] == [False] * (len(sent) - 1) + [True]
+    assert _button(panel, "✅ Apply") is not None
+    assert _button(panel, "✖ Cancel") is not None
+    assert await _penalty(league.db_path, "no_show_penalty") == 1
+    assert await _settings_asked(league.db_path) == []
+
+
 IN_THE_WAY = {
     "amended": _amend_round_1,
     "channel-gone": _lose_the_attendance_channel,
