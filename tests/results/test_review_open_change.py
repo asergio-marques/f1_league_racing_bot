@@ -458,9 +458,6 @@ async def _round_four_raced_and_posted(league: ReviewLeague) -> None:
     league.channel(STANDINGS_CHANNEL).seed(LATER_STANDINGS, "round 4 standings")
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#721: there is no setting to keep only the latest round's standings yet"
-)
 async def test_with_only_the_latest_kept_an_earlier_round_s_review_recomputes_the_latest_standings_it_posts(
     tmp_path
 ):
