@@ -68,7 +68,12 @@ from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review import review_state, appeals_review_views, penalty_review_views
 from leaguebot.results.services.review.review_state import PenaltyReviewState, StagedPardon, held_review
 from leaguebot.results.services.review import review_posting
-from leaguebot.results.services.review.review_message_parts import delete_parts, ids_as_text
+from leaguebot.results.services.review.review_message_parts import (
+    delete_parts,
+    ids_as_text,
+    ids_from_text,
+    standing_parts,
+)
 from leaguebot.framework.utils.channels import as_text_channel
 
 __all__ = ["KIND", "review_stage_change"]
@@ -154,6 +159,22 @@ async def approval_on_the_row(db_path: str, round_id: int) -> int | None:
     )
 
 
+async def approval_parts_on_the_row(db_path: str, round_id: int) -> list[int]:
+    """Every part of the approval question the submission's row names, in the order posted, the
+    one carrying the buttons last: none where it names none."""
+    async with get_connection(db_path) as db:
+        row = await (
+            await db.execute(
+                "SELECT approval_message_id, approval_message_ids FROM round_submission_channels "
+                "WHERE round_id = ?",
+                (round_id,),
+            )
+        ).fetchone()
+    if row is None or row["approval_message_id"] is None:
+        return []
+    return standing_parts(ids_from_text(row["approval_message_ids"]), int(row["approval_message_id"]))
+
+
 async def _stage(ctx: StepContext) -> StepResult:
     """Apply the item to the review, and plan the withdrawal of the approval message standing and
     the prompt's redraw, in that order. The one line the staging leaves is written here, where it
@@ -163,17 +184,19 @@ async def _stage(ctx: StepContext) -> StepResult:
         return StepResult(result={"dropped": True})
     _apply(state, ctx.payload)
     then: list[PlannedStep] = []
-    approval = None
+    approval: list[int] = []
     if not ctx.payload.get("appeals"):
         # The appeals stage has no approval message of its own: the report stage's is not its to
-        # withdraw. An amendment's is the state's alone: the row is the submission's.
-        approval, state.approval_message_id = state.approval_message_id, None
-        if approval is None and not ctx.payload.get("amendment"):
-            approval = await approval_on_the_row(ctx.db_path, state.round_id)
-    if approval is not None:
+        # withdraw. An amendment's is the state's alone: the row is the submission's. A question
+        # posted in several messages is withdrawn whole, the part with the buttons last.
+        approval = standing_parts(state.approval_message_ids, state.approval_message_id)
+        state.approval_message_id, state.approval_message_ids = None, []
+        if not approval and not ctx.payload.get("amendment"):
+            approval = await approval_parts_on_the_row(ctx.db_path, state.round_id)
+    for part in approval:
         then.append(PlannedStep(WITHDRAW_APPROVAL, {
             "round_id": state.round_id, "channel_id": state.submission_channel_id,
-            "message_id": approval, "what": "approval message", "kind": "owned",
+            "message_id": part, "what": "approval message", "kind": "owned",
         }))
     then.append(PlannedStep(REDRAW, {}))
     log = ctx.payload["log"]

@@ -154,10 +154,14 @@ async def clear_approval_on_the_row(
 ) -> None:
     """The record of an approval message's withdrawal: the row no longer names the message taken
     down (a payload of ``round_id`` and ``message_id``). Shared by the staging, which withdraws
-    the message, and a put-back of the penalty review, which deletes the one a restart left."""
+    the message, and a put-back of the penalty review, which deletes the one a restart left.
+
+    A question posted in several messages (#722) is withdrawn by one such job a part, the parts
+    carrying no buttons first: only the job for the part the row names as its ``approval_message_id``
+    clears the row, its list of parts with it, so that the row names nothing while a part stands."""
     await db.execute(
-        "UPDATE round_submission_channels SET approval_message_id = NULL "
-        "WHERE round_id = ? AND approval_message_id = ?",
+        "UPDATE round_submission_channels SET approval_message_id = NULL, "
+        "approval_message_ids = NULL WHERE round_id = ? AND approval_message_id = ?",
         (int(ctx.step_payload["round_id"]), int(ctx.step_payload["message_id"])),
     )
 

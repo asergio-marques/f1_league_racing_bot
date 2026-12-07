@@ -97,10 +97,6 @@ CANCEL_MESSAGE = 8960
 #: The earlier part of a prompt, of an approval question and of an appeals prompt each posted in
 #: two, the parts carrying the buttons being `PROMPT`, `APPROVAL` and `OLD_APPEALS_PROMPT` (#722).
 EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART, EARLIER_APPEALS_PART = 8890, 8891, 8892
-NOT_REPLACED_WHOLE = (
-    "#722: a restart's repost replaces only the last part of a prompt, approval question or "
-    "appeals prompt posted in several"
-)
 
 
 # ---------------------------------------------------------------------------
@@ -1322,8 +1318,7 @@ async def test_recovery_leaves_alone_a_round_whose_paste_is_queued_or_stopped(tm
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message-each"),
-    pytest.param(True, id="two-parts-each",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_REPLACED_WHOLE)),
+    pytest.param(True, id="two-parts-each"),
 ])
 async def test_recovery_reopens_a_report_stage_through_the_queue_replacing_the_old_prompt(
     tmp_path, split,
@@ -1469,8 +1464,7 @@ async def test_recovery_reopens_a_review_whose_open_was_discarded(tmp_path):
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
-    pytest.param(True, id="two-parts",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_REPLACED_WHOLE)),
+    pytest.param(True, id="two-parts"),
 ])
 async def test_recovery_reposts_the_appeals_prompt_replacing_the_old_one(tmp_path, split):
     """The appeals prompt is posted again as a change, its id saved for the next restart and its
