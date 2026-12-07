@@ -585,18 +585,19 @@ they serve are `architecture.md`'s, "Timed work and restarts"; what follows is c
   round. **The amendment and re-arming** take them from each module's `round_armed`, a
   `RoundArming`, and a round already raced, or ended not held, is armed its clean-up leads alone,
   from the approval's read (`read_round_leads`).
-- **A re-arming** is one change (`round_rearm_change`) with two askers, told apart by the command
-  in its payload. The bot's, after a refused cancellation, keeps the scope it was asked with. A
-  league manager's `/round rearm`, and each re-arming a `season.rounds.rearm` asks, judge the
-  scope from the round when it runs, through `rearm_owed` (`core/models/round.py`), the one
-  judge the refused cancellation's follow-on asks too, so that a round's owed work is decided in
-  one place. A member's request is refused by its season's stage, as `/round cancel` is; a bot's
-  is dropped, since a refusal would stop its lane. The arming takes the round's standing jobs
-  down by the round's id before it arms, since a job left under a number the round no longer
-  has would otherwise fire beside the new one. `season.rounds.rearm` arms nothing: its one job
-  asks a re-arming for each round owing work. A re-arming's judging and arming can be discarded,
-  the arming only where the judging went through; a discard leaves the round as it stands, and
-  `/round rearm` is the remedy.
+- **A re-arming** is one change (`round_rearm_change`) with two askers. Its scope is told apart by
+  the command in its payload: the bot's, after a refused cancellation, keeps the scope it was asked
+  with, while a league manager's `/round rearm`, and each re-arming a `season.rounds.rearm` asks,
+  judge the scope from the round when it runs, through `rearm_owed` (`core/models/round.py`), the
+  one judge the refused cancellation's follow-on asks too, so that a round's owed work is decided in
+  one place. Refusal and dropping are told apart by who asked: a member's request is refused by its
+  season's stage, as `/round cancel` is; a bot's, the follow-ons of a `season.rounds.rearm` among
+  them, is dropped, since a refusal would stop its lane. The arming takes the round's standing jobs
+  down by the round's id before it arms, since a job left under a number the round no longer has
+  would otherwise fire beside the new one. `season.rounds.rearm` arms nothing: its one job asks a
+  re-arming for each round owing work. A re-arming's judging and arming can be discarded, the arming
+  only where the judging went through; a discard leaves the round as it stands, and `/round rearm`
+  is the remedy.
 - **`results_left_to_advance`** is core's one rule for whether test mode leaves the submission to
   the advance; where it does, the approval and the amendment drop the leads marked as left to it.
 - **`sign_up_kinds`** is where a module signs its round kinds up at build; `RoundJobs` knows a job
