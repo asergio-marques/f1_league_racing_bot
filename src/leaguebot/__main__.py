@@ -674,7 +674,6 @@ def register_change_types(bot: LeagueBot) -> None:
     )
     from leaguebot.core.services.test_mode.test_mode_toggle_change import test_mode_toggle_change
     from leaguebot.core.services.test_mode.driver_commands import swap_test_mode_commands_step
-    from leaguebot.core.services.upkeep.clean_change import clean_change
     from leaguebot.core.services.modules.hub_service import hub_refresh_change
     from leaguebot.core.services.drivers.lineup_posting import lineup_post_change
     from leaguebot.core.services.rounds.round_amend_change import (
@@ -1027,7 +1026,6 @@ def register_change_types(bot: LeagueBot) -> None:
     bot.change_queue.register(channel_tell_change())
     for confirmation_type in open_confirmation_types():
         bot.change_queue.register(confirmation_type)
-    bot.change_queue.register(clean_change())
     bot.change_queue.register(
         round_amend_change(
             modules=bot.module_service,
@@ -1336,7 +1334,6 @@ async def build(settings: Settings) -> LeagueBot:
     from leaguebot.weather.cogs.weather_cog import WeatherCog
     from leaguebot.attendance.cogs.attendance_cog import AttendanceCog
     from leaguebot.image.cogs.image_cog import ImageCog
-    from leaguebot.core.cogs.clean_cog import CleanCog
 
     await bot.add_cog(BotCog(bot))
     await bot.add_cog(SeasonCog(bot))
@@ -1358,7 +1355,6 @@ async def build(settings: Settings) -> LeagueBot:
     await bot.add_cog(WeatherCog(bot))
     await bot.add_cog(AttendanceCog(bot))
     await bot.add_cog(ImageCog(bot))
-    await bot.add_cog(CleanCog(bot))
 
     # The bot's in-memory state cleared (`/bot pack`, `/bot factory-reset`): each module signs up
     # what it holds, in the order the clear drops them.

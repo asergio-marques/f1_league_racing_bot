@@ -155,22 +155,12 @@ def test_the_cogs_declare_commands_at_all():
     assert len(COMMANDS) > 100
 
 
-#: `/clean-bot` is retired (#753) and gone from the register; it fails here until it is gone
-#: from the code as well.
-CLEAN_BOT_NOT_RETIRED = "#753: /clean-bot is not retired yet"
-
 #: `/test-mode purge` is in the register (#753); the register names a command the bot does not
 #: have until it is built.
 PURGE_NOT_BUILT = "#753: there is no /test-mode purge yet"
 
 
-def _case(name: str):
-    if name == "clean-bot":
-        return pytest.param(name, marks=pytest.mark.xfail(strict=True, reason=CLEAN_BOT_NOT_RETIRED))
-    return name
-
-
-@pytest.mark.parametrize("name", [_case(name) for name in sorted(COMMANDS)])
+@pytest.mark.parametrize("name", sorted(COMMANDS))
 def test_every_command_sits_at_the_tier_the_register_gives_it(name):
     """Every command of the name, the member `/driver` and `/signup` and their test-mode variants
     alike."""
