@@ -510,9 +510,10 @@ and its handler asks `results.round.cancelled_notice` in place of the opening, u
 test-mode rule: a start before the bot came up, under test mode, is left to advance. The notes are
 a change of their own, on the league lane and keyed by round, and not a branch of the opening,
 which runs on the round's own lane and cannot be discarded, neither of which suits a notice. The
-change's check drops it once the round is not called off, its division or season has ended, results
-is off, or a note of the round is recorded. Where the start has passed at the cancellation, the
-cancellation plans the same two notes at once and the timer finds them recorded. Advance offers the
+change's check drops it once the round is not called off, its division is cancelled, its season is
+completed or cancelled, results is off, or a note of the round is recorded. Where the start has
+passed at the cancellation, the cancellation plans the same two notes at once, the kept timer having
+already fired, and advance and the restart's catch-up find them recorded. Advance offers the
 step while no note is recorded and the division has a results or a standings channel set: a note
 never posted leaves no record, so without that a division with neither channel would be offered the
 step on every advance and hold up the rounds behind it.
