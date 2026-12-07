@@ -408,6 +408,72 @@ async def test_who_is_owed_a_sanction_turns_on_the_thresholds_and_the_total_reco
     assert _by_profile(candidates) == ({} if owed is None else {LEWIS: owed})
 
 
+#: Why a case of the round-judged rule fails until the subject round is passed and the last
+#: round sanctions nobody.
+JUDGED_AT_THE_SUBJECT = "#722: sanctions are judged at the latest round, not from the subject round"
+
+#: The round-judged rule's cases: ``(round 7's status, round 8's status, Lewis's totals by round,
+#: the subject round, the sanction Lewis is owed or None)``. Rounds 3, 7 and 8 are Pro's, round 3
+#: always final; auto-reserve is at 10 and auto-sack at 20.
+ROUND_JUDGED_CASES = [
+    # Mid-season a correction to round 3 is judged at the latest approved round, 7; a round
+    # awaiting its appeals' verdicts is approved, and round 8 still to race keeps 7 from being
+    # the last.
+    pytest.param("AWAITING_APPEAL_VERDICTS", "AWAITING_REPORT_VERDICTS", {3: 5, 7: 12}, 3,
+                 "AUTORESERVE", id="mid-season-judged-at-the-latest-approved-round",
+                 marks=pytest.mark.xfail(strict=True, reason=JUDGED_AT_THE_SUBJECT)),
+    # The subject is the division's last round: nobody is sanctioned, though Lewis was over the
+    # limit at round 7 already.
+    pytest.param("FINAL", "FINAL", {3: 5, 7: 12, 8: 14}, 8, None,
+                 id="the-last-round-autoreserve",
+                 marks=pytest.mark.xfail(strict=True, reason=JUDGED_AT_THE_SUBJECT)),
+    pytest.param("FINAL", "FINAL", {3: 5, 7: 25, 8: 30}, 8, None,
+                 id="the-last-round-autosack",
+                 marks=pytest.mark.xfail(strict=True, reason=JUDGED_AT_THE_SUBJECT)),
+    # A correction to round 3 once round 8, the last, is approved is judged at round 7, the
+    # round before the last (case a, the 2026-10-09 rule kept).
+    pytest.param("FINAL", "FINAL", {3: 5, 7: 12, 8: 14}, 3, "AUTORESERVE",
+                 id="earlier-round-over-at-the-round-before-the-last-autoreserve",
+                 marks=pytest.mark.xfail(strict=True, reason=JUDGED_AT_THE_SUBJECT)),
+    pytest.param("FINAL", "FINAL", {3: 5, 7: 25, 8: 30}, 3, "AUTOSACK",
+                 id="earlier-round-over-at-the-round-before-the-last-autosack",
+                 marks=pytest.mark.xfail(strict=True, reason=JUDGED_AT_THE_SUBJECT)),
+    # Over the limit only at the last round: never sanctioned.
+    pytest.param("FINAL", "FINAL", {3: 5, 7: 8, 8: 12}, 3, None,
+                 id="earlier-round-over-only-at-the-last-round"),
+    # Round 8 cancelled: round 7 is the last, so nobody is sanctioned there.
+    pytest.param("FINAL", "CANCELLED", {3: 5, 7: 12}, 7, None,
+                 id="every-later-round-cancelled",
+                 marks=pytest.mark.xfail(strict=True, reason=JUDGED_AT_THE_SUBJECT)),
+]
+
+
+@pytest.mark.parametrize("round_7,round_8,totals,subject,owed", ROUND_JUDGED_CASES)
+async def test_who_is_owed_turns_on_the_round_judged(
+    tmp_path, round_7, round_8, totals, subject, owed,
+):
+    """Lewis, full-time in Pro, has the given attendance total after each of Pro's rounds 3, 7
+    and 8, with round 3 final and rounds 7 and 8 in the given states; auto-reserve is at 10 and
+    auto-sack at 20. Results asks attendance's hook who is owed a sanction for a change to the
+    given subject round. Where the subject is the division's last round (no later round left
+    that is not cancelled), nobody is owed one; otherwise Lewis is owed the sanction his total
+    reaches at the division's latest approved round before the last, and nothing where it
+    reaches neither threshold there."""
+    db_path = await _db(tmp_path)
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE rounds SET status = ? WHERE id = ?", (round_7, LATEST_ROUND))
+        await db.execute("UPDATE rounds SET status = ? WHERE id = ?", (round_8, UPCOMING_ROUND))
+        await db.commit()
+    for number, total in totals.items():
+        await _totals(db_path, number, {LEWIS: total})
+
+    candidates = await _hook(_bot(db_path), _placement()).sanction_candidates(
+        subject, DIVISION_ID
+    )
+
+    assert _by_profile(candidates) == ({} if owed is None else {LEWIS: owed})
+
+
 async def test_an_autoreserve_in_a_division_with_no_reserve_team_raises(tmp_path):
     """Attendance spec: "a failure of the autoreserve of each driver owed one, not a sanction
     silently passed over". Pro has no Reserve team and Max is owed an autoreserve: the check

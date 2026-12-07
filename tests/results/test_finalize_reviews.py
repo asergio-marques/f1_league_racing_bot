@@ -527,11 +527,13 @@ async def test_the_attendance_pipeline_does_not_run_where_attendance_is_off(tmp_
     assert await one(league.db_path, "SELECT COUNT(*) FROM attendance_recorded") == 0
 
 
-async def test_the_sheet_and_the_sanctions_follow_the_cascade_to_its_last_round(tmp_path):
+@pytest.mark.xfail(strict=True, reason="#722: a report approval asks for sanctions at the latest round")
+async def test_a_report_approval_judges_its_sanctions_at_the_round_it_approves(tmp_path):
     """Issue #238. Each round's stored total is the driver's total as at that round, so
     approving round 3 while round 4 is already final leaves the division's current standing on
-    round 4 — and it is the current standing the sheet must show and the thresholds must be read
-    from."""
+    round 4, and it is the current standing the sheet must show. Who is owed a sanction is asked
+    of attendance for round 3, the round the approval records, which attendance judges from
+    (#722)."""
     league = await review_league(tmp_path, attendance=True)
     sheet = AsyncMock(wraps=league.attendance.post_sheet)
     owed = AsyncMock(wraps=league.attendance.sanction_candidates)
@@ -541,7 +543,7 @@ async def test_the_sheet_and_the_sanctions_follow_the_cascade_to_its_last_round(
     await _approve_reports(league)
 
     assert sheet.await_args.args[:2] == (LATER_ROUND_ID, DIVISION_ID)
-    assert owed.await_args.args[:2] == (LATER_ROUND_ID, DIVISION_ID)
+    assert owed.await_args.args[:2] == (ROUND_ID, DIVISION_ID)
 
 
 async def test_staged_pardons_are_persisted(tmp_path):

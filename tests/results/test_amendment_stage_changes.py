@@ -1386,10 +1386,13 @@ async def test_a_card_falling_due_at_a_round_the_rebuild_posts_no_banner_for_rai
 # ---------------------------------------------------------------------------
 
 
-async def test_the_sheet_and_the_sanctions_follow_the_running_totals_to_the_last_round(tmp_path):
+@pytest.mark.xfail(strict=True, reason="#722: an amendment asks for sanctions at the latest round")
+async def test_an_amendment_judges_its_sanctions_at_the_round_it_corrects(tmp_path):
     """Results spec, amendment: "The attendance sheet shall be reposted once, against the round
     the running totals stand at". Round 4 is final after the amended round 3, so the sheet is
-    drawn once, and the sanction thresholds read, against round 4; no driver is over one."""
+    drawn once, against round 4; who is owed a sanction is asked of attendance for round 3, the
+    round the amendment corrects, which attendance judges from (#722). No driver is over a
+    threshold."""
     from unittest.mock import AsyncMock
 
     league = await _amend_league(tmp_path, reports_approved=True, attendance=True)
@@ -1403,7 +1406,7 @@ async def test_the_sheet_and_the_sanctions_follow_the_running_totals_to_the_last
     assert await stopped_at(league) is None
     assert sheet.await_count == 1
     assert sheet.await_args.args[:2] == (LATER_ROUND_ID, DIVISION_ID)
-    assert owed.await_args.args[:2] == (LATER_ROUND_ID, DIVISION_ID)
+    assert owed.await_args.args[:2] == (ROUND_ID, DIVISION_ID)
 
 
 async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):

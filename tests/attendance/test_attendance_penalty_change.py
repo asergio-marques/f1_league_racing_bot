@@ -403,6 +403,39 @@ async def test_a_driver_the_new_penalty_takes_over_the_limit_is_sanctioned_at_th
     assert "• <@5101> (Full Timer) — autosack" in reply
 
 
+@pytest.mark.parametrize("value, sacked", [
+    pytest.param(4, True, id="over-at-the-round-before-the-last"),
+    pytest.param(2, False, id="over-only-at-the-last-round", marks=pytest.mark.xfail(
+        strict=True, reason="#722: a penalty change sanctions at a division's last round")),
+])
+async def test_a_penalty_change_after_a_division_s_last_round_is_judged_at_the_round_before_it(
+    tmp_path, value, sacked,
+):
+    """Division 1's rounds 1 and 2 are final and no round is left to run, so round 2 is the
+    division's last; the driver accepted both and raced neither. The no-show penalty is 1 and
+    auto-sack at 3, so their 2 points owe nothing. Manager 77 runs `/attendance config
+    no-show-penalty <value>` and the queue is run. The change is judged at round 1, the round
+    before the last: at 4 the driver is over the limit there (4 points) and is sacked, carded
+    once, and the reply lists the sack; at 2 they reach it only at round 2 (4 points after 2), the
+    last round, and stay seated, with no card and no sanction in the reply."""
+    league = await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL"}, no_show_penalty=1)
+
+    interaction = await _ask_penalty(league, "no-show-penalty", value)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _penalty(league.db_path, "no_show_penalty") == value
+    reply = last_said(interaction)
+    if sacked:
+        assert await _seated(league.db_path) == []
+        _heading, card = league.verdicts()
+        assert "<@5101>" in card
+        assert "• <@5101> (Full Timer) — autosack" in reply
+    else:
+        assert await _seated(league.db_path) == [DRIVER_PROFILE]
+        assert league.verdicts() == []
+        assert "Sanctions applied:" not in reply
+
+
 async def test_the_same_penalty_again_mid_season_changes_nothing_and_announces_nothing(tmp_path):
     """As above: the no-show penalty raised from 1 to 2 sacks the driver at round 2, carded once
     and the sheet posted once. Manager 77 then runs `/attendance config no-show-penalty 2` again
