@@ -1240,15 +1240,22 @@ _GONE_OR_CANCELLED = [
 ]
 
 
-@pytest.mark.parametrize("undone", _GONE_OR_CANCELLED)
+@pytest.mark.parametrize("undone, phase", [
+    pytest.param("DELETE", 1, id="round gone"),
+    pytest.param("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", 2,
+                 id="round cancelled, phase 2"),
+    pytest.param("UPDATE divisions SET status = 'CANCELLED' WHERE id = ?", 1,
+                 id="division cancelled"),
+])
 async def test_a_phase_whose_round_is_gone_or_cancelled_before_its_turn_is_dropped(
-    tmp_path, undone,
+    tmp_path, undone, phase,
 ):
-    """Phase 1 of round 3 asked, and before its turn the round is gone from the database, or it
-    or Pro is cancelled: the change is dropped at its check, nothing drawn or posted and the
-    queue not stopped."""
+    """Phase 1 of round 3 asked, and before its turn the round is gone from the database or Pro
+    is cancelled; or Phase 2 asked, and before its turn the round is called off, a called-off
+    round keeping its Phase 1 alone (#757): the change is dropped at its check, nothing drawn or
+    posted and the queue not stopped."""
     league = await _league(tmp_path)
-    await _ask(league, 1)
+    await _ask(league, phase)
     if undone == "DELETE":
         await _remove_round(league)
     else:
@@ -1259,6 +1266,80 @@ async def test_a_phase_whose_round_is_gone_or_cancelled_before_its_turn_is_dropp
     assert await _states(league, KIND) == ["DROPPED"]
     assert await league.rows("SELECT * FROM phase_results WHERE round_id = ?", ROUND) == []
     assert _events(league) == []
+    assert await stopped_job(league.db_path) is None
+
+
+#: The note a called-off round 3's kept Phase 1 posts in Pro's forecast channel, the round named
+#: by its label (#757).
+CALLED_OFF_NOTE = (
+    "\U0001f4e2 **Round 3 Cancelled: Pro**\n{label} has been cancelled. "
+    "No weather forecast will be posted for it."
+)
+
+
+async def _note_given(league: Any) -> int:
+    """Weather's mark that round 3's cancellation note has been given."""
+    [row] = await league.rows(
+        "SELECT cancellation_note_given AS given FROM rounds WHERE id = ?", ROUND)
+    return row["given"]
+
+
+@pytest.mark.xfail(strict=True, reason="#757: a called-off round's Phase 1 is dropped, posting "
+                   "nothing in place of its forecast")
+@pytest.mark.parametrize("mystery, label", [
+    pytest.param(False, "Round 3 (Silverstone Circuit)", id="normal round"),
+    pytest.param(True, "Round 3 (Mystery)", id="mystery round"),
+])
+async def test_phase_1_due_for_a_called_off_round_posts_the_note_instead_and_draws_nothing(
+    tmp_path, mystery, label,
+):
+    """Pro's round 3, at Silverstone Circuit or a mystery round with no track, is called off with
+    no forecast or notice of it up, and its kept Phase 1 timer falls due, asking Phase 1 (a mystery
+    round's notice). In place of the forecast or notice, Pro's forecast channel gets the note that
+    "Round 3 (Silverstone Circuit)", or "Round 3 (Mystery)", has been cancelled and no weather
+    forecast will be posted for it, silently and notifying nobody;
+    nothing is drawn, recorded as a forecast or written as a calculation, the note is marked
+    given and the queue goes on. The timer asked again, as a restart may, posts nothing more."""
+    league = await _league(tmp_path, mystery=mystery)
+    if mystery:
+        await league.write("UPDATE rounds SET track_name = NULL WHERE id = ?", ROUND)
+    await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", ROUND)
+
+    await _ask(league, 1)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    [send] = _sends(league)
+    assert send.args[0] == CALLED_OFF_NOTE.format(label=label)
+    assert send.kwargs.get("silent") is True
+    assert _notified_roles(send) == set()
+    assert _notifies_no_member(send)
+    assert await league.rows("SELECT * FROM phase_results WHERE round_id = ?", ROUND) == []
+    assert await _forecasts(league) == {}
+    assert await _done(league, 1) == 0
+    assert "Calculation Log" not in await _said(league)
+    assert await _note_given(league) == 1
+
+    await _ask(league, 1)
+    await run_queue(league.bot)
+
+    assert len(_sends(league)) == 1
+
+
+async def test_a_called_off_round_s_note_whose_race_has_passed_is_dropped(tmp_path):
+    """Pro's round 3 is called off with no forecast of it up, and the bot is down past its race:
+    its kept Phase 1 timer fires late, after the race. Nothing is posted in Pro's forecast
+    channel, nothing drawn, and the queue goes on, a note arriving after the race meaning
+    nothing."""
+    league = await _league(tmp_path)
+    await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE id = ?", ROUND)
+    league.clock.advance(days=91)
+
+    await _ask(league, 1)
+    await run_queue(league.bot)
+
+    assert _events(league) == []
+    assert await league.rows("SELECT * FROM phase_results WHERE round_id = ?", ROUND) == []
     assert await stopped_job(league.db_path) is None
 
 
