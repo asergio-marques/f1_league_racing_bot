@@ -348,6 +348,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 | Kind | Asked by | Jobs |
 |---|---|---|
 | `results.submission.open` | the round's `results` job, through `ask_round_start` | `start_round`†, the round off Not run through core's writer, or, with results off, the round FINAL and the wind-down asked; `create_channel`†, the channel recorded with its mark; `post_opening`; the first prompt |
+| `results.round.cancelled_notice` | the round's `results` job, through `ask_round_start`, for a round called off; or advance | `notify_results`, then `notify_standings` (`notify_results_steps`), and a closing line to the log channel naming a channel never set or a note a league admin discarded. Keyed by round, on the league lane, as the bot, and not repeatable |
 | `results.amend.lapse` | the `amend_lapse` timer, the amendment sweep, or a restart | `names`; **`revert`**, as the cancel's, which plans `record_lapse` then `delete_channel` or, where a restart finds the amendment already closed, `forget_channel` alone, and, where the sweep finds it claimed, nothing. Repeatable |
 | `results.review.lock.clear` | the `review_lock_clear` timer | `delete_warning`, its record deleting the row |
 
@@ -359,7 +360,7 @@ typed in a locked review channel is asked as `results.review.lock`, which is no 
 | `results.submission.restart` | `recover_orphaned_submission_channels`, for a first paste cut short | **`clear`**†: the round's sessions and the submission row, with the line; `delete_channel`; `results.submission.open` asked afresh |
 | `results.submission.close_channel` | `recover_review`, for a round ended as not held | as under "A follow-on" |
 | `results.amend.lapse` | `recover_orphaned_amend_channels` | as under "A timer" |
-| `results.submission.open` | `recover_missed_round_starts`, through `ask_round_start` | as under "A timer" |
+| `results.submission.open`, or for a round called off `results.round.cancelled_notice` | `recover_missed_round_starts`, through `ask_round_start` | as under "A timer" |
 
 **A follow-on**, asked in another change's save
 
@@ -503,6 +504,18 @@ function, so a job run on time and one caught up take one path. It reads the rou
 `results.submission.open` only for a round still to be run whose opening is not already in hand, so
 the late job and the catch-up, in either order, ask once
 (`test_the_late_job_and_the_catch_up_both_firing_open_the_round_once`).
+
+**A round called off keeps this timer** (core's `RoundJobs.kept_kinds`, marked by results' wiring),
+and its handler asks `results.round.cancelled_notice` in place of the opening, under the same
+test-mode rule: a start before the bot came up, under test mode, is left to advance. The notes are
+a change of their own, on the league lane and keyed by round, and not a branch of the opening,
+which runs on the round's own lane and cannot be discarded, neither of which suits a notice. The
+change's check drops it once the round is not called off, its division or season has ended, results
+is off, or a note of the round is recorded. Where the start has passed at the cancellation, the
+cancellation plans the same two notes at once and the timer finds them recorded. Advance offers the
+step while no note is recorded and the division has a results or a standings channel set: a note
+never posted leaves no record, so without that a division with neither channel would be offered the
+step on every advance and hold up the rounds behind it.
 
 **Results answers the submission for every round, whatever its switch,** on the leads read and on
 the round armed again, since it is the round's one way off Not run and its handler moves a round on

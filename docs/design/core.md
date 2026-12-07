@@ -448,7 +448,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.round.rearm` | a cancellation refused in its save, `/round rearm`, or a `season.rounds.rearm` | none | the round's timed work, or its next-day clean-ups alone, armed again |
 | `season.rounds.rearm` | `/round rearm` with no round, `/season rearm` | none: one `season.round.rearm` asked for each round owing work (`round_rearm_requests`, which holds the stages and words every re-arming request shares) | the rounds' timed work armed again, each logging its own line |
 | `season.round.cancel`, `season.division.cancel` | `/round cancel`, `/division cancel` | the rounds cancelled, the division finished, the season moved on | the modules' notices, the calendar, the closing line; for a division, the kept timers of a round called off earlier, removed after the save (`unarm_called_off`) |
-| `season.cancel` | `/season cancel` on an ongoing season | `apply`: the divisions and rounds cancelled; then `end`: history, driver pass, season cancelled | the swap of the `/driver` and `/signup` commands, notices, calls taken down, calendars, roles |
+| `season.cancel` | `/season cancel` on an ongoing season | `apply`: the divisions and rounds cancelled; then `end`: history, driver pass, season cancelled | the kept timers of a round called off earlier, removed after `apply` (`unarm_called_off`); the swap of the `/driver` and `/signup` commands, notices, calls taken down, calendars, roles |
 | `season.complete` | `/season complete` | `settle`, then `end` (history, driver pass, season completed) | each division's final posts and the roles, planned by `settle` and run before `end`; after `end`, where test mode was on, the swap of the `/driver` and `/signup` commands |
 | `season.abort` | `/season abort`, and `/season cancel` before the season is raced (`CANCEL_BEFORE_RACED_STAGES`) | `end`: the driver pass and the season deleted | the swap of the `/driver` and `/signup` commands, signup channels, roles, portraits |
 | `season.wind_down` | a follow-on of what finished the last division | the season turned down to Pending completion | — |
@@ -756,7 +756,7 @@ which each `_sign_up_to_*` docstring states where it matters.
 | `cancellation_refused` | A | results | `cancellation_changes` |
 | `rounds_called_off` | A | results, attendance | `cancellation_changes` |
 | `cancellation_notices` | A | attendance, weather, results | `cancellation_changes`, and `season_service.end_round_not_held_on`, results' not-held round end's writer; each hands the hook the round, where one is cancelled, and the moment it judges at (`now`) |
-| `cancellation_steps` | P | results, attendance (three), weather, results | `cancellation_changes` |
+| `cancellation_steps` | P | results, attendance (three), weather (twice: its note, and a round's forecast deletions), results | `cancellation_changes` |
 | `rounds_made_final` | A | results | `season_service` (`end_rounds_awaiting_results_on`, `close_raced_rounds_on`) |
 | `placements_confirmed`, `placements_confirmed_steps` | A, P | results, attendance | `season_approval_change` |
 | `configuration_confirmed` | A | signup | `configuration_confirm_change` |

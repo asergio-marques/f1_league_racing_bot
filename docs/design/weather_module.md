@@ -44,7 +44,7 @@ schema's too, as a key, not the service's: `test_a_second_standing_draw_for_one_
 
 ### Weather's own columns on core's tables
 
-Four of core's tables carry seven columns that are weather's alone (`OWN_COLUMNS`), and core reads
+Four of core's tables carry eight columns that are weather's alone (`OWN_COLUMNS`), and core reads
 none of them: what each means for a round is weather's rule.
 
 | Column | Meaning |
@@ -112,8 +112,8 @@ again, which the confirmation's faults and the check both use.
 | `rounds.phaseN_done` | the draws | raised with the draw |
 | | `phase_withdrawal` | lowered with the withdrawal |
 | `rounds.mystery_notice_given` | `mystery_notice_service` | raised in the save that goes before the notice's post |
-| `rounds.cancellation_note_given` | `cancellation_notice` (the note's record) | raised as the note is recorded, at once or at the kept timer's moment |
 | | `forecast_cleanup_service` (`forget_forecast_on`) | lowered as the notice's record is dropped, except under a clean-up |
+| `rounds.cancellation_note_given` | `cancellation_notice` (the note's record) | raised as the note is recorded, at once or at the kept timer's moment |
 | `sessions.phase2_slot_type` | `phase2_service`; `phase_withdrawal` | written with the draw; cleared with the withdrawal |
 | `divisions.forecast_channel_id` | `forecast_channel` (`set_division_forecast_channel`) | the channel, in the setting's save |
 | `server_configs.weather_module_enabled` | `module_switch_settings` | the flag, naming only it |
@@ -221,7 +221,8 @@ Answers to `architecture.md`, "How a change is carried out".
 ### The forecast change and its steps
 
 `weather.forecast` draws, posts and supersedes one phase's forecast, as three kinds of job of one
-change, so that a stop between any two resumes where it stopped:
+change, so that a stop between any two resumes where it stopped (a round called off is asked a
+fourth, `notify_forecast`, which posts the cancellation note in place of the draw):
 
 1. **`draw_forecast`**, a save: the phase is drawn and recorded, its flag set and its calculation
    line written to the log channel, in one save (weather specification, "Supersession and cleanup"),
@@ -308,11 +309,14 @@ plans the note, while the race is ahead and the note not yet given; it never dra
 round, `draw_guard` being unchanged. Where a forecast stands, the cancellation plans the note and
 the deletion of each forecast at once, the note first as attendance's is before the call's
 take-down, and the timer finds the note given. Phases 2 and 3 and the clean-up are dropped as
-before. The deletions are subscribed to `cancellation_steps` alone, not all of `season_end_steps`,
-whose `flush_forecasts` a cancellation has no use for; a deletion a league admin discards is named
-from its payload, since a discarded job may leave no result. A division's or a season's
-cancellation is the same note posted at once for every round it calls off, its kept timers removed
-after the save.
+before. The deletions go on `cancellation_steps` (`forecast_changes.cancellation_steps`). A season's
+cancellation merges them after `season_end_steps`, so the deletion keeps season end's words
+(`forecast_kept`), lest the cancellation's bare step replace the one that names a discarded
+test-mode forecast; a deletion a league admin discards is named from its payload, since a discarded
+job may leave no result, and each part of a forecast posted in parts carries the name too. A
+division's or a season's cancellation posts its one note at once, in its own words, and plans no
+deletion; the kept timers of rounds called off earlier are removed after the save
+(`unarm_called_off`).
 
 ### What must be all or nothing
 
@@ -456,7 +460,7 @@ together" has a module sign up, through `wiring.py`.
 | `round_armed` | `forecast_amendment.round_armed` | answers the forecast leads the round is armed with, less the phases drawn at once, and the steps owed |
 | `round_clean_ups_due` | `forecast_changes.amendment_clean_ups` | the clean-ups due |
 | `amendment_steps`, `amendment_step_failure` | `forecast_changes.amendment_steps`, `forecast_failure` | the steps an amendment asks of weather, and its words for one left undone; the entry point signs the second up, weather then attendance |
-| `cancellation_notices`, `cancellation_steps` | `cancellation_notice` | its note |
+| `cancellation_notices`, `cancellation_steps` | `cancellation_notice`; `forecast_changes.cancellation_steps` | its note and the note's job; `notices_on` plans, for a round called off, the note and the deletion of each forecast standing, and the second hands the deletions' steps |
 | `season_end_steps` | `forecast_changes.season_end_steps` | the deletion of forecasts left standing at the season's end, and `flush_forecasts`, each with its words |
 | `test_mode_flushed` | `forecast_changes.test_mode_flushed_on` | hands back the `flush_forecasts` job |
 | `rounds_deleted`, `bot_packed` | `forecast_cleanup_service` | see "The database" |
