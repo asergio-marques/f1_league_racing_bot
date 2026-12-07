@@ -392,7 +392,9 @@ def _unarming_fails(league: Any) -> None:
 
 
 def _unarming_mended(league: Any) -> None:
-    league.bot.round_jobs.cancel_round = MagicMock(side_effect=league.unarmed.append)
+    league.bot.round_jobs.cancel_round = MagicMock(
+        side_effect=lambda round_id, **_only: league.unarmed.append(round_id)
+    )
 
 
 def _judging_fails(monkeypatch: Any) -> Callable[[], None]:

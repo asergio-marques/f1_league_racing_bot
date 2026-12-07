@@ -95,7 +95,7 @@ class RoundJobs:
         self._timers = scheduler
         self._db_path = db_path
         self._kinds: dict[str, int | None] = {}
-        self._kept: set[str] = set()
+        self._kept: frozenset[str] = frozenset()
 
     def sign_up_kinds(
         self,
@@ -121,7 +121,7 @@ class RoundJobs:
         if unknown:
             raise ValueError(f"kinds kept when called off but not signed up: {sorted(unknown)}")
         self._kinds.update(kinds)
-        self._kept |= kept_when_called_off
+        self._kept = self._kept | kept_when_called_off
 
     @property
     def kinds(self) -> Mapping[str, int | None]:
@@ -132,7 +132,7 @@ class RoundJobs:
     def kept_kinds(self) -> frozenset[str]:
         """The kinds of a round's job that stay armed when the round is called off, each to post
         its module's cancellation notice at the moment it falls due (`sign_up_kinds`)."""
-        return frozenset(self._kept)
+        return self._kept
 
     def _round_of(self, job: "StoredJob") -> int | None:
         """The round a stored job belongs to: its key, where its kind is one a module signed up as

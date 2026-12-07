@@ -21,6 +21,7 @@ recorded: the purge reads the live season alone, and a season called off is an a
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import aiosqlite
@@ -135,7 +136,7 @@ async def record_note_on(
 
 
 async def notices_on(
-    _db: aiosqlite.Connection, scope: str, target: dict[str, Any]
+    _db: aiosqlite.Connection, scope: str, target: dict[str, Any], *, now: datetime
 ) -> CancellationNotices:
     """Results' part of `cancellation_notices`: the results note planned for the division
     *target* names (`division_id`, `division_name`, `season_id`, and a round's `round_number`,

@@ -1259,8 +1259,6 @@ async def test_a_notice_given_at_the_cancellation_is_not_given_again_when_its_ke
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#757: a round's cancellation removes every one of its "
-                   "timers")
 async def test_the_round_keeps_its_phase_1_call_and_start_timers_and_loses_the_rest(tmp_path):
     """Round 3 in Pro is cancelled with weather, attendance and results on. Its timed work is
     removed once, of every kind of a round's job but the three kept when a round is called off:
@@ -1278,7 +1276,6 @@ async def test_the_round_keeps_its_phase_1_call_and_start_timers_and_loses_the_r
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#757: the notices hook is handed no round id")
 async def test_the_save_hands_the_round_s_division_to_the_notices_hook(tmp_path):
     """Round 3 (Silverstone) in Pro is cancelled. Inside the save, on the save's own connection,
     the hook the modules' notices are planned through is called once, handed the round scope and

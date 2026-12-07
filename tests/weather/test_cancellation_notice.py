@@ -115,14 +115,21 @@ async def _round_3(db_path: str, *, not_held: bool, out: dict[int, int]) -> None
         await db.commit()
 
 
-@pytest.mark.xfail(strict=True, reason="#757: weather plans a round's note at its cancellation "
-                   "whether or not a forecast stands, deletes no forecast, and is handed no now")
+_NOTE_AND_DELETIONS_ONLY_WHERE_A_FORECAST_STANDS = (
+    "#757: weather plans a round's note at its cancellation whether or not a forecast stands, "
+    "and deletes no forecast"
+)
+_NOT_YET = pytest.mark.xfail(strict=True, reason=_NOTE_AND_DELETIONS_ONLY_WHERE_A_FORECAST_STANDS)
+
+
 @pytest.mark.parametrize("scope, not_held, out, deleted", [
-    pytest.param(SCOPE_ROUND, False, {}, None, id="called off, nothing out"),
-    pytest.param(SCOPE_ROUND, False, {1: 8101}, [8101], id="called off, Phase 1 out"),
+    pytest.param(SCOPE_ROUND, False, {}, None, id="called off, nothing out", marks=_NOT_YET),
+    pytest.param(SCOPE_ROUND, False, {1: 8101}, [8101], id="called off, Phase 1 out",
+                 marks=_NOT_YET),
     pytest.param(SCOPE_ROUND, False, {1: 8101, 2: 8102}, [8101, 8102],
-                 id="called off, Phase 1 and 2 out"),
-    pytest.param(SCOPE_ROUND, False, {0: 8100}, [8100], id="called off, mystery notice out"),
+                 id="called off, Phase 1 and 2 out", marks=_NOT_YET),
+    pytest.param(SCOPE_ROUND, False, {0: 8100}, [8100], id="called off, mystery notice out",
+                 marks=_NOT_YET),
     pytest.param(SCOPE_ROUND, True, {1: 8101}, [], id="not held, Phase 1 out"),
     pytest.param(SCOPE_DIVISION, False, {1: 8101}, [], id="division, Phase 1 out"),
 ])

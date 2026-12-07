@@ -755,10 +755,6 @@ async def _not_held(db) -> list[int]:
     return [row["not_held"] for row in await cursor.fetchall()]
 
 
-#: Why a not-held ending's call of the notices hook fails until #757 is built.
-_NO_NOW_HANDED = "#757: the notices hook is handed no `now` by a not-held ending"
-
-
 def _notices_hook() -> tuple[Any, list[tuple[Any, ...]], Any]:
     """A hook with one subscriber of the test's own, as `cancellation_notices` is made: it records
     what it is handed (the connection, the scope, the round's target, and what it is handed by
@@ -783,19 +779,16 @@ def _notices_hook() -> tuple[Any, list[tuple[Any, ...]], Any]:
 @pytest.mark.parametrize(
     "statuses,ended,moves",
     [
-        pytest.param(("AWAITING_RESULTS", "NOT_RUN"), 0, True, id="awaiting results",
-                     marks=pytest.mark.xfail(strict=True, reason=_NO_NOW_HANDED)),
+        pytest.param(("AWAITING_RESULTS", "NOT_RUN"), 0, True, id="awaiting results"),
         pytest.param(("AWAITING_REPORT_VERDICTS", "NOT_RUN"), 0, True,
-                     id="awaiting report verdicts",
-                     marks=pytest.mark.xfail(strict=True, reason=_NO_NOW_HANDED)),
+                     id="awaiting report verdicts"),
         pytest.param(("NOT_RUN", "NOT_RUN"), 0, False, id="not run"),
         pytest.param(("AWAITING_APPEAL_VERDICTS", "NOT_RUN"), 0, False,
                      id="awaiting appeal verdicts"),
         pytest.param(("FINAL", "NOT_RUN"), 0, False, id="final"),
         pytest.param(("CANCELLED", "NOT_RUN"), 0, False, id="already cancelled"),
         pytest.param(("FINAL", "AWAITING_RESULTS", "NOT_RUN"), 1, True,
-                     id="the middle of three rounds",
-                     marks=pytest.mark.xfail(strict=True, reason=_NO_NOW_HANDED)),
+                     id="the middle of three rounds"),
     ],
 )
 async def test_end_round_not_held_on_moves_only_a_round_awaiting_results_or_report_verdicts(

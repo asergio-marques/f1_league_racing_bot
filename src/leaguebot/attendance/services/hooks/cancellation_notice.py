@@ -16,6 +16,7 @@ inside the save that calls it. The job itself reads its division from its own pa
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import aiosqlite
@@ -102,7 +103,7 @@ async def post_notice(
 
 
 async def notices_on(
-    _db: aiosqlite.Connection, scope: str, target: dict[str, Any]
+    _db: aiosqlite.Connection, scope: str, target: dict[str, Any], *, now: datetime
 ) -> CancellationNotices:
     """Attendance's part of `cancellation_notices`: the check-in notice planned for the division
     *target* names (`division_id`, `division_name`, `season_id`, and a round's `round_number`,

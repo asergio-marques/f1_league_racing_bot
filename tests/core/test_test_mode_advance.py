@@ -1634,7 +1634,6 @@ async def test_advance_offers_a_called_off_round_s_kept_steps_in_their_turn(tmp_
     assert offered == [5, 1, 4, None]
 
 
-@pytest.mark.xfail(strict=True, reason="#757: rounds has no cancellation_note_given column")
 async def test_advance_offers_nothing_of_a_called_off_round_once_its_notices_are_given(tmp_path):
     """Test mode, weather, attendance and results on. Division 1's round 3 was called off after
     its check-in call and its Phase 1 forecast were out, and after its start had passed: each
