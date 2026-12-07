@@ -72,21 +72,25 @@ log = logging.getLogger(__name__)
 # Prompt rendering
 # ---------------------------------------------------------------------------
 
-async def _sanction_warning(state: PenaltyReviewState) -> list[str]:
+async def _sanction_warning(state: PenaltyReviewState, *, appeals: bool = False) -> list[str]:
     """Attendance's warning of the sanctions approving the review applies (#722), as lines to
-    place whole, or none: for a first pass, which applies them on approving its reports. An
-    amendment's report stage sanctions nobody, and its last stage warns on the appeals prompt.
+    place whole, or none.
+
+    A first pass applies them on approving its reports, so its prompt and approval question warn
+    (mode ``"review"``); an amendment's report stage sanctions nobody, and its last stage, the
+    appeals, applies them, so the appeals prompt warns (*appeals*, mode ``"amendment"``). A first
+    pass's appeals prompt, and an amendment's report stage, have none.
 
     The review is judged at the round under review, the division's latest approved round being the
     last the attendance cascade from it reaches, and the pardons staged on it are counted. Asked
     of attendance and placed as given: the rule and the wording are its own."""
-    if state.is_amendment:
+    if state.is_amendment != appeals:
         return []
     async with get_connection(state.db_path) as db:
         latest = await latest_round_reached(db, state.round_id, state.division_id)
     return await state.attendance.sanction_warnings(
         state.division_id, subject_round_id=state.round_id, latest_round_id=latest,
-        mode="review", pardons=state.staged_pardons,
+        mode="amendment" if appeals else "review", pardons=state.staged_pardons,
     )
 
 

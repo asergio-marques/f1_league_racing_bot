@@ -34,7 +34,11 @@ from leaguebot.results.services.review.penalty_wizard import (
     _require_lm,
     stage_payload,
 )
-from leaguebot.results.services.review.penalty_review_views import _SessionSelectView, _add_remove_buttons
+from leaguebot.results.services.review.penalty_review_views import (
+    _SessionSelectView,
+    _add_remove_buttons,
+    _sanction_warning,
+)
 from leaguebot.results.services.review.review_state import (
     PenaltyReviewState,
     _pen_label,
@@ -46,7 +50,9 @@ log = logging.getLogger(__name__)
 
 
 async def _render_appeals_prompt_content(state: PenaltyReviewState) -> str:
-    """Build the text content for the appeals review prompt message."""
+    """Build the text content for the appeals review prompt message: the staged corrections, and
+    on an amendment's, whose approval applies its sanctions, attendance's warning of them after
+    them (#722)."""
     lines: list[str] = [
         f"⚖️ **Appeals Review — Round {state.round_number} | {state.division_name}**",
         "",
@@ -76,6 +82,9 @@ async def _render_appeals_prompt_content(state: PenaltyReviewState) -> str:
         lines.append(
             "**Staged Corrections:** *(none — click Add Correction to stage one)*"
         )
+    warning = await _sanction_warning(state, appeals=True)
+    if warning:
+        lines += ["", *warning]
     return "\n".join(lines)
 
 

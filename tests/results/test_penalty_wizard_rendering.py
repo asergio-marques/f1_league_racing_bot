@@ -51,10 +51,6 @@ DIVISION_ID = 11
 DRIVER_A = 4001
 DRIVER_B = 4002
 
-NOT_SPLIT = "#722: a prompt too long for one message is posted as one, past Discord's limit"
-NOT_WARNED_ON_APPEALS = (
-    "#722: an amendment's appeals prompt carries no warning of the sanctions approving applies"
-)
 
 #: Attendance's warning of the sanctions approving applies, as the hook would draw it.
 WARNING = [
@@ -587,7 +583,6 @@ async def _amended(db_path: str) -> None:
         await db.commit()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_WARNED_ON_APPEALS)
 @pytest.mark.parametrize("later_round_final", [False, True], ids=["latest", "earlier_round"])
 async def test_an_amendment_s_appeals_prompt_warns_of_each_sanction_its_approval_applies(
     tmp_path, later_round_final,
@@ -630,7 +625,6 @@ async def test_a_first_pass_appeals_prompt_carries_no_sanction_warning(tmp_path)
     assert WARNING[0] not in content
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_SPLIT)
 async def test_an_appeals_prompt_too_long_for_one_message_is_split_posting_every_line(tmp_path):
     """Sixty staged corrections and forty drivers warned of make an amendment's appeals prompt
     several messages long. It is posted in as many parts as it needs (#722), each within

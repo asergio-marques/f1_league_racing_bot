@@ -395,12 +395,6 @@ async def test_a_stage_prompt_is_posted_on_the_amendment_s_lane(tmp_path):
     assert len(_amend_appeals_prompts(league)) == 1
 
 
-NOT_RETRIED_WHOLE = (
-    "#722: an amendment stage's prompt too long for one message is posted as one, so a retry "
-    "after its buttons were refused finds no earlier part to take down and posts it whole again"
-)
-
-
 def _refuses_the_buttons_once() -> Any:
     """A `fail_when` refusing the first post that carries buttons, and no other."""
     refused: list[bool] = []
@@ -416,8 +410,7 @@ def _refuses_the_buttons_once() -> Any:
 
 @pytest.mark.parametrize("stage, job", [
     pytest.param("reports", "post_reports_prompt", id="report-stage"),
-    pytest.param("appeals", "post_appeals_prompt", id="appeals-stage",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_RETRIED_WHOLE)),
+    pytest.param("appeals", "post_appeals_prompt", id="appeals-stage"),
 ])
 async def test_a_stage_prompt_retried_after_its_last_part_was_refused_leaves_one_whole_prompt(
     tmp_path, stage, job,
