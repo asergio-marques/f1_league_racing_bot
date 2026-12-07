@@ -1062,10 +1062,16 @@ def cancellation_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) ->
     """The jobs weather defines for a round's cancellation, by name: the deletion of a forecast
     (`DELETE_FORECAST`) and of a forecast's earlier part (`DELETE_FORECAST_PART`), which the notice
     hook plans for each forecast standing at the cancellation. *now* is the queue's clock and
-    *drawing* the image module's. Subscribed to core's `cancellation_steps`; a discarded deletion
-    is named by core from the job's own `call_target`."""
+    *drawing* the image module's. Subscribed to core's `cancellation_steps`; a round's discarded
+    deletion is named by core from the job's own `call_target`. The deletion carries the same
+    `not_done` as at a season's end (`forecast_kept`), because a season's cancellation merges these
+    steps after `season_end_steps` and a bare step here would replace the one that names a
+    test-mode forecast's discarded deletion."""
     steps = forecast_steps(now=now, drawing=drawing)
-    return {name: steps[name] for name in (DELETE_FORECAST, DELETE_FORECAST_PART)}
+    return {
+        DELETE_FORECAST: dataclasses.replace(steps[DELETE_FORECAST], not_done=forecast_kept),
+        DELETE_FORECAST_PART: steps[DELETE_FORECAST_PART],
+    }
 
 
 def amendment_steps(
