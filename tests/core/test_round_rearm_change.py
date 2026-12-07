@@ -262,13 +262,22 @@ async def test_a_re_arming_under_test_mode_runs_no_results_submission_at_once(tm
         assert "✅ The timed work of round 3 in **Pro** is armed again." in reply(interaction)
 
 
+#: Why the season-ended drop line's cases fail until the build words the season's stage in
+#: lower case, as the owner approved the line.
+SEASON_ENDED_CAPITALISED = (
+    "#718: the drop line names the season's stage capitalised (\"season 3 is Completed\")"
+)
+
+
 @pytest.mark.parametrize("case", [
     pytest.param("cancelled"),
     pytest.param("results entered"),
     pytest.param("gone"),
     pytest.param("called off, asked for /round rearm"),
-    pytest.param("season completed, asked for /round rearm"),
-    pytest.param("season cancelled, asked for /round rearm"),
+    pytest.param("season completed, asked for /round rearm", marks=pytest.mark.xfail(
+        strict=True, reason=SEASON_ENDED_CAPITALISED)),
+    pytest.param("season cancelled, asked for /round rearm", marks=pytest.mark.xfail(
+        strict=True, reason=SEASON_ENDED_CAPITALISED)),
 ])
 async def test_a_re_arming_whose_round_can_no_longer_be_cancelled_is_dropped(tmp_path, case):
     """Pro's round 4's re-arming is asked by the bot, after a refused `/round cancel`, or (asked
@@ -277,7 +286,9 @@ async def test_a_re_arming_whose_round_can_no_longer_be_cancelled_is_dropped(tmp
     its results are entered and it awaits its report verdicts, (gone) the round is deleted, or
     (season completed, season cancelled) the round ends final and season 3 is completed, or
     cancelled. When the queue runs, the re-arming is dropped as no longer due: nothing is armed
-    and nothing stops the queue."""
+    and nothing stops the queue. (season completed, season cancelled) The log channel says so in
+    one line, "⏱️ The timed work of round 4 in **Pro** was not armed again: season 3 is completed"
+    (or cancelled); otherwise the log channel gets nothing."""
     league = await ongoing_league(tmp_path)
     command = "/round rearm" if "/round rearm" in case else "/round cancel"
     assert await _ask_rearm(league, R4, 4, command=command) is not None
@@ -298,6 +309,14 @@ async def test_a_re_arming_whose_round_can_no_longer_be_cancelled_is_dropped(tmp
     assert await stopped_job(league.db_path) is None
     assert [row["state"] for row in await _rearmings(league)] == ["DROPPED"]
     assert league.armed == []
+    if case.startswith("season"):
+        ended = "completed" if case.startswith("season completed") else "cancelled"
+        [line] = league.bot.log_channel.sent
+        assert line.startswith(
+            f"⏱️ The timed work of round 4 in **Pro** was not armed again: season 3 is {ended}\n"
+        ), line
+    else:
+        assert league.bot.log_channel.sent == []
 
 
 # ── A league manager's `/round rearm` ───────────────────────────────────────────────
