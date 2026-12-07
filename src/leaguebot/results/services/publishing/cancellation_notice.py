@@ -128,8 +128,8 @@ async def record_note_on(
     else:
         await db.execute("DELETE FROM called_off_notes WHERE round_id = ?", (round_id,))
     await db.execute(
-        "INSERT INTO called_off_notes (division_id, round_id, channel_id, message_id) "
-        "VALUES (?, ?, ?, ?)",
+        "INSERT INTO called_off_notes (division_id, round_id, channel_id, message_id, "
+        "channel_kind) VALUES (?, ?, ?, ?, 'results')",
         (division_id, round_id, str(posted["channel_id"]), str(posted["message_id"])),
     )
 

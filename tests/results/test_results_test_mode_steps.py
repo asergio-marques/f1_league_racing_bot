@@ -15,7 +15,6 @@ NOW = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
 RACED = "2026-10-12T11:00:00+00:00"
 
 CALLED_OFF_NOT_OFFERED = "#757: results offers no step for a called-off round"
-NOTES_NOT_KEYED_BY_KIND = "#757: called_off_notes has no channel_kind column"
 
 
 async def _seed(
@@ -98,7 +97,6 @@ def _round(status: str):
                  marks=pytest.mark.xfail(strict=True, reason=CALLED_OFF_NOT_OFFERED),
                  id="called off, its notes not yet posted"),
     pytest.param({"status": "CANCELLED", "notes_given": True}, [],
-                 marks=pytest.mark.xfail(strict=True, reason=NOTES_NOT_KEYED_BY_KIND),
                  id="called off, its notes posted"),
 ])
 async def test_results_hands_back_its_own_pending_step(tmp_path, state, pending) -> None:
