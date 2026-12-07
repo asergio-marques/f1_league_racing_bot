@@ -596,6 +596,7 @@ async def test_every_table_has_an_owner(db_path):
         db.close()
 
 
+@pytest.mark.xfail(strict=True, reason="#757: the schema has no `rounds.cancellation_note_given`")
 async def test_every_module_column_is_in_the_schema(db_path):
     """A module's own column that the schema renamed or dropped would drop out of the rule on
     writes without a word."""

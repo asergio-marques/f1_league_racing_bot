@@ -1758,7 +1758,8 @@ TABLE_OWNER: dict[str, str] = {
 OWN_COLUMNS: dict[str, dict[str, frozenset[str]]] = {
     "weather": {
         "rounds": frozenset(
-            {"phase1_done", "phase2_done", "phase3_done", "mystery_notice_given"}
+            {"phase1_done", "phase2_done", "phase3_done", "mystery_notice_given",
+             "cancellation_note_given"}
         ),
         "sessions": frozenset({"phase2_slot_type"}),
         "divisions": frozenset({"forecast_channel_id"}),
@@ -2315,7 +2316,8 @@ READS_OF_OWN_COLUMNS: dict[tuple[str, str], tuple[str, str]] = {
     ),
     ("weather/services/round_phases.py", "phases_drawn_on"): (
         "rounds",
-        "reads `rounds.phase1_done` to `phase3_done`, the weather module's own columns",
+        "reads `rounds.phase1_done` to `phase3_done` and `cancellation_note_given`, the weather "
+        "module's own columns",
     ),
     ("weather/services/forecast_channel.py", "forecast_channels_on"): (
         "divisions",
