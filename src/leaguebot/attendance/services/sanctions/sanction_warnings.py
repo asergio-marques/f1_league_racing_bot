@@ -283,11 +283,15 @@ async def warning_lines_on(
 ) -> list[str]:
     """The warning of what approving the change sanctions: a heading counting the drivers
     (``**Attendance limits reached on approval (N):**``) and `warning_items_on`'s lines, or an
-    empty list where there are none. Reads only."""
+    empty list where there are none. A points amendment's panel carries one warning for each
+    division, so in that *mode* the heading names the division (``… on approval in Pro (N):``).
+    Reads only."""
     items = await warning_items_on(
         db, division_id, subject_round_id=subject_round_id, latest_round_id=latest_round_id,
         mode=mode, pardons=pardons,
     )
     if not items:
         return []
-    return [f"**Attendance limits reached on approval ({len(items)}):**", *items]
+    division = await division_on(db, division_id) if mode == "points" else None
+    where = "" if division is None else f" in {division.name}"
+    return [f"**Attendance limits reached on approval{where} ({len(items)}):**", *items]
