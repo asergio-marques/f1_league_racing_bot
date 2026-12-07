@@ -30,7 +30,6 @@ from leaguebot.core.services.drivers.driver_service import (
 )
 from leaguebot.framework.services.switches.module_service import SwitchNotSignedUp
 from leaguebot.core.services.drivers.team_service import TeamService
-from leaguebot.core.services.seasons.season_lifecycle_service import season_stage_on
 from leaguebot.core.services.seasons.season_service import (
     division_on,
     division_rounds_in_order_on,
@@ -51,7 +50,6 @@ from leaguebot.results.services.publishing import (
 from leaguebot.results.services.module.division_channels import channel_needs
 from leaguebot.results.models.points_config import PointsConfigEntry, PointsConfigFastestLap, SessionType
 from leaguebot.framework.models.change import AuditRecord
-from leaguebot.core.models.season import SeasonStage
 from leaguebot.framework.services.queue.setting_change import Saved
 from leaguebot.results.models.session_result import (
     DriverSessionResult,
@@ -1789,8 +1787,8 @@ AMEND_COMMAND = "/results rounds amend"
 def amend_again_line(command: str = AMEND_COMMAND) -> str:
     """The line telling a manager how to finish what a change left undone while the season is
     pending completion, where every sync command is refused: amend the round again with
-    *command*. Held once, for a discarded repost's, a discarded sanction's and a stopped repost's
-    hint (`results_sync_hint`) alike, so that none can drift from the others."""
+    *command*. Held once, for a discarded repost's and a discarded sanction's alike, so that
+    neither can drift from the other."""
     return (
         f"Repair the cause, then amend the round again with `{command}`: the sync commands are "
         "closed while the season is pending completion."
@@ -1803,34 +1801,6 @@ PENDING_COMPLETION_REPOST = (
     "every division of this season is done, so the sync commands are closed and the amendment "
     "is what reposts."
 )
-
-
-async def results_sync_hint(db_path: str, division_id: int) -> str:
-    """The line telling a manager how to finish a repost that did not land (#237).
-
-    Names both sync commands, because the cascade posts two things a league reads
-    separately — the round's own results and the division's standings — and each has its
-    own command. Modelled on ``attendance_sanctions.sync_hint``, which does the same for a
-    run of sanctions that did not all apply (#239).
-
-    **Except once the season is pending completion**, where both sync commands are refused
-    (issue #224) and naming them would send a manager to a door that will not open. The one
-    repost still available there is `/results rounds amend` itself, which is also the only
-    thing that can have failed: it replaces the round's own results *and* every later
-    round's standings, so re-running it after the channel is repaired recovers the whole of
-    what was lost. The stage is read here rather than passed in, so that none of the three
-    callers has to know the rule.
-    """
-    async with get_connection(db_path) as db:
-        division = await division_on(db, division_id)
-        stage = None if division is None else await season_stage_on(db, division.season_id)
-    name = (division.name if division is not None else None) or f"division {division_id}"
-    if stage == SeasonStage.PENDING_COMPLETION:
-        return amend_again_line(f"{AMEND_COMMAND} division_name:{name}")
-    return (
-        f"Repair the cause, then run `/results rounds sync division:{name}` and "
-        f"`/results standings sync division:{name}`."
-    )
 
 
 async def reserves_in_standings_on(db: aiosqlite.Connection, division_id: int) -> bool:
