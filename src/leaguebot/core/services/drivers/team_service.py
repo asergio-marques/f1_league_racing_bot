@@ -119,7 +119,8 @@ def validate_team_name(name: str, existing_keys: dict[str, str] | None = None) -
     4. no underscore formatting (``NAME``): ``_RB_`` and ``__RB__`` pass the character rule yet
        Discord shows them in italics or underlined;
     5. a name that, though it passes the character rule, normalises to no filename (a letter such
-       as U+037A decomposes to a mark alone) gets the character rule's reply;
+       as U+FE70, an Arabic isolated form, decomposes to a mark alone) gets the character rule's
+       reply;
     6. not the reserved word;
     7. not the normalised shorthand of another team in the scope.
 
