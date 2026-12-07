@@ -789,15 +789,19 @@ async def test_a_purge_is_refused_where_the_bot_may_not_manage_messages_when_nam
 @pytest.mark.parametrize("unreachable", [
     pytest.param("gone", id="gone"),
     pytest.param("no-manage-messages", id="no-manage-messages"),
+    pytest.param("read-refused-and-discarded", id="read-refused-and-discarded"),
 ])
 async def test_a_purge_naming_no_channel_passes_over_one_it_cannot_clear_and_names_it(
     purge_league, unreachable
 ):
     """Channels 700 and 701 each hold a stale message of the bot's. Admin confirms a purge naming
     no channel, which previewed both; by its turn 701 is gone from the server, or one where the
-    bot may not manage messages. The purge goes ahead: 700's message is deleted, 701's stands,
-    and both Admin's reply and the log line name 701 as passed over."""
-    from tests.support.change_queue import run_queue
+    bot may not manage messages, or Discord refuses to let the bot read 701 back, which stops the
+    queue at 701's job choosing its messages, and Admin discards that job. The purge goes ahead:
+    700's message is deleted and 701's stands. Admin's reply says one channel was cleared and
+    names 701 as passed over; the log line counts 700 alone among the channels cleared and names
+    701 as passed over, never as a channel cleared of nothing."""
+    from tests.support.change_queue import discard_job, http_error, run_queue, stopped_job
 
     _stale(purge_league.purged)
     kept = _stale(purge_league.other)
@@ -810,20 +814,34 @@ async def test_a_purge_naming_no_channel_passes_over_one_it_cannot_clear_and_nam
         purge_league.bot.get_channel = MagicMock(
             side_effect=lambda channel_id: None if channel_id == _OTHER else known(channel_id)
         )
-    else:
+    elif unreachable == "no-manage-messages":
         purge_league.other.permissions_for = MagicMock(return_value=SimpleNamespace(
             view_channel=True, read_message_history=True, manage_messages=False,
         ))
+    else:
+        async def _refused(**_kwargs: Any) -> Any:
+            raise http_error(discord.Forbidden, status=403, text="Missing Access")
+            yield  # an async generator, as Discord's history is
+
+        purge_league.other.history = _refused
     await run_queue(purge_league.bot)
+    if unreachable == "read-refused-and-discarded":
+        job = await stopped_job(purge_league.db_path)
+        assert job is not None and job["name"] == "choose"
+        await discard_job(purge_league.bot)
+        await run_queue(purge_league.bot)
 
     assert change_id is not None
     [change] = await _purges(purge_league)
     assert change["state"] == "DONE"
     assert len(purge_league.purged.deleted) == 1
     assert purge_league.other.messages == [kept]
-    assert "<#701>" in _told(interaction)
+    told = _told(interaction)
+    assert "in 1 channel(s)" in told
+    assert "<#701>" in told.split("Passed over:", 1)[-1] and "Passed over:" in told
     [line] = _purge_lines(purge_league)
-    assert "<#701>" in line
+    assert "channels: <#700> 1\n" in line
+    assert "passed over: <#701>" in line
 
 
 async def test_a_purge_writes_one_log_line_with_its_counts_and_names_a_discarded_delete(
