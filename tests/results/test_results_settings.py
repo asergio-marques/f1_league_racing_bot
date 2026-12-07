@@ -691,8 +691,8 @@ CALLED_OFF = 14
 @pytest.mark.parametrize("season", [
     pytest.param(None, id="none"),
     "setup",
-    "active",
-    "pending",
+    pytest.param("active"),
+    pytest.param("pending"),
 ])
 async def test_a_changed_standings_setting_asks_one_apply_for_each_division_of_the_live_season(
     tmp_path, season
