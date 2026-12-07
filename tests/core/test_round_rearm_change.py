@@ -262,22 +262,13 @@ async def test_a_re_arming_under_test_mode_runs_no_results_submission_at_once(tm
         assert "✅ The timed work of round 3 in **Pro** is armed again." in reply(interaction)
 
 
-#: Why the season-ended drop line's cases fail until the build words the season's stage in
-#: lower case, as the owner approved the line.
-SEASON_ENDED_CAPITALISED = (
-    "#718: the drop line names the season's stage capitalised (\"season 3 is Completed\")"
-)
-
-
 @pytest.mark.parametrize("case", [
     pytest.param("cancelled"),
     pytest.param("results entered"),
     pytest.param("gone"),
     pytest.param("called off, asked for /round rearm"),
-    pytest.param("season completed, asked for /round rearm", marks=pytest.mark.xfail(
-        strict=True, reason=SEASON_ENDED_CAPITALISED)),
-    pytest.param("season cancelled, asked for /round rearm", marks=pytest.mark.xfail(
-        strict=True, reason=SEASON_ENDED_CAPITALISED)),
+    pytest.param("season completed, asked for /round rearm"),
+    pytest.param("season cancelled, asked for /round rearm"),
 ])
 async def test_a_re_arming_whose_round_can_no_longer_be_cancelled_is_dropped(tmp_path, case):
     """Pro's round 4's re-arming is asked by the bot, after a refused `/round cancel`, or (asked

@@ -332,7 +332,7 @@ def _round_change(
                     line=(
                         f"⏱️ The timed work of round {payload['round_number']} in "
                         f"**{payload['division_name']}** was not armed again: season "
-                        f"{held[1]} is {stage_label(held[0])}"
+                        f"{held[1]} is {stage_label(held[0]).lower()}"
                     ),
                 )
         if await rearm_due(ctx):
