@@ -203,7 +203,10 @@ class AttendanceDouble:
     `rewrite_pardons_on` having written none to put back. `lineup_as_text` holds, call by call,
     whether `refresh_lineup` was asked for the text. `post_sheet` returns `sheet_posted`, what the
     sheet's posting gives back (none by default). `record_sheet_on` records that the sheet's id was
-    to be saved, and writes nothing.
+    to be saved, and writes nothing. `subjects` holds, call by call, the subject round
+    `sanction_candidates` was asked for (#722). `sanction_warnings` returns `warnings`, the lines
+    of attendance's warning of the sanctions an approval applies (none by default), while the
+    league's attendance is on, and records what it was asked in `warnings_asked`.
     """
 
     def __init__(self, league: "ReviewLeague") -> None:
@@ -225,6 +228,9 @@ class AttendanceDouble:
         self.role_changes: list[tuple[int, list[int], list[int]]] = []
         self.roles_fails: dict[int, Exception] = {}
         self.no_roles: set[int] = set()
+        self.subjects: list[int] = []
+        self.warnings: list[str] = []
+        self.warnings_asked: list[dict[str, Any]] = []
 
     def _calls(self, name: str) -> list[tuple[Any, ...]]:
         return [call for call in self.calls if call[0] == name]
@@ -343,12 +349,27 @@ class AttendanceDouble:
             return
         self.calls.append(("record_sheet", division_id))
 
-    async def sanction_candidates(self, round_id: int, division_id: int) -> list[dict[str, Any]]:
+    async def sanction_candidates(
+        self, subject_round_id: int, division_id: int
+    ) -> list[dict[str, Any]]:
+        self.subjects.append(subject_round_id)
         if not self.league.attendance_on:
             return []
         if self.candidates_fail is not None:
             raise self.candidates_fail
         return [dict(c) for c in self.candidates if c["driver_profile_id"] not in self.applied]
+
+    async def sanction_warnings(
+        self, division_id: int, *, subject_round_id: int, latest_round_id: int, mode: str,
+        pardons: Any = (),
+    ) -> list[str]:
+        self.warnings_asked.append({
+            "division_id": division_id, "subject_round_id": subject_round_id,
+            "latest_round_id": latest_round_id, "mode": mode, "pardons": list(pardons),
+        })
+        if not self.league.attendance_on:
+            return []
+        return list(self.warnings)
 
     async def enabled(self) -> bool:
         return self.league.attendance_on
