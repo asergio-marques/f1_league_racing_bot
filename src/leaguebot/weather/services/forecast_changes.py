@@ -984,6 +984,16 @@ def season_end_steps(
     }
 
 
+def cancellation_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dict[str, Step]:
+    """The jobs weather defines for a round's cancellation, by name: the deletion of a forecast
+    (`DELETE_FORECAST`) and of a forecast's earlier part (`DELETE_FORECAST_PART`), which the notice
+    hook plans for each forecast standing at the cancellation. *now* is the queue's clock and
+    *drawing* the image module's. Subscribed to core's `cancellation_steps`; a discarded deletion
+    is named by core from the job's own `call_target`."""
+    steps = forecast_steps(now=now, drawing=drawing)
+    return {name: steps[name] for name in (DELETE_FORECAST, DELETE_FORECAST_PART)}
+
+
 def amendment_steps(
     *, now: Callable[[], datetime], drawing: ImageDrawing, seasons: SeasonService,
     modules: ModuleService,

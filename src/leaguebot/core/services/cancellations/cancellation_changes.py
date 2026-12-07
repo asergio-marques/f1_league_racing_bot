@@ -647,8 +647,8 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
     module or its job; a channel never set is named with `notice_command`, the command that sets
     it, from the same payload. A channel a job could not delete is named the same way, by its own
     `channel_target` (results' `close_called_off_on`); a call Discord would not delete is named
-    by its own `call_target` (attendance's `take_down_called_off_on`), read without naming either
-    job. Both a channel's and a call's discard are named from the job's own payload rather than
+    by its own `call_target` (attendance's `take_down_called_off_on`, weather's deletion of a
+    forecast), read without naming either job. Both a channel's and a call's discard are named from the job's own payload rather than
     its result, so a fault that is not Discord's — one that leaves no partial result to keep, such
     as the division going missing — is still named. The reasons stay core's text."""
     failures: list[notices.NoticeFailure] = []
@@ -675,7 +675,11 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                 ))
         elif call_target is not None:
             if _discarded(view):
-                ids = [str(each) for each in result.get("undeleted", [])]
+                # A discarded job may leave no result: a forecast's deletion names its message
+                # by its payload.
+                ids = [str(each) for each in result["undeleted"]] if "undeleted" in result else (
+                    [str(view.payload["message_id"])] if "message_id" in view.payload else []
+                )
                 failures.append(notices.NoticeFailure(
                     name,
                     call_target,

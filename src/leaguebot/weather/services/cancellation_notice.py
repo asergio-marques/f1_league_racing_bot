@@ -1,8 +1,8 @@
 """Weather's own note of a round, a division or a season called off (#175, #283).
 
 Weather posts a note to the forecast channel that no forecast is coming, sent as a Discord
-**silent** message: it sits in the channel for anyone reading it and pings nobody, attendance's
-check-in notice being the one a driver is told by. It is a job of its own on the change queue
+**silent** message: it sits in the channel for anyone reading it and pings nobody. It is a job of
+its own on the change queue
 (`cancellation_changes`): a channel set and gone, or a send Discord refuses, raises
 `StepFailedOnDiscord`, so that the queue stops until the channel stands again and Retry is
 pressed; a channel never set is answered "no channel is set", which the cancellation names; and a
@@ -10,7 +10,13 @@ fault of the bot's own is raised as it is.
 
 `notices_on` is weather's subscriber to core's `cancellation_notices` hook, handing back the job
 (`notify_forecast_steps`'s `NOTIFY_FORECAST`) that posts this note for the division told, inside
-the save that calls it. The job itself reads its division from its own payload (`division_id`,
+the save that calls it. For a round called off it is planned there only where a forecast, or a
+mystery round's notice, stands, followed by the deletion of each (`DELETE_FORECAST`, named by its
+`call_target` so that one a league admin discards is named for deletion by hand); with none
+standing nothing is planned, and the round's kept Phase 1 timer posts the note at the moment the
+forecast would have come (`forecast_changes`). The note's record marks the round's note given
+(`rounds.cancellation_note_given`), which is what tells that timer it has nothing to post. The job
+itself reads its division from its own payload (`division_id`,
 `division_name`, `season_id`, and a round's `round_number`, `track_name`), through *seasons*, and
 drops itself, as it runs, where weather is off.
 """
@@ -32,10 +38,12 @@ from leaguebot.core.services.cancellations.cancellation_notice_service import (
     round_label,
 )
 from leaguebot.framework.services.queue.change_types import Step, StepContext
+from leaguebot.core.services.seasons import season_service
 from leaguebot.core.services.seasons.season_lifecycle_service import require_guild
 from leaguebot.core.services.seasons.season_service import SeasonService
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.utils.league_bot import LeagueBot
+from leaguebot.weather.services import forecast_cleanup_service
 from leaguebot.weather.services.forecast_channel import forecast_channels_on
 
 if TYPE_CHECKING:
@@ -94,24 +102,42 @@ async def post_notice(
 
 
 async def notices_on(
-    _db: aiosqlite.Connection, scope: str, target: dict[str, Any], *, now: datetime
+    db: aiosqlite.Connection, scope: str, target: dict[str, Any], *, now: datetime
 ) -> CancellationNotices:
     """Weather's part of `cancellation_notices`: the forecast note planned for the division
-    *target* names (`division_id`, `division_name`, `season_id`, and a round's `round_number`,
-    `track_name`), so that core registers the job without naming weather. The job's own payload
-    carries *scope* beside *target*'s fields, and `notice_target` ("forecast channel"), the
-    words core's `not_notified` names this job by without naming the module, read back by
-    `notify_forecast_steps`. Planned after the rounds-called-off modules' `with_division` steps,
-    as the forecast note is today."""
-    return CancellationNotices(
-        after_with_division=(
-            PlannedStep(
-                NOTIFY_FORECAST,
-                {**target, "scope": scope, "notice_target": "forecast channel",
-                 "notice_command": "/weather channel"},
-            ),
-        )
-    )
+    *target* names (`division_id`, `division_name`, `season_id`, and a round's `round_id`,
+    `round_number`, `track_name`), so that core registers the job without naming weather. The job's
+    own payload carries *scope* beside *target*'s fields, `notice_target` ("forecast channel") and
+    `notice_command`, the words core's `not_notified` names this job by without naming the module,
+    read back by `notify_forecast_steps`. Planned after the rounds-called-off modules'
+    `with_division` steps, as the forecast note is today.
+
+    A division's or a season's note, and that of a round ended as not held, is always planned. A
+    round called off is told at once only where a forecast, or a mystery round's notice, stands: the
+    note first, then the deletion of each, as attendance's notice goes before the call it takes
+    down. With none standing nothing is planned, and the round's kept Phase 1 timer posts the note
+    at the forecast's moment. Reads on *db*, the save's connection; judges nothing by *now*."""
+    payload = {
+        **target, "scope": scope, "notice_target": "forecast channel",
+        "notice_command": "/weather channel",
+    }
+    deletions: tuple[PlannedStep, ...] = ()
+    if scope == SCOPE_ROUND:
+        facts = await season_service.round_facts_on(db, int(target["round_id"]))
+        if facts is not None and not facts.not_held:
+            deletions = tuple(
+                PlannedStep(step.name, {
+                    **step.payload, "division_name": target["division_name"],
+                    "call_target": "forecast",
+                })
+                for step in await forecast_cleanup_service.forecast_deletes_on(
+                    db, round_id=facts.round_id
+                )
+            )
+            if not deletions:
+                return CancellationNotices()
+            payload["called_off"] = True
+    return CancellationNotices(after_with_division=(PlannedStep(NOTIFY_FORECAST, payload), *deletions))
 
 
 def notify_forecast_steps(*, modules: "ModuleService", seasons: SeasonService) -> dict[str, Step]:
@@ -133,6 +159,15 @@ def notify_forecast_steps(*, modules: "ModuleService", seasons: SeasonService) -
         )
         return StepResult(result={"unset": True} if problem else {"sent": True})
 
+    async def give_note(db: aiosqlite.Connection, ctx: StepContext, _result: StepResult) -> None:
+        """Record the note of a round called off as given, so that the round's kept Phase 1
+        timer, and `/test-mode advance`, find nothing owed."""
+        if ctx.step_payload.get("called_off"):
+            await db.execute(
+                "UPDATE rounds SET cancellation_note_given = 1 WHERE id = ?",
+                (int(ctx.step_payload["round_id"]),),
+            )
+
     async def weather_on(_ctx: StepContext) -> bool:
         return await modules.is_enabled(SWITCH_KEY)
 
@@ -142,6 +177,6 @@ def notify_forecast_steps(*, modules: "ModuleService", seasons: SeasonService) -
     return {
         NOTIFY_FORECAST: Step(
             NOTIFY_FORECAST, StepKind.ACT, notify_forecast, still_due=weather_on,
-            describe=describe,
+            describe=describe, record=give_note,
         ),
     }

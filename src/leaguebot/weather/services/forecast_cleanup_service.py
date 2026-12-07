@@ -164,12 +164,29 @@ async def forecast_deletes(
     phases: Sequence[int] | None = None,
     clean_up: bool = False,
 ) -> tuple[PlannedStep, ...]:
-    """One `delete_forecast` job for each recorded forecast, in round, division, phase order.
+    """`forecast_deletes_on`, on a connection of its own opened on *db_path*, for the job that
+    plans a clean-up or a flush as it runs."""
+    async with get_connection(db_path) as db:
+        return await forecast_deletes_on(
+            db, round_id=round_id, phases=phases, clean_up=clean_up
+        )
+
+
+async def forecast_deletes_on(
+    db: aiosqlite.Connection,
+    *,
+    round_id: int | None = None,
+    phases: Sequence[int] | None = None,
+    clean_up: bool = False,
+) -> tuple[PlannedStep, ...]:
+    """One `delete_forecast` job for each recorded forecast, in round, division, phase order, read
+    on *db*, so that a save plans them from what it sees.
 
     The clean-up a day after a round (T010, SC-005) asks for whichever of Phases 1 to 3, or a
     mystery round's notice, still stands for one round (*round_id* and *phases* given); the flush
     when test mode is switched off (T013, SC-004, FR-015) and the season end's for all of them
-    (neither given). Each job carries the round (and its
+    (neither given); a round's cancellation, for every one that round has (*round_id* alone). Each
+    job carries the round (and its
     number), division, phase and message it was planned for, and deletes that message alone: the
     deletion is a job of the change queue, whose refusal stops it, so nothing is deleted here.
     Under *clean_up* each job is marked (``"clean_up": True``), so that a change naming it says it
@@ -183,22 +200,21 @@ async def forecast_deletes(
     if phases is not None:
         where.append(f"phase_number IN ({', '.join('?' for _ in phases)})")
         params.extend(phases)
-    async with get_connection(db_path) as db:
-        cursor = await db.execute(
-            "SELECT round_id, division_id, phase_number, message_id FROM forecast_messages "
-            + (f"WHERE {' AND '.join(where)} " if where else "")
-            + "ORDER BY round_id, division_id, phase_number",
-            params,
-        )
-        rows = list(await cursor.fetchall())
-        # Core's half of what the jobs carry: the round's number, a recorded forecast of a round
-        # that is no longer there planning no job.
-        numbers: dict[int, int] = {}
-        for each in sorted({int(row["round_id"]) for row in rows}):
-            facts = await round_facts_on(db, each)
-            if facts is not None:
-                numbers[each] = facts.round_number
-        rows = [row for row in rows if int(row["round_id"]) in numbers]
+    cursor = await db.execute(
+        "SELECT round_id, division_id, phase_number, message_id FROM forecast_messages "
+        + (f"WHERE {' AND '.join(where)} " if where else "")
+        + "ORDER BY round_id, division_id, phase_number",
+        params,
+    )
+    rows = list(await cursor.fetchall())
+    # Core's half of what the jobs carry: the round's number, a recorded forecast of a round
+    # that is no longer there planning no job.
+    numbers: dict[int, int] = {}
+    for each in sorted({int(row["round_id"]) for row in rows}):
+        facts = await round_facts_on(db, each)
+        if facts is not None:
+            numbers[each] = facts.round_number
+    rows = [row for row in rows if int(row["round_id"]) in numbers]
     return tuple(
         PlannedStep(DELETE_FORECAST, {
             "round_id": row["round_id"], "division_id": row["division_id"],

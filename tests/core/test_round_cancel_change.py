@@ -523,7 +523,6 @@ async def test_a_take_down_stopped_by_a_fault_not_discord_s_still_names_the_call
     assert f"\n  not notified: {named}" in _success_lines(league)[0]
 
 
-@pytest.mark.xfail(strict=True, reason="#757: a round's cancellation deletes no forecast")
 @pytest.mark.parametrize("cleared", ["retried", "discarded"])
 async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_discarded_is_named(
     tmp_path, cleared,
@@ -1226,7 +1225,6 @@ def _kept_timer(league: Any, kind: str) -> Any:
             if call.args[0] == kind][-1]
 
 
-@pytest.mark.xfail(strict=True, reason=NOTICES_AT_THEIR_MOMENT)
 @pytest.mark.parametrize("phase, message", [
     pytest.param(1, 8101, id="its phase 1 forecast up"),
     pytest.param(0, 8100, id="its mystery notice up"),
