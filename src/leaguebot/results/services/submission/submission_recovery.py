@@ -125,8 +125,9 @@ async def recover_missed_round_starts(
     handed to `ask_round_start`, which asks nothing for one that is no longer due: opened or in
     hand on the queue. Only rounds still to be run are handed over: a round called off, whose
     start `ask_round_start` answers with its cancellation notes, is never reached here, its kept
-    `results` job and `/test-mode advance` being what ask for those. It runs after the two recoveries above, a round whose
-    submission one of them cleared and asked open again being then in hand on the queue.
+    `results` job and `/test-mode advance` being what ask for those. It runs after the two
+    recoveries above, a round whose submission one of them cleared and asked open again being then
+    in hand on the queue.
 
     **Under test mode it asks nothing** for a start before the bot came up, `/test-mode advance`
     opening each round in its turn. *came_up_at* gives that moment, the one the wiring hands the
