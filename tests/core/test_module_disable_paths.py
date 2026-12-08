@@ -285,10 +285,6 @@ async def _attendance_league(tmp_path, *, on: bool = True, divisions: int = 0):
     return league, ModuleCog(league.bot), interaction(league.bot, "module disable")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#801: an attendance switch-off does not yet ask the withdrawal of its check-in calls",
-)
 async def test_disabling_attendance_clears_the_flag(tmp_path):
     """The member is acknowledged at once, and once the change has run the module is off, the
     withdrawal of the check-in calls still standing is asked once (#801), and the reply and the

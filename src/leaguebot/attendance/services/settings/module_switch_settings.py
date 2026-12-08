@@ -44,6 +44,14 @@ than switching attendance on behind what the league was told.
 waiting ahead of it on the lane has finished the last division, the save still finds the season
 Pending completion and refuses, rather than switching attendance off in it.
 
+**The switch-off asks the withdrawal of the standing check-in calls after its save**: a further
+`After` step, `WITHDRAW_CHECK_INS`, that does no work of its own and only asks
+`check_in_withdrawn.CHECK_IN_WITHDRAWN` as its follow-on, the follow-on the cascade is handed back
+by the same method (`switch_off_on`), so both routes ask the one change. It is a change of its
+own, not a step of this setting, because a setting's steps never hold up the queue and a deletion
+Discord refuses must. The save reads whether any call of the live season stands
+(`standing_calls_on`), and only then does the reply gain its line saying they will be replaced.
+
 **Each switch asks the hub's panel to be refreshed, once, as an `After` step**
 (`hub_service.hub_refresh_after`), rather than the command doing it after every press.
 """
@@ -54,9 +62,21 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from leaguebot.attendance.models.switch import SWITCH_KEY
-from leaguebot.framework.models.change import AuditRecord, PlannedStep, Verdict, module_off, module_on
+from leaguebot.attendance.services.check_in.check_in_withdrawn import (
+    check_in_withdrawn_follow_on,
+    standing_calls_on,
+)
+from leaguebot.framework.models.change import (
+    AuditRecord,
+    PlannedStep,
+    StepKind,
+    StepResult,
+    Verdict,
+    module_off,
+    module_on,
+)
 from leaguebot.core.models.module_dependencies import needs
-from leaguebot.framework.services.queue.change_types import CheckContext
+from leaguebot.framework.services.queue.change_types import CheckContext, Step, StepContext
 from leaguebot.core.services.modules.hub_service import REFRESH_HUB, hub_refresh_after
 from leaguebot.core.services.seasons.season_lifecycle_service import (
     FROZEN_FOR_COMPLETION_REFUSAL,
@@ -74,7 +94,7 @@ from leaguebot.attendance.services.settings.division_channels import (
     set_attendance_channel,
     set_rsvp_channel,
 )
-from leaguebot.framework.services.queue.setting_change import Saved, Setting
+from leaguebot.framework.services.queue.setting_change import After, Saved, Setting
 
 if TYPE_CHECKING:
     import aiosqlite
@@ -87,6 +107,15 @@ if TYPE_CHECKING:
 
 _ENABLE_COMMAND = "/module enable attendance"
 _DISABLE_COMMAND = "/module disable attendance"
+
+#: The line the switch-off's reply gains where a check-in call stands.
+_CALLS_REPLACED = (
+    "The check-in calls still posted will be replaced by a note that they are no longer valid."
+)
+
+#: The name of the step, after the switch-off's save, that asks the withdrawal of the standing
+#: check-in calls.
+WITHDRAW_CHECK_INS = "withdraw_check_ins"
 
 
 async def attendance_enabled_on(db: "aiosqlite.Connection") -> bool:
@@ -203,10 +232,30 @@ def module_on_attendance(
     )
 
 
+def _withdraw_check_ins() -> After:
+    """The step that asks the withdrawal of the standing check-in calls once the flag is down.
+
+    It does no work of its own and only asks the follow-on `AttendanceService.switch_off_on`
+    gives the cascade too (`check_in_withdrawn_follow_on`), as the hub's refresh does, so that
+    the withdrawal is a change of its own: a deletion Discord refuses stops the queue there,
+    which a setting's own steps never do. This step cannot fail, so its *fault_reply* is never
+    read.
+    """
+
+    async def run(_ctx: StepContext) -> StepResult:
+        return StepResult(follow_ons=(check_in_withdrawn_follow_on(),))
+
+    def fault_reply(_payload: dict[str, Any], reply: str) -> str:
+        return reply
+
+    return After(step=Step(WITHDRAW_CHECK_INS, StepKind.ACT, run), fault_reply=fault_reply)
+
+
 def module_off_attendance(*, modules: "ModuleService", attendance: "AttendanceService") -> Setting:
     """`module.off:attendance`: `AttendanceService.switch_off_on` and the audit entry, in one
-    save. It keeps the settings row and the division channels and clears only the sheet message
-    ids, as the cascade from turning Results & Standings off does through the same method."""
+    save, then the withdrawal of the standing check-in calls asked in a step of its own. It keeps
+    the settings row and the division channels and clears only the sheet message ids, as the
+    cascade from turning Results & Standings off does through the same method."""
 
     async def check(ctx: CheckContext) -> Verdict:
         if not await modules.is_enabled(SWITCH_KEY):
@@ -222,11 +271,13 @@ def module_off_attendance(*, modules: "ModuleService", attendance: "AttendanceSe
             audits=(
                 AuditRecord(change_type="ATTENDANCE_MODULE_DISABLED", old_value={}, new_value={}),
             ),
-            then=(PlannedStep(REFRESH_HUB),),
+            result={"standing": bool(await standing_calls_on(db))},
+            then=(PlannedStep(WITHDRAW_CHECK_INS), PlannedStep(REFRESH_HUB)),
         )
 
-    def reply(_payload: dict[str, Any], _results: Mapping[str, dict[str, Any]]) -> str:
-        return "✅ Attendance module disabled."
+    def reply(_payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
+        said = "✅ Attendance module disabled."
+        return f"{said}\n{_CALLS_REPLACED}" if results["save"]["standing"] else said
 
     return Setting(
         kind=module_off("attendance"),
@@ -237,8 +288,11 @@ def module_off_attendance(*, modules: "ModuleService", attendance: "AttendanceSe
         reply=reply,
         writes=("attendance_config", "attendance_division_config"),
         not_saved=_nothing_saved,
-        after={REFRESH_HUB: hub_refresh_after(_DISABLE_COMMAND)},
+        after={
+            WITHDRAW_CHECK_INS: _withdraw_check_ins(),
+            REFRESH_HUB: hub_refresh_after(_DISABLE_COMMAND),
+        },
     )
 
 
-__all__ = ["module_off_attendance", "module_on_attendance"]
+__all__ = ["WITHDRAW_CHECK_INS", "module_off_attendance", "module_on_attendance"]

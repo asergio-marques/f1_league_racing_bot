@@ -52,8 +52,6 @@ PRO_NOTE = (
 #: The head of round 3's check-in record, as the log channel shows it.
 CHECKIN_HEAD = "check-in, Pro, Round 3 (Silverstone):"
 
-NOT_YET = "#801: an attendance switch-off does not yet withdraw the standing check-in calls"
-
 #: The switch-off's reply, as it reads with nothing standing.
 DISABLED = "✅ Attendance module disabled."
 #: The line the reply gains where a call stands.
@@ -101,7 +99,6 @@ def _silent_and_unmentioned(send: Any) -> bool:
             and not mentions.everyone and not mentions.users and not mentions.roles)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_withdrawal_s_steps_run_while_attendance_is_off(tmp_path):
     """Pro's round 3 has its check-in call standing. Attendance is switched off and the queue
     runs: the withdrawal's steps run with the flag down rather than being dropped as not due, so
@@ -120,7 +117,6 @@ async def test_the_withdrawal_s_steps_run_while_attendance_is_off(tmp_path):
     assert not set(CALL_MESSAGES) & set(league.channel(PRO_CHECKIN).messages)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_an_attendance_switch_off_replaces_each_standing_call_with_one_note_per_division(
     tmp_path,
 ):
@@ -181,7 +177,6 @@ async def test_an_attendance_switch_off_replaces_each_standing_call_with_one_not
                         "attendance_channel_id": str(sheet_channel)}
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_an_attendance_switch_off_with_no_call_standing_posts_nothing(tmp_path):
     """Round 3's check-in call is no longer recorded, so no call stands in either division.
     Attendance is switched off and the queue runs: the reply has no word of a withdrawal, the
@@ -220,7 +215,6 @@ async def _earlier_season_call(league: Any) -> None:
     league.channel(PRO_CHECKIN).seed(7611, "last season's check-in")
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_only_the_live_season_s_calls_are_withdrawn(tmp_path):
     """Pro's round 3 has its check-in call standing, and a completed earlier season's round left
     its call (7611) recorded. Attendance is switched off and the queue runs: round 3's call is
@@ -237,7 +231,6 @@ async def test_only_the_live_season_s_calls_are_withdrawn(tmp_path):
     assert await _calls(league) == [611]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_call_deletion_refused_at_a_switch_off_stops_the_queue_and_a_discard_names_it(
     tmp_path,
 ):
@@ -270,7 +263,6 @@ async def test_a_call_deletion_refused_at_a_switch_off_stops_the_queue_and_a_dis
     assert CHECKIN_HEAD in league.log()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("undone", [
     pytest.param("attendance on", id="attendance switched back on"),
     pytest.param("season over", id="no season live"),
@@ -303,7 +295,6 @@ async def test_a_withdrawal_run_after_attendance_came_back_on_is_not_due(tmp_pat
     assert await _calls(league) == [ROUND_3]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_division_with_no_check_in_channel_set_has_its_calls_deleted_with_no_note_named_in_the_log(
     tmp_path,
 ):
