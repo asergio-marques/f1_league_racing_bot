@@ -197,7 +197,7 @@ alone:
 | `check_in_deadline` | the deadline's steps and change: the reserves placed, the call locked, the placements announced, and a round's deadline with no call standing |
 | `check_in_clean_up` | the clean-up's steps and change, and the take-down of a call: for a cancellation, an amendment and a call's failure |
 | `check_in_amendment` | the amendment's steps and its three events, and `/test-mode advance`'s step for each of attendance's kinds of round job |
-| `check_in_withdrawn` | the fifth, which no timer asks: the switch-off's withdrawal of the standing calls (below, "The changes attendance asks") |
+| `check_in_withdrawn` | the fifth, which no timer asks: the switch-off's withdrawal of the standing calls (below, "The withdrawal of the standing calls") |
 | `check_in_changes` | what the four read alike, so that none imports another for it: the names of their jobs, the round as a check-in reads it (`call_row`, `round_not_owed`, the moments `scheduled_at_of` and `deadline_of`), the judgement of a timer's ask under test mode (`left_to_advance`) and the factory of a call's buttons (`CheckInViewFactory`) |
 
 The four share one record, the call's row, and read it through `check_in_changes`.
@@ -448,7 +448,9 @@ switch-off's `WITHDRAW_CHECK_INS` step, and results' switch-off where it takes a
   `send_notice` to the division's check-in channel, its id not kept. A channel set and gone, or a
   refused send, stops the lane; a channel never set is answered "unset" and the note skipped, the
   calls still taken down. The attendance specification's opening rules say what the note says
-  and to whom.
+  and to whom. It goes through `send_notice` direct because it is not a cancellation notice, and
+  `post_cancellation_notice` is core's own part of a cancellation (`core.md`, "Posting to
+  Discord").
 - **`take_down_call`**, one for each round, is `check_in_clean_up.take_down_steps`' job with its
   `still_due` removed (`dataclasses.replace`), so it deletes the call, its last notice and its
   distribution's announcement, each from the channel it was posted in, and forgets the call's row. A
