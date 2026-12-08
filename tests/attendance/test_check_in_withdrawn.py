@@ -52,6 +52,13 @@ PRO_NOTE = (
 #: The head of round 3's check-in record, as the log channel shows it.
 CHECKIN_HEAD = "check-in, Pro, Round 3 (Silverstone):"
 
+#: The line a discarded take-down of round 3's call leaves in the log, its last notice (7002)
+#: still standing.
+NOT_DONE = (
+    "  not done: the check-in call of **Pro**, round 3: 1 message(s) could not be deleted, "
+    "delete them by hand (ids 7002)"
+)
+
 #: The switch-off's reply, as it reads with nothing standing.
 DISABLED = "✅ Attendance module disabled."
 #: The line the reply gains where a call stands.
@@ -236,9 +243,10 @@ async def test_a_call_deletion_refused_at_a_switch_off_stops_the_queue_and_a_dis
 ):
     """Discord refuses to delete round 3's last notice (7002). Attendance is switched off and
     the queue runs: the note is posted, then the queue stops at the call's `take_down_call` job,
-    the last notice and the call's record kept. A league admin discards it: the log names Pro's
-    check-in call and the message 7002 for deletion by hand, on one line posted after the
-    discard, and round 3's check-in is in the log too."""
+    the last notice and the call's record kept. A league admin discards it: posted after the
+    discard, the log reads, word for word, "  not done: the check-in call of **Pro**, round 3: 1
+    message(s) could not be deleted, delete them by hand (ids 7002)", and no line names the
+    check-in call as not notified; round 3's check-in is in the log too."""
     league = await ongoing_league(tmp_path, attendance=True)
     league.undeletable.add(7002)
 
@@ -258,8 +266,9 @@ async def test_a_call_deletion_refused_at_a_switch_off_stops_the_queue_and_a_dis
     assert await stopped_job(league.db_path) is None
     assert 7002 in league.channel(PRO_CHECKIN).messages
     after_discard = "\n".join(league.bot.log_channel.sent[stopped_at:]).splitlines()
-    assert [line for line in after_discard
-            if "check-in call" in line and "7002" in line and "by hand" in line], after_discard
+    assert NOT_DONE in after_discard, after_discard
+    assert not [line for line in after_discard
+                if "not notified" in line and "check-in call" in line], after_discard
     assert CHECKIN_HEAD in league.log()
 
 
