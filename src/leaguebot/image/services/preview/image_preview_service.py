@@ -758,19 +758,17 @@ def _driver_maps(context: PreviewContext, drivers=None):
 
 
 async def _race_name(services: PreviewServices, context: PreviewContext) -> str:
-    """The grand prix the round is, as a posting would name it.
+    """The grand prix the round is, as the results and standings pictures name it.
 
-    Every posting path reads this from the **track registry** — ``tracks.gp_name`` — and
-    never from the round, which records the circuit and not the event run on it. This
-    read the round instead, so every preview drew the circuit name under the heading
-    naming the grand prix; on the check-in call, which names both, it drew the circuit
-    name twice (corrected 2026-09-01).
-
-    A track the registry does not hold falls back to the circuit name rather than to
-    nothing: ``race_name`` is mandatory on the check-in call, and a preview is not the
-    place to empty it.
+    Read from the **track registry** — ``tracks.gp_name`` — and never from the round, which
+    records the circuit and not the event run on it, by core's rule for it
+    (``track_service.grand_prix_named``): a track the registry does not hold falls back to the
+    circuit name rather than to nothing, as ``race_name`` is mandatory on the check-in call and
+    a preview is not the place to empty it. The registry is read through the calendar's reader,
+    as the rest of the preview reads it.
     """
     from leaguebot.core.services.rounds.calendar_post_service import tracks_by_name
+    from leaguebot.core.services.rounds.track_service import grand_prix_named
     from leaguebot.image.services.aspects.image_rsvp_service import MYSTERY_RACE_NAME
 
     round_obj = context.round
@@ -782,7 +780,7 @@ async def _race_name(services: PreviewServices, context: PreviewContext) -> str:
     track_name = getattr(round_obj, "track_name", None)
     tracks = await tracks_by_name(services.db_path)
     record = tracks.get(track_name) if track_name else None
-    return getattr(record, "gp_name", None) or track_name or ""
+    return grand_prix_named(getattr(record, "gp_name", None), track_name)
 
 
 # ── Check-in call ─────────────────────────────────────────────────────────
