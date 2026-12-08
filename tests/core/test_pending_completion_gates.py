@@ -131,7 +131,8 @@ def _interaction():
     interaction = MagicMock()
     interaction.guild_id = SERVER_ID
     interaction.guild = MagicMock()
-    # A submitted `/team modify` form asks the server for the role the team held (#748): gone here.
+    # No entry here reaches the server's roles now that `/team modify` is refused before any
+    # form opens; kept as a harmless default (a role looked up is gone).
     interaction.guild.get_role = MagicMock(return_value=None)
     interaction.user = MagicMock()
     interaction.user.id = 77
