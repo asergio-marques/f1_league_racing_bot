@@ -650,14 +650,15 @@ async def test_dsq_reorders_qualifying_session_results(tmp_path):
 async def test_the_approval_log_names_each_session_and_gives_time_penalties_in_seconds(tmp_path):
     """Round 1 is a sprint round whose sessions are recorded out of running order: the Feature
     Race, then the Feature Qualifying, then the Sprint Race, then the Sprint Qualifying. Driver
-    1 won both feature sessions, the race with the fastest lap's point, and carries a 5-second
-    post-race penalty and a 5-second appeal correction taken off in the Feature Race; driver 2
-    was second in both. In both sprint sessions driver 2 was first and driver 1 second, with no
-    time penalty. With both drivers' penalties staged, driver 2's first, the picture lists each
+    9 won both feature sessions, the race with the fastest lap's point, and carries a 5-second
+    post-race penalty and a 5-second appeal correction taken off in the Feature Race; driver 16
+    was second in both. In both sprint sessions driver 16 was first and driver 9 second, with no
+    time penalty. With both drivers' penalties staged, driver 16's first, the picture lists each
     driver once, by driver, with the championship total once, and beneath it each session by
     its name, in running order (sprint qualifying, sprint race, feature qualifying, feature
     race): its position and its points, the bonus point included, and for a race its time
-    penalties in seconds.
+    penalties in seconds. The two ids are ones a set yields in descending order, and the
+    staging names them descending too, so only a picture sorted by driver passes.
     """
     from leaguebot.results.services.review.review_prompts import _snapshot_staged_drivers_on
 
@@ -667,6 +668,11 @@ async def test_the_approval_log_names_each_session_and_gives_time_penalties_in_s
     feature_race_id = await _insert_feature_race(db_path, round_id, division_id)
     await _insert_qualifying_and_new_tables(db_path, round_id, division_id)
     async with get_connection(db_path) as db:
+        for table in ("race_session_results", "qualifying_session_results"):
+            await db.execute(
+                f"UPDATE {table} SET driver_user_id = "
+                "CASE driver_user_id WHEN 1 THEN 9 ELSE 16 END WHERE driver_user_id IN (1, 2)"
+            )
         await db.execute("UPDATE rounds SET format = 'SPRINT' WHERE id = ?", (round_id,))
         cursor = await db.execute(
             "INSERT INTO session_results (round_id, division_id, session_type, status) "
@@ -675,8 +681,8 @@ async def test_the_approval_log_names_each_session_and_gives_time_penalties_in_s
         )
         sprint_race_id = cursor.lastrowid
         for driver, team, position, base_time_ms, points in [
-            (2, 200, 1, 900000, 8),
-            (1, 100, 2, 905000, 7),
+            (16, 200, 1, 900000, 8),
+            (9, 100, 2, 905000, 7),
         ]:
             await db.execute(
                 "INSERT INTO race_session_results "
@@ -693,7 +699,7 @@ async def test_the_approval_log_names_each_session_and_gives_time_penalties_in_s
             (round_id, division_id),
         )
         sprint_qualifying_id = cursor.lastrowid
-        for driver, team, position, best_lap in [(2, 200, 1, "1:21.000"), (1, 100, 2, "1:21.500")]:
+        for driver, team, position, best_lap in [(16, 200, 1, "1:21.000"), (9, 100, 2, "1:21.500")]:
             await db.execute(
                 "INSERT INTO qualifying_session_results "
                 "(session_result_id, driver_user_id, team_instance_id, finishing_position, "
@@ -704,14 +710,14 @@ async def test_the_approval_log_names_each_session_and_gives_time_penalties_in_s
         await db.execute(
             "UPDATE race_session_results SET postrace_time_penalties_ms = 5000, "
             "appeal_time_penalties_ms = -5000 "
-            "WHERE driver_user_id = 1 AND session_result_id = ?",
+            "WHERE driver_user_id = 9 AND session_result_id = ?",
             (feature_race_id,),
         )
         await db.commit()
     staged = [
         StagedPenalty(driver_user_id=driver, session_type=SessionType.FEATURE_RACE,
                       penalty_type="TIME", penalty_seconds=5)
-        for driver in (2, 1)
+        for driver in (16, 9)
     ]
 
     async with get_connection(db_path) as db:
@@ -719,7 +725,7 @@ async def test_the_approval_log_names_each_session_and_gives_time_penalties_in_s
 
     assert picture == [
         {
-            "driver_user_id": 1,
+            "driver_user_id": 9,
             "total_points": 33,
             "sessions": [
                 {"session_type": "SPRINT_QUALIFYING", "finishing_position": 2,
@@ -733,7 +739,7 @@ async def test_the_approval_log_names_each_session_and_gives_time_penalties_in_s
             ],
         },
         {
-            "driver_user_id": 2,
+            "driver_user_id": 16,
             "total_points": 26,
             "sessions": [
                 {"session_type": "SPRINT_QUALIFYING", "finishing_position": 1,
