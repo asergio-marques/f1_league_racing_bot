@@ -3567,9 +3567,6 @@ async def test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleare
     assert (rnd["format"], rnd["track_name"]) == ("MYSTERY", None)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#710: a round made a mystery round may still be named a track"
-)
 async def test_a_round_made_mystery_and_named_a_track_is_refused_on_the_queue(tmp_path):
     """A mystery round names no track (core specification, "Mystery rounds"; owner, ruling 1),
     and the rules are judged again when the amendment is confirmed. Am's round 3, 90 days out at

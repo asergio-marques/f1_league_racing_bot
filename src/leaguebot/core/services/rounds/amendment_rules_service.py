@@ -9,7 +9,8 @@ the answer out.
 **Core judges its own rules and gathers each module's.** What it refuses itself: a field that
 cannot be amended, an empty change, a round whose results are in, a round moved into the past, a
 round moved onto a moment another round of its division holds (a cancelled round holds none), a
-round that has already started and a mystery round given a track alone. What it costs a module's
+round that has already started, a mystery round given a track alone and a round made a mystery
+round given a track in the same change. What it costs a module's
 own work (the check-in's windows, the forecast phases, the forecasts already posted) is that
 module's to judge, behind core's `amendment_judged` hook, each answering an `AmendmentPart` of
 what it refuses, warns of, notes and keeps for the amendment's save. `judged_with_the_modules`
@@ -66,6 +67,7 @@ import aiosqlite
 
 from leaguebot.core.models.amendment import AmendmentPart
 from leaguebot.core.models.round import (
+    MYSTERY_NAMES_NO_TRACK,
     ROUND_CANCELLABLE,
     Round,
     RoundFormat,
@@ -290,6 +292,15 @@ def judge_amendment(
     ):
         refusals.append(
             "A mystery round names no circuit. Change its format as well to give it one."
+        )
+
+    # A round made a mystery round names no track either: it is refused a track given with the
+    # format, not left to lose it. Judged on the track asked, so that the track `as_saved`
+    # clears is never refused.
+    if changes.get("format") is RoundFormat.MYSTERY and changes.get("track_name"):
+        refusals.append(
+            f"{MYSTERY_NAMES_NO_TRACK[0].upper()}{MYSTERY_NAMES_NO_TRACK[1:]}. "
+            "Leave track out when changing the format to Mystery."
         )
 
     return AmendmentVerdict(

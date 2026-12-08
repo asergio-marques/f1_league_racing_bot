@@ -341,9 +341,6 @@ def test_a_mystery_round_losing_the_track_it_holds_is_not_refused():
     assert verdict.refusals == []
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#710: a round made a mystery round may still be named a track"
-)
 def test_a_round_made_a_mystery_round_and_named_a_track_is_refused():
     """A mystery round names no track: its circuit is decided when it is run (core
     specification, "Mystery rounds"; owner, ruling 1). A NORMAL round 30 days out at Bahrain

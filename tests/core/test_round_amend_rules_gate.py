@@ -506,9 +506,6 @@ _MYSTERY_NO_TRACK = (
         "NORMAL", "Bahrain International Circuit", {"track": NEW_TRACK, "format": "MYSTERY"},
         [_STATUS, _PAST, _DEADLINE, _TRACK_DRAWN, _FORMAT_DRAWN, _STARTED, _MYSTERY_NO_TRACK],
         id="a-round-made-mystery-and-named-a-circuit",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#710: a round made a mystery round may still be named a track"
-        ),
     ),
 ])
 async def test_every_refusal_is_given_in_today_s_order(
