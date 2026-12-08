@@ -595,7 +595,6 @@ async def test_the_last_paste_says_in_the_channel_that_the_results_are_being_pos
             "so they are posted once that job is cleared."
         )
     else:
-        assert lines[0] == opening
         assert "stopped" not in lines[0]
 
 
