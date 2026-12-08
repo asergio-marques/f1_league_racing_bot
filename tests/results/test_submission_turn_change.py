@@ -18,6 +18,7 @@ Charles (103) races in Am.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import sqlite3
 from typing import Any
@@ -321,6 +322,7 @@ async def test_the_last_paste_says_the_results_are_being_posted_with_its_job_num
 
     assert ("FEATURE_RACE", "ACTIVE") in await _sessions(league)
     [review] = [row for row in await change_rows(league.db_path) if row["kind"] == REVIEW_OPEN]
+    assert json.loads(review["payload"])["round_id"] == ROUND_3
     first = min(step["id"] for step in await step_rows(league.db_path, review["id"]))
     assert (
         "⏳ Posting the provisional results and standings; the penalty review follows "
