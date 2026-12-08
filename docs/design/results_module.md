@@ -237,7 +237,7 @@ beside the configurations it amends. The table names a service by its file.
 | Folder | Services | Chiefly writes |
 |---|---|---|
 | `submission/` | `submission_changes` (a round's opening, the restart of a first paste cut short, a round whose every session is cancelled, and the closing of its channel), `submission_turn_change` (each paste a turn, for a submission and a resubmission, and the configuration's choice), `submission_steps` (the channel made and the lines posted in a dialogue), `resubmission_changes` (the resubmission started and its swap), `result_submission_service` (the submission's state, a session's save, the swap's writer, the configuration picker, the cancellation refusal and the round called off), `paste_reading` (a paste read and judged), `round_start` (what a round's start asks, and the submission's lead, which it answers on the leads read and on `round_armed`), `submission_recovery` and `review_recovery` (what a restart does to an open submission) | `round_submission_channels`, `resubmission_drafts`, `session_results` and the driver rows |
-| `review/` | `review_open_change` (the review opened, its prompt put up, the appeals prompt put back, a stale review closed), `review_stage_change` (a staging), `review_confirm_change` (the approval question), `review_lock_change` (the locked channel's warning), `report_approval_change` and `appeals_approval_change` (the two approvals), `review_posting` (every posting job a review plans), `review_verdicts` (the verdict, sheet and sanction jobs), `review_changes` (what holds a round or a division), `review_prompts` (the prompts and the appeal records), `review_state` (what a review holds, and the store above), `penalty_service` (a penalty validated and applied), `verdict_records` (the verdict join), `verdict_announcement_service` (a verdict or a card posted, the banners' records, and the sanction's wording, which results hands the verdict's drawing), `penalty_wizard`, `penalty_review_views`, `appeals_review_views` (the review's buttons and forms) | `penalty_records`, `appeal_records`, `verdict_banner_messages`, `review_lock_warnings` |
+| `review/` | `review_open_change` (the review opened, its prompt put up, the appeals prompt put back, a stale review closed), `review_stage_change` (a staging), `review_confirm_change` (the approval question), `review_lock_change` (the locked channel's warning), `report_approval_change` and `appeals_approval_change` (the two approvals), `review_posting` (every posting job a review plans), `review_verdicts` (the verdict, sheet and sanction jobs), `review_changes` (what holds a round or a division), `review_prompts` (the prompts and the appeal records), `review_state` (what a review holds, and the store above), `review_driver_choices` (the drivers a review form offers, their order, and a typed name matched against them), `penalty_service` (a penalty validated and applied), `verdict_records` (the verdict join), `verdict_announcement_service` (a verdict or a card posted, the banners' records, and the sanction's wording, which results hands the verdict's drawing), `penalty_wizard`, `penalty_review_views`, `appeals_review_views` (the review's buttons and forms) | `penalty_records`, `appeal_records`, `verdict_banner_messages`, `review_lock_warnings` |
 | `round_amendment/` | `amend_changes` (the amendment opened), `amend_turn_change` (each paste a turn, stage one recorded, the channel closed), `amend_end_changes` (the cancel, the lapse, the lapse's timer and the restart's recovery), `amendment_stage_changes` (the two stages approved), `amendment_writes` (the snapshot, the rewrite, the revert, the holds and the sweep), `amend_views` (Cancel Amendment) | `round_amend_channels`, `amend_drafts` |
 | `points/` | `points_config_service` (the league's configurations), `points_settings` (`/results config` and the reserves toggle as settings), `points_paste` (a points table pasted at once), `season_points_service` (attaching, the season's copy, validation, the staged changes and their install, and test mode's seeding, which sits beside `attach_config_on` because it attaches through it), `amendment_mode_service` and `amendment_settings` (the amendment mode and its settings), `points_amendment_change` (its approval), `points_amendment_faults` (what stops its publication), `scoring` (points applied to a session's rows) | the points tables, the season's copy and the modification store |
 | `standings/` | `standings_service` (standings computed, the snapshots and the cascade), `season_standings_posts` (the opening and final classifications, and the season's history reads), `standings_sync_change`, `standings_settings` (the standings setting's reader, writer and `Setting`), `standings_kept_apply` (a division's standings channel put right once the setting is switched) | the snapshots, `results_module_config`'s `standings_kept` |
@@ -669,15 +669,14 @@ names (`submission_steps.post_step`).
 
 **A private panel of results' is a `OneShotView`** (`framework.md`, "A private panel that offers one
 decision"): config remove's confirmation, the points amendment's review, the rounds amend session
-picker, the penalty and appeals clear confirmations and the Add Penalty and Add Correction session
-picker. Each is handed the queue and router it needs (the cog's, or the review state's `queue` and
+picker and the penalty and appeals clear confirmations. Each is handed the queue and router it needs (the cog's, or the review state's `queue` and
 `router`) and takes neither from `state.bot`. A subclass holds what it needs under names of its own
 and never reads or shadows the base's private ones. The base writes a lapse through the router it
 was handed and notes the panel open and ended through the queue; a cancel is recorded by the panel's
 own handler through `record_abandoned` on the interaction's bot, so a lapse is recorded wherever the
 command that opened it is. No panel keeps a take-down of its own: an edit Discord refuses leaves
-the outcome standing and the base writes one line to the log channel. The two clear confirmations
-and the session picker, which no command opened, are `named_as_panel`, so the log reads of them by
+the outcome standing and the base writes one line to the log channel. The two clear confirmations,
+which no command opened, are `named_as_panel`, so the log reads of them by
 the panel's own name.
 
 ### Posting and reposting a batch
@@ -845,7 +844,7 @@ penalties and points or not at all; its posting methods raise `StepFailedOnDisco
 stop on. Which methods act whatever attendance's switch says is the protocol's docstring's, and
 `architecture.md`'s. Through it, results reads a not-held round's check-in (`check_in_read_on`),
 an amendment's snapshot of the round's pardons and their return (`pardons_of_on`,
-`put_back_pardons_on`), a driver's attendance row and a division's latest scored round, so that
+`put_back_pardons_on`), a driver's attendance row, a division's latest scored round and the drivers called to a round's check-in (`called_to_check_in`), so that
 results reads and writes none of attendance's tables. The one job of results' own that serves
 attendance alone, the heading over the sanction cards, asks `enabled` and is dropped while
 attendance is off (`review_verdicts`' docstring).
@@ -1045,4 +1044,5 @@ Each is stated where it lives and pinned by the test named.
 | A sanction card marks the banner over it, which is then never taken down | the baseline's comment on `verdict_banner_messages` | `test_a_sanction_card_marks_exactly_its_banner`, `test_a_banner_heading_a_sanction_card_is_kept`, `test_a_banner_over_a_sanction_card_stays` |
 | The picker claims a choice before its edit and releases it once the message is put back | `_ConfigSelectView`'s docstring | `test_the_picker_s_claim_is_held_until_it_is_put_back` |
 | A press caught by the entry of its session closes its picker in place instead of putting its buttons back | `_ConfigSelectView`'s docstring; results specification, "Submitting round results" | `test_a_press_caught_by_the_entry_closes_its_picker` |
+| A review form's driver list reads the server's member cache and never fetches a member, so the form is sent within the press's three seconds | `review_driver_choices`' docstring | `test_a_driver_the_member_cache_lacks_is_shown_by_user_id_and_never_fetched` |
 | `/results`' subgroups are imported in the order a league sees them | the comment in `results_cog.py` | `test_the_results_subgroups_are_sent_in_their_listed_order` |
