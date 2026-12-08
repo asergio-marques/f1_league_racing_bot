@@ -612,6 +612,9 @@ async def produce_session_results(
 ) -> PostedTable:
     """Format and send a single session result, saving and deleting nothing.
 
+    *track_name* is the name the round's picture is headed with: its grand prix, read from the
+    track registry, and not the circuit it is held at.
+
     Returns what was posted (:class:`PostedTable`): the messages sent and the ids of the
     message the session's results stood in before, which are left standing. The caller saves
     the ids and takes the old posting down once the new one stands.
@@ -875,6 +878,9 @@ async def produce_standings(
     fresh: bool = False,
 ) -> list[PostedTable]:
     """Format and post (or edit-in-place) the driver and team standings, saving nothing.
+
+    *track_name* is the name the standings pictures give the round they follow: its grand prix,
+    read from the track registry, and not the circuit it is held at.
 
     With *fresh* the text is never edited in place: it is posted as a new message at the bottom of
     the channel and the whole of what stood is handed back to be taken down, as a rebuild of a
