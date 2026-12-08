@@ -93,23 +93,37 @@ def test_a_mystery_round_may_omit_its_track():
     assert rounds[0].track_raw is None
 
 
-def test_a_mystery_round_may_also_name_one():
-    """Its track is concealed until the round is run, not absent — as `/round add` has it."""
+_MYSTERY_NAMES_NO_TRACK = (
+    "a Mystery round names no track: its circuit is decided when it is run. Leave the track out."
+)
+
+
+@pytest.mark.xfail(strict=True, reason="#710: the imports still accept a track on a mystery round")
+def test_a_mystery_round_naming_a_track_is_refused():
+    """A mystery round names no track: its circuit is decided when it is run (core specification,
+    "Mystery rounds"). The manager pastes one line, a Mystery round on 14 June 2026 at 18:00 naming
+    track 14. The line is refused, no round is read, and the one fault says why and what to do."""
     rounds, errors = parse_bulk_round_lines("2026-06-14T18:00, Mystery, 14")
 
-    assert errors == []
-    assert rounds[0].track_raw == "14"
+    assert rounds == []
+    assert errors == [f"Line 1: {_MYSTERY_NAMES_NO_TRACK}"]
 
 
 @pytest.mark.parametrize("fmt", ["Normal", "Sprint", "Endurance"])
+@pytest.mark.xfail(
+    strict=True, reason="#710: the missing-track line still says Mystery rounds may omit one"
+)
 def test_every_other_format_must_name_a_track(fmt):
+    """The manager pastes one line, a round of a format other than Mystery on 14 June 2026 at
+    18:00 naming no track. The line is refused, no round is read, and the one fault names the
+    format and that only Mystery rounds go without a track."""
     rounds, errors = parse_bulk_round_lines(f"2026-06-14T18:00, {fmt}")
 
     assert rounds == []
     assert len(errors) == 1
     assert errors == [
         f"Line 1: a track is required for {RoundFormat(fmt.upper()).label} rounds. "
-        "Only Mystery rounds may omit one."
+        "Only Mystery rounds go without one."
     ]
 
 
@@ -229,6 +243,18 @@ def test_the_offset_follows_the_season():
     assert winter.scheduled_at == datetime(2026, 1, 10, 19, 0, tzinfo=timezone.utc)  # WET, UTC+0
     assert summer.scheduled_at == datetime(2026, 6, 14, 18, 0, tzinfo=timezone.utc)  # WEST, UTC+1
     assert winter.scheduled_at.tzinfo is not None and summer.scheduled_at.tzinfo is not None
+
+
+@pytest.mark.xfail(strict=True, reason="#710: the imports still accept a track on a mystery round")
+def test_a_mystery_round_naming_a_track_in_xml_is_refused():
+    """The XML import holds the same rule as the pasted lines (core specification, "Mystery
+    rounds"). Division Pro holds one round, a Mystery round on 14 June 2026 at 18:00 Lisbon time
+    whose <track> is 14. The round is refused, Pro is read holding no round, and the one fault
+    names the division and the line the round is on."""
+    divisions, errors = parse_round_xml(_xml(_round(fmt="Mystery", track="14")))
+
+    assert divisions[0].rounds == []
+    assert errors == [f"[Pro] line 3: {_MYSTERY_NAMES_NO_TRACK}"]
 
 
 def test_an_unknown_time_zone():
