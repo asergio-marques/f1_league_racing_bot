@@ -444,10 +444,11 @@ switch-off's `WITHDRAW_CHECK_INS` step, and results' switch-off where it takes a
 - **`plan_withdrawal`** reads the live season, its divisions and each division's rounds through core
   (`live_season_on`, `season_divisions_on`, `division_rounds_in_order_on`), and attendance's own
   `rsvp_embed_messages` by those round ids alone, so that no query joins core's tables.
-- **`post_withdrawal_note`** goes first for each division with a call standing: through `send_notice`
-  to the division's check-in channel, silent and mentioning nobody, its id not kept. A channel set
-  and gone, or a refused send, stops the lane; a channel never set is answered "unset", the note
-  skipped and the division named in the log, its calls still taken down.
+- **`post_withdrawal_note`** is planned first for each division with a call standing: through
+  `send_notice` to the division's check-in channel, its id not kept. A channel set and gone, or a
+  refused send, stops the lane; a channel never set is answered "unset" and the note skipped, the
+  calls still taken down. The attendance specification's opening rules say what the note says
+  and to whom.
 - **`take_down_call`**, one for each round, is `check_in_clean_up.take_down_steps`' job with its
   `still_due` removed (`dataclasses.replace`), so it deletes the call, its last notice and its
   distribution's announcement, each from the channel it was posted in, and forgets the call's row. A
@@ -460,11 +461,11 @@ again or no season is live, neither of which can happen within a season. The mod
 states it, and the first test of its file pins it (see "Constraints a later reader might tune
 away").
 
-The log line is `/module disable attendance` with the outcome `Check-in calls withdrawn`, written
-through the change's `finished_lines` and only where a call stood, with the check-in of each round
-(`checkin_record`, which `take_down_call` reads before it deletes, and returns on its result whether
-the job succeeds or is discarded) and any division whose note found no channel set, beneath it. The
-code in a job never calls `post_log` (`architecture.md`, "Errors and failures").
+The log line is written through the change's `finished_lines`, only where a call stood, with the
+check-in of each round beneath it (`checkin_record`, which `take_down_call` reads before it deletes,
+and returns on its result whether the job succeeds or is discarded) and any division whose note
+found no channel set; its wording is the attendance specification's. The code in a job never calls
+`post_log` (`architecture.md`, "Errors and failures").
 
 ### The steps that cannot be discarded
 

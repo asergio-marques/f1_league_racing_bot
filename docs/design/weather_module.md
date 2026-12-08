@@ -296,21 +296,22 @@ forecast channel's writer, audited as that setting's change. `core.md`, "Core's 
 the framework names no such kind) is asked as a follow-on by the switch-off's `WITHDRAW_FORECASTS`
 step. It is a bot change with one opening step and two kinds of job:
 
-1. **`plan_withdrawal`** reads the live season, its divisions and each division's round ids through
-   core (`live_season_on`, `season_divisions_on`, `division_rounds_on`, on the save's connection),
-   and weather's own `forecast_messages` by those round ids alone
-   (`forecast_deletes_on(round_ids=...)`), so that no query joins core's tables. Each division with
-   a forecast standing is planned a note and then that division's `delete_forecast` jobs, and
-   `delete_forecast_part` for a forecast posted in parts: the clean-up's own jobs, which this
-   change takes from `cancellation_steps`, so a deletion reads its record and its channel as every
-   other deletion does. Every forecast of the live season is taken: a raced round's, and a mystery
-   round's notice.
+1. **`plan_withdrawal`** opens its own connection and reads the live season, its divisions and
+   each division's round ids through core (`live_season_on`, `season_divisions_on`,
+   `division_rounds_on`), and weather's own `forecast_messages` by those round ids alone
+   (`forecast_deletes_on(round_ids=...)`), so that no query joins core's tables. It plans, for each
+   division with a forecast standing, a note and then that division's `delete_forecast` jobs, which
+   are the cancellation's (`cancellation_steps`), so a deletion reads its record and its channel as
+   every other deletion does; each `delete_forecast` plans a `delete_forecast_part` for every
+   earlier part of a forecast posted in parts. The switch-off's save reads the same
+   `standing_forecasts_on` on its own connection, for the reply's line. What is taken is set by the
+   weather specification's opening rules.
 2. **`post_withdrawal_note`** sends the note to the division's forecast channel through the notice
-   handler (`send_notice`), silent and mentioning nobody, and keeps no id. It goes before any
-   deletion of the division (produce before destroy). A channel set and gone, or a refused send,
-   raises `StepFailedOnDiscord` and stops the lane; a channel never set is answered "unset", the
-   note is skipped and the division is named in the log with the command that sets the channel,
-   its forecasts still being deleted.
+   handler (`send_notice`), with its mentions and its silence stated by the caller, and keeps no id.
+   It goes before any deletion of the division (produce before destroy). A channel set and gone, or
+   a refused send, raises `StepFailedOnDiscord` and stops the lane; a channel never set is answered
+   "unset", the note is skipped and the division is named in the log, its forecasts still being
+   deleted.
 
 A deletion Discord refuses stops the lane, and a Discard names the forecast for deletion by hand
 through `forecast_kept`, as a season's end does.
@@ -319,15 +320,14 @@ through `forecast_kept`, as a season's end does.
 guard (`still_due`) that the module's other posting jobs carry; it does not, because the change is
 the switch-off's last act and tells the league that what weather leaves standing is void. The
 deletions it takes from `cancellation_steps` never had that guard, so they run with weather off as
-they always do. The check
-guards it instead: it is not due where weather is on again or no season is live, neither of which
-can happen within a season, weather being unable to come on once placements are confirmed. The
-docstring of `forecasts_withdrawn` states it, and the first test of that file pins it (see "Constraints
-a later reader might tune away"). A change that gave these steps the guard would drop every one of
-them.
+they always do. The check guards it instead: it is not due where weather is on again or no season
+is live, neither of which can happen within a season, weather being unable to come on once
+placements are confirmed. The docstring of `forecasts_withdrawn` states it, and the first test of
+that file pins it (see "Constraints a later reader might tune away"). A change that gave these
+steps the guard would drop every one of them.
 
-The log line is the command's own, with the outcome `Forecasts withdrawn`, written only where a
-forecast stood, through the change's `finished_lines`, never through `post_log`.
+The log line is written through the change's `finished_lines`, never through `post_log`, and only
+where a forecast stood; its wording is the weather specification's.
 
 ### The steps weather plans for an amendment
 
@@ -467,9 +467,8 @@ mentions as the weather specification's "Changes to a round after generation" ha
 that a round, division or season was called off (`cancellation_notice`), and the notice that the
 forecasts no longer stand (`notify_invalidation`); the third is the switch-off's note that the
 division's forecasts are withdrawn (`forecasts_withdrawn.post_withdrawal_note`), sent silent and
-mentioning nobody, through `send_notice` direct, since core's cancellation note names a cancelled
-round. None is edited or deleted later, so none keeps its id. A phase's calculation and BLOCKED lines are log lines ("The forecast change and its
-steps").
+mentioning nobody, through `send_notice`. None is edited or deleted later, so none keeps its id. A
+phase's calculation and BLOCKED lines are log lines ("The forecast change and its steps").
 
 A forecast is found again through `forecast_messages.message_ids` and `channel_id`: a forecast
 posted in parts deletes every part, and one posted before the channel was recorded is looked for in
