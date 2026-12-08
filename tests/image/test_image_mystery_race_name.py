@@ -16,16 +16,11 @@ import ast
 import inspect
 from pathlib import Path
 
-import pytest
-
 import leaguebot.image.services
 import leaguebot.results.services
 from leaguebot.image.models.image_constants import MYSTERY_DATUM, MYSTERY_GRAND_PRIX
 
-_ONE_HOME = "#710: the mystery literals are still spelled outside image_constants"
 
-
-@pytest.mark.xfail(strict=True, reason=_ONE_HOME)
 def test_the_check_in_call_names_the_grand_prix_in_full():
     from leaguebot.image.services.aspects import image_rsvp_service
 
@@ -33,14 +28,12 @@ def test_the_check_in_call_names_the_grand_prix_in_full():
     assert MYSTERY_GRAND_PRIX == "Mystery Grand Prix"
 
 
-@pytest.mark.xfail(strict=True, reason=_ONE_HOME)
 def test_the_calendar_names_the_grand_prix_in_full():
     from leaguebot.image.services.aspects import image_calendar_service
 
     assert image_calendar_service.MYSTERY_RACE_NAME is MYSTERY_GRAND_PRIX
 
 
-@pytest.mark.xfail(strict=True, reason=_ONE_HOME)
 def test_the_verdict_names_the_grand_prix_in_full():
     """The verdict card names it where it reads the round's format, so it is read out of the
     source."""
@@ -66,7 +59,6 @@ def _mystery_spellings(path: Path) -> list[str]:
     return found
 
 
-@pytest.mark.xfail(strict=True, reason=_ONE_HOME)
 def test_no_service_spells_a_mystery_round_s_names():
     """No service of the image or results module spells "Mystery Grand Prix" or binds a name to
     "Mystery": each takes `image_constants`' own, or leaves the drawing to its model. Nor does

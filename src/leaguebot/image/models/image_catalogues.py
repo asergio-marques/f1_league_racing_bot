@@ -839,13 +839,6 @@ class FieldCatalogue:
         return None
 
 
-#: The calendar's catalogue — the first image type to be specified.
-#:
-#: Its rounds are a **template-derived** collection: a league draws as many as its season
-#: runs, so the capacity is counted from the file rather than declared here (XIV.12, and
-#: see specs/037-calendar-image-generation/contracts/calendar-catalogue.md).
-#:
-#: The three mystery-round literals are not in this catalogue: "Mystery Grand Prix" and the rest
 def _with_division_logo(catalogue: FieldCatalogue) -> FieldCatalogue:
     """Admit an optional division-logo slot to *catalogue*, and return it.
 
@@ -871,8 +864,15 @@ def _with_division_logo(catalogue: FieldCatalogue) -> FieldCatalogue:
     )
 
 
-#: are *values*, and a catalogue classifies fields. They live with the resolution, in
-#: ``image/services/aspects/image_calendar_service.py``.
+#: The calendar's catalogue — the first image type to be specified.
+#:
+#: Its rounds are a **template-derived** collection: a league draws as many as its season
+#: runs, so the capacity is counted from the file rather than declared here (XIV.12, and
+#: see specs/037-calendar-image-generation/contracts/calendar-catalogue.md).
+#:
+#: The three mystery-round literals are not in this catalogue: "Mystery Grand Prix" and the rest
+#: are *values*, and a catalogue classifies fields. They live with `image_constants`, the
+#: calendar resolving them in ``image/services/aspects/image_calendar_service.py``.
 CALENDAR_CATALOGUE = _with_division_logo(FieldCatalogue(
     mandatory=frozenset({"division_name"}),
     optional=frozenset({"season_number", "division_tier"}),

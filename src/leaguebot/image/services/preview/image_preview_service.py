@@ -769,13 +769,13 @@ async def _race_name(services: PreviewServices, context: PreviewContext) -> str:
     """
     from leaguebot.core.services.rounds.calendar_post_service import tracks_by_name
     from leaguebot.core.services.rounds.track_service import grand_prix_named
-    from leaguebot.image.services.aspects.image_rsvp_service import MYSTERY_RACE_NAME
+    from leaguebot.image.models.image_constants import MYSTERY_GRAND_PRIX
 
     round_obj = context.round
     if round_obj is None:
         return ""
     if _format_of(round_obj) == "MYSTERY":
-        return MYSTERY_RACE_NAME
+        return MYSTERY_GRAND_PRIX
 
     track_name = getattr(round_obj, "track_name", None)
     tracks = await tracks_by_name(services.db_path)
