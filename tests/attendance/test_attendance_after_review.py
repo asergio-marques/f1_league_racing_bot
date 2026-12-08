@@ -903,7 +903,6 @@ async def test_the_read_methods_answer_from_attendance_s_own_tables(tmp_path, at
 
 
 @pytest.mark.parametrize("attendance", [True, False], ids=["on", "off"])
-@pytest.mark.xfail(strict=True, reason="#720: the hook has no called_to_check_in")
 async def test_the_drivers_called_to_a_round_s_check_in_are_read_whatever_the_switch(
     tmp_path, attendance,
 ):

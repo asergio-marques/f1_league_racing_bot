@@ -13,8 +13,8 @@ points amendment's recalculation.
 (architecture.md, "How modules and core fit together"), save these: `enabled` reports the switch,
 `sync_hint` reads none, `change_sanction_roles` acts whatever it says, a sanction already saved
 being owed its roles (the attendance specification's "Sanctions that do not apply"), and so do the
-four reads that write nothing, which have no write to withhold (`pardons_of_on`,
-`attendance_row_of`, `latest_scored_round`, `recorded_pardons`). The writers read the switch on the
+five reads that write nothing, which have no write to withhold (`pardons_of_on`,
+`attendance_row_of`, `called_to_check_in`, `latest_scored_round`, `recorded_pardons`). The writers read the switch on the
 connection they are handed. **The writers write on the save they are handed and commit nothing**, so
 the round's attendance lands with the penalties and points or not at all. **The posting methods
 raise** `StepFailedOnDiscord` where they could not post, for the queue to stop on and try again.
@@ -80,6 +80,13 @@ class AttendanceAfterReview(Protocol):
         """The attendance row of the driver *profile_id* in the round, as the pardon form needs it:
         its ``id``, which a pardon is staged against, and its ``rsvp_status``; None where the
         driver has none. A read writing nothing, so it acts whatever attendance's switch says."""
+
+    async def called_to_check_in(self, round_id: int, division_id: int) -> list[dict[str, Any]]:
+        """The drivers the round's check-in holds an attendance record for in the division, as
+        rows the pardon form's driver list is made from: ``driver_profile_id``,
+        ``discord_user_id``, the driver's current account, and ``test_display_name``, a test
+        driver's test name, None for any other. A read writing nothing, so it acts whatever
+        attendance's switch says; a round nobody has been called to gives none."""
 
     async def latest_scored_round(self, division_id: int) -> int | None:
         """The division's latest round with a recorded attendance total, which is where its
