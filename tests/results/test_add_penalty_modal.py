@@ -342,13 +342,20 @@ async def test_a_driver_in_the_race_is_not_found_in_qualifying(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize(
+    "typed_driver", [None, pytest.param("  RRossi ", id="typed-account-name")]
+)
 @pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
-async def test_a_penalty_is_staged_with_its_description_and_justification(tmp_path):
+async def test_a_penalty_is_staged_with_its_description_and_justification(
+    tmp_path, typed_driver
+):
     """Both reach the verdict the league reads, so losing either at this point loses it
-    for good — nothing later asks for them again."""
+    for good — nothing later asks for them again. On a round of 26 drivers, too many for a
+    list, Rafael Rossi's account name typed in another case and with spaces around it stages
+    the penalty for him just the same."""
     state = _state(await _make_db(tmp_path))
 
-    await _submit(state)
+    await _submit(state, typed_driver=typed_driver)
 
     staged = state.staged[0]
     assert staged.driver_user_id == DRIVER
