@@ -274,7 +274,8 @@ is loaded.
 `results/wiring.py` is results' part of the builder (`architecture.md`, "How the code is laid
 out"): `register_switch`, `sign_up` (the hooks results alone joins), a `sign_up_to_*` function for
 each hook several modules join, which the entry point calls in their order, `register_change_types`
-(handed attendance's share as `attendance` and its switch-off as `attendance_off_on`, which gives back, with whether attendance was on, the follow-on attendance asks of a switch-off),
+(handed attendance's share as `attendance` and its switch-off as `attendance_off_on`, which gives
+back, with whether attendance was on, the follow-on attendance asks of a switch-off),
 `register_scheduler_callbacks` and `start_up_steps`. It holds no rule and no database code: each
 start-up step stands for a function of results' services.
 

@@ -308,7 +308,7 @@ step. It is a bot change with one opening step and two kinds of job:
    weather specification's opening rules.
 2. **`post_withdrawal_note`** sends the note to the division's forecast channel through the notice
    handler (`send_notice`), with its mentions and its silence stated by the caller, and keeps no id.
-   It goes before any deletion of the division (produce before destroy). A channel set and gone, or
+   It goes before any deletion of the division. A channel set and gone, or
    a refused send, raises `StepFailedOnDiscord` and stops the lane; a channel never set is answered
    "unset", the note is skipped and the division is named in the log, its forecasts still being
    deleted.
@@ -327,7 +327,8 @@ that file pins it (see "Constraints a later reader might tune away"). A change t
 steps the guard would drop every one of them.
 
 The log line is written through the change's `finished_lines`, never through `post_log`, and only
-where a forecast stood; its wording is the weather specification's.
+where a forecast stood. It carries the withdrawal as the command's own outcome, as the weather
+specification's opening rules have it, and its text is `WITHDRAWN` in `forecasts_withdrawn`.
 
 ### The steps weather plans for an amendment
 
@@ -465,9 +466,12 @@ mystery notice is a standing post of the same kind. Three posts are notices, sen
 handler (`send_notice`, the cancellation note through core's `post_cancellation_notice`) with
 mentions as the weather specification's "Changes to a round after generation" has them: the note
 that a round, division or season was called off (`cancellation_notice`), and the notice that the
-forecasts no longer stand (`notify_invalidation`); the third is the switch-off's note that the
+forecasts no longer stand (`notify_invalidation`). The third is the switch-off's note that the
 division's forecasts are withdrawn (`forecasts_withdrawn.post_withdrawal_note`), sent silent and
-mentioning nobody, through `send_notice`. None is edited or deleted later, so none keeps its id. A
+mentioning nobody as the weather specification's opening rules have it. It goes through
+`send_notice` direct because it is not a cancellation notice, and `post_cancellation_notice` is
+core's own part of a cancellation (`core.md`, "Posting to Discord"). None is edited or deleted
+later, so none keeps its id. A
 phase's calculation and BLOCKED lines are log lines ("The forecast change and its steps").
 
 A forecast is found again through `forecast_messages.message_ids` and `channel_id`: a forecast
@@ -552,8 +556,8 @@ round's facts and its division (`round_facts_on`, `division_on`), a round's sess
 (`round_called_on`), the rounds a start-up catch-up failed for, each as core names it
 (`rounds_called`), a track by name (`get_track_by_name`), the rounds of the active season
 (`rounds_of_the_active_season`), and, for the withdrawal, the live season (`live_season_on`), its
-divisions (`season_divisions_on`) and a division's round ids (`division_rounds_on`), each read on the
-connection it is handed. The composed read of a round as weather judges it is
+divisions (`season_divisions_on`) and a division's round ids (`division_rounds_on`), each read on
+the connection it is handed. The composed read of a round as weather judges it is
 `draw_guard.weather_round_on`, core's half beside weather's own.
 
 ### The dependency table and the image module
