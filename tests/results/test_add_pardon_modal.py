@@ -74,6 +74,13 @@ LABELS = {"NO_RSVP": "No-RSVP", "ABSENT": "Absence", "NO_SHOW": "No-show"}
 _LABELS_NOT_YET = "#720: a pardon and a check-in answer are named by their codes"
 
 
+def _answered(rsvp_status: str) -> str:
+    """How a refusal says what the driver answered the check-in."""
+    if rsvp_status == "NO_RSVP":
+        return "never answered the check-in"
+    return f"answered the check-in *{rsvp_status.lower()}*"
+
+
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
 # ---------------------------------------------------------------------------
@@ -360,8 +367,10 @@ async def test_the_pardon_line_names_the_steward(tmp_path):
 
 
 @pytest.mark.parametrize("rsvp_status", ["ACCEPTED", "TENTATIVE", "DECLINED"])
+@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_no_rsvp_is_refused_for_a_driver_who_did_rsvp(tmp_path, rsvp_status):
-    """There is no fault to pardon — they answered."""
+    """There is no fault to pardon — they answered. The refusal names the pardon by its label and
+    the answer by its word, and no code (#708)."""
     db_path = await _make_db(
         tmp_path, name=f"refuse_norsvp_{rsvp_status}", rsvp_status=rsvp_status
     )
@@ -369,27 +378,39 @@ async def test_no_rsvp_is_refused_for_a_driver_who_did_rsvp(tmp_path, rsvp_statu
 
     interaction, _ = await _submit(state, pardon_type="NO_RSVP")
 
-    assert "NO_RSVP pardon rejected" in _replied(interaction)
-    assert rsvp_status in _replied(interaction)
+    replied = _replied(interaction)
+    assert (
+        f"❌ No-RSVP pardon rejected: <@{DRIVER_USER_ID}> {_answered(rsvp_status)} — "
+        "a No-RSVP pardon is for a driver who never answered."
+    ) in replied
+    assert "NO_RSVP" not in replied and rsvp_status not in replied
     assert state.staged_pardons == []
 
 
+@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_absent_is_refused_for_a_driver_who_accepted(tmp_path):
     """An accepted driver who did not turn up is a *no-show*, which is the more serious
-    fault — pardoning it as the milder one would forgive the wrong thing."""
+    fault — pardoning it as the milder one would forgive the wrong thing. The refusal names the
+    pardon by its label and the answers by their words, and no code (#708)."""
     db_path = await _make_db(tmp_path, name="refuse_absent", rsvp_status="ACCEPTED")
     state = _state(db_path)
 
     interaction, _ = await _submit(state, pardon_type="ABSENT")
 
-    assert "ABSENT pardon rejected" in _replied(interaction)
-    assert "NO_RSVP, TENTATIVE, or DECLINED" in _replied(interaction)
+    replied = _replied(interaction)
+    assert (
+        f"❌ Absence pardon rejected: <@{DRIVER_USER_ID}> answered the check-in *accepted* — "
+        "an Absence pardon needs no answer, tentative or declined."
+    ) in replied
+    assert not any(code in replied for code in ("ABSENT", "ACCEPTED", "NO_RSVP", "TENTATIVE"))
     assert state.staged_pardons == []
 
 
 @pytest.mark.parametrize("rsvp_status", ["NO_RSVP", "TENTATIVE", "DECLINED"])
+@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_no_show_is_refused_for_a_driver_who_did_not_accept(tmp_path, rsvp_status):
-    """A no-show is a broken promise; someone who never promised cannot have broken one."""
+    """A no-show is a broken promise; someone who never promised cannot have broken one. The
+    refusal names the pardon by its label and the answer by its word, and no code (#708)."""
     db_path = await _make_db(
         tmp_path, name=f"refuse_noshow_{rsvp_status}", rsvp_status=rsvp_status
     )
@@ -397,8 +418,12 @@ async def test_no_show_is_refused_for_a_driver_who_did_not_accept(tmp_path, rsvp
 
     interaction, _ = await _submit(state, pardon_type="NO_SHOW")
 
-    assert "NO_SHOW pardon rejected" in _replied(interaction)
-    assert "requires ACCEPTED" in _replied(interaction)
+    replied = _replied(interaction)
+    assert (
+        f"❌ No-show pardon rejected: <@{DRIVER_USER_ID}> {_answered(rsvp_status)} — "
+        "a No-show pardon needs accepted."
+    ) in replied
+    assert "NO_SHOW" not in replied and rsvp_status not in replied and "ACCEPTED" not in replied
     assert state.staged_pardons == []
 
 
@@ -411,12 +436,13 @@ async def test_no_show_is_refused_for_a_driver_who_did_not_accept(tmp_path, rsvp
     ],
     ids=["absent-raced", "no-show-raced", "qualifying-only"],
 )
+@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_a_driver_in_the_results_cannot_be_pardoned_for_missing(
     tmp_path, pardon_type, rsvp_status, in_results
 ):
     """The fault is not one they have — they were there. A driver who qualified and then
     retired was present; reading only the race results would pardon them for an absence that
-    did not happen."""
+    did not happen. The refusal names the pardon by its label (#708)."""
     db_path = await _make_db(
         tmp_path,
         name=f"refuse_present_{pardon_type}_{in_results}",
@@ -427,7 +453,10 @@ async def test_a_driver_in_the_results_cannot_be_pardoned_for_missing(
 
     interaction, _ = await _submit(state, pardon_type=pardon_type)
 
-    assert "present in session results" in _replied(interaction)
+    assert (
+        f"❌ {LABELS[pardon_type]} pardon rejected: <@{DRIVER_USER_ID}> is present in session "
+        "results."
+    ) in _replied(interaction)
     assert state.staged_pardons == []
 
 
@@ -575,15 +604,19 @@ async def test_pardons_close_when_the_reports_are_approved(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_the_same_pardon_twice_is_refused(tmp_path):
     """Two identical pardons would be applied twice at confirmation, and a steward
-    re-opening the modal after a misread prompt is how it happens."""
+    re-opening the modal after a misread prompt is how it happens. The refusal names the pardon
+    by its label (#708)."""
     db_path = await _make_db(tmp_path, name="refuse_duplicate")
     state = _state(db_path, staged_pardons=[_existing("NO_RSVP")])
 
     interaction, _ = await _submit(state, pardon_type="NO_RSVP")
 
-    assert "already staged" in _replied(interaction)
+    assert f"❌ A No-RSVP pardon for <@{DRIVER_USER_ID}> is already staged." in _replied(
+        interaction
+    )
     assert len(state.staged_pardons) == 1
 
 
