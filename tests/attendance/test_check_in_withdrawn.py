@@ -54,6 +54,13 @@ CHECKIN_HEAD = "check-in, Pro, Round 3 (Silverstone):"
 
 NOT_YET = "#801: an attendance switch-off does not yet withdraw the standing check-in calls"
 
+#: The switch-off's reply, as it reads with nothing standing.
+DISABLED = "✅ Attendance module disabled."
+#: The line the reply gains where a call stands.
+REPLACED = (
+    "The check-in calls still posted will be replaced by a note that they are no longer valid."
+)
+
 
 async def _switch_off(league: Any, *, run: bool = True) -> Any:
     """`/module disable attendance` as a league manager; the queue run to its end where *run*."""
@@ -118,14 +125,19 @@ async def test_an_attendance_switch_off_replaces_each_standing_call_with_one_not
     tmp_path,
 ):
     """Pro's round 3 has its check-in call, last notice and reserve announcement standing; Am has
-    no call. Attendance is switched off and the queue runs: Pro's check-in channel is sent one
+    no call. Attendance is switched off and the queue runs: the reply gains the line that the
+    check-in calls still posted will be replaced by a note; Pro's check-in channel is sent one
     note, silent and mentioning nobody, before anything is deleted; then the call, its last
     notice and its reserve announcement are each deleted from it, and the call's record is
     forgotten while Lewis's and Max's answers are kept. Round 3's check-in (Lewis accepted, Max
     no answer) is written to the log channel. Nothing is sent to Am's check-in channel."""
+    from tests.support.settings_league import last_said
+
     league = await ongoing_league(tmp_path, attendance=True)
 
-    await _switch_off(league)
+    asked = await _switch_off(league)
+
+    assert last_said(asked) == f"{DISABLED}\n{REPLACED}"
 
     assert await stopped_job(league.db_path) is None
     [note] = _sends(league, PRO_CHECKIN)
@@ -149,13 +161,16 @@ async def test_an_attendance_switch_off_replaces_each_standing_call_with_one_not
 @pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_an_attendance_switch_off_with_no_call_standing_posts_nothing(tmp_path):
     """Round 3's check-in call is no longer recorded, so no call stands in either division.
-    Attendance is switched off and the queue runs: the withdrawal is asked, and nothing is sent
-    to or deleted from either check-in channel."""
+    Attendance is switched off and the queue runs: the reply has no word of a withdrawal, the
+    withdrawal is asked, and nothing is sent to or deleted from either check-in channel."""
+    from tests.support.settings_league import last_said
+
     league = await ongoing_league(tmp_path, attendance=True)
     await league.write("DELETE FROM rsvp_embed_messages")
 
-    await _switch_off(league)
+    asked = await _switch_off(league)
 
+    assert last_said(asked) == DISABLED
     assert len(await _withdrawals(league)) == 1
     assert _sends(league, PRO_CHECKIN) == []
     assert _sends(league, AM_CHECKIN) == []

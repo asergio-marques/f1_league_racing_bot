@@ -51,6 +51,11 @@ PRO_NOTE = (
 
 NOT_YET = "#801: a weather switch-off does not yet withdraw the standing forecasts"
 
+#: The switch-off's reply, as it reads with nothing standing.
+DISABLED = "✅ Weather module disabled. All scheduled weather jobs have been cancelled."
+#: The line the reply gains where a forecast stands.
+REPLACED = "The forecasts still posted will be replaced by a note that they are no longer valid."
+
 
 async def _league(tmp_path: Any) -> Any:
     """The league of the module docstring, its round jobs removing the weather jobs it is
@@ -139,13 +144,18 @@ async def test_a_weather_switch_off_replaces_each_standing_forecast_with_one_not
 ):
     """Pro has round 2's Phase 3 forecast (raced three days ago), round 3's Phase 2 forecast in
     two parts and round 4's mystery round notice standing; Am has none. Weather is switched off
-    and the queue runs: Pro's forecast channel is sent one note, silent and mentioning nobody,
-    before anything is deleted; then every message, both parts of Phase 2 included, is deleted
-    from it and no forecast record is left. Nothing is sent to Am's forecast channel."""
+    and the queue runs: the reply gains the line that the forecasts still posted will be replaced
+    by a note; Pro's forecast channel is sent one note, silent and mentioning nobody, before
+    anything is deleted; then every message, both parts of Phase 2 included, is deleted from it
+    and no forecast record is left. Nothing is sent to Am's forecast channel."""
+    from tests.support.settings_league import last_said
+
     league = await _league(tmp_path)
     standing = await _standing_in_pro(league)
 
-    await _switch_off(league)
+    asked = await _switch_off(league)
+
+    assert last_said(asked) == f"{DISABLED}\n{REPLACED}"
 
     assert await stopped_job(league.db_path) is None
     [note] = _sends(league, PRO_FORECAST)
@@ -162,11 +172,15 @@ async def test_a_weather_switch_off_replaces_each_standing_forecast_with_one_not
 @pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_weather_switch_off_with_no_forecast_standing_posts_nothing(tmp_path):
     """No forecast stands in either division. Weather is switched off and the queue runs: the
-    withdrawal is asked, and nothing is sent to or deleted from either forecast channel."""
+    reply has no word of a withdrawal, the withdrawal is asked, and nothing is sent to or deleted
+    from either forecast channel."""
+    from tests.support.settings_league import last_said
+
     league = await _league(tmp_path)
 
-    await _switch_off(league)
+    asked = await _switch_off(league)
 
+    assert last_said(asked) == DISABLED
     assert len(await _withdrawals(league)) == 1
     assert _sends(league, PRO_FORECAST) == []
     assert _sends(league, AM_FORECAST) == []

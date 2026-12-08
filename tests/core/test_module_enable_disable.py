@@ -222,13 +222,18 @@ async def test_enabling_weather_is_audited(tmp_path):
     assert json.loads(entry["new_value"])["module"] == "weather"
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#801: a weather switch-off does not yet ask the withdrawal of its forecasts"
+)
 async def test_disabling_weather_cancels_every_scheduled_job(tmp_path):
     """Leaving them armed would post forecasts for a switched-off module. The switch-off lowers
     the flag and writes its audit entry in one save, and only then removes the season's weather
     jobs, in a step of its own: once the save has run the module is off and audited and no job
-    has been touched yet; once the change has run, the jobs are removed once, the reply says so,
-    and the Success line is written."""
-    from tests.support.change_queue import acknowledgement, run_queue
+    has been touched yet; once the change has run, the jobs are removed once, the withdrawal of
+    the forecasts still standing is asked once (#801), the reply says the jobs went, with no word
+    of a withdrawal since no forecast stands, and the Success line alone is written."""
+    from leaguebot.weather.services.forecasts_withdrawn import FORECASTS_WITHDRAWN
+    from tests.support.change_queue import acknowledgement, change_rows, run_queue
     from tests.support.settings_league import last_said, log_lines, weather_job_cancels
 
     league, cog = await _weather_league(tmp_path, on=True)
@@ -244,6 +249,8 @@ async def test_disabling_weather_cancels_every_scheduled_job(tmp_path):
 
     await run_queue(league.bot)
     assert weather_job_cancels(league.round_jobs) == 1
+    kinds = [row["kind"] for row in await change_rows(league.db_path)]
+    assert kinds.count(FORECASTS_WITHDRAWN) == 1
     assert last_said(asked) == (
         "✅ Weather module disabled. All scheduled weather jobs have been cancelled."
     )

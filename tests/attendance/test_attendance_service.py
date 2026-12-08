@@ -40,12 +40,18 @@ async def db_path(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#801: the switch-off does not yet give back the withdrawal")
 async def test_attendance_switches_off_on_a_handed_connection(db_path):
     """Its flag down, its settings row and every division's check-in and attendance channels
     kept, and only each division's attendance-sheet message id cleared (a message id is not
     configuration, Principle X rule 6), all on the caller's connection and saved only when the
-    caller commits; it says whether attendance was on."""
+    caller commits; it says whether attendance was on and, where it was, gives back the
+    withdrawal of the check-in calls still standing as a follow-on to ask, the one attendance's own
+    switch-off asks; where attendance was already off it gives back none."""
     from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
+    from leaguebot.attendance.services.check_in.check_in_withdrawn import (
+        check_in_withdrawn_follow_on,
+    )
     from leaguebot.framework.db.database import get_connection
 
     async with get_connection(db_path) as db:
@@ -59,14 +65,14 @@ async def test_attendance_switches_off_on_a_handed_connection(db_path):
     svc = AttendanceService(db_path)
 
     async with get_connection(db_path) as db:
-        assert await svc.switch_off_on(db) is True
+        assert await svc.switch_off_on(db) == (True, check_in_withdrawn_follow_on())
         await db.rollback()
     assert (await svc.get_config()).module_enabled is True
     pro = await svc.get_division_config(10)
     assert pro is not None and pro.attendance_message_id == "910"
 
     async with get_connection(db_path) as db:
-        assert await svc.switch_off_on(db) is True
+        assert await svc.switch_off_on(db) == (True, check_in_withdrawn_follow_on())
         await db.commit()
     assert (await svc.get_config()).module_enabled is False
     pro = await svc.get_division_config(10)
@@ -76,7 +82,7 @@ async def test_attendance_switches_off_on_a_handed_connection(db_path):
     assert am.attendance_channel_id == "611"
 
     async with get_connection(db_path) as db:
-        assert await svc.switch_off_on(db) is False
+        assert await svc.switch_off_on(db) == (False, None)
         await db.commit()
 
 
