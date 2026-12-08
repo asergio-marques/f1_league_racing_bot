@@ -274,7 +274,7 @@ def check_in_withdrawn_change(
             for view in ctx.steps
             if view.name == TAKE_DOWN_CALL and view.result is not None and "audit" in view.result
         )
-        failures = [
+        unset = [
             NoticeFailure(
                 str(view.payload.get("division_name", "")), "check-in channel",
                 f"no channel is set; set one with `{_CHANNEL_COMMAND}`",
@@ -282,18 +282,20 @@ def check_in_withdrawn_change(
             for view in ctx.steps
             if view.name == POST_WITHDRAWAL_NOTE and (view.result or {}).get("unset")
         ]
+        kept = []
         for view in ctx.steps:
             if view.name == TAKE_DOWN_CALL and "discarded" in (view.result or {}):
                 ids = [str(each) for each in (view.result or {}).get("undeleted", [])]
-                failures.append(NoticeFailure(
-                    str(view.payload.get("division_name", "")), "check-in call",
-                    f"{len(ids)} message(s) could not be deleted and must be removed by hand "
-                    f"(ids {', '.join(ids)})",
-                ))
+                kept.append(
+                    f"the check-in call of **{view.payload.get('division_name', '')}**, round "
+                    f"{view.payload.get('round_number', '')}: {len(ids)} message(s) could not be "
+                    f"deleted, delete them by hand (ids {', '.join(ids)})"
+                )
         return (
             f"{ctx.named} | {ctx.payload.get('command', SWITCH_OFF_COMMAND)} | {WITHDRAWN}"
             + records
-            + failure_log_lines(failures),
+            + failure_log_lines(unset)
+            + "".join(f"\n  not done: {line}" for line in kept),
         )
 
     return ChangeType(
