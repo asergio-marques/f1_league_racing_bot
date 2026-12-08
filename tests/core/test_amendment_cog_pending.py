@@ -580,10 +580,9 @@ async def test_every_setup_round_amendment_refusal_is_recorded(tmp_path, asked, 
     or with the MYSTERY format, for round 1, which would stand as a mystery round, or the
     Hungaroring with the MYSTERY format for round 2, a normal round the amendment would make a
     mystery round; a mystery round names no track (core specification, Mystery rounds). The
-    manager gets the
-    reply word for word and nothing else, nothing is asked of the change queue, Pro's rounds are
-    as they were, and the log channel gets exactly one line, "⛔ `/round amend` refused for
-    Admin (`<@4242>`) — " and the reply's first line."""
+    manager gets the reply word for word and nothing else, nothing is asked of the change queue,
+    Pro's rounds are as they were, and the log channel gets exactly one line, "⛔ `/round amend`
+    refused for Admin (`<@4242>`) — " and the reply's first line."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import log_lines, said
 
