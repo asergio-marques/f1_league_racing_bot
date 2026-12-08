@@ -154,7 +154,6 @@ def _choices(count: int):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_the_results_list_holds_every_driver_of_the_round_s_results_once_in_name_order(
     tmp_path,
 ):
@@ -186,7 +185,6 @@ async def test_the_results_list_holds_every_driver_of_the_round_s_results_once_i
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_a_fake_driver_appears_by_its_test_name(tmp_path):
     """Round 3's Race holds Max, a real driver the server shows as "Max", and a test driver named
     "Kai Kimura", whose made-up account no server member holds. The list names Max by his display
@@ -209,7 +207,6 @@ async def test_a_fake_driver_appears_by_its_test_name(tmp_path):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_a_driver_the_member_cache_lacks_is_shown_by_user_id_and_never_fetched(tmp_path):
     """Round 3's Race holds Max and a real driver (5009) the server's member cache does not hold.
     The list shows that driver by their user id, with no account name, and never asks Discord for
@@ -235,7 +232,6 @@ async def test_a_driver_the_member_cache_lacks_is_shown_by_user_id_and_never_fet
     guild.fetch_member.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_two_drivers_of_one_name_are_ordered_by_id(tmp_path):
     """Round 3's Race holds two drivers the server both shows as "Sam" (5021 and 5022), the later
     id finishing first, and Zoe. The list reads Sam (5021), Sam (5022), Zoe: two drivers of one name
@@ -263,7 +259,6 @@ async def test_two_drivers_of_one_name_are_ordered_by_id(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_the_check_in_list_holds_the_drivers_called_to_the_round(tmp_path):
     """Round 3's check-in holds a record for Zoe, alan and Max in Division 1; Bea's record is
     Division 2's round 3. Listed for the pardon form, the drivers read alan, Max, Zoe, in name
@@ -334,7 +329,6 @@ async def test_a_list_of_more_than_25_drivers_becomes_a_typed_name(tmp_path, for
         assert field.required
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 @pytest.mark.parametrize(
     "typed,found",
     [
