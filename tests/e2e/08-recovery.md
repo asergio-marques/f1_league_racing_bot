@@ -474,21 +474,21 @@ restart the review is posted afresh and the old prompt deleted once the new one 
 (`review_recovery`, `results.review.open` and `results.appeals.open`, asked as the bot's own). A
 review has no timer: it does not expire.
 
-23. **Stage a penalty.** **Do:** press **➕ Add Penalty** on the review, then **Feature Race**, and
-    fill the form **Add Penalty — Feature Race** as `01-full-season.md` step 34: **Driver**
-    `9000000000000000018`, **Penalty value** `+5s`, **Penalty description**
+23. **Stage a penalty.** **Do:** press **➕ Add Penalty** on the review; the form **Add Penalty**
+    opens at once. Fill it as `01-full-season.md` step 34: **Session** `Race` and **Driver**
+    `Rafael Rossi` chosen from their lists, **Penalty value** `+5s`, **Penalty description**
     `Gained an advantage leaving the track at Copse`, **Justification** `Track limits, lap 12`.
     Submit.
 
     **Expect:** as `01-full-season.md` steps 33 and 34:
     - **Ack:** `Staging a penalty in the penalty review`
-    - **Then:** `✅ Staged Penalty: <@9000000000000000018> | Feature Race | **+5s**`
+    - **Then:** `✅ Staged Penalty: <@9000000000000000018> | Race | **+5s**`
     - **Posts:** the review edited, its last line
-      `  1. <@9000000000000000018> (Rafael Rossi) | Feature Race | **+5s**  ← Remove #1 below`
+      `  1. <@9000000000000000018> (Rafael Rossi) | Race | **+5s**  ← Remove #1 below`
       beneath `**Staged Penalties (1):**`, a **Remove #1** button added and **✅ Approve** live.
-    - **Log:** the `<you> | the “Add Penalty — Feature Race” form | Success` line, with
+    - **Log:** the `<you> | the “Add Penalty” form | Success` line, with
       `review: penalty review of round 1 (Division 1)` and
-      `staged: Penalty +5s for <@9000000000000000018> in Feature Race` beneath.
+      `staged: Penalty +5s for <@9000000000000000018> in Race` beneath.
 
 24. **Do:** with the staged penalty showing, **restart the bot**.
 
