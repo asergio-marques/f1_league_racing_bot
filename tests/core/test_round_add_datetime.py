@@ -414,9 +414,6 @@ _OVERFLOW = (
             "❌ A Mystery round names no track: its circuit is decided when it is run. "
             "Leave `track` blank for Mystery rounds.",
             id="a_track_on_a_mystery_round",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#710: /round add still accepts a track on a mystery round"
-            ),
         ),
         pytest.param(
             {}, {"format": "NORMAL", "track": "Atlantis"},

@@ -47,6 +47,7 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.core.models.division import Division
 from leaguebot.core.models.round import (
+    MYSTERY_NAMES_NO_TRACK,
     Round,
     RoundFormat,
     stored_scheduled_at,
@@ -181,6 +182,11 @@ def _add_check(
             return Verdict.refuse(
                 f"❌ A track is required for {fmt.label} rounds. "
                 f"Leave track blank only for {RoundFormat.MYSTERY.label} rounds."
+            )
+        if fmt is RoundFormat.MYSTERY and track_name:
+            return Verdict.refuse(
+                f"❌ {MYSTERY_NAMES_NO_TRACK[0].upper()}{MYSTERY_NAMES_NO_TRACK[1:]}. "
+                "Leave `track` blank for Mystery rounds."
             )
         if track_name:
             async with get_connection(ctx.db_path) as db:
