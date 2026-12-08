@@ -649,29 +649,69 @@ async def test_dsq_reorders_qualifying_session_results(tmp_path):
 
 @pytest.mark.xfail(
     strict=True,
-    reason="#704: the snapshot lists each driver once per session, names no session, repeats "
-    "the championship total in each and gives the post-race penalty in milliseconds",
+    reason="#704: the snapshot lists each driver once per session, names no session nor keeps "
+    "their running order, repeats the championship total in each and gives the post-race "
+    "penalty in milliseconds",
 )
 async def test_the_approval_log_names_each_session_and_gives_time_penalties_in_seconds(tmp_path):
-    """Round 1's Feature Race is recorded before its Feature Qualifying. Driver 1 won both, the
-    race with the fastest lap's point, and carries a 5-second post-race penalty and a 5-second
-    appeal correction taken off; driver 2 was second in both. With both drivers' penalties
-    staged, driver 2's first, the picture lists each driver once, by driver, with the
-    championship total once, and beneath it each session by its name, in running order: its
-    position and its points, the bonus point included, and for the race its time penalties in
-    seconds.
+    """Round 1 is a sprint round whose sessions are recorded out of running order: the Feature
+    Race, then the Feature Qualifying, then the Sprint Race, then the Sprint Qualifying. Driver
+    1 won both feature sessions, the race with the fastest lap's point, and carries a 5-second
+    post-race penalty and a 5-second appeal correction taken off in the Feature Race; driver 2
+    was second in both. In both sprint sessions driver 2 was first and driver 1 second, with no
+    time penalty. With both drivers' penalties staged, driver 2's first, the picture lists each
+    driver once, by driver, with the championship total once, and beneath it each session by
+    its name, in running order (sprint qualifying, sprint race, feature qualifying, feature
+    race): its position and its points, the bonus point included, and for a race its time
+    penalties in seconds.
     """
     from leaguebot.results.services.review.review_prompts import _snapshot_staged_drivers_on
 
     db_path = str(tmp_path / "test.db")
     await run_migrations(db_path)
     _, division_id, round_id = await _bootstrap(db_path)
-    await _insert_feature_race(db_path, round_id, division_id)
+    feature_race_id = await _insert_feature_race(db_path, round_id, division_id)
     await _insert_qualifying_and_new_tables(db_path, round_id, division_id)
     async with get_connection(db_path) as db:
+        await db.execute("UPDATE rounds SET format = 'SPRINT' WHERE id = ?", (round_id,))
+        cursor = await db.execute(
+            "INSERT INTO session_results (round_id, division_id, session_type, status) "
+            "VALUES (?, ?, 'SPRINT_RACE', 'ACTIVE')",
+            (round_id, division_id),
+        )
+        sprint_race_id = cursor.lastrowid
+        for driver, team, position, base_time_ms, points in [
+            (2, 200, 1, 900000, 8),
+            (1, 100, 2, 905000, 7),
+        ]:
+            await db.execute(
+                "INSERT INTO race_session_results "
+                "(session_result_id, driver_user_id, team_instance_id, finishing_position, "
+                "outcome, base_time_ms, laps_behind, ingame_time_penalties_ms, "
+                "postrace_time_penalties_ms, appeal_time_penalties_ms, "
+                "fastest_lap, fastest_lap_bonus, points_awarded) "
+                "VALUES (?, ?, ?, ?, 'CLASSIFIED', ?, NULL, 0, 0, 0, '1:30.500', 0, ?)",
+                (sprint_race_id, driver, team, position, base_time_ms, points),
+            )
+        cursor = await db.execute(
+            "INSERT INTO session_results (round_id, division_id, session_type, status) "
+            "VALUES (?, ?, 'SPRINT_QUALIFYING', 'ACTIVE')",
+            (round_id, division_id),
+        )
+        sprint_qualifying_id = cursor.lastrowid
+        for driver, team, position, best_lap in [(2, 200, 1, "1:21.000"), (1, 100, 2, "1:21.500")]:
+            await db.execute(
+                "INSERT INTO qualifying_session_results "
+                "(session_result_id, driver_user_id, team_instance_id, finishing_position, "
+                "outcome, tyre, best_lap, points_awarded) "
+                "VALUES (?, ?, ?, ?, 'CLASSIFIED', 'Soft', ?, 0)",
+                (sprint_qualifying_id, driver, team, position, best_lap),
+            )
         await db.execute(
             "UPDATE race_session_results SET postrace_time_penalties_ms = 5000, "
-            "appeal_time_penalties_ms = -5000 WHERE driver_user_id = 1"
+            "appeal_time_penalties_ms = -5000 "
+            "WHERE driver_user_id = 1 AND session_result_id = ?",
+            (feature_race_id,),
         )
         await db.commit()
     staged = [
@@ -686,8 +726,12 @@ async def test_the_approval_log_names_each_session_and_gives_time_penalties_in_s
     assert picture == [
         {
             "driver_user_id": 1,
-            "total_points": 26,
+            "total_points": 33,
             "sessions": [
+                {"session_type": "SPRINT_QUALIFYING", "finishing_position": 2,
+                 "session_points": 0},
+                {"session_type": "SPRINT_RACE", "finishing_position": 2, "session_points": 7,
+                 "post_race_time_penalty_seconds": 0, "appeal_time_penalty_seconds": 0},
                 {"session_type": "FEATURE_QUALIFYING", "finishing_position": 1,
                  "session_points": 0},
                 {"session_type": "FEATURE_RACE", "finishing_position": 1, "session_points": 26,
@@ -696,8 +740,12 @@ async def test_the_approval_log_names_each_session_and_gives_time_penalties_in_s
         },
         {
             "driver_user_id": 2,
-            "total_points": 18,
+            "total_points": 26,
             "sessions": [
+                {"session_type": "SPRINT_QUALIFYING", "finishing_position": 1,
+                 "session_points": 0},
+                {"session_type": "SPRINT_RACE", "finishing_position": 1, "session_points": 8,
+                 "post_race_time_penalty_seconds": 0, "appeal_time_penalty_seconds": 0},
                 {"session_type": "FEATURE_QUALIFYING", "finishing_position": 2,
                  "session_points": 0},
                 {"session_type": "FEATURE_RACE", "finishing_position": 2, "session_points": 18,
