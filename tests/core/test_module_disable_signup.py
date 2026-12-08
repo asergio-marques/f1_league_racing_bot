@@ -733,6 +733,11 @@ async def test_a_discarded_switch_off_leaves_the_overwrites_standing(tmp_path, m
     assert "still on" in updated_reply(interaction)
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#800: the refusal notice does not yet say Send Messages could not be taken off the "
+    "interaction role or the league admin role",
+)
 @pytest.mark.parametrize("open_window", [False, True], ids=["window-closed", "window-open"])
 async def test_a_permissions_failure_does_not_fail_the_disable(tmp_path, open_window):
     """A module left half-disabled is worse than a channel with a stale overwrite: one is
@@ -740,10 +745,12 @@ async def test_a_permissions_failure_does_not_fail_the_disable(tmp_path, open_wi
     refuses every overwrite change on the signup channel, with the window closed and with it open:
     the manager is answered with an under-way line, the module still on; once the queue has run,
     the module is off and the acknowledgement says it is disabled; the acknowledgement and a log
-    line name the signup channel (620) and say to remove Send Messages there by hand. That line is
-    a notice beside the switch-off's Success line, never an Incomplete of its own: after the
-    Success line with the window closed, and before it with the window open, where narrowing the
-    permissions runs ahead of the line that records the switch-off."""
+    line name the signup channel (620) and say to remove Send Messages there by hand, the
+    acknowledgement's notice saying that Send Messages could not be taken off the interaction role
+    or the league admin role there. That line is a notice beside the switch-off's Success line,
+    never an Incomplete of its own: after the Success line with the window closed, and before it
+    with the window open, where narrowing the permissions runs ahead of the line that records the
+    switch-off."""
     league = await _league(tmp_path, open_window=open_window)
     # An open window's channel already stands, holding the Sign Up button the close takes down.
     refusing = (
@@ -763,7 +770,10 @@ async def test_a_permissions_failure_does_not_fail_the_disable(tmp_path, open_wi
     assert "disabled" in updated_reply(interaction)
     named = f"<#{LEAGUE_SIGNUP_CHANNEL}>"
     assert named in updated_reply(interaction) and "by hand" in updated_reply(interaction)
-    assert "Send Messages" in updated_reply(interaction)
+    assert (
+        "\n⚠️ Send Messages could not be taken off the interaction role or the league admin role "
+        f"on the signup channel {named}: remove it by hand." in updated_reply(interaction)
+    )
     lines = await _log_lines(league)
     notices = [
         index for index, line in enumerate(lines)

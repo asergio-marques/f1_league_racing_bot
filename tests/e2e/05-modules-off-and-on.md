@@ -911,7 +911,7 @@ while it was off is then read back against Part B.
       `@League Admin` keep View Channel and hold Use Application Commands, and Send Messages is no
       longer allowed to them, neither allowed nor denied.
       Where Discord refuses that, the reply carries a second line,
-      ``⚠️ The interaction role and the league admin role could not be taken off Send Messages on the signup channel <#<signup id>>: remove it by hand.``
+      ``⚠️ Send Messages could not be taken off the interaction role or the league admin role on the signup channel <#<signup id>>: remove it by hand.``
       and the log a second line,
       `<you> | /module disable signup | Send Messages left on the signup channel <#<signup id>>: remove it by hand.`
       The module is off all the same: remove Send Messages from those two roles by hand, and
