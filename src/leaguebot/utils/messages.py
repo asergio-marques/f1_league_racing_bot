@@ -23,8 +23,9 @@ def chunk_message(content: str, limit: int = 1990, *, records: bool = False) -> 
 
     By default a chunk ends at a line break. With *records* the content is blocks joined by
     blank lines, and a chunk ends only between blocks, so a list whose entries run to several
-    lines is never cut through one entry. A single block longer than *limit* is divided by
-    line, since no message can hold it whole.
+    lines is never cut through one entry. A single block longer than *limit* is divided between
+    its entries, a line with the lines indented beneath it, so an output is never parted from
+    the reasons below it; only one line longer than *limit* alone is cut at *limit*.
     """
     if len(content) <= limit:
         return [content]
@@ -52,7 +53,7 @@ def _chunk_records(content: str, limit: int) -> list[str]:
             if current:
                 chunks.append(current)
                 current = ""
-            chunks.extend(chunk_message(block, limit))
+            chunks.extend(_chunk_entries(block, limit))
         elif not current:
             current = block
         elif len(current) + 2 + len(block) <= limit:
@@ -63,6 +64,69 @@ def _chunk_records(content: str, limit: int) -> list[str]:
     if current:
         chunks.append(current)
     return chunks
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
+def _entries(lines: list[str]) -> list[list[str]]:
+    """Group *lines* into entries: a line, and the lines after it indented more deeply than the
+    first of *lines*."""
+    level = _indent(lines[0])
+    groups: list[list[str]] = []
+    for line in lines:
+        if groups and _indent(line) > level:
+            groups[-1].append(line)
+        else:
+            groups.append([line])
+    return groups
+
+
+def _chunk_entries(block: str, limit: int) -> list[str]:
+    """Divide one block longer than *limit* between its entries, joined by line breaks.
+
+    Whole entries are packed into each part. An entry too long for a part of its own keeps its
+    first line on the first of its parts and is divided between its own deeper entries the same
+    way, so a heading over outputs divides between the outputs and an output between its
+    reasons. Only a single line longer than *limit* is cut, at *limit*, since no message can
+    hold it whole.
+    """
+    return _divide(block.split("\n"), limit)
+
+
+def _divide(lines: list[str], limit: int) -> list[str]:
+    groups = _entries(lines)
+    if len(groups) > 1:
+        return _pack(groups, limit, "")
+    if len(lines) == 1:
+        return [lines[0][i : i + limit] for i in range(0, len(lines[0]), limit)]
+    head = lines[0]
+    if len(head) > limit:
+        pieces = _divide([head], limit)
+        return [*pieces[:-1], *_pack(_entries(lines[1:]), limit, pieces[-1])]
+    return _pack(_entries(lines[1:]), limit, head)
+
+
+def _pack(groups: list[list[str]], limit: int, current: str) -> list[str]:
+    """Pack *groups* after *current*, the text already open, into parts of at most *limit*."""
+    parts: list[str] = []
+    for group in groups:
+        text = "\n".join(group)
+        if current and len(current) + 1 + len(text) <= limit:
+            current = f"{current}\n{text}"
+            continue
+        if current:
+            parts.append(current)
+        if len(text) <= limit:
+            current = text
+        else:
+            pieces = _divide(group, limit)
+            parts.extend(pieces[:-1])
+            current = pieces[-1]
+    if current:
+        parts.append(current)
+    return parts
 
 
 def discord_ts(dt: datetime, fmt: str = "F") -> str:

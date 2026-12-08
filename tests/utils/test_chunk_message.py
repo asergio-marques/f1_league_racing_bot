@@ -78,19 +78,11 @@ def _units(text: str, deep: int) -> list[str]:
             _aspect_block(),
             6,
             id="a heading over outputs and their reasons",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#802: an over-long record is cut by line, through an output",
-            ),
         ),
         pytest.param(
             _deep_entry_block(),
             10,
             id="one output whose reasons alone pass the limit",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#802: an over-long entry is cut by line, through a reason",
-            ),
         ),
     ],
 )
