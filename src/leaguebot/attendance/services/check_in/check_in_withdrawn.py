@@ -44,6 +44,7 @@ import aiosqlite
 import discord
 
 from leaguebot.attendance.models.switch import SWITCH_KEY
+from leaguebot.attendance.services.settings.division_channels import rsvp_channel_on
 from leaguebot.core.models.division import Division
 from leaguebot.core.services.cancellations.cancellation_notice_service import (
     NoticeFailure,
@@ -215,12 +216,7 @@ def check_in_withdrawn_change(
         refuses, stops the queue."""
         division_id = int(ctx.step_payload["division_id"])
         async with get_connection(ctx.db_path) as db:
-            cursor = await db.execute(
-                "SELECT rsvp_channel_id FROM attendance_division_config WHERE division_id = ?",
-                (division_id,),
-            )
-            row = await cursor.fetchone()
-        channel_id = None if row is None else row["rsvp_channel_id"]
+            channel_id = await rsvp_channel_on(db, division_id)
         if not channel_id:
             return StepResult(result={"unset": True})
         guild = await league_guild(ctx.bot)

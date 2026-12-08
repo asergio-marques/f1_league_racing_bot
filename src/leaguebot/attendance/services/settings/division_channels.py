@@ -35,16 +35,21 @@ if TYPE_CHECKING:
     from leaguebot.image.services.render.image_drawing import ImageDrawing
 
 
-async def set_rsvp_channel(
-    db: aiosqlite.Connection, division_id: int, channel_id: int | None
-) -> int | None:
-    """Upsert attendance_division_config.rsvp_channel_id. Returns the previous value."""
+async def rsvp_channel_on(db: aiosqlite.Connection, division_id: int) -> int | None:
+    """The division's check-in channel on *db*, or None where none is set."""
     cursor = await db.execute(
         "SELECT rsvp_channel_id FROM attendance_division_config WHERE division_id = ?",
         (division_id,),
     )
     row = await cursor.fetchone()
-    old_id = None if row is None or row[0] is None else int(row[0])
+    return None if row is None or row[0] is None else int(row[0])
+
+
+async def set_rsvp_channel(
+    db: aiosqlite.Connection, division_id: int, channel_id: int | None
+) -> int | None:
+    """Upsert attendance_division_config.rsvp_channel_id. Returns the previous value."""
+    old_id = await rsvp_channel_on(db, division_id)
     if old_id != channel_id:
         await db.execute(
             "INSERT INTO attendance_division_config (division_id, rsvp_channel_id) "
