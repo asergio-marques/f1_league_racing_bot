@@ -55,6 +55,7 @@ from leaguebot.results.services.review.penalty_wizard import (
     refuse_on,
 )
 from leaguebot.results.services.review.review_state import (
+    PARDON_LABELS,
     PenaltyReviewState,
     StagedPardon,
     _appeals_review_moved_on,
@@ -189,7 +190,7 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
         lines.append(f"**Staged Attendance Pardons ({len(state.staged_pardons)}):**")
         for i, pardon in enumerate(state.staged_pardons, 1):
             lines.append(
-                f"  • {_mention(pardon.driver_user_id)} — **{pardon.pardon_type}** "
+                f"  • {_mention(pardon.driver_user_id)} — **{PARDON_LABELS[pardon.pardon_type]}** "
                 f"*(justification logged)*  ← Remove Pardon #{i} below"
             )
 
@@ -696,11 +697,11 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             {"op": "pardon", "pardon": pardon.to_payload()},
             appeals=False,
             doing="Staging an attendance pardon in the penalty review",
-            reply=f"\u2705 Pardon staged: <@{driver_user_id}> \u2014 **{pardon_type}**",
+            reply=f"\u2705 Pardon staged: <@{driver_user_id}> \u2014 **{PARDON_LABELS[pardon_type]}**",
             what=describe_form(self),
             log_what="ATTENDANCE_PARDON_STAGED",
             log_detail=[
-                f"pardon: {pardon_type}",
+                f"pardon: {PARDON_LABELS[pardon_type]}",
                 f"driver: <@{driver_user_id}> | round: {self.state.round_number} "
                 f"({self.state.division_name})",
                 f"justification: {justification}",
@@ -828,7 +829,7 @@ async def _show_approval_step(
     prompt.
     """
     pardons = [
-        f"  • <@{await _shown(state, p.driver_user_id)}> — **{p.pardon_type}**"
+        f"  • <@{await _shown(state, p.driver_user_id)}> — **{PARDON_LABELS[p.pardon_type]}**"
         for p in state.staged_pardons
     ]
     pardon_heading = f"**Staged Attendance Pardons ({len(pardons)}):**"
@@ -1112,10 +1113,10 @@ class PenaltyReviewView(LeagueView):
                     {"op": "remove", "list": "pardons", "entry": removed.to_payload()},
                     appeals=False,
                     doing="Removing a staged pardon from the penalty review",
-                    reply=f"🗑️ Removed pardon: <@{shown}> | {removed.pardon_type}",
+                    reply=f"🗑️ Removed pardon: <@{shown}> | {PARDON_LABELS[removed.pardon_type]}",
                     what=what,
                     log_what=what,
-                    log_detail=[f"removed: {removed.pardon_type} pardon for <@{shown}>"],
+                    log_detail=[f"removed: {PARDON_LABELS[removed.pardon_type]} pardon for <@{shown}>"],
                 )
             else:
                 await refuse(

@@ -375,7 +375,6 @@ async def test_the_session_a_penalty_belongs_to_is_named(tmp_path, is_sprint, se
     assert named in content
 
 
-@pytest.mark.xfail(strict=True, reason="#720: the review names a pardon by its code, NO_SHOW")
 async def test_staged_pardons_are_shown_with_their_kind(tmp_path):
     """A pardon waives an attendance penalty, so it changes the standings as surely as a
     time penalty does and must be visible before approval. A No-show pardon is listed by its

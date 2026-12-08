@@ -645,7 +645,6 @@ async def test_five_penalties_and_two_pardons_all_get_a_remove_button():
 
 
 @pytest.mark.parametrize("amendment", [False, True])
-@pytest.mark.xfail(strict=True, reason="#720: Remove Pardon's reply names the pardon by its code (#708)")
 async def test_removing_a_pardon_takes_it_off_the_staged_list(amendment, tmp_path):
     """Round 3's review, a first pass or an amendment, has a penalty and two Absence pardons
     staged. Alex presses Remove Pardon #1: the first pardon goes, and Alex is answered
@@ -955,9 +954,6 @@ _PRESSES = [
     pytest.param(
         "review", "Remove Pardon #1", (5,), (f"removed: Absence pardon for <@{DRIVER}>",),
         id="remove-pardon",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#720: the log names a removed pardon by its code (#708)",
-        ),
     ),
     _press_case("no-penalties-posts-the-question", "review", "No Penalties / Confirm", ()),
     _press_case("clear", "clear", _CLEAR_BUTTONS[0], (5, 10), "+5s", "+10s"),
