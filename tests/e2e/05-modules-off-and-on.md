@@ -375,8 +375,13 @@ back on while the season runs, so nothing withdrawn comes back.
       The forecasts still posted will be replaced by a note that they are no longer valid.
       ```
       The second line is there because the Phase 1 forecast of step 20 still stands.
-    - **Log:** `<you> | /module disable weather | Success`, then the withdrawal's entry, once
-      the queue has run it.
+    - **Log**, two lines, the second once the queue has run the withdrawal:
+      ```
+      <you> | /module disable weather | Success
+      ```
+      ```
+      <you> | /module disable weather | Forecasts withdrawn
+      ```
     - **Posts:**
       - `#d1-weather`: the note, silently, mentioning nobody:
         ```
@@ -468,10 +473,13 @@ comes back.
       The check-in calls still posted will be replaced by a note that they are no longer valid.
       ```
       The second line is there because the call of step 25 still stands.
-    - **Log:** `<you> | /module disable attendance | Success`, then the withdrawal's entry, once
-      the queue has run it, with the check-in of the call it took down beneath it, read before
-      the call came down:
+    - **Log**, two lines, the second once the queue has run the withdrawal, with the check-in of
+      the call it took down beneath it, read before the call came down:
       ```
+      <you> | /module disable attendance | Success
+      ```
+      ```
+      <you> | /module disable attendance | Check-in calls withdrawn
         check-in, Division 1, Round 1 (Silverstone Circuit):
           no answer: <@9000000000000000001> (Adam Archer), <@9000000000000000002> (Bruno Bianchi), … , <@9000000000000000024> (Xavier Xu)
       ```
