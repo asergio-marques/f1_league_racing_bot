@@ -419,20 +419,31 @@ async def test_an_attendance_row_s_sanction_kinds_match_the_enum(db_path):
     assert _check_list(db_path, "driver_round_attendance", "sanction") == {k.value for k in SanctionKind}
 
 
+@pytest.mark.xfail(strict=True, reason="#720: results keeps no PARDON_LABELS yet")
 async def test_a_pardon_s_types_match_the_enum(db_path):
-    """A pardon's type is written twice, in the CHECK list on `attendance_pardons.pardon_type` and
-    in attendance's `PardonType`, and must not drift."""
+    """A pardon's type is written three times, in the CHECK list on
+    `attendance_pardons.pardon_type`, in attendance's `PardonType` and in the keys of results'
+    `PARDON_LABELS`, the labels a manager reads (#720, #708), and must not drift."""
     from leaguebot.attendance.models.attendance import PardonType
+    from leaguebot.results.services.review.review_state import PARDON_LABELS
 
     assert _check_list(db_path, "attendance_pardons", "pardon_type") == {p.value for p in PardonType}
+    assert set(PARDON_LABELS) == {p.value for p in PardonType}
 
 
+@pytest.mark.xfail(strict=True, reason="#720: results keeps no CHECK_IN_WORDS yet")
 async def test_a_check_in_answer_s_values_match_the_enum(db_path):
     """A check-in answer is written twice, in the CHECK list on `check_in_answers.answer` and in
-    attendance's `CheckInAnswer`, and must not drift (#725)."""
-    from leaguebot.attendance.models.attendance import CheckInAnswer
+    attendance's `CheckInAnswer`, and must not drift (#725). Results keeps its own words for the
+    answers and for no answer, `CHECK_IN_WORDS`, which must read as attendance's `STATUS_WORDS`
+    do (#720, #708)."""
+    from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer
+    from leaguebot.attendance.services.check_in.check_in_answer_changes import STATUS_WORDS
+    from leaguebot.results.services.review.review_state import CHECK_IN_WORDS
 
     assert _check_list(db_path, "check_in_answers", "answer") == {a.value for a in CheckInAnswer}
+    assert set(CHECK_IN_WORDS) == {a.value for a in CheckInAnswer} | {NO_ANSWER}
+    assert CHECK_IN_WORDS == {str(getattr(k, "value", k)): w for k, w in STATUS_WORDS.items()}
 
 
 async def test_a_classification_post_s_occasions_match_the_enum(db_path):
