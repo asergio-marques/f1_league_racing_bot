@@ -156,10 +156,12 @@ def _choices(count: int):
 async def test_the_results_list_holds_every_driver_of_the_round_s_results_once_in_name_order(
     tmp_path,
 ):
-    """Round 3 is a normal round. Its Qualifying holds Zoe, alan and Max; its Race holds Max and
-    Bea, whose result stands under the account she used before changing it. Listed for the penalty
-    form, the round's drivers read alan, Bea, Max, Zoe, by name ignoring case, each once, each
-    valued by their user id, Bea by her current one, and each carrying their account name."""
+    """Round 3 is a normal round. Bea changed her Discord account during it: her Qualifying result
+    stands under the account she uses now, her Race result under the one she used before. Its
+    Qualifying holds Zoe, alan, Max and Bea; its Race holds Max and Bea. Listed for the penalty
+    form, the round's drivers read alan, Bea, Max, Zoe, by name ignoring case, each once (Bea once
+    across her two accounts), each valued by their user id, Bea by her current one, and each
+    carrying their account name."""
     from leaguebot.results.services.review.review_driver_choices import results_drivers
 
     db_path = await _make_db(tmp_path)
@@ -170,7 +172,7 @@ async def test_the_results_list_holds_every_driver_of_the_round_s_results_once_i
         await db.execute(
             "UPDATE driver_profiles SET discord_user_id = ? WHERE id = ?", (str(BEA), bea)
         )
-        await _results(db, SessionType.FEATURE_QUALIFYING, [ZOE, ALAN, MAX])
+        await _results(db, SessionType.FEATURE_QUALIFYING, [ZOE, ALAN, MAX, BEA])
         await _results(db, SessionType.FEATURE_RACE, [MAX, BEA_OLD])
         await db.commit()
 
