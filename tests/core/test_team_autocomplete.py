@@ -85,3 +85,29 @@ async def test_every_command_taking_a_team_offers_the_shorthands(command, parame
     choices = await autocomplete(*binding, SimpleNamespace(client=bot), "rb")
 
     assert [(c.name, c.value) for c in choices] == [("RBR — Oracle Red Bull Racing", "RBR")]
+
+
+@pytest.mark.parametrize(
+    "command, offered",
+    [
+        pytest.param(
+            "team_modify", [("Reserve", "Reserve")], id="modify",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#745: /team modify's autocomplete still hides the Reserve team"
+            ),
+        ),
+        pytest.param("team_remove", [], id="remove"),
+    ],
+)
+async def test_team_modify_offers_the_reserve_team_and_team_remove_does_not(command, offered):
+    """The server's list holds McLaren, Red Bull and the Reserve team, and the manager types "res"
+    in the team field. `/team modify`, on whose form the Reserve team's role is set, offers the
+    Reserve team; `/team remove`, which may never remove it, offers nothing."""
+    from leaguebot.core.cogs.team_cog import TeamCog
+
+    autocomplete = getattr(TeamCog, command)._params["team"].autocomplete
+    bot = SimpleNamespace(team_service=SimpleNamespace(get_teams_with_roles=AsyncMock(return_value=TEAMS)))
+    binding = (SimpleNamespace(bot=bot),) if getattr(autocomplete, "pass_command_binding", False) else ()
+    choices = await autocomplete(*binding, SimpleNamespace(client=bot), "res")
+
+    assert [(c.name, c.value) for c in choices] == offered

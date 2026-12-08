@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
 from leaguebot.core.services.drivers.team_service import FULL_NAME_MAX, SHORTHAND_MAX
 
 
@@ -136,14 +138,37 @@ async def test_the_form_offers_only_the_role_once_the_team_list_is_fixed():
     assert modal.role is not None
 
 
-async def test_the_reserve_team_is_sent_to_its_own_command():
-    from leaguebot.core.cogs.team_cog import TeamCog
+@pytest.mark.parametrize(
+    "role_id, held", [(111, [111]), (None, [])], ids=["holding-a-role", "holding-none"]
+)
+@pytest.mark.xfail(
+    strict=True,
+    reason="#745: /team modify still refuses the Reserve team and sends it to /team reserve-role",
+)
+async def test_the_reserve_team_s_form_offers_its_role_alone_and_optional(role_id, held):
+    """No season is live, so the team list is open, and `/team modify team:Reserve` is run, the
+    Reserve team holding role 111, or holding none. The "Modify a team" form opens with the Role
+    field alone, never the shorthand or the full name, whatever the season's stage; the field is
+    optional, so it may be submitted empty, pre-filled with the role the Reserve team holds or
+    empty where it holds none, and its description says that leaving it empty clears the role.
+    Takes the place of "the Reserve team is sent to its own command"."""
+    from leaguebot.core.cogs.team_cog import TeamCog, _TeamModifyModal
     from tests.support.undecorate import undecorate
 
-    cog = _modify_cog(team={**TEAM, "name": "Reserve", "full_name": "Reserve", "is_reserve": True})
+    cog = _modify_cog(team={
+        **TEAM, "name": "Reserve", "full_name": "Reserve", "is_reserve": True, "role_id": role_id,
+    })
     interaction = _interaction()
 
     await undecorate(TeamCog.team_modify)(cog, interaction, "Reserve")
 
-    assert "/team reserve-role" in interaction.response.send_message.await_args.args[0]
-    interaction.response.send_modal.assert_not_awaited()
+    modal = interaction.response.send_modal.await_args.args[0]
+    assert isinstance(modal, _TeamModifyModal)
+    assert modal.shorthand is None and modal.full_name is None
+    [label] = modal.children
+    assert label.component is modal.role
+    assert (label.text, label.description) == (
+        "Role", "Granted to every Reserve driver. Leave it empty to clear the role."
+    )
+    assert modal.role.required is False and modal.role.min_values == 0
+    assert [o.id for o in modal.role.default_values] == held
