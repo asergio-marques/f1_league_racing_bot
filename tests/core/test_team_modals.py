@@ -150,9 +150,9 @@ async def test_the_reserve_team_s_form_offers_its_role_alone_and_optional(role_i
     """`/team modify team:Reserve` is run with no season live, so the team list is open, and
     again with season 3 ongoing, its list fixed, the Reserve team holding role 111, or holding
     none. The "Modify a team" form opens with the Role field alone, never the shorthand or the
-    full name, whatever the season's stage; the field is optional, so it may be submitted empty,
-    at every stage, pre-filled with the role the Reserve team holds or empty where it holds none,
-    and its description says that leaving it empty clears the role.
+    full name, with the list open and with it fixed alike; the field is optional, so it may be
+    submitted empty, pre-filled with the role the Reserve team holds or empty where it holds
+    none, and its description says that leaving it empty clears the role.
     Takes the place of "the Reserve team is sent to its own command"."""
     from leaguebot.core.cogs.team_cog import TeamCog, _TeamModifyModal
     from leaguebot.core.models.season import SeasonStage
