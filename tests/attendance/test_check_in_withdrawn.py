@@ -184,6 +184,35 @@ async def test_an_attendance_switch_off_replaces_each_standing_call_with_one_not
                         "attendance_channel_id": str(sheet_channel)}
 
 
+async def test_a_results_switch_off_withdraws_the_standing_calls_under_its_own_command(tmp_path):
+    """Pro's round 3 has its check-in call standing, with attendance and results on. The league
+    manager confirms `/module disable results`, which turns attendance off with it, and the queue
+    runs: Pro's check-in channel is sent the note, the call's three messages are deleted from it
+    and its record forgotten, and the log channel holds the withdrawal's own line, "Check-in
+    calls withdrawn", under the same member and `/module disable results`, with round 3's
+    check-in beneath it."""
+    from leaguebot.core.cogs.module_cog import _ConfirmDisableResultsView
+    from tests.support.change_queue import MEMBER_ID, member, member_interaction
+
+    league = await ongoing_league(tmp_path, attendance=True)
+    view = _ConfirmDisableResultsView(
+        member=member(MEMBER_ID),
+        change_queue=league.bot.change_queue,
+        output_router=league.bot.output_router,
+        cascade_attendance=True,
+    )
+    await type(view).confirm(view, member_interaction(league.bot), view.confirm)
+    await run_queue(league.bot)
+
+    assert [_text(send) for send in _sends(league, PRO_CHECKIN)] == [PRO_NOTE]
+    assert not set(CALL_MESSAGES) & set(league.channel(PRO_CHECKIN).messages)
+    assert await _calls(league) == []
+    head = f"Admin (`<@{MEMBER_ID}>`) | /module disable results | Check-in calls withdrawn"
+    [withdrawn] = [entry for entry in league.bot.log_channel.sent if entry.startswith(head)]
+    assert withdrawn.splitlines()[0] == head
+    assert CHECKIN_HEAD in withdrawn
+
+
 async def test_an_attendance_switch_off_with_no_call_standing_posts_nothing(tmp_path):
     """Round 3's check-in call is no longer recorded, so no call stands in either division.
     Attendance is switched off and the queue runs: the reply has no word of a withdrawal, the
