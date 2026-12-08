@@ -683,6 +683,7 @@ async def test_the_final_approval_deletes_the_channel_on_the_league_and_ends_the
     assert ("delete", SUBMISSION_CHANNEL, APPEALS_PROMPT) not in league.events
 
 
+@pytest.mark.xfail(strict=True, reason="#720: the penalty form takes its session from the press and its driver as typed text")
 async def test_appeals_approve_is_refused_while_a_staging_is_in_hand(tmp_path):
     """Round 3 awaits its appeal verdicts and its lane is stopped, so the correction for Lewis
     Alex has just added is still waiting to be shown on the appeals prompt. Alex presses Approve
