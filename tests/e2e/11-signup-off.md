@@ -67,8 +67,8 @@ shorthand, as in `02-roster-changes.md` step 78.
    `weather` and `images`, with step 7's refusal first. **Skip step 11, the signup module, and
    step 13, its channel.** Nothing in this spec turns the signup module on.
 
-4. **Do** `00-base.md` steps 14 to 17: the image outputs, the eleven teams, `/team reserve-role`
-   and `/team list`.
+4. **Do** `00-base.md` steps 14 to 17: the image outputs, the eleven teams, the Reserve team's role
+   with `/team modify team:Reserve`, and `/team list`.
 
 5. **A signup command is refused.** **Do:** `/signup open`
 

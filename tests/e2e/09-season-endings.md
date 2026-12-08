@@ -465,7 +465,7 @@ refused for the tier, for the word and for the channel; they are not shown again
       Kept: every driver, past seasons, the team list, points configurations and module settings.
       Run `/bot init` on the league's new server to claim it. The bot's messages stay on this server, and their buttons now refuse.
       ```
-      Twelve team roles: the eleven teams' and the Reserve team's, which `/team reserve-role` keeps
+      Twelve team roles: the eleven teams' and the Reserve team's, which `/team modify team:Reserve` keeps
       in the same table (`team_changes`, `TeamRoleService.set_team_role_config_on`). No signup
       wizard: nobody signed up through the wizard, and a fake driver's signup is made without one
       (`signup/services/fake_signups.py`).

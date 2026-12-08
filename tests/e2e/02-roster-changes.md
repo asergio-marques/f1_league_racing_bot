@@ -365,7 +365,7 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
 
     **Expect:**
     - **Reply:** `Nothing changed: "Alpha Racing" stands as it was.` No acknowledgement: nothing
-      is asked of the change queue.
+      is queued.
     - **Log:**
       ```
       <you> | /team modify | Nothing changed
@@ -373,11 +373,19 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
         the form was submitted as it stood
       ```
 
-22. **The Reserve team.** The autocomplete does not offer it: type it. **Do:** `/team modify team:Reserve`
+22. **The Reserve team.** The autocomplete offers it. **Do:** `/team modify team:Reserve`. The
+    form holds the **Role** field alone, filled with `@Reserve`: no Shorthand or Full name. Submit
+    it without touching it.
 
     **Expect:**
-    - **Reply:** ``⛔ The Reserve team's role is set with `/team reserve-role`, and its names are not a league's to change.`` No form opens.
-    - **Log:** ``⛔ `/team modify` refused for <you> — The Reserve team's role is set with `/team reserve-role`, and its names are not a league's to change.``
+    - **Reply:** `Nothing changed: "Reserve" stands as it was.` No acknowledgement: nothing is
+      queued.
+    - **Log:**
+      ```
+      <you> | /team modify | Nothing changed
+        team: Reserve
+        the form was submitted as it stood
+      ```
 
 23. **Do:** `/team modify team:XYZ`
 
