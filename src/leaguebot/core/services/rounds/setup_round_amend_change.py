@@ -42,9 +42,17 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
-from leaguebot.core.models.round import Round, RoundFormat, stored_scheduled_at
+from leaguebot.core.models.round import (
+    MYSTERY_NAMES_NO_TRACK,
+    Round,
+    RoundFormat,
+    stored_scheduled_at,
+)
 from leaguebot.core.services.rounds import track_service
-from leaguebot.core.services.rounds.amendment_rules_service import amendment_changes_nothing
+from leaguebot.core.services.rounds.amendment_rules_service import (
+    amendment_changes_nothing,
+    as_saved,
+)
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
     CheckContext,
@@ -229,6 +237,11 @@ def _check(seasons: SeasonService) -> Callable[[CheckContext], Awaitable[Verdict
                 f"❌ Format {fmt.label} requires a track. "
                 "Supply a `track` value or change format to MYSTERY."
             )
+        if fmt is RoundFormat.MYSTERY and asked.get("track_name"):
+            return Verdict.refuse(
+                f"❌ {MYSTERY_NAMES_NO_TRACK[0].upper()}{MYSTERY_NAMES_NO_TRACK[1:]}. "
+                "Leave `track` blank for Mystery rounds."
+            )
 
         # Two rounds of one division may not share a moment: the confirmation of placements
         # refuses a season that holds such a pair, and it is refused here instead, at the change
@@ -281,11 +294,9 @@ def _save(
             )
 
         before = _standing(rnd)
-        after = {**before, **asked}
-        if after["format"] is RoundFormat.MYSTERY:
-            after["track_name"] = None
-        # Judged on the round as it would stand, so that a track given to a mystery round with
-        # none, which is cleared again, changes nothing.
+        after = {**before, **as_saved(rnd, asked)}
+        # Judged on the round as it would stand: a round standing as a mystery round loses the
+        # track it holds (`as_saved`), and one the check refused a track for never gets here.
         if asked and amendment_changes_nothing(before, after):
             line = (
                 f"{ctx.named} | {COMMAND} | Nothing changed\n"

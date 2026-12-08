@@ -460,9 +460,6 @@ _MYSTERY_NAMES_NO_TRACK = (
     "❌ A Mystery round names no track: its circuit is decided when it is run. "
     "Leave `track` blank for Mystery rounds."
 )
-_MYSTERY_REFUSES_A_TRACK = (
-    "#710: the setup /round amend still drops a track given to a mystery round silently"
-)
 
 
 _STANDING = {"track": "Hungaroring", "format": "NORMAL", "scheduled_at": "2026-06-21T18:00:00"}
@@ -552,18 +549,15 @@ async def test_a_setup_round_amended_to_what_stands_changes_nothing(
         pytest.param(
             {"track": "Hungaroring"}, _MYSTERY_NAMES_NO_TRACK,
             id="a_track_for_a_trackless_mystery_round",
-            marks=pytest.mark.xfail(strict=True, reason=_MYSTERY_REFUSES_A_TRACK),
         ),
         pytest.param(
             {"track": "Hungaroring", "format": "MYSTERY"}, _MYSTERY_NAMES_NO_TRACK,
             id="a_track_for_a_mystery_round_kept_a_mystery",
-            marks=pytest.mark.xfail(strict=True, reason=_MYSTERY_REFUSES_A_TRACK),
         ),
         pytest.param(
             {"round_number": 2, "track": "Hungaroring", "format": "MYSTERY"},
             _MYSTERY_NAMES_NO_TRACK,
             id="a_track_for_a_normal_round_made_a_mystery",
-            marks=pytest.mark.xfail(strict=True, reason=_MYSTERY_REFUSES_A_TRACK),
         ),
     ],
 )
