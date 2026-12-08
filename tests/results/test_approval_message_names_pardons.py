@@ -316,11 +316,13 @@ async def test_an_amendment_s_approval_question_carries_no_warning(tmp_path):
     assert WARNING[0] not in message
 
 
+@pytest.mark.xfail(strict=True, reason="#720: the approval question names a normal round's race \"Feature Race\"")
 async def test_an_approval_question_too_long_for_one_message_is_split_posting_every_line(tmp_path):
     """Eighty staged penalties and forty drivers warned of make a question several messages long.
     It is posted in as many parts as it needs (#722), each within Discord's limit, every line
     whole and in order, its buttons on the last part, and every part's id kept so that the next
-    staging withdraws the whole question."""
+    staging withdraws the whole question. Each line names the session as the round names it, a
+    normal round's race "Race" (#720)."""
     db_path = await _make_db(tmp_path)
     state = _state(db_path)
     state.staged.extend(
@@ -346,7 +348,7 @@ async def test_an_approval_question_too_long_for_one_message_is_split_posting_ev
     assert len(channel.sent) > 1
     assert all(len(text) <= DISCORD_MESSAGE_LIMIT for text in channel.sent)
     posted = [line.strip() for text in channel.sent for line in text.split("\n")]
-    expected = [f"{n}. <@{5000 + n}> | Feature Race | **+5s**" for n in range(1, 81)] + warning
+    expected = [f"{n}. <@{5000 + n}> | Race | **+5s**" for n in range(1, 81)] + warning
     at = [posted.index(line) for line in expected]
     assert at == sorted(at)
     assert [view is not None for view in channel.views] == (

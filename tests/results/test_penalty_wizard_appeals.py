@@ -193,12 +193,20 @@ async def test_each_correction_is_numbered_for_removal():
     assert "Remove #2" in content
 
 
-async def test_the_session_a_correction_belongs_to_is_named():
-    content = await _render_appeals_prompt_content(
-        _state(appeals=[_correction(session_type=SessionType.FEATURE_QUALIFYING)])
-    )
+@pytest.mark.parametrize("is_sprint, session, named", [
+    pytest.param(True, SessionType.FEATURE_QUALIFYING, "| Feature Qualifying |", id="sprint-qualifying"),
+    pytest.param(False, SessionType.FEATURE_QUALIFYING, "| Qualifying |", id="normal-qualifying",
+                 marks=pytest.mark.xfail(strict=True, reason="#720: the review names a normal round's sessions as feature sessions")),
+])
+async def test_the_session_a_correction_belongs_to_is_named(is_sprint, session, named):
+    """A staged correction on the appeals prompt names its session as the round names it
+    (#720): "Feature Qualifying" on a sprint round, "Qualifying" on a normal one."""
+    state = _state(appeals=[_correction(session_type=session)])
+    state.is_sprint = is_sprint
 
-    assert "Feature Qualifying" in content
+    content = await _render_appeals_prompt_content(state)
+
+    assert named in content
 
 
 async def test_the_appeals_prompt_carries_no_attendee_list():
