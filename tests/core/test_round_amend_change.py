@@ -3528,6 +3528,39 @@ async def test_amend_round_changes_the_field(tmp_path, mystery, old_value):
     assert entry["new_value"] == '"Silverstone Circuit"'
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#710: the modules are handed a round made mystery with its track kept"
+)
+async def test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleared(tmp_path):
+    """A mystery round names no track (core specification, "Mystery rounds"), and each module
+    judges the amendment as it will be saved. A subscriber recording what it is handed is signed
+    up to the bot's `amendment_judged`, after attendance and weather. Am's round 3, 90 days out at
+    Bahrain International Circuit in the NORMAL format, is amended to the MYSTERY format alone,
+    confirmed and run through the change queue. Every judgement the subscriber is asked for, at
+    the command, as the change is checked, as it is judged and again in the save, is handed the
+    format MYSTERY with the track cleared, and the round is saved a mystery round holding no
+    track."""
+    from leaguebot.core.models.round import RoundFormat
+
+    league = await ongoing_league(tmp_path)
+    await _place(league, at=timedelta(days=90))
+    handed: list[tuple[bool, dict[str, Any]]] = []
+
+    async def recording(db, rnd, changes, *, moment, now):
+        handed.append((db is not None, dict(changes)))
+
+    league.bot.amendment_judged.subscribe(recording)
+
+    await _amend(league, format="MYSTERY")
+
+    assert {in_the_save for in_the_save, _ in handed} == {False, True}
+    assert all(
+        changes == {"format": RoundFormat.MYSTERY, "track_name": None} for _, changes in handed
+    ), handed
+    rnd = await _round(league)
+    assert (rnd["format"], rnd["track_name"]) == ("MYSTERY", None)
+
+
 # ---------------------------------------------------------------------------
 # One line for a confirmed /round amend, saved with the amendment (#482; #439)
 # ---------------------------------------------------------------------------

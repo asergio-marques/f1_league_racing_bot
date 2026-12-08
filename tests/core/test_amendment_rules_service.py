@@ -278,6 +278,73 @@ def test_a_mystery_round_changed_to_another_type_amends_both_at_once():
     assert verdict.allowed, verdict.refusals
 
 
+_BAHRAIN = "Bahrain International Circuit"
+_LATER = NOW + timedelta(days=31)
+
+
+@pytest.mark.parametrize("fmt, track, changes, saved", [
+    pytest.param(
+        RoundFormat.NORMAL, _BAHRAIN, {"format": RoundFormat.MYSTERY},
+        {"format": RoundFormat.MYSTERY, "track_name": None},
+        id="a-round-with-a-track-made-a-mystery-round-loses-it",
+    ),
+    pytest.param(
+        RoundFormat.NORMAL, _BAHRAIN,
+        {"format": RoundFormat.MYSTERY, "track_name": "Silverstone Circuit"},
+        {"format": RoundFormat.MYSTERY, "track_name": "Silverstone Circuit"},
+        id="a-track-asked-with-the-mystery-format-is-left-for-refusal",
+    ),
+    pytest.param(
+        RoundFormat.MYSTERY, _BAHRAIN, {"scheduled_at": _LATER},
+        {"scheduled_at": _LATER, "track_name": None},
+        id="a-mystery-round-moved-loses-the-track-it-holds",
+    ),
+    pytest.param(
+        RoundFormat.MYSTERY, None, {"scheduled_at": _LATER}, {"scheduled_at": _LATER},
+        id="a-mystery-round-holding-no-track-is-unchanged",
+    ),
+    pytest.param(
+        RoundFormat.NORMAL, _BAHRAIN, {"format": RoundFormat.SPRINT},
+        {"format": RoundFormat.SPRINT},
+        id="a-normal-round-made-a-sprint-is-unchanged",
+    ),
+    pytest.param(
+        RoundFormat.MYSTERY, _BAHRAIN, {}, {},
+        id="a-re-arming-asking-no-change-is-unchanged",
+    ),
+])
+@pytest.mark.xfail(strict=True, reason="#710: no as_saved derives the changes as they are saved")
+def test_the_changes_are_judged_as_they_are_saved(fmt, track, changes, saved):
+    """A mystery round names no track (core specification, "Mystery rounds"), so an amendment is
+    judged and saved as `as_saved` derives it from the round and the changes asked. A round
+    30 days out, of the format and at the track each case gives, is asked the changes: a normal
+    round at Bahrain made a mystery round loses its track; one made a mystery round and named
+    Silverstone keeps the track asked, for the judgement to refuse; a mystery round still holding
+    Bahrain from old data, moved a day later, loses it; a mystery round holding none, moved, and
+    a normal round made a sprint, are unchanged; and a re-arming, asking no change at all, hands
+    the modules no change. The changes asked are left as they were."""
+    from leaguebot.core.services.rounds.amendment_rules_service import as_saved
+
+    rnd = _round(scheduled_at=NOW + timedelta(days=30), fmt=fmt, track=track)
+    asked = dict(changes)
+
+    assert as_saved(rnd, changes) == saved
+    assert changes == asked
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#710: a mystery round's track cleared is refused as a track named"
+)
+def test_a_mystery_round_losing_the_track_it_holds_is_not_refused():
+    """A mystery round 30 days out still holds Bahrain International Circuit from old data, and
+    is moved a day later: its changes, as saved, clear the track. Clearing a mystery round's
+    track names no circuit for it, so the rule that a mystery round names no circuit without a
+    change of format does not refuse it, and nothing is refused."""
+    rnd = _round(scheduled_at=NOW + timedelta(days=30), fmt=RoundFormat.MYSTERY, track=_BAHRAIN)
+    verdict = judge_amendment(rnd, {"scheduled_at": _LATER, "track_name": None}, now=NOW)
+    assert verdict.refusals == []
+
+
 # ---------------------------------------------------------------------------
 # A change set is one change
 # ---------------------------------------------------------------------------

@@ -521,6 +521,51 @@ async def test_every_refusal_is_given_in_today_s_order(
     assert not _offered_a_confirmation(interaction)
 
 
+@pytest.mark.parametrize("moved, reply", [
+    pytest.param(
+        {},
+        "\u26d4 **Round 1** in **Div A** cannot be amended:\n"
+        f"\u2022 {_TRACK_DRAWN}\n\n**Nothing has been changed.**",
+        id="with-its-moment-standing-it-is-refused",
+    ),
+    pytest.param(
+        {"scheduled_at": "2031-04-03T05:06:00"},
+        "**Amend Round 1** in division **Div A**:\n"
+        "  \u2022 `scheduled_at` \u2192 `2031-04-03 05:06:00`\n"
+        "  \u2022 `format` \u2192 `Mystery`\n"
+        "  \u2022 `track` \u2192 none \u2014 a Mystery round names no track\n"
+        "\n\u26a0\ufe0f This will withdraw and redraw Phase 1 for this round.",
+        id="moved-a-month-out-it-is-offered-withdrawing-phase-1",
+    ),
+])
+@pytest.mark.xfail(
+    strict=True, reason="#710: making a round mystery is not yet judged as a change of circuit"
+)
+async def test_making_a_round_mystery_after_its_first_forecast_is_judged_as_a_track_change(
+    tmp_path, moved, reply
+):
+    """A round made a mystery round loses its circuit, so once its first forecast is posted it is
+    refused as a change of circuit is, unless its moment moves too (owner, ruling 2). The queue's
+    clock reads 4 March 2031, 05:06 UTC, with weather on and attendance off. Round 1 of Div A, a
+    NORMAL round at Bahrain International Circuit, races in four days, its first forecast posted
+    and its second not yet drawn. A manager amends it to the MYSTERY format. Asked alone, it is
+    refused with the first forecast's rule alone, and nothing is offered. Asked with the round
+    moved a month out, which puts its first forecast back in question, it is offered for
+    confirmation: the summary names the new moment, the format, the track the round loses, and
+    the withdrawal and redrawing of Phase 1."""
+    now = datetime(2031, 3, 4, 5, 6, tzinfo=timezone.utc)
+    path = await _db(tmp_path, scheduled_at=now + timedelta(days=4), phase1_done=1)
+    interaction = _interaction()
+
+    await _amend(
+        await _cog(path, attendance=False, weather=True, now=now), interaction,
+        format="MYSTERY", **moved,
+    )
+
+    assert _reply(interaction) == reply
+    assert _offered_a_confirmation(interaction) is bool(moved)
+
+
 # ---------------------------------------------------------------------------
 # The rules are judged again when the amendment is confirmed
 # ---------------------------------------------------------------------------
