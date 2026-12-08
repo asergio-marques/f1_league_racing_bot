@@ -223,7 +223,9 @@ async def test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_wit
     assert len(section) > 2000, "the Output aspects section must pass one message alone"
     assert len(asked.said) > 1
     assert all(len(part) <= 2000 for part in asked.said)
-    assert not any(part.startswith("      ↳") for part in asked.said)
+    assert not any(part.startswith("      ↳") for part in asked.said), [
+        part[:60] for part in asked.said
+    ]
     for part in asked.said:
         lines = part.split("\n")
         for above, line in zip(lines, lines[1:]):
