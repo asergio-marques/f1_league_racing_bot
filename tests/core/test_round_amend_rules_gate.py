@@ -307,10 +307,6 @@ async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
         {"format": "MYSTERY"},
         "  \u2022 `track` \u2192 none \u2014 a Mystery round names no track",
         id="a-round-made-a-mystery-round-loses-its-track",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="#710: the confirmation does not say a round made mystery loses its track",
-        ),
     ),
 ])
 async def test_the_confirmation_shows_each_new_value_as_a_league_reads_it(tmp_path, kwargs, line):
@@ -563,9 +559,6 @@ async def test_every_refusal_is_given_in_today_s_order(
         id="moved-a-month-out-it-is-offered-withdrawing-phase-1",
     ),
 ])
-@pytest.mark.xfail(
-    strict=True, reason="#710: making a round mystery is not yet judged as a change of circuit"
-)
 async def test_making_a_round_mystery_after_its_first_forecast_is_judged_as_a_track_change(
     tmp_path, moved, reply
 ):

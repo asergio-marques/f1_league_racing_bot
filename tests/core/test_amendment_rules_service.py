@@ -313,7 +313,6 @@ _LATER = NOW + timedelta(days=31)
         id="a-re-arming-asking-no-change-is-unchanged",
     ),
 ])
-@pytest.mark.xfail(strict=True, reason="#710: no as_saved derives the changes as they are saved")
 def test_the_changes_are_judged_as_they_are_saved(fmt, track, changes, saved):
     """A mystery round names no track (core specification, "Mystery rounds"), so an amendment is
     judged and saved as `as_saved` derives it from the round and the changes asked. A round
@@ -332,9 +331,6 @@ def test_the_changes_are_judged_as_they_are_saved(fmt, track, changes, saved):
     assert changes == asked
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#710: a mystery round's track cleared is refused as a track named"
-)
 def test_a_mystery_round_losing_the_track_it_holds_is_not_refused():
     """A mystery round 30 days out still holds Bahrain International Circuit from old data, and
     is moved a day later: its changes, as saved, clear the track. Clearing a mystery round's
