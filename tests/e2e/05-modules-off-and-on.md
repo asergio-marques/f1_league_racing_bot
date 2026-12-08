@@ -481,6 +481,9 @@ comes back.
       ```
       <you> | /module disable attendance | Check-in calls withdrawn
         check-in, Division 1, Round 1 (Silverstone Circuit):
+          accepted: none
+          tentative: none
+          declined: none
           no answer: <@9000000000000000001> (Adam Archer), <@9000000000000000002> (Bruno Bianchi), … , <@9000000000000000024> (Xavier Xu)
       ```
       `no answer` names all twenty-four drivers of Division 1, both reserves included, by ID:
