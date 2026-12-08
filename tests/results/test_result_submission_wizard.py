@@ -571,7 +571,7 @@ async def test_the_last_paste_says_in_the_channel_that_the_results_are_being_pos
     """A paste answers no interaction, so the channel is told: the provisional results and
     standings are being posted, the penalty review following, with its job number, and, where
     the league's queue is stopped, that they are posted once the job it is stopped at is
-    cleared."""
+    cleared. The old line, that the penalty review is being opened, is no longer said."""
     league = await _paste_league(tmp_path, monkeypatch)
     await _paste(league, QUALI_PASTE)
     blocker = None
@@ -585,6 +585,7 @@ async def test_the_last_paste_says_in_the_channel_that_the_results_are_being_pos
     first_job = min(step["id"] for step in await step_rows(league.db_path, review["id"]))
     lines = [line for line in _sub_said(league).splitlines() if line.startswith("⏳ Posting")]
     assert len(lines) == 1
+    assert "is being opened" not in _sub_said(league)
     opening = (
         "⏳ Posting the provisional results and standings; the penalty review follows "
         f"(job #{first_job})."

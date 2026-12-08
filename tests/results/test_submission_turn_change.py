@@ -312,7 +312,7 @@ async def test_the_last_paste_says_the_results_are_being_posted_with_its_job_num
     """The qualifying is saved; the admin pastes the race, the last session. When its turn comes
     the race is saved, `results.review.open` is asked for round 3, and the channel says
     "⏳ Posting the provisional results and standings; the penalty review follows (job #N).",
-    N being that change's first job."""
+    N being that change's first job, and no longer that the penalty review is being opened."""
     league = await _league(tmp_path, monkeypatch)
     await accept_session(league, ROUND_3, session="FEATURE_QUALIFYING")
 
@@ -326,6 +326,7 @@ async def test_the_last_paste_says_the_results_are_being_posted_with_its_job_num
         "⏳ Posting the provisional results and standings; the penalty review follows "
         f"(job #{first})." in _said(league)
     )
+    assert "is being opened" not in _said(league)
 
 
 async def test_a_refused_prompt_stops_the_queue_with_the_session_saved(tmp_path, monkeypatch):
