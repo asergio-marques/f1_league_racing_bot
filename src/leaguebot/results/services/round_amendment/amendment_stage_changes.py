@@ -109,6 +109,7 @@ from leaguebot.results.services.review.review_state import (
     StagedPardon,
     _pen_label,
     latest_round_reached,
+    session_label,
 )
 from leaguebot.results.services.review.review_message_parts import parts_of, standing_parts
 from leaguebot.results.services.review.review_prompts import _apply_staged_appeals_on, send_appeals_prompt
@@ -264,14 +265,19 @@ async def _round_names(
 
 
 async def _applied_text(
-    db: aiosqlite.Connection, division_id: int, staged: list[StagedPenalty]
+    db: aiosqlite.Connection, division_id: int, staged: list[StagedPenalty], *, is_sprint: bool
 ) -> str:
     current_of = await current_account_map_for_division(db, division_id)
     return ", ".join(
         f"{_pen_label(sp)} for <@{current_of.get(sp.driver_user_id, sp.driver_user_id)}> "
-        f"in {sp.session_type.value}"
+        f"in {session_label(sp.session_type, is_sprint=is_sprint)}"
         for sp in staged
     )
+
+
+def _session_names(values: list[str], *, is_sprint: bool) -> list[str]:
+    """The amended sessions as the round names them, for its approval lines (#720)."""
+    return [session_label(SessionType(value), is_sprint=is_sprint) for value in values]
 
 
 def _doing(stage: str) -> Callable[[dict[str, Any]], str]:
@@ -340,7 +346,7 @@ def amendment_stage_changes(
         staged = [StagedPenalty.from_payload(p) for p in payload["staged"]]
         when = now()
         channel_id = await _amend_channel_of(db, round_id)
-        round_number, division_name, _season, _is_sprint = await _round_names(db, round_id)
+        round_number, division_name, _season, is_sprint = await _round_names(db, round_id)
 
         # Only an amendment still unclaimed (`expires_at IS NOT NULL`) can be approved: a stage
         # approved after the sweep or Cancel took the amendment writes nothing, and the deadline
@@ -358,7 +364,9 @@ def amendment_stage_changes(
             await apply_penalties_on(db, round_id, division_id, staged, ctx.actor_id or 0, now=when)
             # Raises where a session cannot be scored: the save is rolled back whole.
             await _recompute_session_points_on(db, round_id)
-        applied = await _applied_text(db, division_id, staged) if staged else ""
+        applied = (
+            await _applied_text(db, division_id, staged, is_sprint=is_sprint) if staged else ""
+        )
 
         # The half-hour covers both steps and is never extended: a reports approval landing after
         # it (stuck on the queue, then retried) is recorded, and nothing carries on from it. The
@@ -368,7 +376,8 @@ def amendment_stage_changes(
             result={
                 "round_number": round_number, "division_name": division_name,
                 "reports": len(staged), "applied": applied,
-                "sessions": list(payload["session_types"]), "late": late,
+                "sessions": _session_names(payload["session_types"], is_sprint=is_sprint),
+                "late": late,
                 "channel_id": channel_id,
             },
         )
@@ -470,7 +479,7 @@ def amendment_stage_changes(
         pardons = [StagedPardon.from_payload(p) for p in payload["pardons"]]
         when = now()
         channel_id = await _amend_channel_of(db, round_id)
-        round_number, division_name, season_number, _is_sprint = await _round_names(db, round_id)
+        round_number, division_name, season_number, is_sprint = await _round_names(db, round_id)
 
         # The upheld appeals and the points they move (raising where a session cannot be scored:
         # the save is rolled back whole), then the round's pardons, the former drivers (the one
@@ -492,14 +501,17 @@ def amendment_stage_changes(
             "UPDATE round_amend_channels SET closed_at = ? WHERE round_id = ? AND channel_id = ?",
             (when.isoformat(), round_id, channel_id),
         )
-        applied = await _applied_text(db, division_id, staged) if staged else ""
+        applied = (
+            await _applied_text(db, division_id, staged, is_sprint=is_sprint) if staged else ""
+        )
 
         then = await _plan_rebuild(db, config, round_id, division_id, division_name, channel_id)
         return StepResult(
             result={
                 "round_number": round_number, "division_name": division_name,
                 "season_number": season_number, "applied": applied,
-                "sessions": list(payload["session_types"]), "corrections": len(staged),
+                "sessions": _session_names(payload["session_types"], is_sprint=is_sprint),
+                "corrections": len(staged),
             },
             then=tuple(then),
         )

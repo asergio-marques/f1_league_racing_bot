@@ -2261,10 +2261,6 @@ async def test_each_stage_of_an_amendment_names_the_member_who_pressed(tmp_path,
         ),
     ],
 )
-@pytest.mark.xfail(
-    strict=True,
-    reason="#720: the approval lines name the session, and an amendment's its sessions, by code",
-)
 async def test_amend_stage_two_and_appeals_lines_carry_what_was_applied(
     tmp_path, token, carries, round_format, session,
 ):
