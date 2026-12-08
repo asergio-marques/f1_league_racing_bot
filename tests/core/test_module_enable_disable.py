@@ -226,9 +226,11 @@ async def test_disabling_weather_cancels_every_scheduled_job(tmp_path):
     """Leaving them armed would post forecasts for a switched-off module. The switch-off lowers
     the flag and writes its audit entry in one save, and only then removes the season's weather
     jobs, in a step of its own: once the save has run the module is off and audited and no job
-    has been touched yet; once the change has run, the jobs are removed once, the reply says so,
-    and the Success line is written."""
-    from tests.support.change_queue import acknowledgement, run_queue
+    has been touched yet; once the change has run, the jobs are removed once, the withdrawal of
+    the forecasts still standing is asked once (#801), the reply says the jobs went, with no word
+    of a withdrawal since no forecast stands, and the Success line alone is written."""
+    from leaguebot.weather.services.forecasts_withdrawn import FORECASTS_WITHDRAWN
+    from tests.support.change_queue import acknowledgement, change_rows, run_queue
     from tests.support.settings_league import last_said, log_lines, weather_job_cancels
 
     league, cog = await _weather_league(tmp_path, on=True)
@@ -244,6 +246,8 @@ async def test_disabling_weather_cancels_every_scheduled_job(tmp_path):
 
     await run_queue(league.bot)
     assert weather_job_cancels(league.round_jobs) == 1
+    kinds = [row["kind"] for row in await change_rows(league.db_path)]
+    assert kinds.count(FORECASTS_WITHDRAWN) == 1
     assert last_said(asked) == (
         "✅ Weather module disabled. All scheduled weather jobs have been cancelled."
     )
@@ -276,17 +280,48 @@ async def test_disabling_weather_is_audited(tmp_path):
     assert json.loads(entry["old_value"])["module"] == "weather"
 
 
+async def _a_forecast_standing(league) -> None:
+    """Season 1 is being raced: its division Pro (11) has round 1 (111), whose Phase 1 forecast
+    (9301) was posted in channel 605, Pro's forecast channel no longer set. The bot finds 605,
+    where the forecast is already gone."""
+    from tests.support.change_queue import text_channel
+
+    forecast_channel = text_channel(605)
+    found = league.bot.get_channel.side_effect
+    league.bot.get_channel.side_effect = (
+        lambda cid: forecast_channel if cid == 605 else found(cid))
+    async with get_connection(league.db_path) as db:
+        await db.execute("INSERT INTO seasons (id, season_number, start_date, status, stage) "
+                         "VALUES (1, 1, '2026-09-01', 'ACTIVE', 'ONGOING')")
+        await db.execute("INSERT INTO divisions (id, season_id, name, mention_role_id, tier, "
+                         "status) VALUES (11, 1, 'Pro', 801, 1, 'ACTIVE')")
+        await db.execute("INSERT INTO rounds (id, division_id, round_number, format, track_name, "
+                         "scheduled_at) VALUES (111, 11, 1, 'NORMAL', 'Silverstone', "
+                         "'2026-10-10T14:00:00+00:00')")
+        await db.execute("INSERT INTO forecast_messages (round_id, division_id, phase_number, "
+                         "message_id, channel_id, posted_at) VALUES (111, 11, 1, '9301', '605', "
+                         "'2026-10-05T14:00:00+00:00')")
+        await db.commit()
+
+
+@pytest.mark.parametrize("standing", [
+    pytest.param(False, id="no forecast standing"),
+    pytest.param(True, id="a forecast standing"),
+])
 async def test_a_weather_disable_whose_jobs_cannot_be_removed_leaves_weather_off_and_says_so(
-    tmp_path,
+    tmp_path, standing,
 ):
     """Core's round jobs refuse to remove the season's weather jobs: the module stays off with its
     audit entry, the reply says it is off but its jobs could not be removed and do nothing while
     it is off, never that they were cancelled, the Success line and one failure line are written,
-    and no job is left stopped on the queue."""
+    and no job is left stopped on the queue. Where a forecast of the live season stands, the reply
+    ends with the line that the forecasts still posted will be replaced by a note (#801)."""
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.settings_league import last_said, log_lines
 
     league, cog = await _weather_league(tmp_path, on=True)
+    if standing:
+        await _a_forecast_standing(league)
     league.round_jobs.cancel_live_rounds.side_effect = RuntimeError("the job store refused")
     asked = _asked(league, "disable")
 
@@ -298,7 +333,8 @@ async def test_a_weather_disable_whose_jobs_cannot_be_removed_leaves_weather_off
     assert last_said(asked) == (
         "✅ Weather module disabled.\n⚠️ The module is off, but its scheduled jobs could not be "
         "removed; they do nothing while the module is off."
-    )
+    ) + ("\nThe forecasts still posted will be replaced by a note that they are no longer valid."
+         if standing else "")
     lines = await log_lines(league)
     assert lines.count(f"{NAMED} | /module disable weather | Success") == 1
     assert [line for line in lines if line.startswith("❌ ")] == [

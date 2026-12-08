@@ -1177,6 +1177,77 @@ async def test_a_cascade_with_attendance_already_off_turns_off_results_alone(tmp
     assert "Attendance module disabled with it" not in reply
 
 
+#: The kind of the stand-in for the follow-on attendance's switch-off gives back.
+_HANDED_KIND = "test.attendance_follow_on"
+
+
+@pytest.mark.parametrize("cascade", [
+    False,
+    pytest.param(True),
+])
+async def test_the_cascade_asks_the_follow_on_attendance_s_switch_off_gives_back(
+    tmp_path, monkeypatch, cascade,
+):
+    """Attendance's switch-off, as the builder hands it, turns it off and gives back a follow-on
+    of attendance's own (a stand-in here, whose kind results does not know). With attendance on,
+    the admin confirms turning results off with the cascade; with attendance off, without it; and
+    the queue runs. With the cascade, the follow-on is asked as given, once, after the switch-off;
+    without it, attendance's switch-off is not called and nothing of attendance's is asked."""
+    from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
+    from leaguebot.framework.models.change import (
+        FollowOn,
+        PlannedStep,
+        StepKind,
+        StepResult,
+        Verdict,
+    )
+    from leaguebot.framework.services.queue.change_types import ChangeType, Step
+    from tests.support.change_queue import register
+
+    handed = FollowOn(_HANDED_KIND, {"marker": 801}, "Withdrawing attendance's posts")
+    calls: list[bool] = []
+
+    async def switch_off_on(_self: Any, db: aiosqlite.Connection) -> tuple[bool, FollowOn]:
+        calls.append(True)
+        await db.execute("UPDATE attendance_config SET module_enabled = 0")
+        return True, handed
+
+    async def go(_ctx: Any) -> Verdict:
+        return Verdict.go()
+
+    async def ran(_ctx: Any) -> StepResult:
+        return StepResult()
+
+    monkeypatch.setattr(AttendanceService, "switch_off_on", switch_off_on)
+    seeded = await _seed(tmp_path, attendance=cascade)
+    bot = _league(seeded.db_path)
+    register(bot, ChangeType(
+        kind=_HANDED_KIND,
+        opening=(PlannedStep("run"),),
+        steps={"run": Step("run", StepKind.ACT, ran)},
+        check=go,
+        key=lambda _payload: _HANDED_KIND,
+        doing=lambda _payload: "Withdrawing attendance's posts",
+        outcome=lambda _ctx: "Done.",
+    ))
+    await _confirm(bot, cascade=cascade)
+
+    await run_queue(bot)
+
+    switch_off = await _change(seeded.db_path, "module.off:results")
+    assert switch_off["state"] == "DONE"
+    asked = [row for row in await change_rows(seeded.db_path) if row["kind"] == _HANDED_KIND]
+    if cascade:
+        assert calls == [True]
+        [follow_on] = asked
+        assert json.loads(follow_on["payload"]) == {"marker": 801}
+        assert follow_on["what"] == "Withdrawing attendance's posts"
+        assert follow_on["id"] > switch_off["id"]
+    else:
+        assert calls == []
+        assert asked == []
+
+
 # ---------------------------------------------------------------------------
 # What the admin is told
 # ---------------------------------------------------------------------------

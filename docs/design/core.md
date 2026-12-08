@@ -821,8 +821,10 @@ and `taken_down_with` read it. Its names are the modules' folder names, the ones
 uses, so the table and the import rules cannot drift apart
 (`test_every_module_is_under_the_rules_between_modules`). A name it does not hold needs nothing,
 which is how `/module`'s "images" reads (the docstring). `ModuleCog` reads it to refuse an enable
-whose dependency is off and to warn of what a disable takes down; the builder hands results'
-switch-off attendance's, for the cascade.
+whose dependency is off and to warn of what a disable takes down (the attendance specification's
+opening rules say what); the builder hands results' switch-off attendance's, for the cascade, which
+gives back the follow-on that asks the withdrawal of the calls standing, so that results asks it
+without naming attendance's kind.
 
 ### The image protocol
 

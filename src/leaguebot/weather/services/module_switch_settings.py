@@ -28,6 +28,14 @@ clean-up's own guards). A fault removing the jobs follows `setting_change`'s rul
 the save: the switch-off stands, and the reply says the jobs could not be removed and do nothing
 while the module is off.
 
+**The switch-off asks the withdrawal of the standing forecasts after the jobs are removed**: a
+further `After` step, `WITHDRAW_FORECASTS`, that does no work of its own and only asks
+`forecasts_withdrawn.FORECASTS_WITHDRAWN` as its follow-on. It is a change of its own, not a step of
+this setting, because a setting's steps never hold up the queue and a deletion Discord refuses must
+(`forecasts_withdrawn` holds why its steps run with weather off). The save reads whether any
+forecast of the live season stands, through that module's `standing_forecasts_on`, and only then
+does the reply gain its line saying they will be replaced.
+
 **Each switch asks the hub's panel to be refreshed, once, only where it changed something**: a
 further `After` step, `hub_service.hub_refresh_after`, that does no work of its own and only asks
 for the refresh as its follow-on. The panel offers what a module offers while it is on, so the
@@ -51,6 +59,10 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.framework.services.queue.change_types import CheckContext, Step, StepContext
 from leaguebot.weather.services.forecast_leads import WEATHER_JOB_KINDS
+from leaguebot.weather.services.forecasts_withdrawn import (
+    forecasts_withdrawn_follow_on,
+    standing_forecasts_on,
+)
 from leaguebot.core.services.modules.hub_service import REFRESH_HUB, hub_refresh_after
 from leaguebot.core.services.seasons.season_lifecycle_service import (
     FROZEN_FOR_COMPLETION_REFUSAL,
@@ -80,6 +92,15 @@ if TYPE_CHECKING:
 
 #: The name of the step, after the switch-off's save, that removes the season's weather jobs.
 REMOVE_JOBS = "remove_jobs"
+
+#: The name of the step, after the switch-off's save, that asks the withdrawal of the standing
+#: forecasts.
+WITHDRAW_FORECASTS = "withdraw_forecasts"
+
+#: The line the switch-off's reply gains where a forecast stands.
+_FORECASTS_REPLACED = (
+    "The forecasts still posted will be replaced by a note that they are no longer valid."
+)
 
 _ENABLE_COMMAND = "/module enable weather"
 _DISABLE_COMMAND = "/module disable weather"
@@ -213,9 +234,28 @@ def _remove_jobs(round_jobs: "RoundJobs") -> After:
         # The base reply claims every job was cancelled; a fault here means it was not, so that
         # claim is dropped rather than left standing beside the warning.
         disabled = reply.split(".", 1)[0] + "."
-        return f"{disabled}\n{_JOBS_NOT_REMOVED}"
+        later = reply.split("\n", 1)[1:]
+        return "\n".join([disabled, _JOBS_NOT_REMOVED, *later])
 
     return After(step=Step(REMOVE_JOBS, StepKind.ACT, run), fault_reply=fault_reply)
+
+
+def _withdraw_forecasts() -> After:
+    """The step that asks the withdrawal of the standing forecasts once the flag is down.
+
+    It does no work of its own and only asks `FORECASTS_WITHDRAWN` as its follow-on, as the hub's
+    refresh does, so that the withdrawal is a change of its own: a deletion Discord refuses stops
+    the queue there, which a setting's own steps never do. This step cannot fail, so its
+    *fault_reply* is never read.
+    """
+
+    async def run(ctx: StepContext) -> StepResult:
+        return StepResult(follow_ons=(forecasts_withdrawn_follow_on(_DISABLE_COMMAND, ctx.what),))
+
+    def fault_reply(_payload: dict[str, Any], reply: str) -> str:
+        return reply
+
+    return After(step=Step(WITHDRAW_FORECASTS, StepKind.ACT, run), fault_reply=fault_reply)
 
 
 def module_off_weather(*, modules: "ModuleService", round_jobs: "RoundJobs") -> Setting:
@@ -237,18 +277,21 @@ def module_off_weather(*, modules: "ModuleService", round_jobs: "RoundJobs") -> 
 
     async def save(db: "aiosqlite.Connection", _payload: dict[str, Any]) -> Saved:
         await db.execute("UPDATE server_configs SET weather_module_enabled = 0")
+        standing = bool(await standing_forecasts_on(db))
         return Saved(
             changed=True,
+            result={"standing": standing},
             audits=(
                 AuditRecord(
                     change_type="MODULE_DISABLE", old_value={"module": "weather"}, new_value={}
                 ),
             ),
-            then=(PlannedStep(REMOVE_JOBS), PlannedStep(REFRESH_HUB)),
+            then=(PlannedStep(REMOVE_JOBS), PlannedStep(WITHDRAW_FORECASTS), PlannedStep(REFRESH_HUB)),
         )
 
-    def reply(_payload: dict[str, Any], _results: Mapping[str, dict[str, Any]]) -> str:
-        return "✅ Weather module disabled. All scheduled weather jobs have been cancelled."
+    def reply(_payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
+        said = "✅ Weather module disabled. All scheduled weather jobs have been cancelled."
+        return f"{said}\n{_FORECASTS_REPLACED}" if results["save"]["standing"] else said
 
     return Setting(
         kind=module_off("weather"),
@@ -258,8 +301,12 @@ def module_off_weather(*, modules: "ModuleService", round_jobs: "RoundJobs") -> 
         save=save,
         reply=reply,
         writes=("server_configs",),
-        after={REMOVE_JOBS: _remove_jobs(round_jobs), REFRESH_HUB: hub_refresh_after(_DISABLE_COMMAND)},
+        after={
+            REMOVE_JOBS: _remove_jobs(round_jobs),
+            WITHDRAW_FORECASTS: _withdraw_forecasts(),
+            REFRESH_HUB: hub_refresh_after(_DISABLE_COMMAND),
+        },
     )
 
 
-__all__ = ["REMOVE_JOBS", "module_off_weather", "module_on_weather"]
+__all__ = ["REMOVE_JOBS", "WITHDRAW_FORECASTS", "module_off_weather", "module_on_weather"]

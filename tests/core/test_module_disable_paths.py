@@ -286,9 +286,11 @@ async def _attendance_league(tmp_path, *, on: bool = True, divisions: int = 0):
 
 
 async def test_disabling_attendance_clears_the_flag(tmp_path):
-    """The member is acknowledged at once, and once the change has run the module is off, and
-    the reply and the Success line keep today's words."""
-    from tests.support.change_queue import acknowledgement
+    """The member is acknowledged at once, and once the change has run the module is off, the
+    withdrawal of the check-in calls still standing is asked once (#801), and the reply and the
+    Success line keep today's words, with no word of a withdrawal since no call stands."""
+    from leaguebot.attendance.services.check_in.check_in_withdrawn import CHECK_IN_WITHDRAWN
+    from tests.support.change_queue import acknowledgement, change_rows
     from tests.support.settings_league import last_said, log_lines
 
     league, cog, asked = await _attendance_league(tmp_path)
@@ -298,6 +300,8 @@ async def test_disabling_attendance_clears_the_flag(tmp_path):
     await run_queue(league.bot)
 
     assert await _attendance_flag(league.db_path) == 0
+    kinds = [row["kind"] for row in await change_rows(league.db_path)]
+    assert kinds.count(CHECK_IN_WITHDRAWN) == 1
     assert last_said(asked) == "✅ Attendance module disabled."
     assert await log_lines(league) == [f"{NAMED} | /module disable attendance | Success"]
 

@@ -59,7 +59,7 @@ write.
 |---|---|---|
 | `attendance_config` | `module_switch_settings` | the switch-on: the row created naming only the flag, or, where one is stored, only the flag raised (below) |
 | | `attendance_settings` | one column for each of the eight settings, in the setting's save |
-| | `attendance_config_service` (`switch_off_on`) | the flag lowered, the settings kept |
+| | `attendance_config_service` (`switch_off_on`) | the flag lowered, the settings kept; it gives back, with whether the module was on, the withdrawal's follow-on (below) |
 | `attendance_division_config` | `division_channels` | each channel, by an upsert naming its one column, so setting one never blanks the other |
 | | `attendance_sheet` (`record_sheet_on`) | the live sheet's message id and the channel it was posted in |
 | | `attendance_config_service` (`switch_off_on`) | every row's sheet message id cleared, the channels kept, so a returning module posts a sheet afresh and keeps its channels |
@@ -73,6 +73,7 @@ write.
 | `rsvp_embed_messages` | `attendance_config_service` | the call's row, and the ids of the last notice and the distribution |
 | | `rsvp_service` | `deadline_run_at` |
 | | `check_in_clean_up` | a message forgotten as it comes down, a row deleted with its call |
+| | `check_in_withdrawn` (the take-down job it reuses from `check_in_clean_up`) | a row deleted with its call, as a switch-off withdraws it; the answers and `rounds.checkin_cleared` are left as they stand |
 | | `attendance_hooks` | a deleted round's rows; every row cleared when the bot is packed |
 | `check_in_answers` | `attendance_config_service` (`_write_answer`) | a driver's answer and its history row, in one save: the one function that writes both, pinned by `test_answer_rsvp_keeps_every_answer_with_its_time` for a press and `test_every_answer_of_a_paste_is_saved_at_the_time_the_form_read` for the form |
 | | `attendance_config_service` (`_keep_refused_on`) | a press refused at the lock, or repeating the answer held, with the reason and the lock moment judged against; pinned by `test_every_refused_press_is_recorded` and, for a repeat, `test_pressing_the_button_already_pressed_is_a_no_op` |
@@ -178,7 +179,7 @@ topic. The table names a service by its file.
 
 | Folder | Services | Chiefly writes |
 |---|---|---|
-| `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided and written with its history row, the call's rows, and `rsvp_lock`, `lock_moment` and `derive_checkin_deadline`, the rules of the lock, of the moment it is judged against and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed, the last notice's text, the call's graphic), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_answer_history` (every press of a round's call, read on its own connection and written to nothing, for `/attendance answers`), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), and the check-in's four changes, below | `driver_round_attendance`, `check_in_answers`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
+| `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided and written with its history row, the call's rows, and `rsvp_lock`, `lock_moment` and `derive_checkin_deadline`, the rules of the lock, of the moment it is judged against and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed, the last notice's text, the call's graphic), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_answer_history` (every press of a round's call, read on its own connection and written to nothing, for `/attendance answers`), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), the check-in's four changes, below, and the withdrawal a switch-off asks (`check_in_withdrawn`) | `driver_round_attendance`, `check_in_answers`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
 | `scoring/` | `attendance_scoring` (who attended and the points a round confers), `attendance_recompute` (the one recompute of the stored copies, and what stands in the way of a recalculation), `attendance_pardons` | `driver_round_attendance`, `attendance_pardons` |
 | `sanctions/` | `attendance_sanctions` (who is owed one, at which round, and its save), `sanction_warnings` (the read-only projection of the sanctions a change would apply, and its lines), `attendance_sync_change` (`/attendance sync`, its cards among its jobs) | `driver_round_attendance` (the kind of sanction applied, `sanction`); the placement itself is core's, written on the handed connection |
 | `sheet/` | `attendance_sheet` (the rows, the graphic and its posting), `sheet_posting` (the `post_sheet` job, and the opening and final sheets) | `attendance_division_config` (the sheet's id and its channel) |
@@ -186,7 +187,8 @@ topic. The table names a service by its file.
 | `hooks/` | `attendance_hooks` (the deletes, the round's leads, the review's section and lines, and the messages it holds for the test-mode purge), `attendance_after_review` (the review's share, below), `cancellation_notice`, `preview_sources` (`AttendancePreviewSources`, the check-in deadline the image module's previews draw and the order its sheet lists drivers in after a round), `test_mode_steps`, `fingerprint_areas` | the rows of the delete hooks |
 
 **The check-in is four changes, each in a file of its own,** with the file that holds the steps an
-amendment plans over them and the file they share:
+amendment plans over them and the file they share; a fifth, the withdrawal, is asked by a switch-off
+alone:
 
 | File | Holds |
 |---|---|
@@ -195,6 +197,7 @@ amendment plans over them and the file they share:
 | `check_in_deadline` | the deadline's steps and change: the reserves placed, the call locked, the placements announced, and a round's deadline with no call standing |
 | `check_in_clean_up` | the clean-up's steps and change, and the take-down of a call: for a cancellation, an amendment and a call's failure |
 | `check_in_amendment` | the amendment's steps and its three events, and `/test-mode advance`'s step for each of attendance's kinds of round job |
+| `check_in_withdrawn` | the fifth, which no timer asks: the switch-off's withdrawal of the standing calls (below, "The withdrawal of the standing calls") |
 | `check_in_changes` | what the four read alike, so that none imports another for it: the names of their jobs, the round as a check-in reads it (`call_row`, `round_not_owed`, the moments `scheduled_at_of` and `deadline_of`), the judgement of a timer's ask under test mode (`left_to_advance`) and the factory of a call's buttons (`CheckInViewFactory`) |
 
 The four share one record, the call's row, and read it through `check_in_changes`.
@@ -274,8 +277,10 @@ a league is told.
 | `attendance.check_in.deadline` | the `rsvp_deadline` timer, the restart, `/test-mode advance` | `distribute`, `lock_call`, `announce`; or `close_without_call` |
 | `attendance.check_in.clean_up` | the `rsvp_cleanup` timer, the restart, `/test-mode advance` | `plan`, `delete_message` for each message, `mark_cleared` |
 | `attendance.check_in.answer` | a press of a button, the maintainer's form | `save_answer` (or `save_answers`), `redraw` |
+| `attendance.check_in.withdrawn` | the switch-off's `WITHDRAW_CHECK_INS` step, and results' switch-off where it takes attendance with it | `plan_withdrawal`; `post_withdrawal_note` for each division with a call standing; then `take_down_call` for each round, the cancellation's own job without its attendance-on guard |
 | `attendance.sync` | `/attendance sync` | the reserve's capacity, one save, the roles, the cards, lineups and sheets, the closing line |
-| `attendance.setting.<name>` for the five settings that are not penalties, `attendance.setting.rsvp_channel`, `attendance.setting.attendance_channel`, `module.off:attendance` | the commands | one save: the value, its audit entry and its log line |
+| `attendance.setting.<name>` for the five settings that are not penalties, `attendance.setting.rsvp_channel`, `attendance.setting.attendance_channel` | the commands | one save: the value, its audit entry and its log line |
+| `module.off:attendance` | `/module disable attendance` | one save: the flag lowered, the sheet message ids cleared and the audit entry; then two `After` steps: the withdrawal's ask (`WITHDRAW_CHECK_INS`) and the hub's refresh |
 | `module.on:attendance` | `/module enable attendance` | before it, `check_kept_channels`; then one save: the flag, the clear of each channel another setting took, and the audit entries; then the hub's refresh, an `After` step |
 | `attendance.setting.no_rsvp_penalty`, `attendance.setting.absent_penalty`, `attendance.setting.no_show_penalty` | the commands | the Reserve capacity, one save (the value, the season's recalculation and the sanctions it owes), then the roles, cards, lineups, sheets and deletions the sync's jobs make |
 
@@ -425,6 +430,49 @@ The maintainer's form asks the same kind with every entry of a paste, judged by 
 rehearsal sets any state, and its answers are saved at the queue's clock and kept in the history as
 recorded answers, never refused, with no lock moment.
 
+### The withdrawal of the standing calls
+
+`attendance.check_in.withdrawn` (`check_in_withdrawn.CHECK_IN_WITHDRAWN`, attendance's own constant,
+so the framework names no such kind) takes down what a switch-off would otherwise leave standing for
+good: the day-after clean-up is dropped once the module is off, and the calls' buttons record
+nothing. It is a change of its own and not a step of the setting, because a setting's steps never
+hold up the queue and a deletion Discord refuses must. Two routes ask it, both through
+`check_in_withdrawn_follow_on`, which carries the command the admin ran for the log line: the plain
+switch-off's `WITHDRAW_CHECK_INS` step builds it with `SWITCH_OFF_COMMAND`, and the cascade asks, as
+given and naming no kind of attendance's, the one `switch_off_on` hands back through results'
+`attendance_off_on`, which names `CASCADE_COMMAND` (results' switch-off, where it takes attendance
+with it).
+
+- **`plan_withdrawal`** reads the live season, its divisions and each division's rounds through core
+  (`live_season_on`, `season_divisions_on`, `division_rounds_in_order_on`), and attendance's own
+  `rsvp_embed_messages` by those round ids alone, so that no query joins core's tables.
+- **`post_withdrawal_note`** is planned first for each division with a call standing: through
+  `send_notice` to the division's check-in channel, its id not kept. A channel set and gone, or a
+  refused send, stops the lane; a channel never set is answered "unset" and the note skipped, the
+  calls still taken down. The attendance specification's opening rules say what the note says
+  and to whom. It goes through `send_notice` direct because it is not a cancellation notice, and
+  `post_cancellation_notice` is core's own part of a cancellation (`core.md`, "Posting to
+  Discord").
+- **`take_down_call`**, one for each round, is `check_in_clean_up.take_down_steps`' job with its
+  `still_due` removed (`dataclasses.replace`), so it deletes the call, its last notice and its
+  distribution's announcement, each from the channel it was posted in, and forgets the call's row. A
+  deletion Discord refuses stops the lane, and a Discard names the messages for deletion by hand.
+
+**Its steps read no switch, and that is deliberate.** The take-down's guard is attendance being on,
+which a cancellation needs; here the change is the switch-off's last act, and with the guard every
+job would be dropped as not due. The check guards the change instead: not due where attendance is on
+again or no season is live, neither of which can happen within a season. The module's docstring
+states it, and the first test of its file pins it (see "Constraints a later reader might tune
+away").
+
+The log line is written through the change's `finished_lines`, only where a call stood, with the
+check-in of each round beneath it (`checkin_record`, which `take_down_call` reads before it deletes,
+and returns on its result whether the job succeeds or is discarded) and any division whose note
+found no channel set. It is written as the outcome of the command the admin ran, attendance's own
+or the results one it cascaded from (the attendance specification's opening rules), and its text is
+the `WITHDRAWN` constant. The code in a job never calls `post_log` (`architecture.md`, "Errors and
+failures").
+
 ### The steps that cannot be discarded
 
 A discard of a job lets the queue go on past a stop, so a job whose dropping would leave the bot
@@ -529,7 +577,8 @@ a job of a change, and goes through the framework's handler for its kind of post
 |---|---|---|---|---|
 | the check-in call, its last notice and the distribution's announcement | notice | the division's check-in channel, read as it then stands | `send_notice`, naming who it may mention | the job's record, on `rsvp_embed_messages` |
 | the call's redraw as answers come in | notice | the call's own | `edit_notice` | the call's own |
-| the call's take-down | notice | the call's own | the one delete step every standing post shares (`delete_standing`) when a call is replaced or cleaned up; `delete_notice` when a cancellation or an amendment takes it down | the row, forgotten as it goes |
+| the call's take-down | notice | the call's own | the one delete step every standing post shares (`delete_standing`) when a call is replaced or cleaned up; `delete_notice` when a cancellation, an amendment or a switch-off takes it down | the row, forgotten as it goes |
+| the switch-off's note that the calls are withdrawn | notice | the division's check-in channel | `send_notice`, silent, mentioning nobody | not kept |
 | the attendance sheet | standing post | the division's attendance channel | `post_standing`: the new one is up before the old is deleted | `attendance_division_config.attendance_message_id`, with `attendance_message_channel_id`, the channel it was posted in |
 | the cancellation notice | notice | the division's check-in channel | `post_cancellation_notice`, core's, with no mention for a round and the division's role for a division or a season | not kept |
 | the sanction cards and their banner | results' `review_verdicts` jobs | the division's verdicts channel | results' handlers | results' |
@@ -648,6 +697,12 @@ module's own work checks the switch where it starts, and a subscriber that needs
 
 ### What results asks of attendance
 
+Results' switch-off, where it takes attendance with it, is handed attendance's own
+(`switch_off_on`): it gives back, with whether attendance was on, the follow-on that asks the
+withdrawal of the standing calls, which results asks as given and builds with no attendance kind.
+The same function builds the follow-on the plain switch-off's `After` step asks, so the two routes
+cannot differ.
+
 A round's review asks of attendance what results' protocol, `AttendanceAfterReview`
 (`results/services/module/attendance_hook.py`), declares; attendance implements it
 (`attendance_after_review`), and the builder hands it to results' change types. Its writers write on
@@ -701,7 +756,8 @@ Attendance reads core's and results' tables only through their owners' readers (
 "Each table is read and written by its owner alone"), among them: a round, its division and season
 from core's round facts (`round_facts_on`), the drivers a division seats from `seat_holders_on`, a
 season's divisions (`season_divisions_on`), a division's teams (`division_teams_on`), a driver by
-Discord account and a division's placements from core, drivers' test-mode names
+Discord account and a division's placements from core, the live season (`live_season_on`) for the
+withdrawal, drivers' test-mode names
 (`driver_test_names_on`), the order of a division's rounds
 (`division_round_states_on`, `division_rounds_in_order_on`), the track registry (`tracks_by_name`),
 the rounds of a season in an ongoing stage from `rounds_of_ongoing_seasons`; and from results, who
@@ -767,7 +823,7 @@ Answers to `architecture.md`, "Errors and failures".
 | Starting point | Attendance's part |
 |---|---|
 | A command, button or form | the base classes and `report_failure`; the cog catches by name only what it turns into a refusal. A button id the bot cannot read is a fault of the bot's, raised and reported through `report_failure`; an action it does not know is a refusal (`test_an_unparseable_check_in_button_id_is_a_fault_not_a_refusal`) |
-| A change | its check refuses a member's request and drops the bot's where the work is no longer due (an answer's check leaves the lock to its save: above, "The answer is judged when it is pressed"); a job that fails stops its lane, with the stop notice, Retry and Discard |
+| A change | its check refuses a member's request and drops the bot's where the work is no longer due (an answer's check leaves the lock to its save: above, "The answer is judged when it is pressed"); a job that fails stops its lane, with the stop notice, Retry and Discard; the withdrawal's Discard names the call's messages for deletion by hand, and its line in the log carries each call's check-in through the change's lines |
 | A timed job | the scheduler's job runner: a timer's callback asks its change, and one that raises is reported there |
 | A start-up step | `RecoveryFailed`, below |
 | A picture | the fallback above: the fault returned as a line of the job |
@@ -835,6 +891,7 @@ Each is stated where it lives and pinned by the test named.
 | A failed recovery stops none of the other rounds and is reported once | `check_in_recovery`'s docstring | `test_a_call_that_cannot_be_asked_is_reported_once_and_the_next_round_s_still_is` |
 | Calls are recovered before deadlines, and clean-ups after both | the comments in `wiring.start_up_steps` | `test_the_builder_orders_the_start_up_steps` |
 | A button id the bot cannot read is a fault, not a refusal | `handle_rsvp_button`'s docstring | `test_an_unparseable_check_in_button_id_is_a_fault_not_a_refusal` |
+| The withdrawal's take-down runs with attendance off, with no attendance-on guard | `check_in_withdrawn`'s docstring | `test_the_withdrawal_s_steps_run_while_attendance_is_off` |
 | A sheet whose round grid cannot be read leaves the standing one | `_round_grid`'s docstring | `test_a_sheet_whose_grid_cannot_be_read_stops_and_leaves_the_standing_one` |
 | A graphic that cannot be drawn is told as a line of its job | `_sheet_attachment`'s and `_checkin_attachment`'s docstrings | `test_a_sheet_whose_graphic_falls_back_is_told_as_a_line_of_its_job`, `test_a_call_whose_graphic_cannot_be_drawn_is_told_as_a_line_of_its_job` |
 | Drivers level on attendance points follow the standings' final tiebreak, and only it | `order_drivers`' and `after_round_order`'s docstrings | `test_drivers_level_on_points_are_ordered_by_the_standings_final_tiebreak` |

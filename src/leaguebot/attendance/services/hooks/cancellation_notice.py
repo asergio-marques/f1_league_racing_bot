@@ -29,6 +29,7 @@ import discord
 
 from leaguebot.attendance.models.switch import SWITCH_KEY
 from leaguebot.attendance.services.check_in.check_in_changes import standing_call_row
+from leaguebot.attendance.services.settings.division_channels import rsvp_channel_on
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.cancellation import SCOPE_DIVISION, SCOPE_ROUND, CancellationNotices
 from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult
@@ -69,16 +70,6 @@ def attendance_notice(scope: str, division_name: str, round_number=None, track_n
     )
 
 
-async def _rsvp_channel(db_path: str, division_id: int) -> int | None:
-    async with get_connection(db_path) as db:
-        cursor = await db.execute(
-            "SELECT rsvp_channel_id FROM attendance_division_config WHERE division_id = ?",
-            (division_id,),
-        )
-        row = await cursor.fetchone()
-    return None if row is None else row["rsvp_channel_id"]
-
-
 @posts_in_a_job
 async def post_notice(
     bot: LeagueBot,
@@ -96,7 +87,8 @@ async def post_notice(
     refusal where it refuses the send; any other exception is a fault of the bot's own and
     propagates unchanged.
     """
-    channel_id = await _rsvp_channel(bot.db_path, division.id)
+    async with get_connection(bot.db_path) as db:
+        channel_id = await rsvp_channel_on(db, division.id)
     content = attendance_notice(
         scope, division.name, round_number=round_number, track_name=track_name
     )

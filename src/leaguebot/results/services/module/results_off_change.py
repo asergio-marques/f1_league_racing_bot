@@ -37,6 +37,9 @@ remain (`SWITCHED_OFF_THEN_FAULTED`), whatever job was discarded.
 
 The module is registered by the builder with the cascade it is handed: `attendance_off_on` is how
 attendance switches itself off on a connection, so that this module imports none of attendance's.
+It gives back, with whether attendance was on, the follow-on attendance asks of a switch-off (the
+withdrawal of its standing check-in calls, #801); the cascade asks it as given, after the
+switch-off, naming no kind of attendance's.
 """
 from __future__ import annotations
 
@@ -109,7 +112,7 @@ _CLOSE = "close"
 
 def results_off_change(
     *,
-    attendance_off_on: Callable[[aiosqlite.Connection], Awaitable[bool]],
+    attendance_off_on: Callable[[aiosqlite.Connection], Awaitable[tuple[bool, FollowOn | None]]],
     attendance_enabled: Callable[[], Awaitable[bool]],
     rounds_made_final: AwaitedHook,
     disarm_amendment_sweep: Callable[[], None],
@@ -118,7 +121,8 @@ def results_off_change(
     """The change that turns Results & Standings off, with attendance where the payload asks.
 
     *attendance_off_on* switches attendance off on the connection it is handed, committing
-    nothing, and says whether attendance was on. *attendance_enabled* says whether attendance is
+    nothing, and says whether attendance was on, with the follow-on to ask once the switch-off is
+    saved (none where it was off already). *attendance_enabled* says whether attendance is
     on now, read the same way the cog reads it at the ask (`ModuleService.is_enabled`, by the
     key `"attendance"`, handed rather than read from attendance's own table directly, so this
     module still imports none of attendance's). *rounds_made_final* is the hook the closing of the rounds waiting on
@@ -159,8 +163,9 @@ def results_off_change(
             "ON CONFLICT (id) DO UPDATE SET module_enabled = 0"
         )
         cascaded = False
+        attendance_follow_on: FollowOn | None = None
         if ctx.payload.get("cascade_attendance"):
-            cascaded = await attendance_off_on(db)
+            cascaded, attendance_follow_on = await attendance_off_on(db)
         closed = await end_rounds_awaiting_results_on(
             db,
             actor_id=ctx.actor_id,
@@ -197,6 +202,7 @@ def results_off_change(
             lines=tuple(lines),
             then=tuple(then),
             follow_ons=(
+                *((attendance_follow_on,) if attendance_follow_on is not None else ()),
                 FollowOn(
                     HUB_REFRESH,
                     {"command": "`/module disable`"},

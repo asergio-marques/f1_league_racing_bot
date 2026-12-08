@@ -361,8 +361,8 @@ async def test_a_cancelled_round_is_left_alone(tmp_path, kwargs):
     assert await _recover(_bot(db_path)) == ([], [])
 
 
-async def test_weather_switched_off_keeps_its_forecasts(tmp_path):
-    """Disabling weather cancels its cleanup jobs; the catch-up must not run them anyway. Run
+async def test_the_sweep_asks_no_forecast_clean_up_while_weather_is_off(tmp_path):
+    """Disabling weather cancels its cleanup jobs, and the catch-up must not ask them anyway. Run
     through the start-up sweep with weather switched off, weather's step does not run, and no
     forecast clean-up is asked. The check-in's gate is attendance's own, in its clean-up change's
     check, and its clean-up is still asked."""

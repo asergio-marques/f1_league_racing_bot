@@ -135,13 +135,15 @@ def test_the_season_warning_says_it_cannot_be_switched_back():
 
 def test_the_cascade_is_announced_in_its_own_right():
     """The silent half of issue #114, and what attendance keeps (#449): its settings and its
-    channels stand for when it is switched back on."""
+    channels stand for when it is switched back on. Every check-in call still posted is replaced
+    by a note that it is no longer valid (#801)."""
     warning = _results_disable_warning(season_active=False, attendance=True)
 
     assert warning == (
         "⚠️ **Attendance goes with it.** Attendance depends on Results & Standings and "
         "cannot run alone. If you continue:\n"
         "• every check-in call, reminder and deadline still to come will stop;\n"
+        "• every check-in call still posted is replaced by a note that it is no longer valid;\n"
         "• Attendance cannot be switched back on once a season's placements are confirmed.\n"
         "Its settings and every division's check-in and attendance channels are kept for when "
         "it is switched back on; any channel deleted or put to another use meanwhile will be "
