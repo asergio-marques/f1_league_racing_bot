@@ -147,7 +147,6 @@ def test_a_sanction_empties_the_team_name_and_removes_the_team_image():
     assert "team_image" not in spec.image_data
 
 
-@pytest.mark.xfail(strict=True, reason="#731: the verdict card has no kind field to fill")
 @pytest.mark.parametrize(
     ("kind", "label"),
     [

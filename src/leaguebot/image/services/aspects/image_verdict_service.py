@@ -5,7 +5,7 @@ round. It declares **no collection at all** — no ordinal, no capacity, no floo
 the weather mystery notice had reached before it (Constitution XIV.10, v4.8.0).
 
 One template serves the three kinds of verdict. A post-race penalty, an appeal and an
-attendance sanction the bot enforced itself differ in the value of two fields and in no
+attendance sanction the bot enforced itself differ in the value of three fields and in no
 *field*, so they are one image type and one slot rather than siblings.
 
 Pure: no Discord, no database, no rasteriser. Everything that touches those lives in
@@ -43,6 +43,15 @@ STAGE_LABELS: dict[VerdictKind, str] = {
     VerdictKind.ATTENDANCE_SANCTION: "Attendance Sanction",
 }
 
+
+#: What the card's footer names, by kind: a penalty and an appeal are the stewards' verdict,
+#: an attendance sanction the bot enforced itself is not (#731). Title case, since the converter
+#: draws a text in the casing it carries and a template wanting capitals types them itself.
+KIND_LABELS: dict[VerdictKind, str] = {
+    VerdictKind.PENALTY: "Stewards' Verdict",
+    VerdictKind.APPEAL: "Stewards' Verdict",
+    VerdictKind.ATTENDANCE_SANCTION: "Attendance Sanction",
+}
 
 #: What a sanction's session line reads. The sanction was enforced against no session but
 #: concerns the round as a whole, so the line says so; it names the scope, never the kind (#731).
@@ -152,6 +161,10 @@ class VerdictDrawing:
         return STAGE_LABELS[self.kind]
 
     @property
+    def kind_label(self) -> str:
+        return KIND_LABELS[self.kind]
+
+    @property
     def names_a_session(self) -> bool:
         return self.kind is not VerdictKind.ATTENDANCE_SANCTION
 
@@ -250,6 +263,7 @@ def build_fill_spec(
     # "Attendance Sanction" stands on the stage (#731).
     place("session_name", drawing.session_line, quiet=True)
     place("verdict_stage", drawing.stage)
+    place("verdict_kind", drawing.kind_label)
 
     # The driver, and the flag that identifies them.
     place("driver_name", drawing.driver_name)
