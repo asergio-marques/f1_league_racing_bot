@@ -10,10 +10,11 @@ A league manager's message in a round's open submission channel is marked ⏳ at
 and `results.submission.turn` is asked for it, as the member's, on the round's own lane
 (``channel:<submission channel>``). Nothing waits in memory for the next paste. When its turn comes
 the change judges the paste against the session the round then expects (`judge`): a refused one is
-answered with its errors, logged as rejected (results spec :257) and the session asked for again;
+answered with its errors, logged as rejected (results spec, Submitting round results) and the session asked for again;
 so is one whose round was cancelled or whose fastest-lap override is not among the finishers, and
 every paste held back or refused at its save is logged the same way, with a `reason:` line
-(results spec :261). An accepted one is held back while another round of the division is being amended, or the
+(results spec, Submitting round results). An accepted one is held back while another round of the
+division is being amended, or the
 submission has been closed by a cancellation (`settle`), else saved scored by the season's points
 configuration (`save_session`), the channel told so and asked for the next session. The save reads
 again, inside itself, whether a cancellation's save has come since the turn was settled; where it
@@ -332,7 +333,7 @@ def _refused_paste_line(
     named: str, *, season_number: object, division_name: object, round_number: object,
     session: str, content: str, reason: str | None = None,
 ) -> str:
-    """The log channel's line for a results paste refused at its turn (results spec :261): who
+    """The log channel's line for a results paste refused at its turn (results spec, Submitting round results): who
     pasted it, the season, division, round and session, the paste as typed (to 500 characters)
     and, where *reason* is given, a `reason:` line beneath the round's.
 
@@ -649,7 +650,8 @@ def turn_steps(
         ).fetchall()
         if all(found["status"] == "CANCELLED" for found in entered):
             # No tables to carry the sessions' notes and no review: the league posts them in the
-            # results channel and asks the channel's closing back of this lane (results :363, :379).
+            # results channel and asks the channel's closing back of this lane (results spec,
+            # After submission of results and Revising results).
             order = list(SessionType)
             cancelled = sorted(
                 ((found["session_type"], int(found["id"])) for found in entered),

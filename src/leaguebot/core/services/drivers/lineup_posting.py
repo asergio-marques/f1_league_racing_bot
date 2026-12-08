@@ -183,8 +183,9 @@ class LineupPoster:
         its lineup at all, the text embed is the lineup.
 
         Either way the lineup is posted before the message it replaces is deleted, by a job after
-        it (Constitution XIV rule 8; image spec :706): this method deletes nothing and saves
-        nothing, and a refusal raises `StepFailedOnDiscord` for the queue to stop on. A picture
+        it (Constitution XIV rule 8; image spec, Lineup image generation, Generation and posting):
+        this method deletes nothing and saves nothing, and a refusal
+        raises `StepFailedOnDiscord` for the queue to stop on. A picture
         Discord refuses stands aside, so the text is posted in the same try, carrying Discord's
         reason as its problem for the job's line (image spec, "Lineup"); only a refused text post
         stops the lane.

@@ -969,7 +969,8 @@ async def replace_round_results_on(
 
     The table posted for an old session is carried onto the new session of the same type, as the
     message it replaces: the posting then takes the old table down once the new one stands, so an
-    amended table replaces the original rather than standing beside it (results spec :412). The
+    amended table replaces the original rather than standing beside it
+    (results spec, The three states of a round's results). The
     message ids of an old session whose type the resubmission does not enter are returned, each
     with the channel it was recorded as posted in (None where none was), for the caller to take
     down; they are otherwise lost with the old row. *now* is the time the new

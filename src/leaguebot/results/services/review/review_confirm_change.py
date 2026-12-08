@@ -13,8 +13,9 @@ at that job, with Retry and Discard; no id is saved.
 
 **The check** is the review's own (`_review_moved_on`, as a staging's), and that the submission
 channel can still be reached: where it cannot, the press is refused, the manager told the
-approval question could not be posted, and nothing is started (results :433). It is asked again as
-the change comes up to run.
+approval question could not be posted, and nothing is started
+(results spec, Penalties and appeals are settled in the submission channel). It is asked again
+as the change comes up to run.
 
 An amendment's review is confirmed alike, in its amend channel, its message kept in memory alone.
 
