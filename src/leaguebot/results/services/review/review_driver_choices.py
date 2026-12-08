@@ -44,10 +44,8 @@ MAX_LIST_OPTIONS = 25
 
 #: What the typed field is labelled, and what it says it takes (#720).
 TYPED_DRIVER_LABEL = "Driver's account name"
-TYPED_DRIVER_DESCRIPTION = (
-    "Their Discord account name, a test driver's test name, or their user ID: the round has too "
-    "many drivers for a list"
-)
+#: Discord refuses a label whose description runs past 100 characters, and the form with it.
+TYPED_DRIVER_DESCRIPTION = "Account name, test name or user ID: too many drivers for a list"
 CHOSEN_DRIVER_LABEL = "Driver"
 CHOSEN_DRIVER_DESCRIPTION = "The driver it is for"
 
