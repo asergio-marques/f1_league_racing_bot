@@ -120,7 +120,7 @@ SWITCHED_OFF = (
 #: What a permission Discord would not change on the signup channel leaves, for the reply, with
 #: the channel named.
 PERMISSIONS_LEFT = (
-    "The interaction role and the league admin role could not be taken off Send Messages on the "
+    "Send Messages could not be taken off the interaction role or the league admin role on the "
     "signup channel <#{channel_id}>: remove it by hand."
 )
 #: The same, for the log line `narrow_overwrites` writes. A notice beside the switch-off's outcome

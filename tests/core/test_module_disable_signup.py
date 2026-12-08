@@ -733,11 +733,6 @@ async def test_a_discarded_switch_off_leaves_the_overwrites_standing(tmp_path, m
     assert "still on" in updated_reply(interaction)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#800: the refusal notice does not yet say Send Messages could not be taken off the "
-    "interaction role or the league admin role",
-)
 @pytest.mark.parametrize("open_window", [False, True], ids=["window-closed", "window-open"])
 async def test_a_permissions_failure_does_not_fail_the_disable(tmp_path, open_window):
     """A module left half-disabled is worse than a channel with a stale overwrite: one is
