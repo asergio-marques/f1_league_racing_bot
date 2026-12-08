@@ -10,8 +10,8 @@ change's jobs are:
 
 - `plan_withdrawal`: reads the live season's divisions and their rounds through core, and weather's
   own `forecast_messages` by those round ids alone; for each division with a forecast standing it
-  plans the note and then that division's `delete_forecast` jobs (and, for a forecast posted in
-  parts, `delete_forecast_part`).
+  plans the note and then that division's `delete_forecast` jobs; each of those plans a
+  `delete_forecast_part` for every earlier part of its forecast when it runs.
 - `post_withdrawal_note`: the note to the division's forecast channel, sent silent and mentioning
   nobody (`send_notice`). A channel set and gone, or a send Discord refuses, raises
   `StepFailedOnDiscord` and stops the queue; a channel never set is answered "unset", the note
@@ -22,10 +22,11 @@ deletion by hand (`forecast_kept`).
 
 **The steps run while weather is off, and that is deliberate** (architecture.md, "Timed work and
 restarts"): the change is the switch-off's last act, telling the league that what weather leaves
-standing is void, so its note carries no weather-on guard (`still_due`), as the module's other
-posting jobs do, and the deletions it takes from `cancellation_steps` never had one. What guards
-it instead is its check, which drops it where weather is on again or no season is live. Neither can happen in a season: weather cannot be switched on once the season's
-placements are confirmed, and the withdrawal is asked in the save that switches it off. Pinned by
+standing is void, so its note carries no weather-on guard (`still_due`), unlike the module's
+other posting jobs, and the deletions it takes from `cancellation_steps` never had one. What
+guards it instead is its check, which drops it where weather is on again or no season is live.
+Neither can happen in a season: weather cannot be switched on once the season's placements are
+confirmed, and the withdrawal is asked in the save that switches it off. Pinned by
 `test_the_withdrawal_s_steps_run_while_weather_is_off`.
 
 Nothing here touches what weather keeps: the phases drawn, the forecast channels and the
@@ -113,8 +114,8 @@ async def standing_forecasts_on(
     db: aiosqlite.Connection,
 ) -> list[tuple[Division, tuple[PlannedStep, ...]]]:
     """Each division of the live season that has a forecast standing, with the `delete_forecast`
-    jobs (and `delete_forecast_part`) that would take them down, read on *db*: none where no
-    season is live. The season, its divisions and their rounds come through core; weather's own
+    jobs that would take them down (each plans the `delete_forecast_part` of its earlier parts
+    when it runs), read on *db*: none where no season is live. The season, its divisions and their rounds come through core; weather's own
     `forecast_messages` is then filtered by those round ids alone."""
     season = await live_season_on(db)
     if season is None:
