@@ -1,6 +1,27 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-08 — v14.21.0 → v14.22.0: MINOR — the forecast channel receives a switch-off note (issue #801)]
+  Version change    : 14.21.0 → 14.22.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-12-08 on
+                      #801 admits one more post to the forecast channel, a silent note that the
+                      division's standing forecasts are withdrawn, posted when the weather module
+                      is switched off mid-season, and carves it out of the "only while the weather
+                      module is enabled" condition the cancellation note keeps. No principle is
+                      added or removed.
+
+  Modified sections :
+    - Principle VII, Output Channel Discipline, item 1 (the per-division weather forecast
+      channel): the switch-off note joins the list of what the channel receives, and is stated
+      as the one post that follows the module's switching off.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Templates checked : .specify/templates/*.md cite principles by number only — no change needed.
+  Documents to follow: the weather, attendance and core specifications, the README and the guides,
+                      which follow in this change.
+  Deferred / TODO   : none.
+
 [2026-12-01 — v14.20.0 → v14.21.0: MINOR — a button is withdrawn once what it offers is decided or over (issue #750)]
   Version change    : 14.20.0 → 14.21.0
   Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-12-01 on
@@ -5998,9 +6019,13 @@ unless explicitly permitted by an active module (see below):
 1. **Per-division weather forecast channel** (one per division, configured at season setup):
    receives only Phase 1, Phase 2, Phase 3 public weather messages, the mystery-round notice
    standing in place of Phase 1, amendment invalidation notices, and a note that no forecast
-   is coming for a round, a division or a season that was cancelled, for that division. The
-   cancellation note is posted silently, pinging nobody, and only while the weather module is
-   enabled.
+   is coming for a round, a division or a season that was cancelled, for that division, and,
+   once the weather module is switched off mid-season, one note that the division's standing
+   forecasts are withdrawn and no longer valid (v14.22.0). The cancellation note is posted
+   silently, pinging nobody, and only while the weather module is enabled. The switch-off note
+   is the one post that follows the module's switching off, and is also posted silently,
+   pinging nobody; it is posted before the forecasts it replaces are deleted and no other post
+   follows it.
 2. **Calculation log channel** (one for the league, configured at bot setup): receives all phase
    computation logs, configuration mutation confirmations, and audit trail entries, and the
    record of every outcome of a command, button or form that acts — its successes, its
@@ -9259,4 +9284,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.21.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-01
+**Version**: 14.22.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-08
