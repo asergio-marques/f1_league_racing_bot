@@ -340,7 +340,7 @@ declares every attribute the builder attaches (`framework.md`, "How the code is 
 | `/division` | `division_cog` | `add`, `duplicate`, `delete`, `rename`, `amend`, `cancel`, `lineup-channel`, `calendar-channel`, `calendar-sync` |
 | `/round` | `round_cog` | `add`, `add-bulk`, `add-xml`, `amend`, `delete`, `cancel`, `rearm` |
 | `/driver` | `driver_cog` (the member's), `driver_test_cog` (test mode's) | `reassign`, `assign`, `assign-bulk`, `unassign`, `move`, `release`, `reject`, `sack`, in each |
-| `/team` | `team_cog` | `add`, `modify`, `remove`, `list`, `lineup`, `reserve-role` |
+| `/team` | `team_cog` | `add`, `modify`, `remove`, `list`, `lineup` |
 | `/module` | `module_cog` | `enable`, `disable` |
 | `/test-mode` | `test_mode_cog` | `toggle`, `nationality`, `advance`, `review`, `set-former-driver`, `purge`; `backup` (`save`, `lock`, `status`, `restore`); `roster` (`add`, `add-bulk`, `sign-up-bulk`, `remove`, `list`, `clear`) |
 | `/track` | `track_cog` | `list` |
@@ -459,7 +459,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.placements.confirm` | ✅ Confirm placements, mid-season | placements, the season back to Ongoing | roles, lineups |
 | `season.approve.tell`, `channel.tell` | an approval, or a mid-season confirmation, refused or discarded | none | one line in the review's channel |
 | `core.driver_*` (eight) | `/driver …` | the seats or the state, and the audit entry; `core.driver_assign_bulk` seats every driver of a pasted list, an entry for each | role moves, lineups (`core.driver_assign` and `core.driver_assign_bulk`: only for a seat confirmed at once; `core.driver_unassign`: none; `core.driver_reject`: role moves only; `core.driver_reassign`: role moves, the modules' jobs and the portrait's discard, no lineup) |
-| `core.team_*` (four) | `/team add`, `modify`, `remove`, `reserve-role` | the list and the role mapping, audited | role moves |
+| `core.team_*` (four) | `/team add`, `modify`, `remove`; `/team modify` on the Reserve team asks `core.team_reserve_role` | the list and the role mapping, audited | role moves |
 | `core.test_mode_toggle` | `/test-mode toggle` | the flag, the modules' part, the audit entries (its own and those the modules' part hands back); turned off, only the flag cleared: every fake driver is kept | the swap of the `/driver` and `/signup` commands, the jobs the modules hand back for what test mode posted, the backup deleted |
 | `core.test_mode_former_driver` | `/test-mode set-former-driver` | the flag and the audit entry | — |
 | `core.test_mode_purge` | `/test-mode purge` | `close`, last: a save writing the line | before it: one `choose` for each channel previewed, then one `delete_message` for each message it chose |
