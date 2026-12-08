@@ -555,14 +555,33 @@ async def test_there_is_one_format_and_the_amendment_uses_it(tmp_path, monkeypat
 # ---------------------------------------------------------------------------
 
 
-async def test_a_second_amendment_of_an_open_session_is_refused(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("round_format", "sessions"),
+    [
+        pytest.param(
+            "NORMAL", "— round 3, Race —", id="normal",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#720: the open-amendment refusal names a normal round's session by its "
+                       "stored code",
+            ),
+        ),
+        pytest.param("SPRINT", "— round 3, Feature Race —", id="sprint"),
+    ],
+)
+async def test_a_second_amendment_of_an_open_session_is_refused(
+    tmp_path, monkeypatch, round_format, sessions,
+):
     """**The record of the first held its snapshot.** Replacing it — which the old
     `INSERT OR REPLACE` did — threw away the only way back to the classification raced, and left
     the first channel's stages live over rows the second was rewriting. Round 3 is already being
     amended in channel 6666, its snapshot held. Alex asks to amend round 3 again: the queue's
     check at the ask refuses him at once, naming <#6666>; once it runs, no channel is created and
-    the first amendment's snapshot is untouched."""
-    league = await _league(tmp_path, monkeypatch)
+    the first amendment's snapshot is untouched.
+
+    The refusal names the open amendment's sessions as its round does (#720): "round 3, Race" on
+    a normal round, "round 3, Feature Race" on a sprint round."""
+    league = await _league(tmp_path, monkeypatch, round_format=round_format)
     async with get_connection(league.db_path) as db:
         await db.execute(
             "INSERT INTO round_amend_channels (round_id, channel_id, session_types, created_at, "
@@ -576,6 +595,7 @@ async def test_a_second_amendment_of_an_open_session_is_refused(tmp_path, monkey
 
     assert league.created == []
     assert "<#6666>" in acknowledgement(interaction)
+    assert sessions in acknowledgement(interaction)
     [row] = await _amendment_rows(league)
     assert row["pre_amendment_state"] == "{}"
 
