@@ -456,6 +456,15 @@ async def test_a_full_calendar_does_not_refuse_a_setup_round_amendment(tmp_path,
 # ---------------------------------------------------------------------------
 
 
+_MYSTERY_NAMES_NO_TRACK = (
+    "❌ A Mystery round names no track: its circuit is decided when it is run. "
+    "Leave `track` blank for Mystery rounds."
+)
+_MYSTERY_REFUSES_A_TRACK = (
+    "#710: the setup /round amend still drops a track given to a mystery round silently"
+)
+
+
 _STANDING = {"track": "Hungaroring", "format": "NORMAL", "scheduled_at": "2026-06-21T18:00:00"}
 
 
@@ -466,12 +475,6 @@ _STANDING = {"track": "Hungaroring", "format": "NORMAL", "scheduled_at": "2026-0
         pytest.param(2, {"format": _STANDING["format"]}, id="its_own_format"),
         pytest.param(2, {"scheduled_at": _STANDING["scheduled_at"]}, id="its_own_moment"),
         pytest.param(2, _STANDING, id="every_value_as_it_stands"),
-        pytest.param(1, {"track": "Hungaroring"}, id="a_track_for_a_trackless_mystery_round"),
-        pytest.param(
-            1,
-            {"track": "Hungaroring", "format": "MYSTERY"},
-            id="a_track_for_a_mystery_round_kept_a_mystery",
-        ),
     ],
 )
 async def test_a_setup_round_amended_to_what_stands_changes_nothing(
@@ -480,10 +483,8 @@ async def test_a_setup_round_amended_to_what_stands_changes_nothing(
     """The core specification's record of what changed: a command that changes nothing because
     nothing was asked of it records that nothing was changed. Season #1 is being set up, in
     Placements, Pro's round 2 standing at the Hungaroring, in the NORMAL format, on 21 June 2026
-    at 18:00 UTC, and its round 1 a mystery round with no track. The manager amends round 2 to
-    values it already holds, or gives round 1 a track, alone or with the MYSTERY format: a mystery
-    round names no track, so round 1 would stand as it does. The queue runs whatever was asked of
-    it. The reply says the round already holds those values and nothing was changed; Pro's rounds
+    at 18:00 UTC. The manager amends round 2 to values it already holds. The queue runs whatever
+    was asked of it. The reply says the round already holds those values and nothing was changed; Pro's rounds
     are as they were; no audit entry is written; and the log channel holds one line, in the
     success form, saying nothing changed and why."""
     from tests.support.change_queue import run_queue
@@ -548,6 +549,16 @@ async def test_a_setup_round_amended_to_what_stands_changes_nothing(
             {"scheduled_at": "2026-06-21T18:00:00"}, _clash(2, datetime(2026, 6, 21, 18, 0)),
             id="a-moment-another-round-holds",
         ),
+        pytest.param(
+            {"track": "Hungaroring"}, _MYSTERY_NAMES_NO_TRACK,
+            id="a_track_for_a_trackless_mystery_round",
+            marks=pytest.mark.xfail(strict=True, reason=_MYSTERY_REFUSES_A_TRACK),
+        ),
+        pytest.param(
+            {"track": "Hungaroring", "format": "MYSTERY"}, _MYSTERY_NAMES_NO_TRACK,
+            id="a_track_for_a_mystery_round_kept_a_mystery",
+            marks=pytest.mark.xfail(strict=True, reason=_MYSTERY_REFUSES_A_TRACK),
+        ),
     ],
 )
 async def test_every_setup_round_amendment_refusal_is_recorded(tmp_path, asked, reply):
@@ -558,8 +569,10 @@ async def test_every_setup_round_amendment_refusal_is_recorded(tmp_path, asked, 
     runs `/round amend` for Pro's round 1, with one thing wrong: no field given; division
     Nowhere, which does not exist; round 9, which Pro does not hold; track Nowhere Ring, which the
     bot does not know; a moment typed "soon"; format DRAG; the NORMAL format with no track for a
-    round that holds none; or 21 June at 18:00, the moment Pro's round 2 holds, which the core
-    specification refuses of every command that would create a clash. The manager gets the
+    round that holds none; 21 June at 18:00, the moment Pro's round 2 holds, which the core
+    specification refuses of every command that would create a clash; or the Hungaroring, alone
+    or with the MYSTERY format, for round 1, which would stand as a mystery round, and a mystery
+    round names no track (core specification, Mystery rounds). The manager gets the
     reply word for word and nothing else, nothing is asked of the change queue, Pro's rounds are
     as they were, and the log channel gets exactly one line, "⛔ `/round amend` refused for
     Admin (`<@4242>`) — " and the reply's first line."""
