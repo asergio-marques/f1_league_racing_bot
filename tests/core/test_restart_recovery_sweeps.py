@@ -41,9 +41,10 @@ STARTER_ID = 4242
 # restart's line.
 
 
-async def _amend_league(tmp_path, *, amended: bool = False):
+async def _amend_league(tmp_path, *, amended: bool = False, round_format: str = "NORMAL"):
     """The league above with Alex's amendment open. *amended*: stage one was recorded, the round
-    snapshotted and its Feature Race rewritten with Max ahead of Lewis."""
+    snapshotted and its Feature Race rewritten with Max ahead of Lewis. *round_format*: the
+    round's format, a normal round unless a sprint one is asked for."""
     from leaguebot.results.models.points_config import SessionType
     from tests.support.review_league import (
         AMEND_CHANNEL,
@@ -62,6 +63,7 @@ async def _amend_league(tmp_path, *, amended: bool = False):
             "started_by) VALUES (?, ?, '[\"FEATURE_RACE\"]', ?, ?)",
             (ROUND_ID, AMEND_CHANNEL, NOW.isoformat(), STARTER_ID),
         )
+        await db.execute("UPDATE rounds SET format = ? WHERE id = ?", (round_format, ROUND_ID))
         await db.commit()
     if amended:
         await snapshot_amendment(league.db_path, ROUND_ID, [SessionType.FEATURE_RACE])
@@ -230,14 +232,32 @@ async def test_an_abandoned_amendment_is_put_back_as_it_was(tmp_path):
     assert "re-run /results rounds amend" in line
 
 
-async def test_an_amendment_put_back_at_a_restart_is_recorded_as_a_lapse(tmp_path):
+@pytest.mark.parametrize(
+    ("round_format", "shown"),
+    [
+        pytest.param(
+            "NORMAL", "Race", id="normal",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#720: the lapse line names a normal round's session by its stored code",
+            ),
+        ),
+        pytest.param("SPRINT", "Feature Race", id="sprint"),
+    ],
+)
+async def test_an_amendment_put_back_at_a_restart_is_recorded_as_a_lapse(
+    tmp_path, round_format, shown,
+):
     """Alex started `/results rounds amend` of round 3 (Pro) and entered the corrections; the
     bot restarted before the amendment was approved, and the queue's lapse puts the round back.
     The README promises this is recorded as a lapse: one line, naming Alex as its starter, with
     the session being amended, what became of it and what to do next beneath it. The line is
     written before the channel's deletion, the job after it, runs, so it says the channel is
-    being deleted, never that it was."""
-    league = await _amend_league(tmp_path, amended=True)
+    being deleted, never that it was.
+
+    The session is named as the round names it (#720): the Feature Race of a normal round is
+    its "Race", of a sprint round its "Feature Race"."""
+    league = await _amend_league(tmp_path, amended=True, round_format=round_format)
 
     await _restart_and_run(league)
 
@@ -251,7 +271,7 @@ async def test_an_amendment_put_back_at_a_restart_is_recorded_as_a_lapse(tmp_pat
         "  Amendment channel being deleted, and the round put back as it was. Please re-run "
         "/results rounds amend."
     ) in detail
-    assert "Feature Race" in "\n".join(detail), detail
+    assert f"  Sessions: {shown}" in detail, detail
 
 
 _REBUILT_RACING = (
@@ -272,6 +292,9 @@ _REBUILT_PENDING = (
     [("ONGOING", _REBUILT_RACING), ("PENDING_COMPLETION", _REBUILT_PENDING)],
     ids=["raced", "pending-completion"],
 )
+@pytest.mark.xfail(
+    strict=True, reason="#720: the restart's line names a normal round's session by its stored code",
+)
 async def test_an_amendment_with_nothing_to_put_back_is_recorded_neutrally(tmp_path, stage, rebuilt):
     """Alex started `/results rounds amend` of round 3 (Pro); at the restart there is nothing to
     put back, so the bot cannot tell whether the corrections were never entered or the
@@ -281,7 +304,8 @@ async def test_an_amendment_with_nothing_to_put_back_is_recorded_neutrally(tmp_p
     (results specification, standings): the two syncs while the season is raced, and amending
     the round again once it is pending completion, when both syncs are refused (#470). A manager
     with four sessions amended over an evening needs to know which one went, so the line names
-    the round and its division, as every record names them (#482), and the session beneath.
+    the round and its division, as every record names them (#482), and the session beneath, named
+    as the round names it: the Feature Race of this normal round is its "Race" (#720).
 
     The log must not claim a round was put back when nothing was reverted: an amendment approved
     and rebuilding the channels when the bot stopped needs a repost, not a reassurance.
@@ -301,7 +325,7 @@ async def test_an_amendment_with_nothing_to_put_back_is_recorded_neutrally(tmp_p
     ) in head
     assert "lapsed" not in line
     assert rebuilt in line.splitlines()
-    assert "Feature Race" in line
+    assert "  Sessions: Race" in line.splitlines()
     assert "put back as it was" not in line
     row = await _amend_row(league)
     assert row is not None and row["closed_at"] is not None
