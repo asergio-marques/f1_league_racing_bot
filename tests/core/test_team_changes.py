@@ -1537,7 +1537,6 @@ async def test_a_team_modify_names_what_its_save_replaced_not_what_was_asked(
 _RESERVE_REASON = "Reserve team's role changed"
 
 
-@pytest.mark.xfail(strict=True, reason="#745: /team reserve-role is still a command")
 def test_the_reserve_team_s_role_has_no_command_of_its_own():
     """The `/team` commands as a league finds them in Discord: `reserve-role` is not among them,
     the Reserve team's role being set on `/team modify`'s form, and `add`, `modify` and `remove`

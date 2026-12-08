@@ -20,7 +20,7 @@ from leaguebot.core.services.drivers.team_changes import (
     list_lock_reply,
     season_done_reply,
 )
-from leaguebot.core.services.drivers.team_service import FULL_NAME_MAX, RESERVE_NAME, SHORTHAND_MAX
+from leaguebot.core.services.drivers.team_service import FULL_NAME_MAX, SHORTHAND_MAX
 from leaguebot.framework.utils.autocomplete import bounded_autocomplete
 from leaguebot.core.utils.team_autocomplete import team_autocomplete
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only, changes_nothing
@@ -545,47 +545,6 @@ class TeamCog(commands.Cog):
             "\n".join(lines).rstrip(),
             ephemeral=not public,
             on_first_sent=acknowledgement.sent,
-        )
-
-    # ------------------------------------------------------------------
-    # /team reserve-role  — set or clear the role for the Reserve team
-    # ------------------------------------------------------------------
-
-    @team.command(
-        name="reserve-role",
-        description="Set or clear the Discord role for the Reserve team.",
-    )
-    @app_commands.describe(
-        role="Role to grant to Reserve drivers. Omit (or leave blank) to clear the current mapping.",
-    )
-    @league_manager_only
-    async def team_reserve_role(
-        self,
-        interaction: discord.Interaction,
-        role: discord.Role | None = None,
-    ) -> None:
-        """Ask for the Reserve team's role to be set or cleared, on the same terms `/team modify`
-        sets a team's.
-
-        The change is one on the queue (`core/services/drivers/team_changes.py`), which refuses at once,
-        and again as the change starts, once the season is pending completion, and a role the bot
-        cannot grant or another team holds, as every team command does. The ask carries the role
-        the Reserve team held as the command was run (`was_role_id`, and `was_role_name` where the
-        server still has it), so that the change can name by name a role the save then finds still
-        held; see `modify_team`.
-        """
-        held = (await self.bot.team_service.resolve_server_team(RESERVE_NAME)).team
-        was_role_id = None if held is None else held["role_id"]
-        was_role = None if was_role_id is None else guild_of(interaction).get_role(int(was_role_id))
-        await self.bot.change_queue.ask(
-            TEAM_RESERVE_ROLE,
-            {
-                "role_id": None if role is None else role.id,
-                "role_name": None if role is None else role.name,
-                "was_role_id": was_role_id,
-                "was_role_name": None if was_role is None else was_role.name,
-            },
-            interaction=interaction, what=describe(interaction),
         )
 
 
