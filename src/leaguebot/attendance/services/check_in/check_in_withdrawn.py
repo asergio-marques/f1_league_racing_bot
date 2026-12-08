@@ -89,9 +89,12 @@ POST_WITHDRAWAL_NOTE = "post_withdrawal_note"
 #: The outcome the log line of a withdrawal wears.
 WITHDRAWN = "Check-in calls withdrawn"
 
-#: The command the withdrawal's line wears, whichever route asked it: attendance's own switch-off,
-#: or the one results' switch-off cascades into.
-_COMMAND = "/module disable attendance"
+#: The command a withdrawal's line wears where attendance's own switch-off asked it.
+SWITCH_OFF_COMMAND = "/module disable attendance"
+
+#: The command it wears where the results switch-off asked it, the one route besides attendance's
+#: own (attendance specification, head): the admin ran this, not attendance's command.
+CASCADE_COMMAND = "/module disable results"
 
 #: The command that sets a division's check-in channel, named where the note found none set.
 _CHANNEL_COMMAND = "/attendance channel rsvp"
@@ -108,11 +111,15 @@ def withdrawal_note(division_name: str) -> str:
     )
 
 
-def check_in_withdrawn_follow_on() -> FollowOn:
-    """The follow-on an attendance switch-off asks, however it is reached: the withdrawal. It
-    carries nothing, the line it writes naming attendance's own command."""
+def check_in_withdrawn_follow_on(command: str = CASCADE_COMMAND) -> FollowOn:
+    """The follow-on an attendance switch-off asks: the withdrawal. It carries *command*, the one
+    the admin ran, for the line it writes: attendance's own switch-off names its command
+    (`SWITCH_OFF_COMMAND`), while the switch-off the results cascade hands back names the cascade's
+    (`CASCADE_COMMAND`, the default)."""
     return FollowOn(
-        CHECK_IN_WITHDRAWN, {}, "Withdrawing the check-in calls after attendance was switched off"
+        CHECK_IN_WITHDRAWN,
+        {"command": command},
+        "Withdrawing the check-in calls after attendance was switched off",
     )
 
 
@@ -284,7 +291,7 @@ def check_in_withdrawn_change(
                     f"(ids {', '.join(ids)})",
                 ))
         return (
-            f"{ctx.named} | {_COMMAND} | {WITHDRAWN}"
+            f"{ctx.named} | {ctx.payload.get('command', SWITCH_OFF_COMMAND)} | {WITHDRAWN}"
             + records
             + failure_log_lines(failures),
         )

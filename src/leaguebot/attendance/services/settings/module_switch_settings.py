@@ -236,14 +236,14 @@ def _withdraw_check_ins() -> After:
     """The step that asks the withdrawal of the standing check-in calls once the flag is down.
 
     It does no work of its own and only asks the follow-on `AttendanceService.switch_off_on`
-    gives the cascade too (`check_in_withdrawn_follow_on`), as the hub's refresh does, so that
-    the withdrawal is a change of its own: a deletion Discord refuses stops the queue there,
-    which a setting's own steps never do. This step cannot fail, so its *fault_reply* is never
-    read.
+    gives the cascade too (`check_in_withdrawn_follow_on`, here naming this command and there the
+    cascade's), as the hub's refresh does, so that the withdrawal is a change of its own: a
+    deletion Discord refuses stops the queue there, which a setting's own steps never do. This
+    step cannot fail, so its *fault_reply* is never read.
     """
 
     async def run(_ctx: StepContext) -> StepResult:
-        return StepResult(follow_ons=(check_in_withdrawn_follow_on(),))
+        return StepResult(follow_ons=(check_in_withdrawn_follow_on(_DISABLE_COMMAND),))
 
     def fault_reply(_payload: dict[str, Any], reply: str) -> str:
         return reply
