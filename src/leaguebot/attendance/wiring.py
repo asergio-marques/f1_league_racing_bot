@@ -331,7 +331,8 @@ def sign_up_to_season_completed(bot: "LeagueBot") -> None:
 
 def register_change_types(bot: "LeagueBot") -> None:
     """Make the queue known attendance's kinds of change: the four check-in jobs and the answer,
-    `/attendance sync`, the module's switch, its eight settings and its channel settings."""
+    the withdrawal of the calls a switch-off leaves, `/attendance sync`, the module's switch, its
+    eight settings and its channel settings."""
     from leaguebot.attendance.services.settings.attendance_settings import (
         PENALTY_COLUMNS,
         attendance_config_settings,
@@ -342,10 +343,16 @@ def register_change_types(bot: "LeagueBot") -> None:
         check_in_answer_change,
     )
     from leaguebot.attendance.services.check_in.check_in_call import check_in_call_change
-    from leaguebot.attendance.services.check_in.check_in_clean_up import check_in_clean_up_change
+    from leaguebot.attendance.services.check_in.check_in_clean_up import (
+        check_in_clean_up_change,
+        check_in_deletes,
+    )
     from leaguebot.attendance.services.check_in.check_in_deadline import check_in_deadline_change
     from leaguebot.attendance.services.check_in.check_in_last_notice import (
         check_in_last_notice_change,
+    )
+    from leaguebot.attendance.services.check_in.check_in_withdrawn import (
+        check_in_withdrawn_change,
     )
     from leaguebot.attendance.services.settings.module_switch_settings import (
         module_off_attendance,
@@ -371,6 +378,12 @@ def register_change_types(bot: "LeagueBot") -> None:
         check_in_deadline_change(bot.attendance_service, now=lambda: bot.change_queue.now())
     )
     bot.change_queue.register(check_in_clean_up_change())
+    bot.change_queue.register(
+        check_in_withdrawn_change(
+            seasons=bot.season_service, modules=bot.module_service,
+            deletes=check_in_deletes(bot, bot.attendance_service),
+        )
+    )
     bot.change_queue.register(check_in_answer_change(bot.attendance_service, _check_in_view()))
     bot.change_queue.register(
         attendance_sync_change(
