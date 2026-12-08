@@ -138,6 +138,7 @@ async def test_the_form_offers_only_the_role_once_the_team_list_is_fixed():
     assert modal.role is not None
 
 
+@pytest.mark.parametrize("stage", [None, "ONGOING"], ids=["list-open", "list-fixed"])
 @pytest.mark.parametrize(
     "role_id, held", [(111, [111]), (None, [])], ids=["holding-a-role", "holding-none"]
 )
@@ -145,17 +146,22 @@ async def test_the_form_offers_only_the_role_once_the_team_list_is_fixed():
     strict=True,
     reason="#745: /team modify still refuses the Reserve team and sends it to /team reserve-role",
 )
-async def test_the_reserve_team_s_form_offers_its_role_alone_and_optional(role_id, held):
-    """No season is live, so the team list is open, and `/team modify team:Reserve` is run, the
-    Reserve team holding role 111, or holding none. The "Modify a team" form opens with the Role
-    field alone, never the shorthand or the full name, whatever the season's stage; the field is
-    optional, so it may be submitted empty, pre-filled with the role the Reserve team holds or
-    empty where it holds none, and its description says that leaving it empty clears the role.
+async def test_the_reserve_team_s_form_offers_its_role_alone_and_optional(role_id, held, stage):
+    """`/team modify team:Reserve` is run with no season live, so the team list is open, and
+    again with season 3 ongoing, its list fixed, the Reserve team holding role 111, or holding
+    none. The "Modify a team" form opens with the Role field alone, never the shorthand or the
+    full name, whatever the season's stage; the field is optional, so it may be submitted empty,
+    at every stage, pre-filled with the role the Reserve team holds or empty where it holds none,
+    and its description says that leaving it empty clears the role.
     Takes the place of "the Reserve team is sent to its own command"."""
     from leaguebot.core.cogs.team_cog import TeamCog, _TeamModifyModal
+    from leaguebot.core.models.season import SeasonStage
     from tests.support.undecorate import undecorate
 
-    cog = _modify_cog(team={
+    season = (
+        None if stage is None else MagicMock(season_number=3, stage=SeasonStage[stage])
+    )
+    cog = _modify_cog(season=season, team={
         **TEAM, "name": "Reserve", "full_name": "Reserve", "is_reserve": True, "role_id": role_id,
     })
     interaction = _interaction()
