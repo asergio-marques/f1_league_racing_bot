@@ -1917,7 +1917,7 @@ Only allowed when the season is in **SETUP** status.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `scope` | Choice | ✅ | Which store to read — `Season` or `Server` |
+| `scope` | Choice | ✅ | Which store to read: `Season`, the copy this season scores by, or `Server`, what you edit and what the next season starts from |
 
 Names every configuration in the chosen store, and under each the session types it actually carries points for. A configuration created but never filled in is marked as holding no entries, rather than looking identical to a complete one — it would otherwise reach a season as empty points.
 
@@ -1928,7 +1928,7 @@ Names every configuration in the chosen store, and under each the session types 
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `scope` | Choice | ✅ | Which store to read — `Season` or `Server` |
+| `scope` | Choice | ✅ | Which store to read: `Season`, the copy this season scores by, or `Server`, what you edit and what the next season starts from |
 | `name` | String | ✅ | Config name |
 | `session` | Choice | — | Optional: filter output to a specific session type |
 
