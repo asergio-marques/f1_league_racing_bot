@@ -672,6 +672,7 @@ async def _announce_heading(ctx: StepContext, drawing: ImageDrawing) -> StepResu
         round_number=context["round_number"],
         race_name=context.get("race_name"),
         country_name=context.get("country_name"),
+        mystery=bool(context.get("mystery")),
     )
     # The picture is drawn on the first try alone, a retry heading the batch in words (Constitution
     # XIV, rule 8); what it said is kept with every stop that follows, so that the try which posts

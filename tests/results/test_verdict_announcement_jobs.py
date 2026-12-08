@@ -494,7 +494,6 @@ async def test_a_banner_that_cannot_be_drawn_heads_the_verdicts_in_words(tmp_pat
     assert await _announced(league) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="#710: the verdict banner is never told the round is a mystery round")
 async def test_a_mystery_round_s_banner_names_the_mystery_grand_prix_and_flies_its_flag(
     tmp_path, monkeypatch,
 ):

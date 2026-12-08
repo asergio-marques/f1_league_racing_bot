@@ -17,6 +17,7 @@ import aiosqlite
 import discord
 
 from leaguebot.core.models.fault_source import FaultSource, source_of
+from leaguebot.core.models.round import RoundFormat
 from leaguebot.core.services.modules.image_drawing import picture_remedy
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.services.posting.notice_handler import send_notice
@@ -243,6 +244,9 @@ async def _get_announcement_context(db_path: str, round_id: int) -> dict:
     reads carries them. The `tracks` join is the one every other posting path makes --
     `image_verdict_post._round_context` and the weather path both -- so the banner cannot
     disagree with the card beneath it about what a round is called.
+
+    A mystery round holds no track record, and the context says so with ``mystery`` rather than
+    spell its names: the banner's model names it "Mystery Grand Prix" under the mystery flag.
     """
     async with get_connection(db_path) as db:
         facts = await season_service.round_facts_on(db, round_id)
@@ -266,6 +270,7 @@ async def _get_announcement_context(db_path: str, round_id: int) -> dict:
         "round_number": facts.round_number,
         "race_name": track["gp_name"] if track is not None else None,
         "country_name": track["country"] if track is not None else None,
+        "mystery": facts.format == RoundFormat.MYSTERY,
     }
 
 
