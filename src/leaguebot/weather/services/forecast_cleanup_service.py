@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
@@ -178,6 +178,7 @@ async def forecast_deletes_on(
     round_id: int | None = None,
     phases: Sequence[int] | None = None,
     clean_up: bool = False,
+    round_ids: Collection[int] | None = None,
 ) -> tuple[PlannedStep, ...]:
     """One `delete_forecast` job for each recorded forecast, in round, division, phase order, read
     on *db*, so that a save plans them from what it sees.
@@ -185,7 +186,9 @@ async def forecast_deletes_on(
     The clean-up a day after a round (T010, SC-005) asks for whichever of Phases 1 to 3, or a
     mystery round's notice, still stands for one round (*round_id* and *phases* given); the flush
     when test mode is switched off (T013, SC-004, FR-015) and the season end's for all of them
-    (neither given); a round's cancellation, for every one that round has (*round_id* alone). Each
+    (neither given); a round's cancellation, for every one that round has (*round_id* alone); a
+    module's switch-off, for every one the rounds of *round_ids* (the live season's, read through
+    core by the caller) have, none where *round_ids* is empty. Each
     job carries the round (and its
     number), division, phase and message it was planned for, and deletes that message alone: the
     deletion is a job of the change queue, whose refusal stops it, so nothing is deleted here.
@@ -200,6 +203,11 @@ async def forecast_deletes_on(
     if phases is not None:
         where.append(f"phase_number IN ({', '.join('?' for _ in phases)})")
         params.extend(phases)
+    if round_ids is not None:
+        if not round_ids:
+            return ()
+        where.append(f"round_id IN ({', '.join('?' for _ in round_ids)})")
+        params.extend(sorted(round_ids))
     cursor = await db.execute(
         "SELECT round_id, division_id, phase_number, message_id FROM forecast_messages "
         + (f"WHERE {' AND '.join(where)} " if where else "")
