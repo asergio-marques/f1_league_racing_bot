@@ -3504,9 +3504,6 @@ async def _round_audits(league) -> list[dict]:
         pytest.param(
             False, {"format": "MYSTERY"}, None,
             '"Bahrain International Circuit"', "null", id="a round made a mystery round",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#710: a round made a mystery round keeps its track"
-            ),
         ),
     ],
 )
@@ -3541,9 +3538,6 @@ async def test_amend_round_changes_the_field(
     assert entry["new_value"] == new_value
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#710: the modules are handed a round made mystery with its track kept"
-)
 async def test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleared(tmp_path):
     """A mystery round names no track (core specification, "Mystery rounds"), and each module
     judges the amendment as it will be saved. A subscriber recording what it is handed is signed
@@ -3631,11 +3625,6 @@ async def test_a_round_made_mystery_and_named_a_track_is_refused_on_the_queue(tm
             {"format": "MYSTERY"},
             [f"  track: {BAHRAIN} → none", "  format: Normal → Mystery"],
             id="a round made a mystery round",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#710: a round made a mystery round keeps its track, and the line says "
-                "nothing of it",
-            ),
         ),
     ],
 )
