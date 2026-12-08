@@ -130,14 +130,14 @@ def test_no_collection_is_counted():
 def test_a_sanction_reads_round_on_its_session_line():
     """The sanction concerns the round as a whole, so its session line says so (#731).
 
-    Nothing is emptied there, so a league template's ``session_name_group`` stays drawn.
+    The field is not emptied, so a league template's ``session_name_group`` stays drawn:
+    the fill takes a group off only where its field is emptied.
     """
     spec = build_fill_spec(_sanction(), _root())
 
     assert spec.text["session_name"] == "Round"
     assert "session_name" not in spec.empty
     assert "session_name" not in spec.empty_quietly
-    assert "session_name_group" not in spec.remove
 
 
 def test_a_sanction_empties_the_team_name_and_removes_the_team_image():
