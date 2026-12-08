@@ -260,8 +260,12 @@ async def _snapshot_staged_drivers_on(
     division_id: int,
     staged,
 ) -> list[dict]:
-    """Return current ``finishing_position``, ``post_race_time_penalties``, and
-    ``total_points`` for every driver referenced in *staged*, read on *db*. Used for audit log.
+    """Return the picture an approval's log entry takes of every driver referenced in *staged*,
+    read on *db*: one entry per driver, by driver, giving ``driver_user_id`` and the
+    championship ``total_points`` once, and beneath it ``sessions``, one entry for each session
+    of the round the driver has a result in, named by ``session_type`` and in running order
+    (sprint qualifying, sprint race, feature qualifying, feature race). A session gives its
+    ``finishing_position`` and ``session_points``, the fastest lap's bonus point included.
 
     Read on the connection it is handed, so a change's one save can take the picture before and
     after what it writes (#439).
@@ -271,17 +275,21 @@ async def _snapshot_staged_drivers_on(
     if not staged:
         return []
 
-    driver_ids = list({sp.driver_user_id for sp in staged})
+    driver_ids = sorted({sp.driver_user_id for sp in staged})
 
     placeholders = ",".join("?" * len(driver_ids))
     cursor = await db.execute(
         f"""
-        SELECT driver_user_id, finishing_position, postrace_time_penalties_ms
+        SELECT sr.session_type, driver_user_id, finishing_position,
+               points_awarded + fastest_lap_bonus AS session_points,
+               postrace_time_penalties_ms
         FROM race_session_results rsr
         JOIN session_results sr ON sr.id = rsr.session_result_id
         WHERE sr.round_id = ? AND rsr.driver_user_id IN ({placeholders})
         UNION ALL
-        SELECT driver_user_id, finishing_position, 0 AS postrace_time_penalties_ms
+        SELECT sr.session_type, driver_user_id, finishing_position,
+               points_awarded AS session_points,
+               NULL AS postrace_time_penalties_ms
         FROM qualifying_session_results qsr
         JOIN session_results sr ON sr.id = qsr.session_result_id
         WHERE sr.round_id = ? AND qsr.driver_user_id IN ({placeholders})
@@ -299,15 +307,28 @@ async def _snapshot_staged_drivers_on(
     driver_snaps = await compute_driver_standings_on(db, division_id, round_id)
     pts_map = {snap.driver_user_id: snap.total_points for snap in driver_snaps}
 
+    running_order = list(SessionType)
     result = []
-    for r in dsr_rows:
-        uid = r["driver_user_id"]
+    for uid in driver_ids:
+        rows = sorted(
+            (r for r in dsr_rows if r["driver_user_id"] == uid),
+            key=lambda r: running_order.index(SessionType(r["session_type"])),
+        )
+        sessions = []
+        for r in rows:
+            entry = {
+                "session_type": r["session_type"],
+                "finishing_position": r["finishing_position"],
+                "session_points": r["session_points"],
+            }
+            if SessionType(r["session_type"]).is_race:
+                entry["post_race_time_penalties"] = r["postrace_time_penalties_ms"]
+            sessions.append(entry)
         result.append(
             {
                 "driver_user_id": uid,
-                "finishing_position": r["finishing_position"],
                 "total_points": pts_map.get(current_of.get(uid, uid), 0),
-                "post_race_time_penalties": r["postrace_time_penalties_ms"],
+                "sessions": sessions,
             }
         )
     return result
