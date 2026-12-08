@@ -4,7 +4,7 @@ Written against specs/043-verdicts-image-generation/contracts/verdicts-catalogue
 Constitution XIV.2, XIV.3, XIV.10, XIV.11 and XIV.13.
 
 The verdict is the module's simplest catalogue: one template serving three kinds of
-verdict, told apart by the text on two fields, and declaring **no collection at all**. Only
+verdict, told apart by the text on three fields, and declaring **no collection at all**. Only
 the weather mystery notice had reached that before it.
 """
 from __future__ import annotations
@@ -50,6 +50,9 @@ EXPECTED_OPTIONAL = {
     "session_name_group",
     "driver_flag",
     "team_image",
+    # The footer's name for the kind of card (#731); optional, so a league template without
+    # it still draws.
+    "verdict_kind",
     # Every catalogue admits one (2026-09-02). No template the bot ships declares the slot.
     DIVISION_LOGO_FIELD,
 }
@@ -71,16 +74,13 @@ def test_mandatory_fields_are_exactly_the_eight_declared():
     assert set(_catalogue().mandatory) == EXPECTED_MANDATORY
 
 
+@pytest.mark.xfail(strict=True, reason="#731: the catalogue declares no verdict_kind field")
 def test_optional_fields_are_exactly_those_declared():
     assert set(_catalogue().optional) == EXPECTED_OPTIONAL
 
 
-def test_session_name_is_mandatory_though_it_may_be_drawn_empty():
-    """An attendance sanction determines it to be nothing, which XIV.3 holds is determined.
-
-    The template must still declare it, so the classification stays mandatory. Reading the
-    emptying as an unresolved mandatory field is the mistake this pins against.
-    """
+def test_session_name_is_mandatory():
+    """Every kind of verdict draws a session line, a sanction's reading "Round" (#731)."""
     assert "session_name" in _catalogue().mandatory
     assert "session_name" not in _catalogue().optional
 
@@ -146,6 +146,32 @@ def test_the_shipped_template_declares_every_mandatory_field():
 def test_the_shipped_template_declares_no_sibling_field():
     index = FieldIndex(_shipped_root())
     assert sibling_fields_declared(KEY, index.declared()) == []
+
+
+def _text_outside(element, skip) -> str:
+    """The text *element* carries, less that of the *skip* element and its descendants."""
+    if element is skip:
+        return ""
+    parts = [element.text or ""]
+    for child in element:
+        if not isinstance(child.tag, str):
+            parts.append(child.tail or "")
+            continue
+        parts.append(_text_outside(child, skip))
+        parts.append(child.tail or "")
+    return "".join(parts)
+
+
+@pytest.mark.xfail(strict=True, reason="#731: the shipped footer is fixed text, not a field")
+def test_the_shipped_template_draws_its_footer_from_the_kind_field():
+    """The footer names the kind of card from a field, never from fixed text (#731)."""
+    root = _shipped_root()
+    field = FieldIndex(root).resolve("verdict_kind")
+    assert field is not None
+
+    for element in root.iter("{http://www.w3.org/2000/svg}text"):
+        fixed = _text_outside(element, field)
+        assert "stewards' verdict" not in fixed.casefold(), fixed
 
 
 def test_the_shipped_template_declares_two_wrapped_fields_with_leading():

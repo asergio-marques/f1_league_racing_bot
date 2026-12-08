@@ -1,3 +1,4 @@
+import pytest
 
 
 # ---------------------------------------------------------------------------
@@ -222,11 +223,13 @@ def test_build_spec_draws_each_case_from_the_verdicts_template():
         assert spec.text["verdict_stage"]
 
 
-def test_build_spec_empties_the_session_and_team_for_a_sanction():
+@pytest.mark.xfail(strict=True, reason="#731: a sanction still empties its session line")
+def test_build_spec_reads_round_and_empties_the_team_for_a_sanction():
     from tests.support.image_sample_data import build_spec
 
     spec = build_spec("verdicts_template", _verdict_root(), variant="autosack")
-    assert "session_name" in spec.empty_quietly
+    assert spec.text["session_name"] == "Round"
+    assert "session_name" not in spec.empty_quietly
     assert "team_name" in spec.empty_quietly
     assert "team_image" in spec.remove
 

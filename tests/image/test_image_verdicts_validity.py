@@ -139,7 +139,7 @@ def test_a_template_missing_any_mandatory_field_is_refused(tmp_path, templates, 
     assert field_id in (report.reason or ""), report.reason
 
 
-def test_the_session_name_is_required_though_a_sanction_draws_it_empty(tmp_path, templates):
+def test_the_session_name_is_required(tmp_path, templates):
     """Mandatory classifies the *template*, not the value (XIV.3, v4.8.0)."""
     body = SOUND.replace(b'<text id="session_name">Race</text>', b"")
     report = _evaluate(tmp_path, body)

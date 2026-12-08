@@ -33,6 +33,7 @@ FULL_TEMPLATE = (
     b'<text id="penalty">P</text>'
     b'<text id="description">De</text>'
     b'<text id="justification">J</text>'
+    b'<text id="verdict_kind">F</text>'
     b"</svg>"
 )
 
@@ -122,20 +123,21 @@ def test_no_collection_is_counted():
     assert build_fill_spec(_penalty(), _root()).row_count is None
 
 
-# ── An attendance sanction: the session and the team come off ─────────────
+# ── An attendance sanction: the session reads "Round", the team comes off ──
 
 
-def test_a_sanction_empties_the_session_quietly_and_raises_no_notice():
-    """XIV.3's determined-empty: the value *is* nothing, and nothing is wrong.
+@pytest.mark.xfail(strict=True, reason="#731: a sanction still empties its session line")
+def test_a_sanction_reads_round_on_its_session_line():
+    """The sanction concerns the round as a whole, so its session line says so (#731).
 
-    The sanction label is never written into the session field: it stands on the stage
-    alone, and writing it twice says it under two headings.
+    Nothing is emptied there, so a league template's ``session_name_group`` stays drawn.
     """
     spec = build_fill_spec(_sanction(), _root())
 
-    assert "session_name" in spec.empty_quietly
+    assert spec.text["session_name"] == "Round"
     assert "session_name" not in spec.empty
-    assert "session_name" not in spec.text
+    assert "session_name" not in spec.empty_quietly
+    assert "session_name_group" not in spec.remove
 
 
 def test_a_sanction_empties_the_team_name_and_removes_the_team_image():
@@ -144,6 +146,25 @@ def test_a_sanction_empties_the_team_name_and_removes_the_team_image():
     assert "team_name" in spec.empty_quietly
     assert "team_image" in spec.remove
     assert "team_image" not in spec.image_data
+
+
+@pytest.mark.xfail(strict=True, reason="#731: the verdict card has no kind field to fill")
+@pytest.mark.parametrize(
+    ("kind", "label"),
+    [
+        (VerdictKind.PENALTY, "Stewards' Verdict"),
+        (VerdictKind.APPEAL, "Stewards' Verdict"),
+        (VerdictKind.ATTENDANCE_SANCTION, "Attendance Sanction"),
+    ],
+)
+def test_the_footer_follows_the_kind_of_card(kind, label):
+    """The kind field names the card: a sanction is not a stewards' verdict (#731)."""
+    drawing = _sanction() if kind is VerdictKind.ATTENDANCE_SANCTION else _penalty(kind=kind)
+    spec = build_fill_spec(drawing, _root())
+
+    assert spec.text["verdict_kind"] == label
+    assert "verdict_kind" not in spec.empty
+    assert "verdict_kind" not in spec.empty_quietly
 
 
 def test_a_sanction_still_draws_the_stage_and_the_driver():
@@ -215,8 +236,13 @@ def test_a_sanction_names_no_team_so_its_image_removal_is_quiet():
 # ── A template declaring less than the full set ───────────────────────────
 
 
+@pytest.mark.xfail(strict=True, reason="#731: a sanction still empties its session line")
 def test_a_field_the_template_does_not_declare_is_not_placed():
-    """An optional field absent from the template is not a failure (XIV.3)."""
+    """An optional field absent from the template is not a failure (XIV.3).
+
+    A league template declaring no ``verdict_kind`` draws a sanction with no footer and no
+    notice about it, its session line still reading "Round" (#731).
+    """
     lean = parse_svg_bytes(
         b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675">'
         b'<text id="division_name">D</text>'
@@ -235,3 +261,8 @@ def test_a_field_the_template_does_not_declare_is_not_placed():
     assert "team_name" not in spec.text
     assert "driver_flag" not in spec.image_data
     assert spec.text["division_name"] == "Pro Division"
+
+    sanction = build_fill_spec(_sanction(), lean)
+    for placed in (sanction.text, sanction.empty, sanction.empty_quietly):
+        assert "verdict_kind" not in placed
+    assert sanction.text["session_name"] == "Round"
