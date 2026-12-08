@@ -404,7 +404,6 @@ async def test_a_stage_prompt_is_posted_on_the_amendment_s_lane(tmp_path):
     pytest.param("reports", "PenaltyReviewView", id="report-stage"),
     pytest.param("appeals", "AppealsReviewView", id="appeals-stage"),
 ])
-@pytest.mark.xfail(strict=True, reason="#720: the review state has no is_sprint")
 async def test_each_amendment_stage_s_prompt_knows_whether_the_round_is_a_sprint(
     tmp_path, stage, view, round_format, is_sprint,
 ):
@@ -1733,6 +1732,9 @@ async def test_the_report_stage_offers_the_pardons_the_builder_s_hook_gives(monk
     channel = SimpleNamespace(id=AMEND_CHANNEL)
     monkeypatch.setattr(review_posting, "_league_guild", AsyncMock(return_value=MagicMock()))
     monkeypatch.setattr(review_posting, "_channel", lambda *_args: channel)
+    # The job reads the round's format on a connection of its own; the stub holds no database.
+    monkeypatch.setattr(stages, "get_connection", lambda _path: AsyncMock())
+    monkeypatch.setattr(stages, "_round_names", AsyncMock(return_value=(3, "Pro", 1, False)))
     ctx = SimpleNamespace(
         db_path="unused.db", bot=MagicMock(), kept=None,
         step_payload={"channel_id": AMEND_CHANNEL, "round_id": ROUND_ID,

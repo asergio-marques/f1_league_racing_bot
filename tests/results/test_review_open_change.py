@@ -732,10 +732,8 @@ async def test_the_sessions_are_offered_in_racing_order(tmp_path):
 
 
 @pytest.mark.parametrize("round_format, is_sprint", [
-    pytest.param("NORMAL", False, id="normal",
-                 marks=pytest.mark.xfail(strict=True, reason="#720: the review state has no is_sprint")),
-    pytest.param("SPRINT", True, id="sprint",
-                 marks=pytest.mark.xfail(strict=True, reason="#720: the review state has no is_sprint")),
+    pytest.param("NORMAL", False, id="normal"),
+    pytest.param("SPRINT", True, id="sprint"),
 ])
 async def test_the_state_carries_the_round_and_division_it_describes(tmp_path, round_format, is_sprint):
     """Every prompt the steward sees is titled from these, and the round number is what

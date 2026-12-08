@@ -796,6 +796,7 @@ async def run_amendment_review_stages(
     division_name: str,
     session_types: list[SessionType],
     attendance: AttendanceAfterReview,
+    is_sprint: bool = False,
 ) -> "PenaltyReviewState":
     """Replay a settled round's report and appeal stages in the amendment channel (#345).
 
@@ -818,6 +819,9 @@ async def run_amendment_review_stages(
 
     *attendance* is the hook the change type was built with: it says which of the round's pardons
     the review may offer, so results reads nothing of attendance's switch itself.
+
+    *is_sprint* says whether the round is a sprint round, which is how the review names its
+    sessions (#720).
 
     Returns the state the screens share. The approvals happen through the screens themselves.
     """
@@ -858,6 +862,7 @@ async def run_amendment_review_stages(
         round_number=round_number,
         division_name=division_name,
         is_amendment=True,
+        is_sprint=is_sprint,
     )
 
     view = PenaltyReviewView(state=state)

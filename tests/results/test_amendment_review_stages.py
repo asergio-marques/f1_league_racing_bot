@@ -174,7 +174,6 @@ async def test_the_state_is_marked_an_amendment(tmp_path):
     assert state.is_amendment is True
 
 
-@pytest.mark.xfail(strict=True, reason="#720: run_amendment_review_stages takes no is_sprint")
 @pytest.mark.parametrize("is_sprint", [True, False], ids=["sprint", "normal"])
 async def test_the_state_knows_whether_the_round_is_a_sprint(tmp_path, is_sprint):
     """Round 3 of Pro is amended, the stage's prompt posted with the round's format handed in:

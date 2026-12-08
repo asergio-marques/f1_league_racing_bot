@@ -9,7 +9,7 @@ import aiosqlite
 import discord
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.core.models.round import RoundStatus
+from leaguebot.core.models.round import RoundFormat, RoundStatus
 from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.results.models.points_config import SessionType
@@ -89,6 +89,7 @@ async def _build_penalty_review_state(
 
     round_number: int = facts.round_number if facts else 0
     division_name: str = facts.division_name if facts else ""
+    is_sprint = facts is not None and facts.format is RoundFormat.SPRINT
 
     _stype_order = list(SessionType)
     session_types_present = sorted(
@@ -109,6 +110,7 @@ async def _build_penalty_review_state(
         attendance=attendance,
         round_number=round_number,
         division_name=division_name,
+        is_sprint=is_sprint,
     )
 
 
