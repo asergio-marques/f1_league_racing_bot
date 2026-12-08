@@ -436,10 +436,12 @@ recorded answers, never refused, with no lock moment.
 so the framework names no such kind) takes down what a switch-off would otherwise leave standing for
 good: the day-after clean-up is dropped once the module is off, and the calls' buttons record
 nothing. It is a change of its own and not a step of the setting, because a setting's steps never
-hold up the queue and a deletion Discord refuses must. Two routes ask it, both with the follow-on
-`switch_off_on` gives back (`check_in_withdrawn_follow_on`, which the cascade is handed through
-results' `attendance_off_on` and asks as given, naming no kind of attendance's): the plain
-switch-off's `WITHDRAW_CHECK_INS` step, and results' switch-off where it takes attendance with it.
+hold up the queue and a deletion Discord refuses must. Two routes ask it, both through
+`check_in_withdrawn_follow_on`, which carries the command the admin ran for the log line: the plain
+switch-off's `WITHDRAW_CHECK_INS` step builds it with `SWITCH_OFF_COMMAND`, and the cascade asks, as
+given and naming no kind of attendance's, the one `switch_off_on` hands back through results'
+`attendance_off_on`, which names `CASCADE_COMMAND` (results' switch-off, where it takes attendance
+with it).
 
 - **`plan_withdrawal`** reads the live season, its divisions and each division's rounds through core
   (`live_season_on`, `season_divisions_on`, `division_rounds_in_order_on`), and attendance's own
@@ -467,9 +469,9 @@ The log line is written through the change's `finished_lines`, only where a call
 check-in of each round beneath it (`checkin_record`, which `take_down_call` reads before it deletes,
 and returns on its result whether the job succeeds or is discarded) and any division whose note
 found no channel set. It is written as the outcome of the command the admin ran, attendance's own
-or the results one it cascaded from (the attendance specification's opening rules), and its
-text is the `WITHDRAWN` constant. The code in a job never calls
-`post_log` (`architecture.md`, "Errors and failures").
+or the results one it cascaded from (the attendance specification's opening rules), and its text is
+the `WITHDRAWN` constant. The code in a job never calls `post_log` (`architecture.md`, "Errors and
+failures").
 
 ### The steps that cannot be discarded
 

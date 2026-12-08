@@ -308,10 +308,9 @@ step. It is a bot change with one opening step and two kinds of job:
    weather specification's opening rules.
 2. **`post_withdrawal_note`** sends the note to the division's forecast channel through the notice
    handler (`send_notice`), with its mentions and its silence stated by the caller, and keeps no id.
-   It goes before any deletion of the division. A channel set and gone, or
-   a refused send, raises `StepFailedOnDiscord` and stops the lane; a channel never set is answered
-   "unset", the note is skipped and the division is named in the log, its forecasts still being
-   deleted.
+   It goes before any deletion of the division. A channel set and gone, or a refused send, raises
+   `StepFailedOnDiscord` and stops the lane; a channel never set is answered "unset", the note is
+   skipped and the division is named in the log, its forecasts still being deleted.
 
 A deletion Discord refuses stops the lane, and a Discard names the forecast for deletion by hand
 through `forecast_kept`, as a season's end does.
@@ -462,17 +461,17 @@ Answers to `architecture.md`, "Posting to Discord".
 A forecast is a standing post: posted through the standing-post handler (`post_standing`),
 superseded by the next phase's, and deleted through the same handler (`delete_standing`) from the
 channel and message ids recorded when it was posted, whether it went as text or as a graphic. The
-mystery notice is a standing post of the same kind. Three posts are notices, sent through the notice
-handler (`send_notice`, the cancellation note through core's `post_cancellation_notice`) with
-mentions as the weather specification's "Changes to a round after generation" has them: the note
-that a round, division or season was called off (`cancellation_notice`), and the notice that the
-forecasts no longer stand (`notify_invalidation`). The third is the switch-off's note that the
-division's forecasts are withdrawn (`forecasts_withdrawn.post_withdrawal_note`), sent silent and
+mystery notice is a standing post of the same kind. Three posts are notices, sent through the
+notice handler (`send_notice`, the cancellation note through core's `post_cancellation_notice`).
+Two carry mentions as the weather specification's "Changes to a round after generation" has them:
+the note that a round, division or season was called off (`cancellation_notice`), and the notice
+that the forecasts no longer stand (`notify_invalidation`). The third is the switch-off's note that
+the division's forecasts are withdrawn (`forecasts_withdrawn.post_withdrawal_note`), sent silent and
 mentioning nobody as the weather specification's opening rules have it. It goes through
 `send_notice` direct because it is not a cancellation notice, and `post_cancellation_notice` is
 core's own part of a cancellation (`core.md`, "Posting to Discord"). None is edited or deleted
-later, so none keeps its id. A
-phase's calculation and BLOCKED lines are log lines ("The forecast change and its steps").
+later, so none keeps its id. A phase's calculation and BLOCKED lines are log lines ("The forecast
+change and its steps").
 
 A forecast is found again through `forecast_messages.message_ids` and `channel_id`: a forecast
 posted in parts deletes every part, and one posted before the channel was recorded is looked for in
