@@ -102,7 +102,6 @@ DELETE_TIMER = "signup_channel_delete"
 OTHER = 107
 
 #: Why a test fails until #800 is built.
-NARROWS = "#800: the switch-off still clears every overwrite rather than narrowing two roles'"
 REWORDED = "#800: the switch-off still says the bot's permissions are removed"
 MOVED_WHILE_OFF = "#800: a base role changed while signup is off still leaves the kept channel alone"
 
@@ -643,7 +642,6 @@ def _narrowed(*, league_own: bool = False) -> discord.PermissionOverwrite:
     return overwrite
 
 
-@pytest.mark.xfail(strict=True, reason=NARROWS)
 async def test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_roles_posting(
     tmp_path
 ):
@@ -684,7 +682,6 @@ async def test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_rol
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=NARROWS)
 async def test_a_league_admin_role_that_has_been_deleted_is_stepped_over(tmp_path):
     """The league's admin role has been deleted from the server, its overwrite on the signup
     channel (620) with it. Manager 77 switches signup off and the queue runs: the interaction role
@@ -703,7 +700,6 @@ async def test_a_league_admin_role_that_has_been_deleted_is_stepped_over(tmp_pat
     }
 
 
-@pytest.mark.xfail(strict=True, reason=NARROWS)
 async def test_a_server_with_no_configuration_row_narrows_nothing(tmp_path):
     """The interaction role and the league admin role come from the server config, and a server
     without one is a broken state that must not stop the module being disabled: the switch-off
@@ -1137,8 +1133,7 @@ def _hiding(channel: Any, standing: dict[Any, discord.PermissionOverwrite]) -> d
 @pytest.mark.parametrize(
     "switched_off",
     [
-        pytest.param(True, id="as the switch-off leaves it",
-                     marks=pytest.mark.xfail(strict=True, reason=NARROWS)),
+        pytest.param(True, id="as the switch-off leaves it"),
         pytest.param(False, id="cleared by hand"),
     ],
 )
