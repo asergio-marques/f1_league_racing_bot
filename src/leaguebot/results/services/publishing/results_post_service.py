@@ -502,13 +502,16 @@ async def rescore_season(db: aiosqlite.Connection, season_id: int) -> None:
 
 async def _get_heading_context(
     db_path: str, round_id: int
-) -> tuple[int | None, str]:
-    """Return (season_number, division_name) for building result headings."""
+) -> tuple[int | None, str, bool]:
+    """Return (season_number, division_name, mystery) for building result headings.
+
+    *mystery* is whether the round is a mystery round, which its pictures are told.
+    """
     async with get_connection(db_path) as db:
         facts = await round_facts_on(db, round_id)
     if facts is None:
-        return None, "Unknown"
-    return facts.season_number, facts.division_name
+        return None, "Unknown", False
+    return facts.season_number, facts.division_name, facts.format == RoundFormat.MYSTERY
 
 
 async def _get_primary_session_label(db_path: str, round_id: int) -> str:
@@ -612,6 +615,11 @@ async def produce_session_results(
 ) -> PostedTable:
     """Format and send a single session result, saving and deleting nothing.
 
+    *track_name* is the name the round's picture is headed with: its grand prix, read from the
+    track registry, and not the circuit it is held at.
+    Where the round is a mystery round the picture is told so and names "Mystery Grand Prix"
+    whatever this holds.
+
     Returns what was posted (:class:`PostedTable`): the messages sent and the ids of the
     message the session's results stood in before, which are left standing. The caller saves
     the ids and takes the old posting down once the new one stands.
@@ -671,7 +679,9 @@ async def produce_session_results(
             fastest_lap_override=fastest_lap_override,
         )
 
-    season_number, division_name = await _get_heading_context(db_path, session_result.round_id)
+    season_number, division_name, mystery = await _get_heading_context(
+        db_path, session_result.round_id
+    )
     season_prefix = f"Season {season_number} " if season_number is not None else ""
     heading = f"**{season_prefix}{division_name} Round {round_number} — {session_label}**"
 
@@ -709,6 +719,7 @@ async def produce_session_results(
                     points_map=points_map,
                     round_number=round_number,
                     race_name=track_name,
+                    mystery=mystery,
                     is_sprint=is_sprint,
                     result_status=result_status
                     or await _get_result_status(db_path, session_result.round_id),
@@ -776,7 +787,9 @@ async def produce_cancelled_session_line(
     """
     session_type = SessionType(session_result.session_type)
     session_label = results_formatter.format_session_label(session_type, is_sprint=is_sprint)
-    _season, division_name = await _get_heading_context(db_path, session_result.round_id)
+    _season, division_name, _mystery = await _get_heading_context(
+        db_path, session_result.round_id
+    )
     async with get_connection(db_path) as db:
         stored = await (
             await db.execute(
@@ -876,6 +889,11 @@ async def produce_standings(
 ) -> list[PostedTable]:
     """Format and post (or edit-in-place) the driver and team standings, saving nothing.
 
+    *track_name* is the name the standings pictures give the round they follow: its grand prix,
+    read from the track registry, and not the circuit it is held at.
+    Where the round is a mystery round the pictures are told so and name "Mystery Grand Prix"
+    whatever this holds.
+
     With *fresh* the text is never edited in place: it is posted as a new message at the bottom of
     the channel and the whole of what stood is handed back to be taken down, as a rebuild of a
     division (an amendment's) needs, a repost being a new message.
@@ -916,7 +934,7 @@ async def produce_standings(
         await team_names_for_instances(db_path, [s.team_instance_id for s in team_snapshots]),
     )
 
-    season_number, division_name = await _get_heading_context(db_path, round_id)
+    season_number, division_name, mystery = await _get_heading_context(db_path, round_id)
     season_prefix = f"Season {season_number} " if season_number is not None else ""
     if occasion.names_a_round:
         primary_session_label = await _get_primary_session_label(db_path, round_id)
@@ -969,6 +987,7 @@ async def produce_standings(
                     division_tier=await _get_division_tier(db_path, division_id),
                     season_number=season_number,
                     race_name=track_name,
+                    mystery=mystery,
                     occasion=occasion,
                 )
                 drawn = await drawing.draw_standings(

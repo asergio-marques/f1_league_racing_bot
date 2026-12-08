@@ -58,6 +58,7 @@ from tests.support.season_league import (
     MCLAREN,
     PRO,
     PRO_ROLE,
+    _admin_interaction,
     _refusing_delete,
     amend_round,
     amendment_changes,
@@ -3490,17 +3491,25 @@ async def _round_audits(league) -> list[dict]:
 
 
 @pytest.mark.parametrize(
-    ("mystery", "old_value"),
+    ("mystery", "asked", "track", "old_value", "new_value"),
     [
         pytest.param(
-            False, '"Bahrain International Circuit"', id="a named track",
+            False, {"track": SILVERSTONE}, SILVERSTONE,
+            '"Bahrain International Circuit"', '"Silverstone Circuit"', id="a named track",
         ),
         pytest.param(
-            True, "null", id="a mystery round naming none",
+            True, {"track": SILVERSTONE, "format": "NORMAL"}, SILVERSTONE,
+            "null", '"Silverstone Circuit"', id="a mystery round naming none",
+        ),
+        pytest.param(
+            False, {"format": "MYSTERY"}, None,
+            '"Bahrain International Circuit"', "null", id="a round made a mystery round",
         ),
     ],
 )
-async def test_amend_round_changes_the_field(tmp_path, mystery, old_value):
+async def test_amend_round_changes_the_field(
+    tmp_path, mystery, asked, track, old_value, new_value
+):
     """`/round amend` was dead on arrival: its opening SELECT asked `divisions` for a
     `division_id` column, which that table has never had, so every amendment of an active
     season's round raised `no such column: d.division_id` and the league was told the
@@ -3510,7 +3519,10 @@ async def test_amend_round_changes_the_field(tmp_path, mystery, old_value):
     round with no track, is amended to Silverstone Circuit, the mystery round to the NORMAL
     format with it, and the queue run: the round holds the new track, and its record names the
     change from the old, each value as JSON: the old track in quotes, or null where there was
-    none, and the new one in quotes.
+    none, and the new one in quotes. Amended to the MYSTERY format alone (a round made a mystery
+    round), the round at Bahrain names no track afterwards, as a mystery round names none (core
+    specification, "Mystery rounds"), and its record names the track going from Bahrain
+    International Circuit to null.
     """
     league = await ongoing_league(tmp_path)
     await _place(league, at=timedelta(days=90))
@@ -3518,14 +3530,74 @@ async def test_amend_round_changes_the_field(tmp_path, mystery, old_value):
         await league.write(
             "UPDATE rounds SET format = 'MYSTERY', track_name = NULL WHERE id = ?", AM_3
         )
-        await _amend(league, track=SILVERSTONE, format="NORMAL")
-    else:
-        await _amend(league, track=SILVERSTONE)
+    await _amend(league, **asked)
 
-    assert (await _round(league))["track_name"] == SILVERSTONE
+    assert (await _round(league))["track_name"] == track
     [entry] = [a for a in await _round_audits(league) if a["change_type"] == "round.track_name"]
     assert entry["old_value"] == old_value
-    assert entry["new_value"] == '"Silverstone Circuit"'
+    assert entry["new_value"] == new_value
+
+
+async def test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleared(tmp_path):
+    """A mystery round names no track (core specification, "Mystery rounds"), and each module
+    judges the amendment as it will be saved. A subscriber recording what it is handed is signed
+    up to the bot's `amendment_judged`, after attendance and weather. Am's round 3, 90 days out at
+    Bahrain International Circuit in the NORMAL format, is amended to the MYSTERY format alone,
+    confirmed and run through the change queue. The subscriber is asked at least once outside the
+    save and once inside it, every time handed the format MYSTERY with the track cleared, and the
+    round is saved a mystery round holding no track."""
+    from leaguebot.core.models.round import RoundFormat
+
+    league = await ongoing_league(tmp_path)
+    await _place(league, at=timedelta(days=90))
+    handed: list[tuple[bool, dict[str, Any]]] = []
+
+    async def recording(db, rnd, changes, *, moment, now):
+        handed.append((db is not None, dict(changes)))
+
+    league.bot.amendment_judged.subscribe(recording)
+
+    await _amend(league, format="MYSTERY")
+
+    assert {in_the_save for in_the_save, _ in handed} == {False, True}
+    assert all(
+        changes == {"format": RoundFormat.MYSTERY, "track_name": None} for _, changes in handed
+    ), handed
+    rnd = await _round(league)
+    assert (rnd["format"], rnd["track_name"]) == ("MYSTERY", None)
+
+
+async def test_a_round_made_mystery_and_named_a_track_is_refused_on_the_queue(tmp_path):
+    """A mystery round names no track (core specification, "Mystery rounds"; owner, ruling 1),
+    and the rules are judged again when the amendment is confirmed. Am's round 3, 90 days out at
+    Bahrain International Circuit in the NORMAL format, is asked of the change queue straight,
+    as its Confirm asks it, the MYSTERY format and Silverstone Circuit together. The queue
+    refuses it at once with the one reason, in the words Confirm uses, saves no change, and the
+    round stands at Bahrain in the NORMAL format once the queue has run."""
+    league = await ongoing_league(tmp_path)
+    await _place(league, at=timedelta(days=90))
+    rnd = await _round(league)
+    press = _admin_interaction(league, "round amend")
+
+    asked = await league.bot.change_queue.ask(
+        "season.round.amend",
+        {
+            "round_id": AM_3, "round_number": 3, "division_id": rnd["division_id"],
+            "division_name": "Am",
+            "changes": [["format", "MYSTERY"], ["track_name", SILVERSTONE]],
+        },
+        interaction=press, what="`/round amend` (round 3)",
+    )
+    await run_queue(league.bot)
+
+    assert asked is None
+    assert NO_LONGER + (
+        "A Mystery round names no track: its circuit is decided when it is run. Leave track out "
+        "when changing the format to Mystery."
+    ) + NOTHING_CHANGED in _said_to(press)
+    assert await amendment_changes(league) == []
+    rnd = await _round(league)
+    assert (rnd["format"], rnd["track_name"]) == ("NORMAL", BAHRAIN)
 
 
 # ---------------------------------------------------------------------------
@@ -3538,25 +3610,42 @@ async def test_amend_round_changes_the_field(tmp_path, mystery, old_value):
 # save: the core specification's "The record of what changed".
 
 
+@pytest.mark.parametrize(
+    ("asked", "lines"),
+    [
+        pytest.param(
+            {"track": SILVERSTONE, "format": "SPRINT"},
+            [f"  track: {BAHRAIN} → {SILVERSTONE}", "  format: Normal → Sprint"],
+            id="a new track and format",
+        ),
+        pytest.param(
+            {"format": "MYSTERY"},
+            [f"  track: {BAHRAIN} → none", "  format: Normal → Mystery"],
+            id="a round made a mystery round",
+        ),
+    ],
+)
 async def test_a_round_amendment_writes_one_line_naming_the_member_the_round_and_each_change(
-    tmp_path,
+    tmp_path, asked, lines,
 ):
     """Admin amends Am's round 3 from Bahrain International Circuit in the NORMAL format to
     Silverstone Circuit in the SPRINT format. One line is written, in the success form, naming
     Admin and `/round amend`, the round, and each field from what to what, named as the
-    command's parameter (`track`) rather than by its column."""
+    command's parameter (`track`) rather than by its column. Amended to the MYSTERY format alone
+    (a round made a mystery round), the round loses its track, and the line names that too:
+    the track from Bahrain International Circuit to none."""
     league = await ongoing_league(tmp_path)
     await _place(league, at=timedelta(days=90))
 
-    await _amend(league, track=SILVERSTONE, format="SPRINT")
+    await _amend(league, **asked)
 
     [line] = _success_lines(league)
     head, _, body = line.partition("\n")
     assert head == "Admin (`<@77>`) | /round amend | Success"
     assert "round 3" in body.lower()
     changes = body.splitlines()
-    assert f"  track: {BAHRAIN} → {SILVERSTONE}" in changes
-    assert "  format: Normal → Sprint" in changes
+    for expected in lines:
+        assert expected in changes
     assert "track_name" not in body
 
 

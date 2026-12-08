@@ -70,6 +70,27 @@ class TestGetTrackByName:
 
 
 # ---------------------------------------------------------------------------
+# grand_prix_on — what a results or standings picture names a round by
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    ("track_name", "expected"),
+    [
+        pytest.param("Silverstone Circuit", "British Grand Prix", id="a-registered-circuit"),
+        pytest.param("Silverstone", "Silverstone", id="a-circuit-the-registry-lacks"),
+        pytest.param(None, "", id="no-track"),
+    ],
+)
+async def test_a_circuit_is_named_by_its_grand_prix(db, track_name, expected) -> None:
+    """A registered circuit is named by its grand prix; one the registry lacks by the circuit
+    itself, so that a mandatory field is never left blank; and a round with no track by
+    nothing."""
+    from leaguebot.core.services.rounds.track_service import grand_prix_on
+
+    assert await grand_prix_on(db, track_name) == expected
+
+
+# ---------------------------------------------------------------------------
 # resolve_track_name
 # ---------------------------------------------------------------------------
 

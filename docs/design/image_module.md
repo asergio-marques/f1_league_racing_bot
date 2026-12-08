@@ -521,6 +521,14 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   preview deals one such row: the standings preview the driver `fabricate_unseated_driver` picks,
   handed through `PreviewSources.standings_drawings`, and the attendance preview the driver
   `fabricate_attendance_records` marks sacked (`build_attendance_preview`).
+- **A mystery round is said, never spelled, by its drawing.** `ResultsDrawing`, `StandingsDrawing`
+  (after a round) and `VerdictBannerDrawing` carry `mystery` and spell `MYSTERY_GRAND_PRIX` (the
+  banner `MYSTERY_DATUM` too) in `__post_init__`, so that the word has one place. The published
+  pictures are told `mystery` by results' composers and its verdict announcement; the results and
+  standings previews hand `MYSTERY_GRAND_PRIX` through `_race_name`, and the banner preview passes
+  `mystery` as the banner does (`test_a_mystery_round_names_the_mystery_grand_prix` of the results
+  and standings fills, and
+  `test_a_mystery_round_names_the_mystery_grand_prix_and_flies_the_mystery_flag`).
 - **The attendance picture's rows keep the order they are handed**, whichever sheet it is: image
   sorts none, so the picture cannot disagree with the text sheet, and the preview takes its order
   from attendance too (`attendance_drawing.resolve_drawing`, `PreviewSources.attendance_sheet_order`,

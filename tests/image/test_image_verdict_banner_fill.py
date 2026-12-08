@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from leaguebot.image.services.aspects.image_verdict_banner_service import (
     TEMPLATE_KEY,
     VerdictBannerDrawing,
@@ -133,6 +135,21 @@ def test_nothing_is_reported_for_a_round_holding_no_track_record():
     result = fill(spec)
     assert result.unresolved == []
     assert [n.notice_kind for n in result.notices if n.notice_kind != "FONT_SUBSTITUTED"] == []
+
+
+# ── A mystery round ───────────────────────────────────────────────────────
+
+
+def test_a_mystery_round_names_the_mystery_grand_prix_and_flies_the_mystery_flag():
+    """A mystery round holds no track record, yet its banner keeps the trio: "Mystery Grand
+    Prix", the country "Mystery", and the flag resolved from that datum, the module's own
+    mystery.svg, with nothing unresolved."""
+    _, spec = _spec(FULL_SVG, race_name=None, country_name=None, mystery=True)
+    assert spec.text["race_name"] == "Mystery Grand Prix"
+    assert spec.text["country_name"] == "Mystery"
+    assert spec.image_data["track_flag"] == ("flag", "Mystery")
+    assert spec.remove == []
+    assert fill(spec).unresolved == []
 
 
 def test_a_removed_group_is_exempted_from_the_mandatory_check():

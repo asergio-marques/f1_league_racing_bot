@@ -33,6 +33,7 @@ from leaguebot.core.services.drivers.driver_names import (
     read_nationality_collected,
 )
 from leaguebot.core.models.fault_source import FaultWords, source_of
+from leaguebot.image.models.image_constants import MYSTERY_GRAND_PRIX
 from leaguebot.image.models.image_module import PostingOrigin
 from leaguebot.image.services.aspects.image_verdict_service import VerdictDrawing, VerdictKind
 
@@ -245,7 +246,7 @@ async def build_drawing(
 
     race_name = context.get("race_name")
     if str(context.get("round_format") or "").upper() == "MYSTERY":
-        race_name = "Mystery Grand Prix"
+        race_name = MYSTERY_GRAND_PRIX
 
     return VerdictDrawing(
         kind=kind,

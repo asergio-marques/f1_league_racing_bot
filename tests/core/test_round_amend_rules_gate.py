@@ -303,13 +303,20 @@ async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
         "  • `format` → `Normal`",
         id="a-format-given-with-the-value-it-holds",
     ),
+    pytest.param(
+        {"format": "MYSTERY"},
+        "  \u2022 `track` \u2192 none \u2014 a Mystery round names no track",
+        id="a-round-made-a-mystery-round-loses-its-track",
+    ),
 ])
 async def test_the_confirmation_shows_each_new_value_as_a_league_reads_it(tmp_path, kwargs, line):
     """The season is active, with attendance off, and round 1 a month out with nothing drawn. A
     manager amends it. The confirmation offered names each new value as a league reads it: a new
     moment, typed with no zone or as 20:00 at +02:00, as UTC with no offset, "• `scheduled_at` →
     `2099-06-21 18:00:00`"; a format, whether new or the one the round already holds given beside
-    a new circuit, by its label, "• `format` → `Sprint`", never as ``RoundFormat.SPRINT``."""
+    a new circuit, by its label, "• `format` → `Sprint`", never as ``RoundFormat.SPRINT``. A round
+    at Bahrain International Circuit made a mystery round loses its track, and the confirmation
+    says so beneath the values asked: "• `track` → none — a Mystery round names no track"."""
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
     interaction = _interaction()
 
@@ -478,6 +485,10 @@ _FORMAT_DRAWN = (
 )
 _STARTED = "This round has already started, so its track and format can no longer be amended."
 _MYSTERY = "A mystery round names no circuit. Change its format as well to give it one."
+_MYSTERY_NO_TRACK = (
+    "A Mystery round names no track: its circuit is decided when it is run. Leave track out "
+    "when changing the format to Mystery."
+)
 
 
 @pytest.mark.parametrize("round_format, track_name, asked, refusals", [
@@ -491,6 +502,11 @@ _MYSTERY = "A mystery round names no circuit. Change its format as well to give 
         [_STATUS, _PAST, _DEADLINE, _TRACK_DRAWN, _FORMAT_DRAWN, _STARTED],
         id="a-round-given-a-new-circuit-and-format",
     ),
+    pytest.param(
+        "NORMAL", "Bahrain International Circuit", {"track": NEW_TRACK, "format": "MYSTERY"},
+        [_STATUS, _PAST, _DEADLINE, _TRACK_DRAWN, _FORMAT_DRAWN, _STARTED, _MYSTERY_NO_TRACK],
+        id="a-round-made-mystery-and-named-a-circuit",
+    ),
 ])
 async def test_every_refusal_is_given_in_today_s_order(
     tmp_path, round_format, track_name, asked, refusals
@@ -498,10 +514,12 @@ async def test_every_refusal_is_given_in_today_s_order(
     """The queue's clock reads 4 March 2031, 05:06 UTC, with attendance on. Round 1 of Div A is
     a day out, its results already entered (FINAL), and its first two forecasts posted. A manager
     asks to move it an hour into the past and, in the same breath, either names a circuit for it
-    as a mystery round or gives it a new circuit and format. The refusal names every rule broken,
-    one bullet each, in today's order and words: the round's status, the move into the past, the
-    check-in deadline, the forecasts already posted, the round already started, the mystery round
-    named no circuit; then says nothing has been changed, and offers no confirmation."""
+    as a mystery round, gives it a new circuit and format, or makes it a mystery round and names a
+    circuit for it. The refusal names every rule broken, one bullet each, in today's order and
+    words: the round's status, the move into the past, the check-in deadline, the forecasts
+    already posted, the round already started, the mystery round named no circuit, or the round
+    made a mystery round naming a track; then says nothing has been changed, and offers no
+    confirmation."""
     now = datetime(2031, 3, 4, 5, 6, tzinfo=timezone.utc)
     path = await _db(
         tmp_path, scheduled_at=now + timedelta(days=1), phase1_done=1, phase2_done=1,
@@ -519,6 +537,48 @@ async def test_every_refusal_is_given_in_today_s_order(
         + "\n\n**Nothing has been changed.**"
     )
     assert not _offered_a_confirmation(interaction)
+
+
+@pytest.mark.parametrize("moved, reply", [
+    pytest.param(
+        {},
+        "\u26d4 **Round 1** in **Div A** cannot be amended:\n"
+        f"\u2022 {_TRACK_DRAWN}\n\n**Nothing has been changed.**",
+        id="with-its-moment-standing-it-is-refused",
+    ),
+    pytest.param(
+        {"scheduled_at": "2031-04-03T05:06:00"},
+        "**Amend Round 1** in division **Div A**:\n"
+        "  \u2022 `scheduled_at` \u2192 `2031-04-03 05:06:00`\n"
+        "  \u2022 `format` \u2192 `Mystery`\n"
+        "  \u2022 `track` \u2192 none \u2014 a Mystery round names no track\n"
+        "\n\u26a0\ufe0f This will withdraw and redraw Phase 1 for this round.",
+        id="moved-a-month-out-it-is-offered-withdrawing-phase-1",
+    ),
+])
+async def test_making_a_round_mystery_after_its_first_forecast_is_judged_as_a_track_change(
+    tmp_path, moved, reply
+):
+    """A round made a mystery round loses its circuit, so once its first forecast is posted it is
+    refused as a change of circuit is, unless its moment moves too (owner, ruling 2). The queue's
+    clock reads 4 March 2031, 05:06 UTC, with weather on and attendance off. Round 1 of Div A, a
+    NORMAL round at Bahrain International Circuit, races in four days, its first forecast posted
+    and its second not yet drawn. A manager amends it to the MYSTERY format. Asked alone, it is
+    refused with the first forecast's rule alone, and nothing is offered. Asked with the round
+    moved a month out, which puts its first forecast back in question, it is offered for
+    confirmation: the summary names the new moment, the format, the track the round loses, and
+    the withdrawal and redrawing of Phase 1."""
+    now = datetime(2031, 3, 4, 5, 6, tzinfo=timezone.utc)
+    path = await _db(tmp_path, scheduled_at=now + timedelta(days=4), phase1_done=1)
+    interaction = _interaction()
+
+    await _amend(
+        await _cog(path, attendance=False, weather=True, now=now), interaction,
+        format="MYSTERY", **moved,
+    )
+
+    assert _reply(interaction) == reply
+    assert _offered_a_confirmation(interaction) is bool(moved)
 
 
 # ---------------------------------------------------------------------------

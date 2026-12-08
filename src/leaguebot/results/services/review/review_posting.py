@@ -76,6 +76,7 @@ from leaguebot.core.models.round import Round, RoundStatus
 from leaguebot.core.models.fault_source import FaultSource, source_of
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.modules.image_drawing import picture_remedy, with_host_remedy
+from leaguebot.core.services.rounds import track_service
 from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.services.queue.change_types import (
     OutcomeContext, Step, StepContext, drawn_notices_in,
@@ -764,7 +765,7 @@ class _RoundRow(TypedDict):
     id: int
     division_id: int
     round_number: int
-    track_name: str | None
+    race_name: str
     status: str
     division_name: str
     results_channel_id: int | None
@@ -777,6 +778,7 @@ async def _round_row(db_path: str, round_id: int) -> _RoundRow:
         facts = await season_service.round_facts_on(db, round_id)
         if facts is None:
             raise LookupError(f"round {round_id} is not in the database")
+        race_name = await track_service.grand_prix_on(db, facts.track_name)
         config = await (
             await db.execute(
                 "SELECT results_channel_id, standings_channel_id, reserves_in_standings "
@@ -786,7 +788,8 @@ async def _round_row(db_path: str, round_id: int) -> _RoundRow:
         ).fetchone()
     return {
         "id": facts.round_id, "division_id": facts.division_id,
-        "round_number": facts.round_number, "track_name": facts.track_name,
+        "round_number": facts.round_number,
+        "race_name": race_name,
         "status": facts.status.value, "division_name": facts.division_name,
         "results_channel_id": None if config is None else config["results_channel_id"],
         "standings_channel_id": None if config is None else config["standings_channel_id"],
@@ -950,7 +953,7 @@ async def _post_session_results(
     try:
         posted = await produce_session_results(
             ctx.db_path, _sr_from_row(row), driver_rows, points_map, channel, guild,
-            rnd["round_number"], rnd["track_name"] or "Unknown", payload["label"], is_sprint,
+            rnd["round_number"], rnd["race_name"], payload["label"], is_sprint,
             # The picture on the first try alone; a retry posts the text (XIV rule 8).
             drawing=drawing if ctx.tries == 0 else None,
             driver_names_read=_names_hook(drawing, driver_names_read),
@@ -1067,7 +1070,7 @@ async def _post_standings(
     )
     try:
         tables = await produce_standings(
-            ctx.db_path, division_id, round_id, rnd["round_number"], rnd["track_name"] or "Unknown",
+            ctx.db_path, division_id, round_id, rnd["round_number"], rnd["race_name"],
             channel, driver_snaps, team_snaps, guild, show_reserves, payload["label"],
             drawing=drawing if ctx.tries == 0 else None,
             driver_names_read=_names_hook(drawing, driver_names_read),

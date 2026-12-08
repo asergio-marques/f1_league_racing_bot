@@ -30,6 +30,10 @@ _ROUND_FORMAT_LABELS: dict[RoundFormat, str] = {
     RoundFormat.ENDURANCE: "Endurance",
 }
 
+#: Why a Mystery round is given no track (core specification, "Mystery rounds"), spelled once.
+#: Each place that refuses one capitalises it and adds its own instruction.
+MYSTERY_NAMES_NO_TRACK = "a Mystery round names no track: its circuit is decided when it is run"
+
 
 class RoundStatus(str, Enum):
     """Where a round stands in its life, as one chain.

@@ -28,7 +28,7 @@ from leaguebot.image.models.image_catalogues import (
     catalogue_for,
 )
 from leaguebot.core.models.round import RoundStatus
-from leaguebot.image.models.image_constants import MYSTERY_DATUM
+from leaguebot.image.models.image_constants import MYSTERY_DATUM, MYSTERY_GRAND_PRIX
 from leaguebot.image.models.image_module import DrawingRefused
 from leaguebot.image.utils.date_formatting import format_date_and_time
 from leaguebot.image.utils.svg_document import FieldIndex
@@ -42,9 +42,9 @@ TEMPLATE_KEY = "calendar_template"
 #: round is run, so the record holds none — but the round is drawn all the same and
 #: marked as such, and every mandatory field takes a real value (Constitution XIV.3, and
 #: the wip-spec's "A round of the mystery format").
-MYSTERY_COUNTRY = "Mystery"
-MYSTERY_RACE_NAME = "Mystery Grand Prix"
-MYSTERY_TRACK_NAME = "Mystery"
+MYSTERY_COUNTRY = MYSTERY_DATUM
+MYSTERY_RACE_NAME = MYSTERY_GRAND_PRIX
+MYSTERY_TRACK_NAME = MYSTERY_DATUM
 
 #: Round format -> the label placed on ``round_<x>_format``. A normal round's label is
 #: blank by design, so a template author decides by the chrome they draw whether it is

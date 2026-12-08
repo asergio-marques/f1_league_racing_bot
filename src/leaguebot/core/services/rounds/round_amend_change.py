@@ -75,6 +75,7 @@ from leaguebot.core.models.round import (
 )
 from leaguebot.core.services.rounds.amendment_rules_service import (
     AmendmentVerdict,
+    as_saved,
     judged_with_the_modules,
     status_refusal,
 )
@@ -213,6 +214,19 @@ async def amendment_in_hand(db_path: str, division_id: int) -> int | None:
         if payload.get("division_id") == division_id:
             return job or 0
     return None
+
+
+def _round_read(row: aiosqlite.Row) -> Round:
+    """The round as the save's SELECT read it."""
+    return Round(
+        id=int(row["id"]),
+        division_id=int(row["division_id"]),
+        round_number=int(row["round_number"]),
+        format=RoundFormat(row["format"]),
+        track_name=row["track_name"],
+        scheduled_at=read_scheduled_at(row["scheduled_at"]),
+        status=row["status"],
+    )
 
 
 def round_amend_change(
@@ -479,15 +493,7 @@ def _round_change(
         `judge` reached its verdict when it ran, and a job after it can stop and be tried again
         hours later: the save would otherwise write an amendment whose window has since passed,
         or plan what follows it from windows that have since gone by."""
-        rnd = Round(
-            id=int(row["id"]),
-            division_id=int(row["division_id"]),
-            round_number=int(row["round_number"]),
-            format=RoundFormat(row["format"]),
-            track_name=row["track_name"],
-            scheduled_at=read_scheduled_at(row["scheduled_at"]),
-            status=row["status"],
-        )
+        rnd = _round_read(row)
         return await judged_with_the_modules(
             amendment_judged, rnd, amended_values(changes), now=now(), db=db,
             held=await seasons.get_division_rounds_on(db, rnd.division_id),
@@ -534,7 +540,17 @@ def _round_change(
         division_id = int(row["division_id"])
         stamp = now()
         changed = ""
-        for field, new in ctx.payload["changes"]:
+        # What is saved is what was judged (`as_saved`): a round made a mystery round names no
+        # track, so the track it held goes to none, recorded and written with the rest. The
+        # payload keeps what was asked, which `payload_changes` could only write as text.
+        asked = amended_values(ctx.payload["changes"])
+        written: list[tuple[str, Any]] = list(ctx.payload["changes"])
+        written += [
+            (field, value)
+            for field, value in as_saved(_round_read(row), asked).items()
+            if field not in asked
+        ]
+        for field, new in written:
             old = row[field]
             await record_change_on(
                 db, actor_id=ctx.actor_id, actor_name=ctx.actor_name,
@@ -564,14 +580,18 @@ def _round_change(
             kept.update(part or {})
         if any(field == "scheduled_at" for field, _ in ctx.payload["changes"]):
             await renumber_rounds_on(db, division_id)
-        values = amended_values(ctx.payload["changes"])
+        values = as_saved(_round_read(row), asked)
         return StepResult(
             result={
                 **verdict.kept,
                 **kept,
                 "saved": True,
                 "round_number": row["round_number"],
-                "track": values.get("track_name") or row["track_name"] or "Unknown",
+                "track": (
+                    "Mystery"
+                    if values.get("format", RoundFormat(row["format"])) is RoundFormat.MYSTERY
+                    else values.get("track_name") or row["track_name"] or "Unknown"
+                ),
             },
             lines=(
                 f"{ctx.named} | /round amend | Success\n"

@@ -137,15 +137,21 @@ are never judged.
 
    ```
    <YEAR+1>-03-29T20:00, Rally, 12
+   <YEAR+1>-04-05T20:00, Mystery, 12
    ```
 
-   **Expect:**
+   **Expect:** both faults named at once, the second because a mystery round names no track.
    - **Reply:**
      ```
-     ❌ Import rejected — 1 problem(s). **No rounds were added.**
+     ❌ Import rejected — 2 problem(s). **No rounds were added.**
        • Line 1: unknown format `Rally`. Choose from: NORMAL, SPRINT, MYSTERY, ENDURANCE.
+       • Line 2: a Mystery round names no track: its circuit is decided when it is run. Leave the track out.
      ```
-   - **Log:** ``⛔ the “Add rounds in bulk” form refused for <you> — Line 1: unknown format `Rally`. Choose from: NORMAL, SPRINT, MYSTERY, ENDURANCE.``
+   - **Log:**
+     ```
+     ⛔ the “Add rounds in bulk” form refused for <you> — Line 1: unknown format `Rally`. Choose from: NORMAL, SPRINT, MYSTERY, ENDURANCE.
+     Line 2: a Mystery round names no track: its circuit is decided when it is run. Leave the track out.
+     ```
 
 8. **Do:** `/round add-bulk division_name:Division 1`, and paste:
 
@@ -332,6 +338,19 @@ ways out, then the amendments: two go through, and one is refused for the moment
       **Nothing has been changed.**
       ```
     - **Log:** ``⛔ `/round amend` of round 3 in Division 1 refused for <you> — A mystery round names no circuit. Change its format as well to give it one.``
+
+    **Then do**, a normal round made a mystery round and given a track with it:
+    `/round amend division_name:Division 2 round_number:3 format:MYSTERY track:14`
+
+    **Expect:**
+    - **Reply:**
+      ```
+      ⛔ **Round 3** in **Division 2** cannot be amended:
+      • A Mystery round names no track: its circuit is decided when it is run. Leave track out when changing the format to Mystery.
+
+      **Nothing has been changed.**
+      ```
+    - **Log:** ``⛔ `/round amend` of round 3 in Division 2 refused for <you> — A Mystery round names no track: its circuit is decided when it is run. Leave track out when changing the format to Mystery.``
 
 22. **The values it already holds.** **Do:**
     `/round amend division_name:Division 1 round_number:1 track:12 scheduled_at:<YEAR+1>-03-01T20:00:00 format:NORMAL`

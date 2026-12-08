@@ -9,7 +9,8 @@ the answer out.
 **Core judges its own rules and gathers each module's.** What it refuses itself: a field that
 cannot be amended, an empty change, a round whose results are in, a round moved into the past, a
 round moved onto a moment another round of its division holds (a cancelled round holds none), a
-round that has already started and a mystery round given a track alone. What it costs a module's
+round that has already started, a mystery round given a track alone and a round made a mystery
+round given a track in the same change. What it costs a module's
 own work (the check-in's windows, the forecast phases, the forecasts already posted) is that
 module's to judge, behind core's `amendment_judged` hook, each answering an `AmendmentPart` of
 what it refuses, warns of, notes and keeps for the amendment's save. `judged_with_the_modules`
@@ -66,6 +67,7 @@ import aiosqlite
 
 from leaguebot.core.models.amendment import AmendmentPart
 from leaguebot.core.models.round import (
+    MYSTERY_NAMES_NO_TRACK,
     ROUND_CANCELLABLE,
     Round,
     RoundFormat,
@@ -109,6 +111,41 @@ def _amended_moment(rnd: Round, changes: dict[str, Any]) -> datetime:
     if not isinstance(moment, datetime):
         moment = read_scheduled_at(str(moment))
     return moment.astimezone(timezone.utc)
+
+
+def as_saved(rnd: Round, changes: dict[str, Any]) -> dict[str, Any]:
+    """*changes* as the round will be saved with them: a round standing as a mystery round names
+    no track, so one that holds a track and is asked none has it cleared.
+
+    A mystery round names no track (core specification, "Mystery rounds"), so a round made one
+    loses its circuit, and one still holding a track from old data loses it when it is moved.
+    The clearing is derived here, once, from the round and the changes asked, and every judgement
+    and the save take the changes through it (`judged_with_the_modules`, `round_amend_change`'s
+    check, `judge`, `judged_again` and `apply`, and the setup amend's save), so that each
+    module's part sees the change that is saved: weather refuses a round made a mystery round
+    after its first forecast, as it refuses any change of circuit.
+
+    Args:
+        rnd:     The round as it stands.
+        changes: ``{field: new value}`` as asked, the format a `RoundFormat`.
+
+    Returns:
+        *changes* with ``track_name: None`` added where the round would stand as a mystery round
+        (the format asked, or else the one it holds), holds a track and is asked none; otherwise
+        *changes* as they were. A track that is asked is left in place, for `judge_amendment` to
+        refuse, and an empty set (a re-arming) comes back empty. *changes* itself is not altered.
+
+    Pinned by ``test_the_changes_are_judged_as_they_are_saved`` and
+    ``test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleared``.
+    """
+    if (
+        changes
+        and changes.get("format", rnd.format) == RoundFormat.MYSTERY
+        and "track_name" not in changes
+        and rnd.track_name
+    ):
+        return {**changes, "track_name": None}
+    return changes
 
 
 def amendment_changes_nothing(standing: Mapping[str, Any], changes: Mapping[str, Any]) -> bool:
@@ -247,13 +284,23 @@ def judge_amendment(
 
     # A mystery round names no track, and giving it one is a change of its format, not a track
     # change slipped in beside it.
+    # One cleared by `as_saved` names none, and is no track given.
     if (
-        "track_name" in changes
+        changes.get("track_name")
         and "format" not in changes
         and rnd.format == RoundFormat.MYSTERY
     ):
         refusals.append(
             "A mystery round names no circuit. Change its format as well to give it one."
+        )
+
+    # A round made a mystery round names no track either: it is refused a track given with the
+    # format, not left to lose it. Judged on the track asked, so that the track `as_saved`
+    # clears is never refused.
+    if changes.get("format") is RoundFormat.MYSTERY and changes.get("track_name"):
+        refusals.append(
+            f"{MYSTERY_NAMES_NO_TRACK[0].upper()}{MYSTERY_NAMES_NO_TRACK[1:]}. "
+            "Leave track out when changing the format to Mystery."
         )
 
     return AmendmentVerdict(
@@ -281,9 +328,12 @@ async def judged_with_the_modules(
     core judges by, both in UTC, and nothing else: core names no module's windows, each module
     reads its own and keeps them in its part's ``kept``. It answers an `AmendmentPart`, or None for
     a part of none. *held* is the division's rounds, handed on to `judge_amendment` and to no
-    subscriber.
+    subscriber. The changes are judged as they will be saved (`as_saved`), the one place the
+    subscribers and the rules are handed them, so a round made a mystery round reaches each with
+    its track cleared.
     """
     now = as_utc(now).astimezone(timezone.utc)
+    changes = as_saved(rnd, changes)
     moment = (
         _amended_moment(rnd, changes)
         if set(changes) <= AMENDABLE_FIELDS

@@ -47,7 +47,10 @@ from leaguebot.core.services.rounds.setup_round_amend_change import (
     amend_payload as amend_setup_payload,
 )
 from leaguebot.core.services.seasons.season_end_changes import season_end_in_hand, season_end_refusal
-from leaguebot.core.services.rounds.amendment_rules_service import amendment_changes_nothing
+from leaguebot.core.services.rounds.amendment_rules_service import (
+    amendment_changes_nothing,
+    as_saved,
+)
 import leaguebot.core.services.rounds.track_service as track_service
 from leaguebot.core.services.seasons.season_service import SeasonImmutableError
 from leaguebot.framework.utils.autocomplete import bounded_autocomplete
@@ -472,6 +475,15 @@ class RoundCog(commands.Cog):
             elif isinstance(f_val, RoundFormat):
                 shown = f_val.label
             summary_lines.append(f"  \u2022 `{f_name}` \u2192 `{shown}`")
+
+        # What the save adds to what was asked (`as_saved`): a round made a mystery round loses
+        # its track, and the confirmation says so rather than leave it silent.
+        asked = dict(amendments)
+        for f_name in as_saved(rnd, asked):
+            if f_name not in asked and f_name == "track_name":
+                summary_lines.append(
+                    "  \u2022 `track` \u2192 none \u2014 a Mystery round names no track"
+                )
 
         # What the amendment costs, as the modules give it: the notes first (weather names the
         # forecasts it actually throws away rather than claiming all of them, a phase that would

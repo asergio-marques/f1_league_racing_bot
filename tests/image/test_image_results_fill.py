@@ -134,6 +134,15 @@ def test_the_whole_graphic_fields_are_filled():
     assert spec.text["division_tier"] == "1"
 
 
+def test_a_mystery_round_names_the_mystery_grand_prix():
+    """A mystery round's results picture is headed "Mystery Grand Prix", whatever name it is
+    handed: its circuit is never shown."""
+    root = _template(2, _QUALIFYING_ROW)
+    drawing = _drawing(QUALIFYING_TEMPLATE_KEY, [_entry(1)], race_name="", mystery=True)
+    spec = build_fill_spec(drawing, root)
+    assert spec.text["race_name"] == "Mystery Grand Prix"
+
+
 def test_a_field_the_template_does_not_declare_is_not_addressed():
     root = _template(1, _QUALIFYING_ROW)
     for child in list(root):

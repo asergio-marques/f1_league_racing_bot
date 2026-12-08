@@ -758,31 +758,29 @@ def _driver_maps(context: PreviewContext, drivers=None):
 
 
 async def _race_name(services: PreviewServices, context: PreviewContext) -> str:
-    """The grand prix the round is, as a posting would name it.
+    """The grand prix the round is, as the results and standings pictures name it.
 
-    Every posting path reads this from the **track registry** — ``tracks.gp_name`` — and
-    never from the round, which records the circuit and not the event run on it. This
-    read the round instead, so every preview drew the circuit name under the heading
-    naming the grand prix; on the check-in call, which names both, it drew the circuit
-    name twice (corrected 2026-09-01).
-
-    A track the registry does not hold falls back to the circuit name rather than to
-    nothing: ``race_name`` is mandatory on the check-in call, and a preview is not the
-    place to empty it.
+    Read from the **track registry** — ``tracks.gp_name`` — and never from the round, which
+    records the circuit and not the event run on it, by core's rule for it
+    (``track_service.grand_prix_named``): a track the registry does not hold falls back to the
+    circuit name rather than to nothing, as ``race_name`` is mandatory on the check-in call and
+    a preview is not the place to empty it. The registry is read through the calendar's reader,
+    as the rest of the preview reads it.
     """
     from leaguebot.core.services.rounds.calendar_post_service import tracks_by_name
-    from leaguebot.image.services.aspects.image_rsvp_service import MYSTERY_RACE_NAME
+    from leaguebot.core.services.rounds.track_service import grand_prix_named
+    from leaguebot.image.models.image_constants import MYSTERY_GRAND_PRIX
 
     round_obj = context.round
     if round_obj is None:
         return ""
     if _format_of(round_obj) == "MYSTERY":
-        return MYSTERY_RACE_NAME
+        return MYSTERY_GRAND_PRIX
 
     track_name = getattr(round_obj, "track_name", None)
     tracks = await tracks_by_name(services.db_path)
     record = tracks.get(track_name) if track_name else None
-    return getattr(record, "gp_name", None) or track_name or ""
+    return grand_prix_named(getattr(record, "gp_name", None), track_name)
 
 
 # ── Check-in call ─────────────────────────────────────────────────────────
@@ -1267,9 +1265,8 @@ async def build_verdict_banner_preview(services: PreviewServices, context: Previ
     if round_obj is None:
         return []
 
-    #  A mystery round conceals its circuit, so `_race_name` answers with the mystery
-    #  phrase and `_country_of` with nothing. The banner draws the phrase and drops the
-    #  flag with its group, which is the same pair of answers the check-in call takes.
+    #  A mystery round is drawn as the banner draws it: the drawing is told so and spells
+    #  "Mystery Grand Prix" and the datum "Mystery" itself, so the flag flies with its group.
     drawing = resolve_drawing(
         division_name=context.division_name,
         round_number=round_obj.round_number,
@@ -1277,6 +1274,7 @@ async def build_verdict_banner_preview(services: PreviewServices, context: Previ
         division_tier=context.division_tier,
         race_name=await _race_name(services, context),
         country_name=await _country_of(services, round_obj),
+        mystery=_format_of(round_obj) == "MYSTERY",
     )
 
     return [

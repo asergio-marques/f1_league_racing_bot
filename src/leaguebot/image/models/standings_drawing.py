@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from leaguebot.core.models.team import UNSEATED_TEAM_NAME
-from leaguebot.image.models.image_constants import MYSTERY_DATUM
+from leaguebot.image.models.image_constants import MYSTERY_DATUM, MYSTERY_GRAND_PRIX
 from leaguebot.image.models.image_module import DrawingRefused
 
 #: The aspect a standings picture is switched by, which a caller asks the drawing's gate about.
@@ -248,6 +248,14 @@ class StandingsDrawing:
     #: template's declared room, which only bounds the fatal case. Empty on the drivers
     #: graphic.
     team_seat_counts: dict[str, int] = field(default_factory=dict)
+    #: Whether the round this sheet stands after is a mystery round, which the composer says
+    #: and never spells: the race name is then ``MYSTERY_GRAND_PRIX``. A sheet that names no
+    #: race (a season boundary) keeps its field emptied, whatever is said here.
+    mystery: bool = False
+
+    def __post_init__(self) -> None:
+        if self.mystery and self.names_a_race:
+            object.__setattr__(self, "race_name", MYSTERY_GRAND_PRIX)
 
     @property
     def is_drivers(self) -> bool:

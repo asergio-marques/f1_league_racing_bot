@@ -410,6 +410,12 @@ _OVERFLOW = (
             id="a_track_required",
         ),
         pytest.param(
+            {}, {"format": "MYSTERY", "track": "12"},
+            "❌ A Mystery round names no track: its circuit is decided when it is run. "
+            "Leave `track` blank for Mystery rounds.",
+            id="a_track_on_a_mystery_round",
+        ),
+        pytest.param(
             {}, {"format": "NORMAL", "track": "Atlantis"},
             "❌ Unknown track `Atlantis`.\n"
             "Use `/round add` and type a number or name — autocomplete will guide you.",
@@ -446,9 +452,10 @@ async def test_every_round_add_refusal_is_recorded(tmp_path, monkeypatch, arrang
     manager Admin (4242) runs /round add for Pro, a mystery round on 21 June 2026 at 18:00, but
     with one thing wrong: no season being set up; the season still in Signups, before any
     division exists, which no stage check refuses but the division not being found does (the
-    owner's decision on #283: no stage check now); format WET; a NORMAL round with no track; track
-    Atlantis, which the bot does not know; a moment typed 14/06/2026 18:00; division Am, which
-    does not exist; the moment Pro's round 1 already holds; or a round the calendar template has
+    owner's decision on #283: no stage check now); format WET; a NORMAL round with no track; a
+    MYSTERY round given track 12, a mystery round naming no track (core specification, "Mystery
+    rounds"; #710); track Atlantis, which the bot does not know; a moment typed 14/06/2026
+    18:00; division Am, which does not exist; the moment Pro's round 1 already holds; or a round the calendar template has
     no room for, the image module's drawing saying it draws one. The manager gets today's reply
     word for word and nothing else, nothing is asked of the change queue, Pro holds its one round
     where it was set up and there is no round where it was not, and the log channel gets exactly one line, "⛔ `/round add` refused for Admin (`<@4242>`) — "

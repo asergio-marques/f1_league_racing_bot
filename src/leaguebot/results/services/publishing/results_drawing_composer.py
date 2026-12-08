@@ -112,6 +112,7 @@ def resolve_drawing(
     fastest_lap_colour: str | None = None,
     nationality_collected: bool = True,
     fastest_lap_override: int | None = None,
+    mystery: bool = False,
 ) -> ResultsDrawing:
     """Resolve every value a results graphic draws, or raise :class:`ResultsDataError`.
 
@@ -126,6 +127,9 @@ def resolve_drawing(
 
     *team_keys* holds each team's shorthand, which its artwork is found by, apart from the
     full name drawn (#381). A team absent from it is found by the name drawn.
+
+    *mystery* says the round is a mystery round, and the drawing names its grand prix whatever
+    *race_name* holds: this module says it and the image module's model spells it.
 
     The classification's order — including the renumbering that drops a disqualified driver
     to the bottom — is the results module's and is persisted before this is called. Nothing
@@ -241,6 +245,7 @@ def resolve_drawing(
         fastest_lap_colour=fastest_lap_colour,
         nationality_collected=nationality_collected,
         entries=entries,
+        mystery=mystery,
     )
 
 
@@ -261,6 +266,7 @@ async def build_drawing(
     season_number=None,
     dsq_phase_map=None,
     fastest_lap_override: int | None = None,
+    mystery: bool = False,
 ) -> ResultsDrawing:
     """Resolve one session into a ResultsDrawing, or raise ResultsDataError.
 
@@ -294,4 +300,5 @@ async def build_drawing(
         dsq_phase_map=dsq_phase_map or {},
         nationality_collected=await read_nationality_collected(db_path, driver_names_read),
         fastest_lap_override=fastest_lap_override,
+        mystery=mystery,
     )
