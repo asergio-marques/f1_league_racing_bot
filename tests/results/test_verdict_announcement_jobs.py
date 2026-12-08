@@ -494,6 +494,39 @@ async def test_a_banner_that_cannot_be_drawn_heads_the_verdicts_in_words(tmp_pat
     assert await _announced(league) == 1
 
 
+@pytest.mark.xfail(strict=True, reason="#710: the verdict banner is never told the round is a mystery round")
+async def test_a_mystery_round_s_banner_names_the_mystery_grand_prix_and_flies_its_flag(
+    tmp_path, monkeypatch,
+):
+    """Round 3 is a mystery round holding no track. Alex approves a penalty for Lewis: the banner
+    heading its verdicts, its context read from the round as the job reads it, names the "Mystery
+    Grand Prix" and the country "Mystery", the datum its flag is resolved from, so that it flies
+    the mystery flag."""
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
+
+    real = ImageDrawing.draw_banner
+    headings: list[Any] = []
+
+    async def _kept(self: Any, heading: Any, *args: Any, **kwargs: Any) -> Any:
+        headings.append(heading)
+        return await real(self, heading, *args, **kwargs)
+
+    monkeypatch.setattr(ImageDrawing, "draw_banner", _kept)
+    league = await review_league(tmp_path)
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "UPDATE rounds SET format = 'MYSTERY', track_name = NULL WHERE id = ?", (ROUND_ID,)
+        )
+        await db.commit()
+    await _approve_reports(league, [penalty(LEWIS)])
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) is None
+    [heading] = headings
+    assert heading.race_name == "Mystery Grand Prix"
+    assert heading.country_name == "Mystery"
+
+
 # ---------------------------------------------------------------------------
 # A sheet or a sanction that stops the queue names what to repair
 # ---------------------------------------------------------------------------
