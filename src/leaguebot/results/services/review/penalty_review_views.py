@@ -55,6 +55,7 @@ from leaguebot.results.services.review.penalty_wizard import (
     refuse_on,
 )
 from leaguebot.results.services.review.review_state import (
+    CHECK_IN_WORDS,
     PARDON_LABELS,
     PenaltyReviewState,
     StagedPardon,
@@ -638,34 +639,41 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
         rsvp_status = dra_row["rsvp_status"]
 
         # --- Validate pardon type against driver state (FR-007) ---
+        # A refusal names the pardon by its label and the answer by its word, never a code (#708).
+        label = PARDON_LABELS[pardon_type]
+        answered = (
+            "never answered the check-in"
+            if rsvp_status == "NO_RSVP"
+            else f"answered the check-in *{CHECK_IN_WORDS[rsvp_status]}*"
+        )
         if pardon_type == "NO_RSVP" and rsvp_status != "NO_RSVP":
             await refuse(
-                interaction, f"❌ NO_RSVP pardon rejected: <@{driver_user_id}> has RSVP status "
-                f"`{rsvp_status}` — they did RSVP, so NO_RSVP pardon is not applicable.", what=describe_form(self)
+                interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> {answered} — "
+                f"a {label} pardon is for a driver who never answered.", what=describe_form(self)
             )
             return
         if pardon_type == "ABSENT":
             if rsvp_status not in {"NO_RSVP", "TENTATIVE", "DECLINED"}:
                 await refuse(
-                    interaction, f"❌ ABSENT pardon rejected: <@{driver_user_id}> has RSVP status "
-                    f"`{rsvp_status}` — ABSENT requires NO_RSVP, TENTATIVE, or DECLINED status.", what=describe_form(self)
+                    interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> {answered} — "
+                    f"an {label} pardon needs no answer, tentative or declined.", what=describe_form(self)
                 )
                 return
             if attended_in_results:
                 await refuse(
-                    interaction, f"❌ ABSENT pardon rejected: <@{driver_user_id}> is present in session results.", what=describe_form(self)
+                    interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> is present in session results.", what=describe_form(self)
                 )
                 return
         if pardon_type == "NO_SHOW":
             if rsvp_status != "ACCEPTED":
                 await refuse(
-                    interaction, f"❌ NO_SHOW pardon rejected: <@{driver_user_id}> has RSVP status "
-                    f"`{rsvp_status}` — NO_SHOW requires ACCEPTED status.", what=describe_form(self)
+                    interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> {answered} — "
+                    f"a {label} pardon needs accepted.", what=describe_form(self)
                 )
                 return
             if attended_in_results:
                 await refuse(
-                    interaction, f"❌ NO_SHOW pardon rejected: <@{driver_user_id}> is present in session results.", what=describe_form(self)
+                    interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> is present in session results.", what=describe_form(self)
                 )
                 return
 
@@ -676,7 +684,7 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
         )
         if duplicate:
             await refuse(
-                interaction, f"❌ A `{pardon_type}` pardon for <@{driver_user_id}> is already staged.", what=describe_form(self)
+                interaction, f"❌ A {PARDON_LABELS[pardon_type]} pardon for <@{driver_user_id}> is already staged.", what=describe_form(self)
             )
             return
 
