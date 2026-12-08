@@ -478,6 +478,10 @@ _FORMAT_DRAWN = (
 )
 _STARTED = "This round has already started, so its track and format can no longer be amended."
 _MYSTERY = "A mystery round names no circuit. Change its format as well to give it one."
+_MYSTERY_NO_TRACK = (
+    "A Mystery round names no track: its circuit is decided when it is run. Leave track out "
+    "when changing the format to Mystery."
+)
 
 
 @pytest.mark.parametrize("round_format, track_name, asked, refusals", [
@@ -491,6 +495,14 @@ _MYSTERY = "A mystery round names no circuit. Change its format as well to give 
         [_STATUS, _PAST, _DEADLINE, _TRACK_DRAWN, _FORMAT_DRAWN, _STARTED],
         id="a-round-given-a-new-circuit-and-format",
     ),
+    pytest.param(
+        "NORMAL", "Bahrain International Circuit", {"track": NEW_TRACK, "format": "MYSTERY"},
+        [_STATUS, _PAST, _DEADLINE, _TRACK_DRAWN, _FORMAT_DRAWN, _STARTED, _MYSTERY_NO_TRACK],
+        id="a-round-made-mystery-and-named-a-circuit",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#710: a round made a mystery round may still be named a track"
+        ),
+    ),
 ])
 async def test_every_refusal_is_given_in_today_s_order(
     tmp_path, round_format, track_name, asked, refusals
@@ -498,10 +510,12 @@ async def test_every_refusal_is_given_in_today_s_order(
     """The queue's clock reads 4 March 2031, 05:06 UTC, with attendance on. Round 1 of Div A is
     a day out, its results already entered (FINAL), and its first two forecasts posted. A manager
     asks to move it an hour into the past and, in the same breath, either names a circuit for it
-    as a mystery round or gives it a new circuit and format. The refusal names every rule broken,
-    one bullet each, in today's order and words: the round's status, the move into the past, the
-    check-in deadline, the forecasts already posted, the round already started, the mystery round
-    named no circuit; then says nothing has been changed, and offers no confirmation."""
+    as a mystery round, gives it a new circuit and format, or makes it a mystery round and names a
+    circuit for it. The refusal names every rule broken, one bullet each, in today's order and
+    words: the round's status, the move into the past, the check-in deadline, the forecasts
+    already posted, the round already started, the mystery round named no circuit, or the round
+    made a mystery round naming a track; then says nothing has been changed, and offers no
+    confirmation."""
     now = datetime(2031, 3, 4, 5, 6, tzinfo=timezone.utc)
     path = await _db(
         tmp_path, scheduled_at=now + timedelta(days=1), phase1_done=1, phase2_done=1,

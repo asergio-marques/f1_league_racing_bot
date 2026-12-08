@@ -58,6 +58,7 @@ from tests.support.season_league import (
     MCLAREN,
     PRO,
     PRO_ROLE,
+    _admin_interaction,
     _refusing_delete,
     amend_round,
     amendment_changes,
@@ -3571,6 +3572,42 @@ async def test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleare
     ), handed
     rnd = await _round(league)
     assert (rnd["format"], rnd["track_name"]) == ("MYSTERY", None)
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#710: a round made a mystery round may still be named a track"
+)
+async def test_a_round_made_mystery_and_named_a_track_is_refused_on_the_queue(tmp_path):
+    """A mystery round names no track (core specification, "Mystery rounds"; owner, ruling 1),
+    and the rules are judged again when the amendment is confirmed. Am's round 3, 90 days out at
+    Bahrain International Circuit in the NORMAL format, is asked of the change queue straight,
+    as its Confirm asks it, the MYSTERY format and Silverstone Circuit together. The queue
+    refuses it at once with the one reason, in the words Confirm uses, saves no change, and the
+    round stands at Bahrain in the NORMAL format once the queue has run."""
+    league = await ongoing_league(tmp_path)
+    await _place(league, at=timedelta(days=90))
+    rnd = await _round(league)
+    press = _admin_interaction(league, "round amend")
+
+    asked = await league.bot.change_queue.ask(
+        "season.round.amend",
+        {
+            "round_id": AM_3, "round_number": 3, "division_id": rnd["division_id"],
+            "division_name": "Am",
+            "changes": [["format", "MYSTERY"], ["track_name", SILVERSTONE]],
+        },
+        interaction=press, what="`/round amend` (round 3)",
+    )
+    await run_queue(league.bot)
+
+    assert asked is None
+    assert NO_LONGER + (
+        "A Mystery round names no track: its circuit is decided when it is run. Leave track out "
+        "when changing the format to Mystery."
+    ) + NOTHING_CHANGED in _said_to(press)
+    assert await amendment_changes(league) == []
+    rnd = await _round(league)
+    assert (rnd["format"], rnd["track_name"]) == ("NORMAL", BAHRAIN)
 
 
 # ---------------------------------------------------------------------------

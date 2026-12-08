@@ -345,6 +345,24 @@ def test_a_mystery_round_losing_the_track_it_holds_is_not_refused():
     assert verdict.refusals == []
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#710: a round made a mystery round may still be named a track"
+)
+def test_a_round_made_a_mystery_round_and_named_a_track_is_refused():
+    """A mystery round names no track: its circuit is decided when it is run (core
+    specification, "Mystery rounds"; owner, ruling 1). A NORMAL round 30 days out at Bahrain
+    International Circuit is asked, in one change, the MYSTERY format and Silverstone Circuit.
+    It is refused with that one reason, telling the manager to leave the track out."""
+    rnd = _round(scheduled_at=NOW + timedelta(days=30), track=_BAHRAIN)
+    verdict = judge_amendment(
+        rnd, {"format": RoundFormat.MYSTERY, "track_name": "Silverstone Circuit"}, now=NOW
+    )
+    assert verdict.refusals == [
+        "A Mystery round names no track: its circuit is decided when it is run. Leave track out "
+        "when changing the format to Mystery."
+    ]
+
+
 # ---------------------------------------------------------------------------
 # A change set is one change
 # ---------------------------------------------------------------------------
