@@ -973,3 +973,21 @@ def test_an_ordinary_sheet_still_names_its_race():
         _drawing([_entry(1)], race_name="Belgian GP"), _template_with_race(2)
     )
     assert spec.text["race_name"] == "Belgian GP"
+
+
+@pytest.mark.xfail(strict=True, reason="#710: a standings drawing is never told the round is a mystery round")
+def test_a_mystery_round_names_the_mystery_grand_prix():
+    """The sheet after a mystery round names "Mystery Grand Prix" beneath its title, whatever
+    name it is handed; at a season boundary the field is still emptied quietly."""
+    from leaguebot.core.models.classification_occasion import ClassificationOccasion
+
+    spec = build_fill_spec(
+        _drawing([_entry(1)], race_name="", mystery=True), _template_with_race(2)
+    )
+    assert spec.text["race_name"] == "Mystery Grand Prix"
+
+    boundary = _drawing([_entry(1)], classification_label=ClassificationOccasion.SEASON_FINAL.label(10),
+                        names_a_race=False, race_name="", mystery=True)
+    spec = build_fill_spec(boundary, _template_with_race(2))
+    assert "race_name" not in spec.text
+    assert "race_name" in spec.empty_quietly
