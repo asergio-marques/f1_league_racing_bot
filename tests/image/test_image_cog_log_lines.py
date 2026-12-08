@@ -172,9 +172,6 @@ async def test_a_command_that_changes_nothing_records_nothing_when_refused(tmp_p
 # ── A21 (S1): the configuration report arrives in parts ───────────────────
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#802: the report is cut at the last line break, inside a section"
-)
 async def test_a_long_configuration_report_is_divided_only_between_its_sections():
     """A report of five headed sections joined by blank lines, about 2,600 characters, each
     section fitting one message: the reply arrives in the parts records mode divides it into,
@@ -202,9 +199,6 @@ async def test_a_long_configuration_report_is_divided_only_between_its_sections(
     assert logged(bot) == []
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#802: an over-long output section is cut by line, through an output"
-)
 async def test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_with_its_reasons(
     tmp_path, monkeypatch
 ):
