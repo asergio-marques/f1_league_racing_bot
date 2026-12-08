@@ -59,7 +59,7 @@ This guide covers the attendance module only. Setting the bot up, creating a sea
 
 Attendance is refused outright without it, because attendance is worked out from your results: the bot decides who turned up by reading who appears in the session classifications you submit, and it only charges points once a round's post-race penalties are settled. Setting that module up is a job of its own — follow [Setting up the results & standings module](configuring-the-results-module.md) for the order.
 
-That dependency runs both ways. **Turning results & standings off turns attendance off with it.** Because that stops every check-in still to come, the bot stops and tells you before it does anything: you get a warning naming what the cascade will take, and nothing is switched off until you confirm it. The reply that follows names both modules, and says that attendance's settings and its channels are kept. If attendance was already off there is nothing to warn about, and results goes off straight away.
+That dependency runs both ways. **Turning results & standings off turns attendance off with it.** Because that stops every check-in still to come, and replaces every check-in call still posted with a note that it is no longer valid, the bot stops and tells you before it does anything: you get a warning naming what the cascade will take, and nothing is switched off until you confirm it. The reply that follows names both modules, and says that attendance's settings and its channels are kept. If attendance was already off there is nothing to warn about, and results goes off straight away.
 
 ---
 
