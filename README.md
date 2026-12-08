@@ -662,7 +662,7 @@ Opens a box. Write one round per line as `datetime, format, track`, with the tim
 2026-06-28T18:00, Mystery
 ```
 
-The track takes the same forms `/round add` takes — an ID, a name, or the dropdown's `14 – Hungaroring`. A `MYSTERY` round may leave it out. The box holds 2000 characters — comfortably a full season with short track IDs, fewer if you write circuit names out.
+The track takes the same forms `/round add` takes — an ID, a name, or the dropdown's `14 – Hungaroring`. A `MYSTERY` round must leave it out: its circuit is decided when it is run, and a line that names one is refused with the rest of the import. The box holds 2000 characters — comfortably a full season with short track IDs, fewer if you write circuit names out.
 
 #### `/round add-xml` — Add rounds to several divisions from XML
 *Access: League manager · Requires active `/season setup` session*
@@ -864,7 +864,7 @@ are no results to wait for, so nothing holds the season open.
 
 At least one optional field must be provided. Amending `scheduled_at` automatically re-sorts and renumbers all rounds in the division.
 
-> **While the season is in placements**, `/round amend` changes a round of the season being set up, with no confirmation: such a round has no forecasts, check-in or timed work to weigh. It is a change on the queue like the other setup commands (see [Season Setup Workflow](#season-setup-workflow)). A moment another round of the division already holds is refused — two rounds of one division cannot share a start time — and the reply names the round by its number after the division is renumbered. A mystery round loses its track whatever is amended. What follows describes a round of the season being raced.
+> **While the season is in placements**, `/round amend` changes a round of the season being set up, with no confirmation: such a round has no forecasts, check-in or timed work to weigh. It is a change on the queue like the other setup commands (see [Season Setup Workflow](#season-setup-workflow)). A moment another round of the division already holds is refused — two rounds of one division cannot share a start time — and the reply names the round by its number after the division is renumbered. A mystery round loses its track whatever is amended, and a track given to one is refused. What follows describes a round of the season being raced.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -883,6 +883,8 @@ At least one optional field must be provided. Amending `scheduled_at` automatica
 **The confirmation closes where it stands.** **✅ Confirm** turns it into "✅ Confirmed. The amendment's outcome follows.", with the acknowledgement and the reply as above; **❌ Cancel** into "❌ Cancelled. Nothing was changed."; and two minutes unanswered into "⏱️ This confirmation lapsed. Nothing was changed. Run `/round amend` again to start over." — no buttons left, and no separate message. A press on someone else's confirmation is refused as ever.
 
 **It tells you what it will cost before it does it.** The confirmation names the forecasts drawn for the round that will be withdrawn, promising the redraw only while weather is on, or says the ones already posted will stand, and says nothing about forecasts where none is drawn, and, where the check-in call's moment has already passed under the new moment, what happens to the call: that it will be posted at once where none has gone out, or that the call already posted will be posted again at once, carrying what changed and keeping every answer. The rules are checked again when you press Confirm, so an amendment that was fine when offered but is not any more is abandoned rather than applied.
+
+**A round made `MYSTERY` loses its circuit.** Changing a round's format to `MYSTERY` clears its track, and the confirmation says so. It is refused while the round's first forecast stands, as a change of circuit is, unless its moment moves too, which withdraws the forecast; and naming a track with the `MYSTERY` format is refused, as `/round add` refuses one.
 
 **A mystery round's notice is no forecast.** Changing a mystery round to another format, with a circuit given in the same amendment, is allowed whether or not its notice has been posted: the notice comes down as a job of the amendment, whatever weather's switch, no invalidation notice is posted, and the round's forecasts follow at your timings, at once for any whose moment has passed. Moving a mystery round's date keeps its notice as it stands. A notice Discord refuses to delete stops the queue until it is retried or discarded.
 
@@ -2733,7 +2735,7 @@ The choice names above are exactly the names `/images config view` and `/season 
 >
 > **A verdict that cannot be drawn never delays a sanction.** The review is finalised and the sanction enforced exactly as they would be with the images module switched off; the picture is made afterwards. A failed render posts that one verdict as text and leaves every other verdict of the same review, and of every other division, untouched. An attendance **pardon** is no verdict: it stays a log-channel record whatever the toggle says.
 >
-> **`verdict_banner` chooses whether the header above a batch of verdicts is drawn or written.** Every batch gets a header either way. With the toggle on, a review that applies penalties posts one banner to the division's verdicts channel before the first verdict, naming the season, the division and the round those decisions were taken on — and the grand prix and its flag where your track list holds a record for the round's circuit. A review that applies appeal corrections posts one of its own. With the toggle off, the same header is posted as plain text — `**Season 5 Premier Round 8**` — so you can always tell where one batch ends and the next begins.
+> **`verdict_banner` chooses whether the header above a batch of verdicts is drawn or written.** Every batch gets a header either way. With the toggle on, a review that applies penalties posts one banner to the division's verdicts channel before the first verdict, naming the season, the division and the round those decisions were taken on — and the grand prix and its flag where your track list holds a record for the round's circuit; a mystery round's banner reads `Mystery Grand Prix` under the mystery flag. A review that applies appeal corrections posts one of its own. With the toggle off, the same header is posted as plain text — `**Season 5 Premier Round 8**` — so you can always tell where one batch ends and the next begins.
 >
 > **A header only ever appears where something follows it.** A review you approve with nothing staged, and a round where nobody is penalised and nobody crosses an attendance threshold, post no header at all, drawn or written — you never get one standing over an empty channel.
 >
@@ -2854,7 +2856,7 @@ Giving a template the filename it already holds changes nothing: the reply says 
 
 > **The verdict banner is the smallest drawing the bot asks for.** It has to declare exactly two fields — `division_name` and `round_number` — and may declare `season_number`, `division_tier`, `race_name`, `country_name` and `track_flag` besides. It names no session, no driver, no team and no sanction: those are all on the verdict picture the banner stands above.
 >
-> The last three go together. `race_name`, `country_name` and `track_flag` are all read from the track record your round's circuit matches, so a round whose circuit is not in your track list loses all three at once — quietly, with nothing reported, because a round with no track record is an ordinary thing rather than a broken drawing. **Wrap each in a `_group` so it takes its label and its plate with it.** The shipped file does, and puts the round in the headline with the grand prix beneath it, so a round with no track record still has a heading; a file built the other way round goes nearly blank in that case.
+> The last three go together. `race_name`, `country_name` and `track_flag` are all read from the track record your round's circuit matches, so a round whose circuit is not in your track list loses all three at once — quietly, with nothing reported, because a round with no track record is an ordinary thing rather than a broken drawing. A mystery round is the exception: it reads `Mystery Grand Prix`, `Mystery` and the mystery flag. **Wrap each in a `_group` so it takes its label and its plate with it.** The shipped file does, and puts the round in the headline with the grand prix beneath it, so a round with no track record still has a heading; a file built the other way round goes nearly blank in that case.
 >
 > The shipped `verdict_banner_template.svg` is 1200 × 304 — a header, not a page. There is nothing under the rule but a strap.
 
