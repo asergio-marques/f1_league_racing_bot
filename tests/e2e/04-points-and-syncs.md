@@ -37,8 +37,7 @@ write no line to `#bot-log`, not even when they refuse.
 its own copy of each one attached to it when it is approved (`scope: Season`), and scores by that
 copy alone. Editing the server's configuration after approval does not change what the running
 season scores by; `/results amend` is what changes that. The `scope` option's two choices read
-`Season (what this season scores by)` and `Server (what this server holds)`; a step writes them
-`scope:Season` and `scope:Server`.
+`Season` and `Server`; a step writes them `scope:Season` and `scope:Server`.
 
 **The points.** The base season holds the two configurations test mode seeded
 (`seed_test_configs_on`), attached at setup and copied into the season at approval:
