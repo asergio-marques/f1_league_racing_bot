@@ -23,6 +23,8 @@ import pytest
 from tests.core.test_driver_move import _ADMIN, _as_logged
 
 ALPINE_ROLE, HAAS_ROLE = 813, 814
+#: The Reserve team's role where a test gives it one, and the role a test moves it to.
+RESERVE_ROLE, RESERVES_ROLE = 815, 816
 _ADD_FORM = "the “Add a team” form"
 _FIXED = (
     "⛔ The team list is fixed for Season 3 now that its configuration has been confirmed. "
@@ -774,11 +776,12 @@ _UNGRANTABLE = (
 
 
 async def _ask_modify(league, team: str = "McLaren", *, meanwhile=None, shorthand=None,
-                      full_name=None, role_id=None):
+                      full_name=None, role_id=None, cleared=False):
     """`/team modify` of *team* run by Admin, and the "Modify a team" form it opens submitted
     with *shorthand*, *full_name* and the role *role_id*, each left as the form offered it where
-    not given: the form's interaction. *meanwhile* runs on the league while the form stands
-    open. The queue is not run."""
+    not given, or with the role field emptied where *cleared*: the form's interaction. The names
+    are filled only where the form offers them. *meanwhile* runs on the league while the form
+    stands open. The queue is not run."""
     from unittest.mock import AsyncMock
 
     from leaguebot.core.cogs.team_cog import TeamCog
@@ -805,10 +808,12 @@ async def _ask_modify(league, team: str = "McLaren", *, meanwhile=None, shorthan
     if form.shorthand is not None:
         form.shorthand._value = shorthand if shorthand is not None else form.shorthand.default
         form.full_name._value = full_name if full_name is not None else form.full_name.default
-    if role_id is None:
-        [standing] = form.role.default_values
-        role_id = standing.id
-    form.role._values = [league._role(role_id)]
+    if cleared:
+        form.role._values = []
+    elif role_id is None:
+        form.role._values = [league._role(each.id) for each in form.role.default_values]
+    else:
+        form.role._values = [league._role(role_id)]
     submitted = _admin(None)
     await form.on_submit(submitted)
     return submitted
@@ -1081,28 +1086,56 @@ async def test_a_team_modify_is_refused_at_the_ask(tmp_path, meanwhile, fields, 
     assert league.granted == {} and league.revoked == {}
 
 
-async def test_a_team_modify_submitted_untouched_is_answered_with_its_line_alone(tmp_path):
-    """The season is in Configuration. Admin runs `/team modify` of McLaren and submits the form
-    as it opened, every field as it was. They are told 'Nothing changed: "McLaren F1 Team" stands
-    as it was.', and the log channel takes one line saying nothing changed: "/team modify |
-    Nothing changed", the team, and "the form was submitted as it stood". Nothing is asked of the
-    queue, the list stands and no audit entry is written. Takes the place of
-    `test_team_modals.py`'s mocked "form submitted untouched changes nothing", and of
+_NOT_YET_RESERVE_FORM = (
+    "#745: /team modify still refuses the Reserve team, so its form never opens"
+)
+
+
+@pytest.mark.parametrize(
+    "team, full_name, held",
+    [
+        pytest.param("McLaren", "McLaren F1 Team", None, id="mclaren"),
+        pytest.param(
+            "Reserve", "Reserve", RESERVE_ROLE, id="the-reserve-team-its-role-as-held",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM),
+        ),
+        pytest.param(
+            "Reserve", "Reserve", None, id="the-reserve-team-holding-no-role-left-empty",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM),
+        ),
+    ],
+)
+async def test_a_team_modify_submitted_untouched_is_answered_with_its_line_alone(
+    tmp_path, team, full_name, held,
+):
+    """The core specification's "Submitting it unchanged shall change nothing", the Reserve team
+    included. The season is in Configuration. Admin runs `/team modify` of McLaren and submits
+    the form as it opened, every field as it was; or of the Reserve team, mapped to 815, and
+    submits its form with that role as it was offered; or of the Reserve team, mapped to no role,
+    and submits its form with the role field left empty. They are told 'Nothing changed:
+    "McLaren F1 Team" stands as it was.' or 'Nothing changed: "Reserve" stands as it was.', and
+    the log channel takes one line saying nothing changed: "/team modify | Nothing changed", the
+    team, and "the form was submitted as it stood". The change's own check answers it, so nothing
+    is queued; the list stands, no audit entry is written and no role is given or taken. Takes the
+    place of `test_team_modals.py`'s mocked "form submitted untouched changes nothing", and of
     `test_driver_move.py`'s "the same role or no guild changes nothing"."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import last_said, log_lines
 
     league = await _team_league(tmp_path)
-    asked = await _ask_modify(league)
+    if held is not None:
+        await _reserve_holds(league, held)
+    asked = await _ask_modify(league, team)
 
-    assert last_said(asked) == 'Nothing changed: "McLaren F1 Team" stands as it was.'
+    assert last_said(asked) == f'Nothing changed: "{full_name}" stands as it was.'
     assert await log_lines(league) == [
-        f"{_ADMIN} | /team modify | Nothing changed\n  team: McLaren F1 Team\n"
+        f"{_ADMIN} | /team modify | Nothing changed\n  team: {full_name}\n"
         "  the form was submitted as it stood"
     ]
     assert await change_rows(league.db_path) == []
-    assert await _server_list(league) == _STANDING
+    assert await _server_list(league) == {**_STANDING, "Reserve": ("Reserve", held)}
     assert await _team_audits(league) == []
+    assert league.granted == {} and league.revoked == {}
 
 
 async def test_a_failed_team_modify_changes_nothing(tmp_path):
@@ -1506,8 +1539,6 @@ async def test_a_team_modify_names_what_its_save_replaced_not_what_was_asked(
 
 # ── /team reserve-role ────────────────────────────────────────────────────────────────
 
-#: The Reserve team's role where a test gives it one, and the role a test moves it to.
-RESERVE_ROLE, RESERVES_ROLE = 815, 816
 _RESERVE_ROLE_COMMAND = "`/team reserve-role`"
 #: The reason Discord's audit log is given for a seated driver's roles moved by
 #: `/team reserve-role`.
