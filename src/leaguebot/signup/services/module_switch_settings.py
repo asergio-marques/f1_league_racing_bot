@@ -35,10 +35,10 @@ since a channel denied to @everyone and not allowed to the bot is hidden from th
 then refuses every later edit (so a channel the league cleared by hand comes back on too). The
 order helps only while the bot can still see the channel when the switch-on starts: a channel that
 already hides it is refused by the kept-channel check, which names View Channel as missing. The
-record changes nothing on Discord, so it declares no undo. It is
-a step of its own, marked done before the permissions are put back, so that a restore run again
-after a stop reads the first record: what a take-back restores is what stood before the first
-attempt, not what the stop left. The channel the check named, or none kept, is skipped.
+record changes nothing on Discord, so it declares no undo. It is a step of its own, marked done
+before the permissions are put back, so that a restore run again after a stop reads the first
+record: what a take-back restores is what stood before the first attempt, not what the stop left.
+The channel the check named, or none kept, is skipped.
 
 **The permissions are then put back, a step before the save** (`RESTORE_PERMISSIONS`, with the
 undo `TAKE_BACK_PERMISSIONS`): the recorded prior overwrite of each target, merged with the wanted
@@ -46,10 +46,10 @@ one, so what a league set by hand and the bot sets nothing for stands. A fault p
 what it set before it raises, and the switch-on stays off ("run it again"); where the save then
 faults, the undo takes back all of it. **A take-back runs in the reverse of the order the targets
 went on**, so @everyone's deny comes off before the bot's view and the bot can still see the
-channel to take it off. Where Discord refuses a take-back, the failure line and the
-reply say that permissions were left on the channel, and what to do. **A stop between two targets**
-leaves some set and the step not done: it runs again from the start and takes back, on a fault,
-to the first record.
+channel to take it off. Where Discord refuses a take-back, the failure line and the reply say
+that permissions were left on the channel, and what to do. **A stop between two targets** leaves
+some set and the step not done: it runs again from the start and takes back, on a fault, to the
+first record.
 
 **The flag is signup's own column on core's table, `server_configs.signup_module_enabled`**
 (architecture.md, "The database"; `OWN_COLUMNS` in `tests/repository/test_architecture_rules.py`),
@@ -231,10 +231,11 @@ def _record_permissions(config: "ConfigService") -> Before:
     role's, None for the other two, which the server names itself, "prior": the overwrite held
     now, None where there is none, "wanted": the overwrite `/signup channel` sets}]}`, in the
     order `signup_channel_overwrites` gives the targets but for the bot's own, which comes first (its
-    view must stand before @everyone's deny, or the bot cannot see the channel to set the rest), or `{"skip": True}` where no channel is
-    kept or the check named the one that is (gone, or another setting's), which is set again by
-    hand. It reaches the server through `league_guild` and raises where the server or
-    the channel is missing. It changes nothing on Discord, and so declares no undo."""
+    view must stand before @everyone's deny, or the bot cannot see the channel to set the rest), or
+    `{"skip": True}` where no channel is kept or the check named the one that is (gone, or another
+    setting's), which is set again by hand. It reaches the server through `league_guild` and raises
+    where the server or the channel is missing. It changes nothing on Discord, and so declares no
+    undo."""
 
     async def run(ctx: StepContext) -> StepResult:
         checked = next(
@@ -275,12 +276,12 @@ def _restore_permissions() -> Before:
     skipped, and returns `{"applied": [the indices of the targets set]}`.
 
     The targets go on in the record's order, the bot's own first, so its view stands before
-    @everyone's deny hides the channel from it; **a fault part-way takes back its own partial work**,
-    in the reverse of that order, before it raises again, for the undo
-    below is for finished work only: each target set is set back to `prior`. Where all went back it
-    raises the fault itself, and the switch-on says the module is still off; where Discord refuses
-    one it raises `StepFailedOnDiscord` from the fault with the notice that permissions were left
-    on the channel (`_left`), which the failure line and the reply carry.
+    @everyone's deny hides the channel from it; **a fault part-way takes back its own partial
+    work**, in the reverse of that order, before it raises again, for the undo below is for
+    finished work only: each target set is set back to `prior`. Where all went back it raises the
+    fault itself, and the switch-on says the module is still off; where Discord refuses one it
+    raises `StepFailedOnDiscord` from the fault with the notice that permissions were left on the
+    channel (`_left`), which the failure line and the reply carry.
 
     **A stop part-way** (a restart between two targets) leaves some targets set and the step not
     done: it runs again from the start, reading the record the record step marked done before it,
