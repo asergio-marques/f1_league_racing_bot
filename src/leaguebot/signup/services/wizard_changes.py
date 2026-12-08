@@ -305,7 +305,8 @@ def start_change(
             )
         guild = await league_guild(ctx.bot)
         if fake is None and guild is not None and guild.get_member(int(user_id)) is None:
-            # Leaving the server cancels a signup (signup spec, Wizard flow): there is no one to sign up.
+            # Leaving the server cancels a signup (signup spec, Wizard flow): there is no one to
+            # sign up.
             return Verdict.not_due("the member left the server before their signup channel was made")
         beside = None if guild is None or cfg.signup_channel_id is None else guild.get_channel(
             int(cfg.signup_channel_id)

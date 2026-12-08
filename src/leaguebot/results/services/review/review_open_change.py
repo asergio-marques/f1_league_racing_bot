@@ -82,8 +82,8 @@ lost and the earlier results stand. The closing line records the lapse, naming w
 (``started_by_named``, worked out when the request was made) and the round (``round_label``).
 Where the submission channel is gone (``channel_gone``) there is nowhere to take the button down,
 to post the notice or to put the prompt: the notice completes posting nothing, nothing else is
-opened, and the flag still comes down and the lapse is still recorded
-(results spec, Penalties and appeals are settled in the submission channel).
+opened, and the flag still comes down and the lapse is still recorded (results spec, Penalties
+and appeals are settled in the submission channel).
 
 **Two more kinds put a review back after a restart, as the bot.** `results.appeals.open` posts a
 round's appeals prompt again, replacing the old one once the new one stands; its `close` asks for
@@ -810,8 +810,8 @@ def review_open_change(
         division = ctx.payload.get("division_name")
         named = f"round {number}" + (f" ({division})" if division else "")
         if ctx.payload.get("returning") == "cancelled":
-            # What the Cancel press was told before the review was asked for
-            # (results spec, Penalties and appeals are settled in the submission channel).
+            # What the Cancel press was told before the review was asked for (results spec,
+            # Penalties and appeals are settled in the submission channel).
             return "\n".join([
                 f"↩️ Resubmission of {named} cancelled. The earlier results stand.",
                 *_not_done(ctx),

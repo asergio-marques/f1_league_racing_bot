@@ -11,16 +11,17 @@ written yet), the next session's prompt following with the five minutes armed ag
 it appears, or the points configuration offered where the season has several to choose from
 (`post_config_choice`).
 
-**A refused paste ends the whole amendment** (results specification, Amending a submitted session), the pastes already
-accepted included, and nothing is written: the refusal is said in the channel, logged, and
-`end_amendment` drops the drafts and closes the amendment's row, which is what ends the
-conversation. It asks, as a follow-on of its own save, `results.amend.close`, which deletes the
-channel on the amendment's lane: the amendment ending itself, a deletion Discord refuses stops
-its own lane and not the league's. The row stays, closed, as it does where a channel could not be
-deleted: restart recovery and the next amendment of the round find it so.
+**A refused paste ends the whole amendment** (results specification, Amending a submitted
+session), the pastes already accepted included, and nothing is written: the refusal is said in
+the channel, logged, and `end_amendment` drops the drafts and closes the amendment's row, which
+is what ends the conversation. It asks, as a follow-on of its own save, `results.amend.close`,
+which deletes the channel on the amendment's lane: the amendment ending itself, a deletion
+Discord refuses stops its own lane and not the league's. The row stays, closed, as it does where
+a channel could not be deleted: restart recovery and the next amendment of the round find it so.
 
 A message typed while a turn waits in the channel is turned away at once, with a note and a line
-in the log (results spec, Submitting round results). Only the member who opened the amendment is heard.
+in the log (results spec, Submitting round results). Only the member who opened the amendment is
+heard.
 
 **A conversation that has ended drops its turns.** The conversation is the amendment's row while
 it carries no ``closed_at``; the league's cancelling or lapsing it, or a refusal, closes it.
@@ -562,7 +563,8 @@ async def _amendment_standing(ctx: CheckContext) -> Verdict:
         datetime.fromisoformat(typed) > datetime.fromisoformat(shown) + WAIT
     ):
         # Results spec, Amending a submitted session (Q18): an answer counts only if typed within
-        # the five minutes of the prompt it answers, however long its turn waited. The lapse has the amendment.
+        # the five minutes of the prompt it answers, however long its turn waited. The lapse has
+        # the amendment.
         return Verdict.not_due("it was typed after the prompt's five minutes ran out")
     return Verdict.go()
 

@@ -15,7 +15,8 @@ row again and asks `results.review.lock.clear`, again as the bot's and on the ro
 job, `delete_warning`, deletes the warning and its record deletes the row. With the row gone the
 callback asks nothing. A refusal of either deletion, or of the warning, stops the round's lane
 alone, to be tried again on the schedule or discarded; while it is stopped, what is typed in the
-channel stands until it clears (results spec, Penalties and appeals are settled in the submission channel).
+channel stands until it clears (results spec, Penalties and appeals are settled in the
+submission channel).
 
 **Why a clear is its own change.** The warning's life is the timer's, not the lock's: a restart,
 a stop or a Discard of the lock change must not leave a warning on the channel that nothing will
