@@ -231,7 +231,8 @@ async def test_a_call_deletion_refused_at_a_switch_off_stops_the_queue_and_a_dis
     """Discord refuses to delete round 3's last notice (7002). Attendance is switched off and
     the queue runs: the note is posted, then the queue stops at the call's `take_down_call` job,
     the last notice and the call's record kept. A league admin discards it: the log names Pro's
-    check-in call and the message 7002 for deletion by hand, beside round 3's check-in."""
+    check-in call and the message 7002 for deletion by hand, on one line posted after the
+    discard, and round 3's check-in is in the log too."""
     league = await ongoing_league(tmp_path, attendance=True)
     league.undeletable.add(7002)
 
@@ -242,14 +243,16 @@ async def test_a_call_deletion_refused_at_a_switch_off_stops_the_queue_and_a_dis
     assert 7002 in league.channel(PRO_CHECKIN).messages
     assert await _calls(league) == [ROUND_3]
 
+    stopped_at = len(league.bot.log_channel.sent)
     await discard_job(league.bot)
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
     assert 7002 in league.channel(PRO_CHECKIN).messages
-    log = league.log()
-    assert "check-in call" in log and "7002" in log and "by hand" in log
-    assert CHECKIN_HEAD in log
+    after_discard = "\n".join(league.bot.log_channel.sent[stopped_at:]).splitlines()
+    assert [line for line in after_discard
+            if "check-in call" in line and "7002" in line and "by hand" in line], after_discard
+    assert CHECKIN_HEAD in league.log()
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_YET)
