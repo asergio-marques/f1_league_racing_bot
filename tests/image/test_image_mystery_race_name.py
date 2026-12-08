@@ -16,6 +16,8 @@ import ast
 import inspect
 from pathlib import Path
 
+import pytest
+
 import leaguebot.image.services
 import leaguebot.results.services
 from leaguebot.image.models.image_constants import MYSTERY_DATUM, MYSTERY_GRAND_PRIX
