@@ -206,13 +206,20 @@ def _interaction(client):
     return interaction
 
 
-def _drivers(*user_ids: int):
+def _drivers(*user_ids: int, count: int = 0):
     """The drivers the pardon form lists, as the press reads them: Rafael Rossi, the driver every
-    test pardons, and any other driver named by *user_ids*."""
+    test pardons, and any other driver named by *user_ids*; or, where *count* is given, that
+    many, Rafael Rossi among them, so many that the form types the driver's name instead."""
     from leaguebot.results.services.review.review_driver_choices import DriverChoice
 
+    rossi = DriverChoice(user_id=DRIVER_USER_ID, label="Rafael Rossi", account_name="rrossi")
+    if count:
+        return [rossi, *(
+            DriverChoice(user_id=5000 + n, label=f"Driver {n}", account_name=f"driver{n}")
+            for n in range(1, count)
+        )]
     return [
-        DriverChoice(user_id=DRIVER_USER_ID, label="Rafael Rossi", account_name="rrossi"),
+        rossi,
         *(
             DriverChoice(user_id=user_id, label=str(user_id), account_name=None)
             for user_id in user_ids if user_id != DRIVER_USER_ID
@@ -224,14 +231,21 @@ async def _submit(
     state,
     *,
     driver_id: int = DRIVER_USER_ID,
+    typed_driver: str | None = None,
     pardon_type: str = "NO_RSVP",
     justification: str = "Power cut on the night",
 ):
     """The steward Alex submits the pardon form, having chosen the driver *driver_id* and the
-    pardon *pardon_type* from its lists, and typed *justification*."""
+    pardon *pardon_type* from its lists, and typed *justification*. Where *typed_driver* is
+    given the round has 26 drivers, more than a list holds, and the driver's name is typed
+    instead."""
     interaction = _interaction(state.bot)
-    modal = AddPardonModal(state, _drivers(driver_id))
-    modal.driver_id_input._values = [str(driver_id)]  # type: ignore[attr-defined]
+    if typed_driver is None:
+        modal = AddPardonModal(state, _drivers(driver_id))
+        modal.driver_id_input._values = [str(driver_id)]  # type: ignore[attr-defined]
+    else:
+        modal = AddPardonModal(state, _drivers(count=26))
+        modal.driver_id_input._value = typed_driver  # type: ignore[attr-defined]
     modal.pardon_type_input._values = [pardon_type]  # type: ignore[attr-defined]
     modal.justification_input._value = justification  # type: ignore[attr-defined]
     with patch("leaguebot.results.services.review.penalty_review_views._refresh_prompt", new=AsyncMock()) as refresh:
@@ -386,25 +400,28 @@ async def test_a_round_nobody_was_called_to_opens_no_pardon_form(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "pardon_type,rsvp_status",
+    "pardon_type,rsvp_status,typed_driver",
     [
-        ("NO_RSVP", "NO_RSVP"),
-        ("ABSENT", "NO_RSVP"),
-        ("ABSENT", "TENTATIVE"),
-        ("ABSENT", "DECLINED"),
-        ("NO_SHOW", "ACCEPTED"),
+        ("NO_RSVP", "NO_RSVP", None),
+        ("ABSENT", "NO_RSVP", None),
+        ("ABSENT", "TENTATIVE", None),
+        ("ABSENT", "DECLINED", None),
+        ("NO_SHOW", "ACCEPTED", None),
+        pytest.param("NO_RSVP", "NO_RSVP", "  RRossi ", id="typed-account-name"),
     ],
 )
 @pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
-async def test_a_matching_pardon_is_staged(tmp_path, pardon_type, rsvp_status):
+async def test_a_matching_pardon_is_staged(tmp_path, pardon_type, rsvp_status, typed_driver):
     """Each of the three faults, against every status it applies to. The reply names the pardon
-    by its label, never its code (#708)."""
+    by its label, never its code (#708). On a round of 26 drivers, too many for a list, Rafael
+    Rossi's account name typed in another case and with spaces around it stages his pardon
+    just the same."""
     db_path = await _make_db(
         tmp_path, name=f"ok_{pardon_type}_{rsvp_status}", rsvp_status=rsvp_status
     )
     state = _state(db_path)
 
-    interaction, _ = await _submit(state, pardon_type=pardon_type)
+    interaction, _ = await _submit(state, pardon_type=pardon_type, typed_driver=typed_driver)
 
     assert [p.pardon_type for p in state.staged_pardons] == [pardon_type]
     replied = _replied(interaction)
@@ -827,6 +844,7 @@ _PARDON_REFUSALS = [
     _pardon_refusal("review-moved-on", db={"round_status": "AWAITING_APPEAL_VERDICTS"}),
     _pardon_refusal("group-mention", justification="@everyone agreed"),
     _pardon_refusal("no-profile-here", driver_id=900000009),
+    _pardon_refusal("typed-driver-matching-nobody", typed_driver="Lewis"),
     _pardon_refusal("no-attendance-row", db={"attendance_row": False}),
     _pardon_refusal("no-rsvp-but-answered", db={"rsvp_status": "ACCEPTED"}),
     _pardon_refusal("absent-but-accepted", db={"rsvp_status": "ACCEPTED"}, pardon_type="ABSENT"),
@@ -846,7 +864,7 @@ _PARDON_REFUSALS = [
 async def test_every_refused_pardon_form_is_recorded(tmp_path, db, staged, typed):
     """The steward Alex fills in the Attendance Pardon form of round 3's penalty review (Pro)
     and is refused: the reports are already approved, the justification mentions @everyone, the driver has no profile here or no
-    attendance row, the pardon does not match the driver's RSVP or the driver is in the
+    attendance row, the name typed on a round of 26 drivers matches no driver, the pardon does not match the driver's RSVP or the driver is in the
     results, or the same pardon is already staged. The reply is today's, nothing more is
     staged, the prompt is not redrawn, and exactly one line records the refusal, naming the
     form, Alex and the reason."""
@@ -860,6 +878,8 @@ async def test_every_refused_pardon_form_is_recorded(tmp_path, db, staged, typed
     refresh.assert_not_awaited()
     replied = _replied(interaction)
     assert replied.startswith("❌ ")
+    if "typed_driver" in typed:
+        assert "no driver" in replied.casefold() and "Lewis" in replied
     reason = replied.splitlines()[0].removeprefix("❌ ")
     (line,) = _logged(state)
     assert line.startswith("⛔ the “Attendance Pardon” form"), line
