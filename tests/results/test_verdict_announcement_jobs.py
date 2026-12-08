@@ -500,8 +500,7 @@ async def test_a_mystery_round_s_banner_names_the_mystery_grand_prix_and_flies_i
 ):
     """Round 3 is a mystery round holding no track. Alex approves a penalty for Lewis: the banner
     heading its verdicts, its context read from the round as the job reads it, names the "Mystery
-    Grand Prix" and the country "Mystery", the datum its flag is resolved from, so that it flies
-    the mystery flag."""
+    Grand Prix" and the country "Mystery", the datum the banner's flag is resolved from."""
     from leaguebot.image.services.render.image_drawing import ImageDrawing
 
     real = ImageDrawing.draw_banner

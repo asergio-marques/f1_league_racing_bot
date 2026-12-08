@@ -3549,10 +3549,9 @@ async def test_an_amendment_to_mystery_reaches_the_modules_with_its_track_cleare
     judges the amendment as it will be saved. A subscriber recording what it is handed is signed
     up to the bot's `amendment_judged`, after attendance and weather. Am's round 3, 90 days out at
     Bahrain International Circuit in the NORMAL format, is amended to the MYSTERY format alone,
-    confirmed and run through the change queue. Every judgement the subscriber is asked for, at
-    the command, as the change is checked, as it is judged and again in the save, is handed the
-    format MYSTERY with the track cleared, and the round is saved a mystery round holding no
-    track."""
+    confirmed and run through the change queue. The subscriber is asked at least once outside the
+    save and once inside it, every time handed the format MYSTERY with the track cleared, and the
+    round is saved a mystery round holding no track."""
     from leaguebot.core.models.round import RoundFormat
 
     league = await ongoing_league(tmp_path)
