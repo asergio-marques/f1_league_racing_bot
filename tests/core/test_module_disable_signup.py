@@ -105,7 +105,6 @@ OTHER = 107
 NARROWS = "#800: the switch-off still clears every overwrite rather than narrowing two roles'"
 RENAMED = "#800: the switch-off's job is still `clear_overwrites`"
 REWORDED = "#800: the switch-off still says the bot's permissions are removed"
-BOT_FIRST = "#800: the switch-on still sets @everyone's deny before the bot's view"
 MOVED_WHILE_OFF = "#800: a base role changed while signup is off still leaves the kept channel alone"
 
 
@@ -969,7 +968,6 @@ async def test_switching_signup_back_on_puts_the_permissions_back_with_the_curre
     assert given == expected
 
 
-@pytest.mark.xfail(strict=True, reason=BOT_FIRST)
 async def test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set(
     tmp_path
 ):
@@ -1143,8 +1141,7 @@ def _hiding(channel: Any, standing: dict[Any, discord.PermissionOverwrite]) -> d
     [
         pytest.param(True, id="as the switch-off leaves it",
                      marks=pytest.mark.xfail(strict=True, reason=NARROWS)),
-        pytest.param(False, id="cleared by hand",
-                     marks=pytest.mark.xfail(strict=True, reason=BOT_FIRST)),
+        pytest.param(False, id="cleared by hand"),
     ],
 )
 async def test_signup_switched_off_and_on_again_comes_back_on_with_the_bot_still_seeing_its_channel(

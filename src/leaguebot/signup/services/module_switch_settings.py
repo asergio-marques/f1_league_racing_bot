@@ -30,7 +30,12 @@ Success line. The channel is the server's, not a division's, so it is "the signu
 **The bot's permissions on the channel are recorded before the save** (`RECORD_PERMISSIONS`): for
 each target `/signup channel` sets one on (`signup_channel_overwrites`, read as the league's roles
 stand now, so a base role changed while signup was off is the one put back), the overwrite it holds
-there now and the one wanted. The record changes nothing on Discord, so it declares no undo. It is
+there now and the one wanted, **the bot's own first**: its view goes on before @everyone's deny,
+since a channel denied to @everyone and not allowed to the bot is hidden from the bot, and Discord
+then refuses every later edit (so a channel the league cleared by hand comes back on too). The
+order helps only while the bot can still see the channel when the switch-on starts: a channel that
+already hides it is refused by the kept-channel check, which names View Channel as missing. The
+record changes nothing on Discord, so it declares no undo. It is
 a step of its own, marked done before the permissions are put back, so that a restore run again
 after a stop reads the first record: what a take-back restores is what stood before the first
 attempt, not what the stop left. The channel the check named, or none kept, is skipped.
@@ -39,7 +44,9 @@ attempt, not what the stop left. The channel the check named, or none kept, is s
 undo `TAKE_BACK_PERMISSIONS`): the recorded prior overwrite of each target, merged with the wanted
 one, so what a league set by hand and the bot sets nothing for stands. A fault part-way takes back
 what it set before it raises, and the switch-on stays off ("run it again"); where the save then
-faults, the undo takes back all of it. Where Discord refuses a take-back, the failure line and the
+faults, the undo takes back all of it. **A take-back runs in the reverse of the order the targets
+went on**, so @everyone's deny comes off before the bot's view and the bot can still see the
+channel to take it off. Where Discord refuses a take-back, the failure line and the
 reply say that permissions were left on the channel, and what to do. **A stop between two targets**
 leaves some set and the step not done: it runs again from the start and takes back, on a fault,
 to the first record.
@@ -194,10 +201,12 @@ async def _take_back(
     applied: Sequence[int],
 ) -> bool:
     """Set each of the record's targets at the indices *applied* back to what stood before the
-    first record (none, where it held no overwrite), and say whether every one went back. A target
-    that cannot is logged, and the rest are still taken back."""
+    first record (none, where it held no overwrite), and say whether every one went back. They go
+    back in the reverse of the order they went on, so the bot's view, which went on first, comes
+    off last and the bot can still see the channel while the others come off. A target that cannot
+    is logged, and the rest are still taken back."""
     every = True
-    for index in applied:
+    for index in reversed(applied):
         entry = record["targets"][index]
         try:
             target = _target_of(guild, entry)
@@ -221,7 +230,8 @@ def _record_permissions(config: "ConfigService") -> Before:
     stands there: `{"channel_id", "targets": [{"kind": `EVERYONE`, `BOT` or `ROLE`, "id": the
     role's, None for the other two, which the server names itself, "prior": the overwrite held
     now, None where there is none, "wanted": the overwrite `/signup channel` sets}]}`, in the
-    order `signup_channel_overwrites` gives the targets, or `{"skip": True}` where no channel is
+    order `signup_channel_overwrites` gives the targets but for the bot's own, which comes first (its
+    view must stand before @everyone's deny, or the bot cannot see the channel to set the rest), or `{"skip": True}` where no channel is
     kept or the check named the one that is (gone, or another setting's), which is set again by
     hand. It reaches the server through `league_guild` and raises where the server or
     the channel is missing. It changes nothing on Discord, and so declares no undo."""
@@ -239,7 +249,8 @@ def _record_permissions(config: "ConfigService") -> Before:
         guild, channel = await _signup_channel(ctx.bot, channel_id)
         wanted = signup_channel_overwrites(guild, await config.get_server_config())
         targets: list[dict[str, Any]] = []
-        for target, overwrite in wanted.items():
+        # The bot's own first; the sort is stable, so the rest keep the order they are given in.
+        for target, overwrite in sorted(wanted.items(), key=lambda pair: pair[0] is not guild.me):
             held = channel.overwrites_for(target)
             kind = (
                 EVERYONE if target is guild.default_role else BOT if target is guild.me else ROLE
@@ -263,7 +274,9 @@ def _restore_permissions() -> Before:
     league set by hand and the bot sets nothing for stands. It does nothing where the record
     skipped, and returns `{"applied": [the indices of the targets set]}`.
 
-    **A fault part-way takes back its own partial work** before it raises again, for the undo
+    The targets go on in the record's order, the bot's own first, so its view stands before
+    @everyone's deny hides the channel from it; **a fault part-way takes back its own partial work**,
+    in the reverse of that order, before it raises again, for the undo
     below is for finished work only: each target set is set back to `prior`. Where all went back it
     raises the fault itself, and the switch-on says the module is still off; where Discord refuses
     one it raises `StepFailedOnDiscord` from the fault with the notice that permissions were left
