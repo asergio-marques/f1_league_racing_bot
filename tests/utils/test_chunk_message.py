@@ -106,3 +106,31 @@ def test_a_record_too_long_for_one_message_is_divided_between_its_entries(block,
     assert not any(part.startswith(" " * deep) for part in parts), [p[:40] for p in parts]
     assert all(set(_units(part, deep)) <= set(_units(block, deep)) for part in parts)
     assert "\n".join(parts) == block
+
+
+def test_a_line_too_long_for_one_message_alone_is_the_only_thing_cut():
+    """One record, in records mode: a heading, then three outputs at two spaces each with a `↳`
+    reason at six, the middle output's reason 2,100 characters on its own. Every part fits the
+    limit, the heading opens the first part, every other line arrives whole within one part, and
+    every character of the record arrives once, in order: only the over-long line is cut."""
+    long_line = "      ↳ Reason B: " + "v" * 2082
+    block = "\n".join(
+        [
+            "**Output aspects**",
+            "  ⚠️ Output A",
+            "      ↳ Reason A: " + "w" * 56,
+            "  ⚠️ Output B",
+            long_line,
+            "  ⚠️ Output C",
+            "      ↳ Reason C: " + "y" * 56,
+        ]
+    )
+
+    parts = chunk_message(block, records=True)
+
+    assert all(len(part) <= 1990 for part in parts)
+    assert parts[0].split("\n")[0] == "**Output aspects**"
+    for line in block.split("\n"):
+        if line != long_line:
+            assert any(line in part.split("\n") for part in parts), line[:40]
+    assert "".join(parts).replace("\n", "") == block.replace("\n", "")
