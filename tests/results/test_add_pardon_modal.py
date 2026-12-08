@@ -543,7 +543,7 @@ async def test_no_show_is_refused_for_a_driver_who_did_not_accept(tmp_path, rsvp
     replied = _replied(interaction)
     assert (
         f"❌ No-show pardon rejected: <@{DRIVER_USER_ID}> {_answered(rsvp_status)} — "
-        "a No-show pardon needs accepted."
+        "a No-show pardon is for a driver who accepted."
     ) in replied
     assert "NO_SHOW" not in replied and rsvp_status not in replied and "ACCEPTED" not in replied
     assert state.staged_pardons == []
