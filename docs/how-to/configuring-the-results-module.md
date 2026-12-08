@@ -32,7 +32,7 @@ This guide covers the results & standings module only. Setting the bot up, creat
 
 **The bot must already be set up, and you need a season with divisions, teams and seated drivers.** Results are submitted round by round and scored driver by driver, so there must be rounds to score and people to score. If you have not got that far, follow [Setting up the bot for your league](configuring-the-core-bot.md) first; this guide picks up from there.
 
-**Set the Reserve team's role.** `/team reserve-role` is easy to skip and this module is where it bites: a reserve standing in for a team is only accepted in a submission because the bot can recognise them as a reserve. Without the role, the line is rejected and you cannot submit the session at all.
+**Set the Reserve team's role.** `/team modify team:Reserve` is easy to skip and this module is where it bites: a reserve standing in for a team is only accepted in a submission because the bot can recognise them as a reserve. Without the role, the line is rejected and you cannot submit the session at all.
 
 **Who is allowed to run what.** Every command below also has to be run in the bot's usual command channel.
 
@@ -516,7 +516,7 @@ Worth knowing so you do not go looking for the setting.
 
 - [ ] `/module enable results` has been run, with no season active
 - [ ] Every division has a results channel, a standings channel **and** a verdicts channel, including any you created by copying another
-- [ ] `/team reserve-role` is set, or no reserve can ever be submitted
+- [ ] The Reserve team's role is set with `/team modify team:Reserve`, or no reserve can ever be submitted
 - [ ] At least one points configuration exists and its tables are filled in for every session type your calendar uses
 - [ ] No position is worth the same as or more than the one above it — check this yourself with `/results config view`, naming the store, because approval will not
 - [ ] The fastest-lap bonus and its position limit are set, or deliberately left at nothing
@@ -540,7 +540,7 @@ Worth knowing so you do not go looking for the setting.
 | A submission channel opened but nobody was pinged | The interaction role cannot be mentioned by the bot. Give the bot **Mention @everyone, @here, and All Roles** — see [Required Permissions](../../README.md#required-permissions) — or let anyone mention the role |
 | No submission channel for a round you moved | `/round amend` re-arms the round's submission whatever your modules. If one still does not open, check the round actually reached its scheduled time |
 | A submission rejected over a team | A role mention where the team's shorthand belongs, the Reserve team in a team column, three lines under one team, or a driver under a different team from the one another session of the round already records |
-| A submission rejected over a driver | Not mentioned, or not seated in that division — a driver placed mid-season whose placement is not yet confirmed counts as not seated. A reserve also needs `/team reserve-role` set |
+| A submission rejected over a driver | Not mentioned, or not seated in that division — a driver placed mid-season whose placement is not yet confirmed counts as not seated. A reserve also needs the Reserve team's role set (`/team modify team:Reserve`) |
 | Pressing **No Penalties / Confirm** says the approval question could not be posted | The bot cannot reach the submission channel. Repair its permissions and press it again; the log channel records the refusal |
 | Your message in a submission or amendment channel shows ⏳ and nothing follows | It is waiting its turn. If the log channel holds a stop notice naming this channel, a job there failed: a league admin presses **Retry** or **Discard** on it. A second message typed meanwhile is deleted, with a note |
 | Everything you pasted gone after a restart | Known: a part-finished submission is discarded and reopened from the first session. A part-finished *resubmission* is dropped too, but the round keeps the results it had. Once the last session was in, nothing is lost: the review's opening is on the queue and the restart finishes it |
