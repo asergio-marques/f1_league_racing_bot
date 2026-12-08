@@ -63,6 +63,7 @@ from tests.support.change_queue import (
     step_rows,
     stopped_job,
     tier_member,
+    updated_reply,
 )
 from tests.support.review_league import (
     APPROVAL,
@@ -208,9 +209,10 @@ async def _league(tmp_path, **kwargs: Any) -> ReviewLeague:
 
 
 async def _open(league: ReviewLeague, *, by_bot: bool = False, run: bool = True,
-                **changes: Any) -> int | None:
+                interaction: Any = None, **changes: Any) -> int | None:
     """Ask for round 3's review to open, as the paste of the league manager Alex or as the bot,
     then run the queue. *changes* replace the payload's defaults; one given as None is left out.
+    With *interaction*, Alex asks through it, and its reply is updated with the outcome.
     Gives what the queue's `ask` gives."""
     from leaguebot.framework.models.change import ChangeOrigin
 
@@ -219,7 +221,7 @@ async def _open(league: ReviewLeague, *, by_bot: bool = False, run: bool = True,
     payload.update(changes)
     payload = {key: value for key, value in payload.items() if value is not None}
     change_id = await league.bot.change_queue.ask(
-        KIND, payload,
+        KIND, payload, interaction=interaction,
         actor=None if by_bot else tier_member("manager", display_name="Alex", name="Alex#0001"),
         what="the penalty review of round 3",
         origin=ChangeOrigin.BOT if by_bot else ChangeOrigin.MEMBER,
@@ -876,15 +878,18 @@ async def test_a_discarded_interim_post_leaves_results_unposted_and_the_prompt_s
 @pytest.mark.parametrize("job", ["open", "post_review_prompt"])
 async def test_a_discarded_open_or_review_prompt_asks_for_the_review_again(tmp_path, job):
     """"Discard reopens the review": once the `open` save or the prompt's post is discarded,
-    `close` asks for the review again, as the bot, and the fresh request opens it."""
+    `close` asks for the review again, as the bot, and the fresh request opens it. Where the
+    save was discarded, the reply of the one who asked ends by saying nothing was changed and
+    that the review is being opened again."""
     league = await _league(tmp_path, name=f"open_reopened_{job}")
+    asker = member_interaction(league.bot)
     if job == "open":
         await _fail_the_open_save(league.db_path, True)
     else:
         league.channel(SUBMISSION_CHANNEL).fail_when = (
             lambda _content, kwargs: type(kwargs.get("view")).__name__ == "PenaltyReviewView"
         )
-    await _open(league)
+    await _open(league, interaction=asker)
     assert await stopped_at(league) == job
 
     await discard_job(league.bot, run=False)
@@ -900,6 +905,10 @@ async def test_a_discarded_open_or_review_prompt_asks_for_the_review_again(tmp_p
     assert await stopped_at(league) is None
     assert len(_prompts(league)) == 1
     assert (await _channel_row(league.db_path))["in_penalty_review"] == 1
+    if job == "open":
+        assert updated_reply(asker).splitlines()[-1] == (
+            "Nothing was changed. The penalty review is being opened again."
+        )
     if job == "post_review_prompt":
         # The opening that lost its prompt says so, as the approvals do of a lost appeals
         # prompt; the review asked for again then records its own opening.
