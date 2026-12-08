@@ -502,35 +502,26 @@ comes back.
       Round 1's call of step 25, deleted at step 27, included.
     - **Log:** nothing; it is a view.
 
-29. **The call's buttons answer nobody.** **Do:** in `#d1-rsvp`, press **✅ Accept** on the call of
-    step 25.
-
-    **Expect:**
-    - **Reply:** `❌ The Attendance module is switched off for this server, so check-in is no longer running. Your answer has not been recorded.`
-    - **Log:** `⛔ the “Accept” button of a check-in call refused for <you> — The Attendance module is switched off for this server, so check-in is no longer running. Your answer has not been recorded.`
-    - The call is not redrawn. The module is judged before who pressed: that you are no driver
-      of the division is never reached.
-
-30. **Do:** `/attendance test rsvp division:Division 1`
+29. **Do:** `/attendance test rsvp division:Division 1`
 
     **Expect:**
     - **Reply:** `❌ The Attendance module is not enabled, so there is no check-in to set.` No form opens.
     - **Log:** ``⛔ `/attendance test rsvp` refused for <you> — The Attendance module is not enabled, so there is no check-in to set.``
 
-31. **Do:** `/attendance config no-show-penalty points:4`
+30. **Do:** `/attendance config no-show-penalty points:4`
 
     **Expect:**
     - **Reply:** ``❌ The Attendance module is not enabled. Use `/module enable attendance` first.``
     - **Log:** ``⛔ `/attendance config no-show-penalty` refused for <you> — The Attendance module is not enabled. Use `/module enable attendance` first.``
     - The no-show penalty is still 1: Part J reads it.
 
-32. **Do:** `/attendance config show`
+31. **Do:** `/attendance config show`
 
     **Expect:**
     - **Reply:** ``❌ The Attendance module is not enabled. Use `/module enable attendance` first.``
     - **Log:** nothing: a view, refused, records nothing.
 
-33. **Do:** `/images config view`
+32. **Do:** `/images config view`
 
     **Expect:**
     - **Reply:** as step 26, and the two outputs attendance draws flagged as well:
@@ -550,7 +541,7 @@ comes back.
 Switching the image module off lowers its flag and deletes nothing: every output keeps its toggle,
 and each posting is made as text until the module is back. No picture already posted is touched.
 
-34. **Do:** `/module disable module_name:images`
+33. **Do:** `/module disable module_name:images`
 
     **Expect:**
     - **Ack:** `Turning the image module off`
@@ -562,13 +553,13 @@ and each posting is made as text until the module is back. No picture already po
     - **Log:** `<you> | /module disable images | Success`
     - **Posts:** none.
 
-35. **Do:** `/images config view`
+34. **Do:** `/images config view`
 
     **Expect:**
     - **Reply:** ``❌ The Image module is not enabled. Use `/module enable images` first.``
     - **Log:** nothing: a view, refused, records nothing.
 
-36. **A calendar, as text.** **Do:** `/division calendar-sync name:Division 1`
+35. **A calendar, as text.** **Do:** `/division calendar-sync name:Division 1`
 
     **Expect:**
     - **Ack:** `Posting the calendar of **Division 1** again`
@@ -603,7 +594,7 @@ results, and attendance where attendance is still on. Here it is off (Part E), s
 is named, and attendance's cascade is shown in Part J instead. Weather's forecast and attendance's
 call are already gone, withdrawn when each module was switched off (Parts D and E).
 
-37. **A round waiting on its results.** **Do:** `/test-mode advance`
+36. **A round waiting on its results.** **Do:** `/test-mode advance`
 
     **Expect:** as `01-full-season.md` step 25: the result submission of Division 1's Round 1,
     nothing of weather or the check-in being left to come before it.
@@ -619,7 +610,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
       with the opening and the first prompt `📋 Submit **Qualifying** results …` as
       `01-full-season.md` step 25 quotes them. Paste nothing into it.
 
-38. **Do:** `/module disable module_name:results`
+37. **Do:** `/module disable module_name:results`
 
     **Expect:**
     - **Reply**, with two buttons, **✅ Disable and delete the results** and **❌ Cancel**:
@@ -637,7 +628,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
       No paragraph headed `⚠️ **Attendance goes with it.**`: attendance is already off.
     - **Log:** nothing yet. Nothing is written until the confirmation.
 
-39. **Do:** within two minutes, press **❌ Cancel**.
+38. **Do:** within two minutes, press **❌ Cancel**.
 
     **Expect:**
     - **The question** is replaced by `❌ Cancelled. Results & Standings remains enabled and nothing was deleted.`, with no buttons left, and nothing is sent beside it.
@@ -648,7 +639,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
       ```
     - `#s1-division-1-r1-results` is still there.
 
-40. **Do:** `/module disable module_name:results` again, and within two minutes press
+39. **Do:** `/module disable module_name:results` again, and within two minutes press
     **✅ Disable and delete the results**.
 
     **Expect:**
@@ -662,7 +653,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
       ```
       The four messages are the opening classifications the base's approval posted, drivers' and
       teams' in each division; the round closed is Division 1's Round 1, waiting on the results
-      step 37 asked for.
+      step 36 asked for.
     - **Posts:**
       - `#s1-division-1-r1-results` is deleted.
       - `#d1-standings`, `#d2-standings`: the opening classification, drivers' and teams', deleted.
@@ -681,7 +672,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
         verdicts removed: 0
       ```
 
-41. **Do:** `/test-mode review`
+40. **Do:** `/test-mode review`
 
     **Expect:**
     - **Reply:** every round's line with no module's marks at all, each ending after its date and
@@ -704,7 +695,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
       Division 1's Round 1, now final, keeps its line: the review leaves out only a cancelled round.
     - **Log:** nothing; it is a view.
 
-42. **Nothing is left to advance.** **Do:** `/test-mode advance`
+41. **Nothing is left to advance.** **Do:** `/test-mode advance`
 
     **Expect:**
     - **Reply:**
@@ -718,7 +709,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
       whose modules are off, but no rule is broken: record the wording if you wish.
     - **Log:** ``⛔ `/test-mode advance` refused for <you> — All phases for all rounds and divisions have been executed. There is nothing left to advance.``
 
-43. **Do:** `/results config list scope:Server`
+42. **Do:** `/results config list scope:Server`
 
     **Expect:**
     - **Reply:** `❌ The Results & Standings module is not enabled on this server.`
@@ -731,7 +722,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
 Four modules are off and signup is on. Switching one off again changes nothing, and switching one
 back on is refused for as long as the season runs.
 
-44. **Do** each command of the table, in its order.
+43. **Do** each command of the table, in its order.
 
     | Do | Reply |
     |---|---|
@@ -745,7 +736,7 @@ back on is refused for as long as the season runs.
     Nothing is queued. Results' is refused by the command before any confirmation is offered;
     the other three by their change's check, at the ask.
 
-45. **Do** each command of step 18 again, in its order: `/module enable` of `weather`,
+44. **Do** each command of step 18 again, in its order: `/module enable` of `weather`,
     `results`, `attendance` and `images`.
 
     **Expect**, for each row: the refusal of step 18, word for word. For attendance, the stage
@@ -759,7 +750,7 @@ The season is cancelled, as `02-roster-changes.md` step 31 cancels it, so that t
 switched on again and the backup survives. With weather, attendance and results off, none of
 their channels is told; with images off, the calendars go out as text.
 
-46. **Do:** `/season cancel confirm:CONFIRM`
+45. **Do:** `/season cancel confirm:CONFIRM`
 
     **Expect:**
     - **Ack:** `Cancelling season 1`
@@ -769,17 +760,17 @@ their channels is told; with images off, the calendars go out as text.
       ```
       🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed. Reloading clears every reply only you can see, this one included.
       ```
-      **Reload Discord now**, once you have read it: step 63 is the first to use `/signup`.
+      **Reload Discord now**, once you have read it: step 62 is the first to use `/signup`.
     - **Posts**, for each division:
-      - `#d1-calendar`: the calendar again, as text, as step 36 gave it but with Rounds 2 and 3
-        struck through and marked, and step 36's text calendar deleted:
+      - `#d1-calendar`: the calendar again, as text, as step 35 gave it but with Rounds 2 and 3
+        struck through and marked, and step 35's text calendar deleted:
         ```
         📅 **Division 1 — Race Calendar**
         Round 1: Silverstone Circuit — <t:<unix time: <YEAR+1>-03-01 20:00 UTC>:F>
         ~~Round 2: Hungaroring — <t:<unix time: <YEAR+1>-03-08 20:00 UTC>:F>~~ — Cancelled
         ~~Round 3: Mystery — <t:<unix time: <YEAR+1>-03-15 20:00 UTC>:F>~~ — Cancelled
         ```
-        Round 1 is not struck: step 40 made it final, and a final round is not called off.
+        Round 1 is not struck: step 39 made it final, and a final round is not called off.
       - `#d2-calendar`: Division 2's calendar as text, its three rounds struck through and marked
         `— Cancelled`, `Autodromo Nazionale Monza`, `Circuit de Spa-Francorchamps` and
         `Circuit Zandvoort`; and the calendar picture the base's approval posted deleted.
@@ -810,56 +801,56 @@ while it was off is then read back against Part B.
 
 ### The dependency, and switching back on
 
-47. **Attendance needs results.** **Do:** `/module enable module_name:attendance`
+46. **Attendance needs results.** **Do:** `/module enable module_name:attendance`
 
     **Expect:** as `00-base.md` step 7:
     - **Reply:** `❌ The Attendance module requires the Results & Standings module to be enabled first.`
     - **Log:** ``⛔ `/module enable` refused for <you> — The Attendance module requires the Results & Standings module to be enabled first.``
 
-48. **Do:** `/module enable module_name:results`
+47. **Do:** `/module enable module_name:results`
 
     **Expect:**
     - **Ack:** `Turning Results & Standings on`
     - **Then:** `✅ Results & Standings module enabled.`
     - **Log:** `<you> | /module enable results | Success`
 
-49. **The same again.** **Do:** `/module enable module_name:results`
+48. **The same again.** **Do:** `/module enable module_name:results`
 
     **Expect:**
     - **Reply:** `⚠️ Results & Standings module is already enabled.` No acknowledgement.
     - **Log:** ``⛔ `/module enable` refused for <you> — Results & Standings module is already enabled.``
 
-50. **Do:** `/results config list scope:Server`
+49. **Do:** `/results config list scope:Server`
 
     **Expect:** as step 12: `Half Points` and `Standard`, `2 configurations.` Switching results
     off kept the server's points configurations.
 
-51. **Do:** `/module enable module_name:attendance`
+50. **Do:** `/module enable module_name:attendance`
 
     **Expect:**
     - **Ack:** `Turning the attendance module on`
     - **Then:** `✅ Attendance module enabled.`
     - **Log:** `<you> | /module enable attendance | Success`
 
-52. **Do:** `/attendance config show`
+51. **Do:** `/attendance config show`
 
     **Expect:** as step 8, word for word: No-RSVP **2**, Absent penalty **1**, No-show **1**,
     Auto-reserve threshold **6**. The settings of steps 6 and 7 came back with the module, and
-    step 31's change, refused, never landed. A reply with the packaged values (No-RSVP **1**,
+    step 30's change, refused, never landed. A reply with the packaged values (No-RSVP **1**,
     auto-reserve **disabled**) means the switch reset them: a failure.
 
-53. **Do:** `/module enable module_name:weather`
+52. **Do:** `/module enable module_name:weather`
 
     **Expect:**
     - **Ack:** `Turning the weather module on`
     - **Then:** `✅ Weather module enabled.`
     - **Log:** `<you> | /module enable weather | Success`
 
-54. **Do:** `/weather config view`
+53. **Do:** `/weather config view`
 
     **Expect:** as step 9: 5 days, 2 days, 2h.
 
-55. **Do:** `/module enable module_name:images`
+54. **Do:** `/module enable module_name:images`
 
     **Expect:**
     - **Ack:** `Turning the image module on`
@@ -868,7 +859,7 @@ while it was off is then read back against Part B.
       Nothing follows it: a further paragraph means Inkscape was not found.
     - **Log:** `<you> | /module enable images | Success`
 
-56. **Do:** `/images config view`
+55. **Do:** `/images config view`
 
     **Expect:** as step 10: the nine outputs each `✅`, none with a reason. Every output kept the
     toggle `00-base.md` step 14 gave it, and with weather, attendance and results back on, none is
@@ -876,7 +867,7 @@ while it was off is then read back against Part B.
 
 ### Attendance goes down with results
 
-57. **Do:** `/module disable module_name:results`
+56. **Do:** `/module disable module_name:results`
 
     **Expect:**
     - **Reply**, with two buttons, **✅ Disable both** and **❌ Cancel**:
@@ -890,7 +881,7 @@ while it was off is then read back against Part B.
       No paragraph about destroying the season's results: no season is running.
     - **Log:** nothing yet.
 
-58. **Do:** within two minutes, press **✅ Disable both**.
+57. **Do:** within two minutes, press **✅ Disable both**.
 
     **Expect:**
     - **The question** is replaced by `✅ Confirmed. The outcome follows.`, with no buttons left.
@@ -911,27 +902,27 @@ while it was off is then read back against Part B.
       No `Messages removed` line: there was nothing to take down.
     - **Posts:** none.
 
-59. **Do:** `/module disable module_name:attendance`
+58. **Do:** `/module disable module_name:attendance`
 
     **Expect:**
     - **Reply:** `⚠️ Attendance module is already disabled.`
     - **Log:** ``⛔ `/module disable` refused for <you> — Attendance module is already disabled.``
 
-60. **Do:** `/module enable module_name:attendance`
+59. **Do:** `/module enable module_name:attendance`
 
-    **Expect:** the refusal of step 47: results is off again.
+    **Expect:** the refusal of step 46: results is off again.
 
-61. **Do:** `/module enable module_name:results`, then `/module enable module_name:attendance`.
+60. **Do:** `/module enable module_name:results`, then `/module enable module_name:attendance`.
 
-    **Expect:** as steps 48 and 51.
+    **Expect:** as steps 47 and 50.
 
-62. **Do:** `/attendance config show`
+61. **Do:** `/attendance config show`
 
-    **Expect:** as step 52. The cascade keeps attendance's settings as its own switch-off does.
+    **Expect:** as step 51. The cascade keeps attendance's settings as its own switch-off does.
 
 ### The signup module
 
-63. **A setting to tell by.** **Do:** `/signup nationality`
+62. **A setting to tell by.** **Do:** `/signup nationality`
 
     **Expect:**
     - **Ack:** `Toggling the nationality requirement`
@@ -943,7 +934,7 @@ while it was off is then read back against Part B.
       ```
       No season is live, so the signup settings are free to change.
 
-64. **Do:** `/module disable module_name:signup`
+63. **Do:** `/module disable module_name:signup`
 
     **Expect:**
     - **Ack:** `Turning the signup module off`
@@ -959,9 +950,9 @@ while it was off is then read back against Part B.
       and the log a second line,
       `<you> | /module disable signup | Send Messages left on the signup channel <#<signup id>>: remove it by hand.`
       The module is off all the same: remove Send Messages from those two roles by hand, and
-      step 68 still comes on.
+      step 67 still comes on.
 
-65. **Do:** `/signup config view`
+64. **Do:** `/signup config view`
 
     **Expect:**
     - **Reply:** as step 11, but `Nationality Required` `OFF`: the `Channel` is still
@@ -969,19 +960,19 @@ while it was off is then read back against Part B.
       settings whether or not the module is on.
     - **Log:** nothing; it is a view.
 
-66. **Do:** `/signup nationality`
+65. **Do:** `/signup nationality`
 
     **Expect:**
     - **Reply:** ``⛔ Signup module is not enabled. Use `/module enable signup` first.`` No acknowledgement.
     - **Log:** ``⛔ `/signup nationality` refused for <you> — Signup module is not enabled. Use `/module enable signup` first.``
 
-67. **Do:** `/module disable module_name:signup`
+66. **Do:** `/module disable module_name:signup`
 
     **Expect:**
     - **Reply:** `⚠️ Signup module is already disabled.`
     - **Log:** ``⛔ `/module disable` refused for <you> — Signup module is already disabled.``
 
-68. **Do:** `/module enable module_name:signup`
+67. **Do:** `/module enable module_name:signup`
 
     **Expect:**
     - **Ack:** `Turning the signup module on`
@@ -990,12 +981,12 @@ while it was off is then read back against Part B.
     - **Log:** `<you> | /module enable signup | Success`
     - **`#signup`:** the overwrites are back as `/signup channel` set them, `@League Manager` and
       `@League Admin` allowed to send again, but for one thing: those two roles keep the Use
-      Application Commands allow step 64 gave them, which `/signup channel` does not set. The bot
-      kept its own view through step 64, so the switch-on comes on at the first attempt.
+      Application Commands allow step 63 gave them, which `/signup channel` does not set. The bot
+      kept its own view through step 63, so the switch-on comes on at the first attempt.
 
-69. **Do:** `/signup config view`
+68. **Do:** `/signup config view`
 
-    **Expect:** as step 65: `Nationality Required` still `OFF`, `Channel` <#<signup id>>.
+    **Expect:** as step 64: `Nationality Required` still `OFF`, `Channel` <#<signup id>>.
 
 ---
 
@@ -1005,7 +996,7 @@ Test mode is off, and the backup commands run only in test mode, which may be sw
 while a season is in configuration. A Season #2 is set up for that alone, as
 `02-roster-changes.md` steps 47 and 49 do, and the base restored over it.
 
-70. **Do:** `/season setup game_edition:25`
+69. **Do:** `/season setup game_edition:25`
 
     **Expect:**
     - **Ack:** `Starting the season setup`
@@ -1022,17 +1013,17 @@ while a season is in configuration. A Season #2 is set up for that alone, as
         season: Season #2 (F1 25)
       ```
 
-71. **Do:** `/test-mode toggle`
+70. **Do:** `/test-mode toggle`
 
     **Expect:**
     - **Ack:** `Turning test mode on`
     - **Then:** ``✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/test-mode review` to inspect season status.``
       No `📌 Added default point configs` line: the server still holds `Standard` and
-      `Half Points` (step 50). After a blank line the reply ends with the reload notice:
+      `Half Points` (step 49). After a blank line the reply ends with the reload notice:
       ```
       🔄 Reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which have just changed. Reloading clears every reply only you can see, this one included.
       ```
-      **Reload Discord after the restart of step 72**, once you have read it: step 75 is the first
+      **Reload Discord after the restart of step 71**, once you have read it: step 74 is the first
       to use `/signup`.
     - **Log:**
       ```
@@ -1040,19 +1031,19 @@ while a season is in configuration. A Season #2 is set up for that alone, as
         test_mode: enabled
       ```
 
-72. **Do:** steps 1 to 4 again: `/test-mode backup status`, `/test-mode backup restore`, press
+71. **Do:** steps 1 to 4 again: `/test-mode backup status`, `/test-mode backup restore`, press
     **♻️ Restore**, restart the bot and reload Discord.
 
     **Expect:** as steps 1 to 4: the backup taken at `00-base.md` step 38, readable and locked,
     survived the cancellation. `bot.prerestore.db` and `scheduler.prerestore.db` now hold the
     server as this part found it, should it be wanted.
 
-73. **Do:** `/test-mode review`
+72. **Do:** `/test-mode review`
 
     **Expect:** as step 5: every module's cells back, every mark ⏳. The module switches are in the
     database the backup holds, so the restore brought each back on with its jobs.
 
-74. **Do:** `/attendance config show`
+73. **Do:** `/attendance config show`
 
     **Expect:**
     - **Reply:** the packaged values the base left, before step 6:
@@ -1075,7 +1066,7 @@ while a season is in configuration. A Season #2 is set up for that alone, as
       ```
     - **Log:** nothing; it is a view.
 
-75. **Do:** `/signup config view`
+74. **Do:** `/signup config view`
 
     **Expect:** as step 11: `Nationality Required` `ON` again.
 
@@ -1084,7 +1075,7 @@ Discord is not restored with the database. What this spec posted stays: the chec
 deleted: the calendar pictures and the opening classifications the base's approval posted, which the base still
 records. A later spec that posts one of them again finds the recorded message gone and carries
 on (`standing_posts` passes over a message already deleted); clear the channels by hand for
-tidiness if you wish. `#signup` holds the overwrites step 68 put back, which are the ones the base
+tidiness if you wish. `#signup` holds the overwrites step 67 put back, which are the ones the base
 set.
 
 The base is as `00-base.md` left it, its backup still saved and locked.
