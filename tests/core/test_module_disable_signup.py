@@ -14,18 +14,20 @@ rather than being named and stepped over. The window's own close is pinned in
 `tests/signup/test_window_changes.py`.
 
 **Everything the module armed has to be disarmed, and nothing else.** A close timer, two
-timers per open wizard, the permission overwrites on the signup channel. A timer left armed
+timers per open wizard, the Send Messages the league's two roles hold on the signup channel. A
+timer left armed
 fires days later against a module that is switched off: the inactivity timeout would
 transition a driver whose signup no longer exists, and the channel-delete job would remove a
 channel a league has since repurposed.
 
-**Only the overwrites the bot applied are cleared, and by a job after the switch-off**
-(`clear_overwrites`, planned by `switch_off`, so a switch-off that is refused or discarded leaves
-the channel as the module needs it). `/signup channel` sets five: everyone, the bot, the base role, the
-interaction role and, since #116, the league admin role. All five are cleared, the admin role's
-among them (#449). A league that has added its own overwrites to that channel keeps them,
-because the bot did not put them there and removing them would be the module reaching outside
-itself on the way out.
+**The switch-off narrows the overwrites, by a job after it** (`narrow_overwrites`, planned by
+`switch_off`, so a switch-off that is refused or discarded leaves the channel as the module needs
+it; #800, decided 2026-12-05). `/signup channel` sets five: everyone, the bot, the base role, the
+interaction role and, since #116, the league admin role. Only the last two change: each keeps View
+Channel and Use Application Commands and is no longer given Send Messages. @everyone's deny, the
+bot's own view and the base role's overwrite stand, so the channel stays hidden and the bot can
+still see it when the module comes back on. Anything a league set by hand on the channel stays,
+because the bot did not put it there.
 
 **A permissions failure does not fail the disable.** Discord refuses an overwrite change for
 reasons that have nothing to do with the toggle, and a module left half-disabled is worse than
@@ -33,14 +35,17 @@ a channel with a stale overwrite: one is repairable by hand, the other needs the
 again in a state it may refuse.
 
 **The channel, the time slots and the question settings are kept** (issues #127, #449). The
-permissions the bot set on the channel come off with the module and go back on with it, as a step
-of the switch-on before its save: a switch-on that cannot put them all back takes back what it put,
-stays off and says what it could not take back. The switch-on checks the kept channel first, as
-every module's (`tests/core/test_module_enable_disable.py`).
+permissions `/signup channel` sets go back on with the module, as a step of the switch-on before
+its save, the bot's own first so that it never hides the channel from itself (#800): a switch-on
+that cannot put them all back takes back what it put, in the reverse order, stays off and says what
+it could not take back. The switch-on checks the kept channel first, as every module's
+(`tests/core/test_module_enable_disable.py`).
 
 **The league's two roles are not the module's configuration** (issue #276). The base role and
-the driver role are core's, read from the server configuration, and survive the disable; only
-the base role's overwrite on the signup channel goes.
+the driver role are core's, read from the server configuration, and survive the disable, as does
+the base role's overwrite on the signup channel. A base role changed while the module is off moves
+that overwrite to the new role on the kept channel, as when it is on, unless another setting has
+taken the channel meanwhile (#800).
 
 The tests run the switch-off on `tests.support.season_league`'s league, its signup module on and
 its season in Configuration: `/module disable signup` is refused at every other stage of a live
@@ -95,6 +100,13 @@ INACTIVITY_TIMER = "signup_inactivity"
 DELETE_TIMER = "signup_channel_delete"
 #: A second driver part-way through signing up.
 OTHER = 107
+
+#: Why a test fails until #800 is built.
+NARROWS = "#800: the switch-off still clears every overwrite rather than narrowing two roles'"
+RENAMED = "#800: the switch-off's job is still `clear_overwrites`"
+REWORDED = "#800: the switch-off still says the bot's permissions are removed"
+BOT_FIRST = "#800: the switch-on still sets @everyone's deny before the bot's view"
+MOVED_WHILE_OFF = "#800: a base role changed while signup is off still leaves the kept channel alone"
 
 
 # ---------------------------------------------------------------------------
@@ -370,12 +382,14 @@ async def test_the_disable_is_logged(tmp_path):
     assert any("/module disable signup" in line for line in await _log_lines(league))
 
 
-async def test_the_channel_is_kept_and_its_permissions_removed(tmp_path):
+@pytest.mark.xfail(strict=True, reason=REWORDED)
+async def test_the_channel_is_kept_and_its_permissions_narrowed(tmp_path):
     """The configuration row names the signup channel (620) with the window closed. Once the
     switch-off has run, the row still stands and still names 620, and the acknowledgement says the
-    channel, time slots and question settings are kept, and that the permissions the bot set on
-    the channel are removed and put back when the module is switched on again. Which permissions
-    go is pinned by `test_the_overwrites_the_bot_applied_are_cleared`."""
+    channel, time slots and question settings are kept, that the channel stays hidden as it was,
+    and that the interaction role and the league admin role are no longer given Send Messages
+    there until the module is switched on again. Which permissions change is pinned by
+    `test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_roles_posting`."""
     league = await _league(tmp_path)
 
     interaction = await _switch_off(league)
@@ -388,8 +402,8 @@ async def test_the_channel_is_kept_and_its_permissions_removed(tmp_path):
     reply = updated_reply(interaction)
     assert "Its channel, time slots and question settings are kept" in reply
     assert (
-        "The permissions the bot set on the channel are removed, and put back when the module is "
-        "switched on again."
+        "The channel stays hidden as it was; the interaction role and the league admin role are no "
+        "longer given Send Messages there, which switching the module on again gives back."
     ) in reply
 
 
@@ -399,7 +413,7 @@ async def test_disabling_signup_keeps_both_roles(tmp_path):
     another module reads and the driver role its season's end revokes. The base role (3001) and
     the driver role (3002) are set; once the switch-off has run both stand, and the
     acknowledgement says the two roles are kept. That the configuration and its channel stand too
-    is `test_the_channel_is_kept_and_its_permissions_removed`'s."""
+    is `test_the_channel_is_kept_and_its_permissions_narrowed`'s."""
     league = await _league(tmp_path)
     await league.write("UPDATE server_configs SET base_role_id = ?, driver_role_id = 3002",
                        BASE_ROLE)
@@ -494,18 +508,19 @@ async def test_a_window_closed_since_the_ask_refuses_the_switch_off(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=RENAMED)
 async def test_closed_signups_are_not_force_closed_again(tmp_path):
     """Closing transitions every in-progress driver and posts into their channels; running it
     over an already-closed signup would notice nobody and post nothing. With the window closed,
     the switch-off has no close job: only `switch_off`, and the `disarm_timers` and
-    `clear_overwrites` it plans."""
+    `narrow_overwrites` it plans."""
     league = await _league(tmp_path)
 
     await _switch_off(league)
     await run_queue(league.bot)
 
     assert [job["name"] for job in await _off_jobs(league)] == [
-        "switch_off", "disarm_timers", "clear_overwrites",
+        "switch_off", "disarm_timers", "narrow_overwrites",
     ]
 
 
@@ -622,14 +637,38 @@ def _cleared(channel: Any) -> list[Any]:
     ]
 
 
-async def test_the_overwrites_the_bot_applied_are_cleared(tmp_path):
-    """Everyone's, the bot's, the base role's, the interaction role's and the league admin
-    role's are reverted by the switch-off's `clear_overwrites` job, after `switch_off` and not
-    before: the admin role's, which `/signup channel` sets too, is cleared with the rest."""
+def _narrowed(*, league_own: bool = False) -> discord.PermissionOverwrite:
+    """What the switch-off leaves the interaction role and the league admin role on the signup
+    channel: View Channel and Use Application Commands allowed, Send Messages unset, and, where
+    *league_own*, the Add Reactions the league set by hand beside them."""
+    overwrite = _league_own() if league_own else discord.PermissionOverwrite()
+    overwrite.update(view_channel=True, use_application_commands=True)
+    return overwrite
+
+
+@pytest.mark.xfail(strict=True, reason=NARROWS)
+async def test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_roles_posting(
+    tmp_path
+):
+    """The base role is 3001, and the signup channel (620) stands as `/signup channel` set it, with
+    the Add Reactions the league set by hand for its interaction role beside the bot's. Manager 77
+    switches signup off: nothing on 620 changes until the queue runs. Once the switch-off's
+    `narrow_overwrites` job has run, after `switch_off` and not before, @everyone's, the bot's and
+    the base role's overwrites are untouched; the interaction role is left View Channel and Use
+    Application Commands allowed with Send Messages unset and its Add Reactions kept, and the
+    league admin role the same without Add Reactions."""
+    from leaguebot.signup.services.signup_module_service import signup_channel_overwrites
+
     league = await _league(tmp_path)
     await league.write("UPDATE server_configs SET base_role_id = ?", BASE_ROLE)
     channel = _signup_channel(league)
     config = await league.bot.config_service.get_server_config()
+    guild = league.guild
+    interaction_role = guild.get_role(config.interaction_role_id)
+    admin_role = guild.get_role(config.league_admin_role_id)
+    standing = signup_channel_overwrites(guild, config)
+    standing[interaction_role].update(add_reactions=True)
+    _standing(channel, standing)
 
     await _switch_off(league)
 
@@ -637,51 +676,41 @@ async def test_the_overwrites_the_bot_applied_are_cleared(tmp_path):
 
     await run_queue(league.bot)
 
-    guild = league.guild
-    assert set(_cleared(channel)) == {
-        guild.default_role, guild.me, guild.get_role(BASE_ROLE),
-        guild.get_role(config.interaction_role_id), guild.get_role(config.league_admin_role_id),
+    edits = _last_edits(channel)
+    assert {guild.default_role, guild.me, guild.get_role(BASE_ROLE)}.isdisjoint(edits)
+    assert edits == {
+        interaction_role: _narrowed(league_own=True),
+        admin_role: _narrowed(),
     }
     assert [job["name"] for job in await _off_jobs(league)] == [
-        "switch_off", "disarm_timers", "clear_overwrites",
+        "switch_off", "disarm_timers", "narrow_overwrites",
     ]
 
 
-async def test_a_league_with_no_base_role_reverts_the_rest(tmp_path):
-    """Configuring one is optional; the other four overwrites were still applied."""
+@pytest.mark.xfail(strict=True, reason=NARROWS)
+async def test_a_league_admin_role_that_has_been_deleted_is_stepped_over(tmp_path):
+    """The league's admin role has been deleted from the server, its overwrite on the signup
+    channel (620) with it. Manager 77 switches signup off and the queue runs: the interaction role
+    alone is narrowed, to View Channel and Use Application Commands allowed with Send Messages
+    unset, and nothing else on 620 is changed."""
     league = await _league(tmp_path)
-    channel = _signup_channel(league)
-
-    await _switch_off(league)
-    await run_queue(league.bot)
-
-    assert league.guild.get_role(BASE_ROLE) not in _cleared(channel)
-    assert league.guild.default_role in _cleared(channel)
-
-
-async def test_a_base_role_that_has_been_deleted_is_stepped_over(tmp_path):
-    """Its overwrite went with it, and the other four still need reverting: everyone's, the
-    bot's, the interaction role's and the league admin role's."""
-    league = await _league(tmp_path)
-    await league.write("UPDATE server_configs SET base_role_id = ?", BASE_ROLE)
-    league.roles_gone.add(BASE_ROLE)
-    channel = _signup_channel(league)
     config = await league.bot.config_service.get_server_config()
+    league.roles_gone.add(config.league_admin_role_id)
+    channel = _signup_channel(league)
 
     await _switch_off(league)
     await run_queue(league.bot)
 
-    guild = league.guild
-    assert set(_cleared(channel)) == {
-        guild.default_role, guild.me,
-        guild.get_role(config.interaction_role_id), guild.get_role(config.league_admin_role_id),
+    assert _last_edits(channel) == {
+        league.guild.get_role(config.interaction_role_id): _narrowed(),
     }
-    assert len(_cleared(channel)) == 4
 
 
-async def test_a_server_with_no_configuration_row_reverts_the_rest(tmp_path):
-    """The interaction role comes from the server config, and a server without one is a
-    broken state that must not stop the module being disabled."""
+@pytest.mark.xfail(strict=True, reason=NARROWS)
+async def test_a_server_with_no_configuration_row_narrows_nothing(tmp_path):
+    """The interaction role and the league admin role come from the server config, and a server
+    without one is a broken state that must not stop the module being disabled: the switch-off
+    runs, nothing on the signup channel (620) is changed, and the module is off."""
     league = await _league(tmp_path)
     channel = _signup_channel(league)
     league.bot.config_service.get_server_config = AsyncMock(return_value=None)
@@ -689,7 +718,7 @@ async def test_a_server_with_no_configuration_row_reverts_the_rest(tmp_path):
     await _switch_off(league)
     await run_queue(league.bot)
 
-    assert set(_cleared(channel)) == {league.guild.default_role, league.guild.me}
+    assert channel.set_permissions.await_count == 0
     assert not await league.bot.module_service.is_enabled("signup")
 
 
@@ -716,6 +745,7 @@ async def test_a_discarded_switch_off_leaves_the_overwrites_standing(tmp_path, m
     assert "still on" in updated_reply(interaction)
 
 
+@pytest.mark.xfail(strict=True, reason=REWORDED)
 @pytest.mark.parametrize("open_window", [False, True], ids=["window-closed", "window-open"])
 async def test_a_permissions_failure_does_not_fail_the_disable(tmp_path, open_window):
     """A module left half-disabled is worse than a channel with a stale overwrite: one is
@@ -723,16 +753,17 @@ async def test_a_permissions_failure_does_not_fail_the_disable(tmp_path, open_wi
     refuses every overwrite change on the signup channel, with the window closed and with it open:
     the manager is answered with an under-way line, the module still on; once the queue has run,
     the module is off and the acknowledgement says it is disabled; the acknowledgement and a log
-    line name the signup channel (620) and say to remove the bot's permissions there by hand. That
-    line is a notice beside the switch-off's Success line, never an Incomplete of its own: after
-    the Success line with the window closed, and before it with the window open, where clearing
-    the permissions runs ahead of the line that records the switch-off."""
+    line name the signup channel (620) and say to remove Send Messages there by hand. That line is
+    a notice beside the switch-off's Success line, never an Incomplete of its own: after the
+    Success line with the window closed, and before it with the window open, where narrowing the
+    permissions runs ahead of the line that records the switch-off."""
     league = await _league(tmp_path, open_window=open_window)
     # An open window's channel already stands, holding the Sign Up button the close takes down.
     refusing = (
         league.guild.get_channel(LEAGUE_SIGNUP_CHANNEL) if open_window else _signup_channel(league)
     )
     refusing.set_permissions = AsyncMock(side_effect=RuntimeError("missing permissions"))
+    refusing.overwrites_for = MagicMock(side_effect=lambda _target: discord.PermissionOverwrite())
 
     interaction = await _switch_off(league)
 
@@ -745,11 +776,12 @@ async def test_a_permissions_failure_does_not_fail_the_disable(tmp_path, open_wi
     assert "disabled" in updated_reply(interaction)
     named = f"<#{LEAGUE_SIGNUP_CHANNEL}>"
     assert named in updated_reply(interaction) and "by hand" in updated_reply(interaction)
+    assert "Send Messages" in updated_reply(interaction)
     lines = await _log_lines(league)
     notices = [
         index for index, line in enumerate(lines)
-        if f"| /module disable signup | Permissions left on the signup channel {named}: remove "
-        "them by hand." in line
+        if f"| /module disable signup | Send Messages left on the signup channel {named}: remove "
+        "it by hand." in line
     ]
     successes = [
         index for index, line in enumerate(lines) if "| /module disable signup | Success" in line
@@ -764,7 +796,7 @@ async def test_a_league_with_no_signup_channel_reverts_nothing(tmp_path):
     """Nothing was ever applied, so there is nothing to revert, and asking Discord for
     channel `None` would raise: the module's configuration names no channel, and the
     switch-off's jobs are `switch_off` and the `disarm_timers` after it, with no
-    `clear_overwrites`."""
+    `narrow_overwrites`."""
     league = await _league(tmp_path, configured=False)
     await league.write(
         "INSERT INTO signup_module_config (id, signup_channel_id, signups_open) "
@@ -937,14 +969,17 @@ async def test_switching_signup_back_on_puts_the_permissions_back_with_the_curre
     assert given == expected
 
 
+@pytest.mark.xfail(strict=True, reason=BOT_FIRST)
 async def test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set(
     tmp_path
 ):
     """Signup is off with 620 kept. Manager 77 switches it on; putting the bot's permissions back,
-    Discord refuses the third target's (the base role, 3001). Each target put on before it is taken
-    off again, the refused one is not touched again, signup stays off, nothing is audited as
-    enabled, nothing stops the queue, and the reply says the module is still off and to run the
-    command again, with nothing said to be left on the channel."""
+    the bot's own go on before @everyone's, and Discord refuses the third target's (the base role,
+    3001). Each target put on before it is taken off again, in the reverse of the order they went
+    on, so @everyone's deny comes off before the bot's view; the refused one is not touched again,
+    signup stays off, nothing is audited as enabled, nothing stops the queue, and the reply says
+    the module is still off and to run the command again, with nothing said to be left on the
+    channel."""
     from tests.support.change_queue import stopped_job
 
     league, channel = await _off_with_the_channel_kept(tmp_path)
@@ -955,8 +990,8 @@ async def test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_ba
     await run_queue(league.bot)
 
     set_before = _set_before(channel, refused)
-    assert set_before
-    assert set(_cleared(channel)) == set(set_before)
+    assert set_before == [league.guild.me, league.guild.default_role]
+    assert _cleared(channel) == list(reversed(set_before))
     assert not await league.bot.module_service.is_enabled("signup")
     assert await _enables(league) == []
     assert await stopped_job(league.db_path) is None
@@ -1067,22 +1102,146 @@ async def test_a_restore_run_again_after_a_stop_takes_back_to_the_first_record(t
     assert not await league.bot.module_service.is_enabled("signup")
 
 
-async def test_a_base_role_changed_while_signup_is_off_leaves_the_kept_channel_alone(tmp_path):
-    """Signup is off with 620 kept. The league's base role is changed from 3001 to 3005, and the
-    "base role changed" hook signup subscribes to is called as `/bot base-role` calls it: no
-    permission on 620 is changed, the switch-on putting them back with the base role as it then
-    stands."""
+def _hiding(channel: Any, standing: dict[Any, discord.PermissionOverwrite]) -> dict[Any, Any]:
+    """620 as Discord keeps it, holding *standing* to begin with: each permission edit changes what
+    stands, and Discord refuses any edit (403 Missing Access) made while @everyone is denied View
+    Channel and the bot is not allowed it, the channel then being hidden from the bot. Gives what
+    stands, by target, which each edit keeps up to date."""
+    guild = channel.guild
+
+    def _copy(overwrite: discord.PermissionOverwrite) -> discord.PermissionOverwrite:
+        return discord.PermissionOverwrite.from_pair(*overwrite.pair())
+
+    held = {target: _copy(overwrite) for target, overwrite in standing.items()}
+
+    def _hidden() -> bool:
+        everyone = held.get(guild.default_role, discord.PermissionOverwrite())
+        bot = held.get(guild.me, discord.PermissionOverwrite())
+        return everyone.view_channel is False and bot.view_channel is not True
+
+    async def _edit(target: Any, *, overwrite: Any = None, **permissions: Any) -> None:
+        if _hidden():
+            raise http_error(discord.Forbidden, status=403, text="Missing Access", code=50001)
+        if permissions:
+            overwrite = discord.PermissionOverwrite(**permissions)
+        if overwrite is None or overwrite.is_empty():
+            held.pop(target, None)
+        else:
+            held[target] = _copy(overwrite)
+        channel.overwrites = {each: _copy(kept) for each, kept in held.items()}
+
+    channel.overwrites = {each: _copy(kept) for each, kept in held.items()}
+    channel.overwrites_for = MagicMock(
+        side_effect=lambda target: _copy(held.get(target, discord.PermissionOverwrite()))
+    )
+    channel.set_permissions = AsyncMock(side_effect=_edit)
+    return held
+
+
+@pytest.mark.parametrize(
+    "switched_off",
+    [
+        pytest.param(True, id="as the switch-off leaves it",
+                     marks=pytest.mark.xfail(strict=True, reason=NARROWS)),
+        pytest.param(False, id="cleared by hand",
+                     marks=pytest.mark.xfail(strict=True, reason=BOT_FIRST)),
+    ],
+)
+async def test_signup_switched_off_and_on_again_comes_back_on_with_the_bot_still_seeing_its_channel(
+    tmp_path, switched_off
+):
+    """The league's base role is 3001 and its signup channel (620) is kept, Discord refusing any
+    edit on 620 while it hides the channel from the bot (@everyone denied View Channel, the bot not
+    allowed it). Where *switched_off*, 620 stands as `/signup channel` set it and manager 77
+    switches signup off through the queue; otherwise signup is already off and the league has
+    cleared every overwrite on 620 by hand. Manager 77 then switches signup on and the queue runs:
+    signup is on at the first attempt, and 620 holds each permission `/signup channel` sets on top
+    of what stood: as the switch-off left it, the interaction role and the league admin role keep
+    the Use Application Commands it gave them beside the View Channel and Send Messages the
+    switch-on gives back; cleared by hand, exactly what `/signup channel` sets."""
+    league = await _league(tmp_path)
+    await league.write("UPDATE server_configs SET base_role_id = ?", BASE_ROLE)
+    channel = _signup_channel(league)
+    wanted = await _wanted(league)
+    config = await league.bot.config_service.get_server_config()
+    league_roles = (
+        league.guild.get_role(config.interaction_role_id),
+        league.guild.get_role(config.league_admin_role_id),
+    )
+    if switched_off:
+        held = _hiding(channel, wanted)
+        await _switch_off(league)
+        await run_queue(league.bot)
+        assert not await league.bot.module_service.is_enabled("signup")
+    else:
+        await league.switch("signup", False)
+        held = _hiding(channel, {})
+
+    await _switch_on(league)
+    await run_queue(league.bot)
+
+    assert await league.bot.module_service.is_enabled("signup")
+    expected = {target: discord.PermissionOverwrite.from_pair(*overwrite.pair())
+                for target, overwrite in wanted.items()}
+    if switched_off:
+        for role in league_roles:
+            expected[role].update(use_application_commands=True)
+    assert held == expected
+
+
+def _given(call: Any) -> Any:
+    """The overwrite a permission edit gave its target, from `overwrite=` or from the permissions
+    named one by one; None where it cleared the target's overwrite."""
+    if call.kwargs.get("overwrite") is not None:
+        return call.kwargs["overwrite"]
+    named = {name: value for name, value in call.kwargs.items() if name != "overwrite"}
+    return discord.PermissionOverwrite(**named) if named else None
+
+
+async def _base_role_changed_while_off(league: SeasonLeague) -> None:
+    """The league's base role changed from 3001 to 3005, and the "base role changed" hook signup
+    subscribes to called as `/bot base-role` calls it."""
     from leaguebot.framework.utils.hooks import AwaitedHook
     from leaguebot.signup.wiring import sign_up_to_base_role_changed
 
-    league, channel = await _off_with_the_channel_kept(tmp_path)
     league.bot.base_role_changed = AwaitedHook()
     sign_up_to_base_role_changed(league.bot)
     await league.write("UPDATE server_configs SET base_role_id = ?", NEW_BASE_ROLE)
-
     await league.bot.base_role_changed.call(
         league.guild, BASE_ROLE, league.guild.get_role(NEW_BASE_ROLE)
     )
+
+
+@pytest.mark.xfail(strict=True, reason=MOVED_WHILE_OFF)
+async def test_a_base_role_changed_while_signup_is_off_moves_the_kept_channel_s_base_role_permissions(
+    tmp_path
+):
+    """Signup is off with 620 kept and held by no other setting. The league's base role is changed
+    from 3001 to 3005 through the hook `/bot base-role` calls: 3001's overwrite on 620 is cleared,
+    and 3005 is given View Channel and Use Application Commands allowed and Send Messages denied,
+    as when signup is on; nothing else on 620 is changed."""
+    league, channel = await _off_with_the_channel_kept(tmp_path)
+
+    await _base_role_changed_while_off(league)
+
+    assert {call.args[0]: _given(call) for call in channel.set_permissions.await_args_list} == {
+        league.guild.get_role(BASE_ROLE): None,
+        league.guild.get_role(NEW_BASE_ROLE): discord.PermissionOverwrite(
+            view_channel=True, send_messages=False, use_application_commands=True
+        ),
+    }
+
+
+async def test_a_base_role_changed_while_signup_is_off_leaves_a_kept_channel_another_setting_took_alone(
+    tmp_path
+):
+    """Signup is off with 620 kept, and the league has since made 620 its hub channel, a setting
+    of core's. The league's base role is changed from 3001 to 3005 through the hook `/bot
+    base-role` calls: no permission on 620 is changed, the channel being the hub's now."""
+    league, channel = await _off_with_the_channel_kept(tmp_path)
+    await league.write("UPDATE server_configs SET hub_channel_id = ?", LEAGUE_SIGNUP_CHANNEL)
+
+    await _base_role_changed_while_off(league)
 
     assert channel.set_permissions.await_count == 0
 
