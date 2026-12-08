@@ -678,9 +678,6 @@ async def test_a_team_name_that_cannot_be_a_lineup_field_withholds_approval(db_p
     assert "`/season abort`" not in _private(messages)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#745: the review's warning still sends the league to /team reserve-role"
-)
 async def test_a_reserve_team_with_no_role_is_warned_about(db_path):
     """Drivers on it fail result validation, which is discovered at the first submission
     unless the review says so first; the warning names `/team modify team:Reserve`, where the

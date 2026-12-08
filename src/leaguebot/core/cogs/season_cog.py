@@ -553,7 +553,7 @@ class SeasonCog(commands.Cog):
         reserve_has_role = any(t["is_reserve"] and t["role_id"] for t in teams_with_roles)
         if not reserve_has_role:
             header_lines.append(
-                "⚠️ **Reserve team has no role assigned** — use `/team reserve-role` "
+                "⚠️ **Reserve team has no role assigned** — use `/team modify team:Reserve` "
                 "before approving. Drivers on the reserve team will fail result validation."
             )
             header_lines.append("")
@@ -1034,7 +1034,7 @@ class SeasonCog(commands.Cog):
         lines.append("")
         if not any(team["is_reserve"] and team["role_id"] for team in teams):
             lines += [
-                "⚠️ **Reserve team has no role assigned** — use `/team reserve-role`. "
+                "⚠️ **Reserve team has no role assigned** — use `/team modify team:Reserve`. "
                 "Drivers on the reserve team will fail result validation.",
                 "",
             ]
