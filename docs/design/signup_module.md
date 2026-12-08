@@ -193,12 +193,12 @@ roles are core's and stand (`test_disabling_signup_keeps_both_roles`).
 
 **What it narrows is the interaction role's and the league admin role's overwrite**, by a job of
 its own after the save (`narrow_overwrites`), so that a switch-off that is refused or discarded
-leaves the channel as the module needs it. The job sets what `signup_channel_narrowed` gives it,
-which stands beside `signup_channel_overwrites` and reads the same roles, so that who may see the
-channel is stated in one place: View Channel and Use Application Commands allowed and Send Messages
-unset, on what the league set by hand beside them. Everyone's deny, the bot's own overwrite and the
-base role's are left as they stand, so the channel stays hidden and the bot keeps its view through
-the switch-off, which the switch-on needs (below;
+leaves the channel as the module needs it. What it leaves on the channel is the signup
+specification's, "Enabling signup flow" (the disable bullet). `signup_channel_narrowed` holds the
+set, beside `signup_channel_overwrites` and reading the same roles, as the switch-off of a module
+sits next to the setup it undoes (architecture.md, "Each module turns itself on and off"). The
+design point is what it does not touch: everyone's deny, the bot's own overwrite and the base
+role's stand, so the bot keeps its view through the switch-off, which the switch-on needs (below;
 `test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_roles_posting`). A permission
 Discord refuses to change is stepped over and told, because a stale overwrite is put right by hand
 where a half-off module is not.
@@ -235,11 +235,11 @@ The switch-on writes a bare configuration row **only where none stands**, so a r
 kept rather than blanked (`module_switch_settings`' docstring;
 `test_re_enabling_signup_keeps_a_standing_row`). **Signup answers `channel_uses_read` only while it
 is on**, as weather's does, so that another setting may take its channel meanwhile and the switch-on
-clears it (`channel_uses`' docstring). **A base role changed while the module is off moves
-the kept channel's overwrite as it does while on**, because the switch-off leaves the base role's
-overwrite standing and the old role would otherwise see the channel for good. While off the move
-asks `channel_uses_read`, handed in by the wiring, who holds the kept channel, and leaves one
-another setting has taken alone, the module answering for none of its channels then
+clears it (`channel_uses`' docstring). **A base role changed while the module is off moves the kept channel's overwrite as it does while
+on** (the signup specification's "Enabling signup flow", the base-role bullet), because the
+switch-off leaves the base role's overwrite standing and the old role would otherwise see the
+channel for good. While off the move asks `channel_uses_read`, handed in by the wiring, who holds
+the kept channel, and skips one it names, the module answering for none of its channels then
 (`test_a_base_role_changed_while_signup_is_off_moves_the_kept_channel_s_base_role_permissions`,
 `test_a_base_role_changed_while_signup_is_off_leaves_a_kept_channel_another_setting_took_alone`).
 
