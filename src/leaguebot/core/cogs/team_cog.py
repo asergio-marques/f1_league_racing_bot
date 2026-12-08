@@ -184,7 +184,7 @@ class TeamCog(commands.Cog):
         reserve = bool(reference.team["is_reserve"])
         await interaction.response.send_modal(
             _TeamModifyModal(
-                self, team=reference.team, reserve=reserve,
+                self, team=reference.team, reserve=reserve, role_required=not reserve,
                 names_offered=not reserve and await self._team_list_is_open(),
             )
         )
@@ -674,7 +674,7 @@ class _TeamModifyModal(LeagueModal, title="Modify a team"):
 
     def __init__(
         self, cog: "TeamCog", *, team: Mapping[str, Any], names_offered: bool,
-        reserve: bool = False,
+        reserve: bool = False, role_required: bool = True,
     ) -> None:
         super().__init__()
         self._cog = cog
@@ -700,7 +700,6 @@ class _TeamModifyModal(LeagueModal, title="Modify a team"):
                 component=self.full_name,
             ))
 
-        role_required = not reserve
         self.role: discord.ui.RoleSelect = discord.ui.RoleSelect(
             placeholder="The team's role",
             required=role_required,
