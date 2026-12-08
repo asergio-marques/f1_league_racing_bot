@@ -48,7 +48,8 @@ class PardonType(str, Enum):
     """The three penalties a pardon can waive, as `attendance_pardons.pardon_type` records them.
 
     Written twice, in the column's CHECK list and here; a test ties the two. Results keeps its
-    own copy of the three words (it may not import attendance's models).
+    own copy of the three words, and the label a manager reads for each (it may not import
+    attendance's models); a test ties its copy to the column's list.
     """
 
     NO_RSVP = "NO_RSVP"
