@@ -756,7 +756,20 @@ AMEND_REFUSALS = [
     pytest.param("module-off", "not enabled", id="module-off"),
     pytest.param("not-final", "FINAL", id="round-not-final"),
     pytest.param("no-results", "No results found", id="no-results"),
-    pytest.param("session-missing", "No FEATURE_RACE session found", id="session-missing"),
+    pytest.param(
+        "session-missing", "No Race session found", id="session-missing",
+        marks=pytest.mark.xfail(
+            strict=True,
+            reason="#720: the missing-session refusal names the session by its stored code",
+        ),
+    ),
+    pytest.param(
+        "session-missing-sprint", "No Feature Race session found", id="session-missing-sprint",
+        marks=pytest.mark.xfail(
+            strict=True,
+            reason="#720: the missing-session refusal names the session by its stored code",
+        ),
+    ),
     pytest.param("open-elsewhere", "<#5151>", id="open-elsewhere-in-the-division"),
 ]
 
@@ -769,6 +782,9 @@ async def test_every_results_rounds_amend_refusal_reaches_the_log_channel(
     in the standard refusal form, its detail as the reason: the results module off; round 3 not
     FINAL; round 3 with no results standing; round 3 with no Feature Race; or round 4 of Pro already
     being amended in channel 5151. No channel is created and round 3 has no amendment.
+
+    The missing session is named as round 3 names it (#720): "No Race session found" on a normal
+    round, "No Feature Race session found" on a sprint round, never the stored code.
     `AMEND_REJECTED` and `AMEND_REFUSED` are gone. **The last stage reposts the whole division from
     the database**, so a second amendment open beside another would have its unapproved
     classification published by the first: the division's open amendment refuses Alex's."""
@@ -783,9 +799,13 @@ async def test_every_results_rounds_amend_refusal_reaches_the_log_channel(
             "no-results": "UPDATE session_results SET status = 'SUPERSEDED' WHERE round_id = ?",
             "session-missing":
                 "UPDATE session_results SET session_type = 'SPRINT_RACE' WHERE round_id = ?",
+            "session-missing-sprint":
+                "UPDATE session_results SET session_type = 'SPRINT_RACE' WHERE round_id = ?",
         }[case]
         async with get_connection(league.db_path) as db:
             await db.execute(sql, (ROUND_ID,))
+            if case == "session-missing-sprint":
+                await db.execute("UPDATE rounds SET format = 'SPRINT' WHERE id = ?", (ROUND_ID,))
             await db.commit()
 
     interaction = await _ask_open(league)

@@ -338,16 +338,21 @@ async def test_a_superseded_session_does_not_count_as_results(tmp_path):
     assert "No results found for this round" in _replied(interaction)
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#720: the missing-session refusal names the session by its stored code",
+)
 async def test_a_session_the_round_does_not_have_is_refused(tmp_path):
     """Chosen from the command's own list of four, which is the same list for every round —
-    a normal round has no sprint to amend."""
+    a normal round has no sprint to amend. The refusal names the session in words, "No Sprint
+    Race session found", never the stored code (#720)."""
     db_path = await _make_db(tmp_path, name="amend_wrongsession")
     cog = await _make_cog(db_path)
     interaction = _interaction(cog)
 
     await _amend(cog, interaction, session=SessionType.SPRINT_RACE)
 
-    assert "No SPRINT_RACE session found" in _replied(interaction)
+    assert "No Sprint Race session found" in _replied(interaction)
 
 
 # ---------------------------------------------------------------------------
