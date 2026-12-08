@@ -22,9 +22,9 @@ deletion by hand (`forecast_kept`).
 
 **The steps run while weather is off, and that is deliberate** (architecture.md, "Timed work and
 restarts"): the change is the switch-off's last act, telling the league that what weather leaves
-standing is void, so none of its steps carries the weather-on guard every other weather job has
-(`still_due`). What guards it instead is its check, which drops it where weather is on again or no
-season is live. Neither can happen in a season: weather cannot be switched on once the season's
+standing is void, so its note carries no weather-on guard (`still_due`), as the module's other
+posting jobs do, and the deletions it takes from `cancellation_steps` never had one. What guards
+it instead is its check, which drops it where weather is on again or no season is live. Neither can happen in a season: weather cannot be switched on once the season's
 placements are confirmed, and the withdrawal is asked in the save that switches it off. Pinned by
 `test_the_withdrawal_s_steps_run_while_weather_is_off`.
 

@@ -315,9 +315,11 @@ step. It is a bot change with one opening step and two kinds of job:
 A deletion Discord refuses stops the lane, and a Discard names the forecast for deletion by hand
 through `forecast_kept`, as a season's end does.
 
-**Its steps read no switch, and that is deliberate.** Every other weather job is guarded by weather
-being on (`still_due`); this change's note and deletions run with it off, because the change is the
-switch-off's last act and tells the league that what weather leaves standing is void. The check
+**Its steps read no switch, and that is deliberate.** The note could have carried the weather-on
+guard (`still_due`) that the module's other posting jobs carry; it does not, because the change is
+the switch-off's last act and tells the league that what weather leaves standing is void. The
+deletions it takes from `cancellation_steps` never had that guard, so they run with weather off as
+they always do. The check
 guards it instead: it is not due where weather is on again or no season is live, neither of which
 can happen within a season, weather being unable to come on once placements are confirmed. The
 docstring of `forecasts_withdrawn` states it, and the first test of that file pins it (see "Constraints
