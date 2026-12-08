@@ -129,11 +129,14 @@ async def test_an_attendance_switch_off_replaces_each_standing_call_with_one_not
     check-in calls still posted will be replaced by a note; Pro's check-in channel is sent one
     note, silent and mentioning nobody, before anything is deleted; then the call, its last
     notice and its reserve announcement are each deleted from it, and the call's record is
-    forgotten while Lewis's and Max's answers are kept. Round 3's check-in (Lewis accepted, Max
-    no answer) is written to the log channel. Nothing is sent to Am's check-in channel. Pro's
-    attendance sheet (6040), standing in Pro's attendance channel, is neither deleted nor sent
-    again, and both of Pro's channels stay set."""
-    from tests.support.settings_league import last_said
+    forgotten while Lewis's and Max's answers are kept. The log channel holds the switch-off's
+    Success line, then the withdrawal's own line, "Check-in calls withdrawn", under the same
+    member and command, with round 3's check-in (Lewis accepted, Max no answer) beneath it.
+    Nothing is sent to Am's check-in channel. Pro's attendance sheet (6040), standing in Pro's
+    attendance channel, is neither deleted nor sent again, and both of Pro's channels stay
+    set."""
+    from tests.support.change_queue import MEMBER_ID
+    from tests.support.settings_league import last_said, log_lines
 
     league = await ongoing_league(tmp_path, attendance=True)
     sheet_channel = DIVISIONS[PRO][3].attendance
@@ -159,9 +162,15 @@ async def test_an_attendance_switch_off_replaces_each_standing_call_with_one_not
         "SELECT rsvp_status FROM driver_round_attendance WHERE round_id = ? "
         "ORDER BY driver_profile_id", ROUND_3)
     assert [row["rsvp_status"] for row in answers] == ["ACCEPTED", "NO_RSVP"]
-    log = league.log()
-    assert CHECKIN_HEAD in log
-    assert "<@101>" in log and "<@102>" in log
+    switch_lines = [line for line in await log_lines(league)
+                    if "/module disable attendance" in line]
+    assert [line.splitlines()[0] for line in switch_lines] == [
+        f"Admin (`<@{MEMBER_ID}>`) | /module disable attendance | Success",
+        f"Admin (`<@{MEMBER_ID}>`) | /module disable attendance | Check-in calls withdrawn",
+    ]
+    beneath = "\n".join(switch_lines[1].splitlines()[1:])
+    assert CHECKIN_HEAD in beneath
+    assert "<@101>" in beneath and "<@102>" in beneath
     assert _sends(league, AM_CHECKIN) == []
     assert 6040 in league.channel(sheet_channel).messages
     assert not [event for event in league.events if event[1] == sheet_channel]

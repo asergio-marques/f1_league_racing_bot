@@ -145,12 +145,14 @@ async def test_a_weather_switch_off_replaces_each_standing_forecast_with_one_not
     """Pro has round 2's Phase 3 forecast (raced three days ago), round 3's Phase 2 forecast in
     two parts and round 4's mystery round notice standing; Am has none. Weather is switched off
     and the queue runs: the reply gains the line that the forecasts still posted will be replaced
-    by a note; Pro's forecast channel is sent one note, silent and mentioning nobody, before
+    by a note; the log channel holds the switch-off's Success line, then the withdrawal's own
+    line, "Forecasts withdrawn", under the same member and command, with nothing beneath it; Pro's forecast channel is sent one note, silent and mentioning nobody, before
     anything is deleted; then every message, both parts of Phase 2 included, is deleted from it
     and no forecast record is left. Nothing is sent to Am's forecast channel. What weather keeps
     stays: round 2's recorded Phase 3 result, Pro's forecast channel and the league's phase
     deadlines (Phase 1 four days out, Phase 2 one day, Phase 3 three hours)."""
-    from tests.support.settings_league import last_said
+    from tests.support.change_queue import MEMBER_ID
+    from tests.support.settings_league import last_said, log_lines
 
     league = await _league(tmp_path)
     standing = await _standing_in_pro(league)
@@ -165,6 +167,10 @@ async def test_a_weather_switch_off_replaces_each_standing_forecast_with_one_not
     assert last_said(asked) == f"{DISABLED}\n{REPLACED}"
 
     assert await stopped_job(league.db_path) is None
+    assert [line for line in await log_lines(league) if "/module disable weather" in line] == [
+        f"Admin (`<@{MEMBER_ID}>`) | /module disable weather | Success",
+        f"Admin (`<@{MEMBER_ID}>`) | /module disable weather | Forecasts withdrawn",
+    ]
     [note] = _sends(league, PRO_FORECAST)
     assert _text(note) == PRO_NOTE
     assert _silent_and_unmentioned(note)
