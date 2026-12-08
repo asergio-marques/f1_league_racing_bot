@@ -2780,7 +2780,7 @@ paste of step 138 ready before step 137.
      - **Log:**
        ```
        <you> | AMEND_STAGE_2 | Recorded
-         round: 1 (Division 1), sessions: FEATURE_RACE
+         round: 1 (Division 1), sessions: Race
          reports: 1
          applied: +5s for <@9000000000000000018> in Race
          Nothing is published until the appeal stage is approved.
@@ -2836,7 +2836,7 @@ paste of step 138 ready before step 137.
        ```
        <you> | RESULT_AMENDED | Success
          season: 1, division: 'Division 1'
-         round: 1, sessions: FEATURE_RACE
+         round: 1, sessions: Race
        ```
        `Incomplete` in place of `Success` names what could not be reposted: a failure here.
 

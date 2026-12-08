@@ -1959,7 +1959,6 @@ async def test_a_committed_amendment_is_logged_as_result_amended(tmp_path):
 
     line = _line_of(league, "RESULT_AMENDED")
     assert "RESULT_AMENDED | Success" in line
-    assert "sessions: FEATURE_RACE" in line
     assert "APPEALS_REVIEW_APPROVED" not in league.log()
 
 
@@ -2262,7 +2261,10 @@ async def test_each_stage_of_an_amendment_names_the_member_who_pressed(tmp_path,
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="#720: the approval lines name the session by its code")
+@pytest.mark.xfail(
+    strict=True,
+    reason="#720: the approval lines name the session, and an amendment's its sessions, by code",
+)
 async def test_amend_stage_two_and_appeals_lines_carry_what_was_applied(
     tmp_path, token, carries, round_format, session,
 ):
@@ -2273,7 +2275,8 @@ async def test_amend_stage_two_and_appeals_lines_carry_what_was_applied(
     stage's one line names the penalty or correction, the driver and the session as the round
     names it, "in Race" on a normal round and "in Feature Race" on a sprint round, not
     "in FEATURE_RACE" (#720); the mention is wrapped in backticks as the log router writes every
-    mention in a line."""
+    mention in a line. An amendment's stage line lists the amended sessions the same way,
+    "sessions: Race" or "sessions: Feature Race", never "sessions: FEATURE_RACE"."""
     if token == "APPEALS_REVIEW_APPROVED":
         league = await _appeals_league(tmp_path)
     elif token == "AMEND_STAGE_2":
@@ -2291,4 +2294,7 @@ async def test_amend_stage_two_and_appeals_lines_carry_what_was_applied(
     else:
         await _amend_appeals(league, staged=[_correction()])
 
-    assert carries.format(session=session) in _line_of(league, token)
+    line = _line_of(league, token)
+    assert carries.format(session=session) in line
+    if token != "APPEALS_REVIEW_APPROVED":
+        assert f"sessions: {session}\n" in f"{line}\n"
