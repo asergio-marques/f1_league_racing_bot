@@ -419,7 +419,6 @@ async def test_an_attendance_row_s_sanction_kinds_match_the_enum(db_path):
     assert _check_list(db_path, "driver_round_attendance", "sanction") == {k.value for k in SanctionKind}
 
 
-@pytest.mark.xfail(strict=True, reason="#720: results keeps no PARDON_LABELS yet")
 async def test_a_pardon_s_types_match_the_enum(db_path):
     """A pardon's type is written three times, in the CHECK list on
     `attendance_pardons.pardon_type`, in attendance's `PardonType` and in the keys of results'
@@ -431,7 +430,6 @@ async def test_a_pardon_s_types_match_the_enum(db_path):
     assert set(PARDON_LABELS) == {p.value for p in PardonType}
 
 
-@pytest.mark.xfail(strict=True, reason="#720: results keeps no CHECK_IN_WORDS yet")
 async def test_a_check_in_answer_s_values_match_the_enum(db_path):
     """A check-in answer is written twice, in the CHECK list on `check_in_answers.answer` and in
     attendance's `CheckInAnswer`, and must not drift (#725). Results keeps its own words for the

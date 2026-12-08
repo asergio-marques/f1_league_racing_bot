@@ -25,10 +25,32 @@ from leaguebot.core.services.drivers.driver_service import current_account_map_f
 from leaguebot.core.services.seasons import season_service
 from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.framework.utils.league_bot import LeagueBot
+from leaguebot.results.utils.results_formatter import format_session_label
 
 #: What reads the league's server configuration, handed to a review's views so that none looks the
 #: service up on the bot.
 ReadServerConfig = Callable[[], Awaitable[ServerConfig | None]]
+
+#: A pardon's type as a manager reads it, by the code it is stored under. Results keeps its own
+#: copy of the three types (it may not import attendance's models), tied to the CHECK list and to
+#: attendance's `PardonType` by `test_a_pardon_s_types_match_the_enum` (#720, #708).
+PARDON_LABELS = {"NO_RSVP": "No-RSVP", "ABSENT": "Absence", "NO_SHOW": "No-show"}
+
+#: A check-in answer as a manager reads it, by the code it is stored under, and `NO_RSVP` for a
+#: driver who never answered. Results keeps its own copy, tied to attendance's `STATUS_WORDS` by
+#: `test_a_check_in_answer_s_values_match_the_enum` (#720, #708).
+CHECK_IN_WORDS = {
+    "NO_RSVP": "no answer",
+    "ACCEPTED": "accepted",
+    "TENTATIVE": "tentative",
+    "DECLINED": "declined",
+}
+
+
+def session_label(stype: SessionType, *, is_sprint: bool) -> str:
+    """A session as the round names it: "Qualifying" and "Race" on a normal round, "Feature
+    Qualifying" and "Feature Race" beside the sprint's own on a sprint round (#720)."""
+    return format_session_label(stype, is_sprint=is_sprint)
 
 
 # ---------------------------------------------------------------------------
