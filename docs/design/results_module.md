@@ -274,7 +274,7 @@ is loaded.
 `results/wiring.py` is results' part of the builder (`architecture.md`, "How the code is laid
 out"): `register_switch`, `sign_up` (the hooks results alone joins), a `sign_up_to_*` function for
 each hook several modules join, which the entry point calls in their order, `register_change_types`
-(handed attendance's share as `attendance` and its switch-off as `attendance_off_on`),
+(handed attendance's share as `attendance` and its switch-off as `attendance_off_on`, which gives back, with whether attendance was on, the follow-on attendance asks of a switch-off),
 `register_scheduler_callbacks` and `start_up_steps`. It holds no rule and no database code: each
 start-up step stands for a function of results' services.
 
@@ -333,7 +333,7 @@ must write all or nothing; the posts follow it. A step marked † cannot be disc
 | `results.setting.standings_kept` | `/results standings keep` | a `Setting`: **the column and the audit entry**; its check refuses only where results is off, with no season gate (results specification, "Standings"); and, where the save changed the value, the `After` step `ask_apply`, which asks `results.standings.kept_apply` once for each division of the live season (none with no live season), and answers a fault of its own by naming what was not done |
 | `results.setting.verdicts_channel` | `/results channel verdicts` | a `Setting` that overtakes a stopped job: **the column and the audit entry**; it carries nothing, and has no such refusal |
 | `module.on:results` | core's `/module enable results` | a `Setting`: before it, `check_kept_channels`; then **the flag, the clear of each channel another setting took, and the audit entries**; then the hub's refresh and the sweep armed, each an `After` step |
-| `module.off:results` | core's `/module disable results` | **`switch_off`**: the season erased, the flag down, attendance off where cascaded, the rounds waiting on results closed; `disarm_sweep`; one `take_down` for each message or channel; **`close`** |
+| `module.off:results` | core's `/module disable results` | **`switch_off`**: the season erased, the flag down, attendance off where cascaded, the rounds waiting on results closed; `disarm_sweep`; one `take_down` for each message or channel; **`close`**; and, where cascaded and attendance was on, the follow-on that attendance's handed switch-off gave back, asked as given beside the hub's refresh |
 | `results.rounds.sync`, `results.standings.sync` | `/results rounds sync`, `/results standings sync` | each round's posts, each followed by the deletion of what it replaces (where only the latest round's standings are kept, the standings are the latest raced round's alone, and the post takes the earlier rounds' and the opening classification down); `close`. Repeatable |
 | `results.amend.open` | `/results rounds amend` | `plan_open`, which plans `delete_stale` (where a finished amendment's row stands) and the channel's creation; the channel made and recorded, which plans `post_opening`, the first prompt and `arm_lapse` |
 | `results.submission.open` | `/test-mode advance`, through `advance_step` | as under "A timer" |
@@ -867,7 +867,12 @@ judges again when it runs.
 
 Turning results off takes attendance with it where the league confirmed it: the builder hands
 `register_change_types` attendance's switch-off as `attendance_off_on`, which `switch_off` calls on
-its own connection (`architecture.md`, "Each module turns itself on and off").
+its own connection (`architecture.md`, "Each module turns itself on and off"). What it gives back,
+with whether attendance was on, is the follow-on attendance asks of its own switch-off (the
+withdrawal of its standing check-in calls, which attendance's design file holds): `switch_off` asks
+it as given after the save, where cascaded and attendance was on, and builds no kind of
+attendance's, so results still imports none of attendance. Where the switch-off does not cascade,
+nothing of attendance's is asked.
 
 ### The dependency table and the image module
 
