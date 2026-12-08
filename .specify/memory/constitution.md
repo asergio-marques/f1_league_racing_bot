@@ -1,6 +1,25 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-08 — v14.22.0 → v14.23.0: MINOR — a league may set and clear the Reserve team's role (issue #745)]
+  Version change    : 14.22.0 → 14.23.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-12-08 on
+                      #745 states within Principle IX what the Reserve team's role already was in
+                      practice — the one thing about the Reserve team a user command may change,
+                      through the command that changes a team — and nothing else of it. No
+                      principle is added or removed.
+
+  Modified sections :
+    - Principle IX, Reserve team: "otherwise modified by any user command" now excepts the
+      team's role, which a league may set and clear through the command that changes a team.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Templates checked : .specify/templates/*.md cite principles by number only — no change needed.
+  Documents to follow: the core specification, the README and the guides, which follow in this
+                      change.
+  Deferred / TODO   : none.
+
 [2026-12-08 — v14.21.0 → v14.22.0: MINOR — the forecast channel receives a switch-off note (issue #801)]
   Version change    : 14.21.0 → 14.22.0
   Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-12-08 on
@@ -6160,8 +6179,9 @@ Teams and division tiers carry structural invariants that MUST be enforced at ev
 point:
 
 - **Reserve team**: The Reserve team MUST always exist in every division and MUST NOT be
-  removable, renameable, or otherwise modified by any user command. Its seat count is
-  unlimited. It MUST likewise exist in the **server's team configuration**, and MUST be created
+  removable, renameable, or otherwise modified by any user command, with one exception: a
+  league MAY set and clear its **role**, through the command that changes a team, and nothing
+  else about it. Its seat count is unlimited. It MUST likewise exist in the **server's team configuration**, and MUST be created
   whenever that configuration is read or written and none is present.
 - **A team's three names**: A team MUST carry a **full name**, a **shorthand** and a **role**,
   and each MUST do one job and no other. The **full name** is what is shown wherever a team is
@@ -9284,4 +9304,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.22.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-08
+**Version**: 14.23.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-08
