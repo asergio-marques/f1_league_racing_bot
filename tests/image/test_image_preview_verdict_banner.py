@@ -16,6 +16,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from leaguebot.image.models.image_constants import MYSTERY_DATUM, MYSTERY_GRAND_PRIX
 from leaguebot.results.services.publishing.preview_sources import ResultsPreviewSources
 from leaguebot.image.services.preview.image_preview_service import (
     PreviewContext,
@@ -109,12 +110,14 @@ async def test_it_draws_on_a_server_with_no_driver_signed_up():
     assert await build_verdict_preview(_bot(), context) == []
 
 
-async def test_a_mystery_round_keeps_the_phrase_and_drops_the_flag():
-    from leaguebot.image.services.aspects.image_rsvp_service import MYSTERY_RACE_NAME
-
-    spec = await _spec(_context(_round(fmt="MYSTERY")))
-    assert spec.text["race_name"] == MYSTERY_RACE_NAME
-    assert "track_flag_group" in spec.remove
+@pytest.mark.xfail(strict=True, reason="#710: the preview drops a mystery round's flag")
+async def test_a_mystery_round_keeps_the_phrase_and_flies_the_mystery_flag():
+    """A mystery round's banner preview draws as the banner does: "Mystery Grand Prix", and the
+    flag resolved from the datum "Mystery", its group kept."""
+    spec = await _spec(_context(_round(track_name=None, fmt="MYSTERY")))
+    assert spec.text["race_name"] == MYSTERY_GRAND_PRIX
+    assert spec.image_data["track_flag"] == ("flag", MYSTERY_DATUM)
+    assert "track_flag_group" not in spec.remove
 
 
 async def test_no_round_draws_nothing_rather_than_raising():
