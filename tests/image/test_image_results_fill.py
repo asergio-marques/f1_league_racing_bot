@@ -134,7 +134,6 @@ def test_the_whole_graphic_fields_are_filled():
     assert spec.text["division_tier"] == "1"
 
 
-@pytest.mark.xfail(strict=True, reason="#710: a results drawing is never told the round is a mystery round")
 def test_a_mystery_round_names_the_mystery_grand_prix():
     """A mystery round's results picture is headed "Mystery Grand Prix", whatever name it is
     handed: its circuit is never shown."""

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from leaguebot.image.models.image_constants import MYSTERY_DATUM, MYSTERY_GRAND_PRIX
+
 TEMPLATE_KEY = "verdict_banner_template"
 
 
@@ -33,6 +35,16 @@ class VerdictBannerDrawing:
     #: The country, read from ``tracks.country``. It is both the word a template may draw
     #: and the datum its flag is resolved from, so one value serves two fields.
     country_name: str | None = None
+
+    #: Whether the round is a mystery round, which the caller says and never spells: it holds
+    #: no track record, yet the banner names ``MYSTERY_GRAND_PRIX`` and its country is
+    #: ``MYSTERY_DATUM``, the datum its flag resolves from.
+    mystery: bool = False
+
+    def __post_init__(self) -> None:
+        if self.mystery:
+            object.__setattr__(self, "race_name", MYSTERY_GRAND_PRIX)
+            object.__setattr__(self, "country_name", MYSTERY_DATUM)
 
     @property
     def template_key(self) -> str:
@@ -56,6 +68,7 @@ def resolve_drawing(
     division_tier: int | str | None = None,
     race_name: str | None = None,
     country_name: str | None = None,
+    mystery: bool = False,
 ) -> VerdictBannerDrawing:
     """Build a drawing, reading a blank as absent.
 
@@ -71,6 +84,7 @@ def resolve_drawing(
         division_tier=division_tier if division_tier not in (None, "") else None,
         race_name=(race_name or "").strip() or None,
         country_name=(country_name or "").strip() or None,
+        mystery=mystery,
     )
 
 

@@ -975,7 +975,6 @@ def test_an_ordinary_sheet_still_names_its_race():
     assert spec.text["race_name"] == "Belgian GP"
 
 
-@pytest.mark.xfail(strict=True, reason="#710: a standings drawing is never told the round is a mystery round")
 def test_a_mystery_round_names_the_mystery_grand_prix():
     """The sheet after a mystery round names "Mystery Grand Prix" beneath its title, whatever
     name it is handed; at a season boundary the field is still emptied quietly."""

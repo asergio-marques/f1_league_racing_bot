@@ -140,7 +140,6 @@ def test_nothing_is_reported_for_a_round_holding_no_track_record():
 # ── A mystery round ───────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="#710: a verdict banner is never told the round is a mystery round")
 def test_a_mystery_round_names_the_mystery_grand_prix_and_flies_the_mystery_flag():
     """A mystery round holds no track record, yet its banner keeps the trio: "Mystery Grand
     Prix", the country "Mystery", and the flag resolved from that datum, the module's own

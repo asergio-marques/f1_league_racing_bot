@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from leaguebot.image.models.image_constants import MYSTERY_GRAND_PRIX
 from leaguebot.image.models.image_module import DrawingRefused
 
 #: The aspect a results picture is switched by, which a caller asks the drawing's gate about.
@@ -87,6 +88,13 @@ class ResultsDrawing:
     #: empty flag field is exactly what was configured and raises nothing (XIV.4).
     nationality_collected: bool = True
     entries: list[ResultsEntry] = field(default_factory=list)
+    #: Whether the round is a mystery round, which the composer says and never spells: the
+    #: race name is then ``MYSTERY_GRAND_PRIX`` whatever it was handed.
+    mystery: bool = False
+
+    def __post_init__(self) -> None:
+        if self.mystery:
+            object.__setattr__(self, "race_name", MYSTERY_GRAND_PRIX)
 
     @property
     def is_qualifying(self) -> bool:
