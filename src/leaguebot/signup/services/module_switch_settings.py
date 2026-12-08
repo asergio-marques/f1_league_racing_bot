@@ -230,12 +230,12 @@ def _record_permissions(config: "ConfigService") -> Before:
     stands there: `{"channel_id", "targets": [{"kind": `EVERYONE`, `BOT` or `ROLE`, "id": the
     role's, None for the other two, which the server names itself, "prior": the overwrite held
     now, None where there is none, "wanted": the overwrite `/signup channel` sets}]}`, in the
-    order `signup_channel_overwrites` gives the targets but for the bot's own, which comes first (its
-    view must stand before @everyone's deny, or the bot cannot see the channel to set the rest), or
-    `{"skip": True}` where no channel is kept or the check named the one that is (gone, or another
-    setting's), which is set again by hand. It reaches the server through `league_guild` and raises
-    where the server or the channel is missing. It changes nothing on Discord, and so declares no
-    undo."""
+    order `signup_channel_overwrites` gives the targets but for the bot's own, which comes first
+    (its view must stand before @everyone's deny, or the bot cannot see the channel to set the
+    rest), or `{"skip": True}` where no channel is kept or the check named the one that is (gone,
+    or another setting's), which is set again by hand. It reaches the server through
+    `league_guild` and raises where the server or the channel is missing. It changes nothing on
+    Discord, and so declares no undo."""
 
     async def run(ctx: StepContext) -> StepResult:
         checked = next(
