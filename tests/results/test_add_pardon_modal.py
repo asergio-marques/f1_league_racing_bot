@@ -41,13 +41,18 @@ from __future__ import annotations
 
 import os
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import discord
 import pytest
 
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.models.points_config import SessionType
-from leaguebot.results.services.review.penalty_review_views import AddPardonModal
+from leaguebot.results.services.review.penalty_review_views import (
+    AddPardonModal,
+    PenaltyReviewView,
+)
 from leaguebot.results.services.review.review_state import PenaltyReviewState, StagedPardon
 from tests.support.change_queue import (
     acknowledgement,
@@ -72,6 +77,7 @@ STEWARD_ID = 77
 #: What a manager reads for each pardon type, and for each answer to the check-in (#708).
 LABELS = {"NO_RSVP": "No-RSVP", "ABSENT": "Absence", "NO_SHOW": "No-show"}
 _LABELS_NOT_YET = "#720: a pardon and a check-in answer are named by their codes"
+_FORM_NOT_YET = "#720: the pardon form takes its driver and its type as typed text"
 
 
 def _answered(rsvp_status: str) -> str:
@@ -200,17 +206,33 @@ def _interaction(client):
     return interaction
 
 
+def _drivers(*user_ids: int):
+    """The drivers the pardon form lists, as the press reads them: Rafael Rossi, the driver every
+    test pardons, and any other driver named by *user_ids*."""
+    from leaguebot.results.services.review.review_driver_choices import DriverChoice
+
+    return [
+        DriverChoice(user_id=DRIVER_USER_ID, label="Rafael Rossi", account_name="rrossi"),
+        *(
+            DriverChoice(user_id=user_id, label=str(user_id), account_name=None)
+            for user_id in user_ids if user_id != DRIVER_USER_ID
+        ),
+    ]
+
+
 async def _submit(
     state,
     *,
-    driver_id: str = str(DRIVER_USER_ID),
+    driver_id: int = DRIVER_USER_ID,
     pardon_type: str = "NO_RSVP",
     justification: str = "Power cut on the night",
 ):
+    """The steward Alex submits the pardon form, having chosen the driver *driver_id* and the
+    pardon *pardon_type* from its lists, and typed *justification*."""
     interaction = _interaction(state.bot)
-    modal = AddPardonModal(state)
-    modal.driver_id_input._value = driver_id  # type: ignore[attr-defined]
-    modal.pardon_type_input._value = pardon_type  # type: ignore[attr-defined]
+    modal = AddPardonModal(state, _drivers(driver_id))
+    modal.driver_id_input._values = [str(driver_id)]  # type: ignore[attr-defined]
+    modal.pardon_type_input._values = [pardon_type]  # type: ignore[attr-defined]
     modal.justification_input._value = justification  # type: ignore[attr-defined]
     with patch("leaguebot.results.services.review.penalty_review_views._refresh_prompt", new=AsyncMock()) as refresh:
         await modal.on_submit(interaction)
@@ -247,6 +269,118 @@ def _existing(pardon_type: str = "NO_RSVP") -> StagedPardon:
 
 
 # ---------------------------------------------------------------------------
+# The form, as the press opens it
+# ---------------------------------------------------------------------------
+
+#: Another driver called to round 3's check-in, whom the server shows as "Ana Alves".
+OTHER_PROFILE_ID = 32
+OTHER_USER_ID = 900000002
+
+
+def _guild():
+    """The league's server, whose member cache holds Rafael Rossi and Ana Alves; a member it does
+    not hold is answered None, and a fetch from Discord is recorded."""
+    members = {
+        DRIVER_USER_ID: SimpleNamespace(id=DRIVER_USER_ID, display_name="Rafael Rossi",
+                                        name="rrossi"),
+        OTHER_USER_ID: SimpleNamespace(id=OTHER_USER_ID, display_name="Ana Alves", name="aalves"),
+    }
+    guild = MagicMock(spec=discord.Guild)
+    guild.get_member = MagicMock(side_effect=members.get)
+    guild.fetch_member = AsyncMock()
+    return guild
+
+
+async def _press_pardon(state):
+    """The league manager Alex presses 🏳️ Attendance Pardon on round 3's review, in the league's
+    server: gives the press."""
+    interaction = _interaction(state.bot)
+    interaction.guild = _guild()
+    interaction.response.send_modal = AsyncMock()
+    with patch(
+        "leaguebot.results.services.review.penalty_wizard._is_league_manager",
+        new=AsyncMock(return_value=True),
+    ):
+        view = PenaltyReviewView(state)
+        await type(view).pardon_btn(view, interaction, MagicMock())
+    return interaction
+
+
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
+async def test_the_pardon_type_is_chosen_from_three_readable_labels(tmp_path):
+    """The pardon form of round 3's review is built. Its pardon field is a required one-choice
+    list of the three pardons, reading No-RSVP, Absence and No-show, each carrying its code as
+    the value the form hands back: no code is typed, and no code is shown (#708)."""
+    state = _state(os.path.join(str(tmp_path), "unused.db"))
+
+    modal = AddPardonModal(state, _drivers())
+
+    field = modal.pardon_type_input
+    assert isinstance(field, discord.ui.Select)
+    assert field.required and field.min_values == 1 and field.max_values == 1
+    assert [(o.label, o.value) for o in field.options] == [
+        ("No-RSVP", "NO_RSVP"), ("Absence", "ABSENT"), ("No-show", "NO_SHOW"),
+    ]
+
+
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
+async def test_the_pardon_form_lists_the_drivers_called_to_the_check_in(tmp_path):
+    """Round 3's check-in holds a record for Rafael Rossi and for Ana Alves in Pro; a third driver
+    holds a profile but was never called to it. Alex presses 🏳️ Attendance Pardon: the press is
+    answered with the pardon form itself, of three fields, its driver field a list reading Ana
+    Alves, Rafael Rossi, in name order, each valued by their user id, and the third driver not
+    offered."""
+    db_path = await _make_db(tmp_path, name="pardon_press")
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO driver_profiles (id, discord_user_id, current_state) "
+            "VALUES (?, ?, 'ASSIGNED'), (33, '900000003', 'ASSIGNED')",
+            (OTHER_PROFILE_ID, str(OTHER_USER_ID)),
+        )
+        await db.execute(
+            "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+            "rsvp_status) VALUES (?, ?, ?, 'ACCEPTED')",
+            (ROUND_ID, DIVISION_ID, OTHER_PROFILE_ID),
+        )
+        await db.commit()
+    state = _state(db_path)
+
+    interaction = await _press_pardon(state)
+
+    (form,) = [call.args[0] for call in interaction.response.send_modal.await_args_list]
+    assert isinstance(form, AddPardonModal)
+    assert len(form.children) == 3
+    assert [(o.label, o.value) for o in form.driver_id_input.options] == [
+        ("Ana Alves", str(OTHER_USER_ID)), ("Rafael Rossi", str(DRIVER_USER_ID)),
+    ]
+    interaction.response.send_message.assert_not_awaited()
+    interaction.guild.fetch_member.assert_not_awaited()
+
+
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
+async def test_a_round_nobody_was_called_to_opens_no_pardon_form(tmp_path):
+    """Round 3's check-in holds no record for anybody in Pro: nobody was called to it, so there is
+    nothing to pardon. Alex presses 🏳️ Attendance Pardon: no form opens, the press is refused,
+    saying nobody was called to round 3's check-in, and exactly one line records the refusal,
+    naming the button, Alex and the reason."""
+    state = _state(await _make_db(tmp_path, name="pardon_press_nobody", attendance_row=False))
+
+    interaction = await _press_pardon(state)
+
+    interaction.response.send_modal.assert_not_awaited()
+    replied = _replied(interaction)
+    assert replied == (
+        "❌ Nobody was called to round 3's check-in, so there is no pardon to give."
+    )
+    (line,) = _logged(state)
+    assert line.startswith("⛔ the “🏳️ Attendance Pardon” button"), line
+    assert line.endswith(
+        f" refused for Alex (<@{STEWARD_ID}>) — {replied.removeprefix('❌ ')}"
+    ), line
+    assert state.staged_pardons == []
+
+
+# ---------------------------------------------------------------------------
 # A pardon that matches the fault
 # ---------------------------------------------------------------------------
 
@@ -278,6 +412,7 @@ async def test_a_matching_pardon_is_staged(tmp_path, pardon_type, rsvp_status):
     assert pardon_type not in replied
 
 
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_the_staged_pardon_carries_who_granted_it_and_why(tmp_path):
     """A pardon is a steward's decision, and the record of who made it is what makes it
     reviewable afterwards."""
@@ -293,25 +428,7 @@ async def test_the_staged_pardon_carries_who_granted_it_and_why(tmp_path):
     assert pardon.attendance_id == ATTENDANCE_ID
 
 
-async def test_the_pardon_type_is_read_regardless_of_case(tmp_path):
-    """Typed into a modal by a steward mid-review, not selected from a list."""
-    db_path = await _make_db(tmp_path, name="pardon_case")
-    state = _state(db_path)
-
-    await _submit(state, pardon_type="no_rsvp")
-
-    assert [p.pardon_type for p in state.staged_pardons] == ["NO_RSVP"]
-
-
-async def test_surrounding_whitespace_is_ignored(tmp_path):
-    db_path = await _make_db(tmp_path, name="pardon_spaces")
-    state = _state(db_path)
-
-    await _submit(state, driver_id=f"  {DRIVER_USER_ID}  ", pardon_type="  NO_RSVP ")
-
-    assert len(state.staged_pardons) == 1
-
-
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_staging_does_not_write_to_the_attendance_row(tmp_path):
     """It joins the review's list and is written when the review is confirmed, which is
     what lets a steward see the whole set before committing."""
@@ -328,6 +445,7 @@ async def test_staging_does_not_write_to_the_attendance_row(tmp_path):
         assert (await cursor.fetchone())["rsvp_status"] == "NO_RSVP"
 
 
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_the_review_prompt_is_refreshed(tmp_path):
     """The prompt is the steward's view of what they have staged; a pardon absent from it
     would be committed unseen."""
@@ -460,6 +578,7 @@ async def test_a_driver_in_the_results_cannot_be_pardoned_for_missing(
     assert state.staged_pardons == []
 
 
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_superseded_result_does_not_count_as_being_there(tmp_path):
     """A resubmission supersedes rather than deletes, and a driver who appeared only in a
     submission that was corrected away was not in the round as it stands."""
@@ -481,40 +600,21 @@ async def test_a_superseded_result_does_not_count_as_being_there(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-async def test_a_non_numeric_driver_id_is_refused(tmp_path):
-    db_path = await _make_db(tmp_path, name="refuse_badid")
-    state = _state(db_path)
-
-    interaction, _ = await _submit(state, driver_id="@racer")
-
-    assert "must be a numeric ID" in _replied(interaction)
-    assert state.staged_pardons == []
-
-
-async def test_an_unknown_pardon_type_is_refused_and_the_options_given(tmp_path):
-    """Three words typed by hand, and a steward who guessed needs the list rather than to
-    be told their guess was wrong."""
-    db_path = await _make_db(tmp_path, name="refuse_badtype")
-    state = _state(db_path)
-
-    interaction, _ = await _submit(state, pardon_type="FORGIVEN")
-
-    replied = _replied(interaction)
-    assert "Invalid pardon type `FORGIVEN`" in replied
-    assert "NO_RSVP, ABSENT, NO_SHOW" in replied
-
-
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_driver_with_no_profile_here_is_refused(tmp_path):
-    """Profiles are per server, so an id pasted from elsewhere resolves to nobody."""
+    """The steward chooses a driver (900000009) the server holds no profile for: the form can
+    stand open across a change to the roster, so the driver chosen is looked up again on submit,
+    and one who resolves to nobody is refused."""
     db_path = await _make_db(tmp_path, name="refuse_noprofile")
     state = _state(db_path)
 
-    interaction, _ = await _submit(state, driver_id="900000009")
+    interaction, _ = await _submit(state, driver_id=900000009)
 
     assert "No driver profile found" in _replied(interaction)
     assert state.staged_pardons == []
 
 
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_driver_with_no_attendance_row_is_refused(tmp_path):
     """There is nothing to pardon against, and the reply says what to do first — the row is
     created when results are submitted."""
@@ -528,6 +628,7 @@ async def test_a_driver_with_no_attendance_row_is_refused(tmp_path):
     assert "results have been submitted" in replied
 
 
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_the_form_reads_the_driver_s_attendance_row_through_attendance(tmp_path):
     """Round 3 holds no attendance row for the driver in the database, but attendance's share
     of the review, handed in on the review's state, answers row 99 with no RSVP. The steward
@@ -545,6 +646,7 @@ async def test_the_form_reads_the_driver_s_attendance_row_through_attendance(tmp
     assert "Pardon staged" in _replied(interaction)
 
 
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_finalised_round_takes_no_more_pardons(tmp_path):
     """Once post-race penalties are settled the attendance points are computed and
     published; a pardon after that would change a published total with no record of when."""
@@ -620,6 +722,7 @@ async def test_the_same_pardon_twice_is_refused(tmp_path):
     assert len(state.staged_pardons) == 1
 
 
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_different_pardon_for_the_same_driver_is_allowed(tmp_path):
     """One round can carry more than one fault — a driver may have neither answered nor
     turned up, and the two are pardoned separately."""
@@ -631,6 +734,7 @@ async def test_a_different_pardon_for_the_same_driver_is_allowed(tmp_path):
     assert sorted(p.pardon_type for p in state.staged_pardons) == ["ABSENT", "NO_RSVP"]
 
 
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_the_same_pardon_for_another_driver_is_allowed(tmp_path):
     """The duplicate check is per attendance row, not per pardon type — a whole division
     failing to RSVP is one evening's work for a steward, not a mistake."""
@@ -651,6 +755,7 @@ async def test_the_same_pardon_for_another_driver_is_allowed(tmp_path):
 
 
 @pytest.mark.parametrize("typed", ["<@&987654321098765432> agreed", "@everyone agreed"])
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_group_mention_in_the_justification_is_refused(tmp_path, typed):
     """Refused as a penalty's texts are. The log channel it goes to notifies nobody, so this
     is one rule for every text a steward types rather than a ping prevented. Nothing is staged
@@ -667,6 +772,7 @@ async def test_a_group_mention_in_the_justification_is_refused(tmp_path, typed):
     refresh.assert_not_awaited()
 
 
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_driver_mention_in_the_justification_is_staged(tmp_path):
     db_path = await _make_db(tmp_path, name="driver_mention")
     state = _state(db_path)
@@ -676,6 +782,7 @@ async def test_a_driver_mention_in_the_justification_is_staged(tmp_path):
     assert len(state.staged_pardons) == 1
 
 
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_an_emoji_in_the_justification_is_refused(tmp_path):
     """One rule for every text a steward types, though this one is only ever logged. Nothing is
     staged and the one line written is the refusal's (#482)."""
@@ -690,6 +797,7 @@ async def test_an_emoji_in_the_justification_is_refused(tmp_path):
     assert line.startswith("⛔ the “Attendance Pardon” form"), line
 
 
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_channel_mention_in_the_justification_is_refused(tmp_path):
     db_path = await _make_db(tmp_path, name="channel_mention")
     state = _state(db_path)
@@ -717,10 +825,8 @@ def _pardon_refusal(case_id, *, db=None, staged=False, **typed):
 
 _PARDON_REFUSALS = [
     _pardon_refusal("review-moved-on", db={"round_status": "AWAITING_APPEAL_VERDICTS"}),
-    _pardon_refusal("id-not-numeric", driver_id="@racer"),
-    _pardon_refusal("unknown-pardon-type", pardon_type="FORGIVEN"),
     _pardon_refusal("group-mention", justification="@everyone agreed"),
-    _pardon_refusal("no-profile-here", driver_id="900000009"),
+    _pardon_refusal("no-profile-here", driver_id=900000009),
     _pardon_refusal("no-attendance-row", db={"attendance_row": False}),
     _pardon_refusal("no-rsvp-but-answered", db={"rsvp_status": "ACCEPTED"}),
     _pardon_refusal("absent-but-accepted", db={"rsvp_status": "ACCEPTED"}, pardon_type="ABSENT"),
@@ -736,10 +842,10 @@ _PARDON_REFUSALS = [
 
 
 @pytest.mark.parametrize("db, staged, typed", _PARDON_REFUSALS)
+@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_every_refused_pardon_form_is_recorded(tmp_path, db, staged, typed):
     """The steward Alex fills in the Attendance Pardon form of round 3's penalty review (Pro)
-    and is refused: the reports are already approved, the id is not a number, the pardon type
-    is unknown, the justification mentions @everyone, the driver has no profile here or no
+    and is refused: the reports are already approved, the justification mentions @everyone, the driver has no profile here or no
     attendance row, the pardon does not match the driver's RSVP or the driver is in the
     results, or the same pardon is already staged. The reply is today's, nothing more is
     staged, the prompt is not redrawn, and exactly one line records the refusal, naming the

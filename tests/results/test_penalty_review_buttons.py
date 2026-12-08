@@ -576,17 +576,6 @@ async def test_resubmit_asks_the_queue_to_start_the_resubmission():
     assert payload["round_id"] == ROUND_ID
 
 
-async def test_the_pardon_button_opens_the_pardon_modal():
-    """A pardon waives an attendance penalty and needs a justification, so it is a form
-    rather than a button."""
-    view = PenaltyReviewView(_state())
-    interaction = _interaction()
-
-    await _press(view, "pardon_btn", interaction)
-
-    interaction.response.send_modal.assert_awaited_once()
-
-
 # ---------------------------------------------------------------------------
 # Room for every Remove button, and the amendment's own controls (#345)
 # ---------------------------------------------------------------------------

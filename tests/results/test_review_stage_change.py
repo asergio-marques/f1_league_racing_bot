@@ -504,9 +504,10 @@ async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path):
     pytest.param(False, id="one-message"),
     pytest.param(True, id="appeals-prompt-in-two-parts"),
 ])
+@pytest.mark.xfail(strict=True, reason="#720: the pardon form takes no list of the round's drivers")
 async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, split):
     """Attendance is on and Max (102) gave no answer to round 3's check-in. Alex stages a NO_RSVP
-    pardon for him: it is a staging change on round 3's lane, and the prompt is redrawn with its
+    pardon for him, choosing him and the pardon from the form's lists: it is a staging change on round 3's lane, and the prompt is redrawn with its
     Remove Pardon button when it runs. In a second league whose round 3 awaits its appeal
     verdicts, Alex adds a correction for Lewis: it too is a staging change on the round's lane,
     and the appeals prompt is redrawn when it runs, notifying nobody. Where the appeals prompt
@@ -522,9 +523,13 @@ async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, spli
             (ROUND_ID, DIVISION_ID, MAX_PROFILE),
         )
         await db.commit()
-    modal = AddPardonModal(_state(league))
-    modal.driver_id_input._value = str(MAX)
-    modal.pardon_type_input._value = "NO_RSVP"
+    from leaguebot.results.services.review.review_driver_choices import DriverChoice
+
+    modal = AddPardonModal(
+        _state(league), [DriverChoice(user_id=MAX, label="Max", account_name="max")]
+    )
+    modal.driver_id_input._values = [str(MAX)]
+    modal.pardon_type_input._values = ["NO_RSVP"]
     modal.justification_input._value = "Told us in advance"
 
     await modal.on_submit(_alex(league))

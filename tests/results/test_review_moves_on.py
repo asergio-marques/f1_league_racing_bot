@@ -269,7 +269,13 @@ async def test_an_amendments_reports_close_once_approved(tmp_path):
     assert "already approved" in refusal
 
 
-@pytest.mark.parametrize("control", ["pardon_btn", "pw_pardon_remove_0", "AddPardonModal"])
+@pytest.mark.parametrize("control", [
+    "pardon_btn",
+    "pw_pardon_remove_0",
+    pytest.param("AddPardonModal", marks=pytest.mark.xfail(
+        strict=True, reason="#720: the pardon form takes no list of the round's drivers",
+    )),
+])
 async def test_an_amendments_pardons_close_with_its_reports(tmp_path, control):
     """**As a first pass's do** (decided 2026-09-23). They stayed open through an amendment's
     appeals, because that is when it writes them; the specs had them changed in the report stage
@@ -288,7 +294,10 @@ async def test_an_amendments_pardons_close_with_its_reports(tmp_path, control):
         "leaguebot.results.services.review.penalty_wizard._is_league_manager", new=AsyncMock(return_value=True)
     ), patch("leaguebot.results.services.review.penalty_review_views._refresh_prompt", new=AsyncMock()) as refresh:
         if control == "AddPardonModal":
-            await AddPardonModal(state).on_submit(interaction)
+            from leaguebot.results.services.review.review_driver_choices import DriverChoice
+
+            drivers = [DriverChoice(user_id=4001, label="Max", account_name="maxv")]
+            await AddPardonModal(state, drivers).on_submit(interaction)
             replied = interaction.followup.send.await_args.args[0]
         else:
             view = PenaltyReviewView(state)
