@@ -669,15 +669,15 @@ names (`submission_steps.post_step`).
 
 **A private panel of results' is a `OneShotView`** (`framework.md`, "A private panel that offers one
 decision"): config remove's confirmation, the points amendment's review, the rounds amend session
-picker and the penalty and appeals clear confirmations. Each is handed the queue and router it needs (the cog's, or the review state's `queue` and
-`router`) and takes neither from `state.bot`. A subclass holds what it needs under names of its own
-and never reads or shadows the base's private ones. The base writes a lapse through the router it
-was handed and notes the panel open and ended through the queue; a cancel is recorded by the panel's
-own handler through `record_abandoned` on the interaction's bot, so a lapse is recorded wherever the
-command that opened it is. No panel keeps a take-down of its own: an edit Discord refuses leaves
-the outcome standing and the base writes one line to the log channel. The two clear confirmations,
-which no command opened, are `named_as_panel`, so the log reads of them by
-the panel's own name.
+picker and the penalty and appeals clear confirmations. Each is handed the queue and router it needs
+(the cog's, or the review state's `queue` and `router`) and takes neither from `state.bot`. A
+subclass holds what it needs under names of its own and never reads or shadows the base's private
+ones. The base writes a lapse through the router it was handed and notes the panel open and ended
+through the queue; a cancel is recorded by the panel's own handler through `record_abandoned` on the
+interaction's bot, so a lapse is recorded wherever the command that opened it is. No panel keeps a
+take-down of its own: an edit Discord refuses leaves the outcome standing and the base writes one
+line to the log channel. The two clear confirmations, which no command opened, are `named_as_panel`,
+so the log reads of them by the panel's own name.
 
 ### Posting and reposting a batch
 
@@ -844,8 +844,9 @@ penalties and points or not at all; its posting methods raise `StepFailedOnDisco
 stop on. Which methods act whatever attendance's switch says is the protocol's docstring's, and
 `architecture.md`'s. Through it, results reads a not-held round's check-in (`check_in_read_on`),
 an amendment's snapshot of the round's pardons and their return (`pardons_of_on`,
-`put_back_pardons_on`), a driver's attendance row, a division's latest scored round and the drivers called to a round's check-in (`called_to_check_in`), so that
-results reads and writes none of attendance's tables. The one job of results' own that serves
+`put_back_pardons_on`), a driver's attendance row, a division's latest scored round and the drivers
+called to a round's check-in (`called_to_check_in`), so that results reads and writes none of
+attendance's tables. The one job of results' own that serves
 attendance alone, the heading over the sanction cards, asks `enabled` and is dropped while
 attendance is off (`review_verdicts`' docstring).
 
