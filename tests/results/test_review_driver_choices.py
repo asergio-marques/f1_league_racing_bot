@@ -327,6 +327,29 @@ async def test_a_list_of_more_than_25_drivers_becomes_a_typed_name(tmp_path, for
         assert field.required
 
 
+@pytest.mark.parametrize("form", ["penalty", "pardon"])
+async def test_the_typed_driver_field_fits_discords_limits(tmp_path, form):
+    """The penalty form, or the pardon form, is built for a round of 26 drivers, so that its driver
+    is a typed field. Every field the form sends Discord keeps its name within 45 characters and
+    its description within 100, Discord's limits, past which Discord refuses to open the form at
+    all and the manager pressing the button sees it fail."""
+    from leaguebot.results.services.review.penalty_review_views import (
+        AddPardonModal,
+        AddPenaltyModal,
+    )
+
+    state = _state(os.path.join(str(tmp_path), "unused.db"))
+    form_class = AddPenaltyModal if form == "penalty" else AddPardonModal
+    modal = form_class(state, _choices(26))
+
+    labels = [child for child in modal.children if isinstance(child, discord.ui.Label)]
+    assert len(labels) == len(modal.children)
+    for label in labels:
+        payload = label.to_component_dict()
+        assert len(payload["label"]) <= 45, payload["label"]
+        assert len(payload.get("description", "")) <= 100, payload.get("description")
+
+
 @pytest.mark.parametrize(
     "typed,found",
     [
