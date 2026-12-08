@@ -265,7 +265,10 @@ async def _snapshot_staged_drivers_on(
     championship ``total_points`` once, and beneath it ``sessions``, one entry for each session
     of the round the driver has a result in, named by ``session_type`` and in running order
     (sprint qualifying, sprint race, feature qualifying, feature race). A session gives its
-    ``finishing_position`` and ``session_points``, the fastest lap's bonus point included.
+    ``finishing_position`` and ``session_points``, the fastest lap's bonus point included, and a
+    race also its ``post_race_time_penalty_seconds`` and ``appeal_time_penalty_seconds``,
+    signed. A qualifying session carries no time penalty and so no such fields. Penalties are
+    stored in milliseconds but only ever written as whole seconds, so the division is exact.
 
     Read on the connection it is handed, so a change's one save can take the picture before and
     after what it writes (#439).
@@ -282,14 +285,14 @@ async def _snapshot_staged_drivers_on(
         f"""
         SELECT sr.session_type, driver_user_id, finishing_position,
                points_awarded + fastest_lap_bonus AS session_points,
-               postrace_time_penalties_ms
+               postrace_time_penalties_ms, appeal_time_penalties_ms
         FROM race_session_results rsr
         JOIN session_results sr ON sr.id = rsr.session_result_id
         WHERE sr.round_id = ? AND rsr.driver_user_id IN ({placeholders})
         UNION ALL
         SELECT sr.session_type, driver_user_id, finishing_position,
                points_awarded AS session_points,
-               NULL AS postrace_time_penalties_ms
+               NULL AS postrace_time_penalties_ms, NULL AS appeal_time_penalties_ms
         FROM qualifying_session_results qsr
         JOIN session_results sr ON sr.id = qsr.session_result_id
         WHERE sr.round_id = ? AND qsr.driver_user_id IN ({placeholders})
@@ -322,7 +325,8 @@ async def _snapshot_staged_drivers_on(
                 "session_points": r["session_points"],
             }
             if SessionType(r["session_type"]).is_race:
-                entry["post_race_time_penalties"] = r["postrace_time_penalties_ms"]
+                entry["post_race_time_penalty_seconds"] = r["postrace_time_penalties_ms"] // 1000
+                entry["appeal_time_penalty_seconds"] = r["appeal_time_penalties_ms"] // 1000
             sessions.append(entry)
         result.append(
             {

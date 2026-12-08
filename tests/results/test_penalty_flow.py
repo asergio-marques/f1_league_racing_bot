@@ -647,12 +647,6 @@ async def test_dsq_reorders_qualifying_session_results(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#704: the snapshot lists each driver once per session, names no session nor keeps "
-    "their running order, repeats the championship total in each and gives the post-race "
-    "penalty in milliseconds",
-)
 async def test_the_approval_log_names_each_session_and_gives_time_penalties_in_seconds(tmp_path):
     """Round 1 is a sprint round whose sessions are recorded out of running order: the Feature
     Race, then the Feature Qualifying, then the Sprint Race, then the Sprint Qualifying. Driver

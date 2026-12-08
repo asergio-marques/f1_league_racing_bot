@@ -618,10 +618,6 @@ async def test_a_second_appeals_approval_while_the_first_is_in_hand_is_refused(t
     assert await _appeal_penalty(league.db_path) == -5000
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#704: the log entry names no session and never shows the appeal's time correction",
-)
 async def test_the_manager_is_told_the_round_is_final(tmp_path, caplog):
     """Alex presses Approve in the submission channel with one correction staged: Alex is answered
     at once, naming the job. The approval deletes the submission channel, and with it the reply,
