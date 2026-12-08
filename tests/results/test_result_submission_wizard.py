@@ -549,20 +549,11 @@ async def test_the_round_is_handed_to_penalty_review(tmp_path, monkeypatch):
     assert ("delete_channel", SUBMISSION_CHANNEL) not in [event[:2] for event in league.events]
 
 
-_NOT_YET_POSTING = "#727: the last paste still says only that the penalty review is being opened"
-
-
 @pytest.mark.parametrize(
     "stopped",
     [
-        pytest.param(
-            False, id="queue_clear",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_POSTING),
-        ),
-        pytest.param(
-            True, id="queue_stopped",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_POSTING),
-        ),
+        pytest.param(False, id="queue_clear"),
+        pytest.param(True, id="queue_stopped"),
     ],
 )
 async def test_the_last_paste_says_in_the_channel_that_the_results_are_being_posted(

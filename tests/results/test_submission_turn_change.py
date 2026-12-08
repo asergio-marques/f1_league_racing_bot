@@ -304,10 +304,6 @@ async def test_cancelled_typed_is_confirmed_in_the_submission_channel_only(tmp_p
     assert league.texts(RESULTS) == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#727: the last paste still says only that the penalty review is being opened",
-)
 async def test_the_last_paste_says_the_results_are_being_posted_with_its_job_number(
     tmp_path, monkeypatch,
 ):

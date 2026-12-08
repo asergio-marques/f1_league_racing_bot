@@ -28,8 +28,10 @@ dead, and the restart's own recovery clears a first paste cut short. What the pi
 kept in the database (below), not in the view.
 
 **The last paste hands the review to the league** (`results.review.open`, a follow-on of the save),
-the channel told with the number of its first job (results spec :382). Its ⏳ stays: the review's
-prompt change clears it once the prompt appears, the member seeing nothing else meanwhile.
+the channel told that the provisional results and standings are being posted, the review following,
+with the number of its first job (results spec, "Penalties and appeals are settled in the
+submission channel"). Its ⏳ stays: the review's prompt change clears it once the prompt appears,
+the member seeing nothing else meanwhile.
 
 **Every picker is recorded, and closed once its session is entered.** The picker's post saves a
 `config_choices` row (`post_config_choice`'s record). The save that enters the session
@@ -763,8 +765,10 @@ def turn_steps(
         )
 
     async def post_opening_review(ctx: StepContext) -> StepResult:
-        """Say in the channel that the review is being opened, with its first job's number and,
-        where the league's queue is stopped, the job it is stopped at (results spec :382)."""
+        """Say in the channel that the provisional results and standings are being posted and the
+        review follows, with its first job's number and, where the league's queue is stopped, the
+        job it is stopped at (results spec, "Penalties and appeals are settled in the submission
+        channel")."""
         payload = ctx.step_payload
         change = await queue_records.latest_change_for_round(
             ctx.db_path, review_open_change.KIND, int(payload["round_id"])
@@ -773,10 +777,14 @@ def turn_steps(
             return StepResult(result={"line": None})
         first = change.first_job
         _, stopped_at = await queue.job_numbers(change.change_id)
-        line = f"⏳ The penalty review is being opened (job #{first})."
+        line = (
+            "⏳ Posting the provisional results and standings; the penalty review follows "
+            f"(job #{first})."
+        )
         if stopped_at is not None:
             line += (
-                f" The queue is stopped at job #{stopped_at}, so it opens once that job is cleared."
+                f" The queue is stopped at job #{stopped_at}, so they are posted once that job "
+                "is cleared."
             )
         return StepResult(
             result={"line": line}, then=(_say(int(payload["channel_id"]), line),)
