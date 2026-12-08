@@ -112,13 +112,15 @@ def _alex() -> Any:
 
 async def _league(
     tmp_path: Any, monkeypatch: Any, *, configs: tuple[str, ...] = ("Standard",),
-    qualifying: bool = False,
+    qualifying: bool = False, round_format: str = "NORMAL",
 ) -> ReviewLeague:
     """The league of the module docstring. *configs* are the points configurations attached to
     the season; with more than one, the Feature Race carries none, so a choice is offered. With
-    *qualifying*, round 3 has a Qualifying session too."""
+    *qualifying*, round 3 has a Qualifying session too. *round_format* is round 3's format, a
+    normal round unless told otherwise."""
     league = await review_league(tmp_path, round_status="FINAL")
     async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE rounds SET format = ? WHERE id = ?", (round_format, ROUND_ID))
         await db.execute(
             "UPDATE round_submission_channels SET closed = 1, in_penalty_review = 0"
         )

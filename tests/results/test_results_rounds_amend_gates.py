@@ -87,7 +87,10 @@ async def _make_db(
     *,
     name: str = "amend_gates",
     sessions=(("FEATURE_RACE", "ACTIVE"),),
+    round_format: str = "NORMAL",
 ) -> str:
+    """The server, season 7 and Pro's round 3 of *round_format*, holding *sessions* as
+    (session type, status) pairs, each scored by Standard."""
     db_path = os.path.join(str(tmp_path), f"{name}.db")
     await run_migrations(db_path)
     await seed_server(db_path)
@@ -104,8 +107,8 @@ async def _make_db(
         )
         await db.execute(
             "INSERT INTO rounds (id, division_id, round_number, scheduled_at, format, "
-            "status) VALUES (?, ?, 3, '2026-02-01T18:00:00+00:00', 'NORMAL', 'FINAL')",
-            (ROUND_ID, DIVISION_ID),
+            "status) VALUES (?, ?, 3, '2026-02-01T18:00:00+00:00', ?, 'FINAL')",
+            (ROUND_ID, DIVISION_ID, round_format),
         )
         for session_type, status in sessions:
             await db.execute(
@@ -386,24 +389,47 @@ async def test_a_manager_who_does_not_name_a_session_is_asked(tmp_path):
     assert "Select the sessions to amend" in _replied(interaction)
 
 
-async def test_only_the_sessions_the_round_has_are_offered(tmp_path):
+@pytest.mark.parametrize(
+    ("round_format", "offered"),
+    [
+        pytest.param(
+            "NORMAL", ["Qualifying", "Race"], id="normal",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#720: the amendment's session picker names a normal round's sessions "
+                       "by the fixed map",
+            ),
+        ),
+        pytest.param("SPRINT", ["Feature Qualifying", "Feature Race"], id="sprint"),
+    ],
+)
+async def test_only_the_sessions_the_round_has_are_offered(tmp_path, round_format, offered):
     """Offering all four would let a manager pick one the round never ran and meet the
-    refusal a step later, after the question rather than before it."""
+    refusal a step later, after the question rather than before it.
+
+    Each is offered as the round names it (#720): a normal round's are its "Qualifying" and
+    "Race", a sprint round's its "Feature Qualifying" and "Feature Race"."""
     db_path = await _make_db(
         tmp_path,
         name="amend_offer",
         sessions=(("FEATURE_RACE", "ACTIVE"), ("FEATURE_QUALIFYING", "ACTIVE")),
+        round_format=round_format,
     )
     cog = await _make_cog(db_path)
     interaction = _interaction(cog)
 
     await _choose(cog, interaction, answer=None, cancel=True)
 
-    assert _offered(interaction) == ["Feature Qualifying", "Feature Race"]
+    assert _offered(interaction) == offered
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#720: the amendment's session picker names a normal round's Race by the fixed map",
+)
 async def test_a_superseded_session_is_not_offered(tmp_path):
-    """Amending it would write a correction onto results that were already replaced."""
+    """Amending it would write a correction onto results that were already replaced. Round 3 is
+    a normal round, so its one session left is offered as its "Race" (#720)."""
     db_path = await _make_db(
         tmp_path,
         name="amend_offer_superseded",
@@ -414,15 +440,17 @@ async def test_a_superseded_session_is_not_offered(tmp_path):
 
     await _choose(cog, interaction, answer=None, cancel=True)
 
-    assert _offered(interaction) == ["Feature Race"]
+    assert _offered(interaction) == ["Race"]
 
 
 async def test_the_sessions_are_offered_in_racing_order(tmp_path):
     """Sprint before feature, qualifying before its race — a manager picking from a list in
-    another order is working against their memory of the evening."""
+    another order is working against their memory of the evening. Round 3 is a sprint round,
+    the only kind that runs all four."""
     db_path = await _make_db(
         tmp_path,
         name="amend_offer_order",
+        round_format="SPRINT",
         sessions=(
             ("FEATURE_RACE", "ACTIVE"),
             ("SPRINT_QUALIFYING", "ACTIVE"),
@@ -511,12 +539,16 @@ async def test_a_choice_that_times_out_amends_nothing(tmp_path):
     interaction.guild.create_text_channel.assert_not_awaited()
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#720: the closed picker names a normal round's sessions by the fixed map",
+)
 async def test_continuing_closes_the_picker_naming_the_sessions_in_racing_order(tmp_path):
-    """Round 3 of Pro has a Feature Qualifying and a Feature Race. Manager runs
-    `/results rounds amend` naming no session, ticks the Feature Race, then the Feature Qualifying,
-    and presses Continue: the picker itself reads "📋 Amending …. The outcome follows.", naming the
-    Feature Qualifying before the Feature Race, its buttons gone (#750); and the amendment is asked
-    of the queue for both sessions, in racing order."""
+    """Round 3 of Pro, a normal round, has a Qualifying and a Race. Manager runs
+    `/results rounds amend` naming no session, ticks the Race, then the Qualifying, and presses
+    Continue: the picker itself reads "📋 Amending Qualifying, Race. The outcome follows.",
+    naming the sessions as the round does (#720) and the Qualifying first, its buttons gone
+    (#750); and the amendment is asked of the queue for both sessions, in racing order."""
     db_path = await _make_db(
         tmp_path,
         name="amend_continue",
@@ -531,8 +563,7 @@ async def test_continuing_closes_the_picker_naming_the_sessions_in_racing_order(
     )
 
     [closed] = panel_closings(press.response.edit_message)
-    assert closed.startswith("📋 Amending ") and closed.endswith(". The outcome follows."), closed
-    assert closed.index("Feature Qualifying") < closed.index("Feature Race"), closed
+    assert closed == "📋 Amending Qualifying, Race. The outcome follows.", closed
     [asked] = [row for row in await change_rows(db_path) if row["kind"] == OPEN]
     assert json.loads(asked["payload"])["session_types"] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
 

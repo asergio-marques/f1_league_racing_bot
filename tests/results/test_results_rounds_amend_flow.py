@@ -199,19 +199,38 @@ async def test_the_channel_is_recorded_before_anything_is_waited_for(tmp_path, m
     assert row["closed_at"] is None
 
 
-async def test_the_manager_is_pointed_at_the_channel(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("round_format", "sessions"),
+    [
+        pytest.param(
+            "NORMAL", "Sessions: Race.", id="normal",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#720: the amendment's opening names a normal round's session by the "
+                       "fixed map",
+            ),
+        ),
+        pytest.param("SPRINT", "Sessions: Feature Race.", id="sprint"),
+    ],
+)
+async def test_the_manager_is_pointed_at_the_channel(
+    tmp_path, monkeypatch, round_format, sessions,
+):
     """Once the queue opens Alex's amendment of round 3's Feature Race, his acknowledgement is
     updated to name the amendment channel, the opening there names the round, its division and
     the sessions amended, and the Feature Race's prompt says the `FL:` line may be the first or
-    the last, in the words of a first submission."""
-    league = await _league(tmp_path, monkeypatch)
+    the last, in the words of a first submission.
+
+    The opening names the session as the round does (#720): "Race" on a normal round, "Feature
+    Race" on a sprint round."""
+    league = await _league(tmp_path, monkeypatch, round_format=round_format)
 
     interaction = await _ask_open(league)
 
     assert f"<#{LEAGUE_AMEND_CHANNEL}>" in updated_reply(interaction)
     [opening] = [text for text in _texts(league) if "Amend Results" in text]
     assert "Round 3 (Pro)" in opening
-    assert "Sessions: Feature Race." in opening
+    assert sessions in opening.splitlines()
     [prompt] = [text for text in _texts(league) if text.startswith("📋 Submit **")]
     assert (
         "Optional first or last line: `FL: @Driver` to designate the fastest-lap holder "
