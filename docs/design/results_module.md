@@ -846,9 +846,9 @@ stop on. Which methods act whatever attendance's switch says is the protocol's d
 an amendment's snapshot of the round's pardons and their return (`pardons_of_on`,
 `put_back_pardons_on`), a driver's attendance row, a division's latest scored round and the drivers
 called to a round's check-in (`called_to_check_in`), so that results reads and writes none of
-attendance's tables. The one job of results' own that serves
-attendance alone, the heading over the sanction cards, asks `enabled` and is dropped while
-attendance is off (`review_verdicts`' docstring).
+attendance's tables. The one job of results' own that serves attendance alone, the heading over the
+sanction cards, asks `enabled` and is dropped while attendance is off (`review_verdicts`'
+docstring).
 
 **Results passes the subject round and places the warning; attendance judges.** A change that may
 sanction hands `sanction_candidates` the round it concerns (`subject_round_id`: the round a report
