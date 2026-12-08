@@ -133,9 +133,6 @@ def test_the_season_warning_says_it_cannot_be_switched_back():
     assert "cannot be switched back on until" in warning
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#801: the cascade warning does not yet say the standing calls are replaced"
-)
 def test_the_cascade_is_announced_in_its_own_right():
     """The silent half of issue #114, and what attendance keeps (#449): its settings and its
     channels stand for when it is switched back on. Every check-in call still posted is replaced
