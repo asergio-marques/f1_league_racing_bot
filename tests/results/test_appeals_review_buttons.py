@@ -499,10 +499,6 @@ async def test_a_remove_button_past_the_end_is_answered(tmp_path):
     assert len(state.staged_appeals) == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#720: ➕ Add Correction asks for the session on a panel before its form opens",
-)
 async def test_adding_a_correction_opens_its_form_at_once_with_the_round_s_sessions_and_drivers(
     tmp_path,
 ):

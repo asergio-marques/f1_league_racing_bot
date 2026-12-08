@@ -61,7 +61,6 @@ from tests.support.review_league import (
 )
 from tests.support.mentions import NOBODY, notified
 
-_PENALTY_FORM_NOT_YET = "#720: the penalty form takes its session from the press and its driver as typed text"
 
 KIND = "results.review.stage"
 CONFIRM_KIND = "results.review.confirm"
@@ -235,7 +234,6 @@ async def _redrawn_whole(league: ReviewLeague, *, appeals: bool = False) -> list
     pytest.param(False, id="one-message"),
     pytest.param(True, id="two-parts"),
 ])
-@pytest.mark.xfail(strict=True, reason=_PENALTY_FORM_NOT_YET)
 async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_comes(
     tmp_path, split,
 ):
@@ -277,7 +275,6 @@ async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_co
     pytest.param(False, id="one-message"),
     pytest.param(True, id="two-parts"),
 ])
-@pytest.mark.xfail(strict=True, reason=_PENALTY_FORM_NOT_YET)
 async def test_a_staging_against_a_replaced_prompt_is_not_due(tmp_path, split):
     """Round 3's lane is stopped when Alex adds a penalty for Lewis, so his staging waits. Before
     it runs, the review's prompt is replaced (as a restart puts the review back with a fresh
@@ -311,7 +308,6 @@ async def test_a_staging_against_a_replaced_prompt_is_not_due(tmp_path, split):
         assert EARLIER_PROMPT_PART in league.channel(SUBMISSION_CHANNEL).messages
 
 
-@pytest.mark.xfail(strict=True, reason=_PENALTY_FORM_NOT_YET)
 async def test_a_refused_redraw_stops_the_queue_with_the_item_staged(tmp_path):
     """Discord refuses the edit of round 3's prompt when Alex's penalty for Lewis is staged.
     Round 3's lane stops at the redraw; the league lane is not stopped. Retry redraws the prompt
@@ -335,7 +331,6 @@ async def test_a_refused_redraw_stops_the_queue_with_the_item_staged(tmp_path):
     assert "Remove #2" not in labels
 
 
-@pytest.mark.xfail(strict=True, reason=_PENALTY_FORM_NOT_YET)
 async def test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_standing(tmp_path):
     """Round 3's prompt stands as one message (8900) when Alex adds a penalty for Lewis, and
     attendance warns of forty drivers, so the redrawn prompt needs several messages and is posted
@@ -379,7 +374,6 @@ async def test_a_redraw_refused_part_way_through_posting_leaves_the_old_prompt_s
     pytest.param(True, id="posted-afresh"),
     pytest.param(False, id="edited-in-place"),
 ])
-@pytest.mark.xfail(strict=True, reason=_PENALTY_FORM_NOT_YET)
 async def test_a_redraw_whose_record_failed_is_retried_leaving_the_standing_prompt_and_deleting_what_it_superseded(  # noqa: E501
     tmp_path, afresh,
 ):
@@ -447,7 +441,6 @@ async def test_a_redraw_whose_record_failed_is_retried_leaving_the_standing_prom
     assert PROMPT not in submission.messages
 
 
-@pytest.mark.xfail(strict=True, reason=_PENALTY_FORM_NOT_YET)
 async def test_a_staging_while_the_queue_is_stopped_is_kept_and_applied_when_it_clears(tmp_path):
     """Round 3's lane is stopped at another job when Alex adds a penalty for Lewis. He is
     answered that it is under way and the prompt is left as it is; once the stop clears, the
@@ -471,7 +464,6 @@ async def test_a_staging_while_the_queue_is_stopped_is_kept_and_applied_when_it_
     assert change["state"] == "DONE"
 
 
-@pytest.mark.xfail(strict=True, reason=_PENALTY_FORM_NOT_YET)
 async def test_a_staging_is_shown_while_the_league_is_stopped(tmp_path):
     """The league lane is stopped at a job of its own when Alex adds a penalty for Lewis. The
     staging runs on round 3's lane all the same: the prompt is redrawn with the penalty while the
@@ -490,7 +482,6 @@ async def test_a_staging_is_shown_while_the_league_is_stopped(tmp_path):
     assert await stopped_job(league.db_path, LANE) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_PENALTY_FORM_NOT_YET)
 async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path):
     """Round 3's approval message 8901 stands when Alex adds a penalty for Lewis. Nothing is
     deleted at the press; when the staging runs, a job of its own withdraws the approval message,
@@ -518,7 +509,6 @@ async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path):
     pytest.param(False, id="one-message"),
     pytest.param(True, id="appeals-prompt-in-two-parts"),
 ])
-@pytest.mark.xfail(strict=True, reason="#720: the pardon form takes no list of the round's drivers")
 async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, split):
     """Attendance is on and Max (102) gave no answer to round 3's check-in. Alex stages a NO_RSVP
     pardon for him, choosing him and the pardon from the form's lists: it is a staging change on round 3's lane, and the prompt is redrawn with its
@@ -774,7 +764,6 @@ async def test_a_standing_approval_message_discord_refuses_to_delete_stops_the_l
     assert await _approval_row(league.db_path) == posted
 
 
-@pytest.mark.xfail(strict=True, reason=_PENALTY_FORM_NOT_YET)
 async def test_the_approval_message_s_id_is_saved_on_the_submission_row_and_read_by_a_later_staging(
     tmp_path,
 ):

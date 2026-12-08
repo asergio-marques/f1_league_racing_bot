@@ -1626,7 +1626,6 @@ async def test_an_amendment_judges_its_sanctions_at_the_round_it_corrects(tmp_pa
     assert owed.await_args.args[:2] == (ROUND_ID, DIVISION_ID)
 
 
-@pytest.mark.xfail(strict=True, reason="#720: the penalty form takes its session from the press and its driver as typed text")
 async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
     """Round 3 is under an amendment whose report stage is open in the amendment channel, and
     that channel's lane is stopped, so the report for Max Alex has just added there is still

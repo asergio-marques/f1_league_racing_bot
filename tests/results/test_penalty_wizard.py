@@ -106,7 +106,6 @@ class TestPenaltyReviewState:
 # AddPenaltyModal — field existence and config
 # ---------------------------------------------------------------------------
 
-_FORM_NOT_YET = "#720: the penalty form takes its session from the press and its driver as typed text"
 _NORMAL_ROUND = [SessionType.FEATURE_QUALIFYING, SessionType.FEATURE_RACE]
 _SPRINT_ROUND = [
     SessionType.SPRINT_QUALIFYING, SessionType.SPRINT_RACE,
@@ -136,7 +135,6 @@ class TestAddPenaltyModal:
         drivers = [DriverChoice(user_id=4001, label="Rafael Rossi", account_name="rrossi")]
         return AddPenaltyModal(state, drivers, use_appeals_staging=use_appeals_staging)
 
-    @pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
     @pytest.mark.parametrize(
         "field", ["penalty_input", "description_input", "justification_input"]
     )
@@ -145,19 +143,16 @@ class TestAddPenaltyModal:
         assert hasattr(modal, field)
         assert isinstance(getattr(modal, field), discord.ui.TextInput)
 
-    @pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
     @pytest.mark.parametrize("field", ["description_input", "justification_input"])
     async def test_the_text_input_is_required(self, field):
         modal = self._make_modal()
         assert getattr(modal, field).required is True
 
-    @pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
     @pytest.mark.parametrize("field", ["description_input", "justification_input"])
     async def test_the_text_input_takes_at_most_200_characters(self, field):
         modal = self._make_modal()
         assert getattr(modal, field).max_length == 200
 
-    @pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
     @pytest.mark.parametrize(
         "use_appeals_staging, title",
         [(False, "Add Penalty"), (True, "Add Correction")],
@@ -168,7 +163,6 @@ class TestAddPenaltyModal:
         modal = self._make_modal(use_appeals_staging=use_appeals_staging)
         assert modal.title == title
 
-    @pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
     @pytest.mark.parametrize("sessions, is_sprint, named", [
         pytest.param(_NORMAL_ROUND, False, ["Qualifying", "Race"], id="normal-round"),
         pytest.param(

@@ -1136,7 +1136,6 @@ async def test_each_check_lets_through_only_the_partner_saved_with_it(tmp_path):
         assert await _appeals_review_moved_on(state, saved_with=other) == being_approved, other
 
 
-@pytest.mark.xfail(strict=True, reason="#720: the penalty form takes its session from the press and its driver as typed text")
 async def test_an_amendment_s_appeals_clear_is_saved_with_its_approval(tmp_path):
     """**S2-4, S2-6.** Round 3's amendment (Pro) is at its appeals stage in the amendment channel,
     Lewis's correction staged, and that channel's lane is stopped at a fault. Alex adds a

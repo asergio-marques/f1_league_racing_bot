@@ -95,17 +95,6 @@ def _clear_confirmation(state: PenaltyReviewState, review: str) -> str:
     )
 
 
-def _session_choice(state: PenaltyReviewState, review: str) -> str:
-    """Name a review's session picker as the log channel should read it (#750).
-
-    "the session choice of the penalty review of round 3 (Division 1)".
-    """
-    return (
-        f"the session choice of the {review} review of round {state.round_number} "
-        f"({state.division_name})"
-    )
-
-
 async def _require_lm(
     interaction: discord.Interaction,
     state: PenaltyReviewState,

@@ -4,7 +4,7 @@ Activated by the change `results.review.open` (*review_open_change.py*) once all
 round have been submitted or cancelled.  The submission channel stays open and a
 :class:`PenaltyReviewView` prompt (:func:`_render_prompt_content`, kept current by
 :func:`_refresh_prompt`) is posted there, with the forms that stage a penalty or a pardon, the
-session selector, the clear confirmation, and the approval step with its :class:`ApprovalView`.
+clear confirmation, and the approval step with its :class:`ApprovalView`.
 Stage two's views are in *appeals_review_views.py*; the press plumbing both share is in
 *penalty_wizard.py*.
 """
@@ -31,7 +31,7 @@ from leaguebot.core.services.drivers.driver_service import (
     accounts_of_in_division, current_account_map_for_division, driver_test_names_on,
 )
 from leaguebot.results.services.review.penalty_service import validate_penalty_input
-from leaguebot.core.utils.input_validator import STEWARD_TEXT, parse_user
+from leaguebot.core.utils.input_validator import STEWARD_TEXT
 from leaguebot.framework.utils.interaction_errors import describe_form
 from leaguebot.framework.utils.league_server import (
     CallbackButton, LeagueModal, LeagueView, guild_of,
@@ -42,6 +42,7 @@ from leaguebot.results.services.review.review_driver_choices import (
     driver_field,
     driver_label,
     match_typed_driver,
+    results_drivers,
 )
 from leaguebot.framework.services.posting.one_shot_view import OneShotView
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
@@ -59,7 +60,6 @@ from leaguebot.results.services.review.penalty_wizard import (
     _clear_confirmation,
     _require_current,
     _require_lm,
-    _session_choice,
     _take_down_approval,
     refuse_on,
 )
@@ -249,110 +249,65 @@ async def _refresh_prompt(state: PenaltyReviewState) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Session selector (ephemeral, non-persistent)
+# Add Penalty modal (T015, T017)
 # ---------------------------------------------------------------------------
 
-class _SessionSelectView(OneShotView):
-    """One button per non-cancelled session type in the round.
+class AddPenaltyModal(LeagueModal, title="Add Penalty"):
+    """Five-field form: session, driver, penalty value, description and justification (#720).
 
-    It closes in place, with no buttons, on a choice, which opens the form and leaves the panel
-    saying so, and on a lapse, which is recorded naming the member (`OneShotView`, #750).
-    *member* is the member who pressed Add Penalty or Add Correction.
+    The session is chosen from the round's own sessions, named as the round names them, and the
+    driver from *drivers*, those in the round's results from any session, or typed where they are
+    too many for a list (`driver_field`). Both are checked on submit, as the rest are: a driver
+    not in the chosen session's results is refused. *use_appeals_staging* is the appeals review's
+    Add Correction, which takes the same form.
     """
 
     def __init__(
         self,
         state: PenaltyReviewState,
+        drivers: list[DriverChoice],
         *,
-        member: discord.abc.User,
         use_appeals_staging: bool = False,
     ) -> None:
-        button = "➕ Add Correction" if use_appeals_staging else "➕ Add Penalty"
-        detail = f"No session was chosen, so nothing was added. Press “{button}” again to add one."
-        super().__init__(
-            change_queue=state.queue,
-            output_router=state.router,
-            member=member,
-            what=_session_choice(state, "appeals" if use_appeals_staging else "penalty"),
-            lapse_detail=detail,
-            lapse_text=f"⏱️ {detail}",
-            named_as_panel=True,
-            timeout=120,
-        )
+        super().__init__(title="Add Correction" if use_appeals_staging else "Add Penalty")
         self.state = state
+        self.drivers = drivers
         self.use_appeals_staging = use_appeals_staging
-        for stype in state.session_types_present:
-            label = stype.value.replace("_", " ").title()
-            btn = CallbackButton(
-                label=label,
-                style=discord.ButtonStyle.primary,
-                on_press=self._make_cb(stype, label),
-            )
-            self.add_item(btn)
-
-    def _make_cb(self, stype: SessionType, label: str):
-        async def cb(interaction: discord.Interaction) -> None:
-            if not await self.claim(interaction):
-                return
-            await interaction.response.send_modal(
-                AddPenaltyModal(
-                    state=self.state,
-                    session_type=stype,
-                    use_appeals_staging=self.use_appeals_staging,
+        self.session_input: discord.ui.Select = discord.ui.Select(
+            placeholder="The session it is for",
+            required=True,
+            min_values=1,
+            max_values=1,
+            options=[
+                discord.SelectOption(
+                    label=session_label(stype, is_sprint=state.is_sprint), value=stype.value
                 )
-            )
-            form = "correction" if self.use_appeals_staging else "penalty"
-            await self.close(interaction, f"➕ Opened the {form} form for {label}.")
-        return cb
-
-
-# ---------------------------------------------------------------------------
-# Add Penalty modal (T015, T017)
-# ---------------------------------------------------------------------------
-
-class AddPenaltyModal(LeagueModal, title="Add Penalty"):
-    """Four-field modal: driver, penalty value, description, and justification."""
-
-    driver_input: discord.ui.TextInput = discord.ui.TextInput(
-        label="Driver (@mention or user ID)",
-        placeholder="@DriverName  or  123456789",
-        required=True,
-        max_length=40,
-    )
-    penalty_input: discord.ui.TextInput = discord.ui.TextInput(
-        label="Penalty value",
-        placeholder="+5s  or  -3s  or  DSQ  or  NFA (no further action)",
-        required=True,
-        max_length=10,
-    )
-    description_input: discord.ui.TextInput = discord.ui.TextInput(
-        label="Penalty description",
-        placeholder="Brief description of the incident",
-        required=True,
-        max_length=200,
-        style=discord.TextStyle.paragraph,
-    )
-    justification_input: discord.ui.TextInput = discord.ui.TextInput(
-        label="Justification",
-        placeholder="Why this penalty was applied",
-        required=True,
-        max_length=200,
-        style=discord.TextStyle.paragraph,
-    )
-
-    def __init__(
-        self,
-        state: PenaltyReviewState,
-        session_type: SessionType,
-        *,
-        use_appeals_staging: bool = False,
-    ) -> None:
-        session_label = session_type.value.replace("_", " ").title()
-        title_prefix = "Add Correction" if use_appeals_staging else "Add Penalty"
-        super().__init__(title=f"{title_prefix} — {session_label}")
-        self.state = state
-        self.session_type = session_type
-        self.use_appeals_staging = use_appeals_staging
+                for stype in state.session_types_present
+            ],
+        )
+        self.driver_input = driver_field(drivers)
+        self.penalty_input: discord.ui.TextInput = discord.ui.TextInput(
+            placeholder="+5s  or  -3s  or  DSQ  or  NFA (no further action)",
+            required=True,
+            max_length=10,
+        )
+        self.description_input: discord.ui.TextInput = discord.ui.TextInput(
+            placeholder="Brief description of the incident",
+            required=True,
+            max_length=200,
+            style=discord.TextStyle.paragraph,
+        )
+        self.justification_input: discord.ui.TextInput = discord.ui.TextInput(
+            placeholder="Why this penalty was applied",
+            required=True,
+            max_length=200,
+            style=discord.TextStyle.paragraph,
+        )
+        self.add_item(discord.ui.Label(text="Session", component=self.session_input))
+        self.add_item(driver_label(self.driver_input))
+        self.add_item(discord.ui.Label(text="Penalty value", component=self.penalty_input))
+        self.add_item(discord.ui.Label(text="Penalty description", component=self.description_input))
+        self.add_item(discord.ui.Label(text="Justification", component=self.justification_input))
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         # Not deferred for the queue to answer the form, as it says it is under way (#439, C54);
@@ -383,14 +338,16 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
                 )
                 return
 
-        # Resolve driver user ID from @mention or raw integer
-        raw = self.driver_input.value.strip()
-        driver_user_id = parse_user(raw)
-        if driver_user_id is None:
-            await refuse(
-                interaction, "❌ Could not parse driver. Use a @mention or a Discord user ID.", what=describe_form(self)
-            )
-            return
+        # The session, and the driver, chosen from the form's lists or matched from the typed name.
+        session_type = SessionType(self.session_input.values[0])
+        if isinstance(self.driver_input, discord.ui.TextInput):
+            matched = match_typed_driver(self.drivers, self.driver_input.value)
+            if isinstance(matched, str):
+                await refuse(interaction, matched, what=describe_form(self))
+                return
+            driver_user_id = matched
+        else:
+            driver_user_id = int(self.driver_input.values[0])
 
         # Verify the driver is in the selected session's results (T017 check c).
         #
@@ -410,7 +367,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
         current_time_penalty_s: int = 0
         driver_found = False
 
-        if not self.session_type.is_qualifying:
+        if not session_type.is_qualifying:
             async with get_connection(self.state.db_path) as db:
                 cursor = await db.execute(
                     f"""
@@ -422,7 +379,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
                     WHERE sr.round_id = ? AND sr.session_type = ? AND sr.status = 'ACTIVE'
                       AND rsr.driver_user_id IN ({in_accounts})
                     """,
-                    (self.state.round_id, self.session_type.value, *accounts),
+                    (self.state.round_id, session_type.value, *accounts),
                 )
                 rsr_row = await cursor.fetchone()
                 if rsr_row is not None:
@@ -444,7 +401,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
                     WHERE sr.round_id = ? AND sr.session_type = ? AND sr.status = 'ACTIVE'
                       AND qsr.driver_user_id IN ({in_accounts})
                     """,
-                    (self.state.round_id, self.session_type.value, *accounts),
+                    (self.state.round_id, session_type.value, *accounts),
                 )
                 qsr_row = await cursor.fetchone()
                 driver_found = qsr_row is not None
@@ -452,7 +409,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
                     driver_user_id = int(qsr_row["driver_user_id"])
 
         if not driver_found:
-            sl = session_label(self.session_type, is_sprint=self.state.is_sprint)
+            sl = session_label(session_type, is_sprint=self.state.is_sprint)
             await refuse(
                 interaction, f"❌ <@{shown_user_id}> was not found in the **{sl}** results.", what=describe_form(self)
             )
@@ -470,7 +427,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
             sp.penalty_seconds
             for sp in staging_list
             if sp.driver_user_id == driver_user_id
-            and sp.session_type == self.session_type
+            and sp.session_type == session_type
             and sp.penalty_type == "TIME"
             and sp.penalty_seconds is not None
         )
@@ -479,7 +436,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
         # Validate the penalty value (T017)
         result = validate_penalty_input(
             driver_user_id=driver_user_id,
-            session_type=self.session_type,
+            session_type=session_type,
             penalty_value=self.penalty_input.value,
             current_time_ms=current_time_ms,
             current_time_penalty_s=current_time_penalty_s,
@@ -495,7 +452,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
         result.justification = self.justification_input.value.strip()
 
         pl = _pen_label(result)
-        sl = session_label(self.session_type, is_sprint=self.state.is_sprint)
+        sl = session_label(session_type, is_sprint=self.state.is_sprint)
         action = "Correction" if self.use_appeals_staging else "Penalty"
         review = "appeals" if self.use_appeals_staging else "penalty"
         await _ask_stage(
@@ -1169,11 +1126,8 @@ class PenaltyReviewView(LeagueView):
             interaction, self.state, what=_button(button.label, self.state)
         ):
             return
-        view = _SessionSelectView(self.state, member=interaction.user)
-        await interaction.response.send_message(
-            "Select which session to penalise:", view=view, ephemeral=True
-        )
-        view.bind(interaction.edit_original_response)
+        drivers = await results_drivers(self.state, guild_of(interaction))
+        await interaction.response.send_modal(AddPenaltyModal(self.state, drivers))
 
     @discord.ui.button(
         label="No Penalties / Confirm",

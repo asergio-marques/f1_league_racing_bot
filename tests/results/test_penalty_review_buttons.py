@@ -300,9 +300,6 @@ async def test_every_button_refuses_somebody_without_the_tier(monkeypatch, butto
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#720: ➕ Add Penalty asks for the session on a panel before its form opens",
-)
 async def test_add_penalty_opens_its_form_at_once_with_the_round_s_sessions_and_drivers(tmp_path):
     """Round 3 (Division 1) is a normal round: Zoe and Max qualified, Max and Bea raced. Alex
     presses ➕ Add Penalty on its penalty review. The press is answered with the Add Penalty form

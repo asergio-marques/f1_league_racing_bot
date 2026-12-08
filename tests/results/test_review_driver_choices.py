@@ -51,7 +51,6 @@ MEMBERS = {
     BEA: ("Bea", "bea.k"),
 }
 
-_NOT_YET = "#720: results has no review_driver_choices, and the forms take no driver list"
 
 
 async def _make_db(tmp_path) -> str:
@@ -295,7 +294,6 @@ async def test_the_check_in_list_holds_the_drivers_called_to_the_round(tmp_path)
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 @pytest.mark.parametrize("form", ["penalty", "pardon"])
 @pytest.mark.parametrize("count", [25, 26])
 async def test_a_list_of_more_than_25_drivers_becomes_a_typed_name(tmp_path, form, count):
