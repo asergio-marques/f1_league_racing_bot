@@ -101,9 +101,6 @@ DELETE_TIMER = "signup_channel_delete"
 #: A second driver part-way through signing up.
 OTHER = 107
 
-#: Why a test fails until #800 is built.
-MOVED_WHILE_OFF = "#800: a base role changed while signup is off still leaves the kept channel alone"
-
 
 # ---------------------------------------------------------------------------
 # The league's bot with its services' reads doubled, for the command's own work
@@ -1199,7 +1196,6 @@ async def _base_role_changed_while_off(league: SeasonLeague) -> None:
     )
 
 
-@pytest.mark.xfail(strict=True, reason=MOVED_WHILE_OFF)
 async def test_a_base_role_changed_while_signup_is_off_moves_the_kept_channel_s_base_role_permissions(
     tmp_path
 ):

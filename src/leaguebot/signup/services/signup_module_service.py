@@ -23,6 +23,7 @@ from leaguebot.core.services.drivers.driver_service import (
 )
 from leaguebot.core.services.upkeep.pack_service import CLEARED_SIGNUP_CHANNEL_ID, CLEARED_WIZARDS
 from leaguebot.core.services.seasons.review_sections import Review, ReviewSection
+from leaguebot.core.services.settings.channel_registry_service import find_channel_use
 from leaguebot.core.services.seasons.season_lifecycle_service import (
     UNSETTLED_STATES,
     live_season_stage_on,
@@ -40,6 +41,7 @@ from leaguebot.signup.models.signup_module import (
 
 if TYPE_CHECKING:
     from leaguebot.core.models.server_config import ServerConfig
+    from leaguebot.framework.utils.hooks import AwaitedHook
     from leaguebot.framework.services.switches.module_service import ModuleService
 
 log = logging.getLogger(__name__)
@@ -371,6 +373,8 @@ class SignupModuleService:
         guild: discord.Guild,
         old_role_id: int | None,
         new_role: discord.Role,
+        *,
+        channel_uses_read: "AwaitedHook",
     ) -> None:
         """Carry the signup channel's base-role overwrite from *old_role_id* to *new_role*.
 
@@ -381,18 +385,25 @@ class SignupModuleService:
         no longer entitled to. Re-setting the same role touches only the grant: a "remove
         then add" on one role would briefly revoke it, and outright if the grant failed.
 
-        Nothing is done while the module is off, *modules* saying so, or without a signup
-        channel. A switched-off module keeps its channel but holds no permission on it: the base
-        role is read again as it then stands when the switch-on puts them back
-        (`module_switch_settings`). A refusal from Discord (`discord.HTTPException`) is logged
-        and never raised: Discord refuses an overwrite for reasons that have nothing to do with
-        the setting, and the role the league chose is still the right one to have stored. The
-        channel is repairable by hand.
+        The overwrite is carried while the module is off as well (issue #800): the switch-off leaves
+        the base role's overwrite on the kept channel (`signup_off_change`), so a base role changed
+        meanwhile would leave the old role seeing a channel it is no longer entitled to. Nothing is
+        done without a signup channel, or where the module is off and another setting now holds
+        the kept channel: *modules* says whether the module is on, and while it is off it answers
+        for no channel (`channel_uses`), so any use *channel_uses_read* finds on it is another
+        setting's, and the channel is that setting's to arrange. While the module is on there is
+        no lookup. A refusal from Discord (`discord.HTTPException`) is logged and never raised:
+        Discord refuses an overwrite for reasons that have nothing to do with the setting, and the
+        role the league chose is still the right one to have stored. The channel is repairable by
+        hand.
         """
-        if not await modules.is_enabled(SWITCH_KEY):
-            return
+        module_on = await modules.is_enabled(SWITCH_KEY)
         cfg = await self.get_config()
         if cfg is None or cfg.signup_channel_id is None:
+            return
+        if not module_on and await find_channel_use(
+            self._db_path, cfg.signup_channel_id, channel_uses_read=channel_uses_read
+        ) is not None:
             return
         channel = guild.get_channel(cfg.signup_channel_id)
         if channel is None or not isinstance(channel, discord.TextChannel):
