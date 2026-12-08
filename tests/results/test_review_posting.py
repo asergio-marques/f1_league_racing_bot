@@ -1605,20 +1605,14 @@ async def test_the_republished_results_add_the_fastest_lap_bonus_to_the_points(t
 GRAND_PRIX_OF_THE_ROUND = [
     pytest.param(
         "NORMAL", "Silverstone Circuit", "British Grand Prix", False,
-        marks=pytest.mark.xfail(strict=True, reason="#710: pictures are told the circuit, "
-                                "and never whether the round is a mystery round"),
         id="a-registered-circuit",
     ),
     pytest.param(
         "NORMAL", "Silverstone", "Silverstone", False,
-        marks=pytest.mark.xfail(strict=True, reason="#710: pictures are never told whether "
-                                "the round is a mystery round"),
         id="a-circuit-the-registry-lacks",
     ),
     pytest.param(
         "MYSTERY", None, None, True,
-        marks=pytest.mark.xfail(strict=True, reason="#710: pictures are never told whether "
-                                "the round is a mystery round"),
         id="a-trackless-mystery-round",
     ),
 ]

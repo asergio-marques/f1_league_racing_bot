@@ -178,6 +178,7 @@ def resolve_drawing(
     team_seat_counts: Mapping[int, int] | None = None,
     driver_display_names: Mapping[int, str] | None = None,
     team_keys: Mapping[int, str] | None = None,
+    mystery: bool = False,
 ) -> StandingsDrawing:
     """Resolve every value a standings graphic draws.
 
@@ -285,6 +286,7 @@ def resolve_drawing(
         entries=entries,
         rounds=list(rounds),
         team_seat_counts=seat_counts_by_name,
+        mystery=mystery,
     )
 
 
@@ -562,6 +564,7 @@ async def build_drawings(
     season_number=None,
     race_name: str | None = None,
     occasion: ClassificationOccasion = ClassificationOccasion.AFTER_ROUND,
+    mystery: bool = False,
 ) -> tuple[StandingsDrawing, StandingsDrawing]:
     """Resolve both championships into drawings, or raise ``StandingsDataError``.
 
@@ -572,6 +575,9 @@ async def build_drawings(
     The grid heads every round the division holds, but fills only those up to *round_id*: a
     later round is drawn empty, as one yet to be run is, so a picture stands after its round
     in its cells as in its totals.
+
+    *mystery* says the round is a mystery round: the sheets name its grand prix whatever
+    *race_name* holds, and at a season boundary still name none.
     """
     driver_keys = [s.driver_user_id for s in driver_snapshots]
     team_keys = [s.team_instance_id for s in team_snapshots]
@@ -625,6 +631,7 @@ async def build_drawings(
         division_tier=division_tier,
         season_number=season_number,
         race_name=race_name,
+        mystery=mystery,
         nationality_collected=collected,
         rounds=headings,
         round_session_results=session_results,
