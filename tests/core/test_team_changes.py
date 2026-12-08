@@ -1108,8 +1108,8 @@ async def test_a_team_modify_submitted_untouched_is_answered_with_its_line_alone
     and submits its form with the role field left empty. They are told 'Nothing changed:
     "McLaren F1 Team" stands as it was.' or 'Nothing changed: "Reserve" stands as it was.', and
     the log channel takes one line saying nothing changed: "/team modify | Nothing changed", the
-    team, and "the form was submitted as it stood". The change's own check answers it, so nothing
-    is queued; the list stands, no audit entry is written and no role is given or taken. Takes the
+    team, and "the form was submitted as it stood". The command answers it itself, so nothing is
+    asked of the queue; the list stands, no audit entry is written and no role is given or taken. Takes the
     place of `test_team_modals.py`'s mocked "form submitted untouched changes nothing", and of
     `test_driver_move.py`'s "the same role or no guild changes nothing"."""
     from tests.support.change_queue import change_rows
