@@ -161,7 +161,6 @@ def _text_outside(element, skip) -> str:
     return "".join(parts)
 
 
-@pytest.mark.xfail(strict=True, reason="#731: the shipped footer is fixed text, not a field")
 def test_the_shipped_template_draws_its_footer_from_the_kind_field():
     """The footer names the kind of card from a field, never from fixed text (#731)."""
     root = _shipped_root()

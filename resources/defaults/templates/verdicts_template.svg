@@ -14,10 +14,16 @@
 
        One file draws all three kinds of verdict — a penalty of the penalty
        phase, a correction of the appeal phase, and an attendance sanction —
-       and the three are told apart by the text placed on verdict_stage and
-       session_name and by nothing else. An attendance sanction carries
-       "Attendance Sanction" on both, names no team, and has its team image
-       removed; the TEAM label is inside team_name_group so that it goes with it.
+       and the three are told apart by the text placed on verdict_stage,
+       session_name and verdict_kind and by nothing else. An attendance
+       sanction carries "Attendance Sanction" on verdict_stage and on
+       verdict_kind, reads "Round" on session_name because it concerns the
+       round as a whole, names no team, and has its team image removed; the
+       TEAM label is inside team_name_group so that it goes with it. A penalty
+       and a correction carry "Stewards' Verdict" on verdict_kind. The footer
+       is the fixed words LEAGUE RACING BOT followed by that field, which is
+       drawn in the casing the bot writes it in: the converter does not honour
+       text-transform.
 
        This is the one graphic of the module that addresses no field by an
        ordinal. There is no row, no session, no round beyond the one, so there
@@ -26,9 +32,10 @@
 
        description and justification are wrapping fields: each declares
        shape-inside naming a rectangle below, and the generation breaks the
-       steward's prose into lines against that rectangle's width, reduces the
-       font size until the lines fit its height, and truncates at a word
-       boundary if they will not fit even at half the size declared. Both
+       steward's prose into lines against that rectangle's width and reduces
+       the font size until the lines fit its height. The prose is never cut:
+       below half the size declared a non-fatal error is reported and the
+       reduction goes on until it fits. Both
        rectangles carry no fill and no stroke and are never drawn — they are
        there to be moved, not to be seen. Narrowing one is how a league takes a
        measure of 1104 px down to something easier on the eye; the cost is
@@ -51,7 +58,7 @@
        Mandatory : division_name, round_number, session_name, verdict_stage,
                    driver_name, penalty, description, justification
        Optional  : season_number, division_tier, race_name, driver_flag,
-                   team_name, team_image, season_number_group,
+                   team_name, team_image, verdict_kind, season_number_group,
                    division_tier_group, team_name_group
        Declined  : none · every field of the verdict catalogue is declared
        Groups    : team_name_group wraps the team name, the team image and the
@@ -146,6 +153,6 @@
 
   <!--  footer  -->
   <line x1="48" y1="992" x2="1152" y2="992" stroke="#262B33" stroke-width="1"/>
-  <text class="foot" x="48" y="1018">LEAGUE RACING BOT&#160;&#160;&#160;&#183;&#160;&#160;&#160;STEWARDS' VERDICT</text>
+  <text class="foot" x="48" y="1018"><tspan>LEAGUE RACING BOT&#160;&#160;&#160;&#183;&#160;&#160;&#160;</tspan><tspan id="verdict_kind" inkscape:label="verdict_kind">Stewards' Verdict</tspan></text>
 
 </svg>
