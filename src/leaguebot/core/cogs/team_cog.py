@@ -170,7 +170,8 @@ class TeamCog(commands.Cog):
         all and the command is refused before any form opens. Every field comes pre-filled, so
         submitting it unchanged changes nothing.
 
-        The Reserve team is sent to `/team reserve-role`, which is the command that owns it.
+        The Reserve team's form holds the role alone at every one of those stages, and the field
+        may be left empty, which clears the role: its names are not a league's to change.
         """
         if await self._refuse_once_the_season_is_done(
             interaction, "modify", what=describe(interaction)
@@ -180,17 +181,11 @@ class TeamCog(commands.Cog):
         if reference.team is None:
             await refuse(interaction, f"⛔ {reference.refusal}", what=describe(interaction))
             return
-        if reference.team["is_reserve"]:
-            await refuse(
-                interaction,
-                "⛔ The Reserve team's role is set with `/team reserve-role`, and its names "
-                "are not a league's to change.",
-                what=describe(interaction),
-            )
-            return
+        reserve = bool(reference.team["is_reserve"])
         await interaction.response.send_modal(
             _TeamModifyModal(
-                self, team=reference.team, names_offered=await self._team_list_is_open()
+                self, team=reference.team, reserve=reserve,
+                names_offered=not reserve and await self._team_list_is_open(),
             )
         )
 
@@ -268,8 +263,9 @@ class TeamCog(commands.Cog):
     async def _modify_team_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
-        """The teams `/team modify` acts on: the server's list, the Reserve team excepted."""
-        return await team_autocomplete(self.bot, current, include_reserve=False)
+        """The teams `/team modify` acts on: the server's list, the Reserve team included, its
+        role being set on this form."""
+        return await team_autocomplete(self.bot, current, include_reserve=True)
 
     # ------------------------------------------------------------------
     # /team remove  (FR-004, FR-005, FR-006)
@@ -668,9 +664,16 @@ class _TeamModifyModal(LeagueModal, title="Modify a team"):
     While the team list is open the form holds all three; once it is fixed it holds the role
     alone, because that is the only thing a league may still change. The windows are checked
     again on submit — a form can stand open across a stage change.
+
+    The Reserve team's form (*reserve*) holds the role alone whatever the stage, since its names
+    are never a league's to change, and the role is optional: left empty, it clears the role.
+    Whether the role is required is the form's own argument, not the Reserve team's alone.
     """
 
-    def __init__(self, cog: "TeamCog", *, team: Mapping[str, Any], names_offered: bool) -> None:
+    def __init__(
+        self, cog: "TeamCog", *, team: Mapping[str, Any], names_offered: bool,
+        reserve: bool = False,
+    ) -> None:
         super().__init__()
         self._cog = cog
         self._team = dict(team)
@@ -695,16 +698,21 @@ class _TeamModifyModal(LeagueModal, title="Modify a team"):
                 component=self.full_name,
             ))
 
+        role_required = not reserve
         self.role: discord.ui.RoleSelect = discord.ui.RoleSelect(
             placeholder="The team's role",
-            required=True,
+            required=role_required,
+            min_values=1 if role_required else 0,
             default_values=(
                 [discord.Object(id=int(team["role_id"]))] if team.get("role_id") else []
             ),
         )
         self.add_item(discord.ui.Label(
             text="Role",
-            description="Granted to every driver placed in the team.",
+            description=(
+                "Granted to every Reserve driver. Leave it empty to clear the role."
+                if reserve else "Granted to every driver placed in the team."
+            ),
             component=self.role,
         ))
 

@@ -142,10 +142,6 @@ async def test_the_form_offers_only_the_role_once_the_team_list_is_fixed():
 @pytest.mark.parametrize(
     "role_id, held", [(111, [111]), (None, [])], ids=["holding-a-role", "holding-none"]
 )
-@pytest.mark.xfail(
-    strict=True,
-    reason="#745: /team modify still refuses the Reserve team and sends it to /team reserve-role",
-)
 async def test_the_reserve_team_s_form_offers_its_role_alone_and_optional(role_id, held, stage):
     """`/team modify team:Reserve` is run with no season live, so the team list is open, and
     again with season 3 ongoing, its list fixed, the Reserve team holding role 111, or holding

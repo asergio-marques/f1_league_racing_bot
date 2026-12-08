@@ -90,12 +90,7 @@ async def test_every_command_taking_a_team_offers_the_shorthands(command, parame
 @pytest.mark.parametrize(
     "command, offered",
     [
-        pytest.param(
-            "team_modify", [("Reserve", "Reserve")], id="modify",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#745: /team modify's autocomplete still hides the Reserve team"
-            ),
-        ),
+        pytest.param("team_modify", [("Reserve", "Reserve")], id="modify"),
         pytest.param("team_remove", [], id="remove"),
     ],
 )
