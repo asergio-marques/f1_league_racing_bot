@@ -325,7 +325,6 @@ async def test_an_amendment_s_approval_question_carries_no_warning(tmp_path):
     assert WARNING[0] not in message
 
 
-@pytest.mark.xfail(strict=True, reason="#720: the approval question names a normal round's race \"Feature Race\"")
 async def test_an_approval_question_too_long_for_one_message_is_split_posting_every_line(tmp_path):
     """Eighty staged penalties and forty drivers warned of make a question several messages long.
     It is posted in as many parts as it needs (#722), each within Discord's limit, every line

@@ -44,6 +44,7 @@ from leaguebot.results.services.review.review_state import (
     _pen_label,
     _shown,
     _staged_named,
+    session_label,
 )
 
 log = logging.getLogger(__name__)
@@ -73,7 +74,7 @@ async def _render_appeals_prompt_content(state: PenaltyReviewState) -> str:
         lines.append(f"**Staged Corrections ({len(state.staged_appeals)}):**")
         for i, sp in enumerate(state.staged_appeals, 1):
             pl = _pen_label(sp)
-            sl = sp.session_type.value.replace("_", " ").title()
+            sl = session_label(sp.session_type, is_sprint=state.is_sprint)
             shown = current_of.get(sp.driver_user_id, sp.driver_user_id)
             lines.append(
                 f"  {i}. <@{shown}> | {sl} | **{pl}**  ← Remove #{i} below"

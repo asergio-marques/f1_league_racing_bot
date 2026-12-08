@@ -195,8 +195,7 @@ async def test_each_correction_is_numbered_for_removal():
 
 @pytest.mark.parametrize("is_sprint, session, named", [
     pytest.param(True, SessionType.FEATURE_QUALIFYING, "| Feature Qualifying |", id="sprint-qualifying"),
-    pytest.param(False, SessionType.FEATURE_QUALIFYING, "| Qualifying |", id="normal-qualifying",
-                 marks=pytest.mark.xfail(strict=True, reason="#720: the review names a normal round's sessions as feature sessions")),
+    pytest.param(False, SessionType.FEATURE_QUALIFYING, "| Qualifying |", id="normal-qualifying"),
 ])
 async def test_the_session_a_correction_belongs_to_is_named(is_sprint, session, named):
     """A staged correction on the appeals prompt names its session as the round names it

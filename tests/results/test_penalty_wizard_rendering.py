@@ -358,10 +358,8 @@ async def test_each_staged_penalty_is_numbered_for_removal(tmp_path):
 
 @pytest.mark.parametrize("is_sprint, session, named", [
     pytest.param(True, SessionType.FEATURE_QUALIFYING, "| Feature Qualifying |", id="sprint-qualifying"),
-    pytest.param(False, SessionType.FEATURE_QUALIFYING, "| Qualifying |", id="normal-qualifying",
-                 marks=pytest.mark.xfail(strict=True, reason="#720: the review names a normal round's sessions as feature sessions")),
-    pytest.param(False, SessionType.FEATURE_RACE, "| Race |", id="normal-race",
-                 marks=pytest.mark.xfail(strict=True, reason="#720: the review names a normal round's sessions as feature sessions")),
+    pytest.param(False, SessionType.FEATURE_QUALIFYING, "| Qualifying |", id="normal-qualifying"),
+    pytest.param(False, SessionType.FEATURE_RACE, "| Race |", id="normal-race"),
 ])
 async def test_the_session_a_penalty_belongs_to_is_named(tmp_path, is_sprint, session, named):
     """A penalty applies to one session, and a qualifying penalty read as a race penalty

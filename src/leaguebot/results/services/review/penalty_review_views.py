@@ -63,6 +63,7 @@ from leaguebot.results.services.review.review_state import (
     _shown,
     _staged_named,
     latest_round_reached,
+    session_label,
 )
 
 log = logging.getLogger(__name__)
@@ -176,7 +177,7 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
         lines.append(f"**Staged Penalties ({len(state.staged)}):**")
         for i, sp in enumerate(state.staged, 1):
             pl = _pen_label(sp)
-            sl = sp.session_type.value.replace("_", " ").title()
+            sl = session_label(sp.session_type, is_sprint=state.is_sprint)
             lines.append(
                 f"  {i}. {_mention(sp.driver_user_id)} | {sl} | **{pl}**  ← Remove #{i} below"
             )
@@ -440,7 +441,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
                     driver_user_id = int(qsr_row["driver_user_id"])
 
         if not driver_found:
-            sl = self.session_type.value.replace("_", " ").title()
+            sl = session_label(self.session_type, is_sprint=self.state.is_sprint)
             await refuse(
                 interaction, f"❌ <@{shown_user_id}> was not found in the **{sl}** results.", what=describe_form(self)
             )
@@ -483,7 +484,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
         result.justification = self.justification_input.value.strip()
 
         pl = _pen_label(result)
-        sl = self.session_type.value.replace("_", " ").title()
+        sl = session_label(self.session_type, is_sprint=self.state.is_sprint)
         action = "Correction" if self.use_appeals_staging else "Penalty"
         review = "appeals" if self.use_appeals_staging else "penalty"
         await _ask_stage(
@@ -837,7 +838,7 @@ async def _show_approval_step(
         lines = ["**Review and approve the following penalties:**", ""]
         for i, sp in enumerate(state.staged, 1):
             pl = _pen_label(sp)
-            sl = sp.session_type.value.replace("_", " ").title()
+            sl = session_label(sp.session_type, is_sprint=state.is_sprint)
             lines.append(f"{i}. <@{await _shown(state, sp.driver_user_id)}> | {sl} | **{pl}**")
         if pardons:
             lines += ["", pardon_heading, *pardons]
