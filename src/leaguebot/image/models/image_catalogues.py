@@ -1711,6 +1711,7 @@ _VERDICTS_OPTIONAL = frozenset(
         "team_name_group",
         "driver_flag",
         "team_image",
+        "verdict_kind",
     }
 )
 

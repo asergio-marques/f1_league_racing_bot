@@ -74,7 +74,6 @@ def test_mandatory_fields_are_exactly_the_eight_declared():
     assert set(_catalogue().mandatory) == EXPECTED_MANDATORY
 
 
-@pytest.mark.xfail(strict=True, reason="#731: the catalogue declares no verdict_kind field")
 def test_optional_fields_are_exactly_those_declared():
     assert set(_catalogue().optional) == EXPECTED_OPTIONAL
 
