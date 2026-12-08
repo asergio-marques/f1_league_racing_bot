@@ -1637,8 +1637,8 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
     submit.
 
     **Expect:**
-    - **Reply:** `❌ No-show pardon rejected: <@9000000000000000009> answered the check-in *tentative* — a No-show pardon needs accepted.`
-    - **Log:** `⛔ the “Attendance Pardon” form refused for <you> — No-show pardon rejected: <@9000000000000000009> answered the check-in *tentative* — a No-show pardon needs accepted.`
+    - **Reply:** `❌ No-show pardon rejected: <@9000000000000000009> answered the check-in *tentative* — a No-show pardon is for a driver who accepted.`
+    - **Log:** `⛔ the “Attendance Pardon” form refused for <you> — No-show pardon rejected: <@9000000000000000009> answered the check-in *tentative* — a No-show pardon is for a driver who accepted.`
     - Nothing staged. Ian Irwin answered tentative and missed the race: his is an absence, which
       this round leaves to stand.
 

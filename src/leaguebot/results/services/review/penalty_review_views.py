@@ -643,7 +643,7 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             if rsvp_status != "ACCEPTED":
                 await refuse(
                     interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> {answered} — "
-                    f"a {label} pardon needs accepted.", what=describe_form(self)
+                    f"a {label} pardon is for a driver who accepted.", what=describe_form(self)
                 )
                 return
             if attended_in_results:
