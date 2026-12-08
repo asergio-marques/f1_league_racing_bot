@@ -559,7 +559,7 @@ it only to place it; the rules governing it belong to its own specification.
 ## Teams
 - A server shall hold a list of teams. The teams of a division shall be created from that list when the division is created, carrying the names the team holds then, so that a season keeps the names it ran under.
 - The list shall ship holding the Reserve team alone. A league shall build its own.
-- The Reserve team shall always exist upon the server and in every division. It shall not be added, renamed or removed, and it shall have no limit of seats. Its role shall be set by a command of its own.
+- The Reserve team shall always exist upon the server and in every division. It shall not be added, renamed or removed, and it shall have no limit of seats. Its role shall be set or cleared with the command that changes a team, whose form shall offer the role alone, optional, an empty field clearing it.
 
 ### A team's three names
 Decided 2026-09-22 (#381). Each name has one job, and no name does another's.
@@ -590,11 +590,12 @@ Decided 2026-09-22 (#381). Each name has one job, and no name does another's.
 - One command shall change a team, taking the team by its shorthand and offering its shorthand, its full name and its role together, each filled with what the team holds now. Submitting it unchanged shall change nothing.
     - The shorthand and the full name may be changed only while the team list may be changed. The form shall offer them only then.
     - The role may be changed whatever the state of the season, so that a role deleted from the server may be repaired. Pending completion is the one exception: nothing is raced then, and completing the season revokes every team role a few steps later, so the mapping is repaired once the season has ended, for the season that follows.
+    - The Reserve team's form shall offer its role alone, never its names, whatever the state of the season. The role field shall be optional and filled with the role the team holds, an empty field clearing the role. Submitted as it opened, it shall change nothing.
     - A submission naming a field that may not be changed at that moment shall be refused as a whole, saying which, and nothing at all shall be written.
     - A change of name shall be recorded in the log of what changed, as a change of role is.
     - The log line of a team's change, and the reply to it, shall state what the change replaced and what it set, "old → new". The line shall state the full name and the shorthand, each changed one as it was and as it became and an unchanged one as it stands, with no arrow, and the role as the team held it and as it holds it now only where the change set a role. The reply shall name only what changed: each changed name as it was and as it became, and the role likewise where it changed. "Before" is what the change replaced when it was saved, which a change asked earlier may have altered since this one was asked; a name the change did not write shall be taken as the team holds it when it is saved. A role shall be written as its name and its mention; as its mention alone where the server no longer has it; and, where the team held none, as `no role`.
     - The log line and the reply of setting or clearing the Reserve team's role shall state the role the same way: the role it held, an arrow, and the role it holds now or `cleared`.
-    - For either command, where the role set is the one the team already held, it shall be written alone, with no arrow.
+    - For a team and the Reserve team alike, where the role set is the one the team already held, it shall be written alone, with no arrow.
     - Where the changed shorthand reduces to a different filename, the reply shall name the old and the new, so that the league may rename its artwork.
 - Every driver holding a committed seat in a team whose role changes shall follow the change: the team's former role shall be revoked from them and its new role granted. A driver created by test mode holds no role and shall be left alone.
 - The team's results and standings shall stay with the team: every round recorded before the change shall remain the team's. Decided 2026-09-22 (#375).

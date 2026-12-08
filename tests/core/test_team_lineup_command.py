@@ -1,7 +1,7 @@
 """`/team lineup`.
 
 Issue #208. `tests/core/test_team_changes.py` covers the commands that change the team list, and
-`/team reserve-role` with them.
+the Reserve team's role with them.
 
 **`/team lineup` has two quite different outputs and the choice between them is a league
 setting.** Where the image module's lineup graphic is enabled the command sends pictures; where

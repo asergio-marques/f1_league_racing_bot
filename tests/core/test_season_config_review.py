@@ -675,7 +675,8 @@ async def test_a_sound_configuration_is_reported_and_offered_for_confirmation(mo
     the review in channel 111, with the manager's interaction, naming season 31, the manager as
     reviewer and `/season config-review`, and carrying the evidence its report was computed from.
     The report's first section heads the review and says which role each team has, each team
-    named by its full name, warning of the reserve team's missing role; its Modules section lists
+    named by its full name, warning of the reserve team's missing role and pointing to
+    `/team modify team:Reserve`, where it is set; its Modules section lists
     the five in the placements review's order and words, each on or off with until when that can
     change, signup's channel beside its line; the review ends in the question asking to confirm
     the configuration, open for the next 5 minutes.
@@ -704,6 +705,7 @@ async def test_a_sound_configuration_is_reported_and_offered_for_confirmation(mo
     assert "Reserve — `Reserve` → no role" in report
     assert "  ALP →" not in report
     assert "Reserve team has no role assigned" in report
+    assert "/team modify team:Reserve" in report
     assert "Do you confirm this season's configuration?" in messages[-1]
     assert "for the next 5 minutes" in messages[-1]
     assert (review["channel_id"], review["season_id"]) == (COMMAND_CHANNEL, SEASON_ID)

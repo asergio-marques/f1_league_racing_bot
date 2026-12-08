@@ -496,7 +496,7 @@ class TeamService:
         int | None, and ``name`` is the team's shorthand.
         Ordered: non-reserve alphabetically first, Reserve last.
 
-        The read behind `/team list`, `/team reserve-role` and team autocomplete: it writes
+        The read behind `/team list`, `/team modify` and team autocomplete: it writes
         nothing, the Reserve team being a row the baseline holds.
         """
         async with get_connection(self._db_path) as db:

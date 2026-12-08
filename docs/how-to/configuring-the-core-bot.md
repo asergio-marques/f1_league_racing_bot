@@ -233,10 +233,10 @@ The rules for a team's names are checked the moment you set them, and are listed
 **Set the Reserve team's role too:**
 
 ```
-/team reserve-role role:@Reserve
+/team modify team:Reserve
 ```
 
-This is easy to forget and the bot warns you about it at every season review, because a driver sitting in Reserve without it will be rejected when results are submitted.
+Its form holds the **Role** alone: choose `@Reserve` in it and submit. Emptying the field clears the role. The Reserve team's names are not yours to change, and the form never offers them. This is easy to forget and the bot warns you about it at every season review, because a driver sitting in Reserve without it will be rejected when results are submitted.
 
 Every division you create later is built from this list, each team with **two seats**, and keeps the names the team held then. Build the list before you confirm a season's configuration: from that moment until the season ends, `/team add` and `/team remove` are refused, and so are the two names in `/team modify`.
 
@@ -699,7 +699,7 @@ Where the window closes with nobody left to settle, the season goes straight bac
 /season complete
 ```
 
-**Nothing ends a season by itself.** Once every division is finished or cancelled, the season moves to **pending completion** on its own, and `/season complete` is what ends it. Before then the bot refuses, listing the outstanding rounds. It refuses as well while a round's results are being amended, naming the round and its channel — finish or cancel that amendment first. A mid-season signup window does not hold it up: with every division done there is no round left to place anyone into, so the window is closed and every pending placement turned down — each unplaced or unconfirmed driver returns to Not Signed Up, as `/driver reject` would. From pending completion there are four things left and no others: **amending the results of a round already final**, **repairing a division's channels** — the final classification and the final attendance sheet are posted to them, so one deleted has to be repointed — **arming a finished round's next-day clean-ups again** with `/round rearm` or `/season rearm`, and completing the season. `/division calendar-sync`, `/team modify`, `/team reserve-role`, the `/results` syncs, the reserves toggle and every `/results amend` command are refused, and no module can be turned off.
+**Nothing ends a season by itself.** Once every division is finished or cancelled, the season moves to **pending completion** on its own, and `/season complete` is what ends it. Before then the bot refuses, listing the outstanding rounds. It refuses as well while a round's results are being amended, naming the round and its channel — finish or cancel that amendment first. A mid-season signup window does not hold it up: with every division done there is no round left to place anyone into, so the window is closed and every pending placement turned down — each unplaced or unconfirmed driver returns to Not Signed Up, as `/driver reject` would. From pending completion there are four things left and no others: **amending the results of a round already final**, **repairing a division's channels** — the final classification and the final attendance sheet are posted to them, so one deleted has to be repointed — **arming a finished round's next-day clean-ups again** with `/round rearm` or `/season rearm`, and completing the season. `/division calendar-sync`, `/team modify`, the `/results` syncs, the reserves toggle and every `/results amend` command are refused, and no module can be turned off.
 
 `/season complete` is **acknowledged at once and carried out on the change queue**, the reply updated when it is done. Its jobs run in this order, and any job that fails stops the queue (see [When a job stops the queue](#when-a-job-stops-the-queue)):
 
@@ -822,7 +822,7 @@ you. The old server's channels and roles do not, so you set those again on the n
 3. **Invite the bot to the new server** and run `/bot init` there, as in step 1. It claims the
    new server and takes the four settings afresh; test mode and your module settings are as you
    left them.
-4. **Give each team its role again**, with `/team modify` and `/team reserve-role` — the roles on
+4. **Give each team its role again**, with `/team modify`, the Reserve team's included — the roles on
    the old server mean nothing on the new one. Set the league's two roles again with
    `/bot base-role` and `/bot driver-role`, the hub with `/bot hub-channel` if you had one,
    and if the signup module is on, its channel with `/signup channel`.

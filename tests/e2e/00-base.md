@@ -312,14 +312,17 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
         role: <full name> (<@&<role id>>)
       ```
 
-16. **Do:** `/team reserve-role role:@Reserve`
+16. **Do:** `/team modify team:Reserve`. The autocomplete offers the Reserve team. The form,
+    "Modify a team", holds the **Role** field alone, empty, with the description `Granted to every
+    Reserve driver. Leave it empty to clear the role.`: no Shorthand or Full name. Choose
+    `@Reserve`, and submit.
 
     **Expect:**
     - **Ack:** `Setting the Reserve team's role`
     - **Then:** `✅ Reserve team role: no role → Reserve (<@&<Reserve role id>>).`
     - **Log:**
       ```
-      <you> | /team reserve-role | Success
+      <you> | /team modify | Success
         role: no role → Reserve (<@&<Reserve role id>>)
       ```
 

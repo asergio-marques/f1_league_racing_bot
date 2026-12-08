@@ -131,7 +131,8 @@ def _interaction():
     interaction = MagicMock()
     interaction.guild_id = SERVER_ID
     interaction.guild = MagicMock()
-    # `/team reserve-role` asks the server for the role the Reserve team held (#748): gone here.
+    # No entry here reaches the server's roles now that `/team modify` is refused before any
+    # form opens; kept as a harmless default (a role looked up is gone).
     interaction.guild.get_role = MagicMock(return_value=None)
     interaction.user = MagicMock()
     interaction.user.id = 77
@@ -178,13 +179,6 @@ async def _team_modify(bot, interaction):
     in Pending completion it is refused before any form opens."""
     cog = _cog(TeamCog, bot)
     await undecorate(TeamCog.team_modify)(cog, interaction, "Red")
-
-
-async def _team_reserve_role(bot, interaction):
-    cog = _cog(TeamCog, bot)
-    role = MagicMock(id=902, mention="<@&902>")
-    role.name = "Reserves"
-    await undecorate(TeamCog.team_reserve_role)(cog, interaction, role)
 
 
 async def _calendar_sync(bot, interaction):
@@ -266,7 +260,6 @@ async def _amend_bulk_session(bot, interaction):
 #: Every command the rule closes. Named as a league types it, so a failure reads as the rule.
 REFUSED = {
     "/team modify": _team_modify,
-    "/team reserve-role": _team_reserve_role,
     "/division calendar-sync": _calendar_sync,
     "/results reserves toggle": _reserves_toggle,
     "/results standings sync": _standings_sync,

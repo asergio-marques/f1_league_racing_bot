@@ -20,7 +20,7 @@ from leaguebot.core.services.drivers.team_changes import (
     list_lock_reply,
     season_done_reply,
 )
-from leaguebot.core.services.drivers.team_service import FULL_NAME_MAX, RESERVE_NAME, SHORTHAND_MAX
+from leaguebot.core.services.drivers.team_service import FULL_NAME_MAX, SHORTHAND_MAX
 from leaguebot.framework.utils.autocomplete import bounded_autocomplete
 from leaguebot.core.utils.team_autocomplete import team_autocomplete
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only, changes_nothing
@@ -170,7 +170,8 @@ class TeamCog(commands.Cog):
         all and the command is refused before any form opens. Every field comes pre-filled, so
         submitting it unchanged changes nothing.
 
-        The Reserve team is sent to `/team reserve-role`, which is the command that owns it.
+        The Reserve team's form holds the role alone at every one of those stages, and the field
+        may be left empty, which clears the role: its names are not a league's to change.
         """
         if await self._refuse_once_the_season_is_done(
             interaction, "modify", what=describe(interaction)
@@ -180,17 +181,11 @@ class TeamCog(commands.Cog):
         if reference.team is None:
             await refuse(interaction, f"⛔ {reference.refusal}", what=describe(interaction))
             return
-        if reference.team["is_reserve"]:
-            await refuse(
-                interaction,
-                "⛔ The Reserve team's role is set with `/team reserve-role`, and its names "
-                "are not a league's to change.",
-                what=describe(interaction),
-            )
-            return
+        reserve = bool(reference.team["is_reserve"])
         await interaction.response.send_modal(
             _TeamModifyModal(
-                self, team=reference.team, names_offered=await self._team_list_is_open()
+                self, team=reference.team, reserve=reserve, role_required=not reserve,
+                names_offered=not reserve and await self._team_list_is_open(),
             )
         )
 
@@ -227,6 +222,10 @@ class TeamCog(commands.Cog):
             return
         current = reference.team
 
+        if current["is_reserve"]:
+            await self._modify_reserve_role(interaction, current=current, role=role, what=what)
+            return
+
         new_shorthand = (shorthand or "").strip() or current["name"]
         new_full_name = (full_name or "").strip() or current["full_name"]
         names_changed = (new_shorthand, new_full_name) != (current["name"], current["full_name"])
@@ -237,15 +236,7 @@ class TeamCog(commands.Cog):
         )
 
         if not names_changed and new_role is None:
-            await interaction.followup.send(
-                f'Nothing changed: "{current["full_name"]}" stands as it was.', ephemeral=True
-            )
-            await self.bot.output_router.post_log(
-                f"{interaction.user.display_name} (<@{interaction.user.id}>) | /team modify | "
-                "Nothing changed\n"
-                f"  team: {current['full_name']}\n"
-                "  the form was submitted as it stood"
-            )
+            await self._say_nothing_changed(interaction, current)
             return
 
         await self.bot.change_queue.ask(
@@ -263,13 +254,61 @@ class TeamCog(commands.Cog):
             interaction=interaction, what=what,
         )
 
+    async def _say_nothing_changed(
+        self, interaction: discord.Interaction, current: Mapping[str, Any]
+    ) -> None:
+        """Answer a form submitted as it stood: the reply, and the one line saying so."""
+        await interaction.followup.send(
+            f'Nothing changed: "{current["full_name"]}" stands as it was.', ephemeral=True
+        )
+        await self.bot.output_router.post_log(
+            f"{interaction.user.display_name} (<@{interaction.user.id}>) | /team modify | "
+            "Nothing changed\n"
+            f"  team: {current['full_name']}\n"
+            "  the form was submitted as it stood"
+        )
+
+    async def _modify_reserve_role(
+        self,
+        interaction: discord.Interaction,
+        *,
+        current: Mapping[str, Any],
+        role: discord.Role | None,
+        what: str,
+    ) -> None:
+        """Ask for the Reserve team's role to be set, or cleared where the form left it empty.
+
+        The Reserve team's names are never offered, so the role is all there is to change, and a
+        form submitted with the role it held (or empty while it held none) changes nothing and
+        says so. The change is `core.team_reserve_role`, the one that can clear a role. The ask
+        carries the role the team held as the form was submitted (`was_role_id`, and
+        `was_role_name` where the server still has it), so that the change can name by name a
+        role the save then finds still held; see `modify_team`.
+        """
+        held_id = current["role_id"]
+        if (None if role is None else role.id) == (None if held_id is None else int(held_id)):
+            await self._say_nothing_changed(interaction, current)
+            return
+        was_role = None if held_id is None else guild_of(interaction).get_role(int(held_id))
+        await self.bot.change_queue.ask(
+            TEAM_RESERVE_ROLE,
+            {
+                "role_id": None if role is None else role.id,
+                "role_name": None if role is None else role.name,
+                "was_role_id": held_id,
+                "was_role_name": None if was_role is None else was_role.name,
+            },
+            interaction=interaction, what=what,
+        )
+
     @team_modify.autocomplete("team")
     @bounded_autocomplete()
     async def _modify_team_autocomplete(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
-        """The teams `/team modify` acts on: the server's list, the Reserve team excepted."""
-        return await team_autocomplete(self.bot, current, include_reserve=False)
+        """The teams `/team modify` acts on: the server's list, the Reserve team included, its
+        role being set on this form."""
+        return await team_autocomplete(self.bot, current, include_reserve=True)
 
     # ------------------------------------------------------------------
     # /team remove  (FR-004, FR-005, FR-006)
@@ -508,47 +547,6 @@ class TeamCog(commands.Cog):
             on_first_sent=acknowledgement.sent,
         )
 
-    # ------------------------------------------------------------------
-    # /team reserve-role  — set or clear the role for the Reserve team
-    # ------------------------------------------------------------------
-
-    @team.command(
-        name="reserve-role",
-        description="Set or clear the Discord role for the Reserve team.",
-    )
-    @app_commands.describe(
-        role="Role to grant to Reserve drivers. Omit (or leave blank) to clear the current mapping.",
-    )
-    @league_manager_only
-    async def team_reserve_role(
-        self,
-        interaction: discord.Interaction,
-        role: discord.Role | None = None,
-    ) -> None:
-        """Ask for the Reserve team's role to be set or cleared, on the same terms `/team modify`
-        sets a team's.
-
-        The change is one on the queue (`core/services/drivers/team_changes.py`), which refuses at once,
-        and again as the change starts, once the season is pending completion, and a role the bot
-        cannot grant or another team holds, as every team command does. The ask carries the role
-        the Reserve team held as the command was run (`was_role_id`, and `was_role_name` where the
-        server still has it), so that the change can name by name a role the save then finds still
-        held; see `modify_team`.
-        """
-        held = (await self.bot.team_service.resolve_server_team(RESERVE_NAME)).team
-        was_role_id = None if held is None else held["role_id"]
-        was_role = None if was_role_id is None else guild_of(interaction).get_role(int(was_role_id))
-        await self.bot.change_queue.ask(
-            TEAM_RESERVE_ROLE,
-            {
-                "role_id": None if role is None else role.id,
-                "role_name": None if role is None else role.name,
-                "was_role_id": was_role_id,
-                "was_role_name": None if was_role is None else was_role.name,
-            },
-            interaction=interaction, what=describe(interaction),
-        )
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -668,9 +666,16 @@ class _TeamModifyModal(LeagueModal, title="Modify a team"):
     While the team list is open the form holds all three; once it is fixed it holds the role
     alone, because that is the only thing a league may still change. The windows are checked
     again on submit — a form can stand open across a stage change.
+
+    The Reserve team's form (*reserve*) holds the role alone whatever the stage, since its names
+    are never a league's to change, and the role is optional: left empty, it clears the role.
+    Whether the role is required is the form's own argument, not the Reserve team's alone.
     """
 
-    def __init__(self, cog: "TeamCog", *, team: Mapping[str, Any], names_offered: bool) -> None:
+    def __init__(
+        self, cog: "TeamCog", *, team: Mapping[str, Any], names_offered: bool,
+        reserve: bool = False, role_required: bool = True,
+    ) -> None:
         super().__init__()
         self._cog = cog
         self._team = dict(team)
@@ -697,14 +702,18 @@ class _TeamModifyModal(LeagueModal, title="Modify a team"):
 
         self.role: discord.ui.RoleSelect = discord.ui.RoleSelect(
             placeholder="The team's role",
-            required=True,
+            required=role_required,
+            min_values=1 if role_required else 0,
             default_values=(
                 [discord.Object(id=int(team["role_id"]))] if team.get("role_id") else []
             ),
         )
         self.add_item(discord.ui.Label(
             text="Role",
-            description="Granted to every driver placed in the team.",
+            description=(
+                "Granted to every Reserve driver. Leave it empty to clear the role."
+                if reserve else "Granted to every driver placed in the team."
+            ),
             component=self.role,
         ))
 

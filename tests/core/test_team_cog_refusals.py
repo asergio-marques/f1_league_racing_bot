@@ -4,7 +4,7 @@ The rule is the core specification's "The record of what changed": a refusal is 
 line naming the member, what was refused and why. Each case turns a league manager away at one of
 the team cog's own checks as a command opens its form, and expects today's reply, seen by them
 alone, and exactly one standard refusal line. The refusals of the forms themselves, and of
-`/team remove` and `/team reserve-role`, are `test_team_changes.py`'s, run on a league's database.
+`/team remove`, are `test_team_changes.py`'s, run on a league's database.
 """
 from __future__ import annotations
 
@@ -81,14 +81,6 @@ def _no_team(bot):
     )
 
 
-def _reserve(bot):
-    bot.team_service.resolve_server_team = AsyncMock(
-        return_value=TeamReference(
-            team={**TEAM, "name": "Reserve", "full_name": "Reserve", "is_reserve": True}
-        )
-    )
-
-
 _LOCKED = _season(SeasonStage.PLACEMENTS)
 _DONE = _season(SeasonStage.PENDING_COMPLETION)
 
@@ -109,11 +101,6 @@ _CASES = {
         "`/team modify`", "team modify",
         lambda cog, i: undecorate(TeamCog.team_modify)(cog, i, "x"),
         _no_team, "No team in the server's list has the shorthand `x`.",
-    ),
-    "modify the reserve": (
-        "`/team modify`", "team modify",
-        lambda cog, i: undecorate(TeamCog.team_modify)(cog, i, "Reserve"),
-        _reserve, "The Reserve team's role is set with `/team reserve-role`",
     ),
 }
 
