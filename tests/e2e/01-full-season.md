@@ -785,8 +785,8 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
         `⏳ The penalty review is being opened (job #<n: the review's first job>).`;
       - `#d1-results`: two pictures, captioned `**Season 1 Division 1 Round 1 — Qualifying**` and
         `**Season 1 Division 1 Round 1 — Race**`, each with `Provisional Results` on the line
-        beneath: the qualifying in step 28's order, the race in step
-        30's, Kevin Keller first with the fastest lap marked;
+        beneath and each naming `British Grand Prix` at its head, not the circuit: the qualifying
+        in step 28's order, the race in step 30's, Kevin Keller first with the fastest lap marked;
       - `#d1-standings`: two pictures, drivers and teams, each captioned
         `**Season 1 Division 1 Round 1 — Race**` with `Provisional Results` beneath. Drivers: Kevin
         Keller 34, Hiro Hayashi 30, Rafael Rossi 25, Emil Engel 21, Bruno Bianchi 18, Samuel Shaw
@@ -2329,7 +2329,7 @@ before Division 1's last notice.
      • <@9000000000000000009> (Ian Irwin) — 3 points, limit 3; no sanction applies, this being the division's last round.
      ```
      Pim Prasert, in Reserve, is not named.
-     > UNVERIFIED: what the results pictures draw in place of a track for a mystery round.
+     Both results pictures read `Mystery Grand Prix` at their head.
 
 116. **Do:** press **No Penalties / Confirm** on the review.
 
