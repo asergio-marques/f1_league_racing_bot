@@ -277,7 +277,7 @@ a league is told.
 | `attendance.check_in.deadline` | the `rsvp_deadline` timer, the restart, `/test-mode advance` | `distribute`, `lock_call`, `announce`; or `close_without_call` |
 | `attendance.check_in.clean_up` | the `rsvp_cleanup` timer, the restart, `/test-mode advance` | `plan`, `delete_message` for each message, `mark_cleared` |
 | `attendance.check_in.answer` | a press of a button, the maintainer's form | `save_answer` (or `save_answers`), `redraw` |
-| `attendance.check_in_withdrawn` | the switch-off's `WITHDRAW_CHECK_INS` step, and results' switch-off where it takes attendance with it | `plan_withdrawal`; `post_withdrawal_note` for each division with a call standing; then `take_down_call` for each round, the cancellation's own job without its attendance-on guard |
+| `attendance.check_in.withdrawn` | the switch-off's `WITHDRAW_CHECK_INS` step, and results' switch-off where it takes attendance with it | `plan_withdrawal`; `post_withdrawal_note` for each division with a call standing; then `take_down_call` for each round, the cancellation's own job without its attendance-on guard |
 | `attendance.sync` | `/attendance sync` | the reserve's capacity, one save, the roles, the cards, lineups and sheets, the closing line |
 | `attendance.setting.<name>` for the five settings that are not penalties, `attendance.setting.rsvp_channel`, `attendance.setting.attendance_channel` | the commands | one save: the value, its audit entry and its log line |
 | `module.off:attendance` | `/module disable attendance` | one save: the flag lowered, the sheet message ids cleared and the audit entry; then two `After` steps: the withdrawal's ask (`WITHDRAW_CHECK_INS`) and the hub's refresh |
@@ -432,7 +432,7 @@ recorded answers, never refused, with no lock moment.
 
 ### The withdrawal of the standing calls
 
-`attendance.check_in_withdrawn` (`check_in_withdrawn.CHECK_IN_WITHDRAWN`, attendance's own constant,
+`attendance.check_in.withdrawn` (`check_in_withdrawn.CHECK_IN_WITHDRAWN`, attendance's own constant,
 so the framework names no such kind) takes down what a switch-off would otherwise leave standing for
 good: the day-after clean-up is dropped once the module is off, and the calls' buttons record
 nothing. It is a change of its own and not a step of the setting, because a setting's steps never

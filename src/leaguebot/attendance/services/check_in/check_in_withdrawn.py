@@ -82,7 +82,7 @@ if TYPE_CHECKING:
     from leaguebot.framework.services.switches.module_service import ModuleService
 
 #: The kind of the change an attendance switch-off asks for.
-CHECK_IN_WITHDRAWN = "attendance.check_in_withdrawn"
+CHECK_IN_WITHDRAWN = "attendance.check_in.withdrawn"
 
 PLAN_WITHDRAWAL = "plan_withdrawal"
 POST_WITHDRAWAL_NOTE = "post_withdrawal_note"
@@ -158,7 +158,7 @@ def check_in_withdrawn_change(
     modules: "ModuleService",
     deletes: "Callable[[int, int], Awaitable[bool]]",
 ) -> ChangeType:
-    """`attendance.check_in_withdrawn`: the bot's change that withdraws the live season's standing
+    """`attendance.check_in.withdrawn`: the bot's change that withdraws the live season's standing
     check-in calls once attendance is switched off. *seasons* and *modules* are what the take-down
     is built with (`take_down_steps`) and *deletes* what takes a call's messages down
     (`check_in_deletes`).
