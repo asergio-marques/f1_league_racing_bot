@@ -238,7 +238,9 @@ async def test_a_call_deletion_refused_at_a_switch_off_stops_the_queue_and_a_dis
 
     await _switch_off(league)
 
-    assert (await stopped_job(league.db_path))["name"] == "take_down_call"
+    stopped = await stopped_job(league.db_path)
+    assert stopped is not None, "the queue did not stop at the refused deletion"
+    assert stopped["name"] == "take_down_call"
     assert [_text(send) for send in _sends(league, PRO_CHECKIN)] == [PRO_NOTE]
     assert 7002 in league.channel(PRO_CHECKIN).messages
     assert await _calls(league) == [ROUND_3]

@@ -253,7 +253,9 @@ async def test_a_forecast_deletion_refused_at_a_switch_off_stops_the_queue_and_a
 
     await _switch_off(league)
 
-    assert (await stopped_job(league.db_path))["name"] == "delete_forecast"
+    stopped = await stopped_job(league.db_path)
+    assert stopped is not None, "the queue did not stop at the refused deletion"
+    assert stopped["name"] == "delete_forecast"
     assert [_text(send) for send in _sends(league, PRO_FORECAST)] == [PRO_NOTE]
     assert 9301 in league.channel(PRO_FORECAST).messages
     assert await _forecast_rows(league) == [9301]
