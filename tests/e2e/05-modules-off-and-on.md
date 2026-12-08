@@ -945,8 +945,9 @@ while it was off is then read back against Part B.
       step 11: the channel was kept, and the base and driver roles are set.
     - **Log:** `<you> | /module enable signup | Success`
     - **`#signup`:** the overwrites are back as `/signup channel` set them, `@League Manager` and
-      `@League Admin` allowed to send again. The bot kept its own view through step 64, so the
-      switch-on comes on at the first attempt.
+      `@League Admin` allowed to send again, but for one thing: those two roles keep the Use
+      Application Commands allow step 64 gave them, which `/signup channel` does not set. The bot
+      kept its own view through step 64, so the switch-on comes on at the first attempt.
 
 69. **Do:** `/signup config view`
 
