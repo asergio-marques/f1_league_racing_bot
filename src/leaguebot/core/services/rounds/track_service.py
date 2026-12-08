@@ -50,6 +50,34 @@ async def get_track_by_name(db: "aiosqlite.Connection", name: str):
     return await cursor.fetchone()
 
 
+def grand_prix_named(gp_name: str | None, track_name: str | None) -> str:
+    """The grand prix a round is named by, given what the registry holds for its circuit.
+
+    The rule for a picture's mandatory field naming the grand prix (the results and standings
+    pictures, the previews): the registry's grand prix where the circuit has one, else the
+    circuit itself, so that the field is never left blank; and nothing for a round with no
+    track. *gp_name* is the registry's ``gp_name`` for *track_name*, ``None`` where the
+    registry holds no such circuit.
+
+    A picture whose field is optional and empties where the registry does not match
+    (the verdict banner and card, the attendance sheet) does not use it.
+    """
+    if not track_name:
+        return ""
+    return gp_name or track_name
+
+
+async def grand_prix_on(db: "aiosqlite.Connection", track_name: str | None) -> str:
+    """The grand prix a round at *track_name* is named by, as :func:`grand_prix_named` gives it.
+
+    The registry is read here, by the circuit's name; ``""`` where the round has no track.
+    """
+    if not track_name:
+        return ""
+    row = await get_track_by_name(db, track_name)
+    return grand_prix_named(None if row is None else row["gp_name"], track_name)
+
+
 async def resolve_track_name(db: "aiosqlite.Connection", raw: str) -> str | None:
     """Return the canonical track name *raw* refers to, or ``None`` if it names none.
 

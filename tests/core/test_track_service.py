@@ -73,7 +73,6 @@ class TestGetTrackByName:
 # grand_prix_on — what a results or standings picture names a round by
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="#710: track_service has no grand_prix_on yet")
 @pytest.mark.parametrize(
     ("track_name", "expected"),
     [
