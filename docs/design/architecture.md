@@ -1585,7 +1585,8 @@ of what changed" on length. `chunk_message` has a second mode for a list of reco
 the text is blocks joined by blank lines, and is divided only between blocks, so that no record is
 split across two messages; a block too long for one message is divided between its entries, a line
 with the lines indented beneath it, and only a line too long alone is cut at the limit. *Rejected:*
-dividing an over-long block by line, which can part an output from its reasons. A reply that lists
+dividing an over-long block by line, which can part a line from the lines indented beneath it, such
+as an output from its reasons. A reply that lists
 records, such as `/signup unassigned list`, or sections, such as `/images config view`, divides
 through it. **Code inside a job never
 calls `post_log`:** a line that a job's work has to report is returned as a line of the job

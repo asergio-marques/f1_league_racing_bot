@@ -535,8 +535,10 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   `build_attendance_preview`, `test_rows_are_drawn_in_the_order_they_are_handed`,
   `test_the_opening_sheet_and_its_picture_list_drivers_by_team_then_name`,
   `test_the_preview_draws_its_rows_in_the_sheet_s_order`).
-- **The configuration report keeps blank lines only between its sections, and indents each reason
-  beneath its output**, because `/images config view` divides a long reply there, between sections
-  and then between outputs, never between an output and its reasons
-  (`build_configuration_report`, `test_a_long_configuration_report_is_divided_only_between_its_sections`,
+- **The configuration report sets a blank line only round its title, its rasteriser line, each
+  section, the templates' depth note and the note on aspects not yet in effect, and indents each
+  reason beneath its output**, because `/images config view` divides a long reply at its blank
+  lines and, within a section too long for one message, between outputs, as the image
+  specification's "Errors and the rejection of input" allows
+  (`build_configuration_report`,
   `test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_with_its_reasons`).
