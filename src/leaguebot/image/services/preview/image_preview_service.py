@@ -1265,9 +1265,8 @@ async def build_verdict_banner_preview(services: PreviewServices, context: Previ
     if round_obj is None:
         return []
 
-    #  A mystery round conceals its circuit, so `_race_name` answers with the mystery
-    #  phrase and `_country_of` with nothing. The banner draws the phrase and drops the
-    #  flag with its group, which is the same pair of answers the check-in call takes.
+    #  A mystery round is drawn as the banner draws it: the drawing is told so and spells
+    #  "Mystery Grand Prix" and the datum "Mystery" itself, so the flag flies with its group.
     drawing = resolve_drawing(
         division_name=context.division_name,
         round_number=round_obj.round_number,
@@ -1275,6 +1274,7 @@ async def build_verdict_banner_preview(services: PreviewServices, context: Previ
         division_tier=context.division_tier,
         race_name=await _race_name(services, context),
         country_name=await _country_of(services, round_obj),
+        mystery=_format_of(round_obj) == "MYSTERY",
     )
 
     return [

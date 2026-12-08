@@ -110,7 +110,6 @@ async def test_it_draws_on_a_server_with_no_driver_signed_up():
     assert await build_verdict_preview(_bot(), context) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#710: the preview drops a mystery round's flag")
 async def test_a_mystery_round_keeps_the_phrase_and_flies_the_mystery_flag():
     """A mystery round's banner preview draws as the banner does: "Mystery Grand Prix", and the
     flag resolved from the datum "Mystery", its group kept."""
