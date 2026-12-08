@@ -222,9 +222,6 @@ async def test_enabling_weather_is_audited(tmp_path):
     assert json.loads(entry["new_value"])["module"] == "weather"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#801: a weather switch-off does not yet ask the withdrawal of its forecasts"
-)
 async def test_disabling_weather_cancels_every_scheduled_job(tmp_path):
     """Leaving them armed would post forecasts for a switched-off module. The switch-off lowers
     the flag and writes its audit entry in one save, and only then removes the season's weather

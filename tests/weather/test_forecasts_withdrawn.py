@@ -49,8 +49,6 @@ PRO_NOTE = (
     "and no further forecasts will be posted this season."
 )
 
-NOT_YET = "#801: a weather switch-off does not yet withdraw the standing forecasts"
-
 #: The switch-off's reply, as it reads with nothing standing.
 DISABLED = "✅ Weather module disabled. All scheduled weather jobs have been cancelled."
 #: The line the reply gains where a forecast stands.
@@ -119,7 +117,6 @@ async def _standing_in_pro(league: Any) -> dict[str, int]:
     return {"phase 3": 9203, "phase 2": 9302, "phase 2 part 2": 9312, "notice": 9400}
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_withdrawal_s_steps_run_while_weather_is_off(tmp_path):
     """Pro's round 3 has its Phase 1 forecast (9301) standing. Weather is switched off and the
     queue runs: the withdrawal's steps run with the flag down rather than being dropped as not
@@ -138,7 +135,6 @@ async def test_the_withdrawal_s_steps_run_while_weather_is_off(tmp_path):
     assert 9301 not in league.channel(PRO_FORECAST).messages
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_weather_switch_off_replaces_each_standing_forecast_with_one_note_per_division(
     tmp_path,
 ):
@@ -190,7 +186,6 @@ async def test_a_weather_switch_off_replaces_each_standing_forecast_with_one_not
     ) == [{"phase_1_days": 4, "phase_2_days": 1, "phase_3_hours": 3}]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_weather_switch_off_with_no_forecast_standing_posts_nothing(tmp_path):
     """No forecast stands in either division. Weather is switched off and the queue runs: the
     reply has no word of a withdrawal, the withdrawal is asked, the log channel holds the
@@ -230,7 +225,6 @@ async def _earlier_season_forecast(league: Any) -> None:
     league.channel(PRO_FORECAST).seed(9611, "last season's Phase 3 forecast")
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_only_the_live_season_s_forecasts_are_withdrawn(tmp_path):
     """Pro's round 3 has its Phase 1 forecast (9301) standing, and a completed earlier season's
     round left its Phase 3 forecast (9611) recorded. Weather is switched off and the queue runs:
@@ -248,7 +242,6 @@ async def test_only_the_live_season_s_forecasts_are_withdrawn(tmp_path):
     assert await _forecast_rows(league) == [9611]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_forecast_deletion_refused_at_a_switch_off_stops_the_queue_and_a_discard_names_it(
     tmp_path,
 ):
@@ -282,7 +275,6 @@ async def test_a_forecast_deletion_refused_at_a_switch_off_stops_the_queue_and_a
     ) in league.log()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 @pytest.mark.parametrize("undone", [
     pytest.param("weather on", id="weather switched back on"),
     pytest.param("season over", id="no season live"),
@@ -316,7 +308,6 @@ async def test_a_withdrawal_run_after_weather_came_back_on_is_not_due(tmp_path, 
     assert await _forecast_rows(league) == [9301]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_division_with_no_forecast_channel_set_has_its_forecasts_deleted_with_no_note_named_in_the_log(
     tmp_path,
 ):

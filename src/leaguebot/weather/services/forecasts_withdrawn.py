@@ -39,8 +39,10 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+import aiosqlite
 import discord
 
+from leaguebot.core.models.division import Division
 from leaguebot.core.services.cancellations.cancellation_notice_service import (
     NoticeFailure,
     failure_log_lines,
@@ -107,6 +109,26 @@ def forecasts_withdrawn_follow_on(command: str, what: str) -> FollowOn:
     return FollowOn(FORECASTS_WITHDRAWN, {"command": command}, f"Withdrawing the forecasts after {what}")
 
 
+async def standing_forecasts_on(
+    db: aiosqlite.Connection,
+) -> list[tuple[Division, tuple[PlannedStep, ...]]]:
+    """Each division of the live season that has a forecast standing, with the `delete_forecast`
+    jobs (and `delete_forecast_part`) that would take them down, read on *db*: none where no
+    season is live. The season, its divisions and their rounds come through core; weather's own
+    `forecast_messages` is then filtered by those round ids alone."""
+    season = await live_season_on(db)
+    if season is None:
+        return []
+    standing: list[tuple[Division, tuple[PlannedStep, ...]]] = []
+    for division in await season_divisions_on(db, season.id):
+        deletes = await forecast_cleanup_service.forecast_deletes_on(
+            db, round_ids=await division_rounds_on(db, division.id)
+        )
+        if deletes:
+            standing.append((division, deletes))
+    return standing
+
+
 def forecasts_withdrawn_change(
     *, now: Callable[[], datetime], drawing: "ImageDrawing"
 ) -> ChangeType:
@@ -134,19 +156,12 @@ def forecasts_withdrawn_change(
         planned: list[PlannedStep] = []
         divisions: list[str] = []
         async with get_connection(ctx.db_path) as db:
-            season = await live_season_on(db)
-            if season is not None:
-                for division in await season_divisions_on(db, season.id):
-                    deletes = await forecast_cleanup_service.forecast_deletes_on(
-                        db, round_ids=await division_rounds_on(db, division.id)
-                    )
-                    if not deletes:
-                        continue
-                    divisions.append(division.name)
-                    planned.append(PlannedStep(POST_WITHDRAWAL_NOTE, {
-                        "division_id": division.id, "division_name": division.name,
-                    }))
-                    planned.extend(deletes)
+            for division, deletes in await standing_forecasts_on(db):
+                divisions.append(division.name)
+                planned.append(PlannedStep(POST_WITHDRAWAL_NOTE, {
+                    "division_id": division.id, "division_name": division.name,
+                }))
+                planned.extend(deletes)
         return StepResult(result={"divisions": divisions}, then=tuple(planned))
 
     async def post_note(ctx: StepContext) -> StepResult:
