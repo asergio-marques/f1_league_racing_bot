@@ -466,7 +466,7 @@ through the change's `finished_lines` and only where a call stood, with the chec
 the job succeeds or is discarded) and any division whose note found no channel set, beneath it. The
 code in a job never calls `post_log` (`architecture.md`, "Errors and failures").
 
-**A round called off keeps the call's timer, and it carries the notice.** that cannot be discarded
+### The steps that cannot be discarded
 
 A discard of a job lets the queue go on past a stop, so a job whose dropping would leave the bot
 wrong is refused its discard and moved only by a retry. Two of attendance's are: `distribute`, which
