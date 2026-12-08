@@ -9,7 +9,7 @@ by its own jobs:
   posted (a call nobody could answer would record every driver as not having answered): the
   round's check-in is closed (``checkin_cleared``), any answers left for it and the reserve
   placements made on them are cleared, and the log channel is told, all in the one save
-  (attendance spec, Looking up a round's check-in answers).
+  (attendance spec, RSVPing).
 - `post_call`: the call is posted (the graphic on the first try alone, text on every later one,
   Constitution XIV r8) and recorded with the job's mark: its message and channel, and a NO_RSVP row
   for each of the division's seated drivers. A call refused, a check-in channel unset or gone,
