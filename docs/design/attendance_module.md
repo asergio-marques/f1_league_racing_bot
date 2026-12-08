@@ -464,7 +464,9 @@ away").
 The log line is written through the change's `finished_lines`, only where a call stood, with the
 check-in of each round beneath it (`checkin_record`, which `take_down_call` reads before it deletes,
 and returns on its result whether the job succeeds or is discarded) and any division whose note
-found no channel set; its wording is the attendance specification's. The code in a job never calls
+found no channel set. It is written as the outcome of the command the admin ran, attendance's own
+or the results one it cascaded from (the attendance specification's opening rules), and its
+text is the `WITHDRAWN` constant. The code in a job never calls
 `post_log` (`architecture.md`, "Errors and failures").
 
 ### The steps that cannot be discarded
