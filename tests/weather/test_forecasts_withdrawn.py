@@ -186,15 +186,19 @@ async def test_a_weather_switch_off_replaces_each_standing_forecast_with_one_not
 @pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_weather_switch_off_with_no_forecast_standing_posts_nothing(tmp_path):
     """No forecast stands in either division. Weather is switched off and the queue runs: the
-    reply has no word of a withdrawal, the withdrawal is asked, and nothing is sent to or deleted
-    from either forecast channel."""
-    from tests.support.settings_league import last_said
+    reply has no word of a withdrawal, the withdrawal is asked, the log channel holds the
+    switch-off's Success line alone, and nothing is sent to or deleted from either forecast
+    channel."""
+    from tests.support.change_queue import MEMBER_ID
+    from tests.support.settings_league import last_said, log_lines
 
     league = await _league(tmp_path)
 
     asked = await _switch_off(league)
 
     assert last_said(asked) == DISABLED
+    assert await log_lines(league) == [
+        f"Admin (`<@{MEMBER_ID}>`) | /module disable weather | Success"]
     assert len(await _withdrawals(league)) == 1
     assert _sends(league, PRO_FORECAST) == []
     assert _sends(league, AM_FORECAST) == []

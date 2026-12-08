@@ -176,8 +176,10 @@ async def test_an_attendance_switch_off_replaces_each_standing_call_with_one_not
 async def test_an_attendance_switch_off_with_no_call_standing_posts_nothing(tmp_path):
     """Round 3's check-in call is no longer recorded, so no call stands in either division.
     Attendance is switched off and the queue runs: the reply has no word of a withdrawal, the
-    withdrawal is asked, and nothing is sent to or deleted from either check-in channel."""
-    from tests.support.settings_league import last_said
+    withdrawal is asked, the log channel holds the switch-off's Success line alone, and nothing
+    is sent to or deleted from either check-in channel."""
+    from tests.support.change_queue import MEMBER_ID
+    from tests.support.settings_league import last_said, log_lines
 
     league = await ongoing_league(tmp_path, attendance=True)
     await league.write("DELETE FROM rsvp_embed_messages")
@@ -185,6 +187,8 @@ async def test_an_attendance_switch_off_with_no_call_standing_posts_nothing(tmp_
     asked = await _switch_off(league)
 
     assert last_said(asked) == DISABLED
+    assert await log_lines(league) == [
+        f"Admin (`<@{MEMBER_ID}>`) | /module disable attendance | Success"]
     assert len(await _withdrawals(league)) == 1
     assert _sends(league, PRO_CHECKIN) == []
     assert _sends(league, AM_CHECKIN) == []
