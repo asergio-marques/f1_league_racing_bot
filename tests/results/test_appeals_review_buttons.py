@@ -46,6 +46,7 @@ from leaguebot.results.services.review.penalty_review_views import ApprovalView
 from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
 from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review.review_state import PenaltyReviewState
+from tests.support.review_forms import ROUND_DRIVERS, member_cache_guild, seed_round_results
 from tests.support.review_league import attendance_after_review_of
 from tests.support.change_queue import (
     acknowledgement,
@@ -498,70 +499,47 @@ async def test_a_remove_button_past_the_end_is_answered(tmp_path):
     assert len(state.staged_appeals) == 1
 
 
-async def test_adding_a_correction_asks_which_session(tmp_path):
-    """A round has up to four and a correction applies to one of them; the appeals flow
-    stages into its own list, not the penalty one.
+@pytest.mark.xfail(
+    strict=True,
+    reason="#720: ➕ Add Correction asks for the session on a panel before its form opens",
+)
+async def test_adding_a_correction_opens_its_form_at_once_with_the_round_s_sessions_and_drivers(
+    tmp_path,
+):
+    """Round 3 (Pro) is a normal round: Zoe and Max qualified, Max and Bea raced. Alex presses
+    ➕ Add Correction on its appeals review. The press is answered with the Add Correction form
+    itself, titled "Add Correction" and staging onto the appeals list, with no panel asking for
+    the session first and no message (#720). Its five fields are, in order, the session, a list
+    reading Qualifying and Race; the driver, a list reading Bea, Max and Zoe, in name order, each
+    valued by their user id; then the value, the description and the justification. Nobody is
+    fetched from Discord."""
+    from leaguebot.results.services.review.penalty_review_views import AddPenaltyModal
 
-    Alex presses ➕ Add Correction on round 3's appeals review (Pro) and is offered its sessions,
-    then chooses Feature Race. The Add Correction form for Feature Race opens, and the picker
-    itself reads "➕ Opened the correction form for Feature Race.", its buttons gone, rather than
-    being deleted (#750)."""
     db_path = await _make_db(tmp_path, name="appeals_add")
-    view = AppealsReviewView(state=_state(db_path))
+    await seed_round_results(db_path, ROUND_ID, DIVISION_ID)
+    state = _state(db_path)
+    state.session_types_present = [SessionType.FEATURE_QUALIFYING, SessionType.FEATURE_RACE]
+    view = AppealsReviewView(state=state)
     interaction = _interaction()
+    interaction.guild = member_cache_guild()
 
     with _manager():
         await _press(view, "add_correction_btn", interaction)
 
-    assert "Select which session" in _replied(interaction)
-    picker = _sent_view(interaction)
-    assert picker is not None
-    choice = _interaction()
-    await next(b for b in picker.children if b.label == "Feature Race").callback(choice)
-    await settle_background()
-
-    (form,) = [call.args[0] for call in choice.response.send_modal.await_args_list]
-    assert form.title == "Add Correction — Feature Race"
+    (form,) = [call.args[0] for call in interaction.response.send_modal.await_args_list]
+    assert isinstance(form, AddPenaltyModal)
+    assert form.title == "Add Correction"
     assert form.use_appeals_staging
-    assert panel_closings(choice.response.edit_message, interaction.edit_original_response) == [
-        "➕ Opened the correction form for Feature Race."
+    assert [getattr(child, "component", child) for child in form.children] == [
+        form.session_input, form.driver_input,
+        form.penalty_input, form.description_input, form.justification_input,
     ]
-    interaction.delete_original_response.assert_not_awaited()
-
-
-async def test_a_correction_session_picker_left_to_lapse_is_recorded(tmp_path):
-    """Alex presses ➕ Add Correction on round 3's appeals review (Pro) and is offered its
-    sessions, then chooses none until the picker lapses. Nothing is staged, the picker itself
-    reads "⏱️ No session was chosen, so nothing was added. Press “➕ Add Correction” again to add
-    one.", its buttons gone, rather than being deleted, and exactly one lapse line records it,
-    naming the session choice of the appeals review and Alex as the one who started it, with
-    what became of it beneath (#750). The picker noted itself open on the queue as it was posted,
-    naming Alex and the session choice as its lapse line does, so that a stop while it stood
-    would have the next start record the same lapse, "It lapsed when the bot stopped." beneath
-    (#750)."""
-    db_path = await _make_db(tmp_path, name="appeals_add_lapse")
-    state = _state(db_path)
-    interaction = _interaction()
-
-    with _manager():
-        await _press(AppealsReviewView(state=state), "add_correction_btn", interaction)
-    await _sent_view(interaction).on_timeout()
-    await settle_background()
-
-    assert state.staged_appeals == []
-    assert panel_closings(interaction.edit_original_response) == [
-        "⏱️ No session was chosen, so nothing was added. Press “➕ Add Correction” again to add "
-        "one."
+    assert [(o.label, o.value) for o in form.session_input.options] == [
+        ("Qualifying", "FEATURE_QUALIFYING"), ("Race", "FEATURE_RACE"),
     ]
-    interaction.delete_original_response.assert_not_awaited()
-    (line,) = _all_lines(interaction, state)
-    first, *detail = line.splitlines()
-    assert first == (
-        "⌛ the session choice of the appeals review of round 3 (Pro) lapsed unconfirmed "
-        "(started by Alex (<@77>))"
-    ), line
-    assert "nothing was added" in "\n".join(detail).lower(), line
-    assert lapses_at_next_start(state.queue.ask) == [f"{line}\n  It lapsed when the bot stopped."]
+    assert [(o.label, o.value) for o in form.driver_input.options] == ROUND_DRIVERS
+    interaction.response.send_message.assert_not_awaited()
+    interaction.guild.fetch_member.assert_not_awaited()
 
 
 async def test_confirming_with_nothing_staged_finalises_at_once(tmp_path):
