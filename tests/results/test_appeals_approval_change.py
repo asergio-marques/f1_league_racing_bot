@@ -52,6 +52,7 @@ from tests.support.review_league import (
     appeals_prompts,
     block_queue,
     changes_of,
+    logged_drivers,
     one,
     penalty,
     points_fail,
@@ -617,11 +618,17 @@ async def test_a_second_appeals_approval_while_the_first_is_in_hand_is_refused(t
     assert await _appeal_penalty(league.db_path) == -5000
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#704: the log entry names no session and never shows the appeal's time correction",
+)
 async def test_the_manager_is_told_the_round_is_final(tmp_path, caplog):
     """Alex presses Approve in the submission channel with one correction staged: Alex is answered
     at once, naming the job. The approval deletes the submission channel, and with it the reply,
     which is never edited, no error logged for it; the interaction channel is told the round is
-    final, who approved it, and the one correction applied, mentioning nobody."""
+    final, who approved it, and the one correction applied, mentioning nobody. The log entry's
+    old= and new= give Lewis's Feature Race by name, its appeal correction reading 0 seconds
+    before and -5 after (#704)."""
     league = await _league(tmp_path)
     interaction = await _approve(league, pressed_in=SUBMISSION_CHANNEL)
     assert acknowledgement(interaction).startswith("⏳")
@@ -643,6 +650,14 @@ async def test_the_manager_is_told_the_round_is_final(tmp_path, caplog):
     assert interaction.edit_original_response.await_count == 0
     assert _reply_errors(caplog) == []
     assert "APPEALS_REVIEW_APPROVED | Success" in league.log()
+    [line] = [line for line in league.bot.log_channel.sent if "APPEALS_REVIEW_APPROVED" in line]
+    before, after = logged_drivers(line)
+    for drivers in (before, after):
+        [lewis] = drivers
+        assert lewis["driver_user_id"] == LEWIS
+        assert [s["session_type"] for s in lewis["sessions"]] == ["FEATURE_RACE"]
+    assert before[0]["sessions"][0]["appeal_time_penalty_seconds"] == 0
+    assert after[0]["sessions"][0]["appeal_time_penalty_seconds"] == -5
 
 
 async def test_the_final_approval_deletes_the_channel_on_the_league_and_ends_the_conversation(

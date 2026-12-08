@@ -640,3 +640,68 @@ async def test_dsq_reorders_qualifying_session_results(tmp_path):
         (1, 4, "DSQ"),
         (5, 5, "DSQ"),
     ]
+
+
+# ---------------------------------------------------------------------------
+# The picture an approval's log entry takes of the penalised drivers (#704)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#704: the snapshot lists each driver once per session, names no session, repeats "
+    "the championship total in each and gives the post-race penalty in milliseconds",
+)
+async def test_the_approval_log_names_each_session_and_gives_time_penalties_in_seconds(tmp_path):
+    """Round 1's Feature Race is recorded before its Feature Qualifying. Driver 1 won both, the
+    race with the fastest lap's point, and carries a 5-second post-race penalty and a 5-second
+    appeal correction taken off; driver 2 was second in both. With both drivers' penalties
+    staged, driver 2's first, the picture lists each driver once, by driver, with the
+    championship total once, and beneath it each session by its name, in running order: its
+    position and its points, the bonus point included, and for the race its time penalties in
+    seconds.
+    """
+    from leaguebot.results.services.review.review_prompts import _snapshot_staged_drivers_on
+
+    db_path = str(tmp_path / "test.db")
+    await run_migrations(db_path)
+    _, division_id, round_id = await _bootstrap(db_path)
+    await _insert_feature_race(db_path, round_id, division_id)
+    await _insert_qualifying_and_new_tables(db_path, round_id, division_id)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE race_session_results SET postrace_time_penalties_ms = 5000, "
+            "appeal_time_penalties_ms = -5000 WHERE driver_user_id = 1"
+        )
+        await db.commit()
+    staged = [
+        StagedPenalty(driver_user_id=driver, session_type=SessionType.FEATURE_RACE,
+                      penalty_type="TIME", penalty_seconds=5)
+        for driver in (2, 1)
+    ]
+
+    async with get_connection(db_path) as db:
+        picture = await _snapshot_staged_drivers_on(db, round_id, division_id, staged)
+
+    assert picture == [
+        {
+            "driver_user_id": 1,
+            "total_points": 26,
+            "sessions": [
+                {"session_type": "FEATURE_QUALIFYING", "finishing_position": 1,
+                 "session_points": 0},
+                {"session_type": "FEATURE_RACE", "finishing_position": 1, "session_points": 26,
+                 "post_race_time_penalty_seconds": 5, "appeal_time_penalty_seconds": -5},
+            ],
+        },
+        {
+            "driver_user_id": 2,
+            "total_points": 18,
+            "sessions": [
+                {"session_type": "FEATURE_QUALIFYING", "finishing_position": 2,
+                 "session_points": 0},
+                {"session_type": "FEATURE_RACE", "finishing_position": 2, "session_points": 18,
+                 "post_race_time_penalty_seconds": 0, "appeal_time_penalty_seconds": 0},
+            ],
+        },
+    ]

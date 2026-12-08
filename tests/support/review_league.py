@@ -17,6 +17,7 @@ the league is given `attendance_hook`, the hook it makes from the bot, the real 
 from __future__ import annotations
 
 import itertools
+import json
 import os
 from collections.abc import Mapping
 from datetime import datetime, timezone
@@ -905,6 +906,15 @@ async def one(db_path: str, sql: str, *args: Any) -> Any:
     async with get_connection(db_path) as db:
         row = await (await db.execute(sql, args)).fetchone()
     return None if row is None else row[0]
+
+
+def logged_drivers(line: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The `affected_drivers` of a log entry's `old=` and `new=` values, in that order (#704)."""
+    values = {
+        part.strip()[:3]: json.loads(part.strip()[4:])
+        for part in line.splitlines() if part.strip().startswith(("old=", "new="))
+    }
+    return values["old"]["affected_drivers"], values["new"]["affected_drivers"]
 
 
 async def penalty_records(db_path: str) -> list[dict[str, Any]]:

@@ -73,6 +73,7 @@ from tests.support.review_league import (
     candidate,
     changes_of,
     is_appeals_prompt,
+    logged_drivers,
     one,
     pardon,
     penalty,
@@ -2029,7 +2030,16 @@ async def test_the_manager_is_told_the_approval_is_under_way_and_then_its_outcom
     assert "appeals review is posted below" in reply
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#704: the log entry lists each driver once per session, names no session and gives "
+    "the post-race penalty in milliseconds",
+)
 async def test_the_approval_writes_penalty_review_approved_with_its_audit_body(tmp_path):
+    """Alex approves round 3's reports with 5-second penalties staged on Lewis and Max in the
+    Feature Race. The log entry names the round and the penalties; its old= and new= list each
+    driver once, with the championship total, and the Feature Race beneath it by name, Lewis's
+    post-race penalty reading 0 seconds before and 5 after (#704)."""
     league = await review_league(tmp_path)
     await _approve(league)
     await run_queue(league.bot)
@@ -2043,6 +2053,18 @@ async def test_the_approval_writes_penalty_review_approved_with_its_audit_body(t
     assert "penalties: 2" in line
     assert "old=" in line and "new=" in line
     assert "AWAITING_APPEAL_VERDICTS" in line
+    before, after = logged_drivers(line)
+    for drivers in (before, after):
+        assert [driver["driver_user_id"] for driver in drivers] == [LEWIS, MAX]
+        for driver in drivers:
+            assert set(driver) == {"driver_user_id", "total_points", "sessions"}
+            assert [s["session_type"] for s in driver["sessions"]] == ["FEATURE_RACE"]
+            assert set(driver["sessions"][0]) == {
+                "session_type", "finishing_position", "session_points",
+                "post_race_time_penalty_seconds", "appeal_time_penalty_seconds",
+            }
+    assert before[0]["sessions"][0]["post_race_time_penalty_seconds"] == 0
+    assert after[0]["sessions"][0]["post_race_time_penalty_seconds"] == 5
 
 
 #: The earlier parts of a prompt and of an approval question each too long for one message, the
