@@ -68,8 +68,9 @@ no line, and a view refused because its module is off writes none either (`chang
 and the step itself follows a moment later, as the change queue reaches it.
 
 **A switch's log line** is `<you> | /module <enable or disable> <module> | Success`, one line with
-nothing beneath it, as `00-base.md` steps 8 to 12 show; results' switch-off adds lines of its own
-(Part G).
+nothing beneath it, as `00-base.md` steps 8 to 12 show. Weather's and attendance's switch-offs in a
+running season with something standing add the withdrawal's own line after it (Parts D and E), and
+results' switch-off adds lines of its own (Part G).
 
 **The hub.** Each switch asks for the hub's panel to be refreshed. The Fixture sets no hub
 channel, so nothing is posted for it.
@@ -1081,8 +1082,8 @@ while a season is in configuration. A Season #2 is set up for that alone, as
 
     **Expect:** as step 11: `Nationality Required` `ON` again.
 
-Discord is not restored with the database. What this spec posted stays: the check-in call in
-`#d1-rsvp` and the text calendars in `#d1-calendar` and `#d2-calendar`. What it deleted stays
+Discord is not restored with the database. What this spec posted stays: the withdrawal notes in
+`#d1-weather` and `#d1-rsvp` and the text calendars in `#d1-calendar` and `#d2-calendar`. What it deleted stays
 deleted: the calendar pictures and the opening classifications the base's approval posted, which the base still
 records. A later spec that posts one of them again finds the recorded message gone and carries
 on (`standing_posts` passes over a message already deleted); clear the channels by hand for
