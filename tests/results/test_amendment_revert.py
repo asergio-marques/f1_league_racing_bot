@@ -436,12 +436,36 @@ async def test_an_amendment_still_within_its_deadline_is_left_alone(tmp_path):
     assert await _drivers(db_path) == [(102, 1)]
 
 
-async def test_the_revert_is_announced(tmp_path):
+@pytest.mark.parametrize(
+    ("round_format", "sessions"),
+    [
+        pytest.param(
+            "NORMAL", '  season: 9, sessions: Race', id="normal",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#720: the sweep's lapse line names a normal round's Race by its stored code",
+            ),
+        ),
+        pytest.param(
+            "SPRINT", '  season: 9, sessions: Feature Race', id="sprint",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#720: the sweep's lapse line names a sprint round's Feature Race by its stored code",
+            ),
+        ),
+    ],
+)
+async def test_the_revert_is_announced(tmp_path, round_format, sessions):
     """An amendment quietly undone would be worse than one left hanging. It is announced in the
     standard lapse form; a row that recorded nobody names "a member", with no mention. The league
     is told the amendment lapsed and may be run again, so the notice sends the manager to the
-    command they now type: the line beneath the standard lapse form says so."""
+    command they now type: the line beneath the standard lapse form says so. The amended session
+    is named as the round names it, never by its stored code (#720): "sessions: Race" on a
+    normal round, "sessions: Feature Race" on a sprint round."""
     db_path = await _db(tmp_path, "sweep_announced")
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE rounds SET format = ? WHERE id = ?", (round_format, ROUND_ID))
+        await db.commit()
     await snapshot_amendment(db_path, ROUND_ID, [SessionType.FEATURE_RACE])
     await _overwrite_the_classification(db_path)
     later = datetime.now(timezone.utc) + timedelta(
@@ -471,6 +495,7 @@ async def test_the_revert_is_announced(tmp_path):
         "  The amendment's report and appeal stages were not approved in time, so the round "
         "has been put back as it was. Re-run `/results rounds amend` to try again."
     )
+    assert sessions in notice.splitlines(), notice
 
 
 async def test_a_round_with_no_deadline_is_not_swept(tmp_path):

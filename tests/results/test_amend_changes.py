@@ -725,15 +725,36 @@ async def test_a_message_typed_while_stage_one_is_in_hand_is_turned_away(tmp_pat
     assert logged.count("⛔") == 1, logged
 
 
+@pytest.mark.parametrize(
+    ("round_format", "sessions"),
+    [
+        pytest.param(
+            "NORMAL", '  round: 3, sessions: Race=Standard', id="normal",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#720: stage one's line names a normal round's Race by its stored code",
+            ),
+        ),
+        pytest.param(
+            "SPRINT", '  round: 3, sessions: Feature Race=Standard', id="sprint",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#720: stage one's line names a sprint round's Feature Race by its stored code",
+            ),
+        ),
+    ],
+)
 async def test_stage_one_s_line_says_what_was_recorded_and_that_nothing_is_published_yet(
-    tmp_path, monkeypatch,
+    tmp_path, monkeypatch, round_format, sessions,
 ):
     """Alex pastes the amended Feature Race, scored under Standard. When the queue runs, stage
     one's change writes one line to the log channel: "AMEND_STAGE_1 | Recorded", naming Alex by
-    mention, round 3, the session with the configuration it was scored under
-    ("FEATURE_RACE=Standard"), and that nothing is published until the report and appeal stages
-    are approved. No "RESULT_AMENDED" is written: that belongs to the final stage (#345)."""
-    league = await _league(tmp_path, monkeypatch)
+    mention, round 3, the session with the configuration it was scored under, and that nothing
+    is published until the report and appeal stages are approved. The session is named in words
+    as the round names it, never by its stored code (#720): "sessions: Race=Standard" on a
+    normal round, "sessions: Feature Race=Standard" on a sprint round. No "RESULT_AMENDED" is
+    written: that belongs to the final stage (#345)."""
+    league = await _league(tmp_path, monkeypatch, round_format=round_format)
     await _ask_open(league)
 
     await _type(league)
@@ -741,8 +762,7 @@ async def test_stage_one_s_line_says_what_was_recorded_and_that_nothing_is_publi
     [line] = [sent for sent in league.bot.log_channel.sent
               if "AMEND_STAGE_1 | Recorded" in str(sent)]
     assert f"<@{MEMBER_ID}>" in line
-    assert "round: 3" in line
-    assert "FEATURE_RACE=Standard" in line
+    assert sessions in line.splitlines(), line
     assert "Nothing is published until" in line
     assert "RESULT_AMENDED" not in league.log()
 
