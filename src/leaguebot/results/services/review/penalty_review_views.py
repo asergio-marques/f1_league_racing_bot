@@ -31,9 +31,18 @@ from leaguebot.core.services.drivers.driver_service import (
     accounts_of_in_division, current_account_map_for_division, driver_test_names_on,
 )
 from leaguebot.results.services.review.penalty_service import validate_penalty_input
-from leaguebot.core.utils.input_validator import STEWARD_TEXT, parse_user, parse_user_id
+from leaguebot.core.utils.input_validator import STEWARD_TEXT, parse_user
 from leaguebot.framework.utils.interaction_errors import describe_form
-from leaguebot.framework.utils.league_server import CallbackButton, LeagueModal, LeagueView
+from leaguebot.framework.utils.league_server import (
+    CallbackButton, LeagueModal, LeagueView, guild_of,
+)
+from leaguebot.results.services.review.review_driver_choices import (
+    DriverChoice,
+    check_in_drivers,
+    driver_field,
+    driver_label,
+    match_typed_driver,
+)
 from leaguebot.framework.services.posting.one_shot_view import OneShotView
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.results.services.review.penalty_wizard import (
@@ -511,35 +520,50 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
 # Add Pardon modal (033-attendance-tracking T007)
 # ---------------------------------------------------------------------------
 
-_VALID_PARDON_TYPES = {"NO_RSVP", "ABSENT", "NO_SHOW"}
+#: The pardon button's label, named by the refusal of a press on a round nobody was called to.
+_PARDON_BUTTON = "🏳️ Attendance Pardon"
+
+_PARDON_DESCRIPTIONS = {
+    "NO_RSVP": "Never answered the check-in",
+    "ABSENT": "Did not accept, and did not race",
+    "NO_SHOW": "Accepted, and did not race",
+}
 
 
 class AddPardonModal(LeagueModal, title="Attendance Pardon"):
-    """Three-field modal for staging an attendance pardon during penalty review."""
+    """Three-field modal for staging an attendance pardon during penalty review.
 
-    driver_id_input: discord.ui.TextInput = discord.ui.TextInput(
-        label="Driver Discord User ID",
-        placeholder="123456789012345678",
-        required=True,
-        max_length=25,
-    )
-    pardon_type_input: discord.ui.TextInput = discord.ui.TextInput(
-        label="Pardon Type",
-        placeholder="NO_RSVP / ABSENT / NO_SHOW",
-        required=True,
-        max_length=15,
-    )
-    justification_input: discord.ui.TextInput = discord.ui.TextInput(
-        label="Justification",
-        placeholder="Reason for granting this pardon",
-        required=True,
-        max_length=300,
-        style=discord.TextStyle.paragraph,
-    )
+    The driver is chosen from *drivers*, those the round's check-in holds a record for, or typed
+    where they are too many for a list (`driver_field`); the pardon is chosen from the three
+    `PARDON_LABELS`, each valued by its code; the justification is typed (#720).
+    """
 
-    def __init__(self, state: PenaltyReviewState) -> None:
+    def __init__(self, state: PenaltyReviewState, drivers: list[DriverChoice]) -> None:
         super().__init__()
         self.state = state
+        self.drivers = drivers
+        self.driver_id_input = driver_field(drivers)
+        self.pardon_type_input: discord.ui.Select = discord.ui.Select(
+            placeholder="Which charge to lift",
+            required=True,
+            min_values=1,
+            max_values=1,
+            options=[
+                discord.SelectOption(
+                    label=label, value=code, description=_PARDON_DESCRIPTIONS[code]
+                )
+                for code, label in PARDON_LABELS.items()
+            ],
+        )
+        self.justification_input: discord.ui.TextInput = discord.ui.TextInput(
+            placeholder="Reason for granting this pardon",
+            required=True,
+            max_length=300,
+            style=discord.TextStyle.paragraph,
+        )
+        self.add_item(driver_label(self.driver_id_input))
+        self.add_item(discord.ui.Label(text="Pardon", component=self.pardon_type_input))
+        self.add_item(discord.ui.Label(text="Justification", component=self.justification_input))
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         # Not deferred for the queue to answer the form, as it says it is under way (#439, C54);
@@ -554,23 +578,17 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             )
             return
 
-        # --- Parse driver user ID ---
-        raw_id = self.driver_id_input.value.strip()
-        parsed_id = parse_user_id(raw_id)
-        if parsed_id is None:
-            await refuse(
-                interaction, "❌ Invalid Discord User ID — must be a numeric ID.", what=describe_form(self)
-            )
-            return
-        driver_user_id = parsed_id
+        # --- The driver, chosen from the list or matched from the typed name ---
+        if isinstance(self.driver_id_input, discord.ui.TextInput):
+            matched = match_typed_driver(self.drivers, self.driver_id_input.value)
+            if isinstance(matched, str):
+                await refuse(interaction, matched, what=describe_form(self))
+                return
+            driver_user_id = matched
+        else:
+            driver_user_id = int(self.driver_id_input.values[0])
 
-        # --- Validate pardon type ---
-        pardon_type = self.pardon_type_input.value.strip().upper()
-        if pardon_type not in _VALID_PARDON_TYPES:
-            await refuse(
-                interaction, f"❌ Invalid pardon type `{pardon_type}`. Must be one of: NO_RSVP, ABSENT, NO_SHOW.", what=describe_form(self)
-            )
-            return
+        pardon_type = self.pardon_type_input.values[0]
 
         justification = self.justification_input.value.strip()
         # Refused as a penalty's texts are (#204). The log channel it reaches notifies nobody and
@@ -1253,7 +1271,7 @@ class PenaltyReviewView(LeagueView):
         )
 
     @discord.ui.button(
-        label="🏳️ Attendance Pardon",
+        label=_PARDON_BUTTON,
         style=discord.ButtonStyle.secondary,
         custom_id=_CID_PARDON,
         row=1,
@@ -1269,7 +1287,16 @@ class PenaltyReviewView(LeagueView):
             interaction, self.state, what=_button(button.label, self.state)
         ):
             return
-        await interaction.response.send_modal(AddPardonModal(state=self.state))
+        drivers = await check_in_drivers(self.state, guild_of(interaction))
+        if not drivers:
+            await refuse(
+                interaction,
+                f"❌ Nobody was called to round {self.state.round_number}'s check-in, so there "
+                "is no pardon to give.",
+                what=_button(_PARDON_BUTTON, self.state),
+            )
+            return
+        await interaction.response.send_modal(AddPardonModal(self.state, drivers))
 
 
 # ---------------------------------------------------------------------------

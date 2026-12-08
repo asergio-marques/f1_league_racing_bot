@@ -76,8 +76,6 @@ STEWARD_ID = 77
 
 #: What a manager reads for each pardon type, and for each answer to the check-in (#708).
 LABELS = {"NO_RSVP": "No-RSVP", "ABSENT": "Absence", "NO_SHOW": "No-show"}
-_LABELS_NOT_YET = "#720: a pardon and a check-in answer are named by their codes"
-_FORM_NOT_YET = "#720: the pardon form takes its driver and its type as typed text"
 
 
 def _answered(rsvp_status: str) -> str:
@@ -320,7 +318,6 @@ async def _press_pardon(state):
     return interaction
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_the_pardon_type_is_chosen_from_three_readable_labels(tmp_path):
     """The pardon form of round 3's review is built. Its pardon field is a required one-choice
     list of the three pardons, reading No-RSVP, Absence and No-show, each carrying its code as
@@ -337,7 +334,6 @@ async def test_the_pardon_type_is_chosen_from_three_readable_labels(tmp_path):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_the_pardon_form_lists_the_drivers_called_to_the_check_in(tmp_path):
     """Round 3's check-in holds a record for Rafael Rossi and for Ana Alves in Pro; a third driver
     holds a profile but was never called to it. Alex presses 🏳️ Attendance Pardon: the press is
@@ -371,7 +367,6 @@ async def test_the_pardon_form_lists_the_drivers_called_to_the_check_in(tmp_path
     interaction.guild.fetch_member.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_round_nobody_was_called_to_opens_no_pardon_form(tmp_path):
     """Round 3's check-in holds no record for anybody in Pro: nobody was called to it, so there is
     nothing to pardon. Alex presses 🏳️ Attendance Pardon: no form opens, the press is refused,
@@ -410,7 +405,6 @@ async def test_a_round_nobody_was_called_to_opens_no_pardon_form(tmp_path):
         pytest.param("NO_RSVP", "NO_RSVP", "  RRossi ", id="typed-account-name"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_a_matching_pardon_is_staged(tmp_path, pardon_type, rsvp_status, typed_driver):
     """Each of the three faults, against every status it applies to. The reply names the pardon
     by its label, never its code (#708). On a round of 26 drivers, too many for a list, Rafael
@@ -429,7 +423,6 @@ async def test_a_matching_pardon_is_staged(tmp_path, pardon_type, rsvp_status, t
     assert pardon_type not in replied
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_the_staged_pardon_carries_who_granted_it_and_why(tmp_path):
     """A pardon is a steward's decision, and the record of who made it is what makes it
     reviewable afterwards."""
@@ -445,7 +438,6 @@ async def test_the_staged_pardon_carries_who_granted_it_and_why(tmp_path):
     assert pardon.attendance_id == ATTENDANCE_ID
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_staging_does_not_write_to_the_attendance_row(tmp_path):
     """It joins the review's list and is written when the review is confirmed, which is
     what lets a steward see the whole set before committing."""
@@ -462,7 +454,6 @@ async def test_staging_does_not_write_to_the_attendance_row(tmp_path):
         assert (await cursor.fetchone())["rsvp_status"] == "NO_RSVP"
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_the_review_prompt_is_refreshed(tmp_path):
     """The prompt is the steward's view of what they have staged; a pardon absent from it
     would be committed unseen."""
@@ -473,7 +464,6 @@ async def test_the_review_prompt_is_refreshed(tmp_path):
     refresh.assert_awaited_once()
 
 
-@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_the_pardon_line_names_the_steward(tmp_path):
     """The steward Alex stages a NO_RSVP pardon for round 3 (Pro). The one line it writes names
     Alex by display name and mention, as every record does (#482), and keeps its token, the
@@ -502,7 +492,6 @@ async def test_the_pardon_line_names_the_steward(tmp_path):
 
 
 @pytest.mark.parametrize("rsvp_status", ["ACCEPTED", "TENTATIVE", "DECLINED"])
-@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_no_rsvp_is_refused_for_a_driver_who_did_rsvp(tmp_path, rsvp_status):
     """There is no fault to pardon — they answered. The refusal names the pardon by its label and
     the answer by its word, and no code (#708)."""
@@ -522,7 +511,6 @@ async def test_no_rsvp_is_refused_for_a_driver_who_did_rsvp(tmp_path, rsvp_statu
     assert state.staged_pardons == []
 
 
-@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_absent_is_refused_for_a_driver_who_accepted(tmp_path):
     """An accepted driver who did not turn up is a *no-show*, which is the more serious
     fault — pardoning it as the milder one would forgive the wrong thing. The refusal names the
@@ -542,7 +530,6 @@ async def test_absent_is_refused_for_a_driver_who_accepted(tmp_path):
 
 
 @pytest.mark.parametrize("rsvp_status", ["NO_RSVP", "TENTATIVE", "DECLINED"])
-@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_no_show_is_refused_for_a_driver_who_did_not_accept(tmp_path, rsvp_status):
     """A no-show is a broken promise; someone who never promised cannot have broken one. The
     refusal names the pardon by its label and the answer by its word, and no code (#708)."""
@@ -571,7 +558,6 @@ async def test_no_show_is_refused_for_a_driver_who_did_not_accept(tmp_path, rsvp
     ],
     ids=["absent-raced", "no-show-raced", "qualifying-only"],
 )
-@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_a_driver_in_the_results_cannot_be_pardoned_for_missing(
     tmp_path, pardon_type, rsvp_status, in_results
 ):
@@ -595,7 +581,6 @@ async def test_a_driver_in_the_results_cannot_be_pardoned_for_missing(
     assert state.staged_pardons == []
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_superseded_result_does_not_count_as_being_there(tmp_path):
     """A resubmission supersedes rather than deletes, and a driver who appeared only in a
     submission that was corrected away was not in the round as it stands."""
@@ -617,7 +602,6 @@ async def test_a_superseded_result_does_not_count_as_being_there(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_driver_with_no_profile_here_is_refused(tmp_path):
     """The steward chooses a driver (900000009) the server holds no profile for: the form can
     stand open across a change to the roster, so the driver chosen is looked up again on submit,
@@ -631,7 +615,6 @@ async def test_a_driver_with_no_profile_here_is_refused(tmp_path):
     assert state.staged_pardons == []
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_driver_with_no_attendance_row_is_refused(tmp_path):
     """There is nothing to pardon against, and the reply says what to do first — the row is
     created when results are submitted."""
@@ -645,7 +628,6 @@ async def test_a_driver_with_no_attendance_row_is_refused(tmp_path):
     assert "results have been submitted" in replied
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_the_form_reads_the_driver_s_attendance_row_through_attendance(tmp_path):
     """Round 3 holds no attendance row for the driver in the database, but attendance's share
     of the review, handed in on the review's state, answers row 99 with no RSVP. The steward
@@ -663,7 +645,6 @@ async def test_the_form_reads_the_driver_s_attendance_row_through_attendance(tmp
     assert "Pardon staged" in _replied(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_finalised_round_takes_no_more_pardons(tmp_path):
     """Once post-race penalties are settled the attendance points are computed and
     published; a pardon after that would change a published total with no record of when."""
@@ -723,7 +704,6 @@ async def test_pardons_close_when_the_reports_are_approved(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_the_same_pardon_twice_is_refused(tmp_path):
     """Two identical pardons would be applied twice at confirmation, and a steward
     re-opening the modal after a misread prompt is how it happens. The refusal names the pardon
@@ -739,7 +719,6 @@ async def test_the_same_pardon_twice_is_refused(tmp_path):
     assert len(state.staged_pardons) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_different_pardon_for_the_same_driver_is_allowed(tmp_path):
     """One round can carry more than one fault — a driver may have neither answered nor
     turned up, and the two are pardoned separately."""
@@ -751,7 +730,6 @@ async def test_a_different_pardon_for_the_same_driver_is_allowed(tmp_path):
     assert sorted(p.pardon_type for p in state.staged_pardons) == ["ABSENT", "NO_RSVP"]
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_the_same_pardon_for_another_driver_is_allowed(tmp_path):
     """The duplicate check is per attendance row, not per pardon type — a whole division
     failing to RSVP is one evening's work for a steward, not a mistake."""
@@ -772,7 +750,6 @@ async def test_the_same_pardon_for_another_driver_is_allowed(tmp_path):
 
 
 @pytest.mark.parametrize("typed", ["<@&987654321098765432> agreed", "@everyone agreed"])
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_group_mention_in_the_justification_is_refused(tmp_path, typed):
     """Refused as a penalty's texts are. The log channel it goes to notifies nobody, so this
     is one rule for every text a steward types rather than a ping prevented. Nothing is staged
@@ -789,7 +766,6 @@ async def test_a_group_mention_in_the_justification_is_refused(tmp_path, typed):
     refresh.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_driver_mention_in_the_justification_is_staged(tmp_path):
     db_path = await _make_db(tmp_path, name="driver_mention")
     state = _state(db_path)
@@ -799,7 +775,6 @@ async def test_a_driver_mention_in_the_justification_is_staged(tmp_path):
     assert len(state.staged_pardons) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_an_emoji_in_the_justification_is_refused(tmp_path):
     """One rule for every text a steward types, though this one is only ever logged. Nothing is
     staged and the one line written is the refusal's (#482)."""
@@ -814,7 +789,6 @@ async def test_an_emoji_in_the_justification_is_refused(tmp_path):
     assert line.startswith("⛔ the “Attendance Pardon” form"), line
 
 
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_a_channel_mention_in_the_justification_is_refused(tmp_path):
     db_path = await _make_db(tmp_path, name="channel_mention")
     state = _state(db_path)
@@ -860,7 +834,6 @@ _PARDON_REFUSALS = [
 
 
 @pytest.mark.parametrize("db, staged, typed", _PARDON_REFUSALS)
-@pytest.mark.xfail(strict=True, reason=_FORM_NOT_YET)
 async def test_every_refused_pardon_form_is_recorded(tmp_path, db, staged, typed):
     """The steward Alex fills in the Attendance Pardon form of round 3's penalty review (Pro)
     and is refused: the reports are already approved, the justification mentions @everyone, the driver has no profile here or no
