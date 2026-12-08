@@ -635,7 +635,7 @@ bot is down.
       ```
       <you> | AMEND_STAGE_1 | Recorded
         season: 1, division: 'Division 1'
-        round: 1, sessions: FEATURE_RACE=Standard
+        round: 1, sessions: Race=Standard
         Corrected classification recorded. Nothing is published until the report and appeal stages are approved.
       ```
     - Nothing in the league's channels.

@@ -2692,7 +2692,7 @@ paste of step 138 ready before step 137.
        - the opening, with a **❌ Cancel Amendment** button:
          ```
          📋 **Amend Results — Round 1 (Division 1)**
-         Sessions: Feature Race.
+         Sessions: Race.
          **Stage 1 of 3.** Paste each session's corrected results when asked, in the same format as a first submission — the two sanction columns amendments used to take have been withdrawn. The reports and appeals of these sessions are reviewed together in the two stages that follow.
          Click **❌ Cancel Amendment** to abort and delete this channel.
          ```
@@ -2745,7 +2745,7 @@ paste of step 138 ready before step 137.
        ```
        <you> | AMEND_STAGE_1 | Recorded
          season: 1, division: 'Division 1'
-         round: 1, sessions: FEATURE_RACE=Standard
+         round: 1, sessions: Race=Standard
          Corrected classification recorded. Nothing is published until the report and appeal stages are approved.
        ```
      - Nothing in the league's channels. With two configurations attached, the amended session
