@@ -172,7 +172,7 @@ _TEAM_ROLE_GARBLED = {"was_shorthand": "Ferrari", "was_full_name": "Scuderia Fer
                       "role_name": "Ferrari"}
 #: `/team remove` of Ferrari.
 _TEAM_REMOVED = {"shorthand": "Ferrari", "full_name": "Scuderia Ferrari"}
-#: `/team reserve-role`, the role id stored as no number: a bug's `int()` refuses it.
+#: `/team modify` on the Reserve team, the role id stored as no number: a bug's `int()` refuses it.
 _RESERVE_ROLE_GARBLED = {"role_id": "x", "role_name": "Reserve"}
 
 
@@ -288,7 +288,7 @@ CATCHES = [
     pytest.param(_team_save("team_modify_change", _TEAM_ROLE_GARBLED),
                  id="team modify save, a role id no number"),
     pytest.param(_team_save("team_reserve_role_change", _RESERVE_ROLE_GARBLED),
-                 id="team reserve-role save, a role id no number"),
+                 id="team reserve role save, a role id no number"),
     pytest.param(_reassign_checked, id="driver reassign check"),
     pytest.param(_reassign_merge_hook_faulted, id="driver reassign save, a merge hook's fault"),
     pytest.param(_tiers_checked, id="season approval's tier check"),
