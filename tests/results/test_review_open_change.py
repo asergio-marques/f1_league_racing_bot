@@ -118,8 +118,10 @@ async def _make_db(
     prompt: int | None = None,
     resubmitting: bool = False,
     appeals_prompt: int | None = None,
+    round_format: str = "NORMAL",
 ) -> str:
-    """Division 11 (Pro) of season 1, its round 3 at Silverstone with its submission channel open.
+    """Division 11 (Pro) of season 1, its round 3 at Silverstone with its submission channel open,
+    a round of *round_format*.
     Lewis (101) won each race session and Max (102) came second. Where *results_posted* is set, the
     interim results went out before, as message 8800 in the results channel."""
     db_path = os.path.join(str(tmp_path), f"{name}.db")
@@ -139,9 +141,9 @@ async def _make_db(
         await seed_team_instances(db, DIVISION_ID, 3001)
         await db.execute(
             "INSERT INTO rounds (id, division_id, round_number, scheduled_at, format, "
-            "track_name, status) VALUES (?, ?, 3, '2026-02-01T18:00:00+00:00', 'NORMAL', "
+            "track_name, status) VALUES (?, ?, 3, '2026-02-01T18:00:00+00:00', ?, "
             "'Silverstone', ?)",
-            (ROUND_ID, DIVISION_ID, round_status),
+            (ROUND_ID, DIVISION_ID, round_format, round_status),
         )
         await db.execute(
             "INSERT INTO round_submission_channels (round_id, channel_id, created_at, "
@@ -729,10 +731,17 @@ async def test_the_sessions_are_offered_in_racing_order(tmp_path):
     assert _prompt_view(league).state.session_types_present == list(SessionType)
 
 
-async def test_the_state_carries_the_round_and_division_it_describes(tmp_path):
+@pytest.mark.parametrize("round_format, is_sprint", [
+    pytest.param("NORMAL", False, id="normal",
+                 marks=pytest.mark.xfail(strict=True, reason="#720: the review state has no is_sprint")),
+    pytest.param("SPRINT", True, id="sprint",
+                 marks=pytest.mark.xfail(strict=True, reason="#720: the review state has no is_sprint")),
+])
+async def test_the_state_carries_the_round_and_division_it_describes(tmp_path, round_format, is_sprint):
     """Every prompt the steward sees is titled from these, and the round number is what
-    tells two reviews open at once apart."""
-    league = await _league(tmp_path, name="open_state", config_row=False)
+    tells two reviews open at once apart. Whether the round is a sprint says how its sessions
+    are named: "Race" on a normal round, "Feature Race" on a sprint round (#720)."""
+    league = await _league(tmp_path, name="open_state", config_row=False, round_format=round_format)
 
     await _open(league)
 
@@ -742,6 +751,7 @@ async def test_the_state_carries_the_round_and_division_it_describes(tmp_path):
     assert state.round_number == 3
     assert state.division_name == "Pro"
     assert state.submission_channel_id == SUBMISSION_CHANNEL
+    assert state.is_sprint is is_sprint
 
 
 @pytest.mark.parametrize(
