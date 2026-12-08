@@ -26,7 +26,7 @@ confirmed to its end, so a switch-off asked before that and run after it is refu
 the ask already gives (`configuration_fixed_refusal`).
 
 The permission overwrites the bot applied to the signup channel are cleared by a job of this
-change, `clear_overwrites`, planned by the switch-off once it has turned the module off. They go
+change, `narrow_overwrites`, planned by the switch-off once it has turned the module off. They go
 only with the module: a switch-off that is refused when it runs, waits behind a stopped queue or
 is discarded leaves the channel as the module needs it (visible to the league's roles alone, the
 bot able to post in it), which the signup specification requires while the module is on. The
@@ -98,7 +98,7 @@ log = logging.getLogger(__name__)
 
 KIND = module_off("signup")
 SWITCH_OFF = "switch_off"
-CLEAR_OVERWRITES = "clear_overwrites"
+NARROW_OVERWRITES = "narrow_overwrites"
 OFF_LINE = "off_line"
 #: How the close this change runs is audited: a close a member's switch-off forced.
 AUDIT_FORCE_CLOSE = "SIGNUP_FORCE_CLOSE"
@@ -119,10 +119,10 @@ PERMISSIONS_LEFT = (
     "Permissions the bot set on the signup channel <#{channel_id}> could not be removed: "
     "remove them by hand."
 )
-#: The same, for the log line `clear_overwrites` writes. A notice beside the switch-off's outcome
+#: The same, for the log line `narrow_overwrites` writes. A notice beside the switch-off's outcome
 #: line, never a second outcome: the module is off and that line says Success, so this one takes
 #: the notice's place in the job line (as `drawn_notices_line` does) rather than an outcome's. It
-#: comes before the outcome line when the window was open, since `clear_overwrites` runs ahead of
+#: comes before the outcome line when the window was open, since `narrow_overwrites` runs ahead of
 #: `off_line`, and after it otherwise, the outcome then being `switch_off`'s own.
 PERMISSIONS_LEFT_LINE = (
     "Permissions left on the signup channel <#{channel_id}>: remove them by hand."
@@ -140,7 +140,7 @@ NOT_TURNED_OFF = (
 )
 
 __all__ = [
-    "ALREADY_DISABLED", "CLEAR_OVERWRITES", "KIND", "OFF_LINE", "SWITCH_OFF", "signup_off_change",
+    "ALREADY_DISABLED", "NARROW_OVERWRITES", "KIND", "OFF_LINE", "SWITCH_OFF", "signup_off_change",
 ]
 
 
@@ -226,7 +226,7 @@ def signup_off_change(
                 *disarming(wizards, close_timer=config is not None),
                 *(
                     () if channel_id is None
-                    else (PlannedStep(CLEAR_OVERWRITES, {"channel_id": int(channel_id)}),)
+                    else (PlannedStep(NARROW_OVERWRITES, {"channel_id": int(channel_id)}),)
                 ),
             ),
             follow_ons=(
@@ -238,7 +238,7 @@ def signup_off_change(
             ),
         )
 
-    async def clear_overwrites(ctx: StepContext) -> StepResult:
+    async def narrow_overwrites(ctx: StepContext) -> StepResult:
         """Clear what `/signup channel` applied to the signup channel: everyone's, the bot's, the
         base role's, the interaction role's and the league admin role's. Each is tried on its own
         and a refusal logged and told, never raised: the line names the channel as a notice beside
@@ -295,7 +295,7 @@ def signup_off_change(
     async def describe_switch_off(_ctx: StepContext) -> str:
         return "turning the signup module off"
 
-    async def describe_clear(_ctx: StepContext) -> str:
+    async def describe_narrow(_ctx: StepContext) -> str:
         return "clearing the signup channel's permissions"
 
     async def describe_line(_ctx: StepContext) -> str:
@@ -321,7 +321,7 @@ def signup_off_change(
         text += "".join(
             "\n⚠️ " + PERMISSIONS_LEFT.format(channel_id=view.payload["channel_id"])
             for view in ctx.steps
-            if view.name == CLEAR_OVERWRITES and (view.result or {}).get("left")
+            if view.name == NARROW_OVERWRITES and (view.result or {}).get("left")
         )
         if failed:
             lead = "The window is closed" if window_was_closed(ctx.steps) else "The module is off"
@@ -338,8 +338,8 @@ def signup_off_change(
         DISARM_TIMERS: disarm_timers_step(
             cancel_timers=cancel_timers, cancel_close_timer=cancel_close_timer
         ),
-        CLEAR_OVERWRITES: Step(
-            CLEAR_OVERWRITES, StepKind.ACT, clear_overwrites, describe=describe_clear
+        NARROW_OVERWRITES: Step(
+            NARROW_OVERWRITES, StepKind.ACT, narrow_overwrites, describe=describe_narrow
         ),
         OFF_LINE: Step(OFF_LINE, StepKind.SAVE, off_line, describe=describe_line),
     }

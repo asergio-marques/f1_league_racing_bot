@@ -103,7 +103,6 @@ OTHER = 107
 
 #: Why a test fails until #800 is built.
 NARROWS = "#800: the switch-off still clears every overwrite rather than narrowing two roles'"
-RENAMED = "#800: the switch-off's job is still `clear_overwrites`"
 REWORDED = "#800: the switch-off still says the bot's permissions are removed"
 MOVED_WHILE_OFF = "#800: a base role changed while signup is off still leaves the kept channel alone"
 
@@ -507,7 +506,6 @@ async def test_a_window_closed_since_the_ask_refuses_the_switch_off(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 async def test_closed_signups_are_not_force_closed_again(tmp_path):
     """Closing transitions every in-progress driver and posts into their channels; running it
     over an already-closed signup would notice nobody and post nothing. With the window closed,

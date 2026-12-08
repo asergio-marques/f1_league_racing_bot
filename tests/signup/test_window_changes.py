@@ -1208,7 +1208,6 @@ async def test_a_wind_down_its_check_will_drop_holds_no_close_back(tmp_path, ask
     assert not [line for line in lines if line.startswith("⛔")], lines
 
 
-@pytest.mark.xfail(strict=True, reason="#800: the switch-off's job is still `clear_overwrites`")
 async def test_disabling_signup_closes_the_window_and_switches_the_module_off_as_jobs(tmp_path):
     """Kimi is still filling in the wizard, the window left open by a season's end whose close was
     discarded, and the new season is in Configuration, the stage at which the signup module may
