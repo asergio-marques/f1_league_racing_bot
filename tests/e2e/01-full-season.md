@@ -901,8 +901,8 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       <you> | PENALTY_REVIEW_APPROVED | Success
         round: 1 (Division 1)
         penalties: 1
-        old=<JSON: status AWAITING_REPORT_VERDICTS, Rossi's position and points before>
-        new=<JSON: status AWAITING_APPEAL_VERDICTS, Rossi now fourth, and the penalty>
+        old=<JSON: status AWAITING_REPORT_VERDICTS; Rossi once, his championship points, and each session by name with his position, points and time penalties in seconds, before>
+        new=<JSON: status AWAITING_APPEAL_VERDICTS; Rossi likewise, now fourth with his time penalty in seconds; and the penalty>
       ```
       and any notice blocks. No attendance sanction: Adam Archer's 3 is short of the
       auto-reserve threshold of 5, and the prompt and its question carried no warning.
