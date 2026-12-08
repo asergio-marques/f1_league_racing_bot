@@ -113,14 +113,15 @@ WINDOW_CHANGED = (
 NOTHING_CHANGED = "Nothing was changed: the signup module is still on."
 SWITCHED_OFF = (
     "✅ Signup module disabled. Its channel, time slots and question settings are kept, and so "
-    "are the league's base role and driver role. The permissions the bot set on the channel are "
-    "removed, and put back when the module is switched on again."
+    "are the league's base role and driver role. The channel stays hidden as it was; the "
+    "interaction role and the league admin role are no longer given Send Messages there, which "
+    "switching the module on again gives back."
 )
-#: What a permission Discord would not remove from the signup channel leaves, for the reply, with
+#: What a permission Discord would not change on the signup channel leaves, for the reply, with
 #: the channel named.
 PERMISSIONS_LEFT = (
-    "Permissions the bot set on the signup channel <#{channel_id}> could not be removed: "
-    "remove them by hand."
+    "The interaction role and the league admin role could not be taken off Send Messages on the "
+    "signup channel <#{channel_id}>: remove it by hand."
 )
 #: The same, for the log line `narrow_overwrites` writes. A notice beside the switch-off's outcome
 #: line, never a second outcome: the module is off and that line says Success, so this one takes
@@ -128,7 +129,7 @@ PERMISSIONS_LEFT = (
 #: comes before the outcome line when the window was open, since `narrow_overwrites` runs ahead of
 #: `off_line`, and after it otherwise, the outcome then being `switch_off`'s own.
 PERMISSIONS_LEFT_LINE = (
-    "Permissions left on the signup channel <#{channel_id}>: remove them by hand."
+    "Send Messages left on the signup channel <#{channel_id}>: remove it by hand."
 )
 
 #: What a close that went wrong in the signup channel leaves, one sentence each, for the reply and
