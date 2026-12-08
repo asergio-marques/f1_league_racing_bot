@@ -1181,13 +1181,7 @@ async def test_a_cascade_with_attendance_already_off_turns_off_results_alone(tmp
 _HANDED_KIND = "test.attendance_follow_on"
 
 
-@pytest.mark.parametrize("cascade", [
-    False,
-    pytest.param(True, marks=pytest.mark.xfail(
-        strict=True,
-        reason="#801: the cascade does not yet ask the follow-on attendance's switch-off gives back",
-    )),
-])
+@pytest.mark.parametrize("cascade", [False, True])
 async def test_the_cascade_asks_the_follow_on_attendance_s_switch_off_gives_back(
     tmp_path, monkeypatch, cascade,
 ):

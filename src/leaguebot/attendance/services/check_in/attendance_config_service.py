@@ -27,7 +27,9 @@ from leaguebot.attendance.models.attendance import (
     NO_ANSWER,
     RsvpEmbedMessage,
 )
+from leaguebot.attendance.services.check_in.check_in_withdrawn import check_in_withdrawn_follow_on
 from leaguebot.attendance.services.settings.module_switch_settings import attendance_enabled_on
+from leaguebot.framework.models.change import FollowOn
 from leaguebot.framework.db.database import get_connection
 from leaguebot.attendance.models.attendance import AttendanceWindows
 from leaguebot.core.services.drivers.driver_service import profile_id_of_current_account
@@ -249,8 +251,11 @@ class AttendanceService:
             autosack_threshold=_nullable("autosack_threshold"),
         )
 
-    async def switch_off_on(self, db: aiosqlite.Connection) -> bool:
-        """Turn the module off on *db* without committing, and say whether it was on.
+    async def switch_off_on(self, db: aiosqlite.Connection) -> tuple[bool, FollowOn | None]:
+        """Turn the module off on *db* without committing, and say whether it was on, with the
+        follow-on to ask once the save is through where it was: the withdrawal of the check-in
+        calls still standing (`check_in_withdrawn_follow_on`), which the plain switch-off asks in
+        a step of its own and the cascade has results ask, neither naming its kind.
 
         The flag goes down; the settings row, with its timings, penalties and thresholds, and
         every division's check-in and attendance channels are kept for the switch-on (Principle
@@ -264,7 +269,7 @@ class AttendanceService:
         was_on = await attendance_enabled_on(db)
         await db.execute("UPDATE attendance_config SET module_enabled = 0")
         await db.execute("UPDATE attendance_division_config SET attendance_message_id = NULL")
-        return was_on
+        return was_on, (check_in_withdrawn_follow_on() if was_on else None)
 
     # ── Division-level config ──────────────────────────────────────────────
 

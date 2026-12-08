@@ -44,8 +44,6 @@ import aiosqlite
 import discord
 
 from leaguebot.attendance.models.switch import SWITCH_KEY
-from leaguebot.attendance.services.check_in.check_in_changes import TAKE_DOWN_CALL
-from leaguebot.attendance.services.check_in.check_in_clean_up import take_down_steps
 from leaguebot.core.models.division import Division
 from leaguebot.core.services.cancellations.cancellation_notice_service import (
     NoticeFailure,
@@ -91,6 +89,10 @@ POST_WITHDRAWAL_NOTE = "post_withdrawal_note"
 #: The outcome the log line of a withdrawal wears.
 WITHDRAWN = "Check-in calls withdrawn"
 
+#: The command the withdrawal's line wears, whichever route asked it: attendance's own switch-off,
+#: or the one results' switch-off cascades into.
+_COMMAND = "/module disable attendance"
+
 #: The command that sets a division's check-in channel, named where the note found none set.
 _CHANNEL_COMMAND = "/attendance channel rsvp"
 
@@ -106,11 +108,11 @@ def withdrawal_note(division_name: str) -> str:
     )
 
 
-def check_in_withdrawn_follow_on(command: str, what: str) -> FollowOn:
-    """The follow-on an attendance switch-off asks: the withdrawal, naming *command* (the one the
-    log line wears) and *what* it follows."""
+def check_in_withdrawn_follow_on() -> FollowOn:
+    """The follow-on an attendance switch-off asks, however it is reached: the withdrawal. It
+    carries nothing, the line it writes naming attendance's own command."""
     return FollowOn(
-        CHECK_IN_WITHDRAWN, {"command": command}, f"Withdrawing the check-in calls after {what}"
+        CHECK_IN_WITHDRAWN, {}, "Withdrawing the check-in calls after attendance was switched off"
     )
 
 
@@ -156,7 +158,14 @@ def check_in_withdrawn_change(
     **Its steps run while attendance is off** (see the module docstring): its check drops it where
     attendance is on again or no season is live. Not repeatable: a second ask before the first
     starts is dropped, the first finding every call standing then.
+
+    The take-down's modules are imported here, not at the head of the file: attendance's switch
+    and its config service import this file for the follow-on and for what stands, and those
+    modules import them back.
     """
+    from leaguebot.attendance.services.check_in.check_in_changes import TAKE_DOWN_CALL
+    from leaguebot.attendance.services.check_in.check_in_clean_up import take_down_steps
+
     take_down = dataclasses.replace(
         take_down_steps(seasons=seasons, modules=modules, deletes=deletes)[TAKE_DOWN_CALL],
         still_due=None,
@@ -275,7 +284,7 @@ def check_in_withdrawn_change(
                     f"(ids {', '.join(ids)})",
                 ))
         return (
-            f"{ctx.named} | {ctx.payload.get('command', '?')} | {WITHDRAWN}"
+            f"{ctx.named} | {_COMMAND} | {WITHDRAWN}"
             + records
             + failure_log_lines(failures),
         )

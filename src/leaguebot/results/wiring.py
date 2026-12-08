@@ -21,6 +21,7 @@ import aiosqlite
 from leaguebot.image.services.render.image_drawing import as_image_drawing
 
 if TYPE_CHECKING:
+    from leaguebot.framework.models.change import FollowOn
     from leaguebot.framework.services.switches.module_service import ModuleService
     from leaguebot.framework.utils.hooks import StartUpStep
     from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
@@ -359,13 +360,14 @@ def register_change_types(
     bot: "LeagueBot",
     *,
     attendance: "AttendanceAfterReview",
-    attendance_off_on: Callable[[aiosqlite.Connection], Awaitable[bool]],
+    attendance_off_on: Callable[[aiosqlite.Connection], Awaitable[tuple[bool, FollowOn | None]]],
 ) -> None:
     """Make the queue known results' change types and settings.
 
     Results reaches attendance only through what the entry point hands it: *attendance* is
     attendance's share of a round's review (`AttendanceAfterReview`), and *attendance_off_on* its
-    switch-off, which results turned off carries out for it.
+    switch-off, which results turned off carries out for it, and which gives back the follow-on that
+    attendance asks of its switch-off, for results to ask as given.
     """
     from leaguebot.core.services.seasons.season_lifecycle_service import steps_of_the_modules
     from leaguebot.framework.services.queue.setting_change import setting_change
