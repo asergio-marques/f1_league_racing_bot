@@ -57,10 +57,16 @@ _CONFIG_REMOVE = "`/results config remove`"
 _SCOPE_SEASON = "SEASON"
 _SCOPE_SERVER = "SERVER"
 
+# The choices are named bare, Season and Server, so that they are quick to pick and to type; the
+# difference between the two stores is told once, in the option's description (#780).
 _SCOPE_CHOICES = [
-    app_commands.Choice(name="Season (what this season scores by)", value=_SCOPE_SEASON),
-    app_commands.Choice(name="Server (what this server holds)", value=_SCOPE_SERVER),
+    app_commands.Choice(name="Season", value=_SCOPE_SEASON),
+    app_commands.Choice(name="Server", value=_SCOPE_SERVER),
 ]
+_SCOPE_DESCRIPTION = (
+    "Season: the copy this season scores by. "
+    "Server: what you edit, and what next season starts from"
+)
 
 
 class BulkConfigSessionModal(LeagueModal, title="Bulk Set Session Points"):
@@ -454,7 +460,7 @@ class ConfigCommands(ResultsSubgroup):
     @config_group.command(
         name="list", description="List the points configurations a store holds."
     )
-    @app_commands.describe(scope="Which store to read — the season's, or this server's")
+    @app_commands.describe(scope=_SCOPE_DESCRIPTION)
     @app_commands.choices(scope=_SCOPE_CHOICES)
     @league_manager_only
     @changes_nothing
@@ -509,7 +515,7 @@ class ConfigCommands(ResultsSubgroup):
 
     @config_group.command(name="view", description="View a points config from a chosen store.")
     @app_commands.describe(
-        scope="Which store to read \u2014 the season's, or this server's",
+        scope=_SCOPE_DESCRIPTION,
         name="Config name",
         session="Optional: filter to a specific session type",
     )
