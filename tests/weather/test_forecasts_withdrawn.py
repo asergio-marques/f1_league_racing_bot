@@ -147,11 +147,18 @@ async def test_a_weather_switch_off_replaces_each_standing_forecast_with_one_not
     and the queue runs: the reply gains the line that the forecasts still posted will be replaced
     by a note; Pro's forecast channel is sent one note, silent and mentioning nobody, before
     anything is deleted; then every message, both parts of Phase 2 included, is deleted from it
-    and no forecast record is left. Nothing is sent to Am's forecast channel."""
+    and no forecast record is left. Nothing is sent to Am's forecast channel. What weather keeps
+    stays: round 2's recorded Phase 3 result, Pro's forecast channel and the league's phase
+    deadlines (Phase 1 four days out, Phase 2 one day, Phase 3 three hours)."""
     from tests.support.settings_league import last_said
 
     league = await _league(tmp_path)
     standing = await _standing_in_pro(league)
+    await league.write(
+        "INSERT INTO phase_results (round_id, phase_number, payload, status, created_at) "
+        "VALUES (?, 3, '{}', 'ACTIVE', ?)", round_id(PRO, 2), league.clock.now.isoformat())
+    await league.write("INSERT OR REPLACE INTO weather_pipeline_config "
+                       "(id, phase_1_days, phase_2_days, phase_3_hours) VALUES (1, 4, 1, 3)")
 
     asked = await _switch_off(league)
 
@@ -167,6 +174,13 @@ async def test_a_weather_switch_off_replaces_each_standing_forecast_with_one_not
     assert not set(standing.values()) & set(league.channel(PRO_FORECAST).messages)
     assert await _forecast_rows(league) == []
     assert _sends(league, AM_FORECAST) == []
+    results = await league.rows("SELECT round_id, phase_number, status FROM phase_results")
+    assert results == [{"round_id": round_id(PRO, 2), "phase_number": 3, "status": "ACTIVE"}]
+    [pro] = await league.rows("SELECT forecast_channel_id FROM divisions WHERE id = ?", PRO)
+    assert pro["forecast_channel_id"] == PRO_FORECAST
+    assert await league.rows(
+        "SELECT phase_1_days, phase_2_days, phase_3_hours FROM weather_pipeline_config"
+    ) == [{"phase_1_days": 4, "phase_2_days": 1, "phase_3_hours": 3}]
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_YET)

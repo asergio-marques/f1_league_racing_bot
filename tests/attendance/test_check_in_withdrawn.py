@@ -130,10 +130,17 @@ async def test_an_attendance_switch_off_replaces_each_standing_call_with_one_not
     note, silent and mentioning nobody, before anything is deleted; then the call, its last
     notice and its reserve announcement are each deleted from it, and the call's record is
     forgotten while Lewis's and Max's answers are kept. Round 3's check-in (Lewis accepted, Max
-    no answer) is written to the log channel. Nothing is sent to Am's check-in channel."""
+    no answer) is written to the log channel. Nothing is sent to Am's check-in channel. Pro's
+    attendance sheet (6040), standing in Pro's attendance channel, is neither deleted nor sent
+    again, and both of Pro's channels stay set."""
     from tests.support.settings_league import last_said
 
     league = await ongoing_league(tmp_path, attendance=True)
+    sheet_channel = DIVISIONS[PRO][3].attendance
+    await league.write(
+        "UPDATE attendance_division_config SET attendance_message_id = '6040', "
+        "attendance_message_channel_id = ? WHERE division_id = ?", str(sheet_channel), PRO)
+    league.channel(sheet_channel).seed(6040, "Pro's attendance sheet")
 
     asked = await _switch_off(league)
 
@@ -156,6 +163,13 @@ async def test_an_attendance_switch_off_replaces_each_standing_call_with_one_not
     assert CHECKIN_HEAD in log
     assert "<@101>" in log and "<@102>" in log
     assert _sends(league, AM_CHECKIN) == []
+    assert 6040 in league.channel(sheet_channel).messages
+    assert not [event for event in league.events if event[1] == sheet_channel]
+    [channels] = await league.rows(
+        "SELECT rsvp_channel_id, attendance_channel_id FROM attendance_division_config "
+        "WHERE division_id = ?", PRO)
+    assert channels == {"rsvp_channel_id": str(PRO_CHECKIN),
+                        "attendance_channel_id": str(sheet_channel)}
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_YET)
