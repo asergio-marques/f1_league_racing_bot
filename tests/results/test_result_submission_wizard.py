@@ -45,8 +45,10 @@ first, and a channel Discord refuses to create, are pinned in `test_submission_o
 
 **The last paste asks the change queue to open the penalty review** (#439, slice 2):
 `results.review.open` is asked rather than the review opened in place, and, since a paste
-answers no interaction, the submission channel is told that the review is being opened, with its
-job number and, where the league's queue is stopped, the job it is stopped at (results :382).
+answers no interaction, the submission channel is told that the provisional results and standings
+are being posted, the penalty review following, with its job number and, where the league's queue
+is stopped, the job it is stopped at (results spec, "Penalties and appeals are settled in the
+submission channel").
 """
 from __future__ import annotations
 
@@ -547,16 +549,29 @@ async def test_the_round_is_handed_to_penalty_review(tmp_path, monkeypatch):
     assert ("delete_channel", SUBMISSION_CHANNEL) not in [event[:2] for event in league.events]
 
 
+_NOT_YET_POSTING = "#727: the last paste still says only that the penalty review is being opened"
+
+
 @pytest.mark.parametrize(
     "stopped",
-    [pytest.param(False, id="queue_clear"), pytest.param(True, id="queue_stopped")],
+    [
+        pytest.param(
+            False, id="queue_clear",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_POSTING),
+        ),
+        pytest.param(
+            True, id="queue_stopped",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_POSTING),
+        ),
+    ],
 )
-async def test_the_last_paste_says_in_the_channel_that_the_review_is_being_opened(
+async def test_the_last_paste_says_in_the_channel_that_the_results_are_being_posted(
     tmp_path, monkeypatch, stopped,
 ):
-    """A paste answers no interaction, so the channel is told: the penalty review is being
-    opened, with its job number, and, where the league's queue is stopped, the job it is
-    stopped at."""
+    """A paste answers no interaction, so the channel is told: the provisional results and
+    standings are being posted, the penalty review following, with its job number, and, where
+    the league's queue is stopped, that they are posted once the job it is stopped at is
+    cleared."""
     league = await _paste_league(tmp_path, monkeypatch)
     await _paste(league, QUALI_PASTE)
     blocker = None
@@ -568,14 +583,19 @@ async def test_the_last_paste_says_in_the_channel_that_the_review_is_being_opene
 
     [review] = await _review_asks(league)
     first_job = min(step["id"] for step in await step_rows(league.db_path, review["id"]))
-    lines = [line for line in _sub_said(league).splitlines()
-             if "penalty review" in line.lower() and "being opened" in line.lower()]
+    lines = [line for line in _sub_said(league).splitlines() if line.startswith("⏳ Posting")]
     assert len(lines) == 1
-    assert f"job #{first_job}" in lines[0]
+    opening = (
+        "⏳ Posting the provisional results and standings; the penalty review follows "
+        f"(job #{first_job})."
+    )
     if blocker is not None:
-        assert f"job #{blocker['id']}" in lines[0]
-        assert "stopped" in lines[0]
+        assert lines[0] == (
+            f"{opening} The queue is stopped at job #{blocker['id']}, "
+            "so they are posted once that job is cleared."
+        )
     else:
+        assert lines[0] == opening
         assert "stopped" not in lines[0]
 
 
