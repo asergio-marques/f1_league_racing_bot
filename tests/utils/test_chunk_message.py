@@ -100,29 +100,57 @@ def test_a_record_too_long_for_one_message_is_divided_between_its_entries(block,
     assert "\n".join(parts) == block
 
 
-def test_a_line_too_long_for_one_message_alone_is_the_only_thing_cut():
-    """One record, in records mode: a heading, then three outputs at two spaces each with a `↳`
-    reason at six, the middle output's reason 2,100 characters on its own. Every part fits the
-    limit, the heading opens the first part, every other line arrives whole within one part, and
-    every character of the record arrives once, in order: only the over-long line is cut."""
-    long_line = "      ↳ Reason B: " + "v" * 2082
-    block = "\n".join(
+def _long_reason_block() -> str:
+    """A heading, then three outputs at two spaces each with a `↳` reason at six, the middle
+    output's reason 2,100 characters on its own."""
+    return "\n".join(
         [
             "**Output aspects**",
             "  ⚠️ Output A",
             "      ↳ Reason A: " + "w" * 56,
             "  ⚠️ Output B",
-            long_line,
+            "      ↳ Reason B: " + "v" * 2082,
             "  ⚠️ Output C",
             "      ↳ Reason C: " + "y" * 56,
         ]
     )
 
+
+def _long_heading_block() -> str:
+    """A heading 2,100 characters on its own, then three outputs at two spaces beneath it, each
+    with a `↳` reason at six."""
+    return "\n".join(
+        [
+            "**Output aspects** " + "h" * 2081,
+            "  ⚠️ Output A",
+            "      ↳ Reason A: " + "w" * 56,
+            "  ⚠️ Output B",
+            "      ↳ Reason B: " + "x" * 56,
+            "  ⚠️ Output C",
+            "      ↳ Reason C: " + "y" * 56,
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        pytest.param(_long_reason_block(), id="a reason too long for one message"),
+        pytest.param(_long_heading_block(), id="a first line too long with lines beneath it"),
+    ],
+)
+def test_a_line_too_long_for_one_message_alone_is_the_only_thing_cut(block):
+    """One record, in records mode, holding one line longer than a message on its own. Every
+    part fits the limit, the record's first line (as much of it as fits) opens the first part,
+    every other line arrives whole within one part, and every character of the record arrives
+    once, in order: only the over-long line is cut."""
+    long_lines = [line for line in block.split("\n") if len(line) > 1990]
+
     parts = chunk_message(block, records=True)
 
     assert all(len(part) <= 1990 for part in parts)
-    assert parts[0].split("\n")[0] == "**Output aspects**"
+    assert parts[0].split("\n")[0] == block.split("\n")[0][:1990]
     for line in block.split("\n"):
-        if line != long_line:
+        if line not in long_lines:
             assert any(line in part.split("\n") for part in parts), line[:40]
     assert "".join(parts).replace("\n", "") == block.replace("\n", "")
