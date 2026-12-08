@@ -785,13 +785,18 @@ async def test_every_results_rounds_amend_refusal_reaches_the_log_channel(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#720: the amendment's next paste prompt names a normal round's Race by the fixed map",
+)
 async def test_the_chosen_sessions_are_pasted_in_turn_and_written_together(tmp_path, monkeypatch):
     """A round's reports and appeals are reviewed together, so the sessions being corrected are
     re-entered one after another, in running order whatever order they were ticked in, and written
     in one go once every paste is in. Alex amends round 3's Feature Race and Qualifying, ticked in
     that order. Once the queue runs, the amendment records them Qualifying first, and the first
     prompt asks for the Qualifying. After his Qualifying paste nothing is written, Lewis still
-    ahead, and the Feature Race is asked for; after his Feature Race paste, Max is ahead."""
+    ahead, and the Feature Race is asked for, as the normal round names it, "**Race**" (#720);
+    after his Feature Race paste, Max is ahead."""
     league = await _league(tmp_path, monkeypatch, qualifying=True)
 
     await _ask_open(league, sessions=("FEATURE_RACE", "FEATURE_QUALIFYING"))
@@ -804,7 +809,7 @@ async def test_the_chosen_sessions_are_pasted_in_turn_and_written_together(tmp_p
 
     assert await _winner(league) == LEWIS
     assert await _drafts(league) == ["FEATURE_QUALIFYING"]
-    assert "Feature Race" in _texts(league)[-1]
+    assert _texts(league)[-1].startswith("**Race** — "), _texts(league)[-1]
 
     await _type(league, RACE_PASTE)
 

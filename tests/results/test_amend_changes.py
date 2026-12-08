@@ -368,14 +368,29 @@ async def test_an_amendment_refused_when_it_runs_says_why(tmp_path, monkeypatch)
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize(
+    ("round_format", "asked"),
+    [
+        pytest.param(
+            "NORMAL", '**Race** — paste the corrected results for this session.', id="normal",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#720: the amendment's next paste prompt names a normal round's Race by the fixed map",
+            ),
+        ),
+        pytest.param("SPRINT", '**Feature Race** — paste the corrected results for this session.', id="sprint"),
+    ],
+)
 async def test_each_amended_paste_is_deleted_and_saved_as_a_draft_by_its_turn(
-    tmp_path, monkeypatch,
+    tmp_path, monkeypatch, round_format, asked,
 ):
     """Alex amends round 3's Qualifying and Feature Race, and pastes the Qualifying. His message
     is marked ⏳ at once and a turn is asked on the amendment's lane; nothing is saved yet. When the
     turn runs, his paste is deleted, the Qualifying is saved as a draft of the amendment, the
-    round's own results are untouched, and the Feature Race's prompt follows."""
-    league = await _league(tmp_path, monkeypatch, qualifying=True)
+    round's own results are untouched, and the Feature Race's prompt follows, naming it as the
+    round does (#720): "**Race** — paste the corrected results for this session." on a normal
+    round, "**Feature Race** — …" on a sprint round."""
+    league = await _league(tmp_path, monkeypatch, qualifying=True, round_format=round_format)
     await _ask_open(league, sessions=("FEATURE_QUALIFYING", "FEATURE_RACE"))
 
     message = await _type(league, QUALI_PASTE, run=False)
@@ -391,23 +406,39 @@ async def test_each_amended_paste_is_deleted_and_saved_as_a_draft_by_its_turn(
     assert message.gone
     assert await _drafts(league) == ["FEATURE_QUALIFYING"]
     assert await _winner(league) == LEWIS
-    assert "Feature Race" in _texts(league)[-1]
+    assert _texts(league)[-1] == asked
 
 
 @pytest.mark.parametrize("held", [
         pytest.param(False, id="at any time"),
         pytest.param(True, id="during the catch-up after a restart"),
     ])
-async def test_an_amended_paste_while_its_turn_waits_is_turned_away(tmp_path, monkeypatch, held):
+@pytest.mark.parametrize(
+    ("round_format", "waiting"),
+    [
+        pytest.param(
+            "NORMAL", 'earlier paste for Race', id="normal",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#720: the waiting refusal names a normal round's Race by the fixed map",
+            ),
+        ),
+        pytest.param("SPRINT", 'earlier paste for Feature Race', id="sprint"),
+    ],
+)
+async def test_an_amended_paste_while_its_turn_waits_is_turned_away(
+    tmp_path, monkeypatch, held, round_format, waiting,
+):
     """Alex pastes the Feature Race, and before its turn has run pastes it again. The second
     message is turned away at once: deleted, with a note in the channel, and no second turn is
     asked; the first stays marked ⏳. The refusal is logged: one ⛔ line naming Alex, round 3 and
-    the Feature Race still waited on (results :257). So too just after a restart, while the
-    catch-up holds the first paste's turn: the second is turned away all the same, and the first
-    is asked once the catch-up ends."""
+    the session still waited on (results :257), named as the round does (#720): "an earlier
+    paste for Race" on a normal round, "for Feature Race" on a sprint round. So too just after a
+    restart, while the catch-up holds the first paste's turn: the second is turned away all the
+    same, and the first is asked once the catch-up ends."""
     from tests.support.change_queue import queued_log_lines
 
-    league = await _league(tmp_path, monkeypatch)
+    league = await _league(tmp_path, monkeypatch, round_format=round_format)
     await _ask_open(league)
     queue = league.bot.change_queue
     if held:
@@ -432,7 +463,7 @@ async def test_an_amended_paste_while_its_turn_waits_is_turned_away(tmp_path, mo
     logged = "\n".join(await queued_log_lines(league.db_path)) + league.log()
     assert logged.count("⛔") == 1, logged
     line = logged[logged.index("⛔"):]
-    assert f"<@{MEMBER_ID}>" in line and "Round 3" in line and "Feature Race" in line, line
+    assert f"<@{MEMBER_ID}>" in line and "Round 3" in line and waiting in line, line
 
 
 async def test_a_refused_amended_paste_ends_the_whole_amendment_writing_nothing(
@@ -510,19 +541,38 @@ async def test_a_restart_leaves_a_refused_deletion_to_the_amendment_s_own_lane(
 # ---------------------------------------------------------------------------
 
 
-async def test_the_amendment_s_configuration_choice_is_a_turn(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("round_format", "session"),
+    [
+        pytest.param(
+            "NORMAL", 'Race', id="normal",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#720: the amendment's configuration picker names a normal round's Race by the fixed map",
+            ),
+        ),
+        pytest.param("SPRINT", 'Feature Race', id="sprint"),
+    ],
+)
+async def test_the_amendment_s_configuration_choice_is_a_turn(
+    tmp_path, monkeypatch, round_format, session,
+):
     """The season has two points configurations attached and the Feature Race carries neither.
     Alex pastes the Feature Race: its turn offers the configurations in the amendment channel and
-    writes nothing. He presses "Heavy": a configuration turn is asked on the amendment's lane and
-    he is answered privately; when the queue runs, the amended Feature Race is written scored by
-    "Heavy"."""
-    league = await _league(tmp_path, monkeypatch, configs=("Standard", HEAVY))
+    writes nothing, asking "Select the points configuration for Race:" on a normal round and "…
+    for Feature Race:" on a sprint round, the session named as the round does (#720). He presses
+    "Heavy": a configuration turn is asked on the amendment's lane and he is answered privately;
+    when the queue runs, the amended Feature Race is written scored by "Heavy"."""
+    league = await _league(
+        tmp_path, monkeypatch, configs=("Standard", HEAVY), round_format=round_format,
+    )
     await _ask_open(league)
     await _type(league)
 
     [picker] = [message for message in league.channel(AMEND_CHANNEL).messages.values()
                 if message.view is not None
                 and "Select the points configuration" in str(message.content)]
+    assert picker.content == f"Select the points configuration for {session}:"
     assert await _winner(league) == LEWIS
     [button] = [item for item in picker.view.children if getattr(item, "label", None) == HEAVY]
     press = member_interaction(league.bot, user=_alex())
