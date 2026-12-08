@@ -559,6 +559,12 @@ async def test_a_setup_round_amended_to_what_stands_changes_nothing(
             id="a_track_for_a_mystery_round_kept_a_mystery",
             marks=pytest.mark.xfail(strict=True, reason=_MYSTERY_REFUSES_A_TRACK),
         ),
+        pytest.param(
+            {"round_number": 2, "track": "Hungaroring", "format": "MYSTERY"},
+            _MYSTERY_NAMES_NO_TRACK,
+            id="a_track_for_a_normal_round_made_a_mystery",
+            marks=pytest.mark.xfail(strict=True, reason=_MYSTERY_REFUSES_A_TRACK),
+        ),
     ],
 )
 async def test_every_setup_round_amendment_refusal_is_recorded(tmp_path, asked, reply):
@@ -571,8 +577,10 @@ async def test_every_setup_round_amendment_refusal_is_recorded(tmp_path, asked, 
     bot does not know; a moment typed "soon"; format DRAG; the NORMAL format with no track for a
     round that holds none; 21 June at 18:00, the moment Pro's round 2 holds, which the core
     specification refuses of every command that would create a clash; or the Hungaroring, alone
-    or with the MYSTERY format, for round 1, which would stand as a mystery round, and a mystery
-    round names no track (core specification, Mystery rounds). The manager gets the
+    or with the MYSTERY format, for round 1, which would stand as a mystery round, or the
+    Hungaroring with the MYSTERY format for round 2, a normal round the amendment would make a
+    mystery round; a mystery round names no track (core specification, Mystery rounds). The
+    manager gets the
     reply word for word and nothing else, nothing is asked of the change queue, Pro's rounds are
     as they were, and the log channel gets exactly one line, "⛔ `/round amend` refused for
     Admin (`<@4242>`) — " and the reply's first line."""
