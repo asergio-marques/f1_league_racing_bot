@@ -903,17 +903,19 @@ while it was off is then read back against Part B.
 
     **Expect:**
     - **Ack:** `Turning the signup module off`
-    - **Then:** `✅ Signup module disabled. Its channel, time slots and question settings are kept, and so are the league's base role and driver role. The permissions the bot set on the channel are removed, and put back when the module is switched on again.`
+    - **Then:** `✅ Signup module disabled. Its channel, time slots and question settings are kept, and so are the league's base role and driver role. The channel stays hidden as it was; the interaction role and the league admin role are no longer given Send Messages there, which switching the module on again gives back.`
     - **Log:** `<you> | /module disable signup | Success`
-    - **`#signup`:** the permission overwrites `/signup channel` set (`00-base.md` step 13) are
-      gone: those of `@everyone`, the bot, `@Members`, `@League Manager` and `@League Admin`.
-      Look at the channel's permissions in Discord.
-      Every overwrite is cleared, the bot's own included: the bot holds Manage Roles on the
-      server (`00-base.md` step 1). Where it does not, the reply carries a second line,
-      ``⚠️ Permissions the bot set on the signup channel <#<signup id>> could not be removed: remove them by hand.``,
-      the log a second line, `<you> | /module disable signup | Permissions left on the signup channel <#<signup id>>: remove them by hand.`,
-      and step 68 fails to put them back: give the bot the grant on the server, and run steps 64
-      and 68 again.
+    - **`#signup`:** the channel stays hidden. Look at the channel's permissions in Discord.
+      `@everyone` is still denied View Channel; the bot and `@Members` keep what `/signup channel`
+      set (`00-base.md` step 13), `@Members` still unable to send. `@League Manager` and
+      `@League Admin` keep View Channel and hold Use Application Commands, and Send Messages is no
+      longer allowed to them, neither allowed nor denied.
+      Where Discord refuses that, the reply carries a second line,
+      ``⚠️ Send Messages could not be taken off the interaction role or the league admin role on the signup channel <#<signup id>>: remove it by hand.``
+      and the log a second line,
+      `<you> | /module disable signup | Send Messages left on the signup channel <#<signup id>>: remove it by hand.`
+      The module is off all the same: remove Send Messages from those two roles by hand, and
+      step 68 still comes on.
 
 65. **Do:** `/signup config view`
 
@@ -942,9 +944,10 @@ while it was off is then read back against Part B.
     - **Then:** `✅ Signup module enabled.` alone. No `Next steps` list, unlike `00-base.md`
       step 11: the channel was kept, and the base and driver roles are set.
     - **Log:** `<you> | /module enable signup | Success`
-    - **`#signup`:** the overwrites of step 64 are back as `/signup channel` set them. This
-      needs the server-wide grant of step 64; without it the switch-on fails, the module stays
-      off, and the reply says to run it again.
+    - **`#signup`:** the overwrites are back as `/signup channel` set them, `@League Manager` and
+      `@League Admin` allowed to send again, but for one thing: those two roles keep the Use
+      Application Commands allow step 64 gave them, which `/signup channel` does not set. The bot
+      kept its own view through step 64, so the switch-on comes on at the first attempt.
 
 69. **Do:** `/signup config view`
 

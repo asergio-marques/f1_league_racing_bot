@@ -191,18 +191,32 @@ down (`test_the_closed_notice_is_kept_in_view_across_switching_signup_off_and_on
 windows, the seasons' copies and the wizard rows of held channels are kept too; the league's two
 roles are core's and stand (`test_disabling_signup_keeps_both_roles`).
 
-**What it removes is every permission the bot set on the channel** (everyone's, its own, the base
-role's, the interaction role's and the league admin role's), by a job of its own after the save
-(`clear_overwrites`), so that a switch-off that is refused or discarded leaves the channel as the
-module needs it. A permission Discord refuses to remove is stepped over and told, because a stale
-overwrite is put right by hand where a half-off module is not.
+**What it narrows is the interaction role's and the league admin role's overwrite**, by a job of
+its own after the save (`narrow_overwrites`), so that a switch-off that is refused or discarded
+leaves the channel as the module needs it. What it leaves on the channel is the signup
+specification's, "Enabling signup flow" (the disable bullet). `signup_channel_narrowed` holds the
+set, beside `signup_channel_overwrites` and reading the same roles, as the switch-off of a module
+sits next to the setup it undoes (architecture.md, "Each module turns itself on and off"). The
+design point is what it does not touch: everyone's deny, the bot's own overwrite and the base
+role's stand, so the bot keeps its view through the switch-off, which the switch-on needs (below;
+`test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_roles_posting`). A permission
+Discord refuses to change is stepped over and told, because a stale overwrite is put right by hand
+where a half-off module is not.
 
 **The switch-on checks the channel, records, puts the permissions back and saves**, in three steps
 before its save (`module_switch_settings`): the check core makes of a kept channel
 (`kept_channels_check`), which finds one another setting took, for the save to clear, and refuses
 one the bot cannot use; `record_permissions`, which reads each target's overwrite as it stands,
 against the base role as it stands now; and `restore_permissions`, which sets the merged overwrite
-of each, declaring `take_back_permissions` as its undo. The record is a step of its own, marked done
+of each, declaring `take_back_permissions` as its undo. **The record puts the bot's own target
+first**, so that its view of the channel stands before everyone's deny lands, and the take-back
+walks the targets in reverse, taking everyone's deny back before the bot's view. Discord hides a
+channel from a bot that is denied by `@everyone` and allowed nothing itself, and every later call
+then fails with a refusal. The order helps only while the bot can still see the channel when the
+switch-on starts, which the kept-channel check ensures: a channel that already hides it is refused
+there, naming View Channel as missing. *Rejected:* one `channel.edit(overwrites=...)` for the whole
+restore, which would rework the record, restore and take-back design above and the guarantees it
+gives a stop and a restart. The record is a step of its own, marked done
 before anything is set, so a restore run again after a stop reads the first record and a take-back
 restores what stood before the first attempt, not what the stop left. The permissions are merged
 with what the league set by hand, which stands, and a take-back restores the exact recorded
@@ -212,6 +226,7 @@ channel to, once, as the signup specification's "Enabling signup flow" gives it,
 (`POSTING_NEEDS`), and `OVERWRITE_NEEDS` holds the rest, which setting who may see the channel
 needs. *Rejected:* an `After` step, which would leave the module on while they are unset, where
 nothing may be half-set (Constitution X, rule 2; `Before.undo` in `setting_change`). Tests:
+`test_signup_switched_off_and_on_again_comes_back_on_with_the_bot_still_seeing_its_channel`,
 `test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set`,
 `test_a_save_that_faults_after_the_restore_takes_the_permissions_back`,
 `test_a_restore_run_again_after_a_stop_takes_back_to_the_first_record`.
@@ -220,10 +235,14 @@ The switch-on writes a bare configuration row **only where none stands**, so a r
 kept rather than blanked (`module_switch_settings`' docstring;
 `test_re_enabling_signup_keeps_a_standing_row`). **Signup answers `channel_uses_read` only while it
 is on**, as weather's does, so that another setting may take its channel meanwhile and the switch-on
-clears it (`channel_uses`' docstring). **A base role changed while the module is off touches
-nothing on the channel** (`move_base_role_overwrite` returns while the switch is off): the
-switch-on reads the role as it then stands
-(`test_a_base_role_changed_while_signup_is_off_leaves_the_kept_channel_alone`).
+clears it (`channel_uses`' docstring). **A base role changed while the module is off moves the kept
+channel's overwrite as it does while on** (the signup specification's "Enabling signup flow", the
+base-role bullet), because the switch-off leaves the base role's overwrite standing and the old role
+would otherwise see the channel for good. While off the move asks `channel_uses_read`, handed in by
+the wiring, who holds the kept channel, and skips one it names, the module answering for none of its
+channels then
+(`test_a_base_role_changed_while_signup_is_off_moves_the_kept_channel_s_base_role_permissions`,
+`test_a_base_role_changed_while_signup_is_off_leaves_a_kept_channel_another_setting_took_alone`).
 
 ### Links, and what stops a delete
 
@@ -505,7 +524,7 @@ before a season's configuration is confirmed and run after it is refused in the 
 gives (`configuration_fixed_refusal`;
 `test_a_signup_switch_asked_before_the_configuration_is_confirmed_and_run_after_is_refused`). The
 switch-off is a change of its own, not a `Setting`: where the window is open it runs a close's jobs
-first, then `switch_off`'s save, then `clear_overwrites`, so the channel keeps what the module needs
+first, then `switch_off`'s save, then `narrow_overwrites`, so the channel keeps what the module needs
 until the module has gone (`signup_off_change`'s docstring;
 `test_disabling_signup_closes_the_window_and_switches_the_module_off_as_jobs`).
 
@@ -716,7 +735,7 @@ several modules join a hook the entry point calls the function in its order.
 | Hook | Signup's function | What signup does |
 |---|---|---|
 | `starting` | `wiring.start_up_steps` | its three start-up steps (above) |
-| `base_role_changed` | `SignupModuleService.move_base_role_overwrite` | carries the signup channel's overwrite to the new base role while the module is on; while it is off, nothing, the switch-on reading the role then |
+| `base_role_changed` | `SignupModuleService.move_base_role_overwrite` | carries the signup channel's overwrite to the new base role, while the module is off as well where a kept channel stands that no other setting holds |
 | `configuration_confirmed` | `configuration_confirmed_on` | the season's copy of the configuration, in the confirmation's save |
 | `confirmation_refused`, `configuration_faults_read` | `signup_prerequisites.confirmation_refusals`, `configuration_faults` | what a season's placements review, approval and configuration lack while signup is on |
 | `review_sections_read` | `review_section` | signup's section of a season review |
@@ -830,9 +849,10 @@ permissions"; read as a grant, anyone could act on a review (its docstring;
 reason as a change hands any fault to `report_failure` itself (`signup_views`, place 1); the
 wizards' start-up catch-up asks each driver's ending and lapse in a loop that one failure never
 stops (`recover_gone_channels`, `recover_correction_timeouts`, place 2). The switch-off's
-`clear_overwrites` is one job of a queued change that clears each overwrite in a loop, logging and
-stepping over one it cannot clear, for the reason `signup_off_change`'s module docstring gives: a
-channel with a stale overwrite is put right by hand, a module left half-off is not. The switch-on's
+`narrow_overwrites` is one job of a queued change that narrows each role's overwrite in a loop,
+logging and stepping over one it cannot change, for the reason `signup_off_change`'s module
+docstring gives: a channel with a stale overwrite is put right by hand, a module left half-off is
+not. The switch-on's
 `_take_back` does the same in a loop over the targets it set, so that one refused set-back leaves
 the rest still taken back (its docstring), and the league told of what was left (the module's
 docstring). The architecture check accepts each as a catch-all inside a loop; neither is one of the
@@ -855,8 +875,10 @@ Each is stated where it lives and pinned by the test named.
 | Constraint | Stated in | Pinned by |
 |---|---|---|
 | A season has one open window | the index's comment in `001_baseline.sql` | `test_a_second_open_window_is_refused` |
-| The switch-off keeps the channel, the slots and settings, and the closed notice's place | `switch_off_on`'s docstring | `test_the_channel_is_kept_and_its_permissions_removed`, `test_time_slots_and_settings_stand_again_after_a_re_enable`, `test_the_closed_notice_is_kept_in_view_across_switching_signup_off_and_on` |
+| The switch-off keeps the channel, the slots and settings, and the closed notice's place | `switch_off_on`'s docstring | `test_the_channel_is_kept_and_its_permissions_narrowed`, `test_time_slots_and_settings_stand_again_after_a_re_enable`, `test_the_closed_notice_is_kept_in_view_across_switching_signup_off_and_on` |
+| The switch-off leaves @everyone's deny, the bot's view and the base role's overwrite standing, and narrows only the interaction role and the league admin role | `signup_off_change`'s and `signup_channel_narrowed`'s docstrings | `test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_roles_posting` |
 | A switch-on that does not go through leaves nothing of its restore on the channel | `module_switch_settings`' docstring | `test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set`, `test_a_save_that_faults_after_the_restore_takes_the_permissions_back` |
+| The switch-on sets the bot's overwrite before everyone's and takes back in reverse | `module_switch_settings`' docstring | `test_signup_switched_off_and_on_again_comes_back_on_with_the_bot_still_seeing_its_channel`, `test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set` |
 | The switch-on creates a configuration row only where none stands | `module_switch_settings`' docstring | `test_re_enabling_signup_keeps_a_standing_row` |
 | A slot is removed by its identity, not its rank | `signup_settings`' docstring | `test_removing_slot_n_twice_removes_one_slot` |
 | A driver's availability is stored by slot identity, never by ordinal | `AvailabilitySlot`'s docstring | `test_no_display_ordinal_is_ever_stored` |

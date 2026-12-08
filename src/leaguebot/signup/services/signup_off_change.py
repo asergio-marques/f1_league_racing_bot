@@ -25,15 +25,17 @@ season's stage is read again too: the signup module is fixed from a season's con
 confirmed to its end, so a switch-off asked before that and run after it is refused, in the words
 the ask already gives (`configuration_fixed_refusal`).
 
-The permission overwrites the bot applied to the signup channel are cleared by a job of this
-change, `clear_overwrites`, planned by the switch-off once it has turned the module off. They go
-only with the module: a switch-off that is refused when it runs, waits behind a stopped queue or
-is discarded leaves the channel as the module needs it (visible to the league's roles alone, the
-bot able to post in it), which the signup specification requires while the module is on. The
-switch-on puts them back, as a step of its own (`module_switch_settings`). A permission Discord
-refuses to clear is stepped over and told, in the reply and a line of the log, with the channel
-and to remove it by hand: a channel with a stale overwrite is put right by hand, a module left
-half-off is not.
+The signup channel's overwrites are narrowed by a job of this change, `narrow_overwrites`,
+planned by the switch-off once it has turned the module off (issue #800): the interaction role and
+the league admin role are no longer given Send Messages there (`signup_channel_narrowed`), and
+what the league set by hand beside it stands. @everyone's deny, the bot's own view and the base
+role's overwrite are **left as they stand**, so the channel stays hidden and the bot keeps its view
+of it, which the switch-on needs to put the rest back (`module_switch_settings`). They go only with
+the module: a switch-off that is refused when it runs, waits behind a stopped queue or is discarded
+leaves the channel as the module needs it, which the signup specification requires while the
+module is on. A permission Discord refuses to change is stepped over and told, in the reply and a
+line of the log, with the channel and to remove Send Messages by hand: a channel with a stale
+overwrite is put right by hand, a module left half-off is not.
 The configuration row, the signup channel with it, is kept, as are the time slots and the three
 question settings; the league's base role and driver role are core's and stand.
 """
@@ -80,6 +82,7 @@ from leaguebot.signup.services.closing_steps import (
     disarming,
     window_close_steps,
 )
+from leaguebot.signup.services.signup_module_service import signup_channel_narrowed
 from leaguebot.signup.services.window_changes import (
     RETURN_DRIVERS,
     discarded,
@@ -98,7 +101,7 @@ log = logging.getLogger(__name__)
 
 KIND = module_off("signup")
 SWITCH_OFF = "switch_off"
-CLEAR_OVERWRITES = "clear_overwrites"
+NARROW_OVERWRITES = "narrow_overwrites"
 OFF_LINE = "off_line"
 #: How the close this change runs is audited: a close a member's switch-off forced.
 AUDIT_FORCE_CLOSE = "SIGNUP_FORCE_CLOSE"
@@ -110,22 +113,23 @@ WINDOW_CHANGED = (
 NOTHING_CHANGED = "Nothing was changed: the signup module is still on."
 SWITCHED_OFF = (
     "✅ Signup module disabled. Its channel, time slots and question settings are kept, and so "
-    "are the league's base role and driver role. The permissions the bot set on the channel are "
-    "removed, and put back when the module is switched on again."
+    "are the league's base role and driver role. The channel stays hidden as it was; the "
+    "interaction role and the league admin role are no longer given Send Messages there, which "
+    "switching the module on again gives back."
 )
-#: What a permission Discord would not remove from the signup channel leaves, for the reply, with
+#: What a permission Discord would not change on the signup channel leaves, for the reply, with
 #: the channel named.
 PERMISSIONS_LEFT = (
-    "Permissions the bot set on the signup channel <#{channel_id}> could not be removed: "
-    "remove them by hand."
+    "Send Messages could not be taken off the interaction role or the league admin role on the "
+    "signup channel <#{channel_id}>: remove it by hand."
 )
-#: The same, for the log line `clear_overwrites` writes. A notice beside the switch-off's outcome
+#: The same, for the log line `narrow_overwrites` writes. A notice beside the switch-off's outcome
 #: line, never a second outcome: the module is off and that line says Success, so this one takes
 #: the notice's place in the job line (as `drawn_notices_line` does) rather than an outcome's. It
-#: comes before the outcome line when the window was open, since `clear_overwrites` runs ahead of
+#: comes before the outcome line when the window was open, since `narrow_overwrites` runs ahead of
 #: `off_line`, and after it otherwise, the outcome then being `switch_off`'s own.
 PERMISSIONS_LEFT_LINE = (
-    "Permissions left on the signup channel <#{channel_id}>: remove them by hand."
+    "Send Messages left on the signup channel <#{channel_id}>: remove it by hand."
 )
 
 #: What a close that went wrong in the signup channel leaves, one sentence each, for the reply and
@@ -140,7 +144,7 @@ NOT_TURNED_OFF = (
 )
 
 __all__ = [
-    "ALREADY_DISABLED", "CLEAR_OVERWRITES", "KIND", "OFF_LINE", "SWITCH_OFF", "signup_off_change",
+    "ALREADY_DISABLED", "NARROW_OVERWRITES", "KIND", "OFF_LINE", "SWITCH_OFF", "signup_off_change",
 ]
 
 
@@ -175,7 +179,7 @@ def signup_off_change(
     to read it. *signup_module_service* is a getter, so that the service is the one the bot holds
     when the job runs. *returned_by_close* are the driver states the close turns away,
     *cancel_timers* removes one driver's inactivity and deletion timers, *cancel_close_timer* the
-    window's close timer, *server_config* reads the league's roles for the overwrites to clear,
+    window's close timer, *server_config* reads the league's roles for the overwrites to narrow,
     and *now* and *arm_once* are the queue's clock and the scheduler service's one-off timer.
     """
 
@@ -226,7 +230,7 @@ def signup_off_change(
                 *disarming(wizards, close_timer=config is not None),
                 *(
                     () if channel_id is None
-                    else (PlannedStep(CLEAR_OVERWRITES, {"channel_id": int(channel_id)}),)
+                    else (PlannedStep(NARROW_OVERWRITES, {"channel_id": int(channel_id)}),)
                 ),
             ),
             follow_ons=(
@@ -238,38 +242,30 @@ def signup_off_change(
             ),
         )
 
-    async def clear_overwrites(ctx: StepContext) -> StepResult:
-        """Clear what `/signup channel` applied to the signup channel: everyone's, the bot's, the
-        base role's, the interaction role's and the league admin role's. Each is tried on its own
-        and a refusal logged and told, never raised: the line names the channel as a notice beside
-        the switch-off's Success line (`PERMISSIONS_LEFT_LINE`), before it when the window was open
-        and after it otherwise, never a second outcome."""
+    async def narrow_overwrites(ctx: StepContext) -> StepResult:
+        """Narrow what `/signup channel` applied to the signup channel (`signup_channel_narrowed`):
+        the interaction role and the league admin role are each allowed View Channel and Use
+        Application Commands and have Send Messages unset, on top of the overwrite each holds now,
+        so what the league set by hand stands. @everyone's, the bot's and the base role's
+        overwrites are not touched. Each is tried on its own and a refusal logged and told, never
+        raised: the line names the channel as a notice beside the switch-off's Success line
+        (`PERMISSIONS_LEFT_LINE`), before it when the window was open and after it otherwise,
+        never a second outcome."""
         guild = await league_guild(ctx.bot)
         channel = None if guild is None else guild.get_channel(int(ctx.step_payload["channel_id"]))
         if guild is None or not isinstance(channel, discord.TextChannel):
             return StepResult()
-        targets: list[discord.Role | discord.Member] = [guild.default_role, guild.me]
-        league = await server_config()
-        if league is not None:
-            # The base role is the league's and outlives the module (issue #276): only its
-            # overwrite on this channel goes.
-            if league.base_role_id is not None:
-                base_role = guild.get_role(league.base_role_id)
-                if base_role:
-                    targets.append(base_role)
-            interaction_role = guild.get_role(league.interaction_role_id)
-            if interaction_role:
-                targets.append(interaction_role)
-            if league.league_admin_role_id:
-                admin_role = guild.get_role(league.league_admin_role_id)
-                if admin_role:
-                    targets.append(admin_role)
+        narrowed = signup_channel_narrowed(guild, await server_config())
         left = False
-        for target in targets:
+        for target, wanted in narrowed.items():
             try:
-                await channel.set_permissions(target, overwrite=None)
+                held = channel.overwrites_for(target)
+                merged = discord.PermissionOverwrite.from_pair(*held.pair())
+                merged.update(**{name: value for name, value in wanted if value is not None})
+                merged.update(send_messages=None)
+                await channel.set_permissions(target, overwrite=merged)
             except Exception:
-                log.exception("disable_signup: could not clear overwrite for %s", target)
+                log.exception("disable_signup: could not narrow overwrite for %s", target)
                 left = True
         if not left:
             return StepResult()
@@ -295,8 +291,8 @@ def signup_off_change(
     async def describe_switch_off(_ctx: StepContext) -> str:
         return "turning the signup module off"
 
-    async def describe_clear(_ctx: StepContext) -> str:
-        return "clearing the signup channel's permissions"
+    async def describe_narrow(_ctx: StepContext) -> str:
+        return "narrowing the signup channel's permissions"
 
     async def describe_line(_ctx: StepContext) -> str:
         return "recording the switch-off of the signup module"
@@ -321,7 +317,7 @@ def signup_off_change(
         text += "".join(
             "\n⚠️ " + PERMISSIONS_LEFT.format(channel_id=view.payload["channel_id"])
             for view in ctx.steps
-            if view.name == CLEAR_OVERWRITES and (view.result or {}).get("left")
+            if view.name == NARROW_OVERWRITES and (view.result or {}).get("left")
         )
         if failed:
             lead = "The window is closed" if window_was_closed(ctx.steps) else "The module is off"
@@ -338,8 +334,8 @@ def signup_off_change(
         DISARM_TIMERS: disarm_timers_step(
             cancel_timers=cancel_timers, cancel_close_timer=cancel_close_timer
         ),
-        CLEAR_OVERWRITES: Step(
-            CLEAR_OVERWRITES, StepKind.ACT, clear_overwrites, describe=describe_clear
+        NARROW_OVERWRITES: Step(
+            NARROW_OVERWRITES, StepKind.ACT, narrow_overwrites, describe=describe_narrow
         ),
         OFF_LINE: Step(OFF_LINE, StepKind.SAVE, off_line, describe=describe_line),
     }

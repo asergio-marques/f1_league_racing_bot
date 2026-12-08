@@ -54,9 +54,14 @@ def sign_up(bot: "LeagueBot") -> None:
 def sign_up_to_base_role_changed(bot: "LeagueBot") -> None:
     """Sign signup's move of the signup channel's overwrite up to the hook the base role changed
     declares, so core never reaches into the signup module itself. It is handed the module
-    service, which answers whether signup is on."""
+    service, which answers whether signup is on, and core's hook that reads who holds a channel,
+    which the move asks while signup is off, to leave a kept channel another setting holds alone."""
     bot.base_role_changed.subscribe(
-        partial(bot.signup_module_service.move_base_role_overwrite, bot.module_service)
+        partial(
+            bot.signup_module_service.move_base_role_overwrite,
+            bot.module_service,
+            channel_uses_read=bot.channel_uses_read,
+        )
     )
 
 

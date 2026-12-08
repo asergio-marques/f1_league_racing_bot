@@ -23,6 +23,7 @@ from leaguebot.core.services.drivers.driver_service import (
 )
 from leaguebot.core.services.upkeep.pack_service import CLEARED_SIGNUP_CHANNEL_ID, CLEARED_WIZARDS
 from leaguebot.core.services.seasons.review_sections import Review, ReviewSection
+from leaguebot.core.services.settings.channel_registry_service import find_channel_use
 from leaguebot.core.services.seasons.season_lifecycle_service import (
     UNSETTLED_STATES,
     live_season_stage_on,
@@ -40,6 +41,7 @@ from leaguebot.signup.models.signup_module import (
 
 if TYPE_CHECKING:
     from leaguebot.core.models.server_config import ServerConfig
+    from leaguebot.framework.utils.hooks import AwaitedHook
     from leaguebot.framework.services.switches.module_service import ModuleService
 
 log = logging.getLogger(__name__)
@@ -81,6 +83,24 @@ def _listing_order(pair: tuple[dict[str, Any], aiosqlite.Row | None]) -> tuple[A
     )
 
 
+def _league_roles(
+    guild: discord.Guild, league: "ServerConfig | None"
+) -> tuple[discord.Role | None, discord.Role | None, discord.Role | None]:
+    """The league's interaction role, league admin role and base role as the server holds them,
+    each None where the league has set none or the role is gone. *league* is None where the
+    server is not configured, and the roles are then not read."""
+    interaction_role = guild.get_role(league.interaction_role_id) if league else None
+    admin_role = (
+        guild.get_role(league.league_admin_role_id)
+        if league and league.league_admin_role_id
+        else None
+    )
+    base_role = (
+        guild.get_role(league.base_role_id) if league and league.base_role_id else None
+    )
+    return interaction_role, admin_role, base_role
+
+
 def signup_channel_overwrites(
     guild: discord.Guild, league: "ServerConfig | None"
 ) -> dict[discord.Role | discord.Member | discord.Object, discord.PermissionOverwrite]:
@@ -94,15 +114,7 @@ def signup_channel_overwrites(
     is the league's, not this module's (issue #276). *league* is None where the server is not
     configured, and the roles are then not read.
     """
-    interaction_role = guild.get_role(league.interaction_role_id) if league else None
-    admin_role = (
-        guild.get_role(league.league_admin_role_id)
-        if league and league.league_admin_role_id
-        else None
-    )
-    base_role = (
-        guild.get_role(league.base_role_id) if league and league.base_role_id else None
-    )
+    interaction_role, admin_role, base_role = _league_roles(guild, league)
     overwrites: dict[discord.Role | discord.Member | discord.Object, discord.PermissionOverwrite] = {
         guild.default_role: discord.PermissionOverwrite(view_channel=False),
         guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True),
@@ -115,6 +127,27 @@ def signup_channel_overwrites(
         if role is not None:
             overwrites[role] = discord.PermissionOverwrite(view_channel=True, send_messages=True)
     return overwrites
+
+
+def signup_channel_narrowed(
+    guild: discord.Guild, league: "ServerConfig | None"
+) -> dict[discord.Role, discord.PermissionOverwrite]:
+    """What switching the module off sets on the signup channel, from the same role reads as
+    `signup_channel_overwrites`: each of the interaction role and the league admin role, where the
+    league has set it and it is on the server, is allowed View Channel and Use Application
+    Commands, and **has Send Messages taken off** (unset, not denied; a `PermissionOverwrite`
+    cannot say "unset" in a value, so the job that applies these (`narrow_overwrites`) unsets it
+    on top of what the role holds). @everyone's deny, the bot's own
+    view and the base role's overwrite are left as they stand (issue #800): the channel stays
+    hidden as it was, and the bot keeps its view so that switching the module on again can set
+    the rest. *league* is None where the server is not configured, and nothing is then set.
+    """
+    interaction_role, admin_role, _base_role = _league_roles(guild, league)
+    return {
+        role: discord.PermissionOverwrite(view_channel=True, use_application_commands=True)
+        for role in (interaction_role, admin_role)
+        if role is not None
+    }
 
 
 class SignupModuleService:
@@ -340,6 +373,8 @@ class SignupModuleService:
         guild: discord.Guild,
         old_role_id: int | None,
         new_role: discord.Role,
+        *,
+        channel_uses_read: "AwaitedHook",
     ) -> None:
         """Carry the signup channel's base-role overwrite from *old_role_id* to *new_role*.
 
@@ -350,18 +385,25 @@ class SignupModuleService:
         no longer entitled to. Re-setting the same role touches only the grant: a "remove
         then add" on one role would briefly revoke it, and outright if the grant failed.
 
-        Nothing is done while the module is off, *modules* saying so, or without a signup
-        channel. A switched-off module keeps its channel but holds no permission on it: the base
-        role is read again as it then stands when the switch-on puts them back
-        (`module_switch_settings`). A refusal from Discord (`discord.HTTPException`) is logged
-        and never raised: Discord refuses an overwrite for reasons that have nothing to do with
-        the setting, and the role the league chose is still the right one to have stored. The
-        channel is repairable by hand.
+        The overwrite is carried while the module is off as well (issue #800): the switch-off leaves
+        the base role's overwrite on the kept channel (`signup_off_change`), so a base role changed
+        meanwhile would leave the old role seeing a channel it is no longer entitled to. Nothing is
+        done without a signup channel, or where the module is off and another setting now holds
+        the kept channel: *modules* says whether the module is on, and while it is off it answers
+        for no channel (`channel_uses`), so any use *channel_uses_read* finds on it is another
+        setting's, and the channel is that setting's to arrange. While the module is on there is
+        no lookup. A refusal from Discord (`discord.HTTPException`) is logged and never raised:
+        Discord refuses an overwrite for reasons that have nothing to do with the setting, and the
+        role the league chose is still the right one to have stored. The channel is repairable by
+        hand.
         """
-        if not await modules.is_enabled(SWITCH_KEY):
-            return
+        module_on = await modules.is_enabled(SWITCH_KEY)
         cfg = await self.get_config()
         if cfg is None or cfg.signup_channel_id is None:
+            return
+        if not module_on and await find_channel_use(
+            self._db_path, cfg.signup_channel_id, channel_uses_read=channel_uses_read
+        ) is not None:
             return
         channel = guild.get_channel(cfg.signup_channel_id)
         if channel is None or not isinstance(channel, discord.TextChannel):

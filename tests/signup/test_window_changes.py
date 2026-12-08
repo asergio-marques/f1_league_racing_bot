@@ -1215,7 +1215,7 @@ async def test_disabling_signup_closes_the_window_and_switches_the_module_off_as
     queue runs, the module is still on and the window open. When it runs, the
     `module.off:signup` change closes the window as its jobs — Kimi returned, the button
     deleted, the closed notice posted, Kimi told — and its last job, `switch_off`, turns the
-    module off and keeps the signup channel, after which the channel's overwrites are cleared
+    module off and keeps the signup channel, after which the channel's overwrites are narrowed
     and the one line is written."""
     from leaguebot.core.cogs.module_cog import ModuleCog
 
@@ -1236,8 +1236,8 @@ async def test_disabling_signup_closes_the_window_and_switches_the_module_off_as
     jobs = await _close_jobs(league, MODULE_OFF_KIND)
     assert all(job["done_at"] for job in jobs)
     names = [job["name"] for job in jobs]
-    assert names[-2:] == ["clear_overwrites", "off_line"]
-    assert names.index("post_closed") < names.index("switch_off") < names.index("clear_overwrites")
+    assert names[-2:] == ["narrow_overwrites", "off_line"]
+    assert names.index("post_closed") < names.index("switch_off") < names.index("narrow_overwrites")
     assert await _driver_state(league) == "NOT_SIGNED_UP"
     assert SIGNUP_BUTTON not in league.channel(LEAGUE_SIGNUP_CHANNEL).messages
     assert len(_closed_notices(league)) == 1
