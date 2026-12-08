@@ -1086,22 +1086,15 @@ async def test_a_team_modify_is_refused_at_the_ask(tmp_path, meanwhile, fields, 
     assert league.granted == {} and league.revoked == {}
 
 
-_NOT_YET_RESERVE_FORM = (
-    "#745: /team modify still refuses the Reserve team, so its form never opens"
-)
-
-
 @pytest.mark.parametrize(
     "team, full_name, held",
     [
         pytest.param("McLaren", "McLaren F1 Team", None, id="mclaren"),
         pytest.param(
             "Reserve", "Reserve", RESERVE_ROLE, id="the-reserve-team-its-role-as-held",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM),
         ),
         pytest.param(
             "Reserve", "Reserve", None, id="the-reserve-team-holding-no-role-left-empty",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM),
         ),
     ],
 )
@@ -1638,7 +1631,6 @@ async def _reserves_role_now_managed(league):
                      id="the-role-it-holds"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM)
 async def test_a_team_reserve_role_its_mapping_audit_entry_and_line_are_one_save(
     tmp_path, role_id, meanwhile, was, role, season,
 ):
@@ -1709,7 +1701,6 @@ async def test_a_team_reserve_role_its_mapping_audit_entry_and_line_are_one_save
         pytest.param(None, 811, _held_by(811, "Ferrari"), id="a-role-another-team-holds"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM)
 async def test_a_team_reserve_role_is_refused_at_the_ask(tmp_path, setup, role_id, reply):
     """The season is in Configuration, and the Reserve team is mapped to 815. Admin runs
     `/team modify` of the Reserve team and submits its form where it cannot be done: with 816 once
@@ -1737,7 +1728,6 @@ async def test_a_team_reserve_role_is_refused_at_the_ask(tmp_path, setup, role_i
     assert league.granted == {} and league.revoked == {}
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM)
 async def test_a_failed_team_reserve_role_changes_nothing(tmp_path):
     """The season is in Configuration, and the Reserve team is mapped to 815. Admin submits the
     Reserve team's `/team modify` form with 816, and as the queue runs it the database fails writing the audit
@@ -1789,7 +1779,6 @@ async def test_a_failed_team_reserve_role_changes_nothing(tmp_path):
                      id="the-role-deleted"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM)
 async def test_a_team_reserve_role_is_judged_again_as_it_starts(tmp_path, meanwhile, reply,
                                                                standing):
     """The season is in Configuration, and the Reserve team is mapped to 815. Admin submits the
@@ -1816,7 +1805,6 @@ async def test_a_team_reserve_role_is_judged_again_as_it_starts(tmp_path, meanwh
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM)
 async def test_a_refusal_found_inside_the_save_ends_the_team_reserve_role_and_the_lane_goes_on(
     tmp_path,
 ):
@@ -1861,7 +1849,6 @@ async def test_a_refusal_found_inside_the_save_ends_the_team_reserve_role_and_th
 
 
 @pytest.mark.parametrize("renamed", [False, True], ids=["the-same", "the-old-role-renamed-between"])
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM)
 async def test_a_team_reserve_role_asked_again_while_it_waits_is_refused_as_a_repeat(
     tmp_path, renamed
 ):
@@ -1924,7 +1911,6 @@ async def _reserve_seated_league(tmp_path, *seated: int):
         pytest.param(None, _RESERVE_CLEARED, id="cleared"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM)
 async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save(
     tmp_path, role_id, role,
 ):
@@ -1974,7 +1960,6 @@ async def test_a_team_reserve_role_moves_its_seated_drivers_roles_after_the_save
     assert _team_lines(await log_lines(league), "/team modify") == [_reserve_line(role)]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM)
 async def test_a_role_refused_after_a_team_reserve_role_is_reported_and_the_queue_goes_on(
     tmp_path,
 ):
@@ -2072,17 +2057,14 @@ async def _reserve_unmapped(league):
             _reserve_s_role_deleted, None, "Reserve", RESERVES_ROLE,
             _was_to(_named(None, RESERVE_ROLE), _RESERVES_NAMED),
             id="reserve-role-its-role-deleted",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM),
         ),
         pytest.param(
             _reserves_on_the_server, None, "Reserve", RESERVES_ROLE,
             _was_to("no role", _RESERVES_NAMED), id="reserve-role-no-role-held-set",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM),
         ),
         pytest.param(
             _reserve_holds, _reserve_unmapped, "Reserve", None, "cleared",
             id="reserve-role-no-role-held-cleared",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_RESERVE_FORM),
         ),
     ],
 )

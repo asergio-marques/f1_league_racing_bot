@@ -222,6 +222,10 @@ class TeamCog(commands.Cog):
             return
         current = reference.team
 
+        if current["is_reserve"]:
+            await self._modify_reserve_role(interaction, current=current, role=role, what=what)
+            return
+
         new_shorthand = (shorthand or "").strip() or current["name"]
         new_full_name = (full_name or "").strip() or current["full_name"]
         names_changed = (new_shorthand, new_full_name) != (current["name"], current["full_name"])
@@ -232,15 +236,7 @@ class TeamCog(commands.Cog):
         )
 
         if not names_changed and new_role is None:
-            await interaction.followup.send(
-                f'Nothing changed: "{current["full_name"]}" stands as it was.', ephemeral=True
-            )
-            await self.bot.output_router.post_log(
-                f"{interaction.user.display_name} (<@{interaction.user.id}>) | /team modify | "
-                "Nothing changed\n"
-                f"  team: {current['full_name']}\n"
-                "  the form was submitted as it stood"
-            )
+            await self._say_nothing_changed(interaction, current)
             return
 
         await self.bot.change_queue.ask(
@@ -253,6 +249,53 @@ class TeamCog(commands.Cog):
                 "role_id": None if new_role is None else new_role.id,
                 "role_name": None if new_role is None else new_role.name,
                 "was_role_id": None if new_role is None else current["role_id"],
+                "was_role_name": None if was_role is None else was_role.name,
+            },
+            interaction=interaction, what=what,
+        )
+
+    async def _say_nothing_changed(
+        self, interaction: discord.Interaction, current: Mapping[str, Any]
+    ) -> None:
+        """Answer a form submitted as it stood: the reply, and the one line saying so."""
+        await interaction.followup.send(
+            f'Nothing changed: "{current["full_name"]}" stands as it was.', ephemeral=True
+        )
+        await self.bot.output_router.post_log(
+            f"{interaction.user.display_name} (<@{interaction.user.id}>) | /team modify | "
+            "Nothing changed\n"
+            f"  team: {current['full_name']}\n"
+            "  the form was submitted as it stood"
+        )
+
+    async def _modify_reserve_role(
+        self,
+        interaction: discord.Interaction,
+        *,
+        current: Mapping[str, Any],
+        role: discord.Role | None,
+        what: str,
+    ) -> None:
+        """Ask for the Reserve team's role to be set, or cleared where the form left it empty.
+
+        The Reserve team's names are never offered, so the role is all there is to change, and a
+        form submitted with the role it held (or empty while it held none) changes nothing and
+        says so. The change is `core.team_reserve_role`, the one that can clear a role. The ask
+        carries the role the team held as the form was submitted (`was_role_id`, and
+        `was_role_name` where the server still has it), so that the change can name by name a
+        role the save then finds still held; see `modify_team`.
+        """
+        held_id = current["role_id"]
+        if (None if role is None else role.id) == (None if held_id is None else int(held_id)):
+            await self._say_nothing_changed(interaction, current)
+            return
+        was_role = None if held_id is None else guild_of(interaction).get_role(int(held_id))
+        await self.bot.change_queue.ask(
+            TEAM_RESERVE_ROLE,
+            {
+                "role_id": None if role is None else role.id,
+                "role_name": None if role is None else role.name,
+                "was_role_id": held_id,
                 "was_role_name": None if was_role is None else was_role.name,
             },
             interaction=interaction, what=what,

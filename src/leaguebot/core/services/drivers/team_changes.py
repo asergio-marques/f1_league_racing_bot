@@ -1,5 +1,6 @@
 """`core.team_add`, `core.team_remove`, `core.team_modify` and `core.team_reserve_role`: `/team add`,
-`/team remove`, `/team modify` and `/team reserve-role`, on the change queue.
+`/team remove` and `/team modify`, the last also setting the Reserve team's role, on the change
+queue.
 
 Each is a change type of its own on the league lane, registered by the builder. A team is added
 under a shorthand, a full name and a role, or removed by its shorthand, from the server's list, which
@@ -11,7 +12,8 @@ a remove is one job, **the save**, which writes the team's row (`TeamService.add
 saved whole or not at all.
 
 A modify changes a team's names, its role, or both, and the Reserve team's role is set or cleared
-(the Reserve team's names are not a league's to change). Each is the save, which writes the team's
+on the same command's form, as a change of its own (the Reserve team's names are not a league's
+to change). Each is the save, which writes the team's
 row (`modify_default_team_on`), its mapping (`set_team_role_config_on`, `rename_team_role_config_on`
 or `delete_team_role_config_on`) and the audit entries (`TEAM_NAMES` where the names change, and one
 `TEAM_ROLE_CONFIG` for the mapping, a rename and a new role together being one entry), and then, where
@@ -93,7 +95,7 @@ NOTHING_MODIFIED = (
     'Nothing was changed: "{was_full_name}" stands as it was. Run `/team modify` again.'
 )
 NOTHING_RESERVED = (
-    "Nothing was changed: the Reserve team's role stands as it was. Run `/team reserve-role` "
+    "Nothing was changed: the Reserve team's role stands as it was. Run `/team modify` "
     "again."
 )
 
@@ -667,7 +669,8 @@ def team_reserve_role_change(
 ) -> ChangeType:
     """The `core.team_reserve_role` change type, for the builder to register: *roles* is what
     the check judges the role through and the save maps it through, and gives the roles of the
-    drivers seated in the Reserve team, *now* the queue's clock.
+    drivers seated in the Reserve team, *now* the queue's clock. `/team modify` asks it where the
+    team modified is the Reserve team, whose form offers the role alone.
 
     The payload names the role the Reserve team is to be given (`role_id`, with `role_name` as the
     line names it), or None where its role is cleared; and the role it held at the ask
@@ -681,7 +684,7 @@ def team_reserve_role_change(
 
     async def check(ctx: CheckContext) -> Verdict:
         """The refusals of the season and of the role, each in its words."""
-        refused = await season_done_refusal(ctx.db_path, "reserve-role")
+        refused = await season_done_refusal(ctx.db_path, "modify")
         if refused is not None:
             return refused
         role_id = ctx.payload["role_id"]
@@ -751,7 +754,7 @@ def team_reserve_role_change(
         opening=(PlannedStep(SAVE), PlannedStep(CLOSE)),
         steps={
             SAVE: Step(SAVE, StepKind.SAVE, save),
-            CLOSE: _close_step("/team reserve-role", details),
+            CLOSE: _close_step("/team modify", details),
             MOVE_ROLES: role_move_step(roles, reason=RESERVE_REASON),
         },
         check=check,
