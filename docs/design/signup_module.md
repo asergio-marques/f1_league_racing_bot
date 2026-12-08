@@ -235,11 +235,12 @@ The switch-on writes a bare configuration row **only where none stands**, so a r
 kept rather than blanked (`module_switch_settings`' docstring;
 `test_re_enabling_signup_keeps_a_standing_row`). **Signup answers `channel_uses_read` only while it
 is on**, as weather's does, so that another setting may take its channel meanwhile and the switch-on
-clears it (`channel_uses`' docstring). **A base role changed while the module is off moves the kept channel's overwrite as it does while
-on** (the signup specification's "Enabling signup flow", the base-role bullet), because the
-switch-off leaves the base role's overwrite standing and the old role would otherwise see the
-channel for good. While off the move asks `channel_uses_read`, handed in by the wiring, who holds
-the kept channel, and skips one it names, the module answering for none of its channels then
+clears it (`channel_uses`' docstring). **A base role changed while the module is off moves the kept
+channel's overwrite as it does while on** (the signup specification's "Enabling signup flow", the
+base-role bullet), because the switch-off leaves the base role's overwrite standing and the old role
+would otherwise see the channel for good. While off the move asks `channel_uses_read`, handed in by
+the wiring, who holds the kept channel, and skips one it names, the module answering for none of its
+channels then
 (`test_a_base_role_changed_while_signup_is_off_moves_the_kept_channel_s_base_role_permissions`,
 `test_a_base_role_changed_while_signup_is_off_leaves_a_kept_channel_another_setting_took_alone`).
 
@@ -848,9 +849,10 @@ permissions"; read as a grant, anyone could act on a review (its docstring;
 reason as a change hands any fault to `report_failure` itself (`signup_views`, place 1); the
 wizards' start-up catch-up asks each driver's ending and lapse in a loop that one failure never
 stops (`recover_gone_channels`, `recover_correction_timeouts`, place 2). The switch-off's
-`narrow_overwrites` is one job of a queued change that narrows each role's overwrite in a loop, logging and
-stepping over one it cannot change, for the reason `signup_off_change`'s module docstring gives: a
-channel with a stale overwrite is put right by hand, a module left half-off is not. The switch-on's
+`narrow_overwrites` is one job of a queued change that narrows each role's overwrite in a loop,
+logging and stepping over one it cannot change, for the reason `signup_off_change`'s module
+docstring gives: a channel with a stale overwrite is put right by hand, a module left half-off is
+not. The switch-on's
 `_take_back` does the same in a loop over the targets it set, so that one refused set-back leaves
 the rest still taken back (its docstring), and the league told of what was left (the module's
 docstring). The architecture check accepts each as a catch-all inside a loop; neither is one of the
