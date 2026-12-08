@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 from lxml import etree
 
-from leaguebot.core.models.round import RoundFormat
+from leaguebot.core.models.round import MYSTERY_NAMES_NO_TRACK, RoundFormat
 from leaguebot.core.utils.input_validator import parse_datetime
 from leaguebot.utils.timezones import is_known_zone
 
@@ -39,9 +39,9 @@ __all__ = [
     "parse_round_xml",
 ]
 
-#: What a track is required for. Every format but this one must name one, which is the
-#: rule `/round add` applies. A mystery round *may* still carry one — it is concealed
-#: until the round is run, not absent — and that is deliberate there and copied here.
+#: The format that names no track. Every other format must name one and this one must not,
+#: which is the rule `/round add` applies (core specification, "Mystery rounds"): its circuit
+#: is decided when the round is run.
 _TRACKLESS_FORMAT = RoundFormat.MYSTERY
 
 _FORMAT_NAMES = ", ".join(fmt.value for fmt in RoundFormat)
@@ -109,10 +109,15 @@ def _check_track(
     fmt: RoundFormat, track_raw: str | None, location: str, errors: list[str]
 ) -> bool:
     """True where the track is acceptable for *fmt*. Mirrors `/round add`."""
-    if fmt is not _TRACKLESS_FORMAT and not track_raw:
+    if fmt is _TRACKLESS_FORMAT:
+        if track_raw:
+            errors.append(f"{location}: {MYSTERY_NAMES_NO_TRACK}. Leave the track out.")
+            return False
+        return True
+    if not track_raw:
         errors.append(
             f"{location}: a track is required for {fmt.label} rounds. "
-            f"Only {_TRACKLESS_FORMAT.label} rounds may omit one."
+            f"Only {_TRACKLESS_FORMAT.label} rounds go without one."
         )
         return False
     return True
