@@ -665,7 +665,12 @@ async def test_five_penalties_and_two_pardons_all_get_a_remove_button():
 
 
 @pytest.mark.parametrize("amendment", [False, True])
+@pytest.mark.xfail(strict=True, reason="#720: Remove Pardon's reply names the pardon by its code (#708)")
 async def test_removing_a_pardon_takes_it_off_the_staged_list(amendment, tmp_path):
+    """Round 3's review, a first pass or an amendment, has a penalty and two Absence pardons
+    staged. Alex presses Remove Pardon #1: the first pardon goes, and Alex is answered
+    "🗑️ Removed pardon: <@driver> | Absence", the pardon named by its label, never its code
+    (#708)."""
     state = _state(staged=[_penalty()])
     state.staged_pardons = [_pardon(0), _pardon(1)]
     state.is_amendment = amendment
@@ -680,7 +685,8 @@ async def test_removing_a_pardon_takes_it_off_the_staged_list(amendment, tmp_pat
         await run_queue(state.bot)
 
     assert [p.attendance_id for p in state.staged_pardons] == [42]
-    assert "Removed pardon" in _answered(interaction)
+    assert f"🗑️ Removed pardon: <@{DRIVER}> | Absence" in _answered(interaction)
+    assert "ABSENT" not in _answered(interaction)
 
 
 async def test_the_appeals_review_draws_with_more_corrections_than_there_is_room_for():
@@ -966,7 +972,13 @@ def _press_case(case_id, kind, label, staged, *named):
 
 _PRESSES = [
     _press_case("remove-penalty", "review", "Remove #1", (5,), "+5s", f"<@{DRIVER}>"),
-    _press_case("remove-pardon", "review", "Remove Pardon #1", (5,), "ABSENT", f"<@{DRIVER}>"),
+    pytest.param(
+        "review", "Remove Pardon #1", (5,), (f"removed: Absence pardon for <@{DRIVER}>",),
+        id="remove-pardon",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#720: the log names a removed pardon by its code (#708)",
+        ),
+    ),
     _press_case("no-penalties-posts-the-question", "review", "No Penalties / Confirm", ()),
     _press_case("clear", "clear", _CLEAR_BUTTONS[0], (5, 10), "+5s", "+10s"),
     _press_case("make-changes", "approval", "✏️ Make Changes", (5,)),

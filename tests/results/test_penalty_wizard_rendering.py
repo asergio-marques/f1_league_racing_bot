@@ -377,9 +377,11 @@ async def test_the_session_a_penalty_belongs_to_is_named(tmp_path, is_sprint, se
     assert named in content
 
 
+@pytest.mark.xfail(strict=True, reason="#720: the review names a pardon by its code, NO_SHOW")
 async def test_staged_pardons_are_shown_with_their_kind(tmp_path):
     """A pardon waives an attendance penalty, so it changes the standings as surely as a
-    time penalty does and must be visible before approval."""
+    time penalty does and must be visible before approval. A No-show pardon is listed by its
+    label, "No-show", never by its code (#708)."""
     db_path = await _make_db(tmp_path, attendees=(DRIVER_A,))
     pardons = [
         StagedPardon(
@@ -395,7 +397,8 @@ async def test_staged_pardons_are_shown_with_their_kind(tmp_path):
     content = await _render_prompt_content(_state_for(db_path, pardons=pardons))
 
     assert "Staged Attendance Pardons (1)" in content
-    assert "NO_SHOW" in content
+    assert "— **No-show** *(justification logged)*" in content
+    assert "NO_SHOW" not in content
 
 
 async def test_a_pardon_s_justification_is_not_shown_on_the_prompt(tmp_path):

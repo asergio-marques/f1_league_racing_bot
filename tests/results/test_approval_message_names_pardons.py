@@ -195,11 +195,19 @@ def _a_league_manager():
     )
 
 
+#: Why the tests asking `_names_both_pardons` fail until #720 is built.
+_PARDON_CODES = "#720: the approval question names a pardon by its code, not its label (#708)"
+
+
 def _names_both_pardons(message: str) -> bool:
+    """The message lists both staged pardons by their labels, an Absence and a No-RSVP, and
+    neither by its code (#708)."""
     return (
         "**Staged Attendance Pardons (2):**" in message
-        and "<@4001> — **ABSENT**" in message
-        and "<@4002> — **NO_RSVP**" in message
+        and "<@4001> — **Absence**" in message
+        and "<@4002> — **No-RSVP**" in message
+        and "ABSENT" not in message
+        and "NO_RSVP" not in message
     )
 
 
@@ -208,6 +216,7 @@ def _names_both_pardons(message: str) -> bool:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=_PARDON_CODES)
 async def test_the_approval_message_lists_the_staged_pardons(tmp_path):
     """**It said nothing was staged, and granted two pardons.**"""
     state = _state(await _make_db(tmp_path), pardons=_pardons())
@@ -364,6 +373,7 @@ async def test_an_approval_question_too_long_for_one_message_is_split_posting_ev
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=_PARDON_CODES)
 async def test_no_penalties_confirm_with_only_pardons_staged_names_them(tmp_path):
     """The issue's reproduction. **✅ Approve** on the prompt is greyed out with only pardons
     staged, so this button is the one the manager has."""
@@ -380,6 +390,7 @@ async def test_no_penalties_confirm_with_only_pardons_staged_names_them(tmp_path
     assert _names_both_pardons(message)
 
 
+@pytest.mark.xfail(strict=True, reason=_PARDON_CODES)
 async def test_clearing_the_penalties_keeps_the_pardons_on_the_approval_message(tmp_path):
     """Confirming the clear discards the penalties and nothing else, and the message says so.
     The clear confirmation is the one Alex is answered with on pressing No Penalties / Confirm
@@ -406,6 +417,7 @@ async def test_clearing_the_penalties_keeps_the_pardons_on_the_approval_message(
     assert _names_both_pardons(message)
 
 
+@pytest.mark.xfail(strict=True, reason=_PARDON_CODES)
 async def test_an_amendments_approval_message_lists_the_pardons_it_reopened(tmp_path):
     """An amendment's report stage shows back the pardons the round carries, and approving it
     settles them. With no report among the amended sessions, this is the way on."""
