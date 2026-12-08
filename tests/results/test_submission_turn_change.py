@@ -8,7 +8,8 @@ change judges the paste against the session the round then expects, saves it or 
 hands the penalty review to the league (`results.review.open`) and says the provisional results and
 standings are being posted, the penalty review following, with its job number (results spec,
 "Penalties and appeals are settled in the submission channel"). A message typed while a turn
-still waits in the channel is turned away at once with a note and deleted. A message from anyone but a league manager is ignored.
+still waits in the channel is turned away at once with a note and deleted. A message from anyone
+but a league manager is ignored.
 
 The league is `ongoing_league`'s, results on: Pro's round 3 awaits results, its submission open in
 channel `SUBMISSION_CHANNEL`; the admin (77) holds the league managers' role. The division's seats,
