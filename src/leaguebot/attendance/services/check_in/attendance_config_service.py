@@ -254,8 +254,9 @@ class AttendanceService:
     async def switch_off_on(self, db: aiosqlite.Connection) -> tuple[bool, FollowOn | None]:
         """Turn the module off on *db* without committing, and say whether it was on, with the
         follow-on to ask once the save is through where it was: the withdrawal of the check-in
-        calls still standing (`check_in_withdrawn_follow_on`), which the plain switch-off asks in
-        a step of its own and the cascade has results ask, neither naming its kind.
+        calls still standing (`check_in_withdrawn_follow_on`), naming the cascade's command in
+        its log line. The cascade has results ask it as given; the plain switch-off asks one of
+        its own in a step, naming its own command, and drops this one.
 
         The flag goes down; the settings row, with its timings, penalties and thresholds, and
         every division's check-in and attendance channels are kept for the switch-on (Principle

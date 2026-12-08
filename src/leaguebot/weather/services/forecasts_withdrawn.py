@@ -115,8 +115,9 @@ async def standing_forecasts_on(
 ) -> list[tuple[Division, tuple[PlannedStep, ...]]]:
     """Each division of the live season that has a forecast standing, with the `delete_forecast`
     jobs that would take them down (each plans the `delete_forecast_part` of its earlier parts
-    when it runs), read on *db*: none where no season is live. The season, its divisions and their rounds come through core; weather's own
-    `forecast_messages` is then filtered by those round ids alone."""
+    when it runs), read on *db*: none where no season is live. The season, its divisions and their
+    rounds come through core; weather's own `forecast_messages` is then filtered by those round ids
+    alone."""
     season = await live_season_on(db)
     if season is None:
         return []

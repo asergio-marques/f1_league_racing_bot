@@ -46,11 +46,12 @@ Pending completion and refuses, rather than switching attendance off in it.
 
 **The switch-off asks the withdrawal of the standing check-in calls after its save**: a further
 `After` step, `WITHDRAW_CHECK_INS`, that does no work of its own and only asks
-`check_in_withdrawn.CHECK_IN_WITHDRAWN` as its follow-on, the follow-on the cascade is handed back
-by the same method (`switch_off_on`), so both routes ask the one change. It is a change of its
-own, not a step of this setting, because a setting's steps never hold up the queue and a deletion
-Discord refuses must. The save reads whether any call of the live season stands
-(`standing_calls_on`), and only then does the reply gain its line saying they will be replaced.
+`check_in_withdrawn.CHECK_IN_WITHDRAWN` as its follow-on, built by the same function the cascade's
+is (`check_in_withdrawn_follow_on`) but naming this command in the log line, so both routes ask
+the one change. It is a change of its own, not a step of this setting, because a setting's steps
+never hold up the queue and a deletion Discord refuses must. The save reads whether any call of the
+live season stands (`standing_calls_on`), and only then does the reply gain its line saying they
+will be replaced.
 
 **Each switch asks the hub's panel to be refreshed, once, as an `After` step**
 (`hub_service.hub_refresh_after`), rather than the command doing it after every press.
