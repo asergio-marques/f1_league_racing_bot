@@ -450,10 +450,10 @@ Every paste below is typed **as a message in the round's submission channel**, n
     - **Ack:** `Saving the Race of round 1 with the Standard configuration`
     - **Then:** `✅ The Race of round 1 is saved, scored by **Standard**.`
     - **Posts**, in this order: in the submission channel `✅ **Race** results saved.` and
-      `⏳ The penalty review is being opened (job #<n: the review's first job>).`; in `#d1-results`
-      the two pictures of round 1, `Provisional Results`; in `#d1-standings` drivers and teams,
-      `Provisional Results`, the totals of `01-full-season.md` step 31 (Kevin Keller 34, Hiro
-      Hayashi 30, …); in the submission channel the penalty review,
+      `⏳ Posting the provisional results and standings; the penalty review follows (job #<n: the review's first job>).`;
+      in `#d1-results` the two pictures of round 1, `Provisional Results`; in `#d1-standings`
+      drivers and teams, `Provisional Results`, the totals of `01-full-season.md` step 31 (Kevin
+      Keller 34, Hiro Hayashi 30, …); in the submission channel the penalty review,
       `🏁 **Penalty Review — Round 1 | Division 1**`, with `**Preliminary Attendees (22):**` and
       `**Staged Penalties:** *(none — click Add Penalty to stage one)*`.
     - **Log:** the `RESULT_SUBMISSION_ACCEPTED` line with `session: FEATURE_RACE`, the button's

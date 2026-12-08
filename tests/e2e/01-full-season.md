@@ -782,7 +782,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     - **Then:** `✅ The Race of round 1 is saved, scored by **Standard**.`
     - **Posts**, in this order:
       - submission channel: `✅ **Race** results saved.`, then
-        `⏳ The penalty review is being opened (job #<n: the review's first job>).`;
+        `⏳ Posting the provisional results and standings; the penalty review follows (job #<n: the review's first job>).`;
       - `#d1-results`: two pictures, captioned `**Season 1 Division 1 Round 1 — Qualifying**` and
         `**Season 1 Division 1 Round 1 — Race**`, each with `Provisional Results` on the line
         beneath and each naming `British Grand Prix` at its head, not the circuit: the qualifying
@@ -1551,7 +1551,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
     - **Then:** `✅ The Feature Race of round 2 is saved, scored by **Standard**.`
     - **Posts:**
       - submission channel: `✅ **Feature Race** results saved.`, then
-        `⏳ The penalty review is being opened (job #<n>).`;
+        `⏳ Posting the provisional results and standings; the penalty review follows (job #<n>).`;
       - `#d1-results`: **four** pictures, captioned
         `**Season 1 Division 1 Round 2 — Sprint Qualifying**`, `… — Sprint Race**`,
         `… — Feature Qualifying**` and `… — Feature Race**`, each `Provisional Results`;
