@@ -765,7 +765,6 @@ class _RoundRow(TypedDict):
     id: int
     division_id: int
     round_number: int
-    track_name: str | None
     race_name: str
     status: str
     division_name: str
@@ -789,7 +788,7 @@ async def _round_row(db_path: str, round_id: int) -> _RoundRow:
         ).fetchone()
     return {
         "id": facts.round_id, "division_id": facts.division_id,
-        "round_number": facts.round_number, "track_name": facts.track_name,
+        "round_number": facts.round_number,
         "race_name": race_name,
         "status": facts.status.value, "division_name": facts.division_name,
         "results_channel_id": None if config is None else config["results_channel_id"],
