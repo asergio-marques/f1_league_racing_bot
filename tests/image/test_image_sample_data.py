@@ -223,7 +223,6 @@ def test_build_spec_draws_each_case_from_the_verdicts_template():
         assert spec.text["verdict_stage"]
 
 
-@pytest.mark.xfail(strict=True, reason="#731: a sanction still empties its session line")
 def test_build_spec_reads_round_and_empties_the_team_for_a_sanction():
     from tests.support.image_sample_data import build_spec
 

@@ -126,7 +126,6 @@ def test_no_collection_is_counted():
 # ── An attendance sanction: the session reads "Round", the team comes off ──
 
 
-@pytest.mark.xfail(strict=True, reason="#731: a sanction still empties its session line")
 def test_a_sanction_reads_round_on_its_session_line():
     """The sanction concerns the round as a whole, so its session line says so (#731).
 
@@ -236,7 +235,6 @@ def test_a_sanction_names_no_team_so_its_image_removal_is_quiet():
 # ── A template declaring less than the full set ───────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="#731: a sanction still empties its session line")
 def test_a_field_the_template_does_not_declare_is_not_placed():
     """An optional field absent from the template is not a failure (XIV.3).
 
