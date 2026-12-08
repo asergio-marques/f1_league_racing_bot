@@ -352,7 +352,11 @@ on once placements are confirmed, and signup neither on nor off once the configu
 Switching weather off lowers its flag, then removes the season's four kinds of weather job —
 the three phases (a mystery round's notice among them) and the clean-up — and no other: the
 round's start and the check-in's jobs belong to modules still on
-(`weather/services/module_switch_settings.cancel_all_weather`). It deletes nothing already posted.
+(`weather/services/module_switch_settings.cancel_all_weather`). Then it withdraws what weather left
+standing in the season: each division holding a forecast gets one note in its forecast channel,
+posted silently and mentioning nobody, and then every forecast of the season is deleted, each from
+the channel it was posted in (`weather/services/forecasts_withdrawn`). Weather cannot be switched
+back on while the season runs, so nothing withdrawn comes back.
 
 20. **A forecast first.** **Do:** `/test-mode advance`
 
@@ -365,10 +369,22 @@ round's start and the check-in's jobs belong to modules still on
 
     **Expect:**
     - **Ack:** `Turning the weather module off`
-    - **Then:** `✅ Weather module disabled. All scheduled weather jobs have been cancelled.`
-    - **Log:** `<you> | /module disable weather | Success`
-    - **Posts:** none. The Phase 1 forecast of step 20 stays in `#d1-weather`: its clean-up was
-      one of the jobs removed, and nothing else takes it down while the season runs.
+    - **Then:**
+      ```
+      ✅ Weather module disabled. All scheduled weather jobs have been cancelled.
+      The forecasts still posted will be replaced by a note that they are no longer valid.
+      ```
+      The second line is there because the Phase 1 forecast of step 20 still stands.
+    - **Log:** `<you> | /module disable weather | Success`, then the withdrawal's entry, once
+      the queue has run it.
+    - **Posts:**
+      - `#d1-weather`: the note, silently, mentioning nobody:
+        ```
+        📢 **Weather Forecasts Withdrawn: Division 1**
+        The weather module has been switched off. The forecasts posted here are no longer valid, and no further forecasts will be posted this season.
+        ```
+        then the Phase 1 forecast of step 20 deleted, with its picture.
+      - Nothing in `#d2-weather`: Division 2 had no forecast standing.
 
 22. **Do:** `/test-mode review`
 
@@ -434,16 +450,43 @@ Switching attendance off lowers its flag and keeps its settings and every divisi
 and attendance channels for when it comes back; it clears only each division's record of its
 attendance sheet, which is a message and not a setting (`AttendanceService.switch_off_on`). It
 removes no job: the check-in's jobs stay in the scheduler and do nothing when they fire, each
-reading the flag first. Nothing already posted is deleted.
+reading the flag first. Then it withdraws the check-in calls left standing in the season: each
+division with a call standing gets one note in its check-in channel, posted silently and
+mentioning nobody, and then each call is deleted with its last notice and its reserve
+announcement, each from the channel it was posted in, its check-in written to the log
+(`attendance/services/check_in/check_in_withdrawn`). The answers recorded and each division's
+attendance sheet stay. Attendance cannot be switched back on while the season runs, so no call
+comes back.
 
 27. **Do:** `/module disable module_name:attendance`
 
     **Expect:**
     - **Ack:** `Turning the attendance module off`
-    - **Then:** `✅ Attendance module disabled.`
-    - **Log:** `<you> | /module disable attendance | Success`
-    - **Posts:** none. The call of step 25 stays in `#d1-rsvp`, its buttons with it; each
-      division's attendance sheet stays in its `#dN-attendance`.
+    - **Then:**
+      ```
+      ✅ Attendance module disabled.
+      The check-in calls still posted will be replaced by a note that they are no longer valid.
+      ```
+      The second line is there because the call of step 25 still stands.
+    - **Log:** `<you> | /module disable attendance | Success`, then the withdrawal's entry, once
+      the queue has run it, with the check-in of the call it took down beneath it, read before
+      the call came down:
+      ```
+        check-in, Division 1, Round 1 (Silverstone Circuit):
+          no answer: <@9000000000000000001> (Adam Archer), <@9000000000000000002> (Bruno Bianchi), … , <@9000000000000000024> (Xavier Xu)
+      ```
+      `no answer` names all twenty-four drivers of Division 1, both reserves included, by ID:
+      nobody answered. No `reserves:` line: the deadline never ran.
+    - **Posts:**
+      - `#d1-rsvp`: the note, silently, mentioning nobody:
+        ```
+        📢 **Check-in Closed: Division 1**
+        The attendance module has been switched off. The check-in calls posted here are no longer valid: there is nothing further to answer this season, and no further attendance points will be charged.
+        ```
+        then the call of step 25 deleted, with its picture. It had no last notice and no reserve
+        announcement to take down with it.
+      - Nothing in `#d2-rsvp`: Division 2 had no call standing.
+      - Each division's attendance sheet stays in its `#dN-attendance`.
 
 28. **Do:** `/test-mode review`
 
@@ -456,7 +499,7 @@ reading the flag first. Nothing already posted is deleted.
         Round 3 · TBA             · <YEAR+1>-03-15  Results: ⏳
       ```
       and Division 2's three rounds likewise. No `RSVP`, `Last`, `Deadline` or `Cleared` cell,
-      Round 1's call of step 25 included.
+      Round 1's call of step 25, deleted at step 27, included.
     - **Log:** nothing; it is a view.
 
 29. **The call's buttons answer nobody.** **Do:** in `#d1-rsvp`, press **✅ Accept** on the call of
@@ -557,7 +600,8 @@ waiting on them; then it takes down each result, standings and verdict message a
 submission channel, one job each (`results_off_change`). None of it can be undone, so it is
 confirmed first. The confirmation names what is at stake and only that: a running season's
 results, and attendance where attendance is still on. Here it is off (Part E), so only the first
-is named, and attendance's cascade is shown in Part J instead.
+is named, and attendance's cascade is shown in Part J instead. Weather's forecast and attendance's
+call are already gone, withdrawn when each module was switched off (Parts D and E).
 
 37. **A round waiting on its results.** **Do:** `/test-mode advance`
 
@@ -622,8 +666,8 @@ is named, and attendance's cascade is shown in Part J instead.
     - **Posts:**
       - `#s1-division-1-r1-results` is deleted.
       - `#d1-standings`, `#d2-standings`: the opening classification, drivers' and teams', deleted.
-      - Nothing else. The calendars, lineups and attendance sheets stay, as do the forecast and
-        the call of Parts D and E.
+      - Nothing else. The calendars, lineups and attendance sheets stay, and so do the notes of
+        Parts D and E.
     - **Log**, two lines, the second once the take-downs are done:
       ```
       <you> | /module disable results | Success
@@ -741,16 +785,15 @@ their channels is told; with images off, the calendars go out as text.
         `Circuit Zandvoort`; and the calendar picture the base's approval posted deleted.
       - **No notice** in `#dN-rsvp`, `#dN-weather` or `#dN-results`: the `📢 **Season Cancelled**`
         notices of `02-roster-changes.md` step 31 are each their module's, and each module is off.
-      - `#d1-weather`: the Phase 1 forecast of step 20 is deleted. The season's end clears every
-        forecast posted under test mode, with weather off (`test_mode_flushed_on`; the deletion
-        reads no module switch).
+      - Nothing deleted in `#d1-weather` or `#d1-rsvp`: the forecast of step 20 and the call of
+        step 25 were withdrawn at steps 21 and 27, and their notes stay.
     - **Roles:** none taken. Fake drivers hold none.
     - **Log:**
       ```
       <you> | /season cancel | Success
       ```
-      Nothing follows it: the one check-in call standing is Round 1's, which is final and not
-      called off, so no round carries a check-in's audit beneath the line.
+      Nothing follows it: no check-in call stands, the one of step 25 having been withdrawn at
+      step 27, so no round carries a check-in's audit beneath the line.
     - **Test mode is off**, and every fake driver kept, hidden. **The saved backup is kept**:
       `bot.bkup.db`, `scheduler.bkup.db` and `backup.lock` are still in the bot host folder.
 
@@ -840,6 +883,7 @@ while it was off is then read back against Part B.
       ```
       ⚠️ **Attendance goes with it.** Attendance depends on Results & Standings and cannot run alone. If you continue:
       • every check-in call, reminder and deadline still to come will stop;
+      • every check-in call still posted is replaced by a note that it is no longer valid;
       • Attendance cannot be switched back on once a season's placements are confirmed.
       Its settings and every division's check-in and attendance channels are kept for when it is switched back on; any channel deleted or put to another use meanwhile will be named, for you to set again.
       ```
