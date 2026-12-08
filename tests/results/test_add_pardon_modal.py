@@ -69,6 +69,10 @@ DRIVER_USER_ID = 900000001
 ATTENDANCE_ID = 41
 STEWARD_ID = 77
 
+#: What a manager reads for each pardon type, and for each answer to the check-in (#708).
+LABELS = {"NO_RSVP": "No-RSVP", "ABSENT": "Absence", "NO_SHOW": "No-show"}
+_LABELS_NOT_YET = "#720: a pardon and a check-in answer are named by their codes"
+
 
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
@@ -250,8 +254,10 @@ def _existing(pardon_type: str = "NO_RSVP") -> StagedPardon:
         ("NO_SHOW", "ACCEPTED"),
     ],
 )
+@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_a_matching_pardon_is_staged(tmp_path, pardon_type, rsvp_status):
-    """Each of the three faults, against every status it applies to."""
+    """Each of the three faults, against every status it applies to. The reply names the pardon
+    by its label, never its code (#708)."""
     db_path = await _make_db(
         tmp_path, name=f"ok_{pardon_type}_{rsvp_status}", rsvp_status=rsvp_status
     )
@@ -260,7 +266,9 @@ async def test_a_matching_pardon_is_staged(tmp_path, pardon_type, rsvp_status):
     interaction, _ = await _submit(state, pardon_type=pardon_type)
 
     assert [p.pardon_type for p in state.staged_pardons] == [pardon_type]
-    assert "Pardon staged" in _replied(interaction)
+    replied = _replied(interaction)
+    assert f"\u2705 Pardon staged: <@{DRIVER_USER_ID}> \u2014 **{LABELS[pardon_type]}**" in replied
+    assert pardon_type not in replied
 
 
 async def test_the_staged_pardon_carries_who_granted_it_and_why(tmp_path):
@@ -323,10 +331,12 @@ async def test_the_review_prompt_is_refreshed(tmp_path):
     refresh.assert_awaited_once()
 
 
+@pytest.mark.xfail(strict=True, reason=_LABELS_NOT_YET)
 async def test_the_pardon_line_names_the_steward(tmp_path):
     """The steward Alex stages a NO_RSVP pardon for round 3 (Pro). The one line it writes names
     Alex by display name and mention, as every record does (#482), and keeps its token, the
-    pardon, the driver, the division and the justification. A pardon is a steward's decision
+    pardon, by its label "No-RSVP" and never its code, the driver, the division and the
+    justification. A pardon is a steward's decision
     about one driver, and the reasoning belongs with the audit rather than in a channel the
     division reads."""
     db_path = await _make_db(tmp_path, name="pardon_names_steward")
@@ -337,7 +347,8 @@ async def test_the_pardon_line_names_the_steward(tmp_path):
     lines = _logged(state)
     assert len(lines) == 1, lines
     assert lines[0].startswith(f"Alex (<@{STEWARD_ID}>) | ATTENDANCE_PARDON_STAGED"), lines[0]
-    assert "NO_RSVP" in lines[0]
+    assert "pardon: No-RSVP" in lines[0]
+    assert "NO_RSVP" not in lines[0]
     assert f"<@{DRIVER_USER_ID}>" in lines[0]
     assert "Pro" in lines[0]
     assert "justification: Power cut on the night" in lines[0]
