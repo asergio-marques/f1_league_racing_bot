@@ -1600,19 +1600,92 @@ async def test_the_republished_results_add_the_fastest_lap_bonus_to_the_points(t
     assert try_post.await_args.kwargs["points_map"] == {1001: 19}
 
 
-async def test_the_republished_results_are_headed_with_the_round_s_number_and_track(tmp_path):
+#: Each case of round 3's format and circuit, the grand prix its pictures are told (None where
+#: it is not asked), and whether they are told it is a mystery round.
+GRAND_PRIX_OF_THE_ROUND = [
+    pytest.param(
+        "NORMAL", "Silverstone Circuit", "British Grand Prix", False,
+        marks=pytest.mark.xfail(strict=True, reason="#710: pictures are told the circuit, "
+                                "and never whether the round is a mystery round"),
+        id="a-registered-circuit",
+    ),
+    pytest.param(
+        "NORMAL", "Silverstone", "Silverstone", False,
+        marks=pytest.mark.xfail(strict=True, reason="#710: pictures are never told whether "
+                                "the round is a mystery round"),
+        id="a-circuit-the-registry-lacks",
+    ),
+    pytest.param(
+        "MYSTERY", None, None, True,
+        marks=pytest.mark.xfail(strict=True, reason="#710: pictures are never told whether "
+                                "the round is a mystery round"),
+        id="a-trackless-mystery-round",
+    ),
+]
+
+
+async def _round_3_is(db_path: str, track_name: str | None) -> None:
+    """Round 3 held at *track_name*, or at no track."""
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE rounds SET track_name = ? WHERE id = ?", (track_name, ROUND_ID))
+        await db.commit()
+
+
+@pytest.mark.parametrize(
+    "round_format, track_name, grand_prix, mystery", GRAND_PRIX_OF_THE_ROUND,
+)
+async def test_the_republished_results_are_headed_with_the_round_s_number_and_grand_prix(
+    tmp_path, round_format, track_name, grand_prix, mystery,
+):
     """What `delete_and_repost_final_results` held: the round is posted again under its own
-    number and track."""
+    number, its picture named by the round's grand prix rather than its circuit, or by the
+    circuit where the registry holds none, and told whether the round is a mystery round."""
     league = await _league(tmp_path)
-    await _seed_classification(league.db_path)
+    await _seed_classification(league.db_path, round_format=round_format)
+    await _round_3_is(league.db_path, track_name)
     try_post = await _republish_with_the_picture_declined(league)
 
     kwargs = try_post.await_args.kwargs
     assert kwargs["round_number"] == 3
-    assert kwargs["race_name"] == "Silverstone"
+    if grand_prix is not None:
+        assert kwargs["race_name"] == grand_prix
+    assert kwargs["mystery"] is mystery
     new = league.sent_to(RESULTS_CHANNEL)
     assert len(new) == 1
     assert "Pro Round 3" in league.channel(RESULTS_CHANNEL).messages[new[0]].content
+
+
+@pytest.mark.parametrize(
+    "round_format, track_name, grand_prix, mystery", GRAND_PRIX_OF_THE_ROUND,
+)
+async def test_a_round_s_standings_pictures_are_told_its_grand_prix_and_whether_it_is_a_mystery(
+    tmp_path, round_format, track_name, grand_prix, mystery,
+):
+    """Round 3 is republished with its standings picture asked for: the standings pictures after
+    it are composed with the round's grand prix, or its circuit where the registry holds none,
+    and told whether it is a mystery round, as its results picture is."""
+    from leaguebot.image.services.aspects.image_standings_post import StandingsDrawn
+
+    league = await _league(tmp_path)
+    await _seed_classification(league.db_path, round_format=round_format)
+    await _round_3_is(league.db_path, track_name)
+    answer_switch(league.bot.module_service, "images", True)
+    with _pictures_are_due("standings"), patch(
+        "leaguebot.results.services.publishing.standings_drawing_composer.build_drawings",
+        new=AsyncMock(return_value=(MagicMock(), MagicMock())),
+    ) as composed, patch(
+        "leaguebot.image.services.render.image_drawing.ImageDrawing.draw_standings",
+        new=AsyncMock(return_value=StandingsDrawn()),
+    ):
+        await _ask(league)
+        await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    [kwargs] = [call.kwargs for call in composed.await_args_list
+                if call.kwargs["round_number"] == 3]
+    if grand_prix is not None:
+        assert kwargs["race_name"] == grand_prix
+    assert kwargs["mystery"] is mystery
 
 
 @pytest.mark.parametrize(
