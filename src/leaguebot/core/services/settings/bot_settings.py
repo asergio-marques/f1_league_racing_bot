@@ -534,7 +534,8 @@ def _league_role_setting(
             return Saved(changed=False, details=(role_detail,))
         if not await config.set_core_setting_on(db, column, value):
             return Saved(changed=False)
-        details = [role_detail]
+        was = NOT_SET if current is None else f"<@&{current}>"
+        details = [replaced(role_detail, was)]
         then: list[PlannedStep] = []
         if is_base_role:
             then.append(PlannedStep(BASE_ROLE_CHANGED))
@@ -817,7 +818,12 @@ def hub_channel_setting(*, config: "ConfigService", channel_uses_read: "AwaitedH
         return Saved(
             changed=True,
             audits=(AuditRecord("HUB_CHANNEL_SET", {"channel_id": old_channel_id}, {"channel_id": value}),),
-            details=(f"channel: <#{value}>",),
+            details=(
+                replaced(
+                    f"channel: <#{value}>",
+                    NOT_SET if old_channel_id is None else f"<#{old_channel_id}>",
+                ),
+            ),
             result={"old_channel_id": old_channel_id, "old_message_id": old_message_id},
             then=(PlannedStep(RESTYLE_HUB), PlannedStep(REFRESH_HUB_PANEL)),
         )

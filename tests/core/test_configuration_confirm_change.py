@@ -358,9 +358,6 @@ async def test_a_second_press_while_the_confirmation_is_in_hand_is_refused_and_i
 
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#803: the driver role's line gives the new role alone, not the one it replaced"
-)
 async def test_a_role_asked_ahead_of_the_confirmation_is_saved_before_the_season_is_fixed(
     tmp_path, monkeypatch,
 ):

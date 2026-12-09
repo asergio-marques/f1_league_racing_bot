@@ -174,9 +174,6 @@ async def _run(cog, interaction, channel):
     await run_queue(cog.bot)
 
 
-#: Why a hub channel's line fails until it gives the hub it replaced (#803).
-_HUB_REPLACED = "#803: the hub channel's line gives the new hub alone, not the one it replaced"
-
 
 def _with_faults(*faults: str) -> str:
     """The setting's line where a step after its save reported *faults*, the hub moved from
@@ -230,7 +227,6 @@ async def test_the_reply_says_the_hub_was_set_and_its_panel_follows_on_the_queue
     assert await _stored(db_path) == {"hub_channel_id": HUB, "hub_message_id": NEW_PANEL}
 
 
-@pytest.mark.xfail(strict=True, reason=_HUB_REPLACED)
 async def test_the_change_is_audited_and_logged(db_path):
     """The hub moves from 7921 to 7920. One audit entry names the old hub and the new, the
     manager who ran it, and the queue's clock, never the host's; the log channel takes one line
@@ -370,7 +366,6 @@ _BASE_ROLE_GONE = (
         pytest.param(False, False, True, (_BASE_ROLE_GONE,), id="base-role-gone"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_HUB_REPLACED)
 async def test_a_fault_after_the_save_leaves_the_hub_saved_and_is_reported_in_today_s_words(
     db_path, old_refuses, new_refuses, base_role_gone, faults
 ):

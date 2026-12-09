@@ -336,9 +336,6 @@ _BASE_ROLE_SET = (
     f"{NAMED} | /bot base-role | Success\n  role: Members (`<@&{NEW_ROLE}>`) (was not set)"
 )
 
-#: Why a role setting's line fails until it is in words, with what it replaced (#803).
-_ROLE_REPLACED = "#803: a role setting's line gives the new role alone, not the one it replaced"
-
 
 async def _role_set_to(db_path: str, column: str) -> int:
     async with get_connection(db_path) as db:
@@ -443,7 +440,6 @@ _BASE_ROLE = ("handle_base_role", "base_role_id", "/bot base-role", "Base role",
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_ROLE_REPLACED)
 async def test_hub_permissions_that_fail_after_a_role_setting_leave_it_saved(
     db_path, setting, fault, raised
 ):

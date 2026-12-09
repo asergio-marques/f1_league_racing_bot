@@ -68,8 +68,6 @@ LOG_CHANNEL = 101
 OLD_ROLE = 3001
 NEW_ROLE = 3002
 
-#: Why a role's line fails until it gives the role it replaced (#803).
-_ROLE_REPLACED = "#803: a league role's line gives the new role alone, not the one it replaced"
 ACTOR_ID = 77
 
 #: "Now", as the change queue's clock gives it.
@@ -368,7 +366,6 @@ async def test_the_change_records_the_role_it_replaced(tmp_path, column, change_
 
 
 @pytest.mark.parametrize("column,change_type", _BOTH)
-@pytest.mark.xfail(strict=True, reason=_ROLE_REPLACED)
 async def test_the_change_is_logged_with_the_roles_name(tmp_path, column, change_type):
     """An id in the log tells a manager reading it nothing. The line is today's, word for word."""
     db_path = await _make_db(tmp_path)
@@ -520,7 +517,6 @@ async def test_a_role_gone_from_the_server_may_be_replaced_while_fixed(
 
 
 @pytest.mark.parametrize("column,change_type", _BOTH)
-@pytest.mark.xfail(strict=True, reason=_ROLE_REPLACED)
 async def test_a_second_gone_role_replacement_while_fixed_is_refused(
     tmp_path, column, change_type
 ):
@@ -563,7 +559,6 @@ async def test_a_second_gone_role_replacement_while_fixed_is_refused(
 
 
 @pytest.mark.parametrize("column,change_type", _BOTH)
-@pytest.mark.xfail(strict=True, reason=_ROLE_REPLACED)
 async def test_a_gone_role_replaced_after_a_confirmation_ahead_fixes_the_season_is_granted(
     tmp_path, column, change_type
 ):
@@ -616,7 +611,6 @@ async def test_a_role_never_set_stays_fixed(tmp_path, column, change_type):
 
 
 @pytest.mark.parametrize("column,change_type", _BOTH)
-@pytest.mark.xfail(strict=True, reason=_ROLE_REPLACED)
 async def test_the_replacement_is_given_to_every_driver(tmp_path, column, change_type):
     """Every driver lost the old role with it. Whoever the driver role belongs to is given the
     replacement — the base role too, the one time the bot grants it — once the queue has saved
@@ -657,7 +651,6 @@ async def test_the_replacement_is_given_to_every_driver(tmp_path, column, change
         pytest.param("driver_role_id", (5001,), id="driver"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_ROLE_REPLACED)
 async def test_with_signup_off_a_replaced_driver_role_is_given_to_confirmed_drivers_only(
     tmp_path, column, given_to
 ):
@@ -702,7 +695,6 @@ async def test_with_signup_off_a_replaced_driver_role_is_given_to_confirmed_driv
 
 
 @pytest.mark.parametrize("column,change_type", _BOTH)
-@pytest.mark.xfail(strict=True, reason=_ROLE_REPLACED)
 async def test_a_driver_who_could_not_be_given_it_is_named(tmp_path, column, change_type):
     """The reply and the line are today's, word for word, the line the only one the log channel
     takes."""
