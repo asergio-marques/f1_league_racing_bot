@@ -260,7 +260,7 @@ def build_fill_spec(
 
     # The fields the kinds are told apart by. A sanction was enforced against no session but
     # concerns the round as a whole, so its session line reads "Round"; the label
-    # "Attendance Sanction" stands on the stage (#731).
+    # "Attendance Sanction" stands on the stage and on verdict_kind (#731).
     place("session_name", drawing.session_line, quiet=True)
     place("verdict_stage", drawing.stage)
     place("verdict_kind", drawing.kind_label)
