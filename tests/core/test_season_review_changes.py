@@ -269,37 +269,58 @@ def _not_deleted(env: Any) -> str:
     return line
 
 
-@pytest.mark.xfail(strict=True, reason="#637: a review is deleted one message per job")
-async def test_a_refused_delete_stops_the_queue_and_a_discard_names_it(standing):
-    """Discord refuses to delete report message R1. The bot asks for the review to be taken down,
-    expired: Q and R2 are deleted, and the queue stops at the review's one delete job, deleting
-    the review's messages from channel 700, because 1 message of the review could not be deleted.
-    A league admin discards it: the change goes on, R1 stands, the expiry notice still pings Alex
-    and names the review to run again, the prompt's row is gone, and the log channel's NOT DELETED
-    line names R1 alone, as a link, for deletion by hand."""
+@pytest.mark.parametrize(
+    ("refused", "reason"),
+    [
+        pytest.param(("r1",), "1 message of the review could not be deleted", id="R1",
+                     marks=pytest.mark.xfail(
+                         strict=True, reason="#637: a review is deleted one message per job")),
+        pytest.param(("r1", "r2"), "2 messages of the review could not be deleted",
+                     id="R1 and R2",
+                     marks=pytest.mark.xfail(
+                         strict=True, reason="#637: a review is deleted one message per job")),
+    ],
+)
+async def test_a_refused_delete_stops_the_queue_and_a_discard_names_it(standing, refused, reason):
+    """Discord refuses to delete report message R1, or R1 and R2. The bot asks for the review to
+    be taken down, expired: every other message of it is deleted, and the queue stops once, at the
+    review's one delete job, with one notice: deleting the review's messages from channel 700,
+    because 1 message (or 2 messages) of the review could not be deleted. A league admin discards
+    it: the change goes on, the refused messages stand, the expiry notice still pings Alex and
+    names the review to run again, the prompt's row is gone, and the log channel's NOT DELETED
+    line names each refused message, as a link, and no other, for deletion by hand."""
     channel = standing.channel
-    channel.r1.fails = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    review = {"q": channel.q, "r1": channel.r1, "r2": channel.r2}
+    for name in refused:
+        review[name].fails = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    left = [review[name] for name in refused]
+    gone = [message for name, message in review.items() if name not in refused]
 
     await _take_down(standing, "expired")
     await run_queue(standing.bot)
 
     job = await stopped_job(standing.db_path)
     assert job is not None and job["name"] == "delete_messages"
-    assert {m.id for m in channel.deleted} == {channel.q.id, channel.r2.id}
-    assert "1 message of the review could not be deleted" in _log(standing)
+    assert {m.id for m in channel.deleted} == {m.id for m in gone}
+    [stop] = [line for line in standing.bot.log_channel.sent
+              if "of the review could not be deleted" in line]
+    assert reason in stop
     assert f"deleting the review's messages from <#{REVIEW_CHANNEL}>" in _log(standing)
 
     await discard_job(standing.bot)
     await run_queue(standing.bot)
 
-    # The expiry notice is itself a message the channel holds: of the review's three, R1 stands.
-    assert [m for m in channel.messages if m in (channel.q, channel.r1, channel.r2)] == [channel.r1]
+    # The expiry notice is itself a message the channel holds: of the review's three, the refused
+    # stand.
+    assert [m for m in channel.messages if m in review.values()] == [
+        m for m in (channel.r1, channel.r2) if m in left]
     [(notice, _)] = channel.sent
     assert f"<@{REVIEWER}>" in notice and PLACEMENTS in notice
     assert await _prompts(standing.db_path) == []
     line = _not_deleted(standing)
-    assert f"/{REVIEW_CHANNEL}/{channel.r1.id}" in line and "by hand" in line
-    assert str(channel.q.id) not in line and str(channel.r2.id) not in line
+    assert "by hand" in line
+    assert all(f"/{REVIEW_CHANNEL}/{m.id}" in line for m in left)
+    assert not any(str(m.id) in line for m in gone)
     [change] = await _changes(standing, TAKE_DOWN)
     assert change["state"] == "DONE"
 
