@@ -406,7 +406,7 @@ CASES: dict[str, Case] = {
         _form("xml", XML_30_20_FL_NO_LIMIT),
         f"Importing into config **{CONFIG}**",
         f"✅ Config **{CONFIG}** updated:\n  **Feature Race**: 2 position(s) updated\n"
-        "  **Feature Race** FL: 2 pts",
+        "  **Feature Race** FL: 2 pts, limit P10",
         f"/results config xml-import | Success\n  config: {CONFIG}\n"
         "  Feature Race: P1 30 (was 25), P2 20 (was 18)\n"
         "  Feature Race fastest lap: 2 pts, limit P10 (was 1 pts, limit P10)",
@@ -665,7 +665,14 @@ async def test_a_bulk_paste_saves_its_positions_audit_entries_and_line_together(
         "config-xml-import-form",
         "config-xml-import-file",
         "config-xml-import-fastest-lap",
-        "config-xml-import-fastest-lap-no-limit",
+        pytest.param(
+            "config-xml-import-fastest-lap-no-limit",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="#803: the import's reply gives a bonus naming no limit as unlimited, "
+                "not with the limit the session kept",
+            ),
+        ),
     ],
 )
 async def test_an_xml_import_saves_its_values_audit_entries_and_line_together(tmp_path, route):
@@ -675,8 +682,9 @@ async def test_an_xml_import_saves_its_values_audit_entries_and_line_together(tm
     one for the fastest lap only where the import names one, and one Success line giving each
     value with the one it replaced, "Feature Race: P1 30 (was 25), P2 20 (was 18)" and "Feature
     Race fastest lap: 2 pts, limit P8 (was 1 pts, limit P10)"; and with a fastest-lap bonus of 2
-    naming no limit, which keeps the row's P10, the line giving "Feature Race fastest lap: 2 pts,
-    limit P10 (was 1 pts, limit P10)" and the entry the limit of 10 on both sides (#803)."""
+    naming no limit, which keeps the row's P10, the reply giving "**Feature Race** FL: 2 pts, limit
+    P10", the limit kept, never an unlimited bonus, the line giving "Feature Race fastest lap: 2
+    pts, limit P10 (was 1 pts, limit P10)" and the entry the limit of 10 on both sides (#803)."""
     await _saves_with_record(tmp_path, CASES[route])
 
 
