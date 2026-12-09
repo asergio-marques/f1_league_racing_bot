@@ -377,7 +377,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Reply**, with **✅ Confirm** and **❌ Cancel**:
       ```
       **Amend Round 1** in division **Division 1**:
-        • `scheduled_at` → `<the moment given, as YYYY-MM-DD HH:MM:SS>`
+        • `time` → <t:<unix time: the moment given>:F>
       ⚠️ The check-in call for that moment is already due, so it will be posted at once.
       ```
       No call has been posted for this round, so confirmed, the amendment would post one at
@@ -401,7 +401,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Reply**, with **✅ Confirm** and **❌ Cancel**:
       ```
       **Amend Round 2** in division **Division 1**:
-        • `scheduled_at` → `<YEAR+1>-03-22 20:00:00`
+        • `time` → <t:<unix time: <YEAR+1>-03-22 20:00 UTC>:F>
       ```
       Nothing beneath it: no forecast is drawn, so weather notes nothing, and every check-in
       window falls in the future, so attendance warns of nothing.
@@ -684,7 +684,7 @@ round has started cannot be reached with a round dated a year ahead.
     - **Reply**, with **✅ Confirm** and **❌ Cancel**:
       ```
       **Amend Round 1** in division **Division 1**:
-        • `track_name` → `Suzuka International Racing Course`
+        • `track` → `Suzuka International Racing Course`
 
       ⚠️ This will withdraw and redraw Phase 1 for this round.
       ```
