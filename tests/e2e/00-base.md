@@ -177,10 +177,10 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
    - **Log** (`#bot-log`):
      ```
      <you> | /bot init | Success
-       league_admin_role: League Admin (<@&<League Admin role id>>)
-       interaction_role: League Manager (<@&<League Manager role id>>)
-       interaction_channel: <#<bot-commands id>>
-       log_channel: <#<bot-log id>>
+       league admin role: League Admin (<@&<League Admin role id>>)
+       interaction role: League Manager (<@&<League Manager role id>>)
+       interaction channel: <#<bot-commands id>>
+       log channel: <#<bot-log id>>
      ```
 
 5. **Do:** `/bot base-role role:@Members`
@@ -191,7 +191,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
    - **Log:**
      ```
      <you> | /bot base-role | Success
-       role: Members (<@&<Members role id>>)
+       role: Members (<@&<Members role id>>) (was not set)
      ```
 
 6. **Do:** `/bot driver-role role:@Driver`
@@ -202,7 +202,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
    - **Log:**
      ```
      <you> | /bot driver-role | Success
-       role: Driver (<@&<Driver role id>>)
+       role: Driver (<@&<Driver role id>>) (was not set)
      ```
 
 ### The modules
@@ -371,8 +371,8 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     - **Log:**
       ```
       <you> | /test-mode toggle | Success
-        test_mode: enabled
-        seeded_configs: Standard, Half Points
+        test mode: enabled (was disabled)
+        points configurations seeded: Standard, Half Points
       ```
     - **Then reload Discord** (Ctrl+R on desktop), once you have read the reply: the toggle swapped
       `/driver` and `/signup` for their test-mode forms, and a client loaded before it still offers
@@ -533,7 +533,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     - **Log:**
       ```
       <you> | /test-mode roster sign-up-bulk | Success
-        drivers_signed_up: 45
+        drivers signed up: 45
       ```
 
 25. **Do:** `/test-mode roster list`
@@ -904,7 +904,6 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
       ```
       <you> | /season placements-review | Placements confirmed
         season: 1
-        season_id: 1
       ```
 
 ### Saving the base
@@ -920,7 +919,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     - **Log:**
       ```
       <you> | /test-mode backup save | Success
-        size_kb: <size: as in the reply>
+        size: <size: as in the reply> KB
       ```
     - `bot.bkup.db` and `scheduler.bkup.db` now exist in the bot host folder.
 

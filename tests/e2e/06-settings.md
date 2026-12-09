@@ -336,7 +336,7 @@ channel; it overtakes a stopped job on the league's lane, as every channel setti
     - **Log:**
       ```
       <you> | /bot hub-channel | Success
-        channel: <#<hub id>>
+        channel: <#<hub id>> (was not set)
       ```
     - **Posts** (`#hub`), a moment later, as the queue reaches the panel's refresh:
       ```
@@ -379,7 +379,7 @@ channel; it overtakes a stopped job on the league's lane, as every channel setti
     - **Log:**
       ```
       <you> | /bot hub-channel | Success
-        channel: <#<hub-2 id>>
+        channel: <#<hub-2 id>> (was <#<hub id>>)
       ```
     - **Permissions:** `#hub` has every permission overwrite cleared, the bot's own included
       (`bot_settings._restyle_hub`), so it is open to whoever the server or its category lets see
@@ -417,7 +417,7 @@ permissions again (`bot_settings.REAPPLY_HUB`), silently where Discord takes the
     - **Log:**
       ```
       <you> | /bot interaction-role | Nothing changed
-        interaction_role_id: <@&<League Manager role id>>
+        interaction role: <@&<League Manager role id>>
       ```
     - `#hub-2`'s permissions are not set again.
 
@@ -429,7 +429,7 @@ permissions again (`bot_settings.REAPPLY_HUB`), silently where Discord takes the
     - **Log:**
       ```
       <you> | /bot interaction-role | Success
-        interaction_role_id: <@&<Stand-in role id>>
+        interaction role: <@&<Stand-in role id>> (was <@&<League Manager role id>>)
       ```
     - **Permissions** on `#hub-2`: `@Stand-in` may now view it and not send; `@League Manager` has
       no overwrite there any more. `@Members` and `@League Admin` are as before.
@@ -455,7 +455,7 @@ permissions again (`bot_settings.REAPPLY_HUB`), silently where Discord takes the
     - **Log:**
       ```
       <you> | /bot interaction-role | Success
-        interaction_role_id: <@&<League Manager role id>>
+        interaction role: <@&<League Manager role id>> (was <@&<Stand-in role id>>)
       ```
     - **Permissions** on `#hub-2`: as step 23 left them, `@League Manager` back and `@Stand-in`
       gone.
@@ -471,7 +471,7 @@ permissions again (`bot_settings.REAPPLY_HUB`), silently where Discord takes the
     - **Log:**
       ```
       <you> | /bot admin-role | Nothing changed
-        league_admin_role_id: <@&<League Admin role id>>
+        league admin role: <@&<League Admin role id>>
       ```
     - Not refused for the channel: the four repair settings are exempt from it.
 
@@ -483,7 +483,7 @@ permissions again (`bot_settings.REAPPLY_HUB`), silently where Discord takes the
     - **Log:**
       ```
       <you> | /bot admin-role | Success
-        league_admin_role_id: <@&<Stand-in role id>>
+        league admin role: <@&<Stand-in role id>> (was <@&<League Admin role id>>)
       ```
     - **Permissions** on `#hub-2`: `@Stand-in` may view and not send; `@League Admin` has no
       overwrite there any more.
@@ -507,7 +507,7 @@ permissions again (`bot_settings.REAPPLY_HUB`), silently where Discord takes the
     - **Log:**
       ```
       <you> | /bot admin-role | Success
-        league_admin_role_id: <@&<League Admin role id>>
+        league admin role: <@&<League Admin role id>> (was <@&<Stand-in role id>>)
       ```
     - **Permissions** on `#hub-2`: as step 23 left them.
 
@@ -573,7 +573,7 @@ interaction channel for those and, with a lineup or calendar picture on, Attach 
       the log channel as it is then (`OutputRouter.deliver_queued`):
       ```
       <you> | /bot log-channel | Success
-        log_channel_id: <#<bot-log-2 id>>
+        log channel: <#<bot-log-2 id>> (was <#<bot-log id>>)
       ```
 
 40. **Its effect.** **Do:** `/bot pack confirm:no`
@@ -590,7 +590,7 @@ interaction channel for those and, with a lineup or calendar picture on, Attach 
     - **Log**, in `#bot-log`:
       ```
       <you> | /bot log-channel | Success
-        log_channel_id: <#<bot-log id>>
+        log channel: <#<bot-log id>> (was <#<bot-log-2 id>>)
       ```
       Nothing more in `#bot-log-2`.
 
@@ -624,7 +624,7 @@ interaction channel for those and, with a lineup or calendar picture on, Attach 
     - **Log:**
       ```
       <you> | /bot interaction-channel | Success
-        interaction_channel_id: <#<bot-commands-2 id>>
+        interaction channel: <#<bot-commands-2 id>> (was <#<bot-commands id>>)
       ```
 
 46. **Its effect.** **Do**, still in `#bot-commands`: `/team list`, then `/bot pack confirm:no`.
@@ -646,7 +646,7 @@ interaction channel for those and, with a lineup or calendar picture on, Attach 
     - **Log:**
       ```
       <you> | /bot interaction-channel | Success
-        interaction_channel_id: <#<bot-commands id>>
+        interaction channel: <#<bot-commands id>> (was <#<bot-commands-2 id>>)
       ```
 
 49. **Do**, in `#bot-commands`: `/team list`; then, in `#bot-commands-2`, `/team list` again.
@@ -1040,7 +1040,7 @@ sets up Season #2 with test mode on, leaving it in configuration.
 
     **Expect:** as `02-roster-changes.md` step 49: test mode **enabled**, with no `📌 Added default
     point configs` line, and the line `<you> | /test-mode toggle | Success` with
-    `test_mode: enabled` beneath. This switches test mode **on**; never run it again in this spec.
+    `test mode: enabled (was disabled)` beneath. This switches test mode **on**; never run it again in this spec.
     The reply ends, after a blank line, with the reload notice, which `02-roster-changes.md` step 49
     quotes. **Reload Discord now**, once you have read it: step 77 is the first to use `/signup`.
 
@@ -1224,7 +1224,7 @@ taken away first, so the slots below number as written; the restore of Part J br
     - **Log:**
       ```
       <you> | /bot driver-role | Success
-        role: Stand-in (<@&<Stand-in role id>>)
+        role: Stand-in (<@&<Stand-in role id>>) (was <@&<Driver role id>>)
       ```
     - No channel's permissions change: the driver role is given to people, not applied to places.
       `/signup config view` now shows **Driver Role** `<@&<Stand-in role id>>`.
@@ -1243,7 +1243,8 @@ taken away first, so the slots below number as written; the restore of Part J br
 95. **Putting it back.** **Do:** `/bot driver-role role:@Driver`
 
     **Expect:** as `00-base.md` step 6: `✅ **Driver role** set to <@&<Driver role id>>.`, and the
-    line `<you> | /bot driver-role | Success` with `role: Driver (<@&<Driver role id>>)` beneath.
+    line `<you> | /bot driver-role | Success` with
+    `role: Driver (<@&<Driver role id>>) (was <@&<Stand-in role id>>)` beneath.
 
 ### The base role
 
@@ -1255,7 +1256,7 @@ taken away first, so the slots below number as written; the restore of Part J br
     - **Log:**
       ```
       <you> | /bot base-role | Success
-        role: Stand-in (<@&<Stand-in role id>>)
+        role: Stand-in (<@&<Stand-in role id>>) (was <@&<Members role id>>)
       ```
     - **Permissions:** on `#signup`, `@Stand-in` may now view and not send, and `@Members` has lost
       its overwrite, the signup module being on (`bot_settings.BASE_ROLE_CHANGED`); on `#hub-2`,
@@ -1278,7 +1279,11 @@ taken away first, so the slots below number as written; the restore of Part J br
     **Expect:**
     - **Ack:** `Setting **Base role** to <@&<Members role id>>`
     - **Then:** `✅ **Base role** set to <@&<Members role id>>.`
-    - **Log:** as `00-base.md` step 5.
+    - **Log:**
+      ```
+      <you> | /bot base-role | Success
+        role: Members (<@&<Members role id>>) (was <@&<Stand-in role id>>)
+      ```
     - **Permissions:** `#signup` and `#hub-2` as before step 96, `@Members` back and `@Stand-in`
       gone.
 

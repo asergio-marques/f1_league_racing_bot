@@ -274,7 +274,7 @@ names you as the one who acted, and the driver by its test name beneath.
     - **Log:**
       ```
       <you> | /test-mode nationality | Success
-        test_mode_nationality: disabled
+        test-mode nationality: off (was on)
       ```
 
 12. **Do:** `/signup start user:9000000000000000048`
@@ -300,7 +300,7 @@ names you as the one who acted, and the driver by its test name beneath.
     - **Log:**
       ```
       <you> | /test-mode nationality | Success
-        test_mode_nationality: enabled
+        test-mode nationality: on (was off)
       ```
     Wade's and Xavi's wizards still ask nationality and Yuri's still does not: each kept the switch
     as its channel was made.
@@ -746,7 +746,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     - **Log:**
       ```
       <you> | /test-mode roster sign-up-bulk | Success
-        drivers_signed_up: 2
+        drivers signed up: 2
       ```
 
 ---

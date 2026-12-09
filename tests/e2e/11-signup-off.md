@@ -137,7 +137,7 @@ shorthand, as in `02-roster-changes.md` step 78.
     - **Log:**
       ```
       <you> | /test-mode roster add-bulk | Success
-        drivers_added: 4
+        drivers added: 4
       ```
     The four are at Not Signed Up, with no seat and no signup, and no signup is to come.
 
@@ -267,7 +267,6 @@ shorthand, as in `02-roster-changes.md` step 78.
       ```
       <you> | /season placements-review | Placements confirmed
         season: 1
-        season_id: 1
       ```
 
 ## Where this leaves the server

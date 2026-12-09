@@ -372,7 +372,7 @@ one never signed up.
       - **Log:**
         ```
         <you> | /test-mode roster sign-up-bulk | Success
-          drivers_signed_up: 2
+          drivers signed up: 2
         ```
       Bruno Bianchi is created, and Carlos Cortes, kept from Season #1, is taken as it stands,
       keeping its ID, name and history; each is signed up with the default answers and approved, and
@@ -549,7 +549,7 @@ refused for the tier, for the word and for the channel; they are not shown again
     - **Log:**
       ```
       <you> | /bot base-role | Success
-        role: Members (<@&<Members role id>>)
+        role: Members (<@&<Members role id>>) (was not set)
       ```
     Set afresh, not answered that nothing changed: the pack cleared the role, which belonged to the
     server it left.
