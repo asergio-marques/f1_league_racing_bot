@@ -49,6 +49,7 @@ from leaguebot.core.services.settings.channel_registry_service import (
 )
 from leaguebot.framework.services.queue.setting_change import Saved, Setting
 from leaguebot.framework.utils.league_server import league_guild
+from leaguebot.framework.utils.log_lines import NOT_SET, replaced
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.hooks import AwaitedHook
@@ -128,9 +129,10 @@ def _division_channel(
         value = int(payload["value"])
         division_id = int(payload["division_id"])
         old_value = (await sole_row(await db.execute(read, (division_id,))))["channel_id"]
-        details = (f"division: {payload['division_name']}", f"channel: #{payload['channel_name']}")
+        channel = f"channel: #{payload['channel_name']}"
+        division = f"division: {payload['division_name']}"
         if old_value == value:
-            return Saved(changed=False, details=details)
+            return Saved(changed=False, details=(division, channel))
         await db.execute(write, (value, division_id))
         return Saved(
             changed=True,
@@ -139,7 +141,10 @@ def _division_channel(
                     change_type, {"channel_id": old_value}, {"channel_id": value}, division_id
                 ),
             ),
-            details=details,
+            details=(
+                division,
+                replaced(channel, NOT_SET if old_value is None else f"<#{old_value}>"),
+            ),
             result={"replaced": old_value},
         )
 

@@ -178,9 +178,6 @@ async def _audit_rows(db_path: str) -> list[dict]:
         return [dict(r) for r in await cursor.fetchall()]
 
 
-#: Why a test pinning the channel's log line fails until #803 is built.
-_WAS = "#803: the channel's line does not give the channel it replaced"
-
 #: The division column each core command writes.
 CORE_COLUMNS = {"lineup": "lineup_channel_id", "calendar": "calendar_channel_id"}
 
@@ -306,7 +303,6 @@ async def test_the_division_is_matched_regardless_of_case(tmp_path, which):
 
 
 @pytest.mark.parametrize("which", ALL)
-@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_the_assignment_is_logged(tmp_path, which):
     """The log is where a league sees a manager's actions; a channel move that reaches only
     the audit table is invisible to everyone but a maintainer with a SQL prompt. The line is
@@ -551,7 +547,6 @@ async def test_a_division_renamed_while_its_change_waits_still_gets_its_channel(
 
 
 @pytest.mark.parametrize("which", ALL)
-@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_two_changes_waiting_for_one_division_each_record_the_channel_they_replace(
     tmp_path, which
 ):
