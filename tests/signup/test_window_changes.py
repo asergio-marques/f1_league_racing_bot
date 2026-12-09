@@ -218,7 +218,8 @@ def _refuse_posts(league: _League) -> None:
 async def test_signup_open_is_acknowledged_and_posts_the_information_with_its_button(tmp_path):
     """Manager 77 runs `/signup open`. He is answered at once with an under-way line and nothing
     is posted yet. When the queue runs, one message is posted in the signup channel carrying the
-    Sign Up button, and his acknowledgement is updated with a ✅ outcome."""
+    Sign Up button and naming the league's time type in the words a driver reads, "Time Trial",
+    and his acknowledgement is updated with a ✅ outcome."""
     league = await _league(tmp_path)
 
     interaction = await _open(league)
@@ -230,6 +231,9 @@ async def test_signup_open_is_acknowledged_and_posts_the_information_with_its_bu
 
     [posted] = league.posts()
     assert type(posted.view).__name__ == "SignupButtonView"
+    [embed] = [call.kwargs["embed"] for call in league.signup.send.call_args_list
+               if "embed" in call.kwargs]
+    assert "\n\n**Time type:** Time Trial\n" in embed.description
     assert updated_reply(interaction).startswith("✅")
     assert await stopped_job(league.db_path) is None
 
