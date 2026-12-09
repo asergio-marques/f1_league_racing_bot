@@ -274,9 +274,6 @@ def _init_line(*, admin_name: str = "Stewards", named: str = None, log_channel: 
 #: Why `/bot init`'s line fails until its keys are words (#803).
 _INIT_IN_WORDS = "#803: /bot init's line names each setting by its payload key"
 
-#: Why the four settings' lines fail until they are words with what they replaced (#803).
-_SETTING_IN_WORDS = "#803: a /bot setting's line names its column, with no value replaced"
-
 
 async def test_bot_init_configures_an_unconfigured_server(tmp_path):
     """No server is claimed yet. An administrator runs `/bot init` with the interaction role, the
@@ -1073,7 +1070,6 @@ async def test_a_setting_command_is_audited_with_the_value_it_replaced(
     [pytest.param(*s, id=s[1])
      for s in _SETTINGS],
 )
-@pytest.mark.xfail(strict=True, reason=_SETTING_IN_WORDS)
 async def test_a_setting_command_is_acknowledged_then_answered_and_logged_in_today_s_words(
     tmp_path, attribute, column, factory, new_id
 ):
@@ -1242,7 +1238,6 @@ async def test_a_core_setting_saves_its_value_and_audit_together(
                      id="league_admin_role_id"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_SETTING_IN_WORDS)
 async def test_a_role_set_to_the_role_it_holds_is_answered_nothing_changed(
     tmp_path, attribute, column, held
 ):
