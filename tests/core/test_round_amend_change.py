@@ -187,6 +187,12 @@ def reposts(monkeypatch):
 # ── Helpers ─────────────────────────────────────────────────────────────────────────
 
 
+#: Why the tests reading `/round amend`'s line fail until #803's second slice is built.
+AMEND_LINE_NOT_YET = (
+    "#803: /round amend's line still names the round's database id and gives each field as A → B"
+)
+
+
 def _at(league: Any, **delta: float) -> str:
     """The moment *delta* from "now", as `/round amend` takes it."""
     return (league.clock.now + timedelta(**delta)).strftime("%Y-%m-%dT%H:%M:%S")
@@ -495,15 +501,16 @@ async def test_the_rounds_are_renumbered_in_the_amendment_s_own_save(tmp_path):
     assert _success_lines(league) == []
 
 
+@pytest.mark.xfail(strict=True, reason=AMEND_LINE_NOT_YET)
 async def test_the_success_line_is_saved_with_the_amendment(tmp_path):
     """Round 3, ninety days out, moved a day later. The arming fails after the save, stopping
     the queue: the round already stands at its new moment and its success line, saved with the
     amendment, is already in the log channel. The bot restarts: the line stands once, naming the
-    round and both moments in UTC as a league has always read them, with no offset, and once only
-    after the arming goes through on Retry."""
+    round by its number alone, never its database id, and its new time with the time it replaced,
+    each as a Discord timestamp, `time: <t:…:F> (was <t:…:F>)`, and once only after the arming
+    goes through on Retry."""
     league = await ongoing_league(tmp_path)
-    old, new = _at(league, days=90), _at(league, days=91)
-    await _amended(league, scheduled_at=new)
+    await _amended(league, scheduled_at=_at(league, days=91))
     league.arming_fails = RuntimeError("job store unavailable")
     await run_queue(league.bot)
     assert await _stopped_at(league) == "arm"
@@ -515,7 +522,8 @@ async def test_the_success_line_is_saved_with_the_amendment(tmp_path):
 
     [line] = _success_lines(league)
     assert line.split("\n")[1:3] == [
-        f"  round 3 (round_id: {R3})", f"  scheduled_at: {old} → {new}"
+        "  round 3",
+        f"  time: {discord_ts(_when(league, days=91))} (was {discord_ts(_when(league, days=90))})",
     ]
     league.arming_fails = None
     await retry_job(league.bot)
@@ -3615,13 +3623,15 @@ async def test_a_round_made_mystery_and_named_a_track_is_refused_on_the_queue(tm
     [
         pytest.param(
             {"track": SILVERSTONE, "format": "SPRINT"},
-            [f"  track: {BAHRAIN} → {SILVERSTONE}", "  format: Normal → Sprint"],
+            [f"  track: {SILVERSTONE} (was {BAHRAIN})", "  format: Sprint (was Normal)"],
             id="a new track and format",
+            marks=pytest.mark.xfail(strict=True, reason=AMEND_LINE_NOT_YET),
         ),
         pytest.param(
             {"format": "MYSTERY"},
-            [f"  track: {BAHRAIN} → none", "  format: Normal → Mystery"],
+            [f"  track: not set (was {BAHRAIN})", "  format: Mystery (was Normal)"],
             id="a round made a mystery round",
+            marks=pytest.mark.xfail(strict=True, reason=AMEND_LINE_NOT_YET),
         ),
     ],
 )
@@ -3630,10 +3640,11 @@ async def test_a_round_amendment_writes_one_line_naming_the_member_the_round_and
 ):
     """Admin amends Am's round 3 from Bahrain International Circuit in the NORMAL format to
     Silverstone Circuit in the SPRINT format. One line is written, in the success form, naming
-    Admin and `/round amend`, the round, and each field from what to what, named as the
-    command's parameter (`track`) rather than by its column. Amended to the MYSTERY format alone
-    (a round made a mystery round), the round loses its track, and the line names that too:
-    the track from Bahrain International Circuit to none."""
+    Admin and `/round amend`, the round, and each field changed with the value it replaced,
+    `track: Silverstone Circuit (was Bahrain International Circuit)`, named as the command's
+    parameter (`track`) rather than by its column. Amended to the MYSTERY format alone (a round
+    made a mystery round), the round loses its track, and the line names that too:
+    `track: not set (was Bahrain International Circuit)`."""
     league = await ongoing_league(tmp_path)
     await _place(league, at=timedelta(days=90))
 
@@ -3649,10 +3660,11 @@ async def test_a_round_amendment_writes_one_line_naming_the_member_the_round_and
     assert "track_name" not in body
 
 
+@pytest.mark.xfail(strict=True, reason=AMEND_LINE_NOT_YET)
 async def test_a_round_amendment_line_leaves_out_a_field_given_at_the_value_it_held(tmp_path):
     """Admin amends Am's round 3, which stands at Bahrain International Circuit in the NORMAL
     format, giving the track it already has and the SPRINT format. The one line names the format
-    from what to what, and says nothing of the track, which did not change: a line reading
+    with the one it replaced, `format: Sprint (was Normal)`, and says nothing of the track, which did not change: a line reading
     'track: Bahrain International Circuit → Bahrain International Circuit' would record a change
     that was never made."""
     league = await ongoing_league(tmp_path)
@@ -3663,10 +3675,11 @@ async def test_a_round_amendment_line_leaves_out_a_field_given_at_the_value_it_h
     [line] = _success_lines(league)
     head, _, body = line.partition("\n")
     assert head == "Admin (`<@77>`) | /round amend | Success"
-    assert "  format: Normal → Sprint" in body.splitlines()
+    assert "  format: Sprint (was Normal)" in body.splitlines()
     assert "track:" not in body
 
 
+@pytest.mark.xfail(strict=True, reason=AMEND_LINE_NOT_YET)
 async def test_a_round_amendment_that_fails_after_the_save_still_leaves_its_line(
     tmp_path, phases
 ):
@@ -3687,7 +3700,7 @@ async def test_a_round_amendment_that_fails_after_the_save_still_leaves_its_line
     assert (await _round(league))["track_name"] == SILVERSTONE
     [line] = _success_lines(league)
     assert line.startswith("Admin (`<@77>`) | /round amend | Success\n")
-    assert f"  track: {BAHRAIN} → {SILVERSTONE}" in line.splitlines()
+    assert f"  track: {SILVERSTONE} (was {BAHRAIN})" in line.splitlines()
 
 
 # ---------------------------------------------------------------------------
