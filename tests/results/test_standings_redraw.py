@@ -33,7 +33,6 @@ from tests.support.review_league import (
 )
 from tests.support.switches import answer_switch
 
-_NOT_YET = "#814: results reposts no standings on a cancellation"
 #: Round 4's old standings, standing where a test posts them.
 OLD_LATER_STANDINGS = 8811
 #: Where the image module's drawing of the standings pictures is reached.
@@ -121,7 +120,6 @@ async def _standings_posted(league: ReviewLeague) -> dict[int, Any]:
     return {int(r["round_id"]): r["standings_message_id"] for r in rows}
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 @pytest.mark.parametrize("scope", [SCOPE_ROUND, SCOPE_DIVISION, SCOPE_SEASON])
 async def test_each_scope_plans_the_latest_raced_round_s_standings_again(tmp_path, scope):
     """Round 3 is Pro's latest raced round and its standings are posted. When round 4, Pro or
@@ -143,7 +141,6 @@ async def test_each_scope_plans_the_latest_raced_round_s_standings_again(tmp_pat
     }
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 @pytest.mark.parametrize("missing", ["standings posted", "a raced round", "a standings channel"])
 async def test_nothing_is_reposted_where_no_round_has_standings_posted(tmp_path, missing):
     """Pro's round 3 is cancelled with no standings of any round posted, or with no round raced
@@ -162,7 +159,6 @@ async def test_nothing_is_reposted_where_no_round_has_standings_posted(tmp_path,
     assert planned.steps == () and planned.after_with_division == ()
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 @pytest.mark.parametrize("stage, scope, redo", [
     pytest.param(None, SCOPE_ROUND, "run `/results standings sync`", id="raced"),
     pytest.param("PENDING_COMPLETION", SCOPE_ROUND,
@@ -183,7 +179,6 @@ async def test_the_redo_named_follows_the_season_s_stage(tmp_path, stage, scope,
     assert step.payload["redo"] == redo
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 @pytest.mark.parametrize("results_on, due", [
     pytest.param(True, True, id="results on, pictures off"),
     pytest.param(False, False, id="results off"),
@@ -201,7 +196,6 @@ async def test_the_repost_drops_itself_only_where_results_is_off(tmp_path, resul
     assert await step.still_due(_ctx(league, planned.payload)) is due
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_with_pictures_off_the_standings_are_posted_again_as_text(tmp_path):
     """Pictures are off. The repost runs: round 3's standings are posted in the standings channel
     as text, its drivers' table with Lewis (101) on 25 points, with no file attached."""
@@ -219,7 +213,6 @@ async def test_with_pictures_off_the_standings_are_posted_again_as_text(tmp_path
         assert not call.kwargs.get("file") and not call.kwargs.get("files")
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_the_repost_posts_anew_and_deletes_the_old_messages(tmp_path):
     """The repost runs. Round 3's old standings (8801) are not edited: the standings are posted as
     a new message, recorded as round 3's, and 8801 is deleted after by a job of its own whose
@@ -238,7 +231,6 @@ async def test_the_repost_posts_anew_and_deletes_the_old_messages(tmp_path):
     })]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_under_only_the_latest_the_repost_is_the_one_standings_post(tmp_path):
     """The league keeps only the latest round's standings. Round 4 is raced too, Lewis winning it,
     its standings standing as message 8811 beside round 3's 8801. When the repost runs it posts
@@ -294,7 +286,6 @@ async def test_under_only_the_latest_the_repost_is_the_one_standings_post(tmp_pa
     }
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_under_a_season_s_cancellation_standings_posted_as_text_name_no_command(tmp_path):
     """Pictures are on and season 1 is being cancelled with `/season cancel`. Pro's standings
     repost runs and its pictures cannot be drawn (the drawing fails inside the bot), so round 3's
@@ -337,7 +328,6 @@ def _both_drawn() -> Any:
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(tmp_path):
     """Pictures are on and both standings pictures are drawn. Pro's standings repost runs and
     Discord refuses every send to the standings channel: the job stops on Discord, and round 3's
