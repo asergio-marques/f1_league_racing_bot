@@ -1190,6 +1190,75 @@ class TestAttendancePreview:
         assert all(d.nationality is None for d in context.drivers)
 
 
+# ── A round really cancelled, on the grids ────────────────────────────────
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#814: a preview draws a cancelled round as one run, and fabricates under it",
+)
+@pytest.mark.parametrize(
+    ("builder", "template_key", "fabricator"),
+    [
+        (build_standings_preview, "standings_drivers_template",
+         "fabricate_standings_round_results"),
+        (build_standings_preview, "standings_constructors_template",
+         "fabricate_standings_round_results"),
+        (build_attendance_preview, "attendance_template", "fabricate_attendance_records"),
+    ],
+    ids=["drivers", "constructors", "attendance"],
+)
+async def test_a_cancelled_round_is_drawn_cancelled_with_nothing_fabricated_under_it(
+    bot, league, db_path, monkeypatch, builder, template_key, fabricator
+):
+    """Premier's round 2 (the sprint) is recorded as cancelled, and `/images test standings` or
+    `/images test attendance` is drawn after round 3, over the shipped template given an overlay
+    over each of rounds 1 to 3: results or attendance records are fabricated for rounds 1 and 3
+    alone, no cell of round 2 carries a value, round 2 keeps its overlay with its number still
+    drawn, and rounds 1 and 3 lose theirs."""
+    from leaguebot.image.services.preview import image_preview_data
+    from leaguebot.image.utils.svg_document import load_svg
+
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE rounds SET status = 'CANCELLED' WHERE division_id = ? AND round_number = 2",
+            (league,),
+        )
+        await db.commit()
+
+    fabricated_for: list[list[int]] = []
+    real = getattr(image_preview_data, fabricator)
+
+    def spy(*args, **kwargs):
+        fabricated_for.append(list(args[0] if fabricator == "fabricate_standings_round_results"
+                                   else args[1]))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(image_preview_data, fabricator, spy)
+
+    context = await _context(bot, round_number=3, require_teams=True)
+    requests = await builder(bot, context)
+    spec_builder = next(spec for _label, key, spec in requests if key == template_key)
+
+    root = load_svg(_TEMPLATES / f"{template_key}.svg")
+    for z in (1, 2, 3):
+        [group] = root.xpath("//*[@id=$id]", id=f"round_{z}_group")
+        etree.SubElement(group, "{http://www.w3.org/2000/svg}rect").set(
+            "id", f"round_{z}_cancelled"
+        )
+    spec = spec_builder(root)
+
+    assert fabricated_for and all(ordinals == [1, 3] for ordinals in fabricated_for)
+    assert [
+        field_id
+        for field_id, value in spec.text.items()
+        if re.match(r"row_\d+_round_2_", field_id) and value
+    ] == []
+    assert "round_2_cancelled" not in spec.remove
+    assert spec.text["round_2_number"] == "2"
+    assert {"round_1_cancelled", "round_3_cancelled"} <= set(spec.remove)
+
+
 # ── Verdicts (T025) ───────────────────────────────────────────────────────
 
 
