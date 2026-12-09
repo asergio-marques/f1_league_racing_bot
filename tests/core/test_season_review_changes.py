@@ -305,7 +305,7 @@ async def test_a_refused_delete_stops_the_queue_and_a_discard_names_it(standing,
     [stop] = [line for line in standing.bot.log_channel.sent
               if "of the review could not be deleted" in line]
     assert reason in stop
-    assert f"deleting the review's messages from <#{REVIEW_CHANNEL}>" in _log(standing)
+    assert f"deleting the review's messages from <#{REVIEW_CHANNEL}>" in stop
 
     await discard_job(standing.bot)
     await run_queue(standing.bot)
