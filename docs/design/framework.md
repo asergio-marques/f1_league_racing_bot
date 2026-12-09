@@ -385,8 +385,8 @@ A replaced standing post is deleted by a job after the new one, built by `standi
 (`remove_kept`). Its docstring holds the shape.
 
 Several messages of one channel are deleted through `bulk_delete.delete_several`, handed a
-handler's single delete and its bulk delete: in one request where they are young enough and the bot
-already holds Manage Messages there, one by one otherwise. Its docstring holds the trade-offs:
+handler's single delete and its bulk delete: in as few requests as Discord takes where they are
+young enough and the bot already holds Manage Messages there, one by one otherwise. Its docstring holds the trade-offs:
 age judged by the message's id against the queue's clock, Manage Messages used where held and never
 asked for, and a refused batch tried again one by one so that a failure names only what Discord
 refused.
