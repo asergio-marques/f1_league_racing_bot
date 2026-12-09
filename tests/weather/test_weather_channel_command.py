@@ -78,9 +78,6 @@ NAMED = f"Manager (`<@{ACTOR_ID}>`)"
 #: The kind of change `/weather channel` asks of the queue.
 KIND = "weather.setting.forecast_channel"
 
-#: Why a test pinning the channel's log line fails until #803 is built.
-_WAS = "#803: the channel's line does not give the channel it replaced"
-
 _OFF = "❌ The Weather module is not enabled."
 _NO_SEASON = (
     "❌ No season is live. A division's channels belong to the season being built or raced — "
@@ -555,7 +552,6 @@ async def test_the_audit_records_the_channel_being_replaced(tmp_path):
     assert json.loads(entry["old_value"])["channel_id"] == 660000
 
 
-@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_the_weather_channel_is_logged_as_weather_channel(tmp_path):
     """A log line names the member, the command and its outcome, and the command is the one a
     league now types: `/weather channel`. It is the log channel's only line, word for word, giving
@@ -661,7 +657,6 @@ async def test_a_fault_in_the_save_saves_neither_the_channel_nor_its_audit(tmp_p
     assert await stopped_job(db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_two_changes_waiting_for_one_division_each_record_the_channel_they_replace(
     tmp_path,
 ):
@@ -706,7 +701,6 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_the_same_change_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """Season 1 is being set up, and its Division 1 has no forecast channel. The manager (id 77)
     asks for #forecasts, and is acknowledged; before the queue runs, with nothing else asked of

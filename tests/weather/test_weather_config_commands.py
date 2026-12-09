@@ -376,7 +376,6 @@ async def test_success_reports_all_three_deadlines(tmp_path, phase):
         assert token in text, f"{token!r} missing from {text!r}"
 
 
-@pytest.mark.xfail(strict=True, reason="#803: the changed deadline is logged without the value it replaced")
 @pytest.mark.parametrize("phase", PHASES, ids=COMMAND_IDS)
 async def test_success_is_written_to_the_log_channel(tmp_path, phase):
     """"... and shall be written to the log channel." Nothing is recorded when the command is

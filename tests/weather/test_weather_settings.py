@@ -82,7 +82,6 @@ def _refused(reply: str, phase: int) -> str:
     return f"⛔ `/weather config phase-{phase}-deadline` refused for {NAMED} — {reply.removeprefix('❌ ')}"
 
 
-@pytest.mark.xfail(strict=True, reason="#803: the changed deadline is logged without the value it replaced")
 @pytest.mark.parametrize(
     ("phase", "value", "details"),
     [
