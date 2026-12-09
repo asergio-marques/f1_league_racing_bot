@@ -19,13 +19,17 @@ server points it elsewhere with `/images config template-directory`.
 | `weather_p2_sprint_template.svg` | Phase 2 forecast, sprint round |
 | `weather_p3_sprint_template.svg` | Phase 3 forecast, sprint round |
 | `weather_mystery_template.svg` | The mystery-round notice |
-| `verdicts_template.svg` | A stewards' verdict |
+| `verdicts_template.svg` | A verdict card: a stewards' verdict or an attendance sanction |
 | `verdict_banner_template.svg` | The header of a batch of verdicts |
 
 Qualifying and race are separate files, as are the two championships and the attendance
 sheet and check-in call — each pair shares too few columns to share one. A sprint and a
 feature session of the same kind *do* share a template, told apart by the session-name field
-alone, and so do the three kinds of verdict.
+alone, and so do the three kinds of verdict, which are told apart by the stage, the session
+and the footer's `verdict_kind` field: that field reads "Attendance Sanction" on a sanction and
+"Stewards' Verdict" on a penalty or a correction, in that casing, the converter not changing it.
+A sanction's session line reads "Round". A template without `verdict_kind` draws without a footer
+naming the kind.
 
 ## The banner is the heading of a card with nothing under it
 

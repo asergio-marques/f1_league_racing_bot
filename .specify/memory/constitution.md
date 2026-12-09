@@ -1,6 +1,28 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-08 — v14.23.0 → v14.23.1: PATCH — the verdict's worked example moves from the sanction's session to its team (issue #731)]
+  Version change    : 14.23.0 → 14.23.1
+  Bump rationale    : PATCH, sized by how much it matters: the owner's decision of 2026-12-08 on
+                      #731 has an attendance sanction card read "Round" on its session line and its
+                      footer follow the kind of card, so the sanction's session is no longer a field
+                      that is emptied. The rule is untouched; only its worked example and a
+                      description of how the kinds are told apart change.
+
+  Modified sections :
+    - Principle XIV, Rule 3, "A kind of record that has no such thing at all empties the field":
+      the example is the sanction's team, which a sanction still pertains to none of, in place of
+      its session.
+    - Principle XIV, Rule 10, "Several kinds MAY share one slot": the three kinds of verdict are
+      told apart by the stage, the session and the footer.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Templates checked : .specify/templates/*.md cite principles by number only — no change needed.
+  Documents to follow: the image specification, the README and the shipped verdict template, which
+                      follow in this change.
+  Deferred / TODO   : none.
+
 [2026-12-08 — v14.22.0 → v14.23.0: MINOR — a league may set and clear the Reserve team's role (issue #745)]
   Version change    : 14.22.0 → 14.23.0
   Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-12-08 on
@@ -7139,11 +7161,10 @@ the datum.
 
 **A kind of record that has no such thing at all empties the field.** The paragraph above governs a
 thing the record **has** and withholds — a track concealed until the round is run. Where the kind has
-**no such thing** — an attendance sanction, which pertains to no session because none was run against
-it — there is no value to define, and the field is **emptied**, its `_group` removed where one is
-declared. The field's classification is untouched: a mandatory field of this sort must still be
-declared by the template, and the data determine its value to be nothing, which this Rule already
-holds is determined.
+**no such thing** — an attendance sanction, which pertains to no team — there is no value to define,
+and the field is **emptied**, its `_group` removed where one is declared. The field's classification
+is untouched: a mandatory field of this sort must still be declared by the template, and the data
+determine its value to be nothing, which this Rule already holds is determined.
 
 The graphic MUST NOT fill such a field with a label naming the kind. Where another field of the same
 graphic already names the kind — a verdict's stage reading "Attendance Sanction" — writing that label
@@ -7811,8 +7832,8 @@ fault Rule 3's sibling test exists to catch, arrived at by the module's own hand
 misplaced file.
 
 **Several kinds MAY share one slot.** The converse holds and is the ordinary case: where the kinds of
-a thing differ only in the **values of fields** — the three kinds of verdict, told apart by the stage
-and the session drawn upon them — they are one image type, one template slot and one catalogue, and
+a thing differ only in the **values of fields** — the three kinds of verdict, told apart by the stage,
+the session and the footer drawn upon them — they are one image type, one template slot and one catalogue, and
 the kind is a datum the graphic **draws** rather than a slot it **chooses**. An aspect gains a second
 slot only where the two would draw different **fields**, which is what obliged results, standings and
 weather to take a slot each and what leaves verdicts with one.
@@ -9304,4 +9325,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.23.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-08
+**Version**: 14.23.1 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-08

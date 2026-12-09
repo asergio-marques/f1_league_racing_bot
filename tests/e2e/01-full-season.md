@@ -1676,8 +1676,9 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
         limit-reached mark, and Dirk Dekker, Adam Archer and Ian Irwin the approaching mark, being
         within 2 of the limit;
       - `#d1-verdicts`: the sanction's card, a picture, beneath the round's verdict banner above,
-        with no heading of its own: `Moved to Reserve`, `Moved to Reserve due to accumulation of
-        attendance points.`, and
+        with no heading of its own: its session line `Round`, its stage `Attendance Sanction`,
+        its footer `LEAGUE RACING BOT · Attendance Sanction`, no team name or badge, then
+        `Moved to Reserve`, `Moved to Reserve due to accumulation of attendance points.`, and
         `<@9000000000000000016> (Pim Prasert) has reached the 5 attendance point limit in order to be removed from their full-time seat. Therefore, they have been demoted to a reserve driver effective immediately, and their current full-time seat will be offered to another driver.`
         > UNVERIFIED: the text of the card's own message, if any.
       - `#d1-lineup`: the lineup posted again, the earlier one deleted: `Hotel Racing` with Olivier
@@ -2029,7 +2030,9 @@ same two pastes.
         pardon waives), every other row on 0, Marco Moretti's absence pardoned; its plate
         `SACKED AT 3`, Kai Kimura carrying the limit-reached mark;
       - `#d2-verdicts`: a heading, the round having no verdict of its own, then the sanction's
-        card, a picture: `Sacked`, `Sacked due to accumulation of attendance points.`, and
+        card, a picture: its session line `Round`, its stage `Attendance Sanction`, its footer
+        `LEAGUE RACING BOT · Attendance Sanction`, no team name or badge, then `Sacked`,
+        `Sacked due to accumulation of attendance points.`, and
         `<@9000000000000000037> (Kai Kimura) has reached the 3 attendance point limit in order to be removed from their full-time seat. Therefore, they have been removed from all driving seats effective immediately, and their current full-time seat will be offered to another driver.`
         The heading is the round's banner picture, its message carrying no text.
         > UNVERIFIED: the text of the card's own message, if any.
