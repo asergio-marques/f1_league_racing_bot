@@ -903,7 +903,8 @@ async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path, 
 async def test_a_round_amend_logs_the_values_it_set(tmp_path):
     """A confirmed amendment, run on the change queue with weather and attendance off, writes one
     line, saved with the amendment: it names the member, `/round amend` and the round, and states
-    beneath it each field changed, from its old value to its new one, named as the command's
+    beneath it each field changed, its new value with the one it replaced,
+    `track: Silverstone Circuit (was Bahrain International Circuit)`, named as the command's
     parameter (`track`) rather than by its column. The amendment's own "/round amend (field)"
     line is gone."""
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
@@ -922,7 +923,7 @@ async def test_a_round_amend_logs_the_values_it_set(tmp_path):
     values = line.split("\n", 1)[1] if "\n" in line else ""
     assert "Bahrain International Circuit" in values, "the old value is not stated"
     assert NEW_TRACK in values, "the new value is not stated"
-    assert f"  track: Bahrain International Circuit \u2192 {NEW_TRACK}" in values.splitlines()
+    assert f"  track: {NEW_TRACK} (was Bahrain International Circuit)" in values.splitlines()
     assert "track_name" not in values
 
 
@@ -931,7 +932,7 @@ async def test_a_confirmed_round_amend_whose_reply_fails_still_records_what_chan
     Silverstone Circuit, but the acknowledgement cannot be sent. The amendment is already asked
     of the change queue, so the failed acknowledgement is the queue's, logged on the host: the
     queue runs it, the round is amended, and the log holds the amendment's one success line, with
-    the track from what to what, and no failure line."""
+    the new track and the one it replaced, and no failure line."""
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
     cog = await _cog(path, attendance=False)
     interaction = _interaction()
@@ -946,7 +947,7 @@ async def test_a_confirmed_round_amend_whose_reply_fails_still_records_what_chan
         assert (await cursor.fetchone())["track_name"] == NEW_TRACK
     [success] = _lines(cog)
     assert success.startswith(f"Manager (<@{USER_ID}>) | /round amend | Success\n")
-    assert f"  track: Bahrain International Circuit \u2192 {NEW_TRACK}" in success.splitlines()
+    assert f"  track: {NEW_TRACK} (was Bahrain International Circuit)" in success.splitlines()
 
 
 @pytest.mark.parametrize(
