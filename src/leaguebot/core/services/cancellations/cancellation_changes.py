@@ -648,7 +648,11 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
     it, from the same payload. A channel a job could not delete is named the same way, by its own
     `channel_target` (results' `close_called_off_on`); a call Discord would not delete is named
     by its own `call_target` (attendance's `take_down_called_off_on`, weather's deletion of a
-    forecast), read without naming either job. Both a channel's and a call's discard are named from the job's own payload rather than
+    forecast), read without naming either job. A discarded deletion of an old post is named by what
+    it was, to delete by hand: a replaced post by the `what` its payload carries ("attendance
+    sheet"; the calendar's own keeps its words), an old message by its own `deletion_target` (results'
+    old standings), each with the link the job's result kept. Both a channel's and a call's discard
+    are named from the job's own payload rather than
     its result, so a fault that is not Discord's — one that leaves no partial result to keep, such
     as the division going missing — is still named. The reasons stay core's text."""
     failures: list[notices.NoticeFailure] = []
@@ -657,6 +661,7 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
         target = view.payload.get("notice_target")
         channel_target = view.payload.get("channel_target")
         call_target = view.payload.get("call_target")
+        deletion_target = view.payload.get("deletion_target")
         name = str(view.payload.get("division_name", ""))
         if target is not None:
             if _discarded(view):
@@ -686,13 +691,24 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                     f"{len(ids)} message(s) could not be deleted and must be removed by hand "
                     f"(ids {', '.join(ids)})",
                 ))
-        elif view.name == standing_posts.DELETE_REPLACED:
+        elif deletion_target is not None or view.name == standing_posts.DELETE_REPLACED:
             if _discarded(view):
                 link = result.get("link") or f"in <#{view.payload['channel_id']}>"
-                failures.append(notices.NoticeFailure(
-                    name, "calendar",
-                    f"the earlier calendar could not be deleted ({link}); delete it by hand",
-                ))
+                what = deletion_target or view.payload.get("what", "calendar")
+                if what == "calendar":
+                    failures.append(notices.NoticeFailure(
+                        name, "calendar",
+                        f"the earlier calendar could not be deleted ({link}); delete it by hand",
+                    ))
+                else:
+                    # An old post of a module's, named in the words its own job carries: a
+                    # replaced post by its `what`, a message by its `deletion_target`.
+                    old = deletion_target or f"the old {what}"
+                    failures.append(notices.NoticeFailure(
+                        name, old,
+                        f"it could not be deleted ({link}), and a league admin discarded it; "
+                        "delete it by hand",
+                    ))
         elif view.name == POST_CALENDAR:
             if _discarded(view):
                 # A season cancelled for good is refused by `/division calendar-sync`; one whose

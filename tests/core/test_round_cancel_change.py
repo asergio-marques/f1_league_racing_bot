@@ -1640,7 +1640,6 @@ _NOT_YET = "#814: core names no discarded repost, nor an old post's deletion, by
         [f"**Pro** — the old attendance sheet: it could not be deleted ({_SHEET_LINK}), and a "
          "league admin discarded it; delete it by hand"],
         id="the old attendance sheet's deletion",
-        marks=pytest.mark.xfail(strict=True, reason=_NOT_YET),
     ),
     pytest.param(
         "delete_replaced",
@@ -1649,7 +1648,6 @@ _NOT_YET = "#814: core names no discarded repost, nor an old post's deletion, by
         ["**Pro** — the old attendance sheet: it could not be deleted (in <#55>), and a league "
          "admin discarded it; delete it by hand"],
         id="the old attendance sheet's deletion, its link lost",
-        marks=pytest.mark.xfail(strict=True, reason=_NOT_YET),
     ),
     pytest.param(
         "delete_message",
@@ -1659,7 +1657,6 @@ _NOT_YET = "#814: core names no discarded repost, nor an old post's deletion, by
         [f"**Pro** — the old standings: it could not be deleted ({_STANDINGS_LINK}), and a "
          "league admin discarded it; delete it by hand"],
         id="the old standings' deletion, named by its payload",
-        marks=pytest.mark.xfail(strict=True, reason=_NOT_YET),
     ),
     pytest.param(
         "delete_message",
