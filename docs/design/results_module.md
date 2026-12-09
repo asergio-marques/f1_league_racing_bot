@@ -716,14 +716,13 @@ docstring holds the shape:
   for the latest raced round of each division it tells, run by the same `_post_standings` made
   afresh: the new standings are posted and the old messages taken down after, never edited in place,
   so that a stop leaves both standing. It is planned only where a standings channel is set and that
-  round has standings posted, so a division with no round raced keeps its opening classification.
-  The job asks no aspect gate; it is due while results is on and posts the picture or the text by
-  the switch, as any standings post does. What a discard is named by is in its payload, read by
-  core without naming results: `picture_target` and `redo` for the job, `division_name` and
-  `deletion_target` for each old message's deletion it hands back. `redo` is chosen when the job is
-  planned, by the season's stage (`standings_redraw`'s docstring). A round ended as not held plans
-  it through the same hook, and `end_round` drops it where the later-rounds repost it also plans
-  already posts that round.
+  round has standings posted (results specification, "Submitting round results"). The job asks no
+  aspect gate, being the module's own posting step, `_post_standings`, and not the picture's. What a
+  discard is named by is in its payload, read by core without naming results: `picture_target` and
+  `redo` for the job, `division_name` and `deletion_target` for each old message's deletion it hands
+  back. `redo` is chosen when the job is planned, by the cancellation's scope and the season's stage
+  (`standings_redraw`'s docstring). A round ended as not held plans it through the same hook, and
+  `end_round` drops it where the later-rounds repost it also plans already posts that round.
 - **A late review recomputes the rounds after it under "only the latest"** (`open_review`, through
   `cascade_recompute_from_round_on`): the latest round's stored standings are the ones posted, and
   a round reviewed late is not it, so they must count it before they are posted. Under "every
