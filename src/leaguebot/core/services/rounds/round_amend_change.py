@@ -603,7 +603,7 @@ def _round_change(
             },
             lines=(
                 f"{ctx.named} | /round amend | Success\n"
-                f"  round {row['round_number']}{changed}",
+                f"  round {row['round_number']} in **{ctx.payload['division_name']}**{changed}",
             ),
         )
 

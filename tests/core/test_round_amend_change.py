@@ -495,10 +495,6 @@ async def test_the_rounds_are_renumbered_in_the_amendment_s_own_save(tmp_path):
     assert _success_lines(league) == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#803: the /round amend line names the round by its number alone, not its division",
-)
 async def test_the_success_line_is_saved_with_the_amendment(tmp_path):
     """Round 3, ninety days out, moved a day later. The arming fails after the save, stopping
     the queue: the round already stands at its new moment and its success line, saved with the
@@ -3630,10 +3626,6 @@ async def test_a_round_made_mystery_and_named_a_track_is_refused_on_the_queue(tm
             id="a round made a mystery round",
         ),
     ],
-)
-@pytest.mark.xfail(
-    strict=True,
-    reason="#803: the /round amend line names the round by its number alone, not its division",
 )
 async def test_a_round_amendment_writes_one_line_naming_the_member_the_round_and_each_change(
     tmp_path, asked, lines,

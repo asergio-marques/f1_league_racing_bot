@@ -900,10 +900,6 @@ async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path, 
         assert f"lapsed unconfirmed (started by Manager (<@{USER_ID}>))" in head
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#803: the /round amend line names the round by its number alone, not its division",
-)
 async def test_a_round_amend_logs_the_values_it_set(tmp_path):
     """A confirmed amendment, run on the change queue with weather and attendance off, writes one
     line, saved with the amendment: it names the member, `/round amend` and the round by its
