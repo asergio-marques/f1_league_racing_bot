@@ -197,11 +197,20 @@ def _offered(interaction) -> list[str]:
     return [option.label for option in select.options]
 
 
+#: The names a normal round gives its sessions, which the session option's suggestions carry as
+#: their values (owner, Gate 3, 2026-12-09, #720).
+NORMAL_ROUND_NAMES = {SessionType.FEATURE_QUALIFYING: "Qualifying", SessionType.FEATURE_RACE: "Race"}
+
+#: Why a test driving the command with a session named is marked to fail until the change.
+NAMED = "#720: the session option still takes the stored session, not the round's own name"
+
+
 def _choice(session_type: SessionType | str | None) -> str | None:
-    """What the command receives for its `session` option: the stored session, as the string its
-    autocomplete gives for the suggestion picked, or whatever else was typed there (#720)."""
+    """What the command receives for its `session` option: a session of round 3, a normal round,
+    under the round's own name, as its autocomplete gives the suggestion picked, or whatever else
+    was typed there (#720)."""
     if isinstance(session_type, SessionType):
-        return session_type.value
+        return NORMAL_ROUND_NAMES[session_type]
     return session_type
 
 
@@ -288,6 +297,7 @@ async def test_an_unknown_round_is_refused_by_number(tmp_path):
     "status",
     ["NOT_RUN", "AWAITING_RESULTS", "AWAITING_REPORT_VERDICTS", "AWAITING_APPEAL_VERDICTS"],
 )
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_round_that_has_not_reached_final_is_refused(tmp_path, status):
     """A round still in review or appeals has a process running that will change its
     results anyway, and amending underneath it would have the steward's work land on rows
@@ -301,6 +311,7 @@ async def test_a_round_that_has_not_reached_final_is_refused(tmp_path, status):
     assert "cannot be amended yet" in _replied(interaction)
 
 
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_the_refusal_names_the_status_that_is_required(tmp_path):
     """A manager meeting it needs to know whether to wait or to act."""
     db_path = await _make_db(tmp_path, name="amend_says_final")
@@ -314,6 +325,7 @@ async def test_the_refusal_names_the_status_that_is_required(tmp_path):
     assert "penalty review and appeals" in replied
 
 
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_round_with_no_results_is_refused(tmp_path):
     """Nothing to amend. A FINAL round with no active session results is one whose
     submission was superseded away, and the command would otherwise open a channel and
@@ -327,6 +339,7 @@ async def test_a_round_with_no_results_is_refused(tmp_path):
     assert "No results found for this round" in _replied(interaction)
 
 
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_superseded_session_does_not_count_as_results(tmp_path):
     """It is not what the round is any more."""
     db_path = await _make_db(
@@ -340,32 +353,58 @@ async def test_a_superseded_session_does_not_count_as_results(tmp_path):
     assert "No results found for this round" in _replied(interaction)
 
 
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_session_the_round_does_not_have_is_refused(tmp_path):
-    """Given as the session option's value, as a suggestion for a sprint round or typed past the
-    suggestions — a normal round has no sprint to amend. The refusal names the session in words, "No Sprint
-    Race session found", never the stored code (#720)."""
+    """Round 3 of Pro, a normal round, holds results for its Race alone. Manager names its
+    "Qualifying" in the session option, a name the round gives a session but one with no results
+    to amend. The refusal names the session in words, "No Qualifying session found", never the
+    stored code (#720)."""
     db_path = await _make_db(tmp_path, name="amend_wrongsession")
     cog = await _make_cog(db_path)
     interaction = _interaction(cog)
 
-    await _amend(cog, interaction, session=SessionType.SPRINT_RACE)
+    await _amend(cog, interaction, session=SessionType.FEATURE_QUALIFYING)
 
-    assert "No Sprint Race session found" in _replied(interaction)
+    assert "No Qualifying session found" in _replied(interaction)
 
 
-async def test_a_session_option_that_names_no_session_is_refused(tmp_path):
+@pytest.mark.parametrize(
+    ("round_format", "typed"),
+    [
+        pytest.param("NORMAL", "BOGUS", id="nothing-normal"),
+        pytest.param(
+            "NORMAL", "FEATURE_RACE", id="stored-code-normal",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#720: a typed stored code is still taken as the session",
+            ),
+        ),
+        pytest.param(
+            "SPRINT", "FEATURE_RACE", id="stored-code-sprint",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#720: a typed stored code is still taken as the session",
+            ),
+        ),
+        pytest.param("NORMAL", "Sprint Race", id="sprint-name-normal"),
+        pytest.param("SPRINT", "Race", id="normal-name-sprint"),
+    ],
+)
+async def test_a_session_option_that_names_no_session_is_refused(tmp_path, round_format, typed):
     """The session option is an autocomplete, so a manager may type past its suggestions and send
-    something that is no session at all. Manager sends "BOGUS" for round 3 of Pro: he is refused
-    plainly, the refusal is recorded in the log channel, the queue is asked nothing and no channel
-    is created (#720)."""
-    db_path = await _make_db(tmp_path, name="amend_bogus_session")
+    something that is not one of the round's own session names (#720). Manager sends, for round 3
+    of Pro, "BOGUS"; a session's stored code, "FEATURE_RACE", on a normal round and on a sprint
+    round alike (owner, Gate 3, 2026-12-09); "Sprint Race" on a normal round; or "Race" on a sprint
+    round, whose race is the "Feature Race". Each time he is refused plainly, the refusal is
+    recorded in the log channel, the queue is asked nothing and no channel is created."""
+    db_path = await _make_db(
+        tmp_path, name=f"amend_unnamed_{round_format}", round_format=round_format,
+    )
     cog = await _make_cog(db_path)
     interaction = _gate_interaction(cog)
 
-    await _amend(cog, interaction, session="BOGUS")
+    await _amend(cog, interaction, session=typed)
 
     replied = _replied(interaction)
-    assert replied.startswith("❌") and "BOGUS" in replied
+    assert replied.startswith("❌") and typed in replied
     assert "Traceback" not in replied and "ValueError" not in replied
     [line] = _logged(interaction)
     assert line.startswith("⛔") and "/results rounds amend" in line
@@ -385,19 +424,21 @@ def _amend_command(cog):
         pytest.param(
             "NORMAL",
             ("FEATURE_QUALIFYING", "FEATURE_RACE"),
-            [("Qualifying", "FEATURE_QUALIFYING"), ("Race", "FEATURE_RACE")],
+            [("Qualifying", "Qualifying"), ("Race", "Race")],
             id="normal",
+            marks=pytest.mark.xfail(strict=True, reason=NAMED),
         ),
         pytest.param(
             "SPRINT",
             ("FEATURE_RACE", "SPRINT_QUALIFYING", "FEATURE_QUALIFYING", "SPRINT_RACE"),
             [
-                ("Sprint Qualifying", "SPRINT_QUALIFYING"),
-                ("Sprint Race", "SPRINT_RACE"),
-                ("Feature Qualifying", "FEATURE_QUALIFYING"),
-                ("Feature Race", "FEATURE_RACE"),
+                ("Sprint Qualifying", "Sprint Qualifying"),
+                ("Sprint Race", "Sprint Race"),
+                ("Feature Qualifying", "Feature Qualifying"),
+                ("Feature Race", "Feature Race"),
             ],
             id="sprint",
+            marks=pytest.mark.xfail(strict=True, reason=NAMED),
         ),
     ],
 )
@@ -406,9 +447,9 @@ async def test_the_session_option_suggests_the_round_s_sessions_by_the_round_s_n
 ):
     """Manager has filled in division "Pro" and round 3 of `/results rounds amend`, and opens the
     session option. It is an autocomplete, no longer a fixed list of four: it suggests round 3's
-    sessions in racing order, each under the round's own name and carrying the stored session as
-    its value, "Qualifying" and "Race" on a normal round and the four sprint names on a sprint
-    round (#720)."""
+    sessions in racing order, each under the round's own name and carrying that name as its value,
+    "Qualifying" and "Race" on a normal round and the four sprint names on a sprint round (#720;
+    the value, owner, Gate 3, 2026-12-09)."""
     db_path = await _make_db(
         tmp_path,
         name=f"amend_suggest_{round_format}",
@@ -431,6 +472,46 @@ async def test_the_session_option_suggests_the_round_s_sessions_by_the_round_s_n
 
     [offered] = asked.response.autocomplete.await_args.args
     assert [(choice.name, choice.value) for choice in offered] == suggested
+
+
+@pytest.mark.xfail(strict=True, reason=NAMED)
+@pytest.mark.parametrize(
+    ("round_format", "named", "stored"),
+    [
+        pytest.param("NORMAL", "Race", "FEATURE_RACE", id="normal-race"),
+        pytest.param("NORMAL", "Qualifying", "FEATURE_QUALIFYING", id="normal-qualifying"),
+        pytest.param("SPRINT", "Feature Race", "FEATURE_RACE", id="sprint-feature-race"),
+        pytest.param("SPRINT", "Sprint Qualifying", "SPRINT_QUALIFYING", id="sprint-qualifying"),
+    ],
+)
+async def test_a_session_named_as_the_round_names_it_is_amended_as_its_stored_session(
+    tmp_path, round_format, named, stored,
+):
+    """Round 3 of Pro holds results for every session its format has. Manager runs
+    `/results rounds amend` with the session option set to one of the round's own names, as its
+    suggestion carries it or as he typed it: "Race" or "Qualifying" on a normal round, "Feature
+    Race" or "Sprint Qualifying" on a sprint round. The amendment is asked of the queue for the
+    stored session that name stands for on that round: a normal round's "Race" is its Feature Race
+    (owner, Gate 3, 2026-12-09, #720)."""
+    sessions = (
+        ("FEATURE_QUALIFYING", "FEATURE_RACE")
+        if round_format == "NORMAL"
+        else ("SPRINT_QUALIFYING", "SPRINT_RACE", "FEATURE_QUALIFYING", "FEATURE_RACE")
+    )
+    db_path = await _make_db(
+        tmp_path,
+        name=f"amend_named_{round_format}_{stored}",
+        sessions=tuple((session, "ACTIVE") for session in sessions),
+        round_format=round_format,
+    )
+    cog = await _make_cog(db_path)
+    interaction = _gate_interaction(cog)
+
+    with contextlib.suppress(_AmendmentWentOn):
+        await _amend(cog, interaction, session=named)
+
+    [asked] = [row for row in await change_rows(db_path) if row["kind"] == OPEN]
+    assert json.loads(asked["payload"])["session_types"] == [stored]
 
 
 # ---------------------------------------------------------------------------
@@ -759,6 +840,7 @@ async def _went_on(cog, interaction, **amend) -> bool:
     [("QUEUED", False), ("RUNNING", False), ("RUNNING", True), ("QUEUED", True)],
     ids=["queued", "running", "running-stopped", "queued-stopped"],
 )
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_round_is_not_amended_while_its_division_has_a_job_on_the_queue(
     tmp_path, state, stopped,
 ):
@@ -785,6 +867,7 @@ async def test_a_round_is_not_amended_while_its_division_has_a_job_on_the_queue(
         assert (await cursor.fetchone())[0] == 0
 
 
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_change_with_only_its_close_left_holds_the_amendment_without_a_job_number(tmp_path):
     """Round 4's review opening has done its every job and only its close is left: it still holds
     the division, and the refusal leaves out the job number rather than naming job #0, as the
@@ -810,6 +893,7 @@ async def test_a_change_with_only_its_close_left_holds_the_amendment_without_a_j
     interaction.guild.create_text_channel.assert_not_called()
 
 
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_job_naming_the_division_alone_still_blocks_the_amendment(tmp_path):
     """A change whose payload names the division and no round of it is the division's job too."""
     db_path = await _make_db(tmp_path, name="amend_queued_division")
@@ -836,6 +920,7 @@ async def test_a_job_naming_the_division_alone_still_blocks_the_amendment(tmp_pa
     ],
     ids=["another-division", "another-division-by-id", "finished", "bot-wide"],
 )
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_job_that_is_not_the_division_s_in_hand_does_not_hold_the_amendment(
     tmp_path, seed,
 ):
@@ -886,6 +971,7 @@ async def _division_cog(db_path: str, division: str):
     [("QUEUED", False), ("RUNNING", False), ("RUNNING", True)],
     ids=["waiting", "running", "stopped"],
 )
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_round_is_not_amended_while_a_points_approval_of_its_season_is_in_hand(
     tmp_path, state, stopped, division,
 ):
@@ -917,6 +1003,7 @@ async def test_a_round_is_not_amended_while_a_points_approval_of_its_season_is_i
 
 
 @pytest.mark.parametrize("state", ["DONE", "DISCARDED"], ids=["finished", "discarded"])
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_finished_or_discarded_points_approval_does_not_hold_the_amendment(
     tmp_path, state,
 ):
@@ -941,6 +1028,7 @@ async def test_a_finished_or_discarded_points_approval_does_not_hold_the_amendme
         pytest.param(True, id="points-approval-first"),
     ],
 )
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_review_job_and_a_points_approval_name_the_one_nearer_its_turn(
     tmp_path, points_first,
 ):
@@ -994,6 +1082,7 @@ _CANCELLATIONS = [
     [("QUEUED", False), ("RUNNING", True)],
     ids=["waiting", "stopped"],
 )
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_round_is_not_amended_while_a_cancellation_in_its_division_is_in_hand(
     tmp_path, kind, payload, state, stopped,
 ):
@@ -1026,6 +1115,7 @@ async def test_a_round_is_not_amended_while_a_cancellation_in_its_division_is_in
 
 @pytest.mark.parametrize(("kind", "payload"), _CANCELLATIONS)
 @pytest.mark.parametrize("state", ["DONE", "DISCARDED"], ids=["finished", "discarded"])
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_finished_or_discarded_cancellation_does_not_hold_the_amendment(
     tmp_path, kind, payload, state,
 ):
@@ -1062,6 +1152,7 @@ ROUND_AMEND_PAYLOAD = {
     [("QUEUED", False), ("RUNNING", True)],
     ids=["waiting", "stopped"],
 )
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_round_is_not_amended_while_a_round_amend_of_its_division_is_in_hand(
     tmp_path, state, stopped,
 ):
@@ -1093,6 +1184,7 @@ async def test_a_round_is_not_amended_while_a_round_amend_of_its_division_is_in_
 
 
 @pytest.mark.parametrize("state", ["DONE", "DISCARDED"], ids=["finished", "discarded"])
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_finished_or_discarded_round_amend_does_not_hold_the_amendment(tmp_path, state):
     """A `/round amend` of Pro's round 4 has finished, or a league admin discarded it: it is no
     longer in hand, so amending the results of Pro's round 3 goes on to create the amendment's
@@ -1175,6 +1267,7 @@ async def _goes_on(tmp_path, name, *, kind, payload, state):
 
 @pytest.mark.parametrize("division", ["Pro", "Am"])
 @_IN_HAND
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_round_is_not_amended_while_its_season_s_completion_is_in_hand(
     tmp_path, state, stopped, division,
 ):
@@ -1189,6 +1282,7 @@ async def test_a_round_is_not_amended_while_its_season_s_completion_is_in_hand(
 
 
 @pytest.mark.parametrize("state", ["DONE", "DISCARDED"], ids=["finished", "discarded"])
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_finished_or_discarded_completion_does_not_hold_the_amendment(tmp_path, state):
     """Season 7's completion has finished, or a league admin discarded it: it is no longer in
     hand, so amending Pro's round 3 goes on to create the amendment's channel, nothing refused
@@ -1202,6 +1296,7 @@ async def test_a_finished_or_discarded_completion_does_not_hold_the_amendment(tm
 @pytest.mark.parametrize(("kind", "payload"), _SEASON_ENDS)
 @pytest.mark.parametrize("division", ["Pro", "Am"])
 @_IN_HAND
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_round_is_not_amended_while_its_season_s_cancellation_or_abort_is_in_hand(
     tmp_path, kind, payload, state, stopped, division,
 ):
@@ -1216,6 +1311,7 @@ async def test_a_round_is_not_amended_while_its_season_s_cancellation_or_abort_i
 
 @pytest.mark.parametrize(("kind", "payload"), _SEASON_ENDS)
 @pytest.mark.parametrize("state", ["DONE", "DISCARDED"], ids=["finished", "discarded"])
+@pytest.mark.xfail(strict=True, reason=NAMED)
 async def test_a_finished_or_discarded_season_cancellation_or_abort_does_not_hold_the_amendment(
     tmp_path, kind, payload, state,
 ):
