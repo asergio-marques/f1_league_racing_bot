@@ -125,9 +125,9 @@
   <text id="driver_name" inkscape:label="driver_name" class="dname" x="110" y="323">Driver Name</text>
 
   <!--  the team whose car was driven in that session, label and all
-       An attendance sanction pertains to no session and so to no car. The
-       whole block goes rather than the badge alone, a TEAM label over nothing
-       being worse than no label at all. -->
+       An attendance sanction was enforced against no session and so concerns no
+       car. The whole block goes rather than the badge alone, a TEAM label over
+       nothing being worse than no label at all. -->
   <g id="team_name_group" inkscape:label="team_name_group">
     <text class="colhead" x="48" y="366">TEAM</text>
     <image id="team_image" inkscape:label="team_image" x="48" y="378" width="32" height="32" preserveAspectRatio="xMidYMid meet"/>
