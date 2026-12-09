@@ -38,10 +38,12 @@ a changed state (`refused`), or Approve was accepted (`confirmed`). Its payload 
 done, ``confirmed`` unless told) and ``press_failed`` (an earlier press failed and may have been
 partly done). Its jobs are:
 
-- one `delete_message` per message of the review, the question first, then the report, through
-  `_delete_review_message`, which is the shared delete step's rule (a message already gone, or its
-  channel, completes the job, and one Discord refuses stops the queue, a Discard leaving it for
-  deletion by hand) with one addition: a channel the cache lacks, as it does at a restart, is
+- one `delete_messages`, for every message of the review, the question first, then the report,
+  through `_delete_review_messages`: in one request where the messages are under fourteen days old
+  and the bot may manage messages in the channel, and one at a time otherwise (`bulk_delete`). A
+  message already gone, or its channel, completes the job, and Discord's refusal of any stops the
+  queue once, naming how many were refused, a retry deleting only those left and a Discard
+  leaving them for deletion by hand. A channel the cache lacks, as it does at a restart, is
   fetched from Discord before it is taken to be gone;
 - `post_expiry`, but where the review was confirmed: the notice pinging the reviewer alone and
   naming the command to run again. A channel that is gone is nothing to tell. It also reads the
@@ -102,7 +104,10 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
 )
 from leaguebot.framework.utils.channels import as_text_channel
-from leaguebot.framework.services.posting.notice_handler import delete_notice, send_notice
+from leaguebot.framework.services.posting.bulk_delete import delete_several
+from leaguebot.framework.services.posting.notice_handler import (
+    delete_notice, delete_notices, send_notice,
+)
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.utils.interaction_errors import describe_fault
 from leaguebot.framework.utils.league_server import league_guild
@@ -189,7 +194,7 @@ def await_from_worker(coroutine: Coroutine[Any, Any, _T]) -> _T:
 
 
 TAKE_DOWN = "season.review.take_down"
-DELETE_MESSAGE = "delete_message"
+DELETE_MESSAGES = "delete_messages"
 POST_EXPIRY = "post_expiry"
 FORGET = "forget"
 #: How a review ends: approved, left unanswered five minutes, found standing at a restart, or
@@ -214,7 +219,7 @@ VERBS = {"approve": "approved"}
 _PRESSES: dict[int, str] = {}
 
 __all__ = [
-    "ARM_EXPIRY", "ApproveViewFactory", "CONFIRMED", "DELETE_DRAWING_NOTICE", "DELETE_MESSAGE",
+    "ARM_EXPIRY", "ApproveViewFactory", "CONFIRMED", "DELETE_DRAWING_NOTICE", "DELETE_MESSAGES",
     "DRAW_AND_POST", "DRAWING_NOTICE", "EXPIRED", "FORGET", "POST", "POST_DRAWING_NOTICE",
     "POST_EXPIRY", "POST_QUESTION", "POST_REPORT", "REFUSED", "RESTART", "REVIEW_WINDOW",
     "FAILED", "ReviewDrawing", "claim_take_down", "forget_presses", "mark_press",
@@ -250,29 +255,50 @@ async def _review_channel(bot: Any, channel_id: int) -> discord.TextChannel | No
         raise StepFailedOnDiscord("the review's channel could not be looked up") from exc
 
 
-async def _delete_review_message(ctx: StepContext) -> StepResult:
-    """Delete one message of the review. A channel that is gone completes the job (the message
-    went with it); a `NotFound` propagates, which the queue completes; any other Discord refusal
-    stops the queue, keeping the message's link for a Discard to name.
+def _delete_review_messages(
+    now: Callable[[], datetime],
+) -> Callable[[StepContext], Awaitable[StepResult]]:
+    """The step that deletes the review's messages, judging their age by *now*.
 
-    This is `standing_posts`' delete step with a different channel lookup, not a reuse of it: the
+    The messages go through `bulk_delete.delete_several`, in one request where they are young
+    enough and the bot may manage messages in the channel, and one at a time otherwise, the
+    question first. A channel that is gone completes the job (the messages went with it), as does
+    a message already gone; a refusal from Discord stops the queue once, keeping which messages
+    are left, and their links, for the next try to delete and a Discard to name. A try that
+    follows a stop deletes only what the one before left.
+
+    This is not `standing_posts`' delete step with another lookup, nor a reuse of it: the
     take-down also runs at a restart, when the channel is in no cache, so the channel is fetched
     from Discord (`_review_channel`) before it is taken to be gone, where the shared step asks the
     league's server and counts a missing channel as gone."""
-    payload = ctx.step_payload
-    channel = await _review_channel(ctx.bot, int(payload["channel_id"]))
-    if channel is None:
-        return StepResult(result={"gone": True})
-    message = channel.get_partial_message(int(payload["message_id"]))
-    try:
-        await delete_notice(message)
-    except discord.NotFound:
-        raise
-    except discord.HTTPException as exc:
-        raise StepFailedOnDiscord(
-            "a message of the review could not be deleted", result={"link": message.jump_url},
-        ) from exc
-    return StepResult(result={"deleted": True})
+
+    async def delete_review_messages(ctx: StepContext) -> StepResult:
+        payload = ctx.step_payload
+        channel = await _review_channel(ctx.bot, int(payload["channel_id"]))
+        if channel is None:
+            return StepResult(result={"gone": True})
+        kept = ctx.kept or {}
+        ids = [int(i) for i in (kept["left"] if "left" in kept else payload["message_ids"])]
+        left, failures = await delete_several(
+            channel, ids, now=now(), one=delete_notice, together=delete_notices,
+        )
+        if left:
+            reason = (
+                "1 message of the review could not be deleted" if len(left) == 1
+                else f"{len(left)} messages of the review could not be deleted"
+            )
+            # Raised from the refusal, so the stop names that kind of fault; the count is its notice.
+            raise StepFailedOnDiscord(
+                reason,
+                notice=reason,
+                result={
+                    "left": left,
+                    "links": [channel.get_partial_message(i).jump_url for i in left],
+                },
+            ) from failures[0]
+        return StepResult(result={"deleted": True})
+
+    return delete_review_messages
 
 
 def season_review_take_down_change(*, now: Callable[[], datetime]) -> ChangeType:
@@ -285,10 +311,11 @@ def season_review_take_down_change(*, now: Callable[[], datetime]) -> ChangeType
     def plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
         channel_id = int(payload["channel_id"])
         planned = [
-            PlannedStep(DELETE_MESSAGE, {
-                "channel_id": channel_id, "message_id": int(message_id), "what": "review message",
+            PlannedStep(DELETE_MESSAGES, {
+                "channel_id": channel_id,
+                "message_ids": [int(i) for i in (payload["question_id"], *payload["report_ids"])],
+                "what": "review messages",
             })
-            for message_id in (payload["question_id"], *payload["report_ids"])
         ]
         shared = {
             key: payload[key] for key in ("channel_id", "reviewer_id", "review", "ending")
@@ -362,11 +389,16 @@ def season_review_take_down_change(*, now: Callable[[], datetime]) -> ChangeType
             lines.append(abandoned_line(
                 _named(ctx, payload), f"`{review}`", lapsed=True, detail=detail
             ))
-        left = [
-            f"{view.payload['message_id']} in <#{view.payload['channel_id']}>"
-            for view in ctx.steps
-            if view.name == DELETE_MESSAGE and "discarded" in (view.result or {})
-        ]
+        left: list[str] = []
+        for view in ctx.steps:
+            if view.name == DELETE_MESSAGES and "discarded" in (view.result or {}):
+                result = view.result or {}
+                left.extend(
+                    result["links"] if "links" in result else [
+                        f"{message_id} in <#{view.payload['channel_id']}>"
+                        for message_id in view.payload["message_ids"]
+                    ]
+                )
         if left:
             lines.append(
                 f"SEASON REVIEW | `{review}` | NOT DELETED\n  messages: {', '.join(left)}\n"
@@ -376,7 +408,7 @@ def season_review_take_down_change(*, now: Callable[[], datetime]) -> ChangeType
         return StepResult(result={}, lines=tuple(lines))
 
     async def describe_delete(ctx: StepContext) -> str:
-        return f"deleting a message of the review from <#{ctx.step_payload['channel_id']}>"
+        return f"deleting the review's messages from <#{ctx.step_payload['channel_id']}>"
 
     async def describe_expiry(ctx: StepContext) -> str:
         return f"telling <@{ctx.step_payload['reviewer_id']}> their review expired"
@@ -398,8 +430,9 @@ def season_review_take_down_change(*, now: Callable[[], datetime]) -> ChangeType
         opening=(),
         plan=plan,
         steps={
-            DELETE_MESSAGE: Step(
-                DELETE_MESSAGE, StepKind.DELETE, _delete_review_message, describe=describe_delete
+            DELETE_MESSAGES: Step(
+                DELETE_MESSAGES, StepKind.DELETE, _delete_review_messages(now),
+                describe=describe_delete,
             ),
             POST_EXPIRY: Step(
                 POST_EXPIRY, StepKind.ACT, post_expiry, describe=describe_expiry

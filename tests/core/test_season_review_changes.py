@@ -187,7 +187,6 @@ def _log(env: Any) -> str:
     return "\n".join(env.bot.log_channel.sent)
 
 
-@pytest.mark.xfail(strict=True, reason="#637: a review is deleted one message per job")
 async def test_a_take_down_deletes_the_review_in_one_request_and_forgets_the_prompt(tmp_path):
     """Alex's review stands in channel 700, posted just now: report R1 and R2, question Q; the bot
     may manage messages there. The bot asks for it to be taken down, confirmed. Nothing is deleted
@@ -272,9 +271,7 @@ def _not_deleted(env: Any) -> str:
 @pytest.mark.parametrize(
     ("refused", "reason"),
     [
-        pytest.param(("r1",), "1 message of the review could not be deleted", id="R1",
-                     marks=pytest.mark.xfail(
-                         strict=True, reason="#637: a review is deleted one message per job")),
+        pytest.param(("r1",), "1 message of the review could not be deleted", id="R1"),
         pytest.param(("r1", "r2"), "2 messages of the review could not be deleted",
                      id="R1 and R2",
                      marks=pytest.mark.xfail(
@@ -325,7 +322,6 @@ async def test_a_refused_delete_stops_the_queue_and_a_discard_names_it(standing,
     assert change["state"] == "DONE"
 
 
-@pytest.mark.xfail(strict=True, reason="#637: a retry deletes the whole review again")
 async def test_a_retry_deletes_only_what_the_last_try_left(tmp_path):
     """Alex's review stands in channel 700, posted just now. Discord refuses the bulk request,
     then refuses to delete R1 on its own: Q and R2 are deleted one at a time and the queue stops.
@@ -1434,7 +1430,6 @@ async def test_a_restart_asks_the_take_down_of_each_review_standing_before_the_q
     assert await _prompts(standing.db_path) == []
 
 
-@pytest.mark.xfail(strict=True, reason="#637: a review is deleted one message per job")
 async def test_a_review_whose_take_down_is_in_hand_is_not_asked_again_at_a_second_start(standing):
     """Discord refuses to delete Alex's report message R1. The bot starts and asks the review's
     take-down, which stops at R1's delete. The bot starts again with it still stopped: the
