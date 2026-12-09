@@ -145,8 +145,8 @@ magenta (`#FF00FF`).
 
      **Presentation**
        Time zone: `UTC`
-       Clock: `24H`
-       Date format: `DDD_DD_MON_YYYY`
+       Clock: 24-hour (14:30)
+       Date format: Sun 14 Jun 2026
        Fastest-lap colour: `#A020F0`
 
      **Per-tier colours**
@@ -858,8 +858,8 @@ The calendar is the preview that shows the first three: every round's date and t
     **Expect:** under `**Presentation**`:
     ```
       Time zone: `Asia/Tokyo`
-      Clock: `12H`
-      Date format: `YYYY_MM_DD`
+      Clock: 12-hour (2:30 PM)
+      Date format: 2026-06-14
       Fastest-lap colour: `#A020F0`
     ```
 

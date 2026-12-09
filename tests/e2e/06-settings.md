@@ -284,8 +284,8 @@ Each view answers you alone and writes nothing to the log channel.
       ```
       **Presentation**
         Time zone: `UTC`
-        Clock: `24H`
-        Date format: `DDD_DD_MON_YYYY`
+        Clock: 24-hour (14:30)
+        Date format: Sun 14 Jun 2026
         Fastest-lap colour: `#A020F0`
       ```
       and the output aspects list the nine outputs of `00-base.md` step 14, each as
@@ -776,8 +776,8 @@ time zone is free text, autocompleted, and checked.
     ```
     **Presentation**
       Time zone: `Asia/Tokyo`
-      Clock: `12H`
-      Date format: `YYYY_MM_DD`
+      Clock: 12-hour (2:30 PM)
+      Date format: 2026-06-14
       Fastest-lap colour: `#A020F0`
     ```
     No log line.
