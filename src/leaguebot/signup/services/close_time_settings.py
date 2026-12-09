@@ -35,6 +35,7 @@ from leaguebot.signup.models.switch import SWITCH_KEY
 from leaguebot.framework.models.change import AuditRecord, PlannedStep, StepKind, StepResult, Verdict
 from leaguebot.framework.services.queue.change_types import CheckContext, Step, StepContext
 from leaguebot.framework.services.queue.setting_change import After, Saved, Setting
+from leaguebot.framework.utils.log_lines import NOT_SET, replaced
 from leaguebot.utils.messages import discord_ts
 from leaguebot.signup.services.signup_settings import NOT_ENABLED
 from leaguebot.signup.services.window_close import (
@@ -71,6 +72,17 @@ def kind_of(command: str) -> str:
 def _when(iso: str) -> str:
     moment = close_time_of(iso)
     return f"{discord_ts(moment)} ({discord_ts(moment, 'R')})"
+
+
+def logged_close_time(iso: str) -> str:
+    """A stored close time as the log gives it: a Discord timestamp, the form every reply and
+    post that names a time uses, never the stored ISO text."""
+    return discord_ts(close_time_of(iso))
+
+
+def _was(previous: str | None) -> str:
+    """The close time a command replaced, as the log gives it: not set where none was held."""
+    return logged_close_time(previous) if previous else NOT_SET
 
 
 async def _stored_on(db: "aiosqlite.Connection") -> str | None:
@@ -172,7 +184,9 @@ def close_time_settings(
         return Saved(
             changed=True,
             audits=(AuditRecord("SIGNUP_CLOSE_TIME_ADD", previous or "", close_at),),
-            details=(f"close_time: {close_at}",),
+            details=(
+                f"close time: {replaced(logged_close_time(close_at), _was(previous))}",
+            ),
             result={"close_at": close_at},
             then=(PlannedStep(ARM_TIMER, {"close_at": close_at}),),
         )
@@ -183,7 +197,7 @@ def close_time_settings(
         return Saved(
             changed=True,
             audits=(AuditRecord("SIGNUP_CLOSE_TIME_CANCEL", previous, ""),),
-            details=(f"was: {previous}",),
+            details=(f"close time: {replaced(NOT_SET, _was(previous))}",),
             then=(PlannedStep(DISARM_TIMER),),
         )
 
@@ -193,14 +207,19 @@ def close_time_settings(
         if previous is not None and same_instant(previous, close_at):
             return Saved(
                 changed=False,
-                details=(f"close_time: {previous}", "reason: it is already the armed time"),
+                details=(
+                    f"close time: {logged_close_time(previous)}",
+                    "reason: it is already the armed time",
+                ),
                 result={"close_at": previous},
             )
         await signup.set_close_at_on(db, close_at)
         return Saved(
             changed=True,
             audits=(AuditRecord("SIGNUP_CLOSE_TIME_MODIFY", previous, close_at),),
-            details=(f"was: {previous}", f"close_time: {close_at}"),
+            details=(
+                f"close time: {replaced(logged_close_time(close_at), _was(previous))}",
+            ),
             result={"close_at": close_at},
             then=(PlannedStep(ARM_TIMER, {"close_at": close_at}),),
         )
@@ -242,4 +261,7 @@ def close_time_settings(
     )
 
 
-__all__ = ["ARM_TIMER", "DISARM_TIMER", "KIND_PREFIX", "NOT_OPEN", "close_time_settings", "kind_of"]
+__all__ = [
+    "ARM_TIMER", "DISARM_TIMER", "KIND_PREFIX", "NOT_OPEN", "close_time_settings", "kind_of",
+    "logged_close_time",
+]

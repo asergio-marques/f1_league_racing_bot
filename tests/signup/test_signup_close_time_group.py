@@ -60,8 +60,6 @@ async def _logged(league, name: str) -> list[str]:
     return line.splitlines()[1:]
 
 
-_IN_WORDS = "#803: a close time is logged as its stored ISO text, with no value replaced"
-
 # `_parse_close_time` does take a `now`, so the tests that are about the rule itself pin
 # both ends and use fixed literals.
 NOW = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
@@ -412,7 +410,6 @@ class TestCancel:
         assert "No auto-close time is set" in _reply(interaction)
         assert _disarmed(league) == []
 
-    @pytest.mark.xfail(strict=True, reason=_IN_WORDS)
     async def test_it_is_audited(self, tmp_path):
         """The close time armed a week on, `/signup close-time cancel`: one cancel audit entry,
         and the log line gives the close time as not set and the time it replaced (#803)."""
@@ -495,7 +492,6 @@ class TestAdd:
         assert "not a valid ISO 8601 datetime" in _reply(interaction)
         assert await _close_at(league.db_path) is None
 
-    @pytest.mark.xfail(strict=True, reason=_IN_WORDS)
     async def test_it_is_audited(self, tmp_path):
         """No close time set, `/signup close-time add` a fortnight on: one add audit entry, and
         the log line gives the new close time as a Discord timestamp, and that none was set
@@ -563,7 +559,6 @@ class TestModify:
     @pytest.mark.parametrize(
         "typed", [ARMED, ARMED.removesuffix("+00:00")], ids=["as-stored", "naive-utc"]
     )
-    @pytest.mark.xfail(strict=True, reason=_IN_WORDS)
     async def test_modify_to_the_armed_instant_changes_nothing_and_says_so(
         self, tmp_path, typed
     ):
@@ -589,7 +584,6 @@ class TestModify:
             f"  close time: {_stamp(ARMED)}", "  reason: it is already the armed time"
         ]
 
-    @pytest.mark.xfail(strict=True, reason=_IN_WORDS)
     async def test_it_records_the_time_it_replaced(self, tmp_path):
         """The close time armed a week on, `/signup close-time modify` to a fortnight on: the
         audit entry holds both times, and the log line gives the new one as a Discord timestamp
