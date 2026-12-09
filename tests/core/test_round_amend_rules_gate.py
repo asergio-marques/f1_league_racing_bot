@@ -41,6 +41,19 @@ LAPSED = (
     "\u23f1\ufe0f This confirmation lapsed. Nothing was changed. Run `/round amend` again to "
     "start over."
 )
+#: Why a confirmation naming a field by its column, or a moment as text, is not yet as it shall be.
+QUESTION_NOT_YET = (
+    "#803: the confirmation still names the round's fields by their columns, `track_name` and "
+    "`scheduled_at`, and gives a moment as text rather than as a Discord timestamp"
+)
+
+
+def _stamp(moment: datetime) -> str:
+    """The moment as the confirmation gives it: a Discord timestamp, ``<t:UNIX:F>``, which Discord
+    shows in each reader's own time zone. A moment with no zone is UTC, as the command reads it."""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return f"<t:{int(moment.timestamp())}:F>"
 
 
 async def _db(
@@ -289,13 +302,15 @@ async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
 @pytest.mark.parametrize(("kwargs", "line"), [
     pytest.param(
         {"scheduled_at": "2099-06-21T18:00:00"},
-        "  • `scheduled_at` → `2099-06-21 18:00:00`",
+        f"  • `time` → {_stamp(datetime(2099, 6, 21, 18))}",
         id="a-moment-with-no-zone",
+        marks=pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET),
     ),
     pytest.param(
         {"scheduled_at": "2099-06-21T20:00:00+02:00"},
-        "  • `scheduled_at` → `2099-06-21 18:00:00`",
+        f"  • `time` → {_stamp(datetime(2099, 6, 21, 18))}",
         id="a-moment-with-a-zone",
+        marks=pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET),
     ),
     pytest.param({"format": "sprint"}, "  • `format` → `Sprint`", id="a-new-format"),
     pytest.param(
@@ -311,9 +326,10 @@ async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
 ])
 async def test_the_confirmation_shows_each_new_value_as_a_league_reads_it(tmp_path, kwargs, line):
     """The season is active, with attendance off, and round 1 a month out with nothing drawn. A
-    manager amends it. The confirmation offered names each new value as a league reads it: a new
-    moment, typed with no zone or as 20:00 at +02:00, as UTC with no offset, "• `scheduled_at` →
-    `2099-06-21 18:00:00`"; a format, whether new or the one the round already holds given beside
+    manager amends it. The confirmation offered names each field in words and each new value as a
+    league reads it: a new moment, typed with no zone or as 20:00 at +02:00, as the Discord
+    timestamp of 21 June 2099, 18:00 UTC, "• `time` → <t:…:F>", never `scheduled_at` or the moment
+    as text; a format, whether new or the one the round already holds given beside
     a new circuit, by its label, "• `format` → `Sprint`", never as ``RoundFormat.SPRINT``. A round
     at Bahrain International Circuit made a mystery round loses its track, and the confirmation
     says so beneath the values asked: "• `track` → none — a Mystery round names no track"."""
@@ -326,10 +342,11 @@ async def test_the_confirmation_shows_each_new_value_as_a_league_reads_it(tmp_pa
     assert line in _reply(interaction)
 
 
+@pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET)
 async def test_the_summary_names_the_forecasts_it_will_withdraw(tmp_path):
     """Weather is on and attendance off. Round 1 of Div A races in three hours, its Phase 1 and
     Phase 2 forecasts drawn and Phase 3's not yet. A manager moves it a month out. The
-    confirmation names the field changed, then the drawn phases the move puts back in question,
+    confirmation names the field changed in words, the round's time as a Discord timestamp, then the drawn phases the move puts back in question,
     Phase 1 and Phase 2, as withdrawn and redrawn; Phase 3, never drawn, is not named (core spec,
     "Amending and cancelling a round"; criterion 5)."""
     now = datetime(2031, 3, 4, 5, 6, tzinfo=timezone.utc)
@@ -341,14 +358,15 @@ async def test_the_summary_names_the_forecasts_it_will_withdraw(tmp_path):
 
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        "  \u2022 `scheduled_at` \u2192 `2031-04-04 05:06:00`\n"
+        f"  \u2022 `time` \u2192 {_stamp(datetime(2031, 4, 4, 5, 6))}\n"
         "\n\u26a0\ufe0f This will withdraw and redraw Phase 1, Phase 2 for this round."
     )
 
 
+@pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET)
 async def test_the_summary_says_nothing_of_forecasts_where_none_was_drawn(tmp_path):
     """Weather is on. Round 1 of Div A is a month out and has drawn nothing yet. A manager changes
-    its circuit. The confirmation names the field changed and says nothing about forecasts: none
+    its circuit. The confirmation names the field changed in words, as the track, and says nothing about forecasts: none
     is withdrawn and none stands (owner, 2026-11-14, "Nothing about forecasts"; criterion 5)."""
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
     interaction = _interaction()
@@ -357,14 +375,16 @@ async def test_the_summary_says_nothing_of_forecasts_where_none_was_drawn(tmp_pa
 
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        "  \u2022 `track_name` \u2192 `Silverstone Circuit`"
+        "  \u2022 `track` \u2192 `Silverstone Circuit`"
     )
     assert _offered_a_confirmation(interaction)
 
 
+@pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET)
 async def test_the_summary_promises_no_redraw_while_weather_is_off(tmp_path):
     """Weather and attendance are off. Round 1 of Div A races in three hours, its Phase 1 and
-    Phase 2 forecasts drawn. A manager moves it a month out. The confirmation names Phase 1 and
+    Phase 2 forecasts drawn. A manager moves it a month out. The confirmation names the round's
+    new time as a Discord timestamp, then Phase 1 and
     Phase 2 as withdrawn and promises no redraw, since no phase is drawn while weather is off
     (weather spec, "Changes to a round after generation"; criterion 5)."""
     now = datetime(2031, 3, 4, 5, 6, tzinfo=timezone.utc)
@@ -376,11 +396,12 @@ async def test_the_summary_promises_no_redraw_while_weather_is_off(tmp_path):
 
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        "  \u2022 `scheduled_at` \u2192 `2031-04-04 05:06:00`\n"
+        f"  \u2022 `time` \u2192 {_stamp(datetime(2031, 4, 4, 5, 6))}\n"
         "\n\u26a0\ufe0f This will withdraw Phase 1, Phase 2 for this round."
     )
 
 
+@pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET)
 async def test_the_summary_does_not_claim_to_withdraw_a_forecast_that_stands(tmp_path):
     """The old summary told every league its forecasts would be invalidated, always.
 
@@ -399,10 +420,10 @@ async def test_the_summary_does_not_claim_to_withdraw_a_forecast_that_stands(tmp
 
     await _amend(await _cog(path, attendance=False), interaction, scheduled_at=nearer.isoformat())
 
-    # Word for word, as it always has read.
+    # Word for word, the round's new time given as a Discord timestamp.
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        f"  \u2022 `scheduled_at` \u2192 `{nearer}`\n"
+        f"  \u2022 `time` \u2192 {_stamp(nearer)}\n"
         "\n\u26a0\ufe0f The forecasts already posted for this round will stand."
     )
 
@@ -434,13 +455,14 @@ async def _called(path: str, *, notified: bool = False) -> None:
         id="a-call-standing",
     ),
 ])
+@pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET)
 async def test_the_check_in_warnings_follow_the_forecasts_line(tmp_path, called, warning):
     """The queue's clock reads 4 March 2031, 05:06 UTC. Round 1 of Div A races in three hours,
     its Phase 1 and Phase 2 forecasts drawn, with weather on, attendance on (check-in call 5 days
     before, last notice 24 hours, deadline 2 hours) and the forecast horizons at their defaults
     (5 days, 2 days, 2 hours). Either no check-in call has gone out for it, or one has and its
     last notice has not. A manager moves it to three days out, its call's moment passed and its
-    last notice's still ahead. The confirmation names the moment, then the drawn phase the move
+    last notice's still ahead. The confirmation names the moment as a Discord timestamp, then the drawn phase the move
     withdraws and redraws (Phase 2, Phase 1's horizon being behind the clock and Phase 3 never
     drawn), then the check-in warning saying what will happen: the call posted at once where none
     stands, or posted again keeping every answer where one does. The forecasts' line comes first
@@ -456,7 +478,7 @@ async def test_the_check_in_warnings_follow_the_forecasts_line(tmp_path, called,
 
     assert _reply(interaction) == (
         "**Amend Round 1** in division **Div A**:\n"
-        "  \u2022 `scheduled_at` \u2192 `2031-03-07 05:06:00`\n"
+        f"  \u2022 `time` \u2192 {_stamp(datetime(2031, 3, 7, 5, 6))}\n"
         "\n\u26a0\ufe0f This will withdraw and redraw Phase 2 for this round.\n"
         + warning
     )
@@ -549,11 +571,12 @@ async def test_every_refusal_is_given_in_today_s_order(
     pytest.param(
         {"scheduled_at": "2031-04-03T05:06:00"},
         "**Amend Round 1** in division **Div A**:\n"
-        "  \u2022 `scheduled_at` \u2192 `2031-04-03 05:06:00`\n"
+        f"  \u2022 `time` \u2192 {_stamp(datetime(2031, 4, 3, 5, 6))}\n"
         "  \u2022 `format` \u2192 `Mystery`\n"
         "  \u2022 `track` \u2192 none \u2014 a Mystery round names no track\n"
         "\n\u26a0\ufe0f This will withdraw and redraw Phase 1 for this round.",
         id="moved-a-month-out-it-is-offered-withdrawing-phase-1",
+        marks=pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET),
     ),
 ])
 async def test_making_a_round_mystery_after_its_first_forecast_is_judged_as_a_track_change(
@@ -566,7 +589,7 @@ async def test_making_a_round_mystery_after_its_first_forecast_is_judged_as_a_tr
     and its second not yet drawn. A manager amends it to the MYSTERY format. Asked alone, it is
     refused with the first forecast's rule alone, and nothing is offered. Asked with the round
     moved a month out, which puts its first forecast back in question, it is offered for
-    confirmation: the summary names the new moment, the format, the track the round loses, and
+    confirmation: the summary names the new moment as a Discord timestamp, the format, the track the round loses, and
     the withdrawal and redrawing of Phase 1."""
     now = datetime(2031, 3, 4, 5, 6, tzinfo=timezone.utc)
     path = await _db(tmp_path, scheduled_at=now + timedelta(days=4), phase1_done=1)
