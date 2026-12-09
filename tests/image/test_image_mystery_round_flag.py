@@ -143,3 +143,24 @@ async def test_a_mystery_round_keeps_its_flag_through_the_fill(db_path):
 
     assert spec.image_data["round_2_flag"] == ("flag", "Mystery")
     assert "round_2_flag" not in spec.remove
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#814: the standings headings do not mark a cancelled round yet"
+)
+async def test_a_cancelled_round_s_heading_is_marked_cancelled(db_path):
+    """Round 1 raced and final, round 2 (the mystery) not yet run, round 3 at Zandvoort
+    cancelled: only round 3's heading is marked cancelled, and it is still headed as any other,
+    its number and its country's flag kept."""
+    from leaguebot.results.services.publishing.standings_drawing_composer import _calendar
+
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE rounds SET status = 'FINAL' WHERE id = 1")
+        await db.execute("UPDATE rounds SET status = 'CANCELLED' WHERE id = 3")
+        await db.commit()
+
+    headings, ordinals = await _calendar(db_path, 5)
+
+    assert [h.cancelled for h in headings] == [False, False, True]
+    assert (headings[2].number, headings[2].country) == ("3", "Netherlands")
+    assert ordinals == {1: 1, 2: 2, 3: 3}
