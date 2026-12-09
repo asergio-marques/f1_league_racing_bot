@@ -665,7 +665,8 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
     by its own `call_target` (attendance's `take_down_called_off_on`, weather's deletion of a
     forecast), read without naming either job. A discarded repost of a table is named by its
     `picture_target` (results' "standings", attendance's "attendance sheet"), with what puts it
-    right in the `redo` its payload carries, chosen when the repost was planned. A discarded
+    right in the `redo` its payload carries, chosen when the repost was planned, and with any part
+    of it posted before it stopped (the `new` its result keeps) named, to be deleted by hand. A discarded
     deletion of an old post is named by what it was, to delete by hand: a replaced post by the
     `what` its payload carries ("attendance sheet"; the calendar's own keeps its words), an old
     message by its own `deletion_target` (results' old standings), each with the link the job's
@@ -712,11 +713,19 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                 ))
         elif picture_target is not None:
             if _discarded(view):
-                failures.append(notices.NoticeFailure(
-                    name, picture_target,
+                reason = (
                     "the repost could not be made, and a league admin discarded it; "
-                    + str(view.payload.get("redo", "the earlier post stands")),
-                ))
+                    + str(view.payload.get("redo", "the earlier post stands"))
+                )
+                if result.get("new") and "channel_id" in result:
+                    # A table that stopped part-way left its first part standing, which no
+                    # record holds: it is to be deleted by hand, or the redo posts a second one.
+                    kept_ids = ", ".join(str(each) for each in result["new"])
+                    reason += (
+                        f"; a part of it was posted before it stopped and stands in "
+                        f"<#{result['channel_id']}> (message {kept_ids}): delete it by hand first"
+                    )
+                failures.append(notices.NoticeFailure(name, picture_target, reason))
         elif deletion_target is not None or view.name == standing_posts.DELETE_REPLACED:
             if _discarded(view):
                 link = result.get("link") or f"in <#{view.payload['channel_id']}>"
