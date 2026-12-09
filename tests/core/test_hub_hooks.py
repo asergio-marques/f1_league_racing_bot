@@ -324,12 +324,20 @@ def _lines(bot: Any) -> list[str]:
     return [unruled(str(line)) for line in bot.log_channel.sent]
 
 
-def _success(command: str, column: str) -> str:
-    return f"{NAMED} | {command} | Success\n  {column}: `<@&{NEW_ROLE}>`"
+def _success(command: str, setting: str, was: int) -> str:
+    """A role setting's success line: the setting in words, the new role and the role *was* it
+    replaced (#803)."""
+    return f"{NAMED} | {command} | Success\n  {setting}: `<@&{NEW_ROLE}>` (was `<@&{was}>`)"
 
 
-#: The base role's success line: it names the role, as its log line always has.
-_BASE_ROLE_SET = f"{NAMED} | /bot base-role | Success\n  role: Members (`<@&{NEW_ROLE}>`)"
+#: The base role's success line: it names the role, as its log line always has, and says the
+#: league held no base role before (#803).
+_BASE_ROLE_SET = (
+    f"{NAMED} | /bot base-role | Success\n  role: Members (`<@&{NEW_ROLE}>`) (was not set)"
+)
+
+#: Why a role setting's line fails until it is in words, with what it replaced (#803).
+_ROLE_REPLACED = "#803: a role setting's line gives the new role alone, not the one it replaced"
 
 
 async def _role_set_to(db_path: str, column: str) -> int:
@@ -417,7 +425,7 @@ _REFUSED = discord.HTTPException(MagicMock(status=403, reason="Forbidden"), "Mis
 
 _INTERACTION_ROLE = (
     "handle_interaction_role", "interaction_role_id", "/bot interaction-role", "Interaction role",
-    _success("/bot interaction-role", "interaction_role_id"),
+    _success("/bot interaction-role", "interaction role", 900),
 )
 _BASE_ROLE = ("handle_base_role", "base_role_id", "/bot base-role", "Base role", _BASE_ROLE_SET)
 
@@ -435,6 +443,7 @@ _BASE_ROLE = ("handle_base_role", "base_role_id", "/bot base-role", "Base role",
         ),
     ],
 )
+@pytest.mark.xfail(strict=True, reason=_ROLE_REPLACED)
 async def test_hub_permissions_that_fail_after_a_role_setting_leave_it_saved(
     db_path, setting, fault, raised
 ):
@@ -444,7 +453,9 @@ async def test_hub_permissions_that_fail_after_a_role_setting_leave_it_saved(
     saved and the queue is not stopped. A refusal keeps the success reply, and the log channel
     gets the success line, then a line naming the member, the command and the refusal. A raise
     adds to the reply that the permissions could not be updated, and the log channel gets the
-    success line, then the queue's failure line naming the kind of fault."""
+    success line, then the queue's failure line naming the kind of fault. The success line names
+    the setting in words and gives the role it replaced: interaction role 900, and no base role
+    (#803)."""
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.settings_league import last_said
 
