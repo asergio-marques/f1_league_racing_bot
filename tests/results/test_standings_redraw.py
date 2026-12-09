@@ -10,12 +10,15 @@ messages deleted after by jobs that name themselves to core.
 """
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from leaguebot.core.models.cancellation import SCOPE_DIVISION, SCOPE_ROUND, SCOPE_SEASON
 from leaguebot.framework.db.database import get_connection
+from tests.results.test_review_posting import _pictures_are_due
 from tests.support.change_queue import in_a_job
 from tests.support.review_league import (
     DIVISION_ID,
@@ -33,6 +36,8 @@ from tests.support.switches import answer_switch
 _NOT_YET = "#814: results reposts no standings on a cancellation"
 #: Round 4's old standings, standing where a test posts them.
 OLD_LATER_STANDINGS = 8811
+#: Where the image module's drawing of the standings pictures is reached.
+DRAW_STANDINGS = "leaguebot.image.services.render.image_drawing.ImageDrawing.draw_standings"
 
 
 async def _league(tmp_path: Any) -> ReviewLeague:
@@ -287,3 +292,31 @@ async def test_under_only_the_latest_the_repost_is_the_one_standings_post(tmp_pa
     assert {rid: mid for rid, mid in (await _standings_posted(league)).items() if mid} == {
         LATER_ROUND_ID: new,
     }
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_YET)
+async def test_under_a_season_s_cancellation_standings_posted_as_text_name_no_command(tmp_path):
+    """Pictures are on and season 1 is being cancelled with `/season cancel`. Pro's standings
+    repost runs and its pictures cannot be drawn (the drawing fails inside the bot), so round 3's
+    standings are posted as text. The job's log line says the standings were posted as text, and
+    that nothing puts it right: no command posts the picture again now the season is cancelled,
+    and the text standings stand. It names no sync command and no amendment, both of which a
+    cancelled season refuses."""
+    league = await _league(tmp_path)
+    answer_switch(league.bot.module_service, "images", True)
+    [planned] = (await _planned(league, SCOPE_SEASON)).after_with_division
+    step = _steps(league)[planned.name]
+    ctx = dataclasses.replace(
+        _ctx(league, planned.payload), kind="season.cancel", what="`/season cancel`",
+    )
+
+    with _pictures_are_due("standings"), patch(
+        DRAW_STANDINGS, new=AsyncMock(side_effect=OSError("the drawn picture cannot be opened")),
+    ), in_a_job():
+        result = await step.run(ctx)
+
+    [line] = [line for line in result.lines if "posted as text" in line]
+    put_right = line.split("to put it right:", 1)[1]
+    assert "no command posts the picture again now the season is cancelled" in put_right, line
+    assert "the text standings stand" in put_right, line
+    assert "sync" not in put_right and "amend" not in put_right and "`/" not in put_right, line

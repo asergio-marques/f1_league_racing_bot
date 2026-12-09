@@ -10,7 +10,9 @@ after its notice) and runs it as a job of its own (`redraw_steps`, signed up to 
 """
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -35,6 +37,26 @@ _NOT_YET = "#814: attendance reposts no sheet on a cancellation"
 async def _league(tmp_path: Any) -> Any:
     league = await _scored_league(tmp_path)
     await _old_sheet_standing(league)
+    return league
+
+
+async def _league_with_pictures(tmp_path: Any, render: Any) -> Any:
+    """`_league`'s league with the image module on, the attendance picture switched on and its
+    template valid, and the image module's render of the sheet answered by *render*."""
+    from leaguebot.image.services.aspects.image_attendance_post import (
+        ATTENDANCE_ASPECT,
+        ATTENDANCE_TEMPLATE_KEY,
+    )
+
+    league = await _scored_league(tmp_path, images=True)
+    await _old_sheet_standing(league)
+    league.bot.image_config_service.get_toggles = AsyncMock(
+        return_value={ATTENDANCE_ASPECT: True}
+    )
+    league.bot.image_validity_service.template_reports = AsyncMock(
+        return_value={ATTENDANCE_TEMPLATE_KEY: MagicMock(valid=True)}
+    )
+    league.bot.image_render_service.render = render
     return league
 
 
@@ -224,3 +246,38 @@ async def test_the_steps_register_no_delete_replaced_of_their_own(tmp_path):
     league = await _league(tmp_path)
 
     assert set(_steps(league)) == {"redraw_sheet"}
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_YET)
+@pytest.mark.parametrize("kind", ["TEMPLATE_INVALID", "CONVERTER_ABSENT"],
+                         ids=["template fault", "converter absent"])
+async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_command(
+    tmp_path, kind,
+):
+    """Pictures are on and season 3 is being cancelled with `/season cancel`. Pro's sheet repost
+    runs and its picture cannot be drawn: the template is at fault, or Inkscape is not installed.
+    The sheet is posted as text, and the job's log line about the picture says that nothing puts
+    it right: no command posts the picture again now the season is cancelled, and the text
+    attendance sheet stands. It names no sync command and no amendment, both of which a cancelled
+    season refuses."""
+    from leaguebot.image.models.image_module import Problem, RenderOutcome
+    from leaguebot.image.services.aspects.image_attendance_post import ATTENDANCE_TEMPLATE_KEY
+
+    detail = "the sheet could not be drawn"
+    league = await _league_with_pictures(tmp_path, AsyncMock(return_value=RenderOutcome(
+        problem=Problem(kind=kind, detail=detail, template_key=ATTENDANCE_TEMPLATE_KEY),
+    )))
+    [planned] = await _planned(league, SCOPE_SEASON)
+    step = _steps(league)[planned.name]
+    ctx = dataclasses.replace(
+        _ctx(league, planned.payload), kind="season.cancel", what="`/season cancel`",
+    )
+
+    with in_a_job():
+        result = await step.run(ctx)
+
+    assert league.channel(SHEET).files == [None]
+    [line] = [line for line in result.lines if detail in line]
+    assert "no command posts the picture again now the season is cancelled" in line, line
+    assert "the text attendance sheet stands" in line, line
+    assert "sync" not in line and "amend" not in line, line
