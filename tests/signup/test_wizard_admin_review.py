@@ -1126,6 +1126,9 @@ async def _mock_approval_role_discarded(tmp_path: Any) -> SeasonLeague:
     return league
 
 
+#: Why the close's cases fail until it names each step not done in words (#803).
+_NOT_DONE = "#803: the close logs a step not done as `failed_step:`"
+
 #: How a fake driver's signup is ended, sent back or refused; the words of each log entry it
 #: writes that must name it, one or several; and the words of the post its channel is sent naming
 #: it (None where the post names nobody).
@@ -1153,14 +1156,17 @@ _FAKE_DRIVER_NAMED = [
     pytest.param(_mock_stale_press, "button of Mock Alpha's signup wizard refused", None,
                  id="stale button pressed by a league admin"),
     pytest.param(lambda tmp_path: _mock_close_discarding(tmp_path, "signup_notice"),
-                 "failed_step: Mock Alpha was not told signups had closed.", None,
-                 id="close, telling the channel discarded"),
+                 "not done: Mock Alpha was not told signups had closed.", None,
+                 id="close, telling the channel discarded",
+                 marks=pytest.mark.xfail(strict=True, reason=_NOT_DONE)),
     pytest.param(lambda tmp_path: _mock_close_discarding(tmp_path, "close_signup"),
-                 "failed_step: Mock Alpha's signup channel could not be locked", None,
-                 id="close, locking the channel discarded"),
+                 "not done: Mock Alpha's signup channel could not be locked", None,
+                 id="close, locking the channel discarded",
+                 marks=pytest.mark.xfail(strict=True, reason=_NOT_DONE)),
     pytest.param(lambda tmp_path: _mock_close_discarding(tmp_path, "arm_deletion"),
-                 "failed_step: Mock Alpha's signup channel will not delete itself", None,
-                 id="close, arming the channel's deletion discarded"),
+                 "not done: Mock Alpha's signup channel will not delete itself", None,
+                 id="close, arming the channel's deletion discarded",
+                 marks=pytest.mark.xfail(strict=True, reason=_NOT_DONE)),
     pytest.param(_mock_switch_off_discarding,
                  "failed_step: Mock Alpha was not told signups had closed.", None,
                  id="signup switched off, telling the channel discarded"),

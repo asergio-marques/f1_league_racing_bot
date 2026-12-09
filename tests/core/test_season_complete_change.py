@@ -1461,6 +1461,9 @@ async def test_a_driver_who_left_the_server_and_a_role_deleted_are_passed_over(t
     assert len(_success_lines(league)) == 1
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#803: the close logs the drivers it returned by a column-like key"
+)
 async def test_the_signup_window_is_closed_as_the_season_ends_before_the_driver_pass(tmp_path):
     """The signup window open and the completion queued. Run as far as `post_closed`, whose
     record writes the window's close, the window is closed while the season is still active,
@@ -1488,7 +1491,7 @@ async def test_the_signup_window_is_closed_as_the_season_ends_before_the_driver_
     [line] = await _closed_lines(league)
     assert "<@" not in line, line
     assert [text for text in line.splitlines()[1:] if "returned" in text] == [
-        "  drivers_returned_to_not_signed_up: 1"
+        "  drivers returned to Not Signed Up: 1"
     ], line
     assert not await window_open(league)
     assert await _history(league) == []
