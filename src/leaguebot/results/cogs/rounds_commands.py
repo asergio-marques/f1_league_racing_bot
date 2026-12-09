@@ -291,8 +291,8 @@ class RoundsCommands(ResultsSubgroup):
                 # The option is an autocomplete, so a manager may type past its suggestions.
                 await refuse(
                     interaction,
-                    f"\u274c `{session}` is not a session. Pick one of the sessions the "
-                    "suggestions offer.",
+                    f"\u274c `{session}` was not picked from the suggestions. Pick the "
+                    "session from the list the option offers.",
                     what=what_amended,
                 )
                 return
