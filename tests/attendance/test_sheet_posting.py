@@ -445,10 +445,6 @@ async def test_a_sheet_s_render_fault_is_named_as_the_attendance_sheet_image(
 PENDING_COMPLETION_REMEDY = "re-run the round's amendment with `/results rounds amend`"
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "#814: a sheet posted as text while the season is pending completion still names "
-    "`/attendance sync`"
-))
 async def test_while_the_season_is_pending_completion_a_sheet_posted_as_text_names_the_amendment(
     tmp_path,
 ):

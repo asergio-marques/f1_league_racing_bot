@@ -31,8 +31,6 @@ from tests.support.change_queue import http_error, in_a_job
 from tests.support.season_league import PRO, SEASON_ID, ongoing_league, round_id
 from tests.support.switches import answer_switch
 
-_NOT_YET = "#814: attendance reposts no sheet on a cancellation"
-
 
 async def _league(tmp_path: Any) -> Any:
     league = await _scored_league(tmp_path)
@@ -114,7 +112,6 @@ async def _run(league: Any) -> Any:
     return result
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 @pytest.mark.parametrize("stage, scope, redo", [
     pytest.param(None, SCOPE_ROUND, "run `/attendance sync`", id="round"),
     pytest.param(None, SCOPE_DIVISION, "run `/attendance sync`", id="division"),
@@ -142,7 +139,6 @@ async def test_each_scope_plans_the_live_sheet_again(tmp_path, stage, scope, red
     })
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 @pytest.mark.parametrize("missing", ["a live sheet", "a scored round"])
 async def test_nothing_is_reposted_where_no_sheet_is_live(tmp_path, missing):
     """Pro's round 3 is cancelled where Pro has no live sheet recorded (round 1 scored), or where
@@ -157,7 +153,6 @@ async def test_nothing_is_reposted_where_no_sheet_is_live(tmp_path, missing):
     assert await _planned(league) == ()
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 @pytest.mark.parametrize("attendance_on, due", [
     pytest.param(True, True, id="attendance on, pictures off"),
     pytest.param(False, False, id="attendance off"),
@@ -175,7 +170,6 @@ async def test_the_repost_drops_itself_only_where_attendance_is_off(tmp_path, at
     assert await step.still_due(_ctx(league, planned.payload)) is due
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_the_repost_stops_where_no_attendance_channel_is_set_naming_the_command(tmp_path):
     """Pro's sheet repost is planned, then Pro's attendance channel is unset before the queue
     reaches it. The job stops the queue, as every sheet job does, saying "**Pro** has no
@@ -201,7 +195,6 @@ async def test_the_repost_stops_where_no_attendance_channel_is_set_naming_the_co
     assert _sheet_events(league) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_with_pictures_off_the_sheet_is_posted_again_as_text(tmp_path):
     """Pictures are off. The repost runs: Pro's sheet is posted in its attendance channel as text,
     Lewis (101) on 3 attendance points and Max (102) on 0, with no file attached."""
@@ -219,7 +212,6 @@ async def test_with_pictures_off_the_sheet_is_posted_again_as_text(tmp_path):
         assert not call.kwargs.get("file") and not call.kwargs.get("files")
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_the_repost_replaces_the_live_sheet(tmp_path):
     """The repost runs. A new sheet is posted while 6200 still stands, and is recorded as Pro's
     live sheet; 6200 is deleted after by a job of its own, which names it to core as Pro's old
@@ -238,7 +230,6 @@ async def test_the_repost_replaces_the_live_sheet(tmp_path):
     })]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_the_steps_register_no_delete_replaced_of_their_own(tmp_path):
     """Attendance's cancellation steps are the sheet's repost alone: the old sheet's deletion is
     core's `delete_replaced`, which core registers for its calendar and attendance does not
@@ -248,7 +239,6 @@ async def test_the_steps_register_no_delete_replaced_of_their_own(tmp_path):
     assert set(_steps(league)) == {"redraw_sheet"}
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 @pytest.mark.parametrize("kind", ["TEMPLATE_INVALID", "CONVERTER_ABSENT"],
                          ids=["template fault", "converter absent"])
 async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_command(
@@ -283,7 +273,6 @@ async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_com
     assert "sync" not in line and "amend" not in line, line
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET)
 async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(tmp_path):
     """Pictures are on and the sheet's picture is drawn. Pro's sheet repost runs and Discord
     refuses every send to the attendance channel (Missing Access): the job stops on Discord, and
