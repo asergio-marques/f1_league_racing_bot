@@ -65,6 +65,8 @@ OLD_STANDINGS = "the old standings"
 _STANDINGS_SYNC = "/results standings sync"
 _REDO_RACED = f"run `{_STANDINGS_SYNC}`"
 _REDO_PENDING = f"re-run the round's amendment with `{AMEND_COMMAND}`"
+# Under a season's cancellation `redraw_on` also sets `earlier_post_stands`, the flag core reads
+# to tell this; core never compares these words.
 _REDO_SEASON = "the earlier post stands"
 
 
@@ -108,6 +110,9 @@ async def redraw_on(
         remedy=remedy, division_name=target["division_name"], picture_target=PICTURE_TARGET,
         redo=_redo(scope, pending),
     )
+    if scope == SCOPE_SEASON:
+        # Core reads this flag, not the words of `redo`, to tell that the earlier post stands.
+        job.payload["earlier_post_stands"] = True
     return CancellationNotices(after_with_division=(job,))
 
 

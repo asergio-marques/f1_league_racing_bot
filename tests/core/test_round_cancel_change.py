@@ -1651,10 +1651,6 @@ _STANDINGS_LINK = "https://discord.com/channels/1/66/7"
          "discarded it; the sheet posted before stands; a part of it was posted before it stopped "
          "and stands in <#44> (message 501): delete it by hand"],
         id="a repost flagged as leaving the earlier post, in the module's own words",
-        marks=pytest.mark.xfail(strict=True, reason=(
-            "#814: core tells whether the earlier post stands by the redo's words, not by the "
-            "repost's earlier_post_stands flag"
-        )),
     ),
     pytest.param(
         "redraw_sheet",

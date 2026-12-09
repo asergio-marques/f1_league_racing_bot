@@ -115,8 +115,7 @@ async def _run(league: Any) -> Any:
 @pytest.mark.parametrize("stage, scope, redo, stands", [
     pytest.param(None, SCOPE_ROUND, "run `/attendance sync`", False, id="round"),
     pytest.param(None, SCOPE_DIVISION, "run `/attendance sync`", False, id="division"),
-    pytest.param(None, SCOPE_SEASON, "the earlier post stands", True, id="season",
-                 marks=pytest.mark.xfail(strict=True, reason="#814: the repost carries no flag saying its remedy is that the earlier post stands")),
+    pytest.param(None, SCOPE_SEASON, "the earlier post stands", True, id="season"),
     pytest.param("PENDING_COMPLETION", SCOPE_ROUND,
                  "re-run the round's amendment with `/results rounds amend`", False,
                  id="round, pending completion"),

@@ -164,8 +164,7 @@ async def test_nothing_is_reposted_where_no_round_has_standings_posted(tmp_path,
     pytest.param("PENDING_COMPLETION", SCOPE_ROUND,
                  "re-run the round's amendment with `/results rounds amend`", False,
                  id="pending completion"),
-    pytest.param(None, SCOPE_SEASON, "the earlier post stands", True, id="season cancellation",
-                 marks=pytest.mark.xfail(strict=True, reason="#814: the repost carries no flag saying its remedy is that the earlier post stands")),
+    pytest.param(None, SCOPE_SEASON, "the earlier post stands", True, id="season cancellation"),
 ])
 async def test_the_redo_named_follows_the_season_s_stage(tmp_path, stage, scope, redo, stands):
     """The repost carries what a league admin is told redoes it if it is discarded: the standings

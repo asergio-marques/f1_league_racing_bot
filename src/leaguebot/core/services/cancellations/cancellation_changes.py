@@ -21,7 +21,8 @@ then results' results note and results' latest standings posted again, the calen
 all. A job the hook plans says in its own payload or result which target it is (`notice_target`,
 "check-in channel" and so on), so that `not_notified` can name it without naming the module; a
 channel a job could not delete (`channel_target`), a call Discord would not delete
-(`call_target`), a table posted again (`picture_target`, with the `redo` that puts it right) and
+(`call_target`), a table posted again (`picture_target`, with the `redo` that puts it right, and the flag `earlier_post_stands` where
+that is no command but the earlier post standing) and
 an old message of a module's deleted (`deletion_target`) are named the same way, from the job's
 own payload rather than its result, without naming the job that plans any. The reply's "Image
 notices" are gathered the same way: from the calendar's repost and from every job carrying a
@@ -444,8 +445,7 @@ DIVISION_UNARM_DISCARDED = (
     "Nothing was cancelled: **{division}** stands as it was. Run `/division cancel` again."
 )
 _DISCARDED_NOTICE = "the notice could not be posted, and a league admin discarded it"
-# What a discarded repost names where its module hands no `redo`, and what a module's `redo` says
-# under a season's cancellation, where no command posts the picture again.
+# What a discarded repost names where its module hands no `redo`.
 _EARLIER_POST_STANDS = "the earlier post stands"
 _DISCARDED_CHANNEL = (
     "it could not be deleted, and a league admin discarded it; delete <#{channel_id}> by hand"
@@ -669,7 +669,12 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
     forecast), read without naming either job. A discarded repost of a table is named by its
     `picture_target` (results' "standings", attendance's "attendance sheet"), with what puts it
     right in the `redo` its payload carries, chosen when the repost was planned, and with any part
-    of it posted before it stopped (the `new` its result keeps) named, to be deleted by hand. A discarded
+    of it posted before it stopped (the `new` its result keeps) named, to be deleted by hand,
+    "first" where a command is to post the table again. Whether the remedy is instead that the
+    earlier post stands, so that nothing is to come first, is the flag `earlier_post_stands` the
+    module sets on the repost (under a season's cancellation, where no command posts it again);
+    core reads the flag, never the words of `redo`, and a payload with no `redo` counts as
+    standing. A discarded
     deletion of an old post is named by what it was, to delete by hand: a replaced post by the
     `what` its payload carries ("attendance sheet"; the calendar's own keeps its words), an old
     message by its own `deletion_target` (results' old standings), each with the link the job's
@@ -717,6 +722,11 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
         elif picture_target is not None:
             if _discarded(view):
                 redo = str(view.payload.get("redo", _EARLIER_POST_STANDS))
+                # No command redoes it where the module says the earlier post stands, or names
+                # no redo at all: nothing for a part left standing to come "first" before.
+                earlier_stands = bool(view.payload.get("earlier_post_stands")) or (
+                    "redo" not in view.payload
+                )
                 reason = (
                     "the repost could not be made, and a league admin discarded it; " + redo
                 )
@@ -733,7 +743,7 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                         f"; a part of it was posted before it stopped and stands in "
                         f"<#{result['channel_id']}> (message {kept_ids}): delete it by hand"
                         # "first" comes before the redo, where there is one.
-                        + ("" if redo == _EARLIER_POST_STANDS else " first")
+                        + ("" if earlier_stands else " first")
                     )
                 failures.append(notices.NoticeFailure(name, picture_target, reason))
         elif deletion_target is not None or view.name == standing_posts.DELETE_REPLACED:

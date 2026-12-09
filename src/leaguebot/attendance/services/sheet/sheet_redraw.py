@@ -54,6 +54,8 @@ PICTURE_TARGET = "attendance sheet"
 
 _REDO_RACED = "run `/attendance sync`"
 _REDO_PENDING = "re-run the round's amendment with `/results rounds amend`"
+# Under a season's cancellation `redraw_on` also sets `earlier_post_stands`, the flag core reads
+# to tell this; core never compares these words.
 _REDO_SEASON = "the earlier post stands"
 
 
@@ -78,16 +80,21 @@ async def redraw_on(
     round_id = await latest_scored_round(db, division_id)
     if round_id is None:
         return CancellationNotices()
-    if scope == SCOPE_SEASON:
+    stands = scope == SCOPE_SEASON
+    if stands:
         redo = _REDO_SEASON
     else:
         season = await live_season_on(db)
         pending = season is not None and season.stage is SeasonStage.PENDING_COMPLETION
         redo = _REDO_PENDING if pending else _REDO_RACED
-    return CancellationNotices(after_with_division=(PlannedStep(REDRAW_SHEET, {
+    payload: dict[str, Any] = {
         "division_id": division_id, "division_name": target["division_name"],
         "round_id": round_id, "picture_target": PICTURE_TARGET, "redo": redo,
-    }),))
+    }
+    if stands:
+        # Core reads this flag, not the words of `redo`, to tell that the earlier post stands.
+        payload["earlier_post_stands"] = True
+    return CancellationNotices(after_with_division=(PlannedStep(REDRAW_SHEET, payload),))
 
 
 def redraw_steps(
