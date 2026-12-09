@@ -50,8 +50,8 @@ partly done). Its jobs are:
   reviewer's name, as a save waits on no second connection;
 - `forget`, a save: the `season_review_prompts` row goes, and, but where the review was confirmed
   or its end is the refusal's, the log line records the review's lapse, naming the reviewer.
-  Messages a Discard left standing are named, each as a link to the message, in a line of their
-  own, for deletion by hand. It
+  Messages a Discard left standing are named, each as a link to the message, or by its id in its
+  channel where no league server is recorded, in a line of their own, for deletion by hand. It
   cannot be discarded: the review's row would stay on the bot's record, and the next restart
   would tell the reviewer it expired and record it as lapsed.
 
