@@ -495,11 +495,16 @@ async def test_the_rounds_are_renumbered_in_the_amendment_s_own_save(tmp_path):
     assert _success_lines(league) == []
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#803: the /round amend line names the round by its number alone, not its division",
+)
 async def test_the_success_line_is_saved_with_the_amendment(tmp_path):
     """Round 3, ninety days out, moved a day later. The arming fails after the save, stopping
     the queue: the round already stands at its new moment and its success line, saved with the
     amendment, is already in the log channel. The bot restarts: the line stands once, naming the
-    round by its number alone, never its database id, and its new time with the time it replaced,
+    round by its number and its division, `round 3 in **Pro**`, never its database id, and its new
+    time with the time it replaced,
     each as a Discord timestamp, `time: <t:…:F> (was <t:…:F>)`, and once only after the arming
     goes through on Retry."""
     league = await ongoing_league(tmp_path)
@@ -515,7 +520,7 @@ async def test_the_success_line_is_saved_with_the_amendment(tmp_path):
 
     [line] = _success_lines(league)
     assert line.split("\n")[1:3] == [
-        "  round 3",
+        "  round 3 in **Pro**",
         f"  time: {discord_ts(_when(league, days=91))} (was {discord_ts(_when(league, days=90))})",
     ]
     league.arming_fails = None
@@ -3626,12 +3631,17 @@ async def test_a_round_made_mystery_and_named_a_track_is_refused_on_the_queue(tm
         ),
     ],
 )
+@pytest.mark.xfail(
+    strict=True,
+    reason="#803: the /round amend line names the round by its number alone, not its division",
+)
 async def test_a_round_amendment_writes_one_line_naming_the_member_the_round_and_each_change(
     tmp_path, asked, lines,
 ):
     """Admin amends Am's round 3 from Bahrain International Circuit in the NORMAL format to
     Silverstone Circuit in the SPRINT format. One line is written, in the success form, naming
-    Admin and `/round amend`, the round, and each field changed with the value it replaced,
+    Admin and `/round amend`, the round by its number and its division, `round 3 in **Am**`, and
+    each field changed with the value it replaced,
     `track: Silverstone Circuit (was Bahrain International Circuit)`, named as the command's
     parameter (`track`) rather than by its column. Amended to the MYSTERY format alone (a round
     made a mystery round), the round loses its track, and the line names that too:
@@ -3644,8 +3654,8 @@ async def test_a_round_amendment_writes_one_line_naming_the_member_the_round_and
     [line] = _success_lines(league)
     head, _, body = line.partition("\n")
     assert head == "Admin (`<@77>`) | /round amend | Success"
-    assert "round 3" in body.lower()
     changes = body.splitlines()
+    assert changes[0] == "  round 3 in **Am**"
     for expected in lines:
         assert expected in changes
     assert "track_name" not in body

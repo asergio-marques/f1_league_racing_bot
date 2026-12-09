@@ -900,10 +900,15 @@ async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path, 
         assert f"lapsed unconfirmed (started by Manager (<@{USER_ID}>))" in head
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#803: the /round amend line names the round by its number alone, not its division",
+)
 async def test_a_round_amend_logs_the_values_it_set(tmp_path):
     """A confirmed amendment, run on the change queue with weather and attendance off, writes one
-    line, saved with the amendment: it names the member, `/round amend` and the round, and states
-    beneath it each field changed, its new value with the one it replaced,
+    line, saved with the amendment: it names the member, `/round amend` and the round by its
+    number and its division, `round 1 in **Div A**`, and states beneath it each field changed,
+    its new value with the one it replaced,
     `track: Silverstone Circuit (was Bahrain International Circuit)`, named as the command's
     parameter (`track`) rather than by its column. The amendment's own "/round amend (field)"
     line is gone."""
@@ -919,8 +924,8 @@ async def test_a_round_amend_logs_the_values_it_set(tmp_path):
     assert "(field)" not in line
     assert "/round amend" in line
     assert f"<@{USER_ID}>" in line
-    assert "round 1" in line.lower()
     values = line.split("\n", 1)[1] if "\n" in line else ""
+    assert values.splitlines()[0] == "  round 1 in **Div A**"
     assert "Bahrain International Circuit" in values, "the old value is not stated"
     assert NEW_TRACK in values, "the new value is not stated"
     assert f"  track: {NEW_TRACK} (was Bahrain International Circuit)" in values.splitlines()
