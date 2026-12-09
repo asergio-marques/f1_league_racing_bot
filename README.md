@@ -1057,15 +1057,15 @@ A weather step — a phase, a mystery round's notice or the deletion of whicheve
 
 No parameters. Displays a summary of all rounds for the active season, per round and division, the tidy-ups a day after each round included: ✅ for a step that has run, ⏳ for one still to come whose job is queued and will fire on its own, ⚠️ for one still to come with no job queued — run it with `/test-mode advance` — and ⏭️ for a forecast or mystery round notice never posted for a round whose race has been run, which `advance` passes over. A cancelled round is left out, its notices still to come being `advance`'s alone. Result submission reads instead as finalized, or as pending review once results are in. A module that is switched off shows no steps: the forecasts and a mystery round's notice while the weather module is off, as result submission and the check-in while theirs are. Nor does a last notice set to 0.
 
-#### `/test-mode set-former-driver` — Override the former_driver flag
+#### `/test-mode set-former-driver` — Override the former-driver flag
 *Access: League admin · Requires test mode active*
 
-Manually sets the `former_driver` flag on a driver profile. Only available when test mode is enabled. The acknowledgement names the driver and the value (*"⏳ Setting **Alex**'s former-driver flag to **True**. …"*), and setting the value the flag already holds is saved and audited all the same. A save discarded leaves the flag as it was, and the reply says so.
+Manually sets the former-driver flag on a driver profile. Only available when test mode is enabled. The acknowledgement names the driver and the value (*"⏳ Setting **Alex**'s former-driver flag to **True**. …"*), and setting the value the flag already holds is saved and audited all the same. Once saved, the reply gives the flag's old and new value as yes or no. A save discarded leaves the flag as it was, and the reply says so.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `user` | String | ✅ | The driver whose flag is being updated: a mention or the driver's ID, a fake driver included, offered by name as you type. Text that names no driver is refused, naming what was typed |
-| `value` | Boolean | ✅ | The new value for the `former_driver` flag (`True` / `False`) |
+| `value` | Boolean | ✅ | The new value for the former-driver flag (`True` / `False`) |
 
 > **The roster changes in any stage of the season, `sign-up-bulk` apart.** `/test-mode roster add`, `add-bulk`, `remove` and `clear` run whatever the season's stage, while test mode is on. A fake driver is created at Not Signed Up, with no seat: it signs up through [`/signup start`](#signup-start--start-a-fake-drivers-signup), or with others through [`sign-up-bulk`](#test-mode-roster-sign-up-bulk--create-sign-up-and-approve-a-list-at-once), and `/driver assign` (or `/driver assign-bulk` for many) seats it once approved, or, with the signup module off, straight from Not Signed Up.
 
