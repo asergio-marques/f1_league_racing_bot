@@ -242,6 +242,7 @@ class RoundsCommands(ResultsSubgroup):
             KIND,
             amendable_sessions,
             label_of,
+            session_named,
         )
 
         if not await self.bot.module_service.is_enabled(SWITCH_KEY):
@@ -285,17 +286,17 @@ class RoundsCommands(ResultsSubgroup):
         what_amended = f"`/results rounds amend` of round {rnd.round_number} ({div.name})"
         asked = {"round_id": rnd.id, "division_id": div.id}
         if session is not None:
-            try:
-                chosen = [SessionType(session).value]
-            except ValueError:
+            named = session_named(session, is_sprint=rnd.format is RoundFormat.SPRINT)
+            if named is None:
                 # The option is an autocomplete, so a manager may type past its suggestions.
                 await refuse(
                     interaction,
-                    f"\u274c `{session}` was not picked from the suggestions. Pick the "
+                    f"\u274c `{session}` is not one of this round's sessions. Pick the "
                     "session from the list the option offers.",
                     what=what_amended,
                 )
                 return
+            chosen = [named.value]
         else:
             probe = {**asked, "session_types": []}
             if (await queue.check(KIND, probe)).kind is not VerdictKind.GO:
@@ -348,11 +349,12 @@ class RoundsCommands(ResultsSubgroup):
         """The sessions of the round `/results rounds amend` names, under the round's own names
         (#720): "Qualifying" and "Race" on a normal round, the sprint's four on a sprint round.
 
-        Each carries the stored session as its value and is offered in running order. Only the
-        sessions whose results stand are offered, as the session chooser offers them. Nothing is
-        offered until the division and the round are filled in and found, and a manager may type
-        past the suggestions: the command refuses what names no session. Registered imperatively
-        below, the way `/round`'s track autocomplete is.
+        Each carries the round's own name as its value, which the command maps back through the
+        round's format, and is offered in running order. Only the sessions whose results stand are
+        offered, as the session chooser offers them. Nothing is offered until the division and
+        the round are filled in and found, and a manager may type past the suggestions: the
+        command refuses a value that names none of the round's sessions, a stored code included.
+        Registered imperatively below, the way `/round`'s track autocomplete is.
         """
         from leaguebot.results.services.round_amendment.amend_changes import (
             amendable_sessions,
@@ -379,7 +381,7 @@ class RoundsCommands(ResultsSubgroup):
         for each in await amendable_sessions(self.bot.db_path, rnd.id):
             name = label_of(each, is_sprint=rnd.format is RoundFormat.SPRINT)
             if current.lower() in name.lower():
-                suggested.append(app_commands.Choice(name=name, value=each.value))
+                suggested.append(app_commands.Choice(name=name, value=name))
         return suggested
 
     rounds_amend.autocomplete("session")(_amend_session_autocomplete)

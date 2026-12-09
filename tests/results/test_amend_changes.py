@@ -267,9 +267,6 @@ def _stage_two(content: str, _kwargs: dict[str, Any]) -> bool:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#720: the session option still takes the stored session, not the round's own name",
-)
 async def test_an_amendment_is_acknowledged_and_opens_its_channel_with_the_first_prompt(
     tmp_path, monkeypatch,
 ):

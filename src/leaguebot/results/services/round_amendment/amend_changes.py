@@ -55,6 +55,9 @@ from leaguebot.results.services.round_amendment.amend_views import AmendCancelVi
 from leaguebot.results.services.review.review_changes import division_job_in_hand
 from leaguebot.results.services.review.review_posting import DELETE_CHANNEL, posting_steps
 from leaguebot.results.services.round_amendment.amendment_writes import open_amendment_in_division
+from leaguebot.results.services.submission.result_submission_service import (
+    get_sessions_for_format,
+)
 from leaguebot.results.services.submission.submission_steps import (
     CREATE_CHANNEL,
     POST_PROMPT,
@@ -96,6 +99,16 @@ def label_of(session: SessionType, *, is_sprint: bool) -> str:
     """The session as an amendment's prompts name it: as the round names it, "Qualifying" and
     "Race" on a normal round, the sprint's own four on a sprint round (#720)."""
     return format_session_label(session, is_sprint=is_sprint)
+
+
+def session_named(name: str, *, is_sprint: bool) -> SessionType | None:
+    """The session a round gives *name* to, or None where it names none of the round's sessions.
+
+    The inverse of `label_of` over the sessions the round's format has: "Race" is a normal
+    round's Feature Race, and "Sprint Race" names nothing on a normal round. A stored code
+    such as FEATURE_RACE is no name and finds nothing (#720)."""
+    sessions = get_sessions_for_format(RoundFormat.SPRINT if is_sprint else RoundFormat.NORMAL)
+    return next((each for each in sessions if label_of(each, is_sprint=is_sprint) == name), None)
 
 
 async def round_is_sprint(db: aiosqlite.Connection, round_id: int) -> bool:
