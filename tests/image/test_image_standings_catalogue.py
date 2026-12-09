@@ -487,10 +487,6 @@ def test_the_shipped_template_carries_no_sibling_field(key):
     [STANDINGS_DRIVERS_CATALOGUE, STANDINGS_CONSTRUCTORS_CATALOGUE],
     ids=["drivers", "constructors"],
 )
-@pytest.mark.xfail(
-    strict=True,
-    reason="#814: the standings round heading declares no round_<z>_cancelled overlay yet",
-)
 def test_the_round_heading_draws_a_flag_and_not_a_track_map(catalogue):
     """A round is a column heading here, at a size no circuit outline survives.
 

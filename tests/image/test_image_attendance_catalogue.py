@@ -116,10 +116,6 @@ def test_the_sheet_carries_none_of_what_the_wip_spec_forbids_it():
         assert not any(forbidden in name for name in every), forbidden
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#814: the sheet's round heading declares no round_<z>_cancelled overlay yet",
-)
 def test_the_round_cells_hang_off_the_row_and_the_headings_stand_at_top_level():
     """A cell belongs to its row and its column both, and a node has one parent (XIV.2)."""
     nested = ATTENDANCE_CATALOGUE.rows.nested
