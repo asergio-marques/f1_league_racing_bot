@@ -286,13 +286,33 @@ async def test_under_only_the_latest_the_repost_is_the_one_standings_post(tmp_pa
     }
 
 
-async def test_under_a_season_s_cancellation_standings_posted_as_text_name_no_command(tmp_path):
+#: What a standings repost posted as text during a season's cancellation says puts it right,
+#: whatever kept the picture from posting: no command posts it again once the season is cancelled.
+NOTHING_PUTS_IT_RIGHT = (
+    "nothing does; no command posts the picture again now the season is cancelled, and the text "
+    "standings stand"
+)
+
+
+@pytest.mark.parametrize("fault", [
+    "the bot's fault", "the league's template", "Inkscape not installed", "Discord refused it",
+])
+async def test_under_a_season_s_cancellation_standings_posted_as_text_name_no_command(
+    tmp_path, fault,
+):
     """Pictures are on and season 1 is being cancelled with `/season cancel`. Pro's standings
-    repost runs and its pictures cannot be drawn (the drawing fails inside the bot), so round 3's
-    standings are posted as text. The job's log line says the standings were posted as text, and
-    that nothing puts it right: no command posts the picture again now the season is cancelled,
-    and the text standings stand. It names no sync command and no amendment, both of which a
-    cancelled season refuses."""
+    repost runs and its pictures are not posted: the drawing fails inside the bot, the league's
+    standings template refuses what it is given, Inkscape is not installed on the host, or the
+    pictures are drawn and Discord refuses each upload. Round 3's standings are posted as text.
+    Every line of the job's that says what puts it right says the same, whatever the fault and
+    with no word of where it lies: "nothing does; no command posts the picture again now the
+    season is cancelled, and the text standings stand". None names a sync command or an
+    amendment, both of which a cancelled season refuses."""
+    from leaguebot.core.models.fault_source import FaultSource, FaultWords
+    from leaguebot.image.models.standings_drawing import StandingsDataError
+    from leaguebot.image.services.aspects.image_standings_post import StandingsDrawn
+    from leaguebot.image.services.aspects.image_standings_post import fault as fault_line
+
     league = await _league(tmp_path)
     answer_switch(league.bot.module_service, "images", True)
     [planned] = (await _planned(league, SCOPE_SEASON)).after_with_division
@@ -300,17 +320,29 @@ async def test_under_a_season_s_cancellation_standings_posted_as_text_name_no_co
     ctx = dataclasses.replace(
         _ctx(league, planned.payload), kind="season.cancel", what="`/season cancel`",
     )
+    drawn: Any
+    if fault == "the bot's fault":
+        drawn = AsyncMock(side_effect=OSError("the drawn picture cannot be opened"))
+    elif fault == "the league's template":
+        drawn = AsyncMock(side_effect=StandingsDataError("the template has no row for Lewis"))
+    elif fault == "Inkscape not installed":
+        drawn = AsyncMock(return_value=StandingsDrawn(applicable=True, lines=(FaultWords(
+            fault_line("drivers", "Inkscape is not installed on this host."), FaultSource.HOST,
+        ),)))
+    else:
+        drawn = AsyncMock(return_value=_both_drawn())
+        league.channel(STANDINGS_CHANNEL).fail_when = (
+            lambda _content, kwargs: kwargs.get("file") is not None
+        )
 
-    with _pictures_are_due("standings"), patch(
-        DRAW_STANDINGS, new=AsyncMock(side_effect=OSError("the drawn picture cannot be opened")),
-    ), in_a_job():
+    with _pictures_are_due("standings"), patch(DRAW_STANDINGS, new=drawn), in_a_job():
         result = await step.run(ctx)
 
-    [line] = [line for line in result.lines if "posted as text" in line]
-    put_right = line.split("to put it right:", 1)[1]
-    assert "no command posts the picture again now the season is cancelled" in put_right, line
-    assert "the text standings stand" in put_right, line
-    assert "sync" not in put_right and "amend" not in put_right and "`/" not in put_right, line
+    put_right = [line.lower().split("to put it right:", 1)[1].strip()
+                 for line in result.lines if "to put it right:" in line.lower()]
+    assert put_right, result.lines
+    assert set(put_right) == {NOTHING_PUTS_IT_RIGHT}, result.lines
+    assert league.sent_to(STANDINGS_CHANNEL), "the text standings were posted"
 
 
 def _both_drawn() -> Any:

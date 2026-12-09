@@ -239,17 +239,18 @@ async def test_the_steps_register_no_delete_replaced_of_their_own(tmp_path):
     assert set(_steps(league)) == {"redraw_sheet"}
 
 
-@pytest.mark.parametrize("kind", ["TEMPLATE_INVALID", "CONVERTER_ABSENT"],
-                         ids=["template fault", "converter absent"])
+@pytest.mark.parametrize("kind", ["TEMPLATE_INVALID", "CONVERTER_ABSENT", "DRAWING_FAULT"],
+                         ids=["template fault", "converter absent", "the bot's fault"])
 async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_command(
     tmp_path, kind,
 ):
     """Pictures are on and season 3 is being cancelled with `/season cancel`. Pro's sheet repost
-    runs and its picture cannot be drawn: the template is at fault, or Inkscape is not installed.
-    The sheet is posted as text, and the job's log line about the picture says that nothing puts
-    it right: no command posts the picture again now the season is cancelled, and the text
-    attendance sheet stands. It names no sync command and no amendment, both of which a cancelled
-    season refuses."""
+    runs and its picture cannot be drawn: the template is at fault, Inkscape is not installed, or
+    the drawing fails inside the bot. The sheet is posted as text, and the job's log line about
+    the picture says the same whatever the fault, with no word of where it lies: "To put it
+    right: nothing does; no command posts the picture again now the season is cancelled, and the
+    text attendance sheet stands". It names no sync command and no amendment, both of which a
+    cancelled season refuses."""
     from leaguebot.image.models.image_module import Problem, RenderOutcome
     from leaguebot.image.services.aspects.image_attendance_post import ATTENDANCE_TEMPLATE_KEY
 
@@ -268,9 +269,10 @@ async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_com
 
     assert league.channel(SHEET).files == [None]
     [line] = [line for line in result.lines if detail in line]
-    assert "no command posts the picture again now the season is cancelled" in line, line
-    assert "the text attendance sheet stands" in line, line
-    assert "sync" not in line and "amend" not in line, line
+    assert line.split(detail, 1)[1] == (
+        " To put it right: nothing does; no command posts the picture again now the season is "
+        "cancelled, and the text attendance sheet stands"
+    ), line
 
 
 async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(tmp_path):
