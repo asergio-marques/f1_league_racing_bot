@@ -835,7 +835,7 @@ async def test_the_image_outputs_are_reported_when_the_module_is_on(monkeypatch)
         for n in range(14)
     }
     image_lines = [line for output, reasons in outputs.items() for line in (output, *reasons)]
-    cog._build_image_review_section = AsyncMock(return_value=["**Image outputs**", *image_lines])
+    cog._build_image_review_section = AsyncMock(return_value=["**Image output**", *image_lines])
     cog.image_configuration_faults = AsyncMock(return_value=[])
 
     messages = await _report(cog, _interaction(), monkeypatch)
@@ -843,7 +843,7 @@ async def test_the_image_outputs_are_reported_when_the_module_is_on(monkeypatch)
     image_parts = [m for m in messages if any(line in m.split("\n") for line in image_lines)]
     assert len(image_parts) > 1
     assert all(len(part) <= 2000 for part in image_parts)
-    assert [part.count("**Image outputs**") for part in image_parts] == [1] + [0] * (
+    assert [part.count("**Image output**") for part in image_parts] == [1] + [0] * (
         len(image_parts) - 1
     )
     assert not any(part.startswith("      ↳") for part in image_parts)
