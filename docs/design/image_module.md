@@ -542,3 +542,8 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   templates), as the image specification's "Errors and the rejection of input" requires
   (`build_configuration_report`,
   `test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_with_its_reasons`).
+- **The image section of the two season reviews keeps no blank line among its lines and indents
+  each reason beneath its output**, because `/season placements-review` and `/season config-review`
+  divide it between its entries in the same way, as the image specification's "Errors and the
+  rejection of input" requires (`ImageDrawing.review_section`). No test pins this layout on the
+  real section: the reviews' tests stand in a section of their own.

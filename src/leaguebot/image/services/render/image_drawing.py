@@ -1303,6 +1303,12 @@ class ImageDrawing:
         by construction. Template detail is summarised rather than repeated in full — a season
         review is already long, and `/images config view` is where the sixteen lines belong.
 
+        Keeps no blank line among its lines and indents each reason beneath its output (outputs
+        and the other entries at two spaces, a reason at six), because the two reviews divide a
+        long section between its entries (records mode of `chunk_message`), which keeps an
+        output with its reasons only while every reason is indented deeper than its output. No
+        test pins this layout on the real section: the reviews' tests replace it.
+
         Lets a fault reading the configuration out, for the caller to state the section as
         unreadable in its own words.
         """
