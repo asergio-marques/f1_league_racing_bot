@@ -92,8 +92,6 @@ TWO_TIERS = (
 )
 #: A folder inside the project root that holds no template.
 NO_TEMPLATES = "resources/defaults/tracks"
-#: Why a test pinning a setting's line with the value it replaced fails until #803 is built.
-XFAIL_WAS = "#803: the line gives the value set, without the value it replaced"
 
 
 @pytest.fixture(autouse=True)
@@ -544,7 +542,6 @@ async def _saves_with_record(tmp_path: Any, case: Case) -> Any:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize("column", sorted(ASSET_DIRECTORIES))
 async def test_an_asset_directory_saves_with_its_audit_entry_and_line(tmp_path, column):
     """Each of the eight asset directory commands, pointed from the league's folder at the one
@@ -553,7 +550,6 @@ async def test_an_asset_directory_saves_with_its_audit_entry_and_line(tmp_path, 
     await _saves_with_record(tmp_path, CASES[f"directory-{column}"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_the_template_directory_saves_with_its_audit_entry_and_line(tmp_path):
     """`/images config template-directory resources/league/templates`, every output switched
     off: once run, the folder is stored, with one `IMAGE_CONFIG_SET` entry from the shipped
@@ -561,7 +557,6 @@ async def test_the_template_directory_saves_with_its_audit_entry_and_line(tmp_pa
     await _saves_with_record(tmp_path, CASES["template-directory"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize("column", TEMPLATES)
 async def test_a_template_saves_with_its_audit_entry_and_line(tmp_path, column):
     """Each of the sixteen template commands by name, the template standing at `old.svg`, set
@@ -570,7 +565,6 @@ async def test_a_template_saves_with_its_audit_entry_and_line(tmp_path, column):
     await _saves_with_record(tmp_path, CASES[f"template-{column}"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize("route", ["aspect-on", "aspect-off"])
 async def test_switching_an_output_saves_with_its_audit_entry_and_line(tmp_path, route):
     """`/images config toggle Calendar`, switching the calendar on from off, and off from on:
@@ -579,7 +573,6 @@ async def test_switching_an_output_saves_with_its_audit_entry_and_line(tmp_path,
     await _saves_with_record(tmp_path, CASES[route])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize("route", ["time-zone", "time-format", "date-format"])
 async def test_the_presentation_settings_save_with_their_audit_entries_and_lines(tmp_path, route):
     """The time zone set to Europe/Lisbon, the clock to 12-hour and the date format to
@@ -588,7 +581,6 @@ async def test_the_presentation_settings_save_with_their_audit_entries_and_lines
     await _saves_with_record(tmp_path, CASES[route])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_the_fastest_lap_colour_saves_with_its_audit_entry_and_line(tmp_path):
     """`/images config fastest-lap-colour #00FF00`: once run, the colour is stored, with one
     `IMAGE_CONFIG_SET` entry from #A020F0, and its Success line; the reply opens with today's
@@ -596,14 +588,12 @@ async def test_the_fastest_lap_colour_saves_with_its_audit_entry_and_line(tmp_pa
     await _saves_with_record(tmp_path, CASES["fastest-lap-colour"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_the_per_tier_colours_toggle_saves_with_its_audit_entry_and_line(tmp_path):
     """`/images config per-tier-colour-toggle True`: once run, per-tier colours are on, with one
     `IMAGE_CONFIG_SET` entry from off to on, and its Success line."""
     await _saves_with_record(tmp_path, CASES["per-tier-toggle"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_a_tier_colour_saves_with_its_audit_entry_and_line(tmp_path):
     """`/images config per-tier-set-colour Division 1 accent #A78BFA`: once run, the colour is
     stored for division_1, with one `IMAGE_TIER_COLOUR_SET` entry naming the division and the
@@ -611,7 +601,6 @@ async def test_a_tier_colour_saves_with_its_audit_entry_and_line(tmp_path):
     await _saves_with_record(tmp_path, CASES["tier-colour"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_a_pasted_palette_saves_each_colour_changed_with_its_audit_entry_and_one_line(
     tmp_path
 ):
@@ -621,7 +610,6 @@ async def test_a_pasted_palette_saves_each_colour_changed_with_its_audit_entry_a
     await _saves_with_record(tmp_path, CASES["tier-palette"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_a_colour_import_saves_every_tier_in_one_save_with_its_audit_entries(tmp_path):
     """A colour import attached as a file naming Division 1 and Division 2, whose save faults
     on the second tier's audit entry: neither tier is saved, the member is told nothing from
@@ -679,7 +667,6 @@ async def test_a_fault_in_a_pasted_palette_s_save_saves_none_of_it_says_paste_it
     assert last_said(behind) == "✅ Clock format set to **12-hour (2:30 PM)**."
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize("route", ["portraits-master", "portraits-prerender", "portraits-daily-off"])
 async def test_each_portrait_toggle_saves_with_its_audit_entry_and_line(tmp_path, route):
     """`/images use-pfp toggle` turning portraits on (daily updates off, so nothing is armed),
@@ -689,7 +676,6 @@ async def test_each_portrait_toggle_saves_with_its_audit_entry_and_line(tmp_path
     await _saves_with_record(tmp_path, CASES[route])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_confirming_daily_portraits_saves_the_time_and_the_flag_in_one_save(tmp_path):
     """✅ Confirm on daily portrait updates at 04:30 UTC, portraits obtained from Discord: once
     run, the time and the flag are stored, with one `IMAGE_CONFIG_SET` entry holding both, the
@@ -783,7 +769,6 @@ async def test_an_output_whose_drawings_broke_meanwhile_is_refused_when_it_runs_
     assert "Calendar: the drawing file can't be found" in lines[0]
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_the_daily_job_is_armed_by_a_job_after_the_save(tmp_path):
     """✅ Confirm on daily updates at 04:30: the save stores the time and the flag without
     arming the job or writing the Success line; the job after it arms the job at 04:30 and
@@ -844,7 +829,6 @@ async def test_a_daily_job_that_cannot_be_armed_is_reported_as_today_and_the_lan
     assert last_said(behind) == "✅ Clock format set to **12-hour (2:30 PM)**."
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_a_stop_after_daily_portraits_are_saved_arms_the_job_when_the_change_carries_on(
     tmp_path
 ):
@@ -897,7 +881,6 @@ def _remove_reports_the_job_still_there(scheduler) -> None:
     scheduler.has_job.return_value = True
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize(
     "refuse", [_remove_raises, _remove_reports_the_job_still_there],
     ids=["remove-raises", "remove-logs-and-the-job-stands"],
@@ -927,7 +910,6 @@ async def test_a_daily_job_that_cannot_be_removed_says_so_and_the_lane_goes_on(t
     assert last_said(behind) == "✅ Clock format set to **12-hour (2:30 PM)**."
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_turning_portraits_off_when_the_daily_job_cannot_be_removed_says_so_and_the_lane_goes_on(
     tmp_path
 ):
@@ -1013,7 +995,6 @@ async def test_the_contrast_is_measured_after_the_colour_is_saved(tmp_path):
     assert len(reply.splitlines()) > 1
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_a_check_after_the_save_that_faults_says_the_setting_is_saved_and_the_lane_goes_on(
     tmp_path
 ):
@@ -1275,7 +1256,6 @@ async def test_a_switch_on_that_cannot_tell_saves_nothing_and_says_to_run_it_aga
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_an_output_may_be_switched_off_while_the_module_is_off(tmp_path):
     """The Calendar on and the image module then switched off: `/images config toggle Calendar`
     is acknowledged as switching it off and, once run, switches it off, said as today, with one

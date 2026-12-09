@@ -644,9 +644,6 @@ async def test_the_import_form_stores_nothing_once_the_module_is_switched_off(tm
 # ── A reply too long for one message (F4) ────────────────────────────────
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#803: the line gives the value set, without the value it replaced"
-)
 async def test_a_long_bulk_reply_arrives_in_parts_and_is_recorded(tmp_path):
     """A hundred slots make a reply past Discord's 2,000 characters: once the change has run it
     is sent whole, in parts each within the limit, and the success line is recorded — itself
