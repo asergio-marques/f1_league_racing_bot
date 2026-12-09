@@ -50,7 +50,8 @@ partly done). Its jobs are:
   reviewer's name, as a save waits on no second connection;
 - `forget`, a save: the `season_review_prompts` row goes, and, but where the review was confirmed
   or its end is the refusal's, the log line records the review's lapse, naming the reviewer.
-  Messages a Discard left standing are named in a line of their own, for deletion by hand. It
+  Messages a Discard left standing are named, each as a link to the message, in a line of their
+  own, for deletion by hand. It
   cannot be discarded: the review's row would stay on the bot's record, and the next restart
   would tell the reviewer it expired and record it as lapsed.
 
@@ -77,6 +78,7 @@ import discord
 
 from leaguebot.core.models.fault_source import FaultSource
 from leaguebot.core.services.modules.image_drawing import picture_remedy
+from leaguebot.core.services.settings.config_service import league_server_id_on
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import (
     ChangeOrigin,
@@ -389,16 +391,23 @@ def season_review_take_down_change(*, now: Callable[[], datetime]) -> ChangeType
             lines.append(abandoned_line(
                 _named(ctx, payload), f"`{review}`", lapsed=True, detail=detail
             ))
+        # A discarded delete names what it left: the links its stop kept, or, where it stopped
+        # before it tried (the channel could not be looked up), every message of the review, linked
+        # on the league's server, or by id in its channel where none is recorded.
+        server_id = await league_server_id_on(db)
         left: list[str] = []
         for view in ctx.steps:
             if view.name == DELETE_MESSAGES and "discarded" in (view.result or {}):
                 result = view.result or {}
-                left.extend(
-                    result["links"] if "links" in result else [
-                        f"{message_id} in <#{view.payload['channel_id']}>"
-                        for message_id in view.payload["message_ids"]
-                    ]
-                )
+                if "links" in result:
+                    left.extend(result["links"])
+                    continue
+                channel_id = view.payload["channel_id"]
+                for message_id in view.payload["message_ids"]:
+                    left.append(
+                        f"https://discord.com/channels/{server_id}/{channel_id}/{message_id}"
+                        if server_id is not None else f"{message_id} in <#{channel_id}>"
+                    )
         if left:
             lines.append(
                 f"SEASON REVIEW | `{review}` | NOT DELETED\n  messages: {', '.join(left)}\n"

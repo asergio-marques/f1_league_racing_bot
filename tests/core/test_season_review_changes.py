@@ -352,10 +352,7 @@ async def test_a_retry_deletes_only_what_the_last_try_left(tmp_path):
 @pytest.mark.parametrize(
     "server_recorded",
     [
-        pytest.param(True, id="server recorded",
-                     marks=pytest.mark.xfail(
-                         strict=True,
-                         reason="#637: a discard names one message of the review by id")),
+        pytest.param(True, id="server recorded"),
         pytest.param(False, id="no server recorded",
                      marks=pytest.mark.xfail(
                          strict=True,
