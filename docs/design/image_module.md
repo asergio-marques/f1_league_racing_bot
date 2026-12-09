@@ -545,5 +545,7 @@ Each of these is held by the docstring named, and pinned by a test where one is 
 - **The image section of the two season reviews keeps no blank line among its lines and indents
   each reason beneath its output**, because `/season placements-review` and `/season config-review`
   divide it between its entries in the same way, as the image specification's "Errors and the
-  rejection of input" requires (`ImageDrawing.review_section`). No test pins this layout on the
-  real section: the reviews' tests stand in a section of their own.
+  rejection of input" requires (`ImageDrawing.review_section`).
+  `test_the_review_section_states_each_aspect_template_folder_and_the_depth_checked` pins the
+  section's lines; no test divides the real section, the reviews' tests standing in a section of
+  their own.

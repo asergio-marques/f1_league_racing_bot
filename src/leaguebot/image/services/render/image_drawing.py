@@ -1306,8 +1306,10 @@ class ImageDrawing:
         Keeps no blank line among its lines and indents each reason beneath its output (outputs
         and the other entries at two spaces, a reason at six), because the two reviews divide a
         long section between its entries (records mode of `chunk_message`), which keeps an
-        output with its reasons only while every reason is indented deeper than its output. No
-        test pins this layout on the real section: the reviews' tests replace it.
+        output with its reasons only while every reason is indented deeper than its output.
+        `test_the_review_section_states_each_aspect_template_folder_and_the_depth_checked` pins
+        the section's lines; no test divides the real section, the reviews' tests standing in a
+        section of their own.
 
         Lets a fault reading the configuration out, for the caller to state the section as
         unreadable in its own words.
