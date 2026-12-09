@@ -842,6 +842,7 @@ async def _round_grid(
                         track=track_name,
                         country=getattr(record, "country", None) if record else None,
                         mystery=mystery,
+                        cancelled=rnd.status == RoundStatus.CANCELLED.value,
                     )
                 )
 

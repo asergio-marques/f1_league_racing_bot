@@ -138,9 +138,6 @@ async def test_a_round_heading_carries_the_country_its_circuit_is_run_in(grid_db
     ]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#814: the sheet's headings do not mark a cancelled round yet"
-)
 @pytest.mark.asyncio
 async def test_a_cancelled_round_s_heading_is_marked_cancelled(grid_db):
     """Round 1 raced and final, round 2 (the mystery) and round 4 not yet run, round 3 at
