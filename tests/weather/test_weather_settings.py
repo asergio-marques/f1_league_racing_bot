@@ -82,12 +82,13 @@ def _refused(reply: str, phase: int) -> str:
     return f"⛔ `/weather config phase-{phase}-deadline` refused for {NAMED} — {reply.removeprefix('❌ ')}"
 
 
+@pytest.mark.xfail(strict=True, reason="#803: the changed deadline is logged without the value it replaced")
 @pytest.mark.parametrize(
     ("phase", "value", "details"),
     [
-        (1, 6, ("Phase 1: 6 day(s)", "Phase 2: 2 day(s)", "Phase 3: 2 hour(s)")),
-        (2, 3, ("Phase 1: 5 day(s)", "Phase 2: 3 day(s)", "Phase 3: 2 hour(s)")),
-        (3, 12, ("Phase 1: 5 day(s)", "Phase 2: 2 day(s)", "Phase 3: 12 hour(s)")),
+        (1, 6, ("Phase 1: 6 day(s) (was 5 day(s))", "Phase 2: 2 day(s)", "Phase 3: 2 hour(s)")),
+        (2, 3, ("Phase 1: 5 day(s)", "Phase 2: 3 day(s) (was 2 day(s))", "Phase 3: 2 hour(s)")),
+        (3, 12, ("Phase 1: 5 day(s)", "Phase 2: 2 day(s)", "Phase 3: 12 hour(s) (was 2 hour(s))")),
     ],
 )
 async def test_each_deadline_saves_its_value_audit_entry_and_line_together(
@@ -95,7 +96,8 @@ async def test_each_deadline_saves_its_value_audit_entry_and_line_together(
 ):
     """Each deadline, once its change has run, holds its new value, with one
     `WEATHER_CONFIG_SET` entry naming the member and the column's old and new values, and the
-    Success line naming the command and all three deadlines beneath."""
+    Success line naming the command and all three deadlines beneath, the one changed with the
+    default it replaced."""
     league = await settings_league(tmp_path)
     column = PHASES[phase][2]
 

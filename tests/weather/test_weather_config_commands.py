@@ -376,16 +376,22 @@ async def test_success_reports_all_three_deadlines(tmp_path, phase):
         assert token in text, f"{token!r} missing from {text!r}"
 
 
+@pytest.mark.xfail(strict=True, reason="#803: the changed deadline is logged without the value it replaced")
 @pytest.mark.parametrize("phase", PHASES, ids=COMMAND_IDS)
 async def test_success_is_written_to_the_log_channel(tmp_path, phase):
     """"... and shall be written to the log channel." Nothing is recorded when the command is
     asked; once its change has run, one line in the standard form — the member, the command a
-    league types and the outcome, with the three deadlines now in force beneath."""
+    league types and the outcome, with the three deadlines now in force beneath, the one
+    changed giving the value it replaced."""
     league = await settings_league(tmp_path)
-    for column, held in (("phase_1_days", 9), ("phase_2_days", 4), ("phase_3_hours", 8)):
-        await set_deadline(league.db_path, column, held)
+    held = {"phase_1_days": 9, "phase_2_days": 4, "phase_3_hours": 8}
+    for column, days in held.items():
+        await set_deadline(league.db_path, column, days)
     column, value = COMMANDS[phase][2], COMMANDS[phase][3]
-    now = {"phase_1_days": 9, "phase_2_days": 4, "phase_3_hours": 8, column: value}
+    now = {**held, column: value}
+
+    def shown(name: str, unit: str) -> str:
+        return f"{now[name]} {unit}" + (f" (was {held[name]} {unit})" if name == column else "")
 
     await _ask(league, phase, value)
     assert await log_lines(league) == []
@@ -393,9 +399,9 @@ async def test_success_is_written_to_the_log_channel(tmp_path, phase):
 
     assert await log_lines(league) == [
         f"{NAMED} | /weather config phase-{phase}-deadline | Success\n"
-        f"  Phase 1: {now['phase_1_days']} day(s)\n"
-        f"  Phase 2: {now['phase_2_days']} day(s)\n"
-        f"  Phase 3: {now['phase_3_hours']} hour(s)"
+        f"  Phase 1: {shown('phase_1_days', 'day(s)')}\n"
+        f"  Phase 2: {shown('phase_2_days', 'day(s)')}\n"
+        f"  Phase 3: {shown('phase_3_hours', 'hour(s)')}"
     ]
 
 
