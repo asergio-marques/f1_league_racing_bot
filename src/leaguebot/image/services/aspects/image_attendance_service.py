@@ -246,6 +246,12 @@ def build_fill_spec(
                 image_data[flag_id] = ("flag", heading.country)
             else:
                 remove.append(flag_id)
+        # The overlay a cancelled round is veiled by is optional on a grid: kept where the
+        # round is recorded as cancelled, removed from every other, and no concern of a
+        # template that draws none.
+        overlay_id = f"{stem}_cancelled"
+        if overlay_id in declared and not heading.cancelled:
+            remove.append(overlay_id)
 
     # ── What the template declares beyond the data ────────────────────────
     # Rows beyond the drivers: each leaves by its group, which this type makes mandatory, and

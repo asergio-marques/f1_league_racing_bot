@@ -608,9 +608,6 @@ def test_more_rounds_than_the_template_declares_is_fatal_and_names_them():
     assert "3" in str(exc.value)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#814: a sheet's round heading cannot be marked cancelled yet"
-)
 def test_a_cancelled_round_keeps_its_heading_overlay_and_a_live_one_loses_it():
     """Rounds 1 and 2 under a sheet veiling both headings, round 2 cancelled: round 2 keeps its
     overlay and round 1 loses it, and round 2's number and flag are filled all the same."""
@@ -637,9 +634,6 @@ def test_a_cancelled_round_keeps_its_heading_overlay_and_a_live_one_loses_it():
     assert spec.image_data["round_2_flag"] == ("flag", "United Kingdom")
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#814: a sheet's round heading cannot be marked cancelled yet"
-)
 def test_a_template_declaring_no_overlay_draws_a_cancelled_round_as_before():
     """A sheet drawing no ``round_<z>_cancelled``, its one round cancelled: the heading is drawn
     as any other, and the spec names no overlay to keep or remove."""
