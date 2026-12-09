@@ -34,6 +34,7 @@ from leaguebot.core.models.season import SeasonStatus
 from leaguebot.framework.services.queue.change_types import CheckContext
 from leaguebot.framework.services.queue.setting_change import NOTHING_SAVED, SAVE, Saved, Setting
 from leaguebot.core.utils.season_gate import stage_refusal
+from leaguebot.framework.utils.log_lines import replaced
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.points import amendment_mode_service
 from leaguebot.results.services.points.points_amendment_change import approval_in_hand, staging_refusal
@@ -157,9 +158,10 @@ def _amend_mode(modules: "ModuleService", seasons: "SeasonService") -> Setting:
         saved = await amendment_mode_service.set_amendment_mode_on(
             db, int(payload["season_id"]), active
         )
-        return dataclasses.replace(
-            saved, details=(f"amendment_mode: {'enabled' if active else 'disabled'}",)
-        )
+        line = f"amendment mode: {'enabled' if active else 'disabled'}"
+        if saved.changed:
+            line = replaced(line, "disabled" if active else "enabled")
+        return dataclasses.replace(saved, details=(line,))
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         active = bool(payload["active"])

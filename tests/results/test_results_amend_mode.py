@@ -195,7 +195,6 @@ async def test_enabling_says_the_store_was_initialised(tmp_path):
     assert "Modification store initialised" in _replied(asked)
 
 
-@pytest.mark.xfail(strict=True, reason="#803: amendment mode is logged as amendment_mode, without the state it replaced")
 async def test_enabling_is_logged_as_enabled(tmp_path):
     """The toggle is one command doing two opposite things, so the log has to say which."""
     league = await _league(tmp_path, mode="off")
@@ -219,7 +218,6 @@ async def test_amendment_mode_is_disabled_when_it_was_on(tmp_path):
     assert "disabled" in _replied(asked)
 
 
-@pytest.mark.xfail(strict=True, reason="#803: amendment mode is logged as amendment_mode, without the state it replaced")
 async def test_disabling_is_logged_as_disabled(tmp_path):
     league = await _league(tmp_path, mode="on")
 

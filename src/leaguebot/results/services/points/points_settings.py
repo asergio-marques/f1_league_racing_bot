@@ -37,7 +37,7 @@ from leaguebot.framework.models.change import Verdict
 from leaguebot.framework.services.queue.change_types import CheckContext
 from leaguebot.core.models.season import SeasonStatus
 from leaguebot.framework.services.queue.setting_change import NOTHING_SAVED, SAVE, Saved, Setting
-from leaguebot.framework.utils.log_lines import refuse
+from leaguebot.framework.utils.log_lines import refuse, replaced
 from leaguebot.core.utils.season_gate import stage_refusal
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.publishing import results_post_service
@@ -606,12 +606,12 @@ def _reserves(modules: "ModuleService", seasons: "SeasonService") -> Setting:
         saved = await results_post_service.set_reserves_in_standings_on(
             db, int(payload["division_id"]), shown
         )
+        # A division's flag is binary, so a change is a change from the other state.
+        line = f"reserves in standings: {'visible' if shown else 'hidden'}"
+        if saved.changed:
+            line = replaced(line, "hidden" if shown else "visible")
         return dataclasses.replace(
-            saved,
-            details=(
-                f"division: {payload['division']}",
-                f"reserves_in_standings: {'visible' if shown else 'hidden'}",
-            ),
+            saved, details=(f"division: {payload['division']}", line)
         )
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:

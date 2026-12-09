@@ -672,7 +672,6 @@ async def test_detaching_a_configuration_saves_it_with_its_audit_entry_and_line(
     await _saves_with_record(tmp_path, CASES["config-detach"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize("route", ["amend-toggle-on", "amend-toggle-off"])
 async def test_turning_amendment_mode_on_and_off_saves_each_with_its_audit_entry_and_line(
     tmp_path, route
@@ -717,7 +716,6 @@ async def test_an_amend_bulk_paste_saves_its_positions_audit_entries_and_line_to
     await _saves_with_record(tmp_path, CASES["amend-bulk-session"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_toggling_reserve_visibility_records_it_against_the_division(tmp_path):
     """`/results reserves toggle Pro`, reserves shown: hidden, one `RESERVES_IN_STANDINGS_SET`
     entry carrying Pro's division id, and its Success line naming the division."""
@@ -744,7 +742,6 @@ async def test_a_league_that_never_chose_keeps_every_round_s_standings(tmp_path,
         assert await standings_kept_on(db) is StandingsKept.EVERY_ROUND
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_choosing_to_keep_only_the_latest_standings_saves_it_with_its_audit_entry_and_line(
     tmp_path
 ):
@@ -785,7 +782,6 @@ OLD_DIVISION = 13
 CALLED_OFF = 14
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize("season", [
     pytest.param(None, id="none"),
     "setup",

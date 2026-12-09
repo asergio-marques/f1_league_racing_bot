@@ -31,6 +31,7 @@ from leaguebot.framework.models.change import (
 )
 from leaguebot.framework.services.queue.change_types import CheckContext, Step, StepContext
 from leaguebot.framework.services.queue.setting_change import SAVE, After, Saved, Setting
+from leaguebot.framework.utils.log_lines import replaced
 from leaguebot.results.models.standings_kept import StandingsKept
 from leaguebot.results.models.switch import SWITCH_KEY
 
@@ -76,7 +77,8 @@ async def set_standings_kept_on(db: "aiosqlite.Connection", kept: StandingsKept)
 
     A value already held writes nothing and comes back unchanged. Otherwise the row is upserted
     (it is made, results off, if there is none) and one `STANDINGS_KEPT_SET` entry records the
-    value from its old to its new. The new value is in the result as `kept`.
+    value from its old to its new. The new value is in the result as `kept`, and the one it replaced,
+    where it changed, as `was`.
     """
     current = await standings_kept_on(db)
     if current is kept:
@@ -97,7 +99,7 @@ async def set_standings_kept_on(db: "aiosqlite.Connection", kept: StandingsKept)
                 {"standings_kept": kept.value},
             ),
         ),
-        result={"kept": kept.value},
+        result={"kept": kept.value, "was": current.value},
     )
 
 
@@ -120,9 +122,12 @@ def _standings_kept(modules: "ModuleService", seasons: "SeasonService") -> Setti
 
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         saved = await set_standings_kept_on(db, _kept(payload))
+        line = f"standings kept: {LOG_WORDS[_kept(payload).value]}"
+        if saved.changed:
+            line = replaced(line, LOG_WORDS[saved.result["was"]])
         return dataclasses.replace(
             saved,
-            details=(f"standings_kept: {LOG_WORDS[_kept(payload).value]}",),
+            details=(line,),
             then=(PlannedStep(ASK_APPLY),) if saved.changed else (),
         )
 
