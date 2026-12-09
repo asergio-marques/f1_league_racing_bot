@@ -93,17 +93,24 @@ async def _run(league: Any) -> Any:
 
 
 @pytest.mark.xfail(strict=True, reason=_NOT_YET)
-@pytest.mark.parametrize("scope, redo", [
-    pytest.param(SCOPE_ROUND, "run `/attendance sync`", id="round"),
-    pytest.param(SCOPE_DIVISION, "run `/attendance sync`", id="division"),
-    pytest.param(SCOPE_SEASON, "the earlier post stands", id="season"),
+@pytest.mark.parametrize("stage, scope, redo", [
+    pytest.param(None, SCOPE_ROUND, "run `/attendance sync`", id="round"),
+    pytest.param(None, SCOPE_DIVISION, "run `/attendance sync`", id="division"),
+    pytest.param(None, SCOPE_SEASON, "the earlier post stands", id="season"),
+    pytest.param("PENDING_COMPLETION", SCOPE_ROUND,
+                 "re-run the round's amendment with `/results rounds amend`",
+                 id="round, pending completion"),
 ])
-async def test_each_scope_plans_the_live_sheet_again(tmp_path, scope, redo):
+async def test_each_scope_plans_the_live_sheet_again(tmp_path, stage, scope, redo):
     """Pro's sheet is live and round 1 is its latest scored round. When round 3, Pro or the season
     is cancelled, attendance hands back one job: Pro's sheet posted again against round 1, named
     to core as Pro's attendance sheet, with what redoes it if discarded: `/attendance sync` while
-    the season is raced, and under the season's own cancellation, that the earlier post stands."""
+    the season is raced; re-running the round's amendment once the season is pending completion,
+    where `/attendance sync` is refused; and under the season's own cancellation, that the
+    earlier post stands."""
     league = await _league(tmp_path)
+    if stage is not None:
+        await league.write("UPDATE seasons SET stage = ?", stage)
 
     [step] = await _planned(league, scope)
 
