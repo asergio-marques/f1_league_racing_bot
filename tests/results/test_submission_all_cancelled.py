@@ -1229,6 +1229,59 @@ async def test_a_round_ended_not_held_reposts_the_latest_standings(tmp_path):
     assert "<@101> — **25 pts**" in str(channel.messages[new].content)
 
 
+@pytest.mark.xfail(strict=True, reason=_NOT_REPOSTED)
+@pytest.mark.parametrize("discarded", ["the repost", "the old standings' deletion"])
+async def test_a_discarded_repost_or_old_standings_deletion_is_named_once_in_the_log(
+    tmp_path, discarded,
+):
+    """Pro's round 1 is raced and its standings stand in Pro's standings channel (602). Round 3
+    ends cancelled when the admin types CANCELLED for its race, and its change posts round 1's
+    standings again. Discord refuses the repost ("the repost"), or refuses to delete round 1's old
+    standings after it ("the old standings' deletion"); the queue stops there and a league admin
+    discards the job. The round's one `ROUND_CANCELLED` line names it once: "**Pro** — standings:
+    the repost could not be made, and a league admin discarded it; run `/results standings sync`",
+    or "**Pro** — the old standings: it could not be deleted (<link>), and a league admin
+    discarded it; delete it by hand", and never a second time in other words."""
+    league = await _league(tmp_path)
+    await _round_1_raced(league)
+    channel = league.channel(STANDINGS)
+    if discarded == "the repost":
+        sending = channel.send.side_effect
+
+        async def _refuse_the_standings(content: str = "", **kwargs: Any) -> Any:
+            if "Driver Standings" in (content or ""):
+                raise http_error(discord.Forbidden, status=403, text="Missing Access")
+            return await sending(content, **kwargs)
+
+        channel.send = AsyncMock(side_effect=_refuse_the_standings)
+        stops_at, named, said = (
+            "redraw_standings",
+            "**Pro** — standings: the repost could not be made, and a league admin discarded "
+            "it; run `/results standings sync`",
+            "could not be made",
+        )
+    else:
+        channel.messages[ROUND_1_STANDINGS].delete = AsyncMock(
+            side_effect=http_error(discord.Forbidden, status=403, text="Missing Permissions")
+        )
+        stops_at, named, said = (
+            "delete_message", "**Pro** — the old standings: it could not be deleted (",
+            "could not be deleted",
+        )
+
+    await _cancel_the_race(league)
+    await run_queue(league.bot)
+    assert await _stopped_at(league) == stops_at
+    await discard_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    [line] = _ended_lines(league)
+    assert line.count(named) == 1, line
+    assert line.count(said) == 1, line
+    if discarded != "the repost":
+        assert "delete it by hand" in line, line
+
+
 def test_every_change_that_posts_standings_hands_its_step_the_driver_names_hook(tmp_path):
     """Every change type the builder registers, the all-cancelled round's among them, builds its
     standings jobs, and its results jobs, with the driver names hook the builder signs up, so that
