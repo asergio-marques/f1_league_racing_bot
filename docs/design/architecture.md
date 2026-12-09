@@ -1587,8 +1587,8 @@ split across two messages; a block too long for one message is divided between i
 with the lines indented beneath it, and only a line too long alone is cut at the limit. *Rejected:*
 dividing an over-long block by line, which can part a line from the lines indented beneath it, such
 as an output from its reasons. A reply that lists
-records, such as `/signup unassigned list`, or sections, such as `/images config view`, divides
-through it. **Code inside a job never
+records, such as `/signup unassigned list`, or sections, such as `/images config view` or the image
+section of `/season placements-review`, divides through it. **Code inside a job never
 calls `post_log`:** a line that a job's work has to report is returned as a line of the job
 (`StepResult`), so that the log channel records it once, among the job's own lines and with its
 subject, and a notice or a fault carries the name of what was being drawn or done.
