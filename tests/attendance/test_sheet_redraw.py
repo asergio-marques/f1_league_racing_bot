@@ -53,7 +53,7 @@ async def _planned(league: Any, scope: str = SCOPE_ROUND) -> tuple[Any, ...]:
     from leaguebot.attendance.services.sheet.sheet_redraw import redraw_on
 
     async with get_connection(league.db_path) as db:
-        planned = await redraw_on(db, scope, _target(scope), now=league.clock.now())
+        planned = await redraw_on(db, scope, _target(scope), now=league.clock.now)
     return (*planned.steps, *planned.after_with_division)
 
 
