@@ -26,9 +26,9 @@ from leaguebot.core.models.round import RoundFormat, RoundStatus
 from leaguebot.core.models.team import SeatHolder
 from leaguebot.core.services.drivers.driver_service import driver_identities_on
 from leaguebot.core.services.drivers.team_service import TeamService
-from leaguebot.core.models.fault_source import FaultWords, source_of
+from leaguebot.core.models.fault_source import FaultWords
 from leaguebot.core.models.season import SeasonStage
-from leaguebot.core.services.modules.image_drawing import picture_remedy, with_host_remedy
+from leaguebot.core.services.modules.image_drawing import with_host_remedy
 from leaguebot.core.services.seasons.season_service import (
     RoundFacts,
     division_on,
@@ -789,16 +789,13 @@ async def _put_right_lines(
     db_path: str, drawn: Sequence[str], *, season_cancelled: bool
 ) -> tuple[str, ...]:
     """*drawn*, the lines the sheet's drawing handed back, each of a picture not drawn given what
-    puts it right: where *season_cancelled*, that nothing does, whoever's the fault; otherwise,
+    puts it right: where *season_cancelled*, that nothing does, with no word of where the fault
+    lies, as the calendar's line has it; otherwise,
     where Inkscape is not installed, the command that posts the sheet again, which is the round's
     amendment once the season is pending completion and `/attendance sync` is refused."""
     if season_cancelled:
         return tuple(
-            f"{line} To put it right: "
-            + picture_remedy(
-                source_of(line), template=_NOTHING_PUTS_IT_RIGHT,
-                otherwise=_NOTHING_PUTS_IT_RIGHT,
-            )
+            f"{line} To put it right: {_NOTHING_PUTS_IT_RIGHT}"
             if isinstance(line, FaultWords) else line
             for line in drawn
         )
