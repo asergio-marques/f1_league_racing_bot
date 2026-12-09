@@ -41,6 +41,7 @@ from leaguebot.image.services.config.image_settings import (
     TIER_COLOURS,
     TIER_IMPORT,
 )
+from leaguebot.image.utils.date_formatting import TIME_FORMAT_NAMES
 from leaguebot.image.services.preview.configuration_report import (
     build_aspect_section,
     build_configuration_report,
@@ -704,8 +705,8 @@ class ConfigCommands(ImageSubgroup):
     @app_commands.describe(clock="Which clock format to display times in.")
     @app_commands.choices(
         clock=[
-            app_commands.Choice(name="24-hour (14:30)", value="24H"),
-            app_commands.Choice(name="12-hour (2:30 PM)", value="12H"),
+            app_commands.Choice(name=name, value=code)
+            for code, name in TIME_FORMAT_NAMES.items()
         ]
     )
     @league_manager_only

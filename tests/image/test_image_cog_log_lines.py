@@ -233,7 +233,6 @@ async def test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_wit
     pytest.param("24H", "DDD_DD_MON_YYYY", "24-hour (14:30)", "Sun 14 Jun 2026", id="defaults"),
     pytest.param("12H", "YYYY_MM_DD", "12-hour (2:30 PM)", "2026-06-14", id="changed"),
 ])
-@pytest.mark.xfail(strict=True, reason="#803: /images config view still shows the formats' stored codes")
 async def test_the_view_names_the_clock_and_date_formats_never_their_codes(
     tmp_path, time_format, date_format, clock, date
 ):
