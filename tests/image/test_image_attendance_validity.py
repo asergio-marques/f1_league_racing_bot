@@ -224,9 +224,6 @@ def _layer_two_report(tmp_path, ids):
     return evaluate_template(TemplateContext(config=config, template_key=SHEET, root=tmp_path))
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#814: where a sheet draws a cancellation overlay is not judged"
-)
 def test_a_sheet_overlay_drawn_under_its_round_heading_is_refused(tmp_path):
     """The placement rules apply through the layers, so a sheet veiling a round's heading
     from underneath is refused at all three moments a template is judged, as a calendar is."""

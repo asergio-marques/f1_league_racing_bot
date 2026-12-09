@@ -29,8 +29,6 @@ PACKAGED = TEMPLATES / "calendar_template.svg"
 #: The image types whose round headings a cancellation overlay may veil.
 GRIDS = ("standings_drivers_template", "standings_constructors_template", "attendance_template")
 
-NOT_ON_GRIDS = "#814: where a grid template draws a cancellation overlay is not judged"
-
 
 def _check(root, template_key: str) -> list[str]:
     """The placement check, imported here so that the file collects before it is renamed."""
@@ -330,7 +328,6 @@ def _grid(
     return root
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_ON_GRIDS)
 @pytest.mark.parametrize("template_key", GRIDS)
 def test_a_grid_overlay_drawn_before_its_heading_is_refused(template_key):
     faults = _check(_grid(2, overlay_first=True), template_key)
@@ -340,7 +337,6 @@ def test_a_grid_overlay_drawn_before_its_heading_is_refused(template_key):
     assert "Draw it last of its round" in faults[0]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_ON_GRIDS)
 @pytest.mark.parametrize("template_key", GRIDS)
 def test_a_grid_overlay_outside_its_round_group_is_refused(template_key):
     faults = _check(_grid(2, overlay_outside=True), template_key)
@@ -349,7 +345,6 @@ def test_a_grid_overlay_outside_its_round_group_is_refused(template_key):
     assert "outside `round_1_group`" in faults[0]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_ON_GRIDS)
 @pytest.mark.parametrize("template_key", GRIDS)
 def test_a_grid_overlay_at_or_right_of_its_crop_point_is_refused(template_key):
     faults = _check(_grid(2, overlay_right_of_crop=True), template_key)
@@ -359,7 +354,6 @@ def test_a_grid_overlay_at_or_right_of_its_crop_point_is_refused(template_key):
     assert "Draw it left of that point" in faults[0]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_ON_GRIDS)
 @pytest.mark.parametrize("template_key", GRIDS)
 def test_a_grid_overlay_not_covering_its_heading_is_refused(template_key):
     """The copy an author makes along the header: round 2's veil left over round 1's column."""
@@ -374,7 +368,6 @@ def test_a_grid_overlay_not_covering_its_heading_is_refused(template_key):
     assert "copied from another round" in faults[0]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_ON_GRIDS)
 @pytest.mark.parametrize("template_key", GRIDS)
 def test_a_grid_template_declaring_no_overlay_is_not_faulted(template_key):
     """The overlay is optional on a grid: a template drawing none is drawn as it always was.
@@ -384,7 +377,6 @@ def test_a_grid_template_declaring_no_overlay_is_not_faulted(template_key):
     assert _check(_grid(3), template_key) == []
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_ON_GRIDS)
 @pytest.mark.parametrize("template_key", GRIDS)
 def test_the_packaged_grid_templates_draw_every_overlay_where_they_belong(template_key):
     root = etree.parse(str(TEMPLATES / f"{template_key}.svg")).getroot()
