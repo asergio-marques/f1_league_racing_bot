@@ -27,7 +27,7 @@ from tests.attendance.test_sheet_posting import (
     _sheet_events,
     _sheet_id,
 )
-from tests.support.change_queue import in_a_job
+from tests.support.change_queue import http_error, in_a_job
 from tests.support.season_league import PRO, SEASON_ID, ongoing_league, round_id
 from tests.support.switches import answer_switch
 
@@ -281,3 +281,38 @@ async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_com
     assert "no command posts the picture again now the season is cancelled" in line, line
     assert "the text attendance sheet stands" in line, line
     assert "sync" not in line and "amend" not in line, line
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_YET)
+async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(tmp_path):
+    """Pictures are on and the sheet's picture is drawn. Pro's sheet repost runs and Discord
+    refuses every send to the attendance channel (Missing Access): the job stops on Discord, and
+    the old sheet (6200) still stands. Once the channel takes posts again, Retry posts the sheet
+    once, as text with no file attached."""
+    import discord
+
+    from leaguebot.framework.models.change import StepFailedOnDiscord
+    from leaguebot.image.models.image_module import RenderOutcome
+
+    picture = tmp_path / "sheet.png"
+
+    async def _render(*_args: Any, **_kwargs: Any) -> Any:
+        picture.write_bytes(b"\x89PNG")
+        return RenderOutcome(png_paths=[picture])
+
+    league = await _league_with_pictures(tmp_path, AsyncMock(side_effect=_render))
+    [planned] = await _planned(league)
+    step = _steps(league)[planned.name]
+    ctx = _ctx(league, planned.payload)
+    channel = league.channel(SHEET)
+    channel.send_fails = http_error(discord.Forbidden, status=403, text="Missing Access")
+
+    with pytest.raises(StepFailedOnDiscord) as stopped, in_a_job():
+        await step.run(ctx)
+    assert OLD_SHEET in channel.messages
+    channel.send_fails = None
+    with in_a_job():
+        await step.run(dataclasses.replace(ctx, tries=1, kept=stopped.value.result))
+
+    assert [kind for kind, _ in _sheet_events(league)] == ["send"]
+    assert channel.files == [None]

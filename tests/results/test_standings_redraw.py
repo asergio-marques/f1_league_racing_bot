@@ -19,7 +19,7 @@ import pytest
 from leaguebot.core.models.cancellation import SCOPE_DIVISION, SCOPE_ROUND, SCOPE_SEASON
 from leaguebot.framework.db.database import get_connection
 from tests.results.test_review_posting import _pictures_are_due
-from tests.support.change_queue import in_a_job
+from tests.support.change_queue import http_error, in_a_job
 from tests.support.review_league import (
     DIVISION_ID,
     LATER_ROUND_ID,
@@ -320,3 +320,54 @@ async def test_under_a_season_s_cancellation_standings_posted_as_text_name_no_co
     assert "no command posts the picture again now the season is cancelled" in put_right, line
     assert "the text standings stand" in put_right, line
     assert "sync" not in put_right and "amend" not in put_right and "`/" not in put_right, line
+
+
+def _both_drawn() -> Any:
+    """What the image module hands back where both standings pictures are drawn."""
+    import io
+
+    import discord
+
+    from leaguebot.image.services.aspects.image_standings_post import StandingsDrawn
+
+    return StandingsDrawn(
+        applicable=True,
+        drivers=discord.File(io.BytesIO(b"\x89PNG"), filename="drivers.png"),
+        constructors=discord.File(io.BytesIO(b"\x89PNG"), filename="constructors.png"),
+    )
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_YET)
+async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(tmp_path):
+    """Pictures are on and both standings pictures are drawn. Pro's standings repost runs and
+    Discord refuses every send to the standings channel: the job stops on Discord, and round 3's
+    old standings (8801) still stand. Once the channel takes posts again, Retry posts round 3's
+    standings as text, Lewis (101) on 25 points, with no file attached."""
+    from leaguebot.framework.models.change import StepFailedOnDiscord
+
+    league = await _league(tmp_path)
+    answer_switch(league.bot.module_service, "images", True)
+    [planned] = (await _planned(league)).after_with_division
+    step = _steps(league)[planned.name]
+    ctx = _ctx(league, planned.payload)
+    channel = league.channel(STANDINGS_CHANNEL)
+    channel.send_fails = http_error(text="Discord is down")
+
+    with _pictures_are_due("standings"), patch(
+        DRAW_STANDINGS, new=AsyncMock(return_value=_both_drawn()),
+    ):
+        with pytest.raises(StepFailedOnDiscord) as stopped, in_a_job():
+            await step.run(ctx)
+        assert OLD_STANDINGS in channel.messages
+        tried = len(channel.send.await_args_list)
+        channel.send_fails = None
+        with in_a_job():
+            await step.run(dataclasses.replace(ctx, tries=1, kept=stopped.value.result))
+
+    retried = channel.send.await_args_list[tried:]
+    assert retried
+    for call in retried:
+        assert not call.kwargs.get("file") and not call.kwargs.get("files")
+    text = "\n".join(str(call.args[0] if call.args else call.kwargs.get("content"))
+                     for call in retried)
+    assert "**Driver Standings**\n1. <@101> — **25 pts**" in text
