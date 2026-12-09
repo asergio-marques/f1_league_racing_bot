@@ -73,7 +73,6 @@ async def test_edit_notice_edits_the_message_with_the_mentions_given():
     message.edit.assert_awaited_once_with(content="Check-in closes soon", allowed_mentions=mentions)
 
 
-@pytest.mark.xfail(strict=True, reason="#637: delete_notices is not built yet")
 @pytest.mark.parametrize("error", [http_error(), http_error(discord.NotFound, status=404)],
                          ids=["refused", "gone"])
 async def test_a_notice_handler_raises_what_discord_raises(error):
@@ -103,7 +102,6 @@ async def test_a_notice_handler_raises_what_discord_raises(error):
     assert sent.value is edited.value is deleted.value is deleted_together.value is error
 
 
-@pytest.mark.xfail(strict=True, reason="#637: delete_notices is not built yet")
 async def test_delete_notices_deletes_the_messages_in_one_request():
     """Notices 9001, 9002 and 9003 stand in channel 700: `delete_notices` deletes them with one
     bulk request naming the three, in the order given, and gives nothing back."""
