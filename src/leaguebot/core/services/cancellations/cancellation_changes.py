@@ -723,7 +723,12 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                 if result.get("new") and "channel_id" in result:
                     # A table that stopped part-way left its first part standing, which no
                     # record holds: it is to be deleted by hand, or the redo posts a second one.
-                    kept_ids = ", ".join(str(each) for each in result["new"])
+                    # The kept message is a list, or one id where the module's record step
+                    # raised with a single message posted.
+                    kept = result["new"]
+                    kept_ids = ", ".join(
+                        str(each) for each in (kept if isinstance(kept, (list, tuple)) else [kept])
+                    )
                     reason += (
                         f"; a part of it was posted before it stopped and stands in "
                         f"<#{result['channel_id']}> (message {kept_ids}): delete it by hand"

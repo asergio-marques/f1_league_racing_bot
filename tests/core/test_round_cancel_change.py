@@ -1651,10 +1651,6 @@ _STANDINGS_LINK = "https://discord.com/channels/1/66/7"
          "discarded it; run `/attendance sync`; a part of it was posted before it stopped and "
          "stands in <#44> (message 501): delete it by hand first"],
         id="a sheet repost that kept a single message",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="#814: a sheet's single kept message id is not yet read, and naming it fails",
-        ),
     ),
     pytest.param(
         "redraw_sheet",
