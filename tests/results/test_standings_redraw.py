@@ -159,17 +159,21 @@ async def test_nothing_is_reposted_where_no_round_has_standings_posted(tmp_path,
     assert planned.steps == () and planned.after_with_division == ()
 
 
-@pytest.mark.parametrize("stage, scope, redo", [
-    pytest.param(None, SCOPE_ROUND, "run `/results standings sync`", id="raced"),
+@pytest.mark.parametrize("stage, scope, redo, stands", [
+    pytest.param(None, SCOPE_ROUND, "run `/results standings sync`", False, id="raced"),
     pytest.param("PENDING_COMPLETION", SCOPE_ROUND,
-                 "re-run the round's amendment with `/results rounds amend`",
+                 "re-run the round's amendment with `/results rounds amend`", False,
                  id="pending completion"),
-    pytest.param(None, SCOPE_SEASON, "the earlier post stands", id="season cancellation"),
+    pytest.param(None, SCOPE_SEASON, "the earlier post stands", True, id="season cancellation",
+                 marks=pytest.mark.xfail(strict=True, reason="#814: the repost carries no flag saying its remedy is that the earlier post stands")),
 ])
-async def test_the_redo_named_follows_the_season_s_stage(tmp_path, stage, scope, redo):
+async def test_the_redo_named_follows_the_season_s_stage(tmp_path, stage, scope, redo, stands):
     """The repost carries what a league admin is told redoes it if it is discarded: the standings
     sync while the season is being raced, re-running the round's amendment once it is pending
-    completion, and under the season's own cancellation, that the earlier post stands."""
+    completion, and under the season's own cancellation, that the earlier post stands. Under the
+    season's cancellation alone it also carries the flag `earlier_post_stands`, which tells core
+    that the remedy is that the earlier post stands, so that a part left standing is to be deleted
+    by hand with no "first"."""
     league = await _league(tmp_path)
     if stage is not None:
         await _write(league, "UPDATE seasons SET stage = ?", stage)
@@ -177,6 +181,7 @@ async def test_the_redo_named_follows_the_season_s_stage(tmp_path, stage, scope,
     [step] = (await _planned(league, scope)).after_with_division
 
     assert step.payload["redo"] == redo
+    assert bool(step.payload.get("earlier_post_stands")) is stands
 
 
 @pytest.mark.parametrize("results_on, due", [

@@ -1616,7 +1616,7 @@ _STANDINGS_LINK = "https://discord.com/channels/1/66/7"
     pytest.param(
         "redraw_sheet",
         {"division_name": "Pro", "picture_target": "attendance sheet",
-         "redo": "the earlier post stands"},
+         "redo": "the earlier post stands", "earlier_post_stands": True},
         _DISCARD,
         ["**Pro** — attendance sheet: the repost could not be made, and a league admin "
          "discarded it; the earlier post stands"],
@@ -1635,12 +1635,26 @@ _STANDINGS_LINK = "https://discord.com/channels/1/66/7"
     pytest.param(
         "redraw_standings",
         {"division_name": "Pro", "picture_target": "standings",
-         "redo": "the earlier post stands"},
+         "redo": "the earlier post stands", "earlier_post_stands": True},
         {**_DISCARD, "new": [501], "channel_id": 44},
         ["**Pro** — standings: the repost could not be made, and a league admin discarded it; "
          "the earlier post stands; a part of it was posted before it stopped and stands in "
          "<#44> (message 501): delete it by hand"],
         id="a standings repost that stopped part-way under a season's cancellation",
+    ),
+    pytest.param(
+        "redraw_sheet",
+        {"division_name": "Pro", "picture_target": "attendance sheet",
+         "redo": "the sheet posted before stands", "earlier_post_stands": True},
+        {**_DISCARD, "new": 501, "channel_id": 44},
+        ["**Pro** — attendance sheet: the repost could not be made, and a league admin "
+         "discarded it; the sheet posted before stands; a part of it was posted before it stopped "
+         "and stands in <#44> (message 501): delete it by hand"],
+        id="a repost flagged as leaving the earlier post, in the module's own words",
+        marks=pytest.mark.xfail(strict=True, reason=(
+            "#814: core tells whether the earlier post stands by the redo's words, not by the "
+            "repost's earlier_post_stands flag"
+        )),
     ),
     pytest.param(
         "redraw_sheet",
@@ -1709,7 +1723,9 @@ def test_a_discarded_repost_or_old_post_deletion_is_named_by_its_payload(
     the sheet is named by its `picture_target` with what redoes it (`redo`), in each of the three
     forms a module hands. A repost that stopped after posting part of itself names that part, its
     channel and its messages (a list, or a sheet's single id), to delete by hand, "first" where a
-    command is to post it again; one that posted nothing keeps the plain wording. A discarded
+    command is to post it again; one that posted nothing keeps the plain wording. Whether the
+    remedy is that the earlier post stands, so with no "first", core reads from the flag
+    `earlier_post_stands` the module sets on the repost, never from the words of its `redo`. A discarded
     deletion of an old post is named by what it was, to delete by
     hand: a replaced attendance sheet by its `what`, an old standings message by the
     `deletion_target` its payload carries. A message's deletion carrying no such key stays

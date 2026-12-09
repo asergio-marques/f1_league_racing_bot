@@ -112,31 +112,35 @@ async def _run(league: Any) -> Any:
     return result
 
 
-@pytest.mark.parametrize("stage, scope, redo", [
-    pytest.param(None, SCOPE_ROUND, "run `/attendance sync`", id="round"),
-    pytest.param(None, SCOPE_DIVISION, "run `/attendance sync`", id="division"),
-    pytest.param(None, SCOPE_SEASON, "the earlier post stands", id="season"),
+@pytest.mark.parametrize("stage, scope, redo, stands", [
+    pytest.param(None, SCOPE_ROUND, "run `/attendance sync`", False, id="round"),
+    pytest.param(None, SCOPE_DIVISION, "run `/attendance sync`", False, id="division"),
+    pytest.param(None, SCOPE_SEASON, "the earlier post stands", True, id="season",
+                 marks=pytest.mark.xfail(strict=True, reason="#814: the repost carries no flag saying its remedy is that the earlier post stands")),
     pytest.param("PENDING_COMPLETION", SCOPE_ROUND,
-                 "re-run the round's amendment with `/results rounds amend`",
+                 "re-run the round's amendment with `/results rounds amend`", False,
                  id="round, pending completion"),
 ])
-async def test_each_scope_plans_the_live_sheet_again(tmp_path, stage, scope, redo):
+async def test_each_scope_plans_the_live_sheet_again(tmp_path, stage, scope, redo, stands):
     """Pro's sheet is live and round 1 is its latest scored round. When round 3, Pro or the season
     is cancelled, attendance hands back one job: Pro's sheet posted again against round 1, named
     to core as Pro's attendance sheet, with what redoes it if discarded: `/attendance sync` while
     the season is raced; re-running the round's amendment once the season is pending completion,
     where `/attendance sync` is refused; and under the season's own cancellation, that the
-    earlier post stands."""
+    earlier post stands, with the flag `earlier_post_stands` telling core so, which no other
+    scope carries."""
     league = await _league(tmp_path)
     if stage is not None:
         await league.write("UPDATE seasons SET stage = ?", stage)
 
     [step] = await _planned(league, scope)
 
-    assert (step.name, step.payload) == ("redraw_sheet", {
+    payload = {key: value for key, value in step.payload.items() if key != "earlier_post_stands"}
+    assert (step.name, payload) == ("redraw_sheet", {
         "division_id": PRO, "division_name": "Pro", "round_id": ROUND_1,
         "picture_target": "attendance sheet", "redo": redo,
     })
+    assert bool(step.payload.get("earlier_post_stands")) is stands
 
 
 @pytest.mark.parametrize("missing", ["a live sheet", "a scored round"])
