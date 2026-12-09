@@ -528,10 +528,6 @@ async def test_the_jobs_run_in_today_s_order(tmp_path):
     assert sent == [PRO_CH.checkin, PRO_CH.forecast, PRO_CH.results, PRO_CH.calendar]
 
 
-_NOT_REPOSTED = "#814: a cancellation posts neither the standings nor the sheet again"
-
-
-@pytest.mark.xfail(strict=True, reason=_NOT_REPOSTED)
 async def test_a_division_cancelled_reposts_in_order(tmp_path):
     """Every module is on, pictures off. Pro's round 1 is raced: its standings stand in the
     standings channel and Pro's attendance sheet in its attendance channel; round 3's check-in call

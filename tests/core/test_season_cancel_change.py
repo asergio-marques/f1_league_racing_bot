@@ -1184,9 +1184,6 @@ async def _am_finished(league: Any) -> None:
     await league.write("UPDATE divisions SET status = 'FINISHED' WHERE id = ?", AM)
 
 
-_NOT_REPOSTED = "#814: a cancellation posts neither the standings nor the sheet again"
-
-
 def _repeats_merged(items: list[Any]) -> list[Any]:
     """*items* with each run of one item kept once: the deletions of an old post's messages
     counted as one."""
@@ -1205,7 +1202,6 @@ async def _reposted(league: Any) -> list[tuple[str, int]]:
     return reposts
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_REPOSTED)
 async def test_a_season_cancelled_reposts_each_running_division_in_order_before_end(tmp_path):
     """Every module is on, pictures off. In Pro and in Am, round 1 is raced: each division's
     standings stand in its standings channel and its attendance sheet in its attendance channel,
@@ -1244,7 +1240,6 @@ async def test_a_season_cancelled_reposts_each_running_division_in_order_before_
     assert await _status(league) == "CANCELLED"
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_REPOSTED)
 async def test_a_division_cancelled_earlier_is_not_reposted_again(tmp_path):
     """Every module is on, pictures off. In Pro and in Am, round 1 is raced, each division's
     standings and attendance sheet standing; Am was cancelled earlier (its rounds 2 to 4 called

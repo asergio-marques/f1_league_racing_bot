@@ -1249,16 +1249,12 @@ async def test_each_enabled_module_says_its_piece_in_its_own_channel_as_a_job_of
         assert message not in league.channel(PRO_CH.forecast).messages
 
 
-_NOT_REPOSTED = "#814: a cancellation posts neither the standings nor the sheet again"
-
-
 def _repeats_merged(items: list[Any]) -> list[Any]:
     """*items* with each run of one item kept once: the messages a post is sent in, or the
     deletions of an old post's messages, counted as one."""
     return [item for i, item in enumerate(items) if i == 0 or items[i - 1] != item]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_REPOSTED)
 async def test_a_round_cancelled_reposts_in_order(tmp_path):
     """Every module is on, pictures off. Pro's round 1 is raced: its standings stand in the
     standings channel and Pro's attendance sheet in its attendance channel. Round 3's check-in call
@@ -1305,9 +1301,6 @@ async def _cancel_the_season(league: Any) -> Any:
     pytest.param(_cancel_pro, "/division cancel", id="/division cancel"),
     pytest.param(_cancel_the_season, "/season cancel", id="/season cancel"),
 ])
-@pytest.mark.xfail(strict=True, reason=(
-    "#814: a cancellation posts neither table again, and its reply lists the calendar's image "
-    "notices alone"))
 async def test_a_cancellation_s_reply_names_the_reposted_pictures_drawn_with_notices(
     tmp_path, monkeypatch, cancel, command,
 ):

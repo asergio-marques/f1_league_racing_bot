@@ -154,7 +154,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
-    drawn_notices_of,
+    drawn_notices_in,
 )
 from leaguebot.core.services.modules.image_drawing import ImageDrawing
 from leaguebot.core.services.seasons.season_end_changes import (
@@ -504,13 +504,19 @@ def _view(ctx: OutcomeContext, name: str) -> StepView:
     return next((view for view in reversed(ctx.steps) if view.name == name), _EMPTY)
 
 
-def _calendar_notices(ctx: OutcomeContext) -> str:
-    """The "Image notices" section a reply ends in for the calendars the cancellation drew again,
-    each linked to the log message holding its notices, with the blank line that parts it from
-    the reply; "" where none was drawn with a notice. The notices are a line of the posting job's
+def _image_notices(ctx: OutcomeContext) -> str:
+    """The "Image notices" section a reply ends in for the pictures the cancellation drew again:
+    the calendars, and every table a module reposted (a job whose payload carries a
+    `picture_target`, read without naming the module or the job), each linked to the log message
+    holding its notices, in the order of the jobs, with the blank line that parts it from the
+    reply; "" where none was drawn with a notice. The notices are a line of the posting job's
     own, in the log channel, so the reply carries them without logging them again (Constitution
     XIV.4)."""
-    section = drawn_notices_section(drawn_notices_of(ctx.steps, POST_CALENDAR))
+    drawn = drawn_notices_in([
+        view for view in ctx.steps
+        if view.name == POST_CALENDAR or "picture_target" in view.payload
+    ])
+    section = drawn_notices_section(drawn)
     return "\n\n" + section if section else ""
 
 
@@ -1041,7 +1047,7 @@ def round_cancel_change(
         return (
             f"✅ Round **{words['number']}** in **{words['division']}** cancelled."
             + notices.failure_lines(not_notified(ctx))
-            + _calendar_notices(ctx)
+            + _image_notices(ctx)
         )
 
     steps: dict[str, Step] = {
@@ -1298,7 +1304,7 @@ def division_cancel_change(
         return (
             f"✅ Division **{name}** cancelled."
             + notices.failure_lines(not_notified(ctx))
-            + _calendar_notices(ctx)
+            + _image_notices(ctx)
         )
 
     steps: dict[str, Step] = {
@@ -1653,7 +1659,7 @@ def season_cancel_change(
             return (
                 SEASON_END_DISCARDED.format(number=number)
                 + notices.failure_lines(not_notified(ctx))
-                + _calendar_notices(ctx)
+                + _image_notices(ctx)
             )
         return (
             SEASON_CANCELLED
@@ -1662,7 +1668,7 @@ def season_cancel_change(
                 shared_not_done(ctx, steps), discarded=anything_discarded(ctx)
             )
             + swap_not_done_reply(ctx.steps)
-            + _calendar_notices(ctx)
+            + _image_notices(ctx)
             + reload_reply(ctx.steps)
         )
 
