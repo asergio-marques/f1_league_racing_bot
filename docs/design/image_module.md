@@ -133,7 +133,7 @@ and core fit together").
 `svg_document` (parsing, the canvas, style resolution and `off_the_loop`), `svg_fill` (the six fill
 operations of Principle XIV.2), `svg_palette` (the per-tier colour slots), `font_metrics`,
 `asset_resolver`, `palette_import`, `colour`, `country_data`, `image_naming` and `date_formatting`
-(the one reader of the date and clock format tables, `DATE_FORMATS` and `TIME_FORMATS`, and
+(the date and clock format tables, `DATE_FORMATS` and `TIME_FORMATS`, which it renders from, and
 `TIME_FORMAT_NAMES`, the name a manager is shown for each clock). Each says in its
 module docstring that it is pure, which is what lets the engine be tested without a bot.
 
