@@ -29,7 +29,6 @@ PACKAGED = TEMPLATES / "calendar_template.svg"
 #: The image types whose round headings a cancellation overlay may veil.
 GRIDS = ("standings_drivers_template", "standings_constructors_template", "attendance_template")
 
-RENAMED = "#814: the placement check is still calendar_overlay_faults_of, for the calendar alone"
 NOT_ON_GRIDS = "#814: where a grid template draws a cancellation overlay is not judged"
 
 
@@ -40,6 +39,20 @@ def _check(root, template_key: str) -> list[str]:
     )
 
     return cancellation_overlay_faults_of(root, template_key)
+
+
+def _faults_of(root, template_key: str) -> list[str]:
+    """The placement check under whichever name it carries, for the rules it already holds.
+
+    The check widens from the calendar to the grids, and is renamed from
+    `calendar_overlay_faults_of` to `cancellation_overlay_faults_of` as it does. What it already
+    judges does not change, so the tests of it run unmarked under either name, before the rename
+    and after it; the grids' tests ask for the new name alone, through `_check`.
+    """
+    from leaguebot.image.services.validity import image_validity_service as service
+
+    check = getattr(service, "cancellation_overlay_faults_of", None)
+    return (check or service.calendar_overlay_faults_of)(root, template_key)
 
 #: One round's card: the fields a round draws, and where this fixture puts them.
 FIELDS = ("number", "country_name", "race_name", "date")
@@ -120,41 +133,36 @@ def _template(
 
 
 def _faults(root) -> list[str]:
-    return _check(root, "calendar_template")
+    return _faults_of(root, "calendar_template")
 
 
 # ── The template drawn correctly ──────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 @pytest.mark.parametrize("abreast", [False, True])
 def test_an_overlay_drawn_as_the_docs_say_passes(abreast):
     assert _faults(_template(4, abreast=abreast)) == []
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 def test_a_template_without_round_groups_is_judged_on_the_other_rules():
     """The group is optional, so its absence is not a fault and must not skip the rest."""
     assert _faults(_template(2, group=False)) == []
     assert _faults(_template(2, group=False, overlay_first=True))
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 def test_the_packaged_calendar_draws_every_overlay_where_it_belongs():
     root = etree.parse(str(PACKAGED)).getroot()
     assert _faults(root) == []
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 def test_nothing_is_checked_on_another_image_type():
     """Only the calendar declares the field; another type's template is not its business."""
-    assert _check(_template(2, overlay_first=True), "lineup_template") == []
+    assert _faults_of(_template(2, overlay_first=True), "lineup_template") == []
 
 
 # ── One rule at a time ────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 def test_an_overlay_drawn_before_its_round_is_refused():
     faults = _faults(_template(2, overlay_first=True))
     assert len(faults) == 2
@@ -162,19 +170,16 @@ def test_an_overlay_drawn_before_its_round_is_refused():
     assert "Draw it last of its round" in faults[0]
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 def test_an_overlay_outside_its_round_group_is_refused():
     faults = _faults(_template(2, overlay_outside=True))
     assert "outside `round_1_group`" in faults[0]
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 def test_an_overlay_at_or_below_the_crop_point_is_refused():
     faults = _faults(_template(2, overlay_below_crop=True))
     assert "at or below `round_1_vertical_crop_point`" in faults[0]
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 def test_an_overlay_left_at_another_round_s_position_is_refused():
     """The copy an author makes when they fill in the rest of the rounds: the id is right,
     the coordinates are the round they copied from. Two abreast, so it is the card beside it."""
@@ -189,13 +194,11 @@ def test_an_overlay_left_at_another_round_s_position_is_refused():
     assert "copied from another round" in faults[0]
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 def test_an_overlay_too_small_to_veil_its_card_is_refused():
     faults = _faults(_template(1, overlay_box=(40.0, 20.0, 5.0, 5.0)))
     assert "does not cover" in faults[0]
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 def test_an_overlay_that_declares_no_box_is_not_measured():
     """A veil drawn as paths declares no box. Refusing it would be a rule about how it is
     drawn rather than where, so the covering rule is skipped and the rest still apply."""
@@ -203,7 +206,6 @@ def test_an_overlay_that_declares_no_box_is_not_measured():
     assert _faults(_template(2, overlay_measurable=False, overlay_first=True))
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 def test_a_round_whose_overlay_is_missing_is_left_to_the_catalogue():
     """Absence is the mandatory-field report's to make; this one says nothing about it."""
     root = _template(2)
@@ -219,7 +221,6 @@ def test_a_round_whose_overlay_is_missing_is_left_to_the_catalogue():
 INKSCAPE_NS = "http://www.inkscape.org/namespaces/inkscape"
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 def test_an_overlay_declared_as_an_inkscape_layer_is_read(tmp_path):
     """Inkscape names a layer by `inkscape:label`, which is how the bot addresses one. An
     overlay drawn that way must be judged, not passed over for carrying no id."""
@@ -239,7 +240,6 @@ def test_an_overlay_declared_as_an_inkscape_layer_is_read(tmp_path):
     assert "drawn before" in faults[0]
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 def test_a_round_group_carrying_a_transform_is_not_refused_for_it():
     """An editor commonly wraps a round in a transformed group. The overlay and the fields
     share that transform, so the comparison holds and nothing here resolves it."""
@@ -250,7 +250,6 @@ def test_a_round_group_carrying_a_transform_is_not_refused_for_it():
     assert _faults(root) == []
 
 
-@pytest.mark.xfail(strict=True, reason=RENAMED)
 def test_an_overlay_nested_deeper_in_its_round_group_is_inside_it():
     """A veil drawn as a panel and a word inside a group of its own is still in the round."""
     root = _template(1)
