@@ -1,9 +1,10 @@
 """Rendering a date and a time for a graphic, in the league's chosen format.
 
-One reader for ``DATE_FORMATS`` and ``TIME_FORMATS``. The calendar and the check-in call
-each carried a byte-identical copy of this, which is one more place for the two to drift
-apart than is useful — a format added to the table would otherwise have to be correct in
-two functions to be correct at all.
+Pure: it imports only ``datetime`` and ``zoneinfo``, and reads no database and touches no
+Discord object. It renders from ``DATE_FORMATS`` and ``TIME_FORMATS``. The calendar and the
+check-in call each carried a byte-identical copy of this, which is one more place for the
+two to drift apart than is useful — a format added to the table would otherwise have to be
+correct in two functions to be correct at all.
 
 Two tokens the pattern may carry are substituted before ``strftime`` is applied, because
 ``strftime`` cannot produce either portably:
