@@ -602,28 +602,24 @@ async def test_removing_a_configuration_records_its_whole_table_and_the_seasons_
     assert list(old["fastest_laps"].values()) == [{"fl_points": 1, "fl_position_limit": 10}]
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_setting_a_position_saves_it_with_its_audit_entry_and_line(tmp_path):
     """`/results config session Standard Feature Race 1 26`: P1 pays 26, one
     `POINTS_CONFIG_SESSION_SET` entry from 25 to 26, and today's Success line."""
     await _saves_with_record(tmp_path, CASES["config-session"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_setting_a_fastest_lap_bonus_saves_it_with_its_audit_entry_and_line(tmp_path):
     """`/results config fl Standard Feature Race 2`: the bonus is 2, the limit kept at 10, one
     `POINTS_CONFIG_FL_SET` entry from 1 to 2, and today's Success line."""
     await _saves_with_record(tmp_path, CASES["config-fl"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_setting_a_fastest_lap_limit_saves_it_with_its_audit_entry_and_line(tmp_path):
     """`/results config fl-plimit Standard Feature Race 8`: the limit is 8, the bonus kept at 1,
     one `POINTS_CONFIG_FL_SET` entry from top 10 to top 8, and today's Success line."""
     await _saves_with_record(tmp_path, CASES["config-fl-plimit"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize("route", ["config-fl-no-row", "config-fl-plimit-no-row"])
 async def test_a_fastest_lap_set_where_the_session_held_none_gives_0_points_or_no_limit_replaced(
     tmp_path, route
@@ -635,7 +631,6 @@ async def test_a_fastest_lap_set_where_the_session_held_none_gives_0_points_or_n
     await _saves_with_record(tmp_path, CASES[route])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_a_bulk_paste_saves_its_positions_audit_entries_and_line_together(tmp_path):
     """The bulk form pasting P1 30 and P2 20 into Standard's Feature Race, which holds P1 25 and
     P2 18: both saved, one `POINTS_CONFIG_SESSION_SET` entry per position, and one "2 change(s)"
@@ -646,7 +641,6 @@ async def test_a_bulk_paste_saves_its_positions_audit_entries_and_line_together(
     await _saves_with_record(tmp_path / "held", CASES["config-bulk-session-one-held"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize(
     "route", ["config-xml-import-form", "config-xml-import-file", "config-xml-import-fastest-lap"]
 )
