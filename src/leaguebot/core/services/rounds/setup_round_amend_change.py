@@ -28,7 +28,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timezone
 from typing import Any
 
 import aiosqlite
@@ -66,7 +65,7 @@ from leaguebot.core.services.rounds.round_add_changes import (
     round_models,
     saved_result,
 )
-from leaguebot.core.services.rounds.round_amend_change import NOTHING_AMENDED
+from leaguebot.core.services.rounds.round_amend_change import NOTHING_AMENDED, changed_field_line
 from leaguebot.core.services.seasons.season_service import (
     SeasonService,
     renumber_rounds_on,
@@ -86,10 +85,6 @@ SAVE = "save"
 #: `/round amend` of a setup round as the line names it.
 COMMAND = "/round amend (pending)"
 
-#: A field of a round as the command names its parameter, where its column is named otherwise.
-_PARAMETER_OF = {"track_name": "track"}
-
-
 def amend_payload(
     division_name: str, round_number: int, track: str, scheduled_at: str, format: str
 ) -> dict[str, Any]:
@@ -103,24 +98,11 @@ def amend_payload(
     }
 
 
-def _field_text(value: object) -> str:
-    """A round's field as a log line states it: a moment in UTC without its offset, a format by
-    its label (`RoundFormat.label`: "Sprint", never ``SPRINT``)."""
-    if value is None:
-        return "none"
-    if isinstance(value, datetime):
-        return str(value.astimezone(timezone.utc).replace(tzinfo=None))
-    if isinstance(value, RoundFormat):
-        return value.label
-    return str(getattr(value, "value", value))
-
-
 def _changed_values(before: dict[str, Any], after: dict[str, Any]) -> str:
-    """Each field of *before* whose value *after* differs, from what to what, one per line,
-    named as the command's parameter is, not as its column."""
+    """Each field of *before* whose value *after* differs, one per line, named as the command's
+    parameter is, not as its column, with its new value in words and the one it replaced."""
     return "".join(
-        f"\n  {_PARAMETER_OF.get(field, field)}: {_field_text(old)} → "
-        f"{_field_text(after[field])}"
+        changed_field_line(field, old, after[field])
         for field, old in before.items()
         if after[field] != old
     )

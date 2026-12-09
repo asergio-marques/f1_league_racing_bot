@@ -50,12 +50,6 @@ _HELD = (("Pro", 1, 10, (_PRO_14, _PRO_21, _PRO_28)), ("Am", 2, 20, (_AM_21,)))
 #: 5 July 2026 at 18:00 UTC, after every round Pro holds.
 _JULY_5 = datetime(2026, 7, 5, 18, 0)
 
-#: Why each test reading the success line fails until #803's second slice is built.
-_SETUP_LINE_NOT_YET = (
-    "#803: /round amend (pending)'s line still names the scheduled_at column and gives each field "
-    "as A → B"
-)
-
 
 def _moment(at: datetime) -> str:
     """*at*, a moment in UTC, as the log channel gives it: a Discord timestamp."""
@@ -125,7 +119,6 @@ def _clash(number: int, at: datetime) -> str:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_SETUP_LINE_NOT_YET)
 async def test_a_setup_round_amendment_its_renumbering_audit_entry_and_line_are_one_save(
     tmp_path,
 ):
@@ -209,28 +202,24 @@ async def test_a_setup_round_amendment_its_renumbering_audit_entry_and_line_are_
             (2, "NORMAL", "Silverstone Circuit", "2026-06-21T18:00:00+00:00"),
             ("track: Silverstone Circuit (was Hungaroring)",),
             id="a-new-track",
-            marks=pytest.mark.xfail(strict=True, reason=_SETUP_LINE_NOT_YET),
         ),
         pytest.param(
             2, {"format": "MYSTERY"},
             (2, "MYSTERY", None, "2026-06-21T18:00:00+00:00"),
             ("format: Mystery (was Normal)", "track: not set (was Hungaroring)"),
             id="a-mystery-round-loses-its-track",
-            marks=pytest.mark.xfail(strict=True, reason=_SETUP_LINE_NOT_YET),
         ),
         pytest.param(
             3, {"format": "NORMAL"},
             (3, "NORMAL", "Hungaroring", "2026-06-28T18:00:00+00:00"),
             ("format: Normal (was Mystery)",),
             id="a-round-leaving-mystery-keeps-the-track-it-holds",
-            marks=pytest.mark.xfail(strict=True, reason=_SETUP_LINE_NOT_YET),
         ),
         pytest.param(
             2, {"track": "Silverstone Circuit", "scheduled_at": "2026-06-21T18:00:00"},
             (2, "NORMAL", "Silverstone Circuit", "2026-06-21T18:00:00+00:00"),
             ("track: Silverstone Circuit (was Hungaroring)",),
             id="its-own-moment-restated-which-am-also-holds",
-            marks=pytest.mark.xfail(strict=True, reason=_SETUP_LINE_NOT_YET),
         ),
         pytest.param(
             3, {"scheduled_at": "2026-07-05T18:00:00"},
@@ -238,7 +227,6 @@ async def test_a_setup_round_amendment_its_renumbering_audit_entry_and_line_are_
             (f"time: {_moment(_JULY_5)} (was {_moment(_PRO_28[2])})",
              "track: not set (was Hungaroring)"),
             id="a-moved-mystery-round-loses-the-track-it-holds",
-            marks=pytest.mark.xfail(strict=True, reason=_SETUP_LINE_NOT_YET),
         ),
     ],
 )
@@ -418,7 +406,6 @@ async def test_a_track_gone_by_the_save_ends_the_amendment_in_its_refusal(tmp_pa
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_SETUP_LINE_NOT_YET)
 async def test_a_setup_round_amendment_asked_again_while_it_waits_is_refused_as_a_repeat(
     tmp_path,
 ):

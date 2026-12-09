@@ -112,11 +112,6 @@ async def _called_off(league: Any, *round_ids: int) -> None:
 
 # ── A division's rounds, and the season's ───────────────────────────────────────────
 
-#: Why each test pinning a round's line fails until #803's second slice is built.
-_REARM_LINE_NOT_YET = "#803: a round's re-arming line still names the round's database id"
-
-
-@pytest.mark.xfail(strict=True, reason=_REARM_LINE_NOT_YET)
 async def test_re_arming_a_division_asks_one_re_arming_for_each_round_that_owes_work(tmp_path):
     """Results on. Pro's rounds 1 and 2 are called off; its rounds 3 and 4 are Not run. A league
     manager's `/round rearm` for Pro runs: it asks one re-arming of round 3 and one of round 4,
@@ -151,7 +146,6 @@ async def test_re_arming_a_division_asks_one_re_arming_for_each_round_that_owes_
     assert not [line for line in league.bot.log_channel.sent if "round_id" in line]
 
 
-@pytest.mark.xfail(strict=True, reason=_REARM_LINE_NOT_YET)
 async def test_re_arming_the_season_arms_every_division_s_rounds(tmp_path):
     """Results on. Pro's rounds 1 and 2 are called off; Pro's rounds 3 and 4 and Am's four are
     Not run. A league admin's `/season rearm` runs: it asks one re-arming of each of the six

@@ -97,16 +97,11 @@ def _success_line(number: int, division: str, fmt: str, track: str | None, at: d
     )
 
 
-#: Why the tests reading `/round add`'s line fail until #803's second slice is built.
-ADD_LINE_NOT_YET = "#803: /round add's line still gives the round's time as scheduled_at"
-
-
 # ---------------------------------------------------------------------------
 # The round, its renumbering, its audit entry and its line: one save
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=ADD_LINE_NOT_YET)
 async def test_a_round_its_renumbering_audit_entry_and_line_are_one_save(tmp_path):
     """The core specification's record of what changed. Season #1 is being set up, in Placements,
     as the database alone holds it after a restart: Pro holds mystery rounds on 14 and 28 June
@@ -196,7 +191,6 @@ async def test_a_failed_round_save_adds_nothing(tmp_path):
             "cannot share a moment — the season could not be approved. The round was **not** "
             "added.",
             id="a-round-added-at-that-moment-meanwhile",
-            marks=pytest.mark.xfail(strict=True, reason=ADD_LINE_NOT_YET),
         ),
         pytest.param(
             "the-division-deleted",
@@ -279,7 +273,6 @@ async def test_a_round_add_is_judged_again_as_it_starts(tmp_path, monkeypatch, m
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=ADD_LINE_NOT_YET)
 async def test_a_calendar_guard_that_cannot_run_lets_the_round_through(tmp_path, monkeypatch, caplog):
     """architecture.md, "A catch-all error handler": a capacity check that cannot run must not
     block a round. Season #1 is being set up, in Placements, Pro holding its rounds of 14 and 28
@@ -315,7 +308,6 @@ async def test_a_calendar_guard_that_cannot_run_lets_the_round_through(tmp_path,
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=ADD_LINE_NOT_YET)
 async def test_a_round_add_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. Season #1

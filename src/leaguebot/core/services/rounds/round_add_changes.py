@@ -267,7 +267,7 @@ def _add_save(
             f"  division: {division.name}\n"
             f"  round: {placed.round_number}, format: {fmt.label}\n"
             f"  track: {track_name or 'Mystery'}\n"
-            f"  scheduled_at: {utc_text(moment)} UTC"
+            f"  time: {discord_ts(moment)}"
         )
         return StepResult(
             result={

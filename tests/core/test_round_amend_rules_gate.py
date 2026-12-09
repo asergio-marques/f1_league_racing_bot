@@ -41,11 +41,6 @@ LAPSED = (
     "\u23f1\ufe0f This confirmation lapsed. Nothing was changed. Run `/round amend` again to "
     "start over."
 )
-#: Why a confirmation naming a field by its column, or a moment as text, is not yet as it shall be.
-QUESTION_NOT_YET = (
-    "#803: the confirmation still names the round's fields by their columns, `track_name` and "
-    "`scheduled_at`, and gives a moment as text rather than as a Discord timestamp"
-)
 
 
 def _stamp(moment: datetime) -> str:
@@ -304,13 +299,11 @@ async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
         {"scheduled_at": "2099-06-21T18:00:00"},
         f"  • `time` → {_stamp(datetime(2099, 6, 21, 18))}",
         id="a-moment-with-no-zone",
-        marks=pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET),
     ),
     pytest.param(
         {"scheduled_at": "2099-06-21T20:00:00+02:00"},
         f"  • `time` → {_stamp(datetime(2099, 6, 21, 18))}",
         id="a-moment-with-a-zone",
-        marks=pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET),
     ),
     pytest.param({"format": "sprint"}, "  • `format` → `Sprint`", id="a-new-format"),
     pytest.param(
@@ -342,7 +335,6 @@ async def test_the_confirmation_shows_each_new_value_as_a_league_reads_it(tmp_pa
     assert line in _reply(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET)
 async def test_the_summary_names_the_forecasts_it_will_withdraw(tmp_path):
     """Weather is on and attendance off. Round 1 of Div A races in three hours, its Phase 1 and
     Phase 2 forecasts drawn and Phase 3's not yet. A manager moves it a month out. The
@@ -363,7 +355,6 @@ async def test_the_summary_names_the_forecasts_it_will_withdraw(tmp_path):
     )
 
 
-@pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET)
 async def test_the_summary_says_nothing_of_forecasts_where_none_was_drawn(tmp_path):
     """Weather is on. Round 1 of Div A is a month out and has drawn nothing yet. A manager changes
     its circuit. The confirmation names the field changed in words, as the track, and says nothing about forecasts: none
@@ -380,7 +371,6 @@ async def test_the_summary_says_nothing_of_forecasts_where_none_was_drawn(tmp_pa
     assert _offered_a_confirmation(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET)
 async def test_the_summary_promises_no_redraw_while_weather_is_off(tmp_path):
     """Weather and attendance are off. Round 1 of Div A races in three hours, its Phase 1 and
     Phase 2 forecasts drawn. A manager moves it a month out. The confirmation names the round's
@@ -401,7 +391,6 @@ async def test_the_summary_promises_no_redraw_while_weather_is_off(tmp_path):
     )
 
 
-@pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET)
 async def test_the_summary_does_not_claim_to_withdraw_a_forecast_that_stands(tmp_path):
     """The old summary told every league its forecasts would be invalidated, always.
 
@@ -455,7 +444,6 @@ async def _called(path: str, *, notified: bool = False) -> None:
         id="a-call-standing",
     ),
 ])
-@pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET)
 async def test_the_check_in_warnings_follow_the_forecasts_line(tmp_path, called, warning):
     """The queue's clock reads 4 March 2031, 05:06 UTC. Round 1 of Div A races in three hours,
     its Phase 1 and Phase 2 forecasts drawn, with weather on, attendance on (check-in call 5 days
@@ -576,7 +564,6 @@ async def test_every_refusal_is_given_in_today_s_order(
         "  \u2022 `track` \u2192 none \u2014 a Mystery round names no track\n"
         "\n\u26a0\ufe0f This will withdraw and redraw Phase 1 for this round.",
         id="moved-a-month-out-it-is-offered-withdrawing-phase-1",
-        marks=pytest.mark.xfail(strict=True, reason=QUESTION_NOT_YET),
     ),
 ])
 async def test_making_a_round_mystery_after_its_first_forecast_is_judged_as_a_track_change(
@@ -935,7 +922,7 @@ async def test_a_round_amend_logs_the_values_it_set(tmp_path):
     values = line.split("\n", 1)[1] if "\n" in line else ""
     assert "Bahrain International Circuit" in values, "the old value is not stated"
     assert NEW_TRACK in values, "the new value is not stated"
-    assert f"  track: Bahrain International Circuit \u2192 {NEW_TRACK}" in values.splitlines()
+    assert f"  track: {NEW_TRACK} (was Bahrain International Circuit)" in values.splitlines()
     assert "track_name" not in values
 
 
@@ -959,7 +946,7 @@ async def test_a_confirmed_round_amend_whose_reply_fails_still_records_what_chan
         assert (await cursor.fetchone())["track_name"] == NEW_TRACK
     [success] = _lines(cog)
     assert success.startswith(f"Manager (<@{USER_ID}>) | /round amend | Success\n")
-    assert f"  track: Bahrain International Circuit \u2192 {NEW_TRACK}" in success.splitlines()
+    assert f"  track: {NEW_TRACK} (was Bahrain International Circuit)" in success.splitlines()
 
 
 @pytest.mark.parametrize(
