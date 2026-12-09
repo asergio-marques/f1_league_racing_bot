@@ -22,7 +22,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 from leaguebot.image.models.image_constants import ASSET_CLASS_TO_COLUMN, PREVIEW_KINDS
-from leaguebot.core.models.round import Round
+from leaguebot.core.models.round import Round, RoundStatus
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.image.services.preview.preview_sources import PreviewSources
 
@@ -390,6 +390,16 @@ async def resolve_context(
         services
     )
     return context
+
+
+def _is_cancelled(round_obj) -> bool:
+    """Whether the round is recorded as cancelled, whatever shape the record carries it in.
+
+    A grid preview draws such a round as the postings do: headed, marked cancelled and with
+    nothing fabricated under it, since a cancelled round counted nothing against anybody.
+    """
+    raw = getattr(round_obj, "status", None)
+    return str(getattr(raw, "value", raw)) == RoundStatus.CANCELLED.value
 
 
 def _format_of(round_obj) -> str:
@@ -987,15 +997,17 @@ async def build_standings_preview(
                 track=track_name,
                 country=getattr(record, "country", None) if record else None,
                 mystery=mystery,
+                cancelled=_is_cancelled(entry),
             )
         )
         round_formats[ordinal] = entry_format
 
-    # Only the rounds up to and including the one named have been run.
+    # Only the rounds up to and including the one named have been run, and a round really
+    # cancelled has not been run at all: its cells are left empty under its overlay.
     run_ordinals = [
         heading.ordinal
         for heading in headings
-        if int(heading.number) <= int(round_obj.round_number)
+        if int(heading.number) <= int(round_obj.round_number) and not heading.cancelled
     ]
     round_session_results = fabricate_standings_round_results(
         run_ordinals, round_formats, drivers, team_key_of, reserve_driver=reserve_driver,
@@ -1108,14 +1120,16 @@ async def build_attendance_preview(services: PreviewServices, context: PreviewCo
                 track=track_name,
                 country=getattr(record, "country", None) if record else None,
                 mystery=mystery,
+                cancelled=_is_cancelled(entry),
             )
         )
 
-    # Only the rounds up to and including the one named have been run (FR-027).
+    # Only the rounds up to and including the one named have been run (FR-027), and a round
+    # really cancelled has not: no record is fabricated under its overlay.
     run_ordinals = [
         heading.ordinal
         for heading in headings
-        if int(heading.number) <= int(round_obj.round_number)
+        if int(heading.number) <= int(round_obj.round_number) and not heading.cancelled
     ]
     # The limit and the totals are fabricated together, so that the sheet carries a driver
     # past the limit, one on it, one inside the near band and several clear of it however

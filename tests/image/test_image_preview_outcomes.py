@@ -1193,10 +1193,6 @@ class TestAttendancePreview:
 # ── A round really cancelled, on the grids ────────────────────────────────
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#814: a preview draws a cancelled round as one run, and fabricates under it",
-)
 @pytest.mark.parametrize(
     ("builder", "template_key", "fabricator"),
     [
