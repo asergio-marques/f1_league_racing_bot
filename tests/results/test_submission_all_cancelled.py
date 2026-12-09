@@ -1162,7 +1162,6 @@ async def test_a_discarded_standings_deletion_is_named_for_deletion_by_hand(
 # The latest standings posted again (#814, owner G: a round ended as not held is a cancellation)
 # ---------------------------------------------------------------------------
 
-_NOT_REPOSTED = "#814: a round ended as not held posts no standings again"
 #: Round 1's standings post, standing in Pro's standings channel before round 3 ends: below 9000,
 #: where the channel double's ids for the messages it is sent begin.
 ROUND_1_STANDINGS = 8901
@@ -1200,7 +1199,6 @@ async def _round_1_raced(league: SeasonLeague) -> None:
     league.channel(STANDINGS).seed(ROUND_1_STANDINGS, "round 1 standings")
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_REPOSTED)
 async def test_a_round_ended_not_held_reposts_the_latest_standings(tmp_path):
     """Pro's round 1 is raced, Lewis on 25 points, and its standings stand in Pro's standings
     channel (602). Round 3 ends cancelled when the admin types CANCELLED for its race, the last of
@@ -1229,7 +1227,6 @@ async def test_a_round_ended_not_held_reposts_the_latest_standings(tmp_path):
     assert "<@101> — **25 pts**" in str(channel.messages[new].content)
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_REPOSTED)
 @pytest.mark.parametrize("discarded", ["the repost", "the old standings' deletion"])
 async def test_a_discarded_repost_or_old_standings_deletion_is_named_once_in_the_log(
     tmp_path, discarded,
