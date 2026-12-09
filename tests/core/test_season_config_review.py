@@ -814,16 +814,42 @@ async def test_a_disabled_modules_configuration_is_not_reported(monkeypatch):
         assert heading not in text
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#802: /season config-review still cuts its image section by line, so a part can "
+    "begin at a reason, parted from its output",
+)
 async def test_the_image_outputs_are_reported_when_the_module_is_on(monkeypatch):
-    """With the image module on, the review asked of the queue carries its outputs."""
+    """With the image module on, the review asked of the queue carries its outputs.
+
+    The section lists fourteen outputs switched off, each with two reasons indented beneath it,
+    as the image module writes them, over 2000 characters in all. It is divided only between
+    outputs (#802): every part is within the limit, the heading opens the first part alone, no
+    part begins with a reason, and every reason is posted in the same message as its output."""
     bot = _report_bot(images=True)
     cog = _cog(bot)
-    cog._build_image_review_section = AsyncMock(return_value=["**Image outputs**", "  lineup: on"])
+    outputs = {
+        f"  ❌ Output {n:02}": [
+            f"      ↳ Reason {r} for output {n:02}: " + "x" * 40 for r in "ab"
+        ]
+        for n in range(14)
+    }
+    image_lines = [line for output, reasons in outputs.items() for line in (output, *reasons)]
+    cog._build_image_review_section = AsyncMock(return_value=["**Image outputs**", *image_lines])
     cog.image_configuration_faults = AsyncMock(return_value=[])
 
     messages = await _report(cog, _interaction(), monkeypatch)
 
-    assert any("**Image outputs**" in m and "lineup: on" in m for m in messages)
+    image_parts = [m for m in messages if any(line in m.split("\n") for line in image_lines)]
+    assert len(image_parts) > 1
+    assert all(len(part) <= 2000 for part in image_parts)
+    assert [part.count("**Image outputs**") for part in image_parts] == [1] + [0] * (
+        len(image_parts) - 1
+    )
+    assert not any(part.startswith("      ↳") for part in image_parts)
+    for output, reasons in outputs.items():
+        [part] = [part for part in image_parts if output in part.split("\n")]
+        assert all(reason in part.split("\n") for reason in reasons)
 
 
 def _on_a_server_without_the_signup_channel(interaction: MagicMock) -> MagicMock:
