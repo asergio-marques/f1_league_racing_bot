@@ -335,6 +335,22 @@ def abandoned_line(named: str, what: str, *, lapsed: bool, detail: str | None = 
     return line
 
 
+#: What a setting's line says for a value it never held.
+NOT_SET = "not set"
+
+
+def replaced(value: str, was: str) -> str:
+    """A setting's *value*, followed by the value it replaced: "off (was on)".
+
+    The core specification's "The record of what changed" asks every line that sets something to
+    give the value it replaced, in the words it gives the new one. Every such line forms the
+    parenthesis here, so that it reads the same wherever it is written; *was* is `NOT_SET` for a
+    value never held. A setting found already holding the value asked for gives *value* alone and
+    does not call this.
+    """
+    return f"{value} (was {was})"
+
+
 def buttons_not_removed_line(named: str, what: str) -> str:
     """The log channel's line for the confirmation of *what*, opened by *named*, whose buttons
     Discord would not let the bot remove: the outcome stands, and a press of one is refused."""
