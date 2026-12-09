@@ -378,10 +378,6 @@ async def test_an_amendment_refused_when_it_runs_says_why(tmp_path, monkeypatch)
     [
         pytest.param(
             "NORMAL", '**Race** — paste the corrected results for this session.', id="normal",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#720: the amendment's next paste prompt names a normal round's Race by the fixed map",
-            ),
         ),
         pytest.param("SPRINT", '**Feature Race** — paste the corrected results for this session.', id="sprint"),
     ],
@@ -423,10 +419,6 @@ async def test_each_amended_paste_is_deleted_and_saved_as_a_draft_by_its_turn(
     [
         pytest.param(
             "NORMAL", 'earlier paste for Race', id="normal",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#720: the waiting refusal names a normal round's Race by the fixed map",
-            ),
         ),
         pytest.param("SPRINT", 'earlier paste for Feature Race', id="sprint"),
     ],
@@ -551,10 +543,6 @@ async def test_a_restart_leaves_a_refused_deletion_to_the_amendment_s_own_lane(
     [
         pytest.param(
             "NORMAL", 'Race', id="normal",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#720: the amendment's configuration picker names a normal round's Race by the fixed map",
-            ),
         ),
         pytest.param("SPRINT", 'Feature Race', id="sprint"),
     ],
@@ -735,17 +723,9 @@ async def test_a_message_typed_while_stage_one_is_in_hand_is_turned_away(tmp_pat
     [
         pytest.param(
             "NORMAL", '  round: 3, sessions: Race=Standard', id="normal",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#720: stage one's line names a normal round's Race by its stored code",
-            ),
         ),
         pytest.param(
             "SPRINT", '  round: 3, sessions: Feature Race=Standard', id="sprint",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#720: stage one's line names a sprint round's Feature Race by its stored code",
-            ),
         ),
     ],
 )

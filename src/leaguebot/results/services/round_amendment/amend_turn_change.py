@@ -67,6 +67,7 @@ from leaguebot.results.services.round_amendment.amend_changes import (
     COMMAND,
     WAIT,
     label_of,
+    round_is_sprint,
     prompt_steps,
     record_prompt_posted,
 )
@@ -227,7 +228,10 @@ async def take_amended_paste(
         bot.db_path, queue.types, message.channel.id, held=queue.held_turn_channels()
     ):
         await typed_turns.turn_away(message, typed_turns.TURN_AWAY_NOTE)
-        waiting = "its session" if expected is None else label_of(expected)
+        waiting = (
+            "its session" if expected is None
+            else label_of(expected, is_sprint=row.is_sprint)
+        )
         await router.post_log(
             refusal_line(
                 member_named(message.author.display_name, message.author.id),
@@ -284,7 +288,7 @@ def turn_steps(
         covered = _covered(row)
         round_id = row.round_id
         what = f"`{COMMAND}` of round {row.round_number} ({row.division_name})"
-        label = label_of(expected)
+        label = label_of(expected, is_sprint=row.is_sprint)
 
         lines_raw = [
             each.strip() for each in str(payload["content"]).strip().splitlines() if each.strip()
@@ -337,7 +341,7 @@ def turn_steps(
             return refused(
                 "❌ Amendment rejected — validation errors were found. Check the log channel "
                 "for details, then re-run `/results rounds amend`.",
-                f"session {expected.value} failed validation: {'; '.join(errors[:10])}",
+                f"session {label} failed validation: {'; '.join(errors[:10])}",
             )
         if fl_override is not None:
             in_paste = fl_override in {r.driver_user_id for r in parsed}
@@ -353,12 +357,12 @@ def turn_steps(
                     return refused(
                         f"❌ Amendment rejected — FL override **{name}** is not in the submitted "
                         "results. Re-run `/results rounds amend` to try again.",
-                        f"session {expected.value}: FL override {name} not in submitted results",
+                        f"session {label}: FL override {name} not in submitted results",
                     )
                 return refused(
                     f"❌ Amendment rejected — FL override **{name}** has no recorded fastest lap. "
                     "Re-run `/results rounds amend` to try again.",
-                    f"session {expected.value}: FL override {name} has no recorded fastest lap",
+                    f"session {label}: FL override {name} has no recorded fastest lap",
                 )
 
         if expected.is_qualifying:
@@ -459,9 +463,10 @@ def turn_steps(
         })]
         if payload.get("several"):
             # Which of the amendment's sessions is asked for, as the pastes follow one another.
+            shown = label_of(upcoming, is_sprint=await round_is_sprint(db, int(payload["round_id"])))
             asking.append(PlannedStep(POST, {
                 "channel_id": channel_id,
-                "text": f"**{label_of(upcoming)}** — paste the corrected results for this session.",
+                "text": f"**{shown}** — paste the corrected results for this session.",
             }))
         asking.append(PlannedStep(ARM_LAPSE, {"channel_id": channel_id}))
         return StepResult(result={"saved": True}, lines=lines, then=tuple(asking))
@@ -741,7 +746,10 @@ def amend_stage_one_change(
             f"{ctx.named} | AMEND_STAGE_1 | Recorded\n"
             f"  season: {row.season_number}, division: {row.division_name!r}\n"
             f"  round: {row.round_number}, sessions: "
-            + ", ".join(f"{each.session_type.value}={each.config_name}" for each in sessions)
+            + ", ".join(
+                f"{label_of(each.session_type, is_sprint=row.is_sprint)}={each.config_name}"
+                for each in sessions
+            )
             + "\n"
             "  Corrected classification recorded. Nothing is published until the report and "
             "appeal stages are approved."

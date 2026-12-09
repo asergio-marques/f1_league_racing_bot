@@ -8,6 +8,7 @@ import discord
 from discord import app_commands
 
 from leaguebot.results.models.switch import SWITCH_KEY
+from leaguebot.core.models.round import RoundFormat
 from leaguebot.results.cogs.results_group import ROUNDS_GROUP, ResultsSubgroup
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
@@ -306,7 +307,10 @@ class RoundsCommands(ResultsSubgroup):
             # re-entered one after another and their decisions reviewed in one pass, with the
             # division rebuilt once at the end.
             sv = _AmendSessionsView(
-                [(each.value, label_of(each)) for each in present],
+                [
+                    (each.value, label_of(each, is_sprint=rnd.format is RoundFormat.SPRINT))
+                    for each in present
+                ],
                 member=interaction.user,
                 change_queue=queue,
                 output_router=self.bot.output_router,

@@ -204,11 +204,6 @@ async def test_the_channel_is_recorded_before_anything_is_waited_for(tmp_path, m
     [
         pytest.param(
             "NORMAL", "Sessions: Race.", id="normal",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#720: the amendment's opening names a normal round's session by the "
-                       "fixed map",
-            ),
         ),
         pytest.param("SPRINT", "Sessions: Feature Race.", id="sprint"),
     ],
@@ -337,10 +332,6 @@ ROUND_NAMES = [
 
 
 @pytest.mark.parametrize(("round_format", "named"), ROUND_NAMES)
-@pytest.mark.xfail(
-    strict=True,
-    reason="#720: an amended paste's refusal log line names the session by its stored code",
-)
 async def test_a_paste_that_fails_validation_writes_nothing(
     tmp_path, monkeypatch, round_format, named,
 ):
@@ -385,10 +376,6 @@ RACE_PASTE_MAX_NO_LAP = (
     ],
 )
 @pytest.mark.parametrize(("round_format", "named"), ROUND_NAMES)
-@pytest.mark.xfail(
-    strict=True,
-    reason="#720: an amended paste's refusal log line names the session by its stored code",
-)
 async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
     tmp_path, monkeypatch, paste, told, round_format, named,
 ):
@@ -586,11 +573,6 @@ async def test_there_is_one_format_and_the_amendment_uses_it(tmp_path, monkeypat
     [
         pytest.param(
             "NORMAL", "— round 3, Race —", id="normal",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#720: the open-amendment refusal names a normal round's session by its "
-                       "stored code",
-            ),
         ),
         pytest.param("SPRINT", "— round 3, Feature Race —", id="sprint"),
     ],
@@ -784,17 +766,9 @@ AMEND_REFUSALS = [
     pytest.param("no-results", "No results found", id="no-results"),
     pytest.param(
         "session-missing", "No Race session found", id="session-missing",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="#720: the missing-session refusal names the session by its stored code",
-        ),
     ),
     pytest.param(
         "session-missing-sprint", "No Feature Race session found", id="session-missing-sprint",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="#720: the missing-session refusal names the session by its stored code",
-        ),
     ),
     pytest.param("open-elsewhere", "<#5151>", id="open-elsewhere-in-the-division"),
 ]
@@ -851,10 +825,6 @@ async def test_every_results_rounds_amend_refusal_reaches_the_log_channel(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#720: the amendment's next paste prompt names a normal round's Race by the fixed map",
-)
 async def test_the_chosen_sessions_are_pasted_in_turn_and_written_together(tmp_path, monkeypatch):
     """A round's reports and appeals are reviewed together, so the sessions being corrected are
     re-entered one after another, in running order whatever order they were ticked in, and written

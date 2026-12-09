@@ -237,10 +237,6 @@ async def test_an_abandoned_amendment_is_put_back_as_it_was(tmp_path):
     [
         pytest.param(
             "NORMAL", "Race", id="normal",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#720: the lapse line names a normal round's session by its stored code",
-            ),
         ),
         pytest.param("SPRINT", "Feature Race", id="sprint"),
     ],
@@ -291,9 +287,6 @@ _REBUILT_PENDING = (
     ("stage", "rebuilt"),
     [("ONGOING", _REBUILT_RACING), ("PENDING_COMPLETION", _REBUILT_PENDING)],
     ids=["raced", "pending-completion"],
-)
-@pytest.mark.xfail(
-    strict=True, reason="#720: the restart's line names a normal round's session by its stored code",
 )
 async def test_an_amendment_with_nothing_to_put_back_is_recorded_neutrally(tmp_path, stage, rebuilt):
     """Alex started `/results rounds amend` of round 3 (Pro); at the restart there is nothing to

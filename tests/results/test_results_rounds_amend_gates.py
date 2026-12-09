@@ -503,11 +503,6 @@ async def test_a_manager_who_does_not_name_a_session_is_asked(tmp_path):
     [
         pytest.param(
             "NORMAL", ["Qualifying", "Race"], id="normal",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#720: the amendment's session picker names a normal round's sessions "
-                       "by the fixed map",
-            ),
         ),
         pytest.param("SPRINT", ["Feature Qualifying", "Feature Race"], id="sprint"),
     ],
@@ -532,10 +527,6 @@ async def test_only_the_sessions_the_round_has_are_offered(tmp_path, round_forma
     assert _offered(interaction) == offered
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#720: the amendment's session picker names a normal round's Race by the fixed map",
-)
 async def test_a_superseded_session_is_not_offered(tmp_path):
     """Amending it would write a correction onto results that were already replaced. Round 3 is
     a normal round, so its one session left is offered as its "Race" (#720)."""
@@ -648,10 +639,6 @@ async def test_a_choice_that_times_out_amends_nothing(tmp_path):
     interaction.guild.create_text_channel.assert_not_awaited()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#720: the closed picker names a normal round's sessions by the fixed map",
-)
 async def test_continuing_closes_the_picker_naming_the_sessions_in_racing_order(tmp_path):
     """Round 3 of Pro, a normal round, has a Qualifying and a Race. Manager runs
     `/results rounds amend` naming no session, ticks the Race, then the Qualifying, and presses

@@ -441,17 +441,9 @@ async def test_an_amendment_still_within_its_deadline_is_left_alone(tmp_path):
     [
         pytest.param(
             "NORMAL", '  season: 9, sessions: Race', id="normal",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#720: the sweep's lapse line names a normal round's Race by its stored code",
-            ),
         ),
         pytest.param(
             "SPRINT", '  season: 9, sessions: Feature Race', id="sprint",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#720: the sweep's lapse line names a sprint round's Feature Race by its stored code",
-            ),
         ),
     ],
 )
