@@ -140,11 +140,13 @@ def _grid_template(
     round_groups: bool = True,
     cell_groups: bool = True,
     round_flags: bool = True,
+    round_overlays: bool = False,
     highlights: bool = False,
     style: str | None = None,
 ):
     """A standings template declaring *rounds* round headings and, per row, either a
-    session cell per round (drivers) or *cars* cars per round (constructors)."""
+    session cell per round (drivers) or *cars* cars per round (constructors). With
+    *round_overlays*, each heading also draws its ``round_<z>_cancelled`` overlay, last."""
     root = etree.Element(f"{{{SVG_NS}}}svg")
     root.set("width", "1200")
     root.set("height", "675")
@@ -176,6 +178,8 @@ def _grid_template(
         etree.SubElement(parent, f"{{{SVG_NS}}}text").set("id", f"round_{z}_number")
         if round_flags:
             etree.SubElement(parent, f"{{{SVG_NS}}}image").set("id", f"round_{z}_flag")
+        if round_overlays:
+            etree.SubElement(parent, f"{{{SVG_NS}}}rect").set("id", f"round_{z}_cancelled")
 
     for index in range(1, rows + 1):
         row_parent = row_parents[index]
@@ -498,6 +502,45 @@ def test_a_mystery_round_draws_the_mystery_flag_rather_than_no_flag():
     spec = build_fill_spec(_drawing([_entry(1, cells={1: _cells()})], rounds=[heading]), root)
     assert spec.image_data["round_1_flag"] == ("flag", "Mystery")
     assert "round_1_flag" not in spec.remove
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#814: a standings round heading cannot be marked cancelled yet"
+)
+def test_a_cancelled_round_keeps_its_heading_overlay_and_a_live_one_loses_it():
+    """Rounds 1 and 2 under a template veiling both headings, round 2 cancelled: round 2 keeps
+    its overlay and round 1 loses it, and round 2's number and flag are filled all the same."""
+    root = _grid_template(1, 2, round_overlays=True)
+    headings = [
+        RoundHeading(ordinal=1, number="1", country="Australia"),
+        RoundHeading(ordinal=2, number="2", country="United Kingdom", cancelled=True),
+    ]
+    entry = _entry(1, cells={1: _cells(feature_race_result="1"), 2: _cells()})
+    spec = build_fill_spec(_drawing([entry], rounds=headings), root)
+
+    assert "round_1_cancelled" in spec.remove
+    assert "round_2_cancelled" not in spec.remove
+    assert "round_2_cancelled" not in spec.text
+    assert "round_2_cancelled" not in spec.empty
+    assert spec.text["round_2_number"] == "2"
+    assert spec.image_data["round_2_flag"] == ("flag", "United Kingdom")
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#814: a standings round heading cannot be marked cancelled yet"
+)
+def test_a_template_declaring_no_overlay_draws_a_cancelled_round_as_before():
+    """A template drawing no ``round_<z>_cancelled``, its one round cancelled: the heading is
+    drawn as any other, and the spec names no overlay to keep or remove."""
+    root = _grid_template(1, 1)
+    heading = RoundHeading(ordinal=1, number="1", country="United Kingdom", cancelled=True)
+    spec = build_fill_spec(_drawing([_entry(1, cells={1: _cells()})], rounds=[heading]), root)
+
+    assert spec.text["round_1_number"] == "1"
+    assert spec.image_data["round_1_flag"] == ("flag", "United Kingdom")
+    for field_ids in (spec.remove, spec.empty, spec.empty_quietly, spec.off_canvas):
+        assert "round_1_cancelled" not in field_ids
+    assert "round_1_cancelled" not in spec.text
 
 
 def test_driver_grid_cells_are_filled():
