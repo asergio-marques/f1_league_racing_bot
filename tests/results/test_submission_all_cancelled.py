@@ -1153,6 +1153,105 @@ async def test_a_discarded_standings_deletion_is_named_for_deletion_by_hand(
     assert "could not be deleted" in line and "delete it by hand" in line
 
 
+# ---------------------------------------------------------------------------
+# The latest standings posted again (#814, owner G: a round ended as not held is a cancellation)
+# ---------------------------------------------------------------------------
+
+_NOT_REPOSTED = "#814: a round ended as not held posts no standings again"
+#: Round 1's standings post, standing in Pro's standings channel before round 3 ends: below 9000,
+#: where the channel double's ids for the messages it is sent begin.
+ROUND_1_STANDINGS = 8901
+
+
+async def _round_1_raced(league: SeasonLeague) -> None:
+    """Pro's round 1, final, has results: Lewis first on 25 points and Max second on 18 in its
+    Feature Race, and its standings stand in Pro's standings channel as `ROUND_1_STANDINGS`."""
+    from leaguebot.framework.db.database import get_connection
+    from leaguebot.results.services.publishing.results_post_service import (
+        set_standings_message_id_on,
+    )
+    from tests.support.season_league import LEWIS, MAX, profile_id
+
+    rid = round_id(PRO, 1)
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "INSERT INTO session_results (round_id, division_id, session_type, status, "
+            "config_name, submitted_by, submitted_at) "
+            "VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', 'Standard', ?, ?)",
+            (rid, PRO, ADMIN_ID, league.clock.now.isoformat()),
+        )
+        for position, (user_id, points) in enumerate(((LEWIS, 25), (MAX, 18)), start=1):
+            await db.execute(
+                "INSERT INTO driver_standings_snapshots (round_id, division_id, "
+                "driver_user_id, driver_profile_id, standing_position, total_points) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (rid, PRO, user_id, profile_id(user_id), position, points),
+            )
+        await set_standings_message_id_on(
+            db, PRO, rid, ROUND_1_STANDINGS, message_ids=f"[{ROUND_1_STANDINGS}]",
+            channel_id=STANDINGS,
+        )
+        await db.commit()
+    league.channel(STANDINGS).seed(ROUND_1_STANDINGS, "round 1 standings")
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_REPOSTED)
+async def test_a_round_ended_not_held_reposts_the_latest_standings(tmp_path):
+    """Pro's round 1 is raced, Lewis on 25 points, and its standings stand in Pro's standings
+    channel (602). Round 3 ends cancelled when the admin types CANCELLED for its race, the last of
+    its sessions. Its change posts round 1's standings again, after results' notes and before the
+    calendar: a new message in 602 showing Lewis on 25 points, recorded as round 1's standings,
+    and the old post deleted after it."""
+    league = await _league(tmp_path)
+    await _round_1_raced(league)
+
+    await _cancel_the_race(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    [change] = [row for row in await change_rows(league.db_path)
+                if row["kind"] == ALL_CANCELLED_KIND]
+    names = [row["name"] for row in await step_rows(league.db_path, change["id"])]
+    assert (names.index("notify_standings") < names.index("redraw_standings")
+            < names.index("post_calendar"))
+    [row] = await league.rows(
+        "SELECT standings_message_id FROM round_standings_posts WHERE round_id = ?",
+        round_id(PRO, 1),
+    )
+    new = int(row["standings_message_id"])
+    channel = league.channel(STANDINGS)
+    assert new != ROUND_1_STANDINGS and ROUND_1_STANDINGS not in channel.messages
+    assert "<@101> — **25 pts**" in str(channel.messages[new].content)
+
+
+async def test_a_resubmission_ended_not_held_does_not_post_a_reposted_round_twice(
+    tmp_path, monkeypatch,
+):
+    """Round 4 of Pro, after round 3, is final, won by Max, its standings standing in the
+    standings channel (8802). Alex resubmits round 3 and types CANCELLED for both its sessions.
+    Round 4, now the latest raced round, has its standings worked out again and posted again by
+    the later rounds' repost the change already makes; the cancellation adds no second repost of
+    them: the change plans no `redraw_standings` and one standings job, and the standings channel
+    holds one post of round 4's standings, Max on 25 points."""
+    from tests.results.test_resubmission_changes import _changes, _type
+    from tests.results.test_review_open_change import STANDINGS_CHANNEL
+    from tests.support.review_league import MAX
+
+    league = await _resubmitting(tmp_path, monkeypatch)
+    await _seed_later_round(league)
+
+    await _type(league, "CANCELLED")
+    await _type(league, "CANCELLED")
+
+    assert await stopped_job(league.db_path) is None
+    [handed] = await _changes(league, ALL_CANCELLED_KIND)
+    names = [step["name"] for step in await step_rows(league.db_path, handed["id"])]
+    assert "redraw_standings" not in names
+    assert names.count("post_standings") == 1
+    standing = league.channel(STANDINGS_CHANNEL).messages.values()
+    assert sum(f"<@{MAX}> — **25 pts**" in str(post.content) for post in standing) == 1
+
+
 def test_every_change_that_posts_standings_hands_its_step_the_driver_names_hook(tmp_path):
     """Every change type the builder registers, the all-cancelled round's among them, builds its
     standings jobs, and its results jobs, with the driver names hook the builder signs up, so that
