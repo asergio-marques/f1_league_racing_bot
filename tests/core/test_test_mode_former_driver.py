@@ -170,7 +170,6 @@ def _doing(value: bool, name: str = "Racer") -> str:
         pytest.param(False, True, "fake driver", id="a fake driver by its ID"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="#803: the flag's line reads former_driver: False -> True")
 async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
     league, former, value, named_by
 ):

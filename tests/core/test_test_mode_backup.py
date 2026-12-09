@@ -349,7 +349,6 @@ async def test_a_save_that_fails_unexpectedly_reaches_the_failure_line(live, mon
     assert cog.bot.scheduler_service.events == ["pause", "resume"]
 
 
-@pytest.mark.xfail(strict=True, reason="#803: the save's line gives its size as size_kb")
 async def test_a_save_is_recorded(live):
     """A save changes what a restore brings back, so it is recorded (#482). Its line gives the
     backup's size in words, as the reply does: "size: N KB" (#803)."""

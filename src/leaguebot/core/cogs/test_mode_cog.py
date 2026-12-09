@@ -564,7 +564,7 @@ class TestModeCog(commands.Cog):
         )
         await self.bot.output_router.post_log(
             f"{interaction.user.display_name} (<@{interaction.user.id}>) | /test-mode backup save | Success\n"
-            f"  size_kb: {state.size_bytes // 1024}",
+            f"  size: {state.size_bytes // 1024} KB",
         )
         log.info(
             "backup save: by %s", interaction.user
