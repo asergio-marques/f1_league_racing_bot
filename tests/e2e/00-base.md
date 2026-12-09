@@ -263,7 +263,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     - **Log:**
       ```
       <you> | /signup channel | Success
-        channel: #signup
+        channel: #signup (was not set)
       ```
 
 ### The image outputs
