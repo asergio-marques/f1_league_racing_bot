@@ -453,7 +453,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.abort` | `/season abort`, and `/season cancel` before the season is raced (`CANCEL_BEFORE_RACED_STAGES`) | `end`: the driver pass and the season deleted | the swap of the `/driver` and `/signup` commands, signup channels, roles, portraits |
 | `season.wind_down` | a follow-on of what finished the last division | the season turned down to Pending completion | — |
 | `season.review.post` | `/season placements-review`, `config-review` | none: the question's row is its job's `record` | the review's posts and its expiry timer |
-| `season.review.take_down` | the expiry timer, start-up, a refused press, Approve | `forget`, which drops the row | — |
+| `season.review.take_down` | the expiry timer, start-up, a refused press, Approve | `forget`, which drops the row | before it: one `delete_messages` for every message of the review (`bulk_delete`), then `post_expiry` |
 | `season.configuration.confirm` | ✅ Confirm configuration | the stage, signup's kept settings, the audit entry | — |
 | `season.approve` | ✅ Approve | sessions, points snapshot, placements committed, the season Ongoing | arming, roles, lineups, calendars, the modules' opening posts |
 | `season.placements.confirm` | ✅ Confirm placements, mid-season | placements, the season back to Ongoing | roles, lineups |
