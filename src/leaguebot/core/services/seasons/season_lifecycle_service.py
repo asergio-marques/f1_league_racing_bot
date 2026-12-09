@@ -413,10 +413,20 @@ def driver_jobs(
 
 def steps_of_the_modules(hook: Hook, **handed: Any) -> dict[str, Step]:
     """The step definitions the modules hand back to *hook* (called with *handed*), merged by name,
-    so that core registers steps it does not name."""
+    so that core registers steps it does not name.
+
+    Two parts may hand back one name where they hand back the same step (two modules each handing
+    back `delete_replaced`), which is kept once. Where the two steps differ the merge raises
+    `ValueError` naming the step, as the change types are built at start-up: keeping the later
+    would run every job of that name under rules its planner did not mean."""
     steps: dict[str, Step] = {}
     for defined in hook.call(**handed):
-        steps.update(defined)
+        for name, step in defined.items():
+            if name in steps and steps[name] != step:
+                raise ValueError(
+                    f"two parts define the step {name!r} differently: {steps[name]!r} and {step!r}"
+                )
+            steps[name] = step
     return steps
 
 

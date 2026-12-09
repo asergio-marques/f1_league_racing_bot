@@ -55,8 +55,6 @@ def test_the_same_step_handed_back_by_two_parts_is_kept_once():
     assert steps[DELETE_REPLACED] == delete_replaced_step()
 
 
-@pytest.mark.xfail(strict=True, reason="#814: a step name two parts define differently is not "
-                                       "refused; the later silently replaces the earlier")
 def test_two_parts_defining_one_step_name_differently_are_refused():
     """Two parts hand back a step named `redraw` that runs differently. The merge refuses with an
     error naming `redraw`, rather than keep the later one."""
