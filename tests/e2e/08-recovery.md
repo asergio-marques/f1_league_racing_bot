@@ -584,7 +584,7 @@ bot is down.
 
 30. **Do:** `/results rounds amend division_name:Division 1 round_number:1 session:Race`
 
-    **Expect:** as `01-full-season.md` step 136:
+    **Expect:** as `01-full-season.md` step 137:
     - **Ack:** `Opening an amendment of a round's results`
     - **Then:** `✅ Amendment channel created: <#<amend channel id>>`
     - **Posts:** the channel **`amend-s1-division-1-r1`**, with the opening
