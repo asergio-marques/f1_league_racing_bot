@@ -244,6 +244,26 @@ async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
     ]
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#803: set-former-driver's description and value help still say 'former_driver flag'",
+)
+def test_the_command_and_its_value_name_the_former_driver_flag_in_words():
+    """The help Discord shows a manager beside `/test-mode set-former-driver` names the flag as
+    its reply does, "former-driver flag", in words, never by the column's name "former_driver"
+    (#803). The command's description reads "Manually set the former-driver flag on a driver
+    profile (test mode only).", and its `value` option's "The new value for the former-driver
+    flag."; the `user` option's help names no flag and is left as it is."""
+    command = test_mode_cog.TestModeCog.set_former_driver
+    described = {parameter.name: parameter.description for parameter in command.parameters}
+
+    assert command.description == (
+        "Manually set the former-driver flag on a driver profile (test mode only)."
+    )
+    assert described["value"] == "The new value for the former-driver flag."
+    assert all("former_driver" not in text for text in [command.description, *described.values()])
+
+
 async def _test_mode_off(league) -> None:
     async with get_connection(league.db_path) as db:
         await db.execute("UPDATE server_configs SET test_mode_active = 0")
