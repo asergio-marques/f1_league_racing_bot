@@ -194,7 +194,6 @@ async def _assert_one_refusal_line(league, command: str, said: str) -> None:
     assert said in line
 
 
-@pytest.mark.xfail(strict=True, reason="#803: /signup channel's line does not yet say it replaced no channel")
 async def test_setting_a_free_channel_stores_it(tmp_path):
     """The regression: this raised `NameError` before reaching the store. The league held no
     signup channel, so the Success line gives the new one and that it replaced none:
@@ -427,7 +426,6 @@ async def test_an_unforeseen_refusal_keeps_the_channel_and_names_the_fault(tmp_p
     assert "Discord refused or failed a request from the bot" in line
 
 
-@pytest.mark.xfail(strict=True, reason="#803: /signup channel's line does not yet give the channel it replaced")
 async def test_moving_the_signup_channel_sets_the_new_before_clearing_the_old(tmp_path):
     """#481: the league's signup channel is 650 and the manager moves it to 700. Discord is
     asked to set 700's overwrites first and only then to clear 650's, so a refusal on 700 can

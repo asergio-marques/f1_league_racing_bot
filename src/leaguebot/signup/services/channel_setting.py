@@ -94,6 +94,7 @@ from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.posting.standing_posts import posted_in
 from leaguebot.framework.utils.interaction_errors import describe_fault
 from leaguebot.framework.utils.league_server import league_guild
+from leaguebot.framework.utils.log_lines import NOT_SET, replaced
 from leaguebot.signup.services.channel_uses import channel_needs
 from leaguebot.signup.services.closing_steps import CLOSED_NOTICE, POST_CLOSED
 from leaguebot.signup.services.information_post import post_information
@@ -517,7 +518,11 @@ def channel_setting(
                     "SIGNUP_CHANNEL_SET", {"channel_id": old_id}, {"channel_id": new_id}
                 ),
             ),
-            details=(f"channel: #{payload['channel_name']}",),
+            details=(
+                "channel: " + replaced(
+                    f"#{payload['channel_name']}", NOT_SET if old_id is None else f"<#{old_id}>"
+                ),
+            ),
             result={"old_channel_id": old_id},
             then=tuple(then),
         )
