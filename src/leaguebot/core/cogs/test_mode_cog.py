@@ -338,11 +338,11 @@ class TestModeCog(commands.Cog):
 
     @test_mode.command(
         name="set-former-driver",
-        description="Manually set the former_driver flag on a driver profile (test mode only).",
+        description="Manually set the former-driver flag on a driver profile (test mode only).",
     )
     @app_commands.describe(
         user="The driver whose flag is being updated: a mention or an ID, a fake driver's too.",
-        value="The new value for the former_driver flag.",
+        value="The new value for the former-driver flag.",
     )
     @league_admin_only
     async def set_former_driver(

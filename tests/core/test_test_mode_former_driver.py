@@ -159,11 +159,6 @@ def _doing(value: bool, name: str = "Racer") -> str:
     return f"Setting **{name}**'s former-driver flag to **{value}**"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#803: set-former-driver's reply still says 'former_driver flag' and gives the flag "
-    "as True or False",
-)
 @pytest.mark.parametrize(
     "former, value, named_by",
     [
@@ -246,10 +241,6 @@ async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
     ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#803: set-former-driver's description and value help still say 'former_driver flag'",
-)
 def test_the_command_and_its_value_name_the_former_driver_flag_in_words():
     """The help Discord shows a manager beside `/test-mode set-former-driver` names the flag as
     its reply does, "former-driver flag", in words, never by the column's name "former_driver"
@@ -373,10 +364,6 @@ async def test_it_is_judged_again_as_it_starts(league, meanwhile):
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#803: the discard notice still gives the former-driver flag as True or False",
-)
 async def test_a_fault_in_the_save_saves_neither_the_flag_nor_its_audit(league):
     """The server is in test mode; Racer holds a profile whose flag is false. Admin (77) runs the
     command for Racer with true, and the audit entry's write fails on the database as the queue

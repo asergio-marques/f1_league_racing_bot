@@ -152,12 +152,12 @@ def _outcome(ctx: OutcomeContext) -> str:
     if saved.get("refused"):
         return str(saved["refused"])
     if not saved.get("saved"):
-        return NOT_CHANGED.format(name=ctx.payload["name"], was=ctx.payload.get("was"))
+        return NOT_CHANGED.format(name=ctx.payload["name"], was=_words(bool(ctx.payload.get("was"))))
     return (
-        f"✅ former_driver flag updated.\n"
+        f"✅ former-driver flag updated.\n"
         f"   User     : {ctx.payload['name']}\n"
-        f"   Old value: {saved['old']}\n"
-        f"   New value: {saved['new']}"
+        f"   Old value: {_words(bool(saved['old']))}\n"
+        f"   New value: {_words(bool(saved['new']))}"
     )
 
 
