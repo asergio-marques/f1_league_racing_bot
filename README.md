@@ -301,9 +301,10 @@ that log-channel line to whoever hosts the bot. The full detail is in the host's
 
 **The log channel records everything that acts, whoever uses it.** Every command, button and
 form that changes something, or tries to, writes its outcome there: a success with the values
-it set, in words, and for a setting the value each replaced, a refusal as *"⛔ `/signup open` refused for Alex (@Alex) — Signups are already
-open."*, a failure, and a confirmation cancelled (*"↩️ … cancelled by …"*) or left to lapse
-(*"⌛ … lapsed unconfirmed (started by …)"*). A refusal, a cancel or a lapse names the member
+it set, in words (and, for a setting, the value each replaced), a refusal as *"⛔ `/signup open`
+refused for Alex (@Alex) — Signups are already open."*, a failure, and a confirmation cancelled
+(*"↩️ … cancelled by …"*) or left to lapse (*"⌛ … lapsed unconfirmed (started by …)"*). A
+refusal, a cancel or a lapse names the member
 by their display name on the server and their mention, which notifies nobody. Views, lists,
 previews and the hub's About change nothing and record nothing. A refusal to someone on
 another server, to a command used in a direct message, or made before `/bot init` or after
@@ -442,7 +443,7 @@ The team list always holds the **Reserve** team, which has unlimited seats and c
 | `/bot interaction-role` | `role` | The role permitted to use bot commands |
 | `/bot admin-role` | `role` | The role that governs the bot and may undo a league entire |
 
-Each changes **one** setting and leaves everything else exactly as it stands — the other three settings, your module switches, and test mode. Each change is recorded in the log channel and audited, each giving the new value and the one it replaced, as `/bot init` is with the four settings it takes. The command answers at once that the change is under way, then updates that reply once it has run.
+Each changes **one** setting and leaves everything else exactly as it stands — the other three settings, your module switches, and test mode. Each change is recorded in the log channel, giving the new value and the one it replaced, and audited, as `/bot init`'s four settings are. The command answers at once that the change is under way, then updates that reply once it has run.
 
 > **These are deliberately usable from any channel, and by a server administrator as well as by a league admin.** They exist for when one of the four settings is wrong — a log channel deleted, an interaction channel archived, either role removed by mistake. Requiring the interaction channel or a league role to run them would lock you out of the very failure they repair, and requiring the league admin role would leave a server that has lost it with no way to set one. These five commands are the only place Discord's Administrator permission reaches the bot at all. For the same reason, each of the four may overtake a stopped job at the head of the league's lane — the stopped job stays stopped, but a repair asked behind it need not wait with everything else.
 
