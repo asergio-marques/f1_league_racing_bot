@@ -296,7 +296,7 @@ command checks the file it names. A filename is always a file **inside** the con
     - **Log:**
       ```
       <you> | /images config template-directory | Success
-        Template directory: resources/league/e2e/templates
+        Template directory: resources/league/e2e/templates (was resources/defaults/templates)
       ```
 
 11. **The same folder again.** **Do:** `/images config template-directory directory:resources/league/e2e/templates`
@@ -330,7 +330,7 @@ command checks the file it names. A filename is always a file **inside** the con
     - **Log:**
       ```
       <you> | /images template calendar | Success
-        Calendar template: e2e_calendar_template.svg
+        Calendar template: e2e_calendar_template.svg (was calendar_template.svg)
       ```
 
 14. **Do:** `/images test calendar division:Division 1`
@@ -450,8 +450,11 @@ command checks the file it names. A filename is always a file **inside** the con
     - **Log:**
       ```
       <you> | /images template <command> | Success
-        <Label> template: <filename>
+        <Label> template: <filename> (was <the shipped filename>)
       ```
+
+    where `<the shipped filename>` is the row's filename without `e2e_`, the filename
+    step 4 shows.
 
     and for each preview, every `✅` line and no `❌`, the rule under the heading of the
     pictures named **green** and every other part of them as before the change. A weather
@@ -490,8 +493,9 @@ command checks the file it names. A filename is always a file **inside** the con
     Parts C to E use them.
 
     **Expect**, for each: the acknowledgement, reply and log line of step 23 with the shipped
-    filename; each preview's heading rule **red** again, but the race results picture's, which
-    stays green.
+    filename, the line giving the row's `e2e_` filename as the one it replaced
+    (`Lineup template: lineup_template.svg (was e2e_lineup_template.svg)`); each preview's
+    heading rule **red** again, but the race results picture's, which stays green.
 
 27. **A refusal: the shipped folder, with league filenames still named.** **Do:**
     `/images config template-directory directory:resources/defaults/templates`
@@ -554,8 +558,10 @@ otherwise:
 - **Log:**
   ```
   <you> | /images config <command> | Success
-    <Label>: <value>
+    <Label>: <value> (was <the folder it held>)
   ```
+  where `<the folder it held>` is the row's shipped default in steps 29 to 37, and the folder
+  an earlier step set for that command otherwise, as steps 39, 42 and 44 give it.
 
 **A notice of a fallback** in a preview sits under `  Artwork not supplied by the league ×<n>`; no
 line names the template by its key (`lineup_template`, `calendar_template`, …). A notice met once
@@ -690,7 +696,8 @@ nothing and raises no notice.
     **Expect**, for each: the answer above, the value `resources/league/e2e/nowhere`, with
     `⚠️ Nothing is there yet — files placed there later will be picked up.` and
     ``Searched: `<checkout>/resources/league/e2e/nowhere` ``. Nothing is refused, and the log line
-    says `Success`.
+    says `Success`, the folder it replaced being the one steps 29 to 37 set for the command
+    (`Team badges: resources/league/e2e/nowhere (was resources/league/e2e/teams)`).
 
 40. **Do:** `/images test lineup division:Division 1`
 
@@ -720,7 +727,8 @@ nothing and raises no notice.
 42. **A file, not a folder.** **Do:**
     `/images config team-image-directory directory:resources/league/e2e/teams/alp.svg`
 
-    **Expect:** the answer above with `⚠️ That path exists but is not a directory.`; then
+    **Expect:** the answer above with `⚠️ That path exists but is not a directory.`, the line
+    `Team badges: resources/league/e2e/teams/alp.svg (was resources/league/e2e/nowhere)`; then
     `/images config view` shows
     ``  ⚠️ Team badges: `resources/league/e2e/teams/alp.svg` — this is a file, not a folder. Point the bot at the right folder with `/images config team-image-directory`.``
 
@@ -741,7 +749,8 @@ nothing and raises no notice.
     default: `/images config <command> directory:<shipped default>`
 
     **Expect**, for each: the answer above with `✅ Resolves.` — every `resources/league/<class>`
-    folder is there, kept by its `.gitkeep`.
+    folder is there, kept by its `.gitkeep` — the line giving the folder it replaced as
+    `resources/league/e2e/nowhere`, but Team badges' as `resources/league/e2e/teams/alp.svg`.
 
 45. **Do:** `/images test lineup division:Division 1`, then
     `/images test calendar division:Division 1`
@@ -801,7 +810,7 @@ The calendar is the preview that shows the first three: every round's date and t
     - **Log:**
       ```
       <you> | /images config time-zone | Success
-        Time zone: Asia/Tokyo
+        Time zone: Asia/Tokyo (was UTC)
       ```
 
 50. **Do:** `/images test calendar division:Division 1`
@@ -818,7 +827,7 @@ The calendar is the preview that shows the first three: every round's date and t
     - **Log:**
       ```
       <you> | /images config time-format | Success
-        Clock format: 12-hour (2:30 PM) (12H)
+        Clock format: 12-hour (2:30 PM) (was 24-hour (14:30))
       ```
 
 52. **Do:** `/images test calendar division:Division 1`
@@ -833,7 +842,7 @@ The calendar is the preview that shows the first three: every round's date and t
     - **Log:**
       ```
       <you> | /images config date-format | Success
-        Date format: 2026-06-14 (YYYY_MM_DD)
+        Date format: 2026-06-14 (was Sun 14 Jun 2026)
       ```
 
 54. **Do:** `/images test calendar division:Division 1`, then
@@ -860,12 +869,13 @@ The calendar is the preview that shows the first three: every round's date and t
 
     **Expect:**
     - the time zone: **Ack** ``Setting the time zone to `UTC` ``; **Then** step 49's reply with
-      `UTC`; **Log** `Time zone: UTC` beneath the success line;
+      `UTC`; **Log** `Time zone: UTC (was Asia/Tokyo)` beneath the success line;
     - the clock: **Ack** `Setting the clock format to **24-hour (14:30)**`; **Then**
-      `✅ Clock format set to **24-hour (14:30)**.`; **Log** `Clock format: 24-hour (14:30) (24H)`;
+      `✅ Clock format set to **24-hour (14:30)**.`; **Log**
+      `Clock format: 24-hour (14:30) (was 12-hour (2:30 PM))`;
     - the date: **Ack** `Setting the date format to **Sun 14 Jun 2026**`; **Then**
       `✅ Date format set to **Sun 14 Jun 2026**.`; **Log**
-      `Date format: Sun 14 Jun 2026 (DDD_DD_MON_YYYY)`.
+      `Date format: Sun 14 Jun 2026 (was 2026-06-14)`.
 
 57. **The same values again.** **Do:** `/images config time-zone zone:UTC`, then
     `/images config date-format style:Sun 14 Jun 2026`
@@ -881,7 +891,7 @@ The calendar is the preview that shows the first three: every round's date and t
       and
       ```
       <you> | /images config date-format | Nothing changed
-        Date format: Sun 14 Jun 2026 (DDD_DD_MON_YYYY)
+        Date format: Sun 14 Jun 2026
       ```
 
 58. **Do:** `/images test calendar division:Division 1`
@@ -922,7 +932,7 @@ is measured on it; the lighter band gives the lowest figure for any colour light
     - **Log:**
       ```
       <you> | /images config fastest-lap-colour | Success
-        Fastest-lap colour: #00FF00
+        Fastest-lap colour: #00FF00 (was #A020F0)
       ```
 
 62. **Do:** `/images test results division:Division 1 round:1`
@@ -941,7 +951,7 @@ is measured on it; the lighter band gives the lowest figure for any colour light
       Contrast against the background behind the fastest lap (`#14171C`): **1.10:1**
       ⚠️ That is below 4.5:1, the threshold at which text of this size stays legible. The colour is stored all the same — it is your league's to choose.
       ```
-    - **Log:** the success line with `Fastest-lap colour: #202020` beneath it.
+    - **Log:** the success line with `Fastest-lap colour: #202020 (was #00FF00)` beneath it.
 
 64. **Do:** `/images test results division:Division 1 round:1`
 
@@ -950,7 +960,8 @@ is measured on it; the lighter band gives the lowest figure for any colour light
 
 65. **Do:** `/images config fastest-lap-colour colour:#00FF00`
 
-    **Expect:** step 61's acknowledgement, reply and line. Part E uses this colour; Part G puts
+    **Expect:** step 61's acknowledgement and reply, and its line with
+    `Fastest-lap colour: #00FF00 (was #202020)` beneath it. Part E uses this colour; Part G puts
     the base's back.
 
 ---
@@ -1014,7 +1025,7 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Log:**
       ```
       <you> | /images config per-tier-colour-toggle | Success
-        Per-tier colours: on
+        Per-tier colours: on (was off)
       ```
 
 70. **The same again.** **Do:** `/images config per-tier-colour-toggle enable:True`
@@ -1047,7 +1058,7 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Log:**
       ```
       <you> | /images config toggle | Success
-        Calendar image output: disabled
+        Calendar image output: disabled (was enabled)
       ```
     - **Posts:** none.
 
@@ -1080,7 +1091,7 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Log:**
       ```
       <you> | /images config per-tier-set-colour | Success
-        Tier colour: Division 1 / accent = #0D2B4F
+        Tier colour: Division 1 / accent = #0D2B4F (was not set)
       ```
 
 75. **A refusal: a pasted block with faulty lines.** **Do:**
@@ -1130,7 +1141,7 @@ per-tier colours are off and no template marks the slot. The next spec's restore
       ```
       <you> | /images config per-tier-bulk-colour | Success
         Tier colours: Division 2
-        accent = #3B0D4F
+        accent = #3B0D4F (was not set)
       ```
 
 77. **Do:** `/images config toggle aspect:Calendar`
@@ -1141,7 +1152,7 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Log:**
       ```
       <you> | /images config toggle | Success
-        Calendar image output: enabled
+        Calendar image output: enabled (was disabled)
       ```
 
 78. **Do:** `/images test calendar division:Division 1`, then
@@ -1221,7 +1232,8 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Log:**
       ```
       <you> | /images config colour-xml-import | Success
-        Division 1: 1 colour(s)
+        Division 1:
+          accent = #1B5E20 (was #0D2B4F)
         passed over:
           `Division 2`: `accent` is given twice, as #4E342E and #000000.
           `---` is not a division name the bot can store colours under.
@@ -1255,8 +1267,10 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Log:**
       ```
       <you> | /images config colour-xml-import | Success
-        Division 1: 1 colour(s)
-        Division 2: 1 colour(s)
+        Division 1:
+          accent = #0D2B4F (was #1B5E20)
+        Division 2:
+          accent = #3B0D4F
       ```
 
 85. **The same file again.** **Do:** `/images config colour-xml-import file:e2e-palette.xml`
@@ -1266,8 +1280,10 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Log:**
       ```
       <you> | /images config colour-xml-import | Nothing changed
-        Division 1: 1 colour(s)
-        Division 2: 1 colour(s)
+        Division 1:
+          accent = #0D2B4F
+        Division 2:
+          accent = #3B0D4F
       ```
 
 86. **The same single colour again.** **Do:**
@@ -1309,7 +1325,7 @@ per-tier colours are off and no template marks the slot. The next spec's restore
       ```
       Each tier's palette is painted onto the background before it is measured; nothing on the
       race template takes the `accent` slot, so both tiers read alike.
-    - **Log:** the success line with `Fastest-lap colour: #00E676` beneath it.
+    - **Log:** the success line with `Fastest-lap colour: #00E676 (was #00FF00)` beneath it.
 
     **Then do:** `/images test results division:Division 1 round:1`
 
@@ -1330,7 +1346,7 @@ per-tier colours are off and no template marks the slot. The next spec's restore
     - **Log:**
       ```
       <you> | /images config per-tier-colour-toggle | Success
-        Per-tier colours: off
+        Per-tier colours: off (was on)
       ```
 
 91. **Do:** `/images test calendar division:Division 1`
@@ -1381,7 +1397,7 @@ their refusals and their record. No view shows them while the season is under wa
     - **Log:**
       ```
       <you> | /images use-pfp toggle | Success
-        Discord profile pictures: enabled
+        Discord profile pictures: enabled (was disabled)
       ```
 
 95. **Do:** `/images test lineup division:Division 1`
@@ -1454,7 +1470,7 @@ their refusals and their record. No view shows them while the season is under wa
      - **Log**, written once the daily job is scheduled:
        ```
        <you> | /images use-pfp daily-toggle | Success
-         Time of day: 03:00 UTC
+         Time of day: 03:00 UTC (was off)
        ```
      The acknowledgement is a new message, seen by you alone, beneath the question — the press
      was already answered by taking the buttons down — and it is that message which is updated
@@ -1468,7 +1484,7 @@ their refusals and their record. No view shows them while the season is under wa
      - **Log:**
        ```
        <you> | /images use-pfp prerender-toggle | Success
-         Pre-render portrait updates: disabled
+         Pre-render portrait updates: disabled (was enabled)
        ```
 
 102. **A refusal: now the daily update is the only trigger.** **Do:** `/images use-pfp daily-toggle`
@@ -1489,7 +1505,8 @@ their refusals and their record. No view shows them while the season is under wa
      **Expect:**
      - **Ack:** `Turning **Pre-render portrait updates** on`
      - **Then:** `✅ **Pre-render portrait updates** enabled.`
-     - **Log:** the success line with `Pre-render portrait updates: enabled` beneath it.
+     - **Log:** the success line with `Pre-render portrait updates: enabled (was disabled)`
+       beneath it.
 
 105. **Do:** `/images use-pfp daily-toggle`
 
@@ -1499,7 +1516,7 @@ their refusals and their record. No view shows them while the season is under wa
      - **Log:**
        ```
        <you> | /images use-pfp daily-toggle | Success
-         Daily driver-portrait updates: disabled
+         Daily driver-portrait updates: disabled (was enabled)
        ```
 
 106. **Do:** `/images use-pfp toggle`
@@ -1510,7 +1527,7 @@ their refusals and their record. No view shows them while the season is under wa
      - **Log:**
        ```
        <you> | /images use-pfp toggle | Success
-         Discord profile pictures: disabled
+         Discord profile pictures: disabled (was enabled)
        ```
 
      Portraits are off, pre-render updates on, daily updates off at `03:00`: as the base had them.
@@ -1531,7 +1548,8 @@ spec put in `resources/league/`.
 108. **Do:** `/images template calendar filename:calendar_template.svg`
 
      **Expect:** step 23's acknowledgement, reply and line for `calendar`, `Calendar` and
-     `calendar_template.svg`.
+     `calendar_template.svg`, the line giving `e2e_calendar_template.svg` as the filename it
+     replaced.
 
      **Then do:** `/images test calendar division:Division 1`
 
@@ -1540,7 +1558,8 @@ spec put in `resources/league/`.
 109. **Do:** `/images template results-race filename:results_race_template.svg`
 
      **Expect:** step 23's acknowledgement, reply and line for `results-race`, `Results — race`
-     and `results_race_template.svg`.
+     and `results_race_template.svg`, the line giving `e2e_results_race_template.svg` as the
+     filename it replaced.
 
      **Then do:** `/images test results division:Division 1 round:1`
 
@@ -1559,7 +1578,7 @@ spec put in `resources/league/`.
      - **Log:**
        ```
        <you> | /images config template-directory | Success
-         Template directory: resources/defaults/templates
+         Template directory: resources/defaults/templates (was resources/league/e2e/templates)
        ```
 
 111. **Do:** `/images config fastest-lap-colour colour:#A020F0`
@@ -1572,7 +1591,7 @@ spec put in `resources/league/`.
        Contrast against the background behind the fastest lap (`#14171C`): **3.39:1**
        ⚠️ That is below 4.5:1, the threshold at which text of this size stays legible. The colour is stored all the same — it is your league's to choose.
        ```
-     - **Log:** the success line with `Fastest-lap colour: #A020F0` beneath it.
+     - **Log:** the success line with `Fastest-lap colour: #A020F0 (was #00E676)` beneath it.
 
      **Then do:** `/images test results division:Division 1 round:1`
 

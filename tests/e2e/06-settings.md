@@ -723,7 +723,7 @@ time zone is free text, autocompleted, and checked.
     - **Log:**
       ```
       <you> | /images config time-zone | Success
-        Time zone: Asia/Tokyo
+        Time zone: Asia/Tokyo (was UTC)
       ```
 
 54. **The same again.** **Do:** `/images config time-zone zone:Asia/Tokyo`
@@ -745,7 +745,7 @@ time zone is free text, autocompleted, and checked.
     - **Log:**
       ```
       <you> | /images config time-format | Success
-        Clock format: 12-hour (2:30 PM) (12H)
+        Clock format: 12-hour (2:30 PM) (was 24-hour (14:30))
       ```
 
 56. **Do:** `/images config date-format style:2026-06-14`
@@ -756,7 +756,7 @@ time zone is free text, autocompleted, and checked.
     - **Log:**
       ```
       <you> | /images config date-format | Success
-        Date format: 2026-06-14 (YYYY_MM_DD)
+        Date format: 2026-06-14 (was Sun 14 Jun 2026)
       ```
 
 57. **The same again.** **Do:** `/images config date-format style:2026-06-14`
@@ -767,7 +767,7 @@ time zone is free text, autocompleted, and checked.
     - **Log:**
       ```
       <you> | /images config date-format | Nothing changed
-        Date format: 2026-06-14 (YYYY_MM_DD)
+        Date format: 2026-06-14
       ```
 
 58. **Do:** `/images config view`
@@ -825,7 +825,7 @@ time zone is free text, autocompleted, and checked.
     - **Log:**
       ```
       <you> | /images config time-zone | Success
-        Time zone: UTC
+        Time zone: UTC (was Asia/Tokyo)
       ```
 
 62. **Do:** `/images config time-format clock:24-hour (14:30)`
@@ -836,7 +836,7 @@ time zone is free text, autocompleted, and checked.
     - **Log:**
       ```
       <you> | /images config time-format | Success
-        Clock format: 24-hour (14:30) (24H)
+        Clock format: 24-hour (14:30) (was 12-hour (2:30 PM))
       ```
 
 63. **Do:** `/images config date-format style:Sun 14 Jun 2026`
@@ -847,7 +847,7 @@ time zone is free text, autocompleted, and checked.
     - **Log:**
       ```
       <you> | /images config date-format | Success
-        Date format: Sun 14 Jun 2026 (DDD_DD_MON_YYYY)
+        Date format: Sun 14 Jun 2026 (was 2026-06-14)
       ```
 
 64. **Do:** `/images config view`
