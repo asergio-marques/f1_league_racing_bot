@@ -313,9 +313,10 @@ async def test_a_re_arming_whose_round_can_no_longer_be_cancelled_is_dropped(tmp
 # ── A league manager's `/round rearm` ───────────────────────────────────────────────
 
 
-@pytest.mark.parametrize(
-    "case", ("still to be run", "raced", "called off", "raced, no clean-up to arm")
-)
+@pytest.mark.parametrize("case", [
+    pytest.param(case)
+    for case in ("still to be run", "raced", "called off", "raced, no clean-up to arm")
+])
 async def test_a_manager_s_re_arming_replies_and_logs_what_it_armed(tmp_path, case):
     """Weather and attendance on, save (raced, no clean-up to arm) where both are off. A league
     manager runs `/round rearm` for Pro's round 3, which is (still to be run) Not run, 90 days

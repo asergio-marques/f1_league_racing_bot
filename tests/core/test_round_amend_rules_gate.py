@@ -922,7 +922,7 @@ async def test_a_round_amend_logs_the_values_it_set(tmp_path):
     values = line.split("\n", 1)[1] if "\n" in line else ""
     assert "Bahrain International Circuit" in values, "the old value is not stated"
     assert NEW_TRACK in values, "the new value is not stated"
-    assert f"  track: {NEW_TRACK} (was Bahrain International Circuit)" in values.splitlines()
+    assert f"  track: Bahrain International Circuit \u2192 {NEW_TRACK}" in values.splitlines()
     assert "track_name" not in values
 
 
@@ -946,7 +946,7 @@ async def test_a_confirmed_round_amend_whose_reply_fails_still_records_what_chan
         assert (await cursor.fetchone())["track_name"] == NEW_TRACK
     [success] = _lines(cog)
     assert success.startswith(f"Manager (<@{USER_ID}>) | /round amend | Success\n")
-    assert f"  track: {NEW_TRACK} (was Bahrain International Circuit)" in success.splitlines()
+    assert f"  track: Bahrain International Circuit \u2192 {NEW_TRACK}" in success.splitlines()
 
 
 @pytest.mark.parametrize(
