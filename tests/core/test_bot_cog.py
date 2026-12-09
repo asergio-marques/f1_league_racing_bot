@@ -260,14 +260,22 @@ async def _ask_init(
 
 def _init_line(*, admin_name: str = "Stewards", named: str = None, log_channel: int = CONFIGURED_LOG,
                interaction_channel: int = CONFIGURED_CHANNEL) -> str:
-    """`/bot init`'s success line as the log channel takes it, the mentions wrapped."""
+    """`/bot init`'s success line as the log channel takes it, each setting named in words
+    (#803), the mentions wrapped."""
     return (
         f"{named or _NAMED} | /bot init | Success\n"
-        f"  league_admin_role: {admin_name} (`<@&{CONFIGURED_ADMIN_ROLE}>`)\n"
-        f"  interaction_role: Stewards (`<@&{CONFIGURED_ROLE}>`)\n"
-        f"  interaction_channel: <#{interaction_channel}>\n"
-        f"  log_channel: <#{log_channel}>"
+        f"  league admin role: {admin_name} (`<@&{CONFIGURED_ADMIN_ROLE}>`)\n"
+        f"  interaction role: Stewards (`<@&{CONFIGURED_ROLE}>`)\n"
+        f"  interaction channel: <#{interaction_channel}>\n"
+        f"  log channel: <#{log_channel}>"
     )
+
+
+#: Why `/bot init`'s line fails until its keys are words (#803).
+_INIT_IN_WORDS = "#803: /bot init's line names each setting by its payload key"
+
+#: Why the four settings' lines fail until they are words with what they replaced (#803).
+_SETTING_IN_WORDS = "#803: a /bot setting's line names its column, with no value replaced"
 
 
 async def test_bot_init_configures_an_unconfigured_server(tmp_path):
@@ -501,6 +509,7 @@ async def _init_configured(tmp_path) -> tuple[Any, MagicMock]:
     return bot, interaction
 
 
+@pytest.mark.xfail(strict=True, reason=_INIT_IN_WORDS)
 async def test_bot_init_s_line_names_the_league_admin_role(tmp_path):
     """The line lists all four settings it saved, the league admin role among them (#482), and is
     written to the log channel `/bot init` has just set, so that it is told about itself."""
@@ -632,6 +641,7 @@ async def test_bot_init_on_a_second_server_is_refused_and_writes_nothing(tmp_pat
     assert await _audit_rows(db_path) == []
 
 
+@pytest.mark.xfail(strict=True, reason=_INIT_IN_WORDS)
 async def test_a_pack_frees_the_server_for_another(tmp_path):
     """The claim is the configuration row's `server_id`, and `/bot pack` clears it (#247).
 
@@ -679,6 +689,7 @@ async def test_a_pack_frees_the_server_for_another(tmp_path):
     assert await stopped_job(db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason=_INIT_IN_WORDS)
 async def test_a_lost_race_to_another_server_names_the_other_server(tmp_path, caplog):
     """No server is claimed yet. An administrator on the league's server runs `/bot init`, and a
     member on another server ("rival", id 8) runs it too before the queue has run the first. The
@@ -721,6 +732,7 @@ async def test_a_lost_race_to_another_server_names_the_other_server(tmp_path, ca
 
 
 @pytest.mark.parametrize("judged_by", ["check", "save"])
+@pytest.mark.xfail(strict=True, reason=_INIT_IN_WORDS)
 async def test_a_second_bot_init_queued_behind_the_first_is_refused_as_it_starts(
     tmp_path, judged_by
 ):
@@ -1061,6 +1073,7 @@ async def test_a_setting_command_is_audited_with_the_value_it_replaced(
     [pytest.param(*s, id=s[1])
      for s in _SETTINGS],
 )
+@pytest.mark.xfail(strict=True, reason=_SETTING_IN_WORDS)
 async def test_a_setting_command_is_acknowledged_then_answered_and_logged_in_today_s_words(
     tmp_path, attribute, column, factory, new_id
 ):
@@ -1068,7 +1081,8 @@ async def test_a_setting_command_is_acknowledged_then_answered_and_logged_in_tod
     role. They are answered at once with the queue's acknowledgement, and nothing is written
     until the queue runs the change; then the acknowledgement is updated to today's reply, and
     today's line is written to the log channel as it stands after the save, so that a new log
-    channel is told about itself."""
+    channel is told about itself: it names the setting in words and gives the channel or role the
+    seed held as the one it replaced (#803)."""
     from tests.support.change_queue import acknowledgement, run_queue
 
     db_path = await _make_db(tmp_path)
@@ -1091,7 +1105,8 @@ async def test_a_setting_command_is_acknowledged_then_answered_and_logged_in_tod
     assert _said(interaction)[-1] == f"✅ **{label}** set to {chosen.mention}."
     log_channel = new_id if column == "log_channel_id" else CONFIGURED_LOG
     assert _delivered(bot, log_channel) == [
-        f"{_NAMED} | {command} | Success\n  {column}: {_shown(column, new_id)}"
+        f"{_NAMED} | {command} | Success\n"
+        f"  {label.lower()}: {_shown(column, new_id)} (was {_shown(column, _AUDITED[column][2])})"
     ]
 
 
@@ -1227,14 +1242,16 @@ async def test_a_core_setting_saves_its_value_and_audit_together(
                      id="league_admin_role_id"),
     ],
 )
+@pytest.mark.xfail(strict=True, reason=_SETTING_IN_WORDS)
 async def test_a_role_set_to_the_role_it_holds_is_answered_nothing_changed(
     tmp_path, attribute, column, held
 ):
     """The league's server is set up, its hub set to a channel the server finds; an administrator
     sets the interaction role, or the league admin role, to the role it already holds. The change
     is acknowledged and run, and answered "Nothing changed" in `setting_change`'s way: the reply
-    says the role already holds the setting, the log channel gets a "Nothing changed" line, no
-    audit entry is written, and the hub's permissions are not set again (decision 163, p3)."""
+    says the role already holds the setting, the log channel gets a "Nothing changed" line naming
+    the setting in words and the role alone, with no value replaced (#803), no audit entry is
+    written, and the hub's permissions are not set again (decision 163, p3)."""
     from tests.support.change_queue import run_queue
 
     db_path = await _make_db(tmp_path)
@@ -1254,7 +1271,7 @@ async def test_a_role_set_to_the_role_it_holds_is_answered_nothing_changed(
     assert (await _row(db_path))[column] == held
     assert _said(interaction)[-1] == f"ℹ️ Nothing changed: **{label}** is already <@&{held}>."
     assert _delivered(bot, CONFIGURED_LOG) == [
-        f"{_NAMED} | {command} | Nothing changed\n  {column}: `<@&{held}>`"
+        f"{_NAMED} | {command} | Nothing changed\n  {label.lower()}: `<@&{held}>`"
     ]
     assert await _audit_rows(db_path) == []
     hub.edit.assert_not_awaited()
