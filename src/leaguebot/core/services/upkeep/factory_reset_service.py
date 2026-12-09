@@ -23,7 +23,7 @@ import logging
 import sqlite3
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 import discord
@@ -33,6 +33,7 @@ from leaguebot.core.services.upkeep import backup_service
 from leaguebot.framework.services.queue.change_queue import (
     ChangeQueue,
 )
+from leaguebot.framework.services.posting.bulk_delete import BULK_AGE, BULK_MOST
 from leaguebot.framework.services.posting.retry_service import pending_channel_ids_on
 from leaguebot.framework.services.queue.queue_records import (
     carry_job_numbering,
@@ -214,13 +215,6 @@ def _remove_database(path: Path) -> None:
 
 # ── The Discord clean-up ──────────────────────────────────────────────────
 
-#: Discord bulk-deletes only messages younger than fourteen days. A minute's margin keeps a
-#: message that ages past the line mid-run out of a bulk request that would then be refused.
-BULK_DELETE_AGE = timedelta(days=14) - timedelta(minutes=1)
-
-#: The most messages one bulk request takes.
-BULK_DELETE_BATCH = 100
-
 #: How many faults the final report names before it counts the rest.
 _FAULTS_SHOWN = 8
 
@@ -313,9 +307,9 @@ async def _delete_own_messages(channel, bot_user_id: int, now: datetime) -> int:
     async for message in channel.history(limit=None):
         if message.author.id != bot_user_id:
             continue
-        if now - message.created_at < BULK_DELETE_AGE:
+        if now - message.created_at < BULK_AGE:
             batch.append(message)
-            if len(batch) == BULK_DELETE_BATCH:
+            if len(batch) == BULK_MOST:
                 await channel.delete_messages(batch)
                 deleted += len(batch)
                 batch = []
