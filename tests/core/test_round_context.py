@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import os
 
+import pytest
+
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.rounds.round_context import (
     division_context,
