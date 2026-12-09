@@ -505,10 +505,6 @@ async def test_opening_is_audited_with_the_tracks_chosen(tmp_path):
     assert json.loads(row["new_value"])["track_ids"] == ["1"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#803: /signup open logs its tracks by id and its close time as stored ISO text",
-)
 async def test_opening_with_a_close_time_states_it_in_the_line_and_the_audit_row(tmp_path):
     """A manager opens signups with track 1 and a close time a week out: the close timer is
     armed, the SIGNUP_OPEN audit row carries the close time armed, and the Success line names
