@@ -186,12 +186,6 @@ async def _season_3(db_path: str) -> int:
         return (await cursor.fetchone())["id"]
 
 
-#: Why the toggle's line fails until it is in words, with what it replaced (#803).
-_TOGGLE_IN_WORDS = (
-    "#803: /test-mode toggle's line names test_mode and seeded_configs, with no value replaced"
-)
-
-
 def _lines(cog) -> list[str]:
     """Every line the log channel took, without the rule drawn beneath each."""
     return [unruled(str(line)) for line in cog.bot.log_channel.sent]
@@ -218,7 +212,6 @@ def _as_naive(stamp: str) -> datetime:
 
 
 class TestEnabling:
-    @pytest.mark.xfail(strict=True, reason=_TOGGLE_IN_WORDS)
     async def test_a_clean_server_may_enter_test_mode(self, cog, db_path):
         """The server is not in test mode, season 3 is in Configuration and the server holds no
         points configuration, and the queue's clock is five minutes on from `NOW` when it runs.
@@ -268,7 +261,6 @@ class TestEnabling:
         ) == [(season_id, "Half Points"), (season_id, "Standard")]
         assert await stopped_job(db_path) is None
 
-    @pytest.mark.xfail(strict=True, reason=_TOGGLE_IN_WORDS)
     async def test_a_server_holding_a_points_configuration_enters_test_mode_with_none_seeded(
         self, cog, db_path
     ):
@@ -399,7 +391,6 @@ class TestTheSeasonsStage:
         assert await _flag(db_path) is False
 
 
-@pytest.mark.xfail(strict=True, reason=_TOGGLE_IN_WORDS)
 async def test_switching_test_mode_on_names_what_the_modules_handed_back(cog, db_path):
     """Three parts are signed up to test mode turned on in place of results', in this order: one
     hands back that it created "Sprint Ladder", with the audit entry of its creation, the next that
@@ -465,7 +456,6 @@ async def test_switching_test_mode_on_names_what_the_modules_handed_back(cog, db
 # ── Disabling ─────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=_TOGGLE_IN_WORDS)
 async def test_turning_test_mode_off_is_one_save_with_its_audit_entry_and_line(cog, db_path):
     """The server is in test mode with one fake driver, and the queue's clock is five minutes on
     from `NOW` when it runs. Admin runs the command: they are answered at once with the queue's
@@ -528,7 +518,6 @@ async def test_toggling_off_with_nothing_saved_says_nothing_about_a_backup(cog, 
     assert "backup" not in last_said(interaction).lower()
 
 
-@pytest.mark.xfail(strict=True, reason=_TOGGLE_IN_WORDS)
 async def test_a_backup_that_cannot_be_deleted_stops_the_queue_after_test_mode_is_off(
     cog, db_path, monkeypatch
 ):

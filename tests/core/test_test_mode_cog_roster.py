@@ -217,10 +217,6 @@ async def _signed_up(cog, driver, nationality) -> None:
 #: The switch the command flips, as its audit entry names it, and that entry's change type.
 _FLAG = "test_mode_nationality_required"
 
-#: Why the switch's line fails until it is in words, with what it replaced (#803).
-_NATIONALITY_IN_WORDS = (
-    "#803: test-mode nationality's line names its column, enabled/disabled, with no value replaced"
-)
 _AUDIT_TYPE = "TEST_MODE_NATIONALITY_SET"
 
 #: The league admin who runs the command, as a log line names them, the mention wrapped so it
@@ -296,7 +292,6 @@ class TestTheNationalityCommand:
 
         assert config.test_mode_nationality_required is True
 
-    @pytest.mark.xfail(strict=True, reason=_NATIONALITY_IN_WORDS)
     async def test_it_toggles_off_and_back_on(self, league):
         """The server is in test mode with nationality on. Admin (77) runs the command, and runs
         it again before the queue has run the first: the first is acknowledged as turning it off,
@@ -353,7 +348,6 @@ class TestTheNationalityCommand:
             f"{_NAMED} | /test-mode nationality | Success\n  test-mode nationality: on (was off)",
         ]
 
-    @pytest.mark.xfail(strict=True, reason=_NATIONALITY_IN_WORDS)
     async def test_a_switch_already_where_it_was_asked_to_go_is_answered_nothing_changed(
         self, league
     ):
@@ -399,7 +393,6 @@ class TestTheNationalityCommand:
             for row in rows
         ] == [(_AUDIT_TYPE, {_FLAG: True}, {_FLAG: False}, ACTOR_ID, None, NOW.isoformat())]
 
-    @pytest.mark.xfail(strict=True, reason=_NATIONALITY_IN_WORDS)
     async def test_it_is_logged(self, league):
         """The server is in test mode with nationality on. Admin (77) runs the command: they are
         answered at once with the queue's acknowledgement, naming the change's first job, and

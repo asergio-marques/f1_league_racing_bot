@@ -35,6 +35,7 @@ import aiosqlite
 from leaguebot.framework.models.change import AuditRecord, Verdict
 from leaguebot.framework.services.queue.change_types import CheckContext
 from leaguebot.framework.services.queue.setting_change import Saved, Setting
+from leaguebot.framework.utils.log_lines import replaced
 
 if TYPE_CHECKING:
     from leaguebot.core.services.settings.config_service import ConfigService
@@ -72,7 +73,8 @@ def test_mode_nationality_setting(*, config: "ConfigService") -> Setting:
             f"SELECT {_COLUMN} FROM server_configs WHERE server_id IS NOT NULL"
         )
         row = await cursor.fetchone()
-        details = (f"test_mode_nationality: {'enabled' if value else 'disabled'}",)
+        line = f"test-mode nationality: {_words(value)}"
+        details = (line,)
         if row is None:
             return Saved(changed=False, details=details)
         old_value = bool(row[_COLUMN])
@@ -81,7 +83,7 @@ def test_mode_nationality_setting(*, config: "ConfigService") -> Setting:
         return Saved(
             changed=True,
             audits=(AuditRecord(_CHANGE_TYPE, {_COLUMN: old_value}, {_COLUMN: value}),),
-            details=details,
+            details=(replaced(line, _words(old_value)),),
         )
 
     def doing(payload: dict[str, Any]) -> str:
