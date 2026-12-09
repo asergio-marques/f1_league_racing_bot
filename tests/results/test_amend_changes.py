@@ -267,11 +267,15 @@ def _stage_two(content: str, _kwargs: dict[str, Any]) -> bool:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#720: the session option still takes the stored session, not the round's own name",
+)
 async def test_an_amendment_is_acknowledged_and_opens_its_channel_with_the_first_prompt(
     tmp_path, monkeypatch,
 ):
-    """Alex runs `/results rounds amend` for round 3's Feature Race. He is answered privately that
-    it is under way, and nothing is created yet. Once the queue runs, on the league lane, the
+    """Alex runs `/results rounds amend` for round 3's Race, a normal round's, naming it in the
+    session option as the round names it (#720). He is answered privately that it is under way,
+    and nothing is created yet. Once the queue runs, on the league lane, the
     amendment channel is created and recorded against round 3 as Alex's, the opening is posted in
     it with its Cancel button, the first prompt follows and the time it appeared is recorded, and
     the acknowledgement is updated."""
@@ -289,7 +293,7 @@ async def test_an_amendment_is_acknowledged_and_opens_its_channel_with_the_first
     league.bot.wait_for = AsyncMock(side_effect=asyncio.TimeoutError("nothing was typed"))
 
     await undecorate(ResultsCog.rounds_amend)(
-        cog, interaction, "Pro", 3, "FEATURE_RACE",
+        cog, interaction, "Pro", 3, "Race",
     )
 
     assert acknowledgement(interaction).startswith("⏳")
