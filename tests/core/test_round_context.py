@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import os
 
+import pytest
+
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.rounds.round_context import (
     division_context,
@@ -24,7 +26,8 @@ REGISTERED_ROUND, UNREGISTERED_ROUND = 20, 10
 async def _league(tmp_path) -> str:
     """Season 3 with division Pro (tier 2), seeded parents first, and three rounds of Pro made out
     of order: round 3 (no track named, SPRINT), round 1 at "Nowhere Ring" (NORMAL, not in the
-    registry) and round 2 at "Albert Park Circuit" (NORMAL, in the registry)."""
+    registry) and round 2 at "Albert Park Circuit" (NORMAL, in the registry). Round 1 is FINAL,
+    round 2 CANCELLED and round 3 not yet run."""
     db_path = os.path.join(str(tmp_path), "context.db")
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
@@ -37,15 +40,15 @@ async def _league(tmp_path) -> str:
             "VALUES (?, 7, 'Pro', 1, 2)",
             (DIVISION,),
         )
-        for round_id, number, fmt, track in (
-            (30, 3, "SPRINT", None),
-            (UNREGISTERED_ROUND, 1, "NORMAL", "Nowhere Ring"),
-            (REGISTERED_ROUND, 2, "NORMAL", "Albert Park Circuit"),
+        for round_id, number, fmt, track, status in (
+            (30, 3, "SPRINT", None, "NOT_RUN"),
+            (UNREGISTERED_ROUND, 1, "NORMAL", "Nowhere Ring", "FINAL"),
+            (REGISTERED_ROUND, 2, "NORMAL", "Albert Park Circuit", "CANCELLED"),
         ):
             await db.execute(
                 "INSERT INTO rounds (id, division_id, round_number, format, track_name, "
-                "scheduled_at) VALUES (?, ?, ?, ?, ?, '2026-03-01T18:00:00+00:00')",
-                (round_id, DIVISION, number, fmt, track),
+                "scheduled_at, status) VALUES (?, ?, ?, ?, ?, '2026-03-01T18:00:00+00:00', ?)",
+                (round_id, DIVISION, number, fmt, track, status),
             )
         await db.commit()
     return db_path
@@ -98,16 +101,20 @@ async def test_a_division_s_context_carries_its_season(tmp_path):
     assert (division.season_id, division.season_number) == (7, 3)
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#814: a division's rounds do not carry their status yet"
+)
 async def test_a_division_s_rounds_come_in_round_order(tmp_path):
-    """Pro's three rounds, made 3, 1, 2, come back 1, 2, 3, each with its id, format and track,
-    the round with no track named as None; a division with no rounds hands back none."""
+    """Pro's three rounds, made 3, 1, 2, come back 1, 2, 3, each with its id, format, track and
+    status, the round with no track named as None, so a picture listing them can mark the
+    cancelled one; a division with no rounds hands back none."""
     db_path = await _league(tmp_path)
 
     rounds = await division_rounds(db_path, DIVISION)
 
-    assert [(r.round_number, r.round_id, r.format, r.track_name) for r in rounds] == [
-        (1, UNREGISTERED_ROUND, "NORMAL", "Nowhere Ring"),
-        (2, REGISTERED_ROUND, "NORMAL", "Albert Park Circuit"),
-        (3, 30, "SPRINT", None),
+    assert [(r.round_number, r.round_id, r.format, r.track_name, r.status) for r in rounds] == [
+        (1, UNREGISTERED_ROUND, "NORMAL", "Nowhere Ring", "FINAL"),
+        (2, REGISTERED_ROUND, "NORMAL", "Albert Park Circuit", "CANCELLED"),
+        (3, 30, "SPRINT", None, "NOT_RUN"),
     ]
     assert await division_rounds(db_path, 999) == []
