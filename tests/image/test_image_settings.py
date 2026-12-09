@@ -92,6 +92,8 @@ TWO_TIERS = (
 )
 #: A folder inside the project root that holds no template.
 NO_TEMPLATES = "resources/defaults/tracks"
+#: Why a test pinning a setting's line with the value it replaced fails until #803 is built.
+XFAIL_WAS = "#803: the line gives the value set, without the value it replaced"
 
 
 @pytest.fixture(autouse=True)
@@ -285,7 +287,7 @@ def _directory_case(column: str) -> Case:
         f"Setting **{label}** to `{packaged}`",
         f"✅ **{label}** set to `{packaged}`.\n✅ Resolves.\n"
         f"Searched: `{resolve_within_project_root(packaged)}`",
-        f"/images config {name} | Success\n  {label}: {packaged}",
+        f"/images config {name} | Success\n  {label}: {packaged} (was {default})",
         (("IMAGE_CONFIG_SET", {column: default}, {column: packaged}),),
         _column(column), [(packaged,)],
     )
@@ -300,7 +302,7 @@ def _template_case(column: str) -> Case:
         f"Setting the **{label}** template to `{filename}`",
         f"✅ **{label}** template set to `{filename}`.\n✅ Valid.",
         f"/images template {TEMPLATE_COMMAND_NAMES[column]} | Success\n"
-        f"  {label} template: {filename}",
+        f"  {label} template: {filename} (was old.svg)",
         (("IMAGE_CONFIG_SET", {column: "old.svg"}, {column: filename}),),
         _column(column), [(filename,)],
         {column: "old.svg"},
@@ -310,12 +312,13 @@ def _template_case(column: str) -> Case:
 def _portrait_case(method: str, command: str, column: str, label: str, enabled: bool,
                    setup: dict[str, Any]) -> Case:
     state = "enabled" if enabled else "disabled"
+    was = "disabled" if enabled else "enabled"
     return Case(
         "portraits",
         _slash(method, command),
         f"Turning **{label}** {'on' if enabled else 'off'}",
         f"{'✅' if enabled else '❌'} **{label}** {state}.",
-        f"/{command} | Success\n  {label}: {state}",
+        f"/{command} | Success\n  {label}: {state} (was {was})",
         (("IMAGE_CONFIG_SET", {column: not enabled}, {column: enabled}),),
         _column(column), [(int(enabled),)],
         setup,
@@ -338,7 +341,8 @@ CASES: dict[str, Case] = {
         f"✅ **Template directory** set to `{TEMPLATE_DIRECTORY}`.\n"
         "✅ Every drawing the outputs you have switched on need is present and valid.\n"
         f"Searched: `{resolve_within_project_root(TEMPLATE_DIRECTORY)}`",
-        f"/images config template-directory | Success\n  Template directory: {TEMPLATE_DIRECTORY}",
+        f"/images config template-directory | Success\n  Template directory: {TEMPLATE_DIRECTORY} "
+        "(was resources/defaults/templates)",
         (("IMAGE_CONFIG_SET", {"template_directory": "resources/defaults/templates"},
           {"template_directory": TEMPLATE_DIRECTORY}),),
         _column("template_directory"), [(TEMPLATE_DIRECTORY,)],
@@ -349,7 +353,7 @@ CASES: dict[str, Case] = {
         _toggle(),
         "Switching **Calendar** image output on",
         "✅ **Calendar** image output **enabled**.",
-        "/images config toggle | Success\n  Calendar image output: enabled",
+        "/images config toggle | Success\n  Calendar image output: enabled (was disabled)",
         (("IMAGE_ASPECT_SET", {"aspect": "calendar", "enabled": False},
           {"aspect": "calendar", "enabled": True}),),
         CALENDAR_SWITCH, [(1,)],
@@ -359,7 +363,7 @@ CASES: dict[str, Case] = {
         _toggle(),
         "Switching **Calendar** image output off",
         "❌ **Calendar** image output **disabled**. Posting stays as text.",
-        "/images config toggle | Success\n  Calendar image output: disabled",
+        "/images config toggle | Success\n  Calendar image output: disabled (was enabled)",
         (("IMAGE_ASPECT_SET", {"aspect": "calendar", "enabled": True},
           {"aspect": "calendar", "enabled": False}),),
         CALENDAR_SWITCH, [(0,)],
@@ -371,7 +375,7 @@ CASES: dict[str, Case] = {
         "Setting the time zone to `Europe/Lisbon`",
         "✅ Time zone set to `Europe/Lisbon`.\nTimes are shown in the offset that zone carries "
         "**on the date displayed**, so a season spanning a daylight-saving change stays correct.",
-        "/images config time-zone | Success\n  Time zone: Europe/Lisbon",
+        "/images config time-zone | Success\n  Time zone: Europe/Lisbon (was UTC)",
         (("IMAGE_CONFIG_SET", {"time_zone": "UTC"}, {"time_zone": "Europe/Lisbon"}),),
         _column("time_zone"), [("Europe/Lisbon",)],
     ),
@@ -380,7 +384,8 @@ CASES: dict[str, Case] = {
         _time_format(),
         "Setting the clock format to **12-hour (2:30 PM)**",
         "✅ Clock format set to **12-hour (2:30 PM)**.",
-        "/images config time-format | Success\n  Clock format: 12-hour (2:30 PM) (12H)",
+        "/images config time-format | Success\n"
+        "  Clock format: 12-hour (2:30 PM) (was 24-hour (14:30))",
         (("IMAGE_CONFIG_SET", {"time_format": "24H"}, {"time_format": "12H"}),),
         _column("time_format"), [("12H",)],
     ),
@@ -390,7 +395,8 @@ CASES: dict[str, Case] = {
                style=app_commands.Choice(name="14 Jun 2026", value="DD_MON_YYYY")),
         "Setting the date format to **14 Jun 2026**",
         "✅ Date format set to **14 Jun 2026**.",
-        "/images config date-format | Success\n  Date format: 14 Jun 2026 (DD_MON_YYYY)",
+        "/images config date-format | Success\n"
+        "  Date format: 14 Jun 2026 (was Sun 14 Jun 2026)",
         (("IMAGE_CONFIG_SET", {"date_format": "DDD_DD_MON_YYYY"},
           {"date_format": "DD_MON_YYYY"}),),
         _column("date_format"), [("DD_MON_YYYY",)],
@@ -400,7 +406,8 @@ CASES: dict[str, Case] = {
         _slash("config_fastest_lap_colour", "images config fastest-lap-colour", colour="#00FF00"),
         "Setting the fastest-lap colour to `#00FF00`",
         _starts("✅ Fastest-lap colour set to `#00FF00`.\n"),
-        "/images config fastest-lap-colour | Success\n  Fastest-lap colour: #00FF00",
+        "/images config fastest-lap-colour | Success\n"
+        "  Fastest-lap colour: #00FF00 (was #A020F0)",
         (("IMAGE_CONFIG_SET", {"fastest_lap_colour": "#A020F0"},
           {"fastest_lap_colour": "#00FF00"}),),
         _column("fastest_lap_colour"), [("#00FF00",)],
@@ -411,7 +418,8 @@ CASES: dict[str, Case] = {
                enable=True),
         "Turning per-tier colours on",
         _starts("✅ Per-tier colours are now **on**.\n"),
-        "/images config per-tier-colour-toggle | Success\n  Per-tier colours: on",
+        "/images config per-tier-colour-toggle | Success\n"
+        "  Per-tier colours: on (was off)",
         (("IMAGE_CONFIG_SET", {"per_tier_colour_enabled": False},
           {"per_tier_colour_enabled": True}),),
         _column("per_tier_colour_enabled"), [(1,)],
@@ -423,7 +431,7 @@ CASES: dict[str, Case] = {
         "Setting `accent` for **Division 1** to `#A78BFA`",
         _starts("✅ **Division 1** — `accent` set to `#A78BFA`."),
         "/images config per-tier-set-colour | Success\n"
-        "  Tier colour: Division 1 / accent = #A78BFA",
+        "  Tier colour: Division 1 / accent = #A78BFA (was not set)",
         (("IMAGE_TIER_COLOUR_SET", {"division": "Division 1", "slot": "accent", "colour": None},
           {"division": "Division 1", "slot": "accent", "colour": "#A78BFA"}),),
         TIER_COLOURS, [("division_1", "accent", "#A78BFA")],
@@ -437,7 +445,7 @@ CASES: dict[str, Case] = {
             "  • `ink` = `#F7F6F8`"
         ),
         "/images config per-tier-bulk-colour | Success\n  Tier colours: Division 1\n"
-        "  accent = #A78BFA\n  ink = #F7F6F8",
+        "  accent = #A78BFA (was not set)\n  ink = #F7F6F8 (was not set)",
         (("IMAGE_TIER_COLOUR_SET", {"division": "Division 1", "slot": "accent", "colour": None},
           {"division": "Division 1", "slot": "accent", "colour": "#A78BFA"}),
          ("IMAGE_TIER_COLOUR_SET", {"division": "Division 1", "slot": "ink", "colour": None},
@@ -450,8 +458,9 @@ CASES: dict[str, Case] = {
         "Importing colours for 2 tier(s)",
         "✅ Imported 2 colour(s) across 2 tier(s).\n  • **Division 1** — 1 colour(s)\n"
         "  • **Division 2** — 1 colour(s)",
-        "/images config colour-xml-import | Success\n  Division 1: 1 colour(s)\n"
-        "  Division 2: 1 colour(s)",
+        "/images config colour-xml-import | Success\n"
+        "  Division 1:\n    accent = #3DD6F5 (was not set)\n"
+        "  Division 2:\n    accent = #F5A623 (was not set)",
         (("IMAGE_TIER_COLOUR_SET", {"division": "Division 1", "slot": "accent", "colour": None},
           {"division": "Division 1", "slot": "accent", "colour": "#3DD6F5"}),
          ("IMAGE_TIER_COLOUR_SET", {"division": "Division 2", "slot": "accent", "colour": None},
@@ -475,7 +484,7 @@ CASES: dict[str, Case] = {
         _confirm("04:30"),
         "Enabling daily driver-portrait updates at **04:30 UTC**",
         "✅ **Daily driver-portrait updates** enabled, running at **04:30 UTC** each day.",
-        "/images use-pfp daily-toggle | Success\n  Time of day: 04:30 UTC",
+        "/images use-pfp daily-toggle | Success\n  Time of day: 04:30 UTC (was off)",
         (("IMAGE_CONFIG_SET", {"pfp_daily": False, "pfp_daily_time": "03:00"},
           {"pfp_daily": True, "pfp_daily_time": "04:30"}),),
         DAILY, [(1, "04:30")],
@@ -514,6 +523,7 @@ async def _saves_with_record(tmp_path: Any, case: Case) -> Any:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize("column", sorted(ASSET_DIRECTORIES))
 async def test_an_asset_directory_saves_with_its_audit_entry_and_line(tmp_path, column):
     """Each of the eight asset directory commands, pointed from the league's folder at the one
@@ -522,6 +532,7 @@ async def test_an_asset_directory_saves_with_its_audit_entry_and_line(tmp_path, 
     await _saves_with_record(tmp_path, CASES[f"directory-{column}"])
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_the_template_directory_saves_with_its_audit_entry_and_line(tmp_path):
     """`/images config template-directory resources/league/templates`, every output switched
     off: once run, the folder is stored, with one `IMAGE_CONFIG_SET` entry from the shipped
@@ -529,6 +540,7 @@ async def test_the_template_directory_saves_with_its_audit_entry_and_line(tmp_pa
     await _saves_with_record(tmp_path, CASES["template-directory"])
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize("column", TEMPLATES)
 async def test_a_template_saves_with_its_audit_entry_and_line(tmp_path, column):
     """Each of the sixteen template commands by name, the template standing at `old.svg`, set
@@ -537,6 +549,7 @@ async def test_a_template_saves_with_its_audit_entry_and_line(tmp_path, column):
     await _saves_with_record(tmp_path, CASES[f"template-{column}"])
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize("route", ["aspect-on", "aspect-off"])
 async def test_switching_an_output_saves_with_its_audit_entry_and_line(tmp_path, route):
     """`/images config toggle Calendar`, switching the calendar on from off, and off from on:
@@ -545,6 +558,7 @@ async def test_switching_an_output_saves_with_its_audit_entry_and_line(tmp_path,
     await _saves_with_record(tmp_path, CASES[route])
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize("route", ["time-zone", "time-format", "date-format"])
 async def test_the_presentation_settings_save_with_their_audit_entries_and_lines(tmp_path, route):
     """The time zone set to Europe/Lisbon, the clock to 12-hour and the date format to
@@ -553,6 +567,7 @@ async def test_the_presentation_settings_save_with_their_audit_entries_and_lines
     await _saves_with_record(tmp_path, CASES[route])
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_the_fastest_lap_colour_saves_with_its_audit_entry_and_line(tmp_path):
     """`/images config fastest-lap-colour #00FF00`: once run, the colour is stored, with one
     `IMAGE_CONFIG_SET` entry from #A020F0, and its Success line; the reply opens with today's
@@ -560,12 +575,14 @@ async def test_the_fastest_lap_colour_saves_with_its_audit_entry_and_line(tmp_pa
     await _saves_with_record(tmp_path, CASES["fastest-lap-colour"])
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_the_per_tier_colours_toggle_saves_with_its_audit_entry_and_line(tmp_path):
     """`/images config per-tier-colour-toggle True`: once run, per-tier colours are on, with one
     `IMAGE_CONFIG_SET` entry from off to on, and its Success line."""
     await _saves_with_record(tmp_path, CASES["per-tier-toggle"])
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_a_tier_colour_saves_with_its_audit_entry_and_line(tmp_path):
     """`/images config per-tier-set-colour Division 1 accent #A78BFA`: once run, the colour is
     stored for division_1, with one `IMAGE_TIER_COLOUR_SET` entry naming the division and the
@@ -573,6 +590,7 @@ async def test_a_tier_colour_saves_with_its_audit_entry_and_line(tmp_path):
     await _saves_with_record(tmp_path, CASES["tier-colour"])
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_a_pasted_palette_saves_each_colour_changed_with_its_audit_entry_and_one_line(
     tmp_path
 ):
@@ -582,6 +600,7 @@ async def test_a_pasted_palette_saves_each_colour_changed_with_its_audit_entry_a
     await _saves_with_record(tmp_path, CASES["tier-palette"])
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_a_colour_import_saves_every_tier_in_one_save_with_its_audit_entries(tmp_path):
     """A colour import attached as a file naming Division 1 and Division 2, whose save faults
     on the second tier's audit entry: neither tier is saved, the member is told nothing from
@@ -634,6 +653,7 @@ async def test_a_fault_in_a_pasted_palette_s_save_saves_none_of_it_says_paste_it
     assert last_said(behind) == "✅ Clock format set to **12-hour (2:30 PM)**."
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize("route", ["portraits-master", "portraits-prerender", "portraits-daily-off"])
 async def test_each_portrait_toggle_saves_with_its_audit_entry_and_line(tmp_path, route):
     """`/images use-pfp toggle` turning portraits on (daily updates off, so nothing is armed),
@@ -643,6 +663,7 @@ async def test_each_portrait_toggle_saves_with_its_audit_entry_and_line(tmp_path
     await _saves_with_record(tmp_path, CASES[route])
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_confirming_daily_portraits_saves_the_time_and_the_flag_in_one_save(tmp_path):
     """✅ Confirm on daily portrait updates at 04:30 UTC, portraits obtained from Discord: once
     run, the time and the flag are stored, with one `IMAGE_CONFIG_SET` entry holding both, the
@@ -736,6 +757,7 @@ async def test_an_output_whose_drawings_broke_meanwhile_is_refused_when_it_runs_
     assert "Calendar: the drawing file can't be found" in lines[0]
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_the_daily_job_is_armed_by_a_job_after_the_save(tmp_path):
     """✅ Confirm on daily updates at 04:30: the save stores the time and the flag without
     arming the job or writing the Success line; the job after it arms the job at 04:30 and
@@ -796,6 +818,7 @@ async def test_a_daily_job_that_cannot_be_armed_is_reported_as_today_and_the_lan
     assert last_said(behind) == "✅ Clock format set to **12-hour (2:30 PM)**."
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_a_stop_after_daily_portraits_are_saved_arms_the_job_when_the_change_carries_on(
     tmp_path
 ):
@@ -848,6 +871,7 @@ def _remove_reports_the_job_still_there(scheduler) -> None:
     scheduler.has_job.return_value = True
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 @pytest.mark.parametrize(
     "refuse", [_remove_raises, _remove_reports_the_job_still_there],
     ids=["remove-raises", "remove-logs-and-the-job-stands"],
@@ -877,6 +901,7 @@ async def test_a_daily_job_that_cannot_be_removed_says_so_and_the_lane_goes_on(t
     assert last_said(behind) == "✅ Clock format set to **12-hour (2:30 PM)**."
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_turning_portraits_off_when_the_daily_job_cannot_be_removed_says_so_and_the_lane_goes_on(
     tmp_path
 ):
@@ -900,7 +925,8 @@ async def test_turning_portraits_off_when_the_daily_job_cannot_be_removed_says_s
     assert reply.endswith(NOT_REMOVED)
     lines = await log_lines(league)
     assert lines.count(
-        f"{NAMED} | /images use-pfp toggle | Success\n  Discord profile pictures: disabled"
+        f"{NAMED} | /images use-pfp toggle | Success\n"
+        "  Discord profile pictures: disabled (was enabled)"
     ) == 1
     assert [line for line in lines if line.startswith(_failed("`/images use-pfp toggle`"))]
     assert await stopped_job(league.db_path) is None
@@ -961,6 +987,7 @@ async def test_the_contrast_is_measured_after_the_colour_is_saved(tmp_path):
     assert len(reply.splitlines()) > 1
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_a_check_after_the_save_that_faults_says_the_setting_is_saved_and_the_lane_goes_on(
     tmp_path
 ):
@@ -1222,6 +1249,7 @@ async def test_a_switch_on_that_cannot_tell_saves_nothing_and_says_to_run_it_aga
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_an_output_may_be_switched_off_while_the_module_is_off(tmp_path):
     """The Calendar on and the image module then switched off: `/images config toggle Calendar`
     is acknowledged as switching it off and, once run, switches it off, said as today, with one
@@ -1241,7 +1269,8 @@ async def test_an_output_may_be_switched_off_while_the_module_is_off(tmp_path):
          {"aspect": "calendar", "enabled": False}),
     ]
     assert await log_lines(league) == [
-        f"{NAMED} | /images config toggle | Success\n  Calendar image output: disabled"
+        f"{NAMED} | /images config toggle | Success\n"
+        "  Calendar image output: disabled (was enabled)"
     ]
 
 

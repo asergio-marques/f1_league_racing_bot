@@ -203,9 +203,12 @@ async def test_switching_on_is_refused_while_the_drawing_is_broken(tmp_path):
     assert "Calendar: the drawing file can't be found" in line
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#803: the line gives the value set, without the value it replaced"
+)
 async def test_switching_on_succeeds_when_the_drawing_is_sound(tmp_path):
     """Acknowledged at once; once run, the calendar is on, the reply says so, and one success
-    line names the command."""
+    line names the command and the calendar's state before, off."""
     league = await _league(tmp_path)
 
     interaction = await _toggle(league)
@@ -213,9 +216,12 @@ async def test_switching_on_succeeds_when_the_drawing_is_sound(tmp_path):
     assert interaction.said[0].startswith("⏳ Switching **Calendar** image output on. ")
     assert "✅ **Calendar** image output **enabled**." in interaction.said[-1]
     assert await _calendar_switch(league) == 1
-    assert "Calendar image output: enabled" in assert_one_line(league.bot, TOGGLE)
+    assert "Calendar image output: enabled (was disabled)" in assert_one_line(league.bot, TOGGLE)
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#803: the line gives the value set, without the value it replaced"
+)
 async def test_switching_off_is_never_refused(tmp_path):
     """Off posts as text and draws nothing, so no drawing can stand in the way.
 
@@ -232,7 +238,7 @@ async def test_switching_off_is_never_refused(tmp_path):
     assert interaction.said[0].startswith("⏳ Switching **Calendar** image output off. ")
     assert "disabled" in interaction.said[-1]
     assert await _calendar_switch(league) == 0
-    assert "Calendar image output: disabled" in assert_one_line(league.bot, TOGGLE)
+    assert "Calendar image output: disabled (was enabled)" in assert_one_line(league.bot, TOGGLE)
 
 
 # ── Every reply after the defer lands on the followup ─────────────────────

@@ -644,11 +644,14 @@ async def test_the_import_form_stores_nothing_once_the_module_is_switched_off(tm
 # ── A reply too long for one message (F4) ────────────────────────────────
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#803: the line gives the value set, without the value it replaced"
+)
 async def test_a_long_bulk_reply_arrives_in_parts_and_is_recorded(tmp_path):
     """A hundred slots make a reply past Discord's 2,000 characters: once the change has run it
     is sent whole, in parts each within the limit, and the success line is recorded — itself
     past the limit, so the log channel takes it in parts too, which read in order are the one
-    line naming the tier and every slot."""
+    line naming the tier and every slot, each with the colour it replaced: none."""
     slots = [f"slot{i:03d}" for i in range(100)]
     league = await _league(tmp_path, declared=set(slots))
 
@@ -666,7 +669,7 @@ async def test_a_long_bulk_reply_arrives_in_parts_and_is_recorded(tmp_path):
     assert head == f"{QUEUED_MEMBER} | /{BULK} | Success", head
     details = [detail.strip() for detail in details]
     assert "Tier colours: Division 2" in details
-    assert all(f"{slot} = #A78BFA" in details for slot in slots)
+    assert all(f"{slot} = #A78BFA (was not set)" in details for slot in slots)
 
 
 # ── An attached palette too large to be one (F6) ─────────────────────────

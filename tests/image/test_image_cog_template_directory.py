@@ -121,10 +121,13 @@ def _problems_found(monkeypatch, problems) -> list[Any]:
     return asked
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#803: the line gives the value set, without the value it replaced"
+)
 async def test_a_folder_holding_every_valid_template_is_stored(tmp_path):
     """Every output switched on, the folder moved to the one the bot ships: acknowledged at
     once; once run, the folder is stored, the reply says every drawing the switched-on outputs
-    need is present and valid, and one Success line names it."""
+    need is present and valid, and one Success line names it and the folder it replaced."""
     league = await _league(tmp_path)
 
     interaction = await _run(league)
@@ -136,7 +139,9 @@ async def test_a_folder_holding_every_valid_template_is_stored(tmp_path):
     # Not "all fifteen" any more: the survey covers the drawings the switched-on outputs
     # need, so a league posting verdicts as text is not held to a verdicts template.
     assert "switched on" in reply
-    assert assert_one_line(league.bot, COMMAND) == [f"Template directory: {SHIPPED}"]
+    assert assert_one_line(league.bot, COMMAND) == [
+        f"Template directory: {SHIPPED} (was {BEFORE})"
+    ]
 
 
 async def test_a_folder_missing_a_template_is_refused_and_names_it(tmp_path):
