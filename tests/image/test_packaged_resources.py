@@ -379,9 +379,6 @@ def test_the_calendar_cards_tile_without_overlapping():
         assert top + height <= next_top, (top, height, next_top)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#814: the shipped grid templates draw no cancellation overlay"
-)
 @pytest.mark.parametrize(
     "template",
     ["standings_drivers_template", "standings_constructors_template", "attendance_template"],

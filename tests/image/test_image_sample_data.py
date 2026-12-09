@@ -290,11 +290,6 @@ def test_the_calendar_sample_draws_a_cancelled_round():
     assert "round_1_cancelled" in spec.remove
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#814: the attendance sample draws no round cancelled, and a sheet's round "
-    "heading cannot keep a cancellation overlay yet",
-)
 def test_the_attendance_sample_draws_a_cancelled_round():
     """The overlay a sheet template may draw over a round called off (#814) is only ever seen
     in a league's channel the day a round is cancelled, unless the sample shows it: round 5 of

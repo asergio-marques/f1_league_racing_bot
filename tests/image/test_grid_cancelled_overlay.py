@@ -123,11 +123,6 @@ def _changed_share(first, second, box) -> float:
 
 
 @pytest.mark.rasteriser
-@pytest.mark.xfail(
-    strict=True,
-    reason="#814: the shipped grid templates draw no cancellation overlay, and a round "
-    "heading cannot be marked cancelled yet",
-)
 @pytest.mark.parametrize("key", GRIDS)
 def test_a_cancelled_round_is_veiled_and_a_live_one_is_drawn_as_before(key, tmp_path):
     """Each shipped grid drawn three times from its sample, over rounds 1 and 2: both live; round
