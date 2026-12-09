@@ -1954,7 +1954,10 @@ async def test_no_separate_opening_classification_line_is_written(tmp_path, monk
     assert not any("| Opening classification" in line for line in _log_lines(league))
 
 
+@pytest.mark.xfail(strict=True, reason="#803: the line still carries the season's database id")
 async def test_one_line_records_the_approval_after_the_last_job(tmp_path, monkeypatch):
+    """The approval's one line is written after its last job, and names the season by its number
+    alone: no `season_id:` line gives its database id (#803)."""
     league = await _league_for(tmp_path, monkeypatch)
     await _pressed(league)
 
@@ -1965,7 +1968,7 @@ async def test_one_line_records_the_approval_after_the_last_job(tmp_path, monkey
     # As the log channel carries every line: its mentions in backticks, the separator beneath.
     assert _confirmed_lines(league) == [
         f"Admin (`<@{ADMIN_ID}>`) | /season placements-review | Placements confirmed\n"
-        "  season: 3\n  season_id: 7\n" + "―" * 36
+        "  season: 3\n" + "―" * 36
     ]
 
 
