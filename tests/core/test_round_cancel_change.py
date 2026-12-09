@@ -1463,6 +1463,110 @@ async def test_a_discarded_calendar_repost_names_calendar_sync_while_the_season_
     assert f"\n  not notified: {CALENDAR_DISCARDED}" in _success_lines(league)[0]
 
 
+#: A discarded job's result: the queue keeps what its stopped try left beside the discard.
+_DISCARD = {"discarded": {"by": 77, "at": "2026-12-08T20:00:00+00:00"}}
+_SHEET_LINK = "https://discord.com/channels/1/55/9"
+_STANDINGS_LINK = "https://discord.com/channels/1/66/7"
+_NOT_YET = "#814: core names no discarded repost, nor an old post's deletion, by its payload"
+
+
+@pytest.mark.parametrize("name,payload,result,named", [
+    pytest.param(
+        "redraw_standings",
+        {"division_name": "Pro", "picture_target": "standings",
+         "redo": "run `/results standings sync`"},
+        _DISCARD,
+        ["**Pro** — standings: the repost could not be made, and a league admin discarded it; "
+         "run `/results standings sync`"],
+        id="a standings repost while the season is raced",
+        marks=pytest.mark.xfail(strict=True, reason=_NOT_YET),
+    ),
+    pytest.param(
+        "redraw_standings",
+        {"division_name": "Pro", "picture_target": "standings",
+         "redo": "re-run the round's amendment with `/results rounds amend`"},
+        _DISCARD,
+        ["**Pro** — standings: the repost could not be made, and a league admin discarded it; "
+         "re-run the round's amendment with `/results rounds amend`"],
+        id="a standings repost while the season is pending completion",
+        marks=pytest.mark.xfail(strict=True, reason=_NOT_YET),
+    ),
+    pytest.param(
+        "redraw_sheet",
+        {"division_name": "Pro", "picture_target": "attendance sheet",
+         "redo": "the earlier post stands"},
+        _DISCARD,
+        ["**Pro** — attendance sheet: the repost could not be made, and a league admin "
+         "discarded it; the earlier post stands"],
+        id="a sheet repost under a season's cancellation",
+        marks=pytest.mark.xfail(strict=True, reason=_NOT_YET),
+    ),
+    pytest.param(
+        "delete_replaced",
+        {"channel_id": 55, "message_id": 9, "what": "attendance sheet", "division_name": "Pro"},
+        {**_DISCARD, "link": _SHEET_LINK},
+        [f"**Pro** — the old attendance sheet: it could not be deleted ({_SHEET_LINK}), and a "
+         "league admin discarded it; delete it by hand"],
+        id="the old attendance sheet's deletion",
+        marks=pytest.mark.xfail(strict=True, reason=_NOT_YET),
+    ),
+    pytest.param(
+        "delete_replaced",
+        {"channel_id": 55, "message_id": 9, "what": "attendance sheet", "division_name": "Pro"},
+        _DISCARD,
+        ["**Pro** — the old attendance sheet: it could not be deleted (in <#55>), and a league "
+         "admin discarded it; delete it by hand"],
+        id="the old attendance sheet's deletion, its link lost",
+        marks=pytest.mark.xfail(strict=True, reason=_NOT_YET),
+    ),
+    pytest.param(
+        "delete_message",
+        {"channel_id": 66, "message_id": 7, "what": "round 5's standings", "kind": "standing",
+         "division_name": "Pro", "deletion_target": "the old standings"},
+        {**_DISCARD, "link": _STANDINGS_LINK},
+        [f"**Pro** — the old standings: it could not be deleted ({_STANDINGS_LINK}), and a "
+         "league admin discarded it; delete it by hand"],
+        id="the old standings' deletion, named by its payload",
+        marks=pytest.mark.xfail(strict=True, reason=_NOT_YET),
+    ),
+    pytest.param(
+        "delete_message",
+        {"channel_id": 66, "message_id": 7, "what": "round 5's standings", "kind": "standing"},
+        {**_DISCARD, "link": _STANDINGS_LINK},
+        [],
+        id="a message's deletion naming nothing for core",
+    ),
+    pytest.param(
+        "delete_replaced",
+        {"channel_id": 44, "message_id": 3, "what": "calendar", "division_name": "Pro"},
+        {**_DISCARD, "link": "https://discord.com/channels/1/44/3"},
+        ["**Pro** — calendar: the earlier calendar could not be deleted "
+         "(https://discord.com/channels/1/44/3); delete it by hand"],
+        id="the old calendar's deletion, in its own words",
+    ),
+])
+def test_a_discarded_repost_or_old_post_deletion_is_named_by_its_payload(
+    name, payload, result, named
+):
+    """A cancellation's job a league admin discarded, read on its own: a repost of the standings or
+    the sheet is named by its `picture_target` with what redoes it (`redo`), in each of the three
+    forms a module hands; a discarded deletion of an old post is named by what it was, to delete by
+    hand: a replaced attendance sheet by its `what`, an old standings message by the
+    `deletion_target` its payload carries. A message's deletion carrying no such key stays
+    unnamed, and the calendar's own deletion keeps its words."""
+    from leaguebot.core.services.cancellations.cancellation_changes import not_notified
+    from leaguebot.framework.services.queue.change_types import OutcomeContext, StepView
+
+    ctx = OutcomeContext(
+        bot=None, db_path="", change_id=1, kind="season.round.cancel",
+        payload={"division_name": "Pro", "round_number": 3}, what="`/round cancel`",
+        actor_id=None, actor_name=None, named="Admin",
+        steps=(StepView(name, payload, result, True),),
+    )
+
+    assert [failure.describe() for failure in not_notified(ctx)] == named
+
+
 async def test_the_save_cannot_be_discarded_once_the_timed_work_is_removed(tmp_path):
     """The save stops on a fault after round 3's timed work came off. A league admin's Discard
     is refused, saying the round would be left with no timed work; the queue stays stopped at the
