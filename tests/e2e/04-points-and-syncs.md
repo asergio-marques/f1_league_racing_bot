@@ -200,7 +200,7 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
       ```
       <you> | /results config session | Success
         config: Test Ladder
-        session: Feature Race, position: 1, points: 25
+        session: Feature Race, position: 1, points: 25 (was not set)
       ```
 
 13. **A table left out of order is saved, with a warning.** **Do:**
@@ -215,7 +215,7 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
         • position 1 (25 pts) < position 2 (30 pts)
       A lower position cannot be worth as much as the one above it. The change has been saved, but a season cannot be approved on this table.
       ```
-    - **Log:** as step 12, with `position: 2, points: 30`. The warning is the reply's alone.
+    - **Log:** as step 12, with `position: 2, points: 30 (was not set)`. The warning is the reply's alone.
 
 14. **Do:** `/results config bulk-session name:Test Ladder session:Feature Race`. In the form
     **Bulk Set Session Points**, paste into **position, points — one per line**, and submit:
@@ -245,9 +245,9 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
       ```
       <you> | /results config bulk-session | 3 change(s)
         config: Test Ladder, session: Feature Race
-        P2 → 18 pts
-        P3 → 15 pts
-        P4 → 10 pts
+        P2 → 18 pts (was 30 pts)
+        P3 → 15 pts (was not set)
+        P4 → 10 pts (was not set)
       ```
 
 15. **A refusal: a paste with lines that cannot be read.** **Do:**
@@ -323,7 +323,7 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
       ```
       <you> | /results config fl | Success
         config: Test Ladder
-        session: Feature Race, fl_bonus: 3
+        session: Feature Race, fastest-lap bonus: 3 point(s) (was 0 point(s))
       ```
 
 21. **A repeat that changes nothing.** **Do:** `/results config fl name:Test Ladder session:Feature Race points:3`
@@ -335,7 +335,7 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
       ```
       <you> | /results config fl | Nothing changed
         config: Test Ladder
-        session: Feature Race, fl_bonus: 3
+        session: Feature Race, fastest-lap bonus: 3 point(s)
       ```
 
 22. **Do:** `/results config fl-plimit name:Test Ladder session:Feature Race limit:10`
@@ -347,7 +347,7 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
       ```
       <you> | /results config fl-plimit | Success
         config: Test Ladder
-        session: Feature Race, fl_position_limit: 10
+        session: Feature Race, fastest-lap position limit: top 10 (was no limit)
       ```
 
 23. **A refusal: a limit out of range.** **Do:**
@@ -401,9 +401,9 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
       ```
       <you> | /results config xml-import | Success
         config: Test Ladder
-        Sprint Race: P1 8, P2 6, P3 4
-        Feature Qualifying: P1 2, P2 1
-        Sprint Race fastest lap: 1 pts, limit P8
+        Sprint Race: P1 8 (was not set), P2 6 (was not set), P3 4 (was not set)
+        Feature Qualifying: P1 2 (was not set), P2 1 (was not set)
+        Sprint Race fastest lap: 1 pts, limit P8 (was 0 pts)
       ```
     The Feature Race table of steps 12 to 22 is untouched: an import leaves alone what it does not
     name.
@@ -499,7 +499,7 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
       ```
       <you> | /results config session | Success
         config: Standard
-        session: Feature Race, position: 1, points: 40
+        session: Feature Race, position: 1, points: 40 (was 30)
       ```
 
 31. **Do:** `/results config view scope:Season name:Standard session:Feature Race`
@@ -514,7 +514,7 @@ starts from. `Test Ladder` is built here and removed at the end of the part.
     **Expect:**
     - **Ack:** `Setting **Feature Race** position 1 to 30 pts in config **Standard**`
     - **Then:** `✅ Set **Feature Race** position 1 → 30 pts in config **Standard**.`
-    - **Log:** as step 30, with `points: 30`.
+    - **Log:** as step 30, with `points: 30 (was 40)`.
 
 33. **A repeat that changes nothing.** **Do:** step 32 again.
 
@@ -826,7 +826,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
     - **Log:**
       ```
       <you> | /results amend toggle | Success
-        amendment_mode: enabled
+        amendment mode: enabled (was disabled)
       ```
 
 59. **Do:** `/results amend session name:Standard session:Feature Race position:1 points:35`
@@ -838,7 +838,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       ```
       <you> | /results amend session | Success
         config: Standard
-        session: Feature Race, position: 1, points: 35
+        session: Feature Race, position: 1, points: 35 (was 30)
       ```
 
 60. **A repeat that changes nothing.** **Do:** step 59 again.
@@ -846,7 +846,8 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
     **Expect:**
     - **Ack:** as step 59.
     - **Then:** `ℹ️ Nothing changed: **Standard** Feature Race P1 already stands at 35 pts in the modification store.`
-    - **Log:** as step 59, its first line ending `| Nothing changed`.
+    - **Log:** as step 59, its first line ending `| Nothing changed`, and its last
+      `session: Feature Race, position: 1, points: 35` alone, with no value replaced.
 
 61. **A refusal: a configuration the season does not hold.** **Do:**
     `/results amend session name:Test Ladder session:Feature Race position:1 points:25`
@@ -871,7 +872,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       ```
       <you> | /results amend fl | Success
         config: Standard
-        session: Feature Race, fl_bonus: 5
+        session: Feature Race, fastest-lap bonus: 5 point(s) (was 2 point(s))
       ```
     As with `/results config fl` (step 24), the `session` option offers `Sprint Race` and
     `Feature Race` alone.
@@ -885,7 +886,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       ```
       <you> | /results amend fl-plimit | Success
         config: Standard
-        session: Feature Race, fl_position_limit: 10
+        session: Feature Race, fastest-lap position limit: top 10 (was top 15)
       ```
 
 65. **A refusal: a limit out of range.** **Do:**
@@ -918,11 +919,12 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       ```
       <you> | /results amend bulk-session | 3 change(s)
         config: Standard, session: Feature Qualifying
-        P1 → 5 pts
-        P2 → 3 pts
+        P1 → 5 pts (was 3 pts)
+        P2 → 3 pts (was 2 pts)
         P3 → 1 pts
       ```
-      The count is of the positions pasted, not of those that moved.
+      The count is of the positions pasted, not of those that moved; P3, which did not move,
+      gives no value replaced.
 
 67. **A staged table left out of order is staged, with a warning.** **Do:**
     `/results amend session name:Standard session:Feature Race position:2 points:40`
@@ -936,7 +938,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
         • position 1 (35 pts) < position 2 (40 pts)
       A lower position cannot be worth as much as the one above it. The change has been staged, but this amendment cannot be approved on this table.
       ```
-    - **Log:** as step 59, with `position: 2, points: 40`.
+    - **Log:** as step 59, with `position: 2, points: 40 (was 27)`.
 
 68. **A refusal: switching off with changes staged.** **Do:** `/results amend toggle`
 
@@ -1003,7 +1005,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
     **Expect:**
     - **Ack:** `Staging **Standard** Feature Race P2 → 27 pts`
     - **Then:** `✅ Updated in modification store: **Standard** Feature Race P2 → 27 pts.` No warning.
-    - **Log:** as step 59, with `position: 2, points: 27`.
+    - **Log:** as step 59, with `position: 2, points: 27 (was 40)`.
 
 73. **Do:** `/results amend review`
 
@@ -1084,7 +1086,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       ```
       <you> | /results amend session | Success
         config: Half Points
-        session: Feature Race, position: 1, points: 16
+        session: Feature Race, position: 1, points: 16 (was 15)
       ```
 
 79. **Do:** `/results amend revert`
@@ -1113,7 +1115,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
     - **Log:**
       ```
       <you> | /results amend toggle | Success
-        amendment_mode: disabled
+        amendment mode: disabled (was enabled)
       ```
 
 82. **A refusal: reverting with the mode off.** **Do:** `/results amend revert`
@@ -1219,7 +1221,7 @@ stands.
     - **Log:** the setting's line, then one for each division:
       ```
       <you> | /results standings keep | Success
-        standings_kept: only the latest
+        standings kept: only the latest (was every round)
       ```
       ```
       <you> | putting Division 1's standings channel right | Success
@@ -1241,7 +1243,7 @@ stands.
     - **Log:**
       ```
       <you> | /results standings keep | Nothing changed
-        standings_kept: only the latest
+        standings kept: only the latest
       ```
 
 91. **Do:** `/results standings sync division:Division 1`
@@ -1262,7 +1264,7 @@ stands.
     - **Log:**
       ```
       <you> | /results standings keep | Success
-        standings_kept: every round
+        standings kept: every round (was only the latest)
       ```
       ```
       <you> | putting Division 1's standings channel right | Success

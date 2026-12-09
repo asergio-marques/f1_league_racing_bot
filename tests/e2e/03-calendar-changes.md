@@ -673,7 +673,7 @@ round has started cannot be reached with a round dated a year ahead.
       ```
       <you> | /attendance test rsvp | Success
         division: Division 1
-        round_id: <id: Division 1's round 1>
+        round: 1
         updates: 3
         changes: `9000000000000000001` → accepted, `9000000000000000002` → declined, `9000000000000000003` → tentative
       ```
