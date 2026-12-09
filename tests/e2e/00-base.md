@@ -689,7 +689,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     **Log** line of three lines, the first as the table gives it, then:
     ```
       division: Division 1
-      channel: #<the channel's name, e.g. d1-calendar>
+      channel: #<the channel's name, e.g. d1-calendar> (was not set)
     ```
 
 31. **Do** step 30 again for **Division 2**: every command with `name:Division 2` and the

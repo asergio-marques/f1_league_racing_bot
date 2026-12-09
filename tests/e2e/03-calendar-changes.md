@@ -563,7 +563,7 @@ channel. This part needs one channel the Fixture does not hold.
       ```
       <you> | /division calendar-channel | Success
         division: Division 1
-        channel: #d1-calendar-new
+        channel: #d1-calendar-new (was <#<d1-calendar id>>)
       ```
     - **Posts:** none, in either channel.
 
