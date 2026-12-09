@@ -1059,7 +1059,9 @@ async def test_a_later_round_s_standings_are_recomputed_without_the_round_and_po
     types CANCELLED for both its sessions. When the queue runs, round 4's standings are worked
     out again without round 3, Max on 25 points, and posted again by the one standings job the
     change plans: round 4's standings post, the one standing or its replacement, shows Max on 25
-    points (owner, check 1)."""
+    points (owner, check 1). Round 4, now the latest raced round, is not posted a second time by
+    the cancellation's own repost (#814, owner G): the change plans no `redraw_standings`, and the
+    standings channel holds one post showing Max on 25 points."""
     from leaguebot.results.services.publishing.results_post_service import get_standings_message_id
     from tests.results.test_resubmission_changes import _changes, _rows, _type
     from tests.results.test_review_open_change import DIVISION_ID, STANDINGS_CHANNEL
@@ -1079,7 +1081,10 @@ async def test_a_later_round_s_standings_are_recomputed_without_the_round_and_po
     assert row["total_points"] == 25
     [handed] = await _changes(league, ALL_CANCELLED_KIND)
     names = [step["name"] for step in await step_rows(league.db_path, handed["id"])]
+    assert "redraw_standings" not in names
     assert names.count("post_standings") == 1
+    standing = league.channel(STANDINGS_CHANNEL).messages.values()
+    assert sum(f"<@{MAX}> — **25 pts**" in str(sent.content) for sent in standing) == 1
     # The standings job edits the post in place where the new text fits in one message, and
     # replaces it otherwise: either way the post round 4's snapshot names shows Max on 25.
     posted = await get_standings_message_id(league.db_path, DIVISION_ID, LATER_ROUND)
@@ -1222,34 +1227,6 @@ async def test_a_round_ended_not_held_reposts_the_latest_standings(tmp_path):
     channel = league.channel(STANDINGS)
     assert new != ROUND_1_STANDINGS and ROUND_1_STANDINGS not in channel.messages
     assert "<@101> — **25 pts**" in str(channel.messages[new].content)
-
-
-async def test_a_resubmission_ended_not_held_does_not_post_a_reposted_round_twice(
-    tmp_path, monkeypatch,
-):
-    """Round 4 of Pro, after round 3, is final, won by Max, its standings standing in the
-    standings channel (8802). Alex resubmits round 3 and types CANCELLED for both its sessions.
-    Round 4, now the latest raced round, has its standings worked out again and posted again by
-    the later rounds' repost the change already makes; the cancellation adds no second repost of
-    them: the change plans no `redraw_standings` and one standings job, and the standings channel
-    holds one post of round 4's standings, Max on 25 points."""
-    from tests.results.test_resubmission_changes import _changes, _type
-    from tests.results.test_review_open_change import STANDINGS_CHANNEL
-    from tests.support.review_league import MAX
-
-    league = await _resubmitting(tmp_path, monkeypatch)
-    await _seed_later_round(league)
-
-    await _type(league, "CANCELLED")
-    await _type(league, "CANCELLED")
-
-    assert await stopped_job(league.db_path) is None
-    [handed] = await _changes(league, ALL_CANCELLED_KIND)
-    names = [step["name"] for step in await step_rows(league.db_path, handed["id"])]
-    assert "redraw_standings" not in names
-    assert names.count("post_standings") == 1
-    standing = league.channel(STANDINGS_CHANNEL).messages.values()
-    assert sum(f"<@{MAX}> — **25 pts**" in str(post.content) for post in standing) == 1
 
 
 def test_every_change_that_posts_standings_hands_its_step_the_driver_names_hook(tmp_path):
