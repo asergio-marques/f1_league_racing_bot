@@ -160,7 +160,9 @@ def _doing(value: bool, name: str = "Racer") -> str:
 
 
 @pytest.mark.xfail(
-    strict=True, reason="#803: set-former-driver's reply still says 'former_driver flag'"
+    strict=True,
+    reason="#803: set-former-driver's reply still says 'former_driver flag' and gives the flag "
+    "as True or False",
 )
 @pytest.mark.parametrize(
     "former, value, named_by",
@@ -191,7 +193,7 @@ async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
     the driver (Ghost by its test name) and the account the driver holds now (the one moved to, in
     the third case) and records the flag before and after; the acknowledgement reads today's reply,
     "✅ former-driver flag updated.", in words, never the column's name "former_driver", naming the
-    driver and both values; and the log channel holds the success line once, naming
+    driver and both values as "yes" or "no", never True or False; and the log channel holds the success line once, naming
     the driver and mentioning the account the driver holds now, and giving the flag in words,
     "yes" or "no", with the value it replaced, or alone where it already read *value* (#803)."""
     fake = named_by == "fake driver"
@@ -233,8 +235,8 @@ async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
     assert last_said(interaction) == (
         "✅ former-driver flag updated.\n"
         f"   User     : {name}\n"
-        f"   Old value: {former}\n"
-        f"   New value: {value}"
+        f"   Old value: {_YES_NO[former]}\n"
+        f"   New value: {_YES_NO[value]}"
     )
     was = "" if former == value else f" (was {_YES_NO[former]})"
     assert _lines(league) == [
@@ -371,14 +373,19 @@ async def test_it_is_judged_again_as_it_starts(league, meanwhile):
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#803: the discard notice still gives the former-driver flag as True or False",
+)
 async def test_a_fault_in_the_save_saves_neither_the_flag_nor_its_audit(league):
     """The server is in test mode; Racer holds a profile whose flag is false. Admin (77) runs the
     command for Racer with true, and the audit entry's write fails on the database as the queue
     runs the change. The flag is not saved either, the flag and its audit entry being one save: it
     is still false, no audit entry stands and the log channel holds no success line. The league's
     lane stops at the job. Once a league admin discards the stopped job, Admin's reply says
-    "Nothing was changed: **Racer**'s former-driver flag is still **False**. Run
-    `/test-mode set-former-driver` again."; and the lane is clear."""
+    "Nothing was changed: **Racer**'s former-driver flag is still **no**. Run
+    `/test-mode set-former-driver` again.", the flag in words, never True or False; and the lane
+    is clear."""
     from tests.support.change_queue import discard_job
     from tests.support.settings_league import fault_in
 
@@ -397,7 +404,7 @@ async def test_a_fault_in_the_save_saves_neither_the_flag_nor_its_audit(league):
     await discard_job(league.bot)
 
     assert last_said(interaction) == (
-        "Nothing was changed: **Racer**'s former-driver flag is still **False**. "
+        "Nothing was changed: **Racer**'s former-driver flag is still **no**. "
         "Run `/test-mode set-former-driver` again."
     )
     assert await _flags(league.db_path) == [False]
