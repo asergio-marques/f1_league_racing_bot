@@ -65,7 +65,9 @@ from tests.support.season_league import (
     SEASON_COMPLETE_KIND,
     SEASON_ID,
     SERVER_ID,
+    SHEET_POSTED,
     SIGNING_UP,
+    STANDINGS_POSTED,
     SUBMISSION_CHANNEL,
     TEST_DRIVER,
     UNASSIGNED,
@@ -86,6 +88,7 @@ from tests.support.season_league import (
     round_id,
     season_end_changes,
     signing_up,
+    tables_posted,
     window_open,
     wizard_state,
     wizards_recovered,
@@ -1179,6 +1182,88 @@ async def _am_cancelled(league: Any) -> None:
 async def _am_finished(league: Any) -> None:
     await league.write("UPDATE rounds SET status = 'FINAL' WHERE division_id = ?", AM)
     await league.write("UPDATE divisions SET status = 'FINISHED' WHERE id = ?", AM)
+
+
+_NOT_REPOSTED = "#814: a cancellation posts neither the standings nor the sheet again"
+
+
+def _repeats_merged(items: list[Any]) -> list[Any]:
+    """*items* with each run of one item kept once: the deletions of an old post's messages
+    counted as one."""
+    return [item for i, item in enumerate(items) if i == 0 or items[i - 1] != item]
+
+
+async def _reposted(league: Any) -> list[tuple[str, int]]:
+    """Each repost job of the cancellation, in order, with the division it reposts: the sheet's
+    by its division, the standings' by the round they are drawn against."""
+    reposts = []
+    for job in await _jobs(league):
+        if job["name"] == "redraw_sheet":
+            reposts.append(("redraw_sheet", int(job["payload"]["division_id"])))
+        elif job["name"] == "redraw_standings":
+            reposts.append(("redraw_standings", int(job["payload"]["round_id"]) // 10))
+    return reposts
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_REPOSTED)
+async def test_a_season_cancelled_reposts_each_running_division_in_order_before_end(tmp_path):
+    """Every module is on, pictures off. In Pro and in Am, round 1 is raced: each division's
+    standings stand in its standings channel and its attendance sheet in its attendance channel,
+    and both calendars are posted. The season is cancelled. Each division in turn is told and has
+    its tables posted again: its check-in notice (and in Pro the call taken down); its sheet posted
+    again, then the old one deleted; its forecast note; its results note; its round 1 standings
+    posted again, then the old ones deleted; then its calendar. Only then are the drivers' roles
+    taken back and the season ended. Every old sheet and old standings message is gone."""
+    league = await ongoing_league(tmp_path, weather=True, attendance=True)
+    await tables_posted(league, PRO)
+    await tables_posted(league, AM)
+    await _am_calendar_posted(league)
+    await _asked(league)
+
+    await run_queue(league.bot)
+
+    names = _repeats_merged([name for name, _key in await _names(league)
+                             if name != "close_window"])
+    division_jobs = [
+        "notify_checkin", "redraw_sheet", "delete_replaced", "notify_forecast", "notify_results",
+        "redraw_standings", "delete_message", "post_calendar", "delete_replaced",
+    ]
+    assert names[:2 + 2 * len(division_jobs) + 1] == [
+        "unarm", "apply", *division_jobs[:1], "take_down_call", *division_jobs[1:],
+        *division_jobs,
+    ]
+    assert await _reposted(league) == [
+        ("redraw_sheet", PRO), ("redraw_standings", PRO),
+        ("redraw_sheet", AM), ("redraw_standings", AM),
+    ]
+    last_repost = max(i for i, name in enumerate(names) if name.startswith("redraw_"))
+    assert last_repost < names.index("revoke_roles") < names.index("end")
+    for division, chans in ((PRO, PRO_CH), (AM, AM_CH)):
+        assert SHEET_POSTED[division] not in league.channel(chans.attendance).messages
+        assert STANDINGS_POSTED[division] not in league.channel(chans.standings).messages
+    assert await _status(league) == "CANCELLED"
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_REPOSTED)
+async def test_a_division_cancelled_earlier_is_not_reposted_again(tmp_path):
+    """Every module is on, pictures off. In Pro and in Am, round 1 is raced, each division's
+    standings and attendance sheet standing; Am was cancelled earlier (its rounds 2 to 4 called
+    off). The season is cancelled. Pro's sheet and standings are posted again; Am's are not, and
+    its standings and sheet still stand as they were."""
+    league = await ongoing_league(tmp_path, weather=True, attendance=True)
+    await tables_posted(league, PRO)
+    await tables_posted(league, AM)
+    await league.write("UPDATE rounds SET status = 'CANCELLED' WHERE division_id = ? AND id != ?",
+                       AM, round_id(AM, 1))
+    await league.write("UPDATE divisions SET status = 'CANCELLED' WHERE id = ?", AM)
+    await _asked(league)
+
+    await run_queue(league.bot)
+
+    assert await _reposted(league) == [("redraw_sheet", PRO), ("redraw_standings", PRO)]
+    assert SHEET_POSTED[AM] in league.channel(AM_CH.attendance).messages
+    assert STANDINGS_POSTED[AM] in league.channel(AM_CH.standings).messages
+    assert await _status(league) == "CANCELLED"
 
 
 @pytest.mark.parametrize("how", ["cancelled", "finished"])

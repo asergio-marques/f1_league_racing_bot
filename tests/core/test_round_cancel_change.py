@@ -54,6 +54,8 @@ from tests.support.season_league import (
     SEASON_COMPLETE_KIND,
     SEASON_END_IN_HAND,
     SEASON_ID,
+    SHEET_POSTED,
+    STANDINGS_POSTED,
     SUBMISSION_CHANNEL,
     accept_session,
     amend_round,
@@ -75,6 +77,7 @@ from tests.support.season_league import (
     reply,
     round_id,
     seed_season_end,
+    tables_posted,
 )
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
@@ -1244,6 +1247,45 @@ async def test_each_enabled_module_says_its_piece_in_its_own_channel_as_a_job_of
     assert sent == told
     for message in deleted:
         assert message not in league.channel(PRO_CH.forecast).messages
+
+
+_NOT_REPOSTED = "#814: a cancellation posts neither the standings nor the sheet again"
+
+
+def _repeats_merged(items: list[Any]) -> list[Any]:
+    """*items* with each run of one item kept once: the messages a post is sent in, or the
+    deletions of an old post's messages, counted as one."""
+    return [item for i, item in enumerate(items) if i == 0 or items[i - 1] != item]
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_REPOSTED)
+async def test_a_round_cancelled_reposts_in_order(tmp_path):
+    """Every module is on, pictures off. Pro's round 1 is raced: its standings stand in the
+    standings channel and Pro's attendance sheet in its attendance channel. Round 3's check-in call
+    stands, its Phase 1 forecast is up and its start passed an hour ago. Round 3 is cancelled.
+    Pro is told, and its tables posted again, in this order: the check-in notice and the call taken
+    down; the sheet posted again, then the old sheet deleted; the forecast note and the forecast
+    deleted; the results note and the standings note; round 1's standings posted again, then the
+    old standings deleted; then the calendar. The old sheet and the old standings are gone."""
+    league = await ongoing_league(tmp_path, weather=True, attendance=True)
+    await tables_posted(league)
+    await _forecast_out_and_start_passed(league)
+    await _asked(league)
+
+    await _done(league)
+
+    assert _repeats_merged(await _names(league)) == [
+        "unarm", "apply", "notify_checkin", "take_down_call", "redraw_sheet", "delete_replaced",
+        "notify_forecast", "delete_forecast", "notify_results", "notify_standings",
+        "redraw_standings", "delete_message", "post_calendar", "delete_replaced", "close",
+    ]
+    sent = [cid for kind, cid, _mid in league.events if kind == "send"]
+    assert _repeats_merged(sent) == [
+        PRO_CH.checkin, PRO_CH.attendance, PRO_CH.forecast, PRO_CH.results, PRO_CH.standings,
+        PRO_CH.calendar,
+    ]
+    assert SHEET_POSTED[PRO] not in league.channel(PRO_CH.attendance).messages
+    assert STANDINGS_POSTED[PRO] not in league.channel(PRO_CH.standings).messages
 
 
 def _kept_timer(league: Any, kind: str) -> Any:

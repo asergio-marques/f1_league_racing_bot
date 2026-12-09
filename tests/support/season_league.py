@@ -1049,6 +1049,58 @@ async def notes_due(league: SeasonLeague) -> None:
     )
 
 
+#: Each division's round 1 standings and live attendance sheet, as `tables_posted` leaves them.
+STANDINGS_POSTED = {PRO: 9101, AM: 9201}
+SHEET_POSTED = {PRO: 9102, AM: 9202}
+
+
+async def tables_posted(league: SeasonLeague, division: int = PRO) -> None:
+    """*division*'s round 1 is final, raced and scored, and both its tables stand: its Feature
+    Race's results (Pro: Lewis first on 25 points, Max second on 18; Am: Charles first on 25), its
+    standings in its standings channel as `STANDINGS_POSTED[division]`, each of its drivers holding
+    3 attendance points after it, and its attendance sheet in its attendance channel as
+    `SHEET_POSTED[division]`, recorded as its live sheet. A cancellation now posts both again
+    (#814)."""
+    from leaguebot.results.services.publishing.results_post_service import (
+        set_standings_message_id_on,
+    )
+
+    rid = round_id(division, 1)
+    drivers = [user_id for user_id, (team, _seat) in SEATS.items() if TEAMS[team][0] == division]
+    channels = DIVISIONS[division][3]
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE rounds SET status = 'FINAL' WHERE id = ?", (rid,))
+        await db.execute(
+            "INSERT INTO session_results (round_id, division_id, session_type, status, "
+            "config_name, submitted_by, submitted_at) "
+            "VALUES (?, ?, 'FEATURE_RACE', 'ACTIVE', ?, ?, ?)",
+            (rid, division, CONFIG, ADMIN_ID, league.clock.now.isoformat()),
+        )
+        for position, user_id in enumerate(drivers, start=1):
+            await db.execute(
+                "INSERT INTO driver_standings_snapshots (round_id, division_id, "
+                "driver_user_id, driver_profile_id, standing_position, total_points) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (rid, division, user_id, profile_id(user_id), position, (25, 18)[position - 1]),
+            )
+            await db.execute(
+                "INSERT INTO driver_round_attendance (round_id, division_id, driver_profile_id, "
+                "rsvp_status, attended, total_points_after) VALUES (?, ?, ?, 'NO_RSVP', 1, 3)",
+                (rid, division, profile_id(user_id)),
+            )
+        await set_standings_message_id_on(
+            db, division, rid, STANDINGS_POSTED[division],
+            message_ids=f"[{STANDINGS_POSTED[division]}]", channel_id=channels.standings,
+        )
+        await db.execute(
+            "UPDATE attendance_division_config SET attendance_message_id = ? "
+            "WHERE division_id = ?", (str(SHEET_POSTED[division]), division),
+        )
+        await db.commit()
+    league.channel(channels.standings).seed(STANDINGS_POSTED[division], "round 1 standings")
+    league.channel(channels.attendance).seed(SHEET_POSTED[division], "attendance sheet")
+
+
 def removed_jobs(rid: int) -> list[str]:
     """The jobs `ongoing_league`'s round jobs' double says it removed of round *rid*: its results
     submission and its two clean-ups, as a cancellation's removal of its timed work gives them."""

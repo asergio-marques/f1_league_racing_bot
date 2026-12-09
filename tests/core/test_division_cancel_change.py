@@ -51,6 +51,8 @@ from tests.support.season_league import (
     SEASON_COMPLETE_KIND,
     SEASON_END_IN_HAND,
     SEASON_ID,
+    SHEET_POSTED,
+    STANDINGS_POSTED,
     SUBMISSION_CHANNEL,
     accept_session,
     amend_round,
@@ -66,6 +68,7 @@ from tests.support.season_league import (
     round_id,
     run_at_once,
     seed_season_end,
+    tables_posted,
 )
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
@@ -523,6 +526,38 @@ async def test_the_jobs_run_in_today_s_order(tmp_path):
     assert deleted == list(CALL_MESSAGES) + list(R4_CALL)
     sent = [cid for kind, cid, _mid in league.events if kind == "send"]
     assert sent == [PRO_CH.checkin, PRO_CH.forecast, PRO_CH.results, PRO_CH.calendar]
+
+
+_NOT_REPOSTED = "#814: a cancellation posts neither the standings nor the sheet again"
+
+
+@pytest.mark.xfail(strict=True, reason=_NOT_REPOSTED)
+async def test_a_division_cancelled_reposts_in_order(tmp_path):
+    """Every module is on, pictures off. Pro's round 1 is raced: its standings stand in the
+    standings channel and Pro's attendance sheet in its attendance channel; round 3's check-in call
+    stands. Pro is cancelled. Pro is told, and its tables posted again, in this order: the
+    check-in notice and the call taken down; the sheet posted again, then the old sheet deleted;
+    the forecast note; the results note; round 1's standings posted again, then the old standings
+    deleted; then the calendar. The old sheet and the old standings are gone."""
+    league = await ongoing_league(tmp_path, weather=True, results=True, attendance=True)
+    await tables_posted(league)
+    await _asked(league)
+
+    await _done(league)
+
+    names = [job["name"] for job in await _jobs(league)]
+    assert [name for i, name in enumerate(names) if i == 0 or names[i - 1] != name] == [
+        "unarm", "apply", "notify_checkin", "take_down_call", "redraw_sheet", "delete_replaced",
+        "notify_forecast", "notify_results", "redraw_standings", "delete_message",
+        "post_calendar", "delete_replaced", "close",
+    ]
+    sent = [cid for kind, cid, _mid in league.events if kind == "send"]
+    assert [cid for i, cid in enumerate(sent) if i == 0 or sent[i - 1] != cid] == [
+        PRO_CH.checkin, PRO_CH.attendance, PRO_CH.forecast, PRO_CH.results, PRO_CH.standings,
+        PRO_CH.calendar,
+    ]
+    assert SHEET_POSTED[PRO] not in league.channel(PRO_CH.attendance).messages
+    assert STANDINGS_POSTED[PRO] not in league.channel(PRO_CH.standings).messages
 
 
 #: The channel a module of the test's own plans deleted first of all after the save.
