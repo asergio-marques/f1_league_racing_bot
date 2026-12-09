@@ -275,8 +275,9 @@ async def _delete_review_message(ctx: StepContext) -> StepResult:
     return StepResult(result={"deleted": True})
 
 
-def season_review_take_down_change() -> ChangeType:
-    """The `season.review.take_down` change type, for the builder to register."""
+def season_review_take_down_change(*, now: Callable[[], datetime]) -> ChangeType:
+    """The `season.review.take_down` change type, for the builder to register. *now* is the change
+    queue's clock, which the take-down judges a message's age by."""
 
     async def check(_ctx: CheckContext) -> Verdict:
         return Verdict.go()
