@@ -301,7 +301,7 @@ that log-channel line to whoever hosts the bot. The full detail is in the host's
 
 **The log channel records everything that acts, whoever uses it.** Every command, button and
 form that changes something, or tries to, writes its outcome there: a success with the values
-it set, a refusal as *"⛔ `/signup open` refused for Alex (@Alex) — Signups are already
+it set, in words, and for a setting the value each replaced, a refusal as *"⛔ `/signup open` refused for Alex (@Alex) — Signups are already
 open."*, a failure, and a confirmation cancelled (*"↩️ … cancelled by …"*) or left to lapse
 (*"⌛ … lapsed unconfirmed (started by …)"*). A refusal, a cancel or a lapse names the member
 by their display name on the server and their mention, which notifies nobody. Views, lists,
@@ -442,7 +442,7 @@ The team list always holds the **Reserve** team, which has unlimited seats and c
 | `/bot interaction-role` | `role` | The role permitted to use bot commands |
 | `/bot admin-role` | `role` | The role that governs the bot and may undo a league entire |
 
-Each changes **one** setting and leaves everything else exactly as it stands — the other three settings, your module switches, and test mode. Each change is recorded in the log channel and audited with the value it replaced, as `/bot init` is with the four settings it takes. The command answers at once that the change is under way, then updates that reply once it has run.
+Each changes **one** setting and leaves everything else exactly as it stands — the other three settings, your module switches, and test mode. Each change is recorded in the log channel and audited, each giving the new value and the one it replaced, as `/bot init` is with the four settings it takes. The command answers at once that the change is under way, then updates that reply once it has run.
 
 > **These are deliberately usable from any channel, and by a server administrator as well as by a league admin.** They exist for when one of the four settings is wrong — a log channel deleted, an interaction channel archived, either role removed by mistake. Requiring the interaction channel or a league role to run them would lock you out of the very failure they repair, and requiring the league admin role would leave a server that has lost it with no way to set one. These five commands are the only place Discord's Administrator permission reaches the bot at all. For the same reason, each of the four may overtake a stopped job at the head of the league's lane — the stopped job stays stopped, but a repair asked behind it need not wait with everything else.
 
@@ -470,7 +470,7 @@ Setting either role to the role it already holds changes nothing: you're told so
 
 > **Both roles are fixed once a season's configuration is confirmed — unless one is deleted.** From then until the season ends, both commands refuse. A role deleted from the server can be replaced all the same: nobody holds it any more, and without it no signup window could open. The bot gives the replacement to every driver — everyone Unassigned or Assigned, test drivers aside — and names anyone it could not give it to, for you to give by hand. With the signup module off, a replaced driver role goes only to drivers whose placement is confirmed, the others being given it as theirs is. That holds for the base role too, the one time the bot grants it: it knows its drivers but not the rest of your members, so the reply reminds you to give it to them yourself. Where the grant itself cannot be carried out, the role is still saved: you're told it's saved but could not be given to the drivers, to give it to them by hand, and the base role's reply still reminds you to give it to your other members yourself.
 
-**Both are fixed once a season's configuration is confirmed**, until that season ends. A driver role changed mid-season would leave every current driver holding the old one. Each change is recorded in the log channel and audited with the role it replaced. Unlike the four settings above, these are ordinary commands, given in the interaction channel. The command answers at once that the change is under way, then updates that reply once it has run.
+**Both are fixed once a season's configuration is confirmed**, until that season ends. A driver role changed mid-season would leave every current driver holding the old one. Each change is recorded in the log channel and audited, each giving the new value and the one it replaced. Unlike the four settings above, these are ordinary commands, given in the interaction channel. The command answers at once that the change is under way, then updates that reply once it has run.
 
 ---
 
