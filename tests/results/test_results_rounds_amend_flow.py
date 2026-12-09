@@ -898,14 +898,26 @@ async def test_a_later_paste_is_checked_against_the_earlier_one_not_the_old_rows
     assert not [line for line in league.bot.log_channel.sent if line.startswith("⛔ ")]
 
 
+@pytest.mark.parametrize(("round_format", "recorded_in"), [
+    pytest.param(
+        "NORMAL", "Qualifying", id="normal",
+        marks=pytest.mark.xfail(
+            strict=True,
+            reason="#720: the team refusal names a normal round's Qualifying by the fixed map",
+        ),
+    ),
+    pytest.param("SPRINT", "Feature Qualifying", id="sprint"),
+])
 async def test_a_later_paste_disagreeing_with_the_earlier_one_ends_the_amendment(
-    tmp_path, monkeypatch,
+    tmp_path, monkeypatch, round_format, recorded_in,
 ):
     """The other half of the same rule. Alex's amended Qualifying has Lewis at RBR; his Feature
     Race paste has Lewis at FER, as round 3's old rows do. The Feature Race is checked against the
     Qualifying just pasted, so it is refused: the whole amendment ends (results spec :459), nothing
-    written, Lewis still ahead, the drafts dropped and the channel deleted."""
-    league = await _league(tmp_path, monkeypatch, qualifying=True)
+    written, Lewis still ahead, the drafts dropped and the channel deleted. The refusal, in the
+    log channel, names the qualifying as the round does (#720): "in Qualifying of this round" on
+    a normal round, "in Feature Qualifying" on a sprint round."""
+    league = await _league(tmp_path, monkeypatch, qualifying=True, round_format=round_format)
     await _lewis_moved(league, monkeypatch)
     await _ask_open(league, sessions=("FEATURE_QUALIFYING", "FEATURE_RACE"))
 
@@ -915,6 +927,12 @@ async def test_a_later_paste_disagreeing_with_the_earlier_one_ends_the_amendment
     assert await _winner(league) == LEWIS
     assert await _drafts(league) == []
     assert _deleted(league)
+    refusal = (
+        f"Row 2: driver `<@{LEWIS}>` was recorded under **Team 3002** in {recorded_in} of this "
+        "round, but is submitted here as FER."
+    )
+    lines = [str(line) for line in league.bot.log_channel.sent]
+    assert any(refusal in line for line in lines), lines
 
 
 # ---------------------------------------------------------------------------
