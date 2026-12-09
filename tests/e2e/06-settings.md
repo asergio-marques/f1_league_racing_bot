@@ -938,7 +938,7 @@ opens and closes mid-season (steps 68 to 70).
       - **Log:**
         ```
         <you> | /signup close-time add | Success
-          close_time: <YEAR+1>-01-01T20:00:00+00:00
+          close time: <timestamp: 1 January <YEAR+1>, 20:00 UTC> (was not set)
         ```
       The close-time commands are not fixed by the season.
     - `/signup close`, refused while a close time is armed:
@@ -950,8 +950,7 @@ opens and closes mid-season (steps 68 to 70).
       - **Log:**
         ```
         <you> | /signup close-time modify | Success
-          was: <YEAR+1>-01-01T20:00:00+00:00
-          close_time: <YEAR+1>-01-02T20:00:00+00:00
+          close time: <timestamp: 2 January <YEAR+1>, 20:00 UTC> (was <timestamp: 1 January <YEAR+1>, 20:00 UTC>)
         ```
     - The close time cleared:
       - **Ack:** `Clearing the signup auto-close time`
@@ -959,7 +958,7 @@ opens and closes mid-season (steps 68 to 70).
       - **Log:**
         ```
         <you> | /signup close-time cancel | Success
-          was: <YEAR+1>-01-02T20:00:00+00:00
+          close time: not set (was <timestamp: 2 January <YEAR+1>, 20:00 UTC>)
         ```
 
 70. **The window closes, and what is refused once it has.** **Do:** `/signup close`; then, once it
@@ -976,7 +975,7 @@ opens and closes mid-season (steps 68 to 70).
       - **Log:**
         ```
         <you> | /signup close | Success
-          drivers_returned_to_not_signed_up: 0
+          drivers returned to Not Signed Up: 0
         ```
       No signup was left unsettled, so the season goes back to Ongoing, not to Ongoing,
       placements (`advance_on_window_close_on`).
@@ -1058,7 +1057,7 @@ back is running it again (step 99).
     - **Log:**
       ```
       <you> | /signup nationality | Success
-        nationality_required: False
+        nationality requirement: off (was on)
       ```
 
 78. **Do:** `/signup time-type`
@@ -1069,7 +1068,7 @@ back is running it again (step 99).
     - **Log:**
       ```
       <you> | /signup time-type | Success
-        time_type: SHORT_QUALIFICATION
+        time type: Short Qualification (was Time Trial)
       ```
 
 79. **Do:** `/signup time-image`
@@ -1080,7 +1079,7 @@ back is running it again (step 99).
     - **Log:**
       ```
       <you> | /signup time-image | Success
-        time_image_required: False
+        time image requirement: off (was on)
       ```
 
 80. **Their effect.** **Do:** `/signup config view`
@@ -1103,8 +1102,7 @@ taken away first, so the slots below number as written; the restore of Part J br
       - **Log:**
         ```
         <you> | /signup time-slot remove | Success
-          slot_id: 1
-          slot: Monday 20:00 UTC
+          slot: Monday 20:00 UTC (#1 in the list)
         ```
     - **The addition:**
       - **Ack:** `Adding the time slot Wednesday 20:00`
@@ -1171,8 +1169,7 @@ taken away first, so the slots below number as written; the restore of Part J br
     - **Log:**
       ```
       <you> | /signup time-slot remove | Success
-        slot_id: 2
-        slot: Wednesday 20:00 UTC
+        slot: Wednesday 20:00 UTC (#2 in the list)
       ```
 
 88. **Do:** `/signup time-slot remove slot_id:1`
@@ -1180,7 +1177,7 @@ taken away first, so the slots below number as written; the restore of Part J br
     **Expect:**
     - **Ack:** `Removing time slot #1`
     - **Then:** `No availability slots configured.`
-    - **Log:** as step 87, with `slot_id: 1` and `slot: Monday 19:30 UTC`. No slot is left: the
+    - **Log:** as step 87, with `slot: Monday 19:30 UTC (#1 in the list)`. No slot is left: the
       base's was taken away at step 81, and Part J's restore brings it back.
 
 89. **Nothing left to remove.** **Do:** `/signup time-slot remove slot_id:1`
@@ -1290,9 +1287,9 @@ taken away first, so the slots below number as written; the restore of Part J br
 99. **Do**, one after another: `/signup nationality`, `/signup time-type`, `/signup time-image`.
 
     **Expect**, as steps 77 to 79 but each flipped back:
-    - `✅ Nationality requirement: **ON**.`, logged with `nationality_required: True`;
-    - `✅ Time type: **Time Trial**.`, logged with `time_type: TIME_TRIAL`;
-    - `✅ Time image requirement: **ON**.`, logged with `time_image_required: True`.
+    - `✅ Nationality requirement: **ON**.`, logged with `nationality requirement: on (was off)`;
+    - `✅ Time type: **Time Trial**.`, logged with `time type: Time Trial (was Short Qualification)`;
+    - `✅ Time image requirement: **ON**.`, logged with `time image requirement: on (was off)`.
 
 100. **Do:** `/signup config view`
 

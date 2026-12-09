@@ -563,7 +563,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     - **Log:**
       ```
       <you> | /signup close | Success
-        drivers_returned_to_not_signed_up: 0
+        drivers returned to Not Signed Up: 0
       ```
 
 ### The divisions

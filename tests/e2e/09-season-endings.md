@@ -386,7 +386,7 @@ one never signed up.
       - **Log:**
         ```
         <you> | /signup close | Success
-          drivers_returned_to_not_signed_up: 0
+          drivers returned to Not Signed Up: 0
         ```
     - The season moves from signups to placements. No driver is seated: the abort needs none.
 

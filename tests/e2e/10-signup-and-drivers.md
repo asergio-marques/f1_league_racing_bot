@@ -197,7 +197,7 @@ names you as the one who acted, and the driver by its test name beneath.
    - **Log:**
      ```
      <you> | /signup open | Success
-       track_ids: 12
+       tracks: Silverstone Circuit
      ```
 
 7. **A real member is not let in.** A server under test may hold no real driver.
@@ -767,7 +767,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     - **Log:**
       ```
       <you> | /signup close | Success
-        drivers_returned_to_not_signed_up: 0
+        drivers returned to Not Signed Up: 0
       ```
 
 41. **`sign-up-bulk` refused, signups closed.** **Do:** `/test-mode roster sign-up-bulk`, and

@@ -944,7 +944,7 @@ while it was off is then read back against Part B.
     - **Log:**
       ```
       <you> | /signup nationality | Success
-        nationality_required: False
+        nationality requirement: off (was on)
       ```
       No season is live, so the signup settings are free to change.
 
