@@ -114,14 +114,20 @@ async def _league(
     tmp_path: Any, *, modules: tuple[str, ...] = ("images",), **config: Any
 ) -> Any:
     """The league of the module docstring, *modules* on (images alone by default), *config*
-    written over the image configuration's defaults, and `aspects` (where given) switched on.
+    written over the image configuration's defaults, `aspects` (where given) switched on, and
+    `tier_colours` (where given, each a division slug, a slot and a colour) held already.
     Its server holds every channel, the bot holding every permission in each."""
     league = await settings_league(tmp_path, modules=modules)
     league_server(league.bot)
     aspects = config.pop("aspects", ())
+    tier_colours = config.pop("tier_colours", ())
     async with get_connection(league.db_path) as db:
         for column, value in config.items():
             await db.execute(f"UPDATE image_config SET {column} = ?", (value,))
+        for row in tier_colours:
+            await db.execute(
+                "INSERT INTO image_tier_colour (division_slug, slot, colour) VALUES (?, ?, ?)", row
+            )
         for aspect in aspects:
             await db.execute(
                 "UPDATE image_aspect_toggles SET enabled = 1 WHERE aspect = ?", (aspect,)
@@ -467,6 +473,21 @@ CASES: dict[str, Case] = {
           {"division": "Division 2", "slot": "accent", "colour": "#F5A623"})),
         TIER_COLOURS, [("division_1", "accent", "#3DD6F5"), ("division_2", "accent", "#F5A623")],
     ),
+    "tier-import-one-held": Case(
+        "tier_import",
+        _import_file(TWO_TIERS),
+        "Importing colours for 2 tier(s)",
+        "✅ Imported 2 colour(s) across 2 tier(s) (1 changed, 1 already held).\n"
+        "  • **Division 1** — 1 colour(s)\n  • **Division 2** — 1 colour(s)",
+        "/images config colour-xml-import | Success\n"
+        "  Division 1:\n    accent = #3DD6F5 (was #0D2B4F)\n"
+        "  Division 2:\n    accent = #F5A623",
+        (("IMAGE_TIER_COLOUR_SET",
+          {"division": "Division 1", "slot": "accent", "colour": "#0D2B4F"},
+          {"division": "Division 1", "slot": "accent", "colour": "#3DD6F5"}),),
+        TIER_COLOURS, [("division_1", "accent", "#3DD6F5"), ("division_2", "accent", "#F5A623")],
+        {"tier_colours": (("division_1", "accent", "#0D2B4F"), ("division_2", "accent", "#F5A623"))},
+    ),
     "portraits-master": _portrait_case(
         "use_pfp_toggle", "images use-pfp toggle", "use_pfp", "Discord profile pictures", True,
         {},
@@ -605,7 +626,10 @@ async def test_a_colour_import_saves_every_tier_in_one_save_with_its_audit_entri
     """A colour import attached as a file naming Division 1 and Division 2, whose save faults
     on the second tier's audit entry: neither tier is saved, the member is told nothing from
     the import was saved and to run it again, and one failure line is written. Imported again,
-    both tiers are saved, with one `IMAGE_TIER_COLOUR_SET` entry each and one Success line."""
+    both tiers are saved, with one `IMAGE_TIER_COLOUR_SET` entry each and one Success line.
+    Imported where Division 1's accent holds #0D2B4F and Division 2's holds #F5A623 already, the
+    one entry is Division 1's, and the Success line lists both colours beneath their divisions,
+    the changed one with "(was #0D2B4F)" and the held one alone (#803)."""
     league = await _league(tmp_path)
 
     asked = await _import_file(TWO_TIERS)(league)
@@ -623,6 +647,8 @@ async def test_a_colour_import_saves_every_tier_in_one_save_with_its_audit_entri
 
     (tmp_path / "again").mkdir()
     await _saves_with_record(tmp_path / "again", CASES["tier-import"])
+    (tmp_path / "held").mkdir()
+    await _saves_with_record(tmp_path / "held", CASES["tier-import-one-held"])
 
 
 async def test_a_fault_in_a_pasted_palette_s_save_saves_none_of_it_says_paste_it_again_and_the_lane_goes_on(

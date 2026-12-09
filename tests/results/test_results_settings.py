@@ -355,6 +355,15 @@ CASES: dict[str, Case] = {
          ("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 2, 18), _position(CONFIG, 2, 20))),
         POINTS, [(1, 30), (2, 20)],
     ),
+    "config-bulk-session-one-held": Case(
+        _form("config", "1, 30\n2, 18"),
+        f"Setting 2 position(s) of **Feature Race** in config **{CONFIG}**",
+        f"✅ Applied to config **{CONFIG}** (Feature Race):\n  P1 → 30 pts\n  P2 → 18 pts",
+        f"/results config bulk-session | 2 change(s)\n  config: {CONFIG}, session: Feature Race\n"
+        "  P1 → 30 pts (was 25 pts)\n  P2 → 18 pts",
+        (("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 1, 25), _position(CONFIG, 1, 30)),),
+        POINTS, [(1, 30), (2, 18)],
+    ),
     "config-xml-import-form": Case(
         _form("xml", XML_30_20),
         f"Importing into config **{CONFIG}**",
@@ -628,9 +637,13 @@ async def test_a_fastest_lap_set_where_the_session_held_none_gives_0_points_or_n
 
 @pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_a_bulk_paste_saves_its_positions_audit_entries_and_line_together(tmp_path):
-    """The bulk form pasting P1 30 and P2 20 into Standard's Feature Race: both saved, one
-    `POINTS_CONFIG_SESSION_SET` entry per position, and one "2 change(s)" line with both values."""
+    """The bulk form pasting P1 30 and P2 20 into Standard's Feature Race, which holds P1 25 and
+    P2 18: both saved, one `POINTS_CONFIG_SESSION_SET` entry per position, and one "2 change(s)"
+    line giving each value with the one it replaced. Pasting P1 30 and P2 18 instead: one entry,
+    for P1, and the line lists P2, already held, alone, as "P2 → 18 pts" (#803)."""
     await _saves_with_record(tmp_path, CASES["config-bulk-session"])
+    (tmp_path / "held").mkdir()
+    await _saves_with_record(tmp_path / "held", CASES["config-bulk-session-one-held"])
 
 
 @pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
