@@ -565,18 +565,21 @@ class SeasonCog(commands.Cog):
         # holding nothing is not sent at all — a module that is off has no
         # configuration to review, and an empty heading is only noise.
         #
-        # Still chunked underneath. The image subsection alone can carry eight
+        # Still chunked underneath. The image subsection alone can carry nine
         # outputs, each with its cause and its remedy, and pass the 2000-character
-        # limit on its own; an over-long send loses the message, not merely its tail.
-        for block in (
-            header_lines,
-            *[section.lines for section in sections],
-            image_lines,
-        ):
+        # limit on its own; an over-long send loses the message, not merely its tail. The
+        # image subsection is divided between its outputs, never between an output and the
+        # reasons indented beneath it, so it is chunked in records mode.
+        blocks = (
+            (header_lines, False),
+            *[(section.lines, False) for section in sections],
+            (image_lines, True),
+        )
+        for block, by_entry in blocks:
             body = "\n".join(block).strip()
             if not body:
                 continue
-            report.extend(chunk_message(body))
+            report.extend(chunk_message(body, records=by_entry))
 
         # ── Per-division blocks (4 messages each) ────────────────
         # The rounds are read once here, and the review's calendars are made from them.
@@ -1039,15 +1042,21 @@ class SeasonCog(commands.Cog):
                 "",
             ]
 
-        section_lines: list[list[str]] = [lines, *[section.lines for section in sections]]
+        # The image subsection is divided between its entries, never between an output and the
+        # reasons indented beneath it, so it is chunked in records mode (as in the placements
+        # review); the others are divided by line.
+        section_lines: list[tuple[list[str], bool]] = [
+            (lines, False),
+            *[(section.lines, False) for section in sections],
+        ]
         if await module.is_enabled("images"):
-            section_lines.append(await self._build_image_review_section())
+            section_lines.append((await self._build_image_review_section(), True))
         report: list[str] = []
-        for block in section_lines:
+        for block, by_entry in section_lines:
             body = "\n".join(block).strip()
             if not body:
                 continue
-            report.extend(chunk_message(body))
+            report.extend(chunk_message(body, records=by_entry))
 
         faults = await self.bot.configuration_faults(season.id, interaction.guild)
         if faults:

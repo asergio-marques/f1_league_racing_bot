@@ -1583,11 +1583,15 @@ too long for one message is sent in parts through `chunk_message` (`utils/messag
 does the dividing for each of them. That is how a record meets the core specification's "The record
 of what changed" on length. `chunk_message` has a second mode for a list of records (`records=True`):
 the text is blocks joined by blank lines, and is divided only between blocks, so that no record is
-split across two messages; a block too long for one message is divided as in the first mode. A reply that
-lists records, such as `/signup unassigned list`, divides through it. **Code inside a job never
-calls `post_log`:** a line that a job's work has to report is returned as a line of the job
-(`StepResult`), so that the log channel records it once, among the job's own lines and with its
-subject, and a notice or a fault carries the name of what was being drawn or done.
+split across two messages; a block too long for one message is divided between its entries, a line
+with the lines indented beneath it, and only a line too long alone is cut at the limit. *Rejected:*
+dividing an over-long block by line, which can part a line from the lines indented beneath it, such
+as an output from its reasons. A reply or post that lists records or sections, such as
+`/signup unassigned list` or `/images config view`, or the outputs of the placements review's and
+the config review's image section, divides through it. **Code inside a job never calls `post_log`:**
+a line that a job's work has to report is returned as a line of the job (`StepResult`), so that the
+log channel records it once, among the job's own lines and with its subject, and a notice or a fault
+carries the name of what was being drawn or done.
 
 **No cog handles its own errors, and there is no shared base class for cogs.** Every failure a
 command does not catch itself reaches `report_failure` through the command tree. The tree steps

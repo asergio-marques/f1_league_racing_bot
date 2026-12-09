@@ -781,7 +781,7 @@ class ConfigCommands(ImageSubgroup):
         await interaction.response.defer(ephemeral=True)
 
         text = await self.build_configuration_report()
-        for chunk in chunk_message(text):
+        for chunk in chunk_message(text, records=True):
             await interaction.followup.send(chunk, ephemeral=True)
 
     async def build_configuration_report(self) -> str:

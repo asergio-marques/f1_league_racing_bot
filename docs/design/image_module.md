@@ -535,3 +535,17 @@ Each of these is held by the docstring named, and pinned by a test where one is 
   `build_attendance_preview`, `test_rows_are_drawn_in_the_order_they_are_handed`,
   `test_the_opening_sheet_and_its_picture_list_drivers_by_team_then_name`,
   `test_the_preview_draws_its_rows_in_the_sheet_s_order`).
+- **The configuration report sets a blank line only round its title, its rasteriser line, each
+  section, the templates' depth note and the note on aspects not yet in effect, and indents each
+  reason beneath its output**, because `/images config view` divides a long reply at its blank
+  lines and, within a section too long for one message, between its entries (outputs or
+  templates), as the image specification's "Errors and the rejection of input" requires
+  (`build_configuration_report`,
+  `test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_with_its_reasons`).
+- **The image section of the two season reviews keeps no blank line among its lines and indents
+  each reason beneath its output**, because `/season placements-review` and `/season config-review`
+  divide it between its entries in the same way, as the image specification's "Errors and the
+  rejection of input" requires (`ImageDrawing.review_section`).
+  `test_the_review_section_states_each_aspect_template_folder_and_the_depth_checked` pins the
+  section's lines; no test divides the real section, the reviews' tests standing in a section of
+  their own.

@@ -34,7 +34,21 @@ _INVALID_ICON = "⚠️"
 async def build_configuration_report(
     config_service: ImageConfigService, validity_service: ImageValidityService
 ) -> str:
-    """Render the configuration and its validity."""
+    """Render the configuration and its validity.
+
+    The layout is held for `/images config view`, which sends the report through
+    `chunk_message(records=True)` and so divides a long one at its blank lines. A blank
+    line is therefore set only where a part may begin: around the title, the rasteriser
+    line, each section, the note on how deeply the templates were checked and the note
+    on aspects not yet in effect. None falls inside a section's own entries, and each
+    reason is indented beneath its output, so that a section too long for one message
+    is divided between its entries (outputs or templates) and never between an output
+    and its reasons.
+    `test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_with_its_reasons`
+    pins the indentation on the real report;
+    `test_a_long_configuration_report_is_divided_only_between_its_sections` pins the
+    cog's use of records mode.
+    """
     config = await config_service.get_config()
     if config is None:
         return "❌ No image configuration exists for this server."

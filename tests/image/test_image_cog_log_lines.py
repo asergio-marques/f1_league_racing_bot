@@ -172,18 +172,61 @@ async def test_a_command_that_changes_nothing_records_nothing_when_refused(tmp_p
 # ── A21 (S1): the configuration report arrives in parts ───────────────────
 
 
-async def test_a_long_configuration_report_is_sent_in_the_parts_core_splits_it_into():
+async def test_a_long_configuration_report_is_divided_only_between_its_sections():
+    """A report of five headed sections joined by blank lines, about 2,600 characters, each
+    section fitting one message: the reply arrives in the parts records mode divides it into,
+    each made of whole sections, where a cut by line would have fallen inside one."""
     bot = log_bot()
     answer_switch(bot.module_service, "images", True)
     cog = ImageCog(bot)
-    report = "\n".join(f"Setting {index:02d}: " + "x" * 48 for index in range(60))
+    sections = [
+        "\n".join(
+            [f"**Section {section}**"]
+            + [f"  Setting {section}.{index:02d}: " + "x" * 48 for index in range(8)]
+        )
+        for section in range(1, 6)
+    ]
+    report = "\n\n".join(sections)
     cog.build_configuration_report = AsyncMock(return_value=report)
     asked = interaction("images config view", bot=bot)
+    cut_by_line = chunk_message(report)
+    assert cut_by_line != chunk_message(report, records=True), "a cut by line must split a section"
 
     await undecorate(ImageCog.config_view)(cog, asked)
 
-    assert asked.said == chunk_message(report)
+    assert asked.said == chunk_message(report, records=True)
+    assert all(set(part.split("\n\n")) <= set(sections) for part in asked.said)
     assert logged(bot) == []
+
+
+async def test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_with_its_reasons(
+    tmp_path, monkeypatch
+):
+    """A league with its image configuration's defaults, no output switched on, on a host
+    without Inkscape: the Output aspects section alone passes one message, and `/images config
+    view` divides it between outputs, each arriving with every `↳` reason beneath it."""
+    import leaguebot.image.services.render.image_render_service as render
+
+    monkeypatch.setattr(render, "converter_available", lambda: False)
+    league = await _league(tmp_path)
+
+    asked = await _run_with(league, "images config view")
+
+    reply = said(asked)
+    section = reply[reply.index("**Output aspects**"):]
+    assert len(section) > 2000, "the Output aspects section must pass one message alone"
+    assert len(asked.said) > 1
+    assert all(len(part) <= 2000 for part in asked.said)
+    assert not any(part.startswith("      ↳") for part in asked.said), [
+        part[:60] for part in asked.said
+    ]
+    for part in asked.said:
+        lines = part.split("\n")
+        for above, line in zip(lines, lines[1:]):
+            if line.startswith("      ↳"):
+                assert above.startswith("  "), part
+    assert reply.count("**Output aspects**") == 1
+    assert logged(league.bot) == []
 
 
 # ── A22: a refused folder's reply arrives whole ───────────────────────────
