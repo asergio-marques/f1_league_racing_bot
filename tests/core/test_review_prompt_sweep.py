@@ -265,6 +265,7 @@ async def test_a_fetch_that_fails_stops_the_queue_keeping_its_row(league):
     assert len(await _rows(league.db_path)) == 1
 
 
+@pytest.mark.xfail(strict=True, reason="#637: a review is deleted one message per job")
 async def test_a_refused_delete_stops_the_queue(league):
     """Discord refuses to delete Alex's question (403). The take-down stops the queue at that
     delete, nothing lost quietly: the question still stands, and so does its row."""
@@ -276,7 +277,7 @@ async def test_a_refused_delete_stops_the_queue(league):
 
     await _restart(league)
 
-    assert (await stopped_job(league.db_path))["name"] == "delete_message"
+    assert (await stopped_job(league.db_path))["name"] == "delete_messages"
     assert question in league.channel.messages
     assert len(await _rows(league.db_path)) == 1
 
