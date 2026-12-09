@@ -167,9 +167,6 @@ def _success_line(
     )
 
 
-#: Why a test pinning the channel's log line fails until #803 is built.
-_WAS = "#803: the channel's line does not give the channel it replaced"
-
 
 def _refusal_line(which: str, reply: str) -> str:
     """The one line a refusal records: the member, the command, and the reply without its
@@ -454,7 +451,6 @@ async def test_the_channel_replaced_is_audited_as_an_integer(tmp_path, which):
 
 
 @pytest.mark.parametrize("which", BOTH)
-@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_the_log_line_names_the_command_a_league_now_types(tmp_path, which):
     """A log line names the member, the command and its outcome, with the division and the
     channel beneath it. It is the log channel's only line, word for word."""
@@ -657,7 +653,6 @@ async def test_a_fault_in_the_save_saves_neither_the_channel_nor_its_audit(
 
 
 @pytest.mark.parametrize("which", BOTH)
-@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_two_changes_waiting_for_one_division_each_record_the_channel_they_replace(
     tmp_path, which
 ):
@@ -693,7 +688,6 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
 
 
 @pytest.mark.parametrize("which", BOTH)
-@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_the_same_change_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path, which):
     """Season 1 is being set up, and its Division 1 has neither attendance channel. The manager
     (id 77) asks `/attendance channel rsvp` (or `attendance`) for channel 780001, and is

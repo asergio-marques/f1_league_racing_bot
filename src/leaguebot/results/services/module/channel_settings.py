@@ -77,6 +77,7 @@ from leaguebot.core.services.settings.channel_registry_service import (
 from leaguebot.core.services.settings.division_settings import NO_SEASON_REFUSAL, division_not_found
 from leaguebot.framework.services.queue.setting_change import SAVE, After, Saved, Setting
 from leaguebot.framework.utils.league_server import league_guild
+from leaguebot.framework.utils.log_lines import NOT_SET, replaced
 from leaguebot.results.services.module.division_channels import (
     channel_needs,
     set_division_penalty_channel,
@@ -216,14 +217,18 @@ def _channel_setting(
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         value = int(payload["value"])
         division_id = int(payload["division_id"])
-        details = (f"division: {payload['division_name']}", f"channel: #{payload['channel_name']}")
+        division = f"division: {payload['division_name']}"
+        channel = f"channel: #{payload['channel_name']}"
         old_value = await write(db, division_id, value)
         if old_value == value:
-            return Saved(changed=False, details=details)
+            return Saved(changed=False, details=(division, channel))
         return Saved(
             changed=True,
             audits=(audit(old_value, value, division_id),),
-            details=details,
+            details=(
+                division,
+                replaced(channel, NOT_SET if old_value is None else f"<#{old_value}>"),
+            ),
             result={"replaced": old_value},
             then=(
                 (PlannedStep(ASK_CARRY),)
