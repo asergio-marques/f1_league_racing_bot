@@ -399,6 +399,36 @@ async def attendance_row_of(
     return None if row is None else {"id": row["id"], "rsvp_status": row["rsvp_status"]}
 
 
+async def called_to_check_in(
+    db_path: str, round_id: int, division_id: int
+) -> list[dict[str, Any]]:
+    """The drivers the round's check-in holds an attendance record for in the division: each
+    row's ``driver_profile_id``, their current Discord account (``discord_user_id``) and
+    ``test_display_name``, a test driver's test name, None for any other. Those two core names
+    (`driver_names_for_profiles`), so that only attendance's own rows are read here. Ordered by
+    profile id; a round nobody has been called to gives none. What the review's pardon form lists
+    (`AttendanceAfterReview.called_to_check_in`). Reads only."""
+    from leaguebot.core.services.drivers.driver_service import driver_names_for_profiles
+
+    async with get_connection(db_path) as db:
+        cursor = await db.execute(
+            "SELECT DISTINCT driver_profile_id FROM driver_round_attendance "
+            "WHERE round_id = ? AND division_id = ? ORDER BY driver_profile_id",
+            (round_id, division_id),
+        )
+        profile_ids = [row["driver_profile_id"] for row in await cursor.fetchall()]
+    names = await driver_names_for_profiles(db_path, profile_ids)
+    return [
+        {
+            "driver_profile_id": profile_id,
+            "discord_user_id": names[profile_id][0],
+            "test_display_name": names[profile_id][1],
+        }
+        for profile_id in profile_ids
+        if profile_id in names
+    ]
+
+
 async def latest_scored_round(db, division_id: int) -> int | None:
     """The division's latest round with a recorded attendance total, which is where its current
     sheet stands; None where it has none (`AttendanceAfterReview.latest_scored_round`). Reads

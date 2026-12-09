@@ -67,7 +67,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
-from leaguebot.core.models.round import RoundStatus
+from leaguebot.core.models.round import RoundFormat, RoundStatus
 from leaguebot.framework.services.queue.queue_records import (
     unfinished,
 )
@@ -90,6 +90,7 @@ from leaguebot.results.services.review.review_state import (
     _APPEALS_BEING_APPROVED,
     _pen_label,
     appeals_stage_refusal,
+    session_label,
 )
 from leaguebot.results.services.submission.result_submission_service import recompute_former_drivers_for_round
 from leaguebot.results.services.submission.submission_steps import drop_choices_on
@@ -211,9 +212,10 @@ def appeals_approval_change(
         after = await _snapshot_staged_drivers_on(db, round_id, division_id, staged)
 
         current_of = await current_account_map_for_division(db, division_id)
+        is_sprint = facts.format is RoundFormat.SPRINT
         applied = ", ".join(
             f"{_pen_label(sp)} for <@{current_of.get(sp.driver_user_id, sp.driver_user_id)}> "
-            f"in {sp.session_type.value}"
+            f"in {session_label(sp.session_type, is_sprint=is_sprint)}"
             for sp in staged
         )
         old_val = json.dumps({

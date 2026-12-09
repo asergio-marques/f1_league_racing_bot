@@ -348,7 +348,8 @@ async def test_a_refusal_names_the_team_an_earlier_session_recorded_across_a_rol
     tmp_path,
 ):
     """Qualifying was recorded while Ferrari held its old role. Once the role is replaced,
-    the refusal still names the team the session recorded, which is Ferrari."""
+    the refusal still names the team the session recorded, which is Ferrari. How it names the
+    session is the round's to say (#720), and pinned where the round is read."""
     db_path, _teams = await _league(tmp_path)
     parsed = await _validate(
         db_path,
@@ -370,10 +371,11 @@ async def test_a_refusal_names_the_team_an_earlier_session_recorded_across_a_rol
         other=other,
     )
 
-    assert (
-        f"Row 1: driver <@{FERRARI_DRIVER}> was recorded under **Ferrari** in Feature "
-        f"Qualifying of this round, but is submitted here as Rival."
-    ) in errors
+    assert any(
+        error.startswith(f"Row 1: driver <@{FERRARI_DRIVER}> was recorded under **Ferrari** in ")
+        and error.endswith(" of this round, but is submitted here as Rival.")
+        for error in errors
+    )
 
 
 # ── A team is typed by its shorthand (#381) ────────────────────────────────

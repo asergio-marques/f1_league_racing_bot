@@ -21,7 +21,7 @@ from leaguebot.framework.services.queue.change_types import Ahead
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.services.drivers.driver_service import current_account_map_for_division
 from leaguebot.framework.services.posting.one_shot_view import OneShotView
-from leaguebot.framework.utils.league_server import LeagueView
+from leaguebot.framework.utils.league_server import LeagueView, guild_of
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.results.services.review.penalty_wizard import (
     _CID_AR_ADD,
@@ -35,15 +35,17 @@ from leaguebot.results.services.review.penalty_wizard import (
     stage_payload,
 )
 from leaguebot.results.services.review.penalty_review_views import (
-    _SessionSelectView,
+    AddPenaltyModal,
     _add_remove_buttons,
     _sanction_warning,
 )
+from leaguebot.results.services.review.review_driver_choices import results_drivers
 from leaguebot.results.services.review.review_state import (
     PenaltyReviewState,
     _pen_label,
     _shown,
     _staged_named,
+    session_label,
 )
 
 log = logging.getLogger(__name__)
@@ -73,7 +75,7 @@ async def _render_appeals_prompt_content(state: PenaltyReviewState) -> str:
         lines.append(f"**Staged Corrections ({len(state.staged_appeals)}):**")
         for i, sp in enumerate(state.staged_appeals, 1):
             pl = _pen_label(sp)
-            sl = sp.session_type.value.replace("_", " ").title()
+            sl = session_label(sp.session_type, is_sprint=state.is_sprint)
             shown = current_of.get(sp.driver_user_id, sp.driver_user_id)
             lines.append(
                 f"  {i}. <@{shown}> | {sl} | **{pl}**  ← Remove #{i} below"
@@ -178,7 +180,7 @@ class AppealsReviewView(LeagueView):
     """Persistent appeals review prompt view.
 
     Mirrors the :class:`PenaltyReviewView` structure:
-    - ➕ Add Correction — opens ``_SessionSelectView`` in appeals mode
+    - ➕ Add Correction — opens the Add Correction form at once, the session and the driver chosen in it (#720)
     - No Changes / Confirm — finalises without corrections (with confirmation when staged)
     - ✅ Approve — applies staged corrections and asks the queue for ``results.appeals.approve``
 
@@ -261,11 +263,10 @@ class AppealsReviewView(LeagueView):
             interaction, self.state, what=_button(button.label, self.state, "appeals")
         ):
             return
-        view = _SessionSelectView(self.state, member=interaction.user, use_appeals_staging=True)
-        await interaction.response.send_message(
-            "Select which session to apply a correction to:", view=view, ephemeral=True
+        drivers = await results_drivers(self.state, guild_of(interaction))
+        await interaction.response.send_modal(
+            AddPenaltyModal(self.state, drivers, use_appeals_staging=True)
         )
-        view.bind(interaction.edit_original_response)
 
     @discord.ui.button(
         label="No Changes / Confirm",

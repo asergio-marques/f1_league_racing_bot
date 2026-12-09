@@ -106,25 +106,37 @@ class TestPenaltyReviewState:
 # AddPenaltyModal — field existence and config
 # ---------------------------------------------------------------------------
 
+_NORMAL_ROUND = [SessionType.FEATURE_QUALIFYING, SessionType.FEATURE_RACE]
+_SPRINT_ROUND = [
+    SessionType.SPRINT_QUALIFYING, SessionType.SPRINT_RACE,
+    SessionType.FEATURE_QUALIFYING, SessionType.FEATURE_RACE,
+]
+
+
 class TestAddPenaltyModal:
-    def _make_modal(self, *, use_appeals_staging: bool = False) -> AddPenaltyModal:
+    def _make_modal(
+        self, *, use_appeals_staging: bool = False, sessions=(SessionType.FEATURE_RACE,),
+        is_sprint: bool = False,
+    ) -> AddPenaltyModal:
+        """The form of round 1's review (division 2), whose results hold the sessions *sessions*
+        and the one driver 4001, Rafael Rossi."""
+        from leaguebot.results.services.review.review_driver_choices import DriverChoice
+
         state = PenaltyReviewState(
             round_id=1,
             division_id=2,
             submission_channel_id=3,
-            session_types_present=[SessionType.FEATURE_RACE],
+            session_types_present=list(sessions),
             db_path=":memory:",
             bot=None,
             queue=MagicMock(), server_config=AsyncMock(return_value=None), router=MagicMock(), attendance=MagicMock(),
         )
-        return AddPenaltyModal(
-            state=state,
-            session_type=SessionType.FEATURE_RACE,
-            use_appeals_staging=use_appeals_staging,
-        )
+        state.is_sprint = is_sprint
+        drivers = [DriverChoice(user_id=4001, label="Rafael Rossi", account_name="rrossi")]
+        return AddPenaltyModal(state, drivers, use_appeals_staging=use_appeals_staging)
 
     @pytest.mark.parametrize(
-        "field", ["driver_input", "penalty_input", "description_input", "justification_input"]
+        "field", ["penalty_input", "description_input", "justification_input"]
     )
     async def test_each_input_is_a_text_input(self, field):
         modal = self._make_modal()
@@ -142,17 +154,36 @@ class TestAddPenaltyModal:
         assert getattr(modal, field).max_length == 200
 
     @pytest.mark.parametrize(
-        "use_appeals_staging, word",
+        "use_appeals_staging, title",
         [(False, "Add Penalty"), (True, "Add Correction")],
         ids=["penalty", "appeals"],
     )
-    async def test_the_title_names_the_mode(self, use_appeals_staging, word):
+    async def test_the_title_names_the_mode(self, use_appeals_staging, title):
+        """The title names the form alone: the session is chosen in it, not before it (#720)."""
         modal = self._make_modal(use_appeals_staging=use_appeals_staging)
-        assert word in modal.title
+        assert modal.title == title
 
-    async def test_session_label_in_title(self):
-        modal = self._make_modal()
-        assert "Feature Race" in modal.title
+    @pytest.mark.parametrize("sessions, is_sprint, named", [
+        pytest.param(_NORMAL_ROUND, False, ["Qualifying", "Race"], id="normal-round"),
+        pytest.param(
+            _SPRINT_ROUND, True,
+            ["Sprint Qualifying", "Sprint Race", "Feature Qualifying", "Feature Race"],
+            id="sprint-round",
+        ),
+    ])
+    async def test_the_session_is_chosen_from_the_round_s_sessions(self, sessions, is_sprint, named):
+        """The form of a round's review is built. Its session field is a required one-choice list
+        of the round's sessions in round order, each named as the round names it and valued by its
+        code: a normal round offers Qualifying and Race, a sprint round Sprint Qualifying, Sprint
+        Race, Feature Qualifying and Feature Race."""
+        modal = self._make_modal(sessions=sessions, is_sprint=is_sprint)
+
+        field = modal.session_input
+        assert isinstance(field, discord.ui.Select)
+        assert field.required and field.min_values == 1 and field.max_values == 1
+        assert [(o.label, o.value) for o in field.options] == [
+            (name, session.value) for name, session in zip(named, sessions)
+        ]
 
 
 def _review_state() -> PenaltyReviewState:

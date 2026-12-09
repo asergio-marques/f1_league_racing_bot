@@ -87,7 +87,10 @@ async def _make_db(
     *,
     name: str = "amend_gates",
     sessions=(("FEATURE_RACE", "ACTIVE"),),
+    round_format: str = "NORMAL",
 ) -> str:
+    """The server, season 7 and Pro's round 3 of *round_format*, holding *sessions* as
+    (session type, status) pairs, each scored by Standard."""
     db_path = os.path.join(str(tmp_path), f"{name}.db")
     await run_migrations(db_path)
     await seed_server(db_path)
@@ -104,8 +107,8 @@ async def _make_db(
         )
         await db.execute(
             "INSERT INTO rounds (id, division_id, round_number, scheduled_at, format, "
-            "status) VALUES (?, ?, 3, '2026-02-01T18:00:00+00:00', 'NORMAL', 'FINAL')",
-            (ROUND_ID, DIVISION_ID),
+            "status) VALUES (?, ?, 3, '2026-02-01T18:00:00+00:00', ?, 'FINAL')",
+            (ROUND_ID, DIVISION_ID, round_format),
         )
         for session_type, status in sessions:
             await db.execute(
@@ -194,10 +197,17 @@ def _offered(interaction) -> list[str]:
     return [option.label for option in select.options]
 
 
-def _choice(session_type: SessionType | None):
-    if session_type is None:
-        return None
-    return SimpleNamespace(name=session_type.value, value=session_type.value)
+#: The names a normal round gives its sessions, which the session option's suggestions carry as
+#: their values (owner, Gate 3, 2026-12-09, #720).
+NORMAL_ROUND_NAMES = {SessionType.FEATURE_QUALIFYING: "Qualifying", SessionType.FEATURE_RACE: "Race"}
+
+def _choice(session_type: SessionType | str | None) -> str | None:
+    """What the command receives for its `session` option: a session of round 3, a normal round,
+    under the round's own name, as its autocomplete gives the suggestion picked, or whatever else
+    was typed there (#720)."""
+    if isinstance(session_type, SessionType):
+        return NORMAL_ROUND_NAMES[session_type]
+    return session_type
 
 
 async def _amend(cog, interaction, *, division="Pro", round_number=3, session=None):
@@ -336,15 +346,154 @@ async def test_a_superseded_session_does_not_count_as_results(tmp_path):
 
 
 async def test_a_session_the_round_does_not_have_is_refused(tmp_path):
-    """Chosen from the command's own list of four, which is the same list for every round —
-    a normal round has no sprint to amend."""
+    """Round 3 of Pro, a normal round, holds results for its Race alone. Manager names its
+    "Qualifying" in the session option, a name the round gives a session but one with no results
+    to amend. The refusal names the session in words, "No Qualifying session found", never the
+    stored code (#720)."""
     db_path = await _make_db(tmp_path, name="amend_wrongsession")
     cog = await _make_cog(db_path)
     interaction = _interaction(cog)
 
-    await _amend(cog, interaction, session=SessionType.SPRINT_RACE)
+    await _amend(cog, interaction, session=SessionType.FEATURE_QUALIFYING)
 
-    assert "No SPRINT_RACE session found" in _replied(interaction)
+    assert "No Qualifying session found" in _replied(interaction)
+
+
+@pytest.mark.parametrize(
+    ("round_format", "typed"),
+    [
+        pytest.param("NORMAL", "BOGUS", id="nothing-normal"),
+        pytest.param(
+            "NORMAL", "FEATURE_RACE", id="stored-code-normal",
+        ),
+        pytest.param(
+            "SPRINT", "FEATURE_RACE", id="stored-code-sprint",
+        ),
+        pytest.param("NORMAL", "Sprint Race", id="sprint-name-normal"),
+        pytest.param("SPRINT", "Race", id="normal-name-sprint"),
+    ],
+)
+async def test_a_session_option_that_names_no_session_is_refused(tmp_path, round_format, typed):
+    """The session option is an autocomplete, so a manager may type past its suggestions and send
+    something that is not one of the round's own session names (#720). Manager sends, for round 3
+    of Pro, "BOGUS"; a session's stored code, "FEATURE_RACE", on a normal round and on a sprint
+    round alike (owner, Gate 3, 2026-12-09); "Sprint Race" on a normal round; or "Race" on a sprint
+    round, whose race is the "Feature Race". Each time he is refused plainly, the refusal is
+    recorded in the log channel, the queue is asked nothing and no channel is created."""
+    db_path = await _make_db(
+        tmp_path, name=f"amend_unnamed_{round_format}", round_format=round_format,
+    )
+    cog = await _make_cog(db_path)
+    interaction = _gate_interaction(cog)
+
+    await _amend(cog, interaction, session=typed)
+
+    replied = _replied(interaction)
+    assert replied.startswith("❌") and typed in replied
+    assert "Traceback" not in replied and "ValueError" not in replied
+    [line] = _logged(interaction)
+    assert line.startswith("⛔") and "/results rounds amend" in line
+    assert [row for row in await change_rows(db_path) if row["kind"] == OPEN] == []
+    interaction.guild.create_text_channel.assert_not_called()
+
+
+def _amend_command(cog):
+    """`/results rounds amend` as the cog carries it, bound to the cog."""
+    [results] = cog.__cog_app_commands__
+    return results.get_command("rounds").get_command("amend")
+
+
+@pytest.mark.parametrize(
+    ("round_format", "sessions", "suggested"),
+    [
+        pytest.param(
+            "NORMAL",
+            ("FEATURE_QUALIFYING", "FEATURE_RACE"),
+            [("Qualifying", "Qualifying"), ("Race", "Race")],
+            id="normal",
+        ),
+        pytest.param(
+            "SPRINT",
+            ("FEATURE_RACE", "SPRINT_QUALIFYING", "FEATURE_QUALIFYING", "SPRINT_RACE"),
+            [
+                ("Sprint Qualifying", "Sprint Qualifying"),
+                ("Sprint Race", "Sprint Race"),
+                ("Feature Qualifying", "Feature Qualifying"),
+                ("Feature Race", "Feature Race"),
+            ],
+            id="sprint",
+        ),
+    ],
+)
+async def test_the_session_option_suggests_the_round_s_sessions_by_the_round_s_names(
+    tmp_path, round_format, sessions, suggested,
+):
+    """Manager has filled in division "Pro" and round 3 of `/results rounds amend`, and opens the
+    session option. It is an autocomplete, no longer a fixed list of four: it suggests round 3's
+    sessions in racing order, each under the round's own name and carrying that name as its value,
+    "Qualifying" and "Race" on a normal round and the four sprint names on a sprint round (#720;
+    the value, owner, Gate 3, 2026-12-09)."""
+    db_path = await _make_db(
+        tmp_path,
+        name=f"amend_suggest_{round_format}",
+        sessions=tuple((session, "ACTIVE") for session in sessions),
+        round_format=round_format,
+    )
+    cog = await _make_cog(db_path)
+    command = _amend_command(cog)
+    parameter = command.get_parameter("session")
+    assert parameter.type is discord.AppCommandOptionType.string
+    assert parameter.choices == []
+    assert parameter.autocomplete
+
+    asked = _interaction(cog)
+    asked.response.is_done = MagicMock(return_value=False)
+    asked.response.autocomplete = AsyncMock()
+    filled = SimpleNamespace(division_name="Pro", round_number=3, session="")
+    asked.namespace = filled
+    await command._invoke_autocomplete(asked, "session", filled)
+
+    [offered] = asked.response.autocomplete.await_args.args
+    assert [(choice.name, choice.value) for choice in offered] == suggested
+
+
+@pytest.mark.parametrize(
+    ("round_format", "named", "stored"),
+    [
+        pytest.param("NORMAL", "Race", "FEATURE_RACE", id="normal-race"),
+        pytest.param("NORMAL", "Qualifying", "FEATURE_QUALIFYING", id="normal-qualifying"),
+        pytest.param("SPRINT", "Feature Race", "FEATURE_RACE", id="sprint-feature-race"),
+        pytest.param("SPRINT", "Sprint Qualifying", "SPRINT_QUALIFYING", id="sprint-qualifying"),
+    ],
+)
+async def test_a_session_named_as_the_round_names_it_is_amended_as_its_stored_session(
+    tmp_path, round_format, named, stored,
+):
+    """Round 3 of Pro holds results for every session its format has. Manager runs
+    `/results rounds amend` with the session option set to one of the round's own names, as its
+    suggestion carries it or as he typed it: "Race" or "Qualifying" on a normal round, "Feature
+    Race" or "Sprint Qualifying" on a sprint round. The amendment is asked of the queue for the
+    stored session that name stands for on that round: a normal round's "Race" is its Feature Race
+    (owner, Gate 3, 2026-12-09, #720)."""
+    sessions = (
+        ("FEATURE_QUALIFYING", "FEATURE_RACE")
+        if round_format == "NORMAL"
+        else ("SPRINT_QUALIFYING", "SPRINT_RACE", "FEATURE_QUALIFYING", "FEATURE_RACE")
+    )
+    db_path = await _make_db(
+        tmp_path,
+        name=f"amend_named_{round_format}_{stored}",
+        sessions=tuple((session, "ACTIVE") for session in sessions),
+        round_format=round_format,
+    )
+    cog = await _make_cog(db_path)
+    interaction = _gate_interaction(cog)
+
+    with contextlib.suppress(_AmendmentWentOn):
+        await _amend(cog, interaction, session=named)
+
+    [asked] = [row for row in await change_rows(db_path) if row["kind"] == OPEN]
+    assert json.loads(asked["payload"])["session_types"] == [stored]
 
 
 # ---------------------------------------------------------------------------
@@ -386,24 +535,38 @@ async def test_a_manager_who_does_not_name_a_session_is_asked(tmp_path):
     assert "Select the sessions to amend" in _replied(interaction)
 
 
-async def test_only_the_sessions_the_round_has_are_offered(tmp_path):
+@pytest.mark.parametrize(
+    ("round_format", "offered"),
+    [
+        pytest.param(
+            "NORMAL", ["Qualifying", "Race"], id="normal",
+        ),
+        pytest.param("SPRINT", ["Feature Qualifying", "Feature Race"], id="sprint"),
+    ],
+)
+async def test_only_the_sessions_the_round_has_are_offered(tmp_path, round_format, offered):
     """Offering all four would let a manager pick one the round never ran and meet the
-    refusal a step later, after the question rather than before it."""
+    refusal a step later, after the question rather than before it.
+
+    Each is offered as the round names it (#720): a normal round's are its "Qualifying" and
+    "Race", a sprint round's its "Feature Qualifying" and "Feature Race"."""
     db_path = await _make_db(
         tmp_path,
         name="amend_offer",
         sessions=(("FEATURE_RACE", "ACTIVE"), ("FEATURE_QUALIFYING", "ACTIVE")),
+        round_format=round_format,
     )
     cog = await _make_cog(db_path)
     interaction = _interaction(cog)
 
     await _choose(cog, interaction, answer=None, cancel=True)
 
-    assert _offered(interaction) == ["Feature Qualifying", "Feature Race"]
+    assert _offered(interaction) == offered
 
 
 async def test_a_superseded_session_is_not_offered(tmp_path):
-    """Amending it would write a correction onto results that were already replaced."""
+    """Amending it would write a correction onto results that were already replaced. Round 3 is
+    a normal round, so its one session left is offered as its "Race" (#720)."""
     db_path = await _make_db(
         tmp_path,
         name="amend_offer_superseded",
@@ -414,15 +577,17 @@ async def test_a_superseded_session_is_not_offered(tmp_path):
 
     await _choose(cog, interaction, answer=None, cancel=True)
 
-    assert _offered(interaction) == ["Feature Race"]
+    assert _offered(interaction) == ["Race"]
 
 
 async def test_the_sessions_are_offered_in_racing_order(tmp_path):
     """Sprint before feature, qualifying before its race — a manager picking from a list in
-    another order is working against their memory of the evening."""
+    another order is working against their memory of the evening. Round 3 is a sprint round,
+    the only kind that runs all four."""
     db_path = await _make_db(
         tmp_path,
         name="amend_offer_order",
+        round_format="SPRINT",
         sessions=(
             ("FEATURE_RACE", "ACTIVE"),
             ("SPRINT_QUALIFYING", "ACTIVE"),
@@ -512,11 +677,11 @@ async def test_a_choice_that_times_out_amends_nothing(tmp_path):
 
 
 async def test_continuing_closes_the_picker_naming_the_sessions_in_racing_order(tmp_path):
-    """Round 3 of Pro has a Feature Qualifying and a Feature Race. Manager runs
-    `/results rounds amend` naming no session, ticks the Feature Race, then the Feature Qualifying,
-    and presses Continue: the picker itself reads "📋 Amending …. The outcome follows.", naming the
-    Feature Qualifying before the Feature Race, its buttons gone (#750); and the amendment is asked
-    of the queue for both sessions, in racing order."""
+    """Round 3 of Pro, a normal round, has a Qualifying and a Race. Manager runs
+    `/results rounds amend` naming no session, ticks the Race, then the Qualifying, and presses
+    Continue: the picker itself reads "📋 Amending Qualifying, Race. The outcome follows.",
+    naming the sessions as the round does (#720) and the Qualifying first, its buttons gone
+    (#750); and the amendment is asked of the queue for both sessions, in racing order."""
     db_path = await _make_db(
         tmp_path,
         name="amend_continue",
@@ -531,8 +696,7 @@ async def test_continuing_closes_the_picker_naming_the_sessions_in_racing_order(
     )
 
     [closed] = panel_closings(press.response.edit_message)
-    assert closed.startswith("📋 Amending ") and closed.endswith(". The outcome follows."), closed
-    assert closed.index("Feature Qualifying") < closed.index("Feature Race"), closed
+    assert closed == "📋 Amending Qualifying, Race. The outcome follows.", closed
     [asked] = [row for row in await change_rows(db_path) if row["kind"] == OPEN]
     assert json.loads(asked["payload"])["session_types"] == ["FEATURE_QUALIFYING", "FEATURE_RACE"]
 

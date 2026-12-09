@@ -902,6 +902,34 @@ async def test_the_read_methods_answer_from_attendance_s_own_tables(tmp_path, at
     assert await hook.latest_scored_round(DIVISION_ID) == LATEST_ROUND
 
 
+@pytest.mark.parametrize("attendance", [True, False], ids=["on", "off"])
+async def test_the_drivers_called_to_a_round_s_check_in_are_read_whatever_the_switch(
+    tmp_path, attendance,
+):
+    """Round 3 of Pro holds attendance rows for Lewis and Max, and round 7 one for the stand-in;
+    Max has since moved to a new Discord account (9103). Attendance is on, or off. Asked who was
+    called to round 3's check-in, the hook gives Lewis and Max, each with their profile and their
+    current account, Max's new one, and not the stand-in, whose row is round 7's; round 8, which
+    nobody has been called to, gives nobody. The read writes nothing, so it answers whatever
+    attendance's switch says (#720)."""
+    db_path = await _db(tmp_path, attendance=attendance)
+    await _totals(db_path, AMENDED_ROUND, {LEWIS: 0, MAX: 0})
+    await _totals(db_path, LATEST_ROUND, {STAND_IN: 0})
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE driver_profiles SET discord_user_id = '9103' WHERE id = ?", (MAX,)
+        )
+        await db.commit()
+    hook = _hook(_bot(db_path, attendance=attendance), _placement())
+
+    called = await hook.called_to_check_in(AMENDED_ROUND, DIVISION_ID)
+
+    assert sorted(
+        (row["driver_profile_id"], row["discord_user_id"]) for row in called
+    ) == [(LEWIS, str(LEWIS)), (MAX, "9103")]
+    assert list(await hook.called_to_check_in(UPCOMING_ROUND, DIVISION_ID)) == []
+
+
 async def test_an_amendment_s_review_is_offered_every_pardon_while_attendance_is_on(tmp_path):
     """Attendance is on. Handed the two pardons an amended round carries, the hook gives both
     back, in their order, for the amendment's review to offer."""

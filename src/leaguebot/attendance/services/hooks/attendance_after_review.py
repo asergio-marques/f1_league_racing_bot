@@ -7,13 +7,13 @@ channel, posting) and never looks another service up on it: the services are the
 handed, and attendance's switch is read from the database, on the connection a writer is
 handed.
 
-**Each method does nothing while attendance is off**, save seven (architecture.md, "How modules
+**Each method does nothing while attendance is off**, save eight (architecture.md, "How modules
 and core fit together"): `enabled` reports the switch, for the one job of results' own that serves
 attendance alone (the heading over the sanction cards); `sync_hint` reads none;
 `change_sanction_roles` acts whatever it says, a sanction already saved being owed its roles (the
-attendance specification's "Sanctions that do not apply"); and the four reads that write nothing,
-`pardons_of_on`, `attendance_row_of`, `latest_scored_round` and `recorded_pardons`, have no write to
-withhold. A writer
+attendance specification's "Sanctions that do not apply"); and the five reads that write nothing,
+`pardons_of_on`, `attendance_row_of`, `called_to_check_in`, `latest_scored_round` and
+`recorded_pardons`, have no write to withhold. A writer
 writes on the save it is handed and commits nothing, so a fault in the attendance fails
 the approval whole. An amendment's recalculation rebuilds the amended round's attended flags both
 ways (FR-028); the first pass records upgrade-only (FR-003).
@@ -179,6 +179,9 @@ class AttendanceAfterReview:
     ) -> dict[str, Any] | None:
         async with get_connection(self._db_path) as db:
             return await attendance_scoring.attendance_row_of(db, round_id, division_id, profile_id)
+
+    async def called_to_check_in(self, round_id: int, division_id: int) -> list[dict[str, Any]]:
+        return await attendance_scoring.called_to_check_in(self._db_path, round_id, division_id)
 
     async def latest_scored_round(self, division_id: int) -> int | None:
         async with get_connection(self._db_path) as db:

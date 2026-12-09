@@ -1958,7 +1958,6 @@ async def test_a_committed_amendment_is_logged_as_result_amended(tmp_path):
 
     line = _line_of(league, "RESULT_AMENDED")
     assert "RESULT_AMENDED | Success" in line
-    assert "sessions: FEATURE_RACE" in line
     assert "APPEALS_REVIEW_APPROVED" not in league.log()
 
 
@@ -2242,36 +2241,55 @@ async def test_each_stage_of_an_amendment_names_the_member_who_pressed(tmp_path,
     assert _line_of(league, token).startswith(f"{_ALEX} | {token} | {outcome}")
 
 
+@pytest.mark.parametrize("round_format, session", [
+    pytest.param("NORMAL", "Race", id="normal"),
+    pytest.param("SPRINT", "Feature Race", id="sprint"),
+])
 @pytest.mark.parametrize(
     "token, carries",
     [
         pytest.param(
-            "AMEND_STAGE_2", "applied: +5s for `<@101>` in FEATURE_RACE", id="amend-reports",
+            "AMEND_STAGE_2", "applied: +5s for `<@101>` in {session}", id="amend-reports",
         ),
         pytest.param(
-            "RESULT_AMENDED", "appeals applied: +10s for `<@102>` in FEATURE_RACE",
+            "RESULT_AMENDED", "appeals applied: +10s for `<@102>` in {session}",
             id="amend-appeals",
         ),
         pytest.param(
-            "APPEALS_REVIEW_APPROVED", "applied: +10s for `<@102>` in FEATURE_RACE", id="appeals",
+            "APPEALS_REVIEW_APPROVED", "applied: +10s for `<@102>` in {session}", id="appeals",
         ),
     ],
 )
-async def test_amend_stage_two_and_appeals_lines_carry_what_was_applied(tmp_path, token, carries):
+async def test_amend_stage_two_and_appeals_lines_carry_what_was_applied(
+    tmp_path, token, carries, round_format, session,
+):
     """The line of the stage that applied the verdicts says what was applied. Alex approves the
-    report stage of round 3 (Pro)'s amendment with +5s for Lewis (101) in the Feature Race, or its
+    report stage of round 3 (Pro)'s amendment with +5s for Lewis (101) in the race, or its
     appeals stage with a +10s correction for Max (102); or approves the appeals of round 3 (Pro),
-    not an amendment, with that correction. The stage's one line names the penalty or correction,
-    the driver and the session, the mention wrapped in backticks as the log router writes every
-    mention in a line."""
+    not an amendment, with that correction. Round 3 is a normal round or a sprint round. The
+    stage's one line names the penalty or correction, the driver and the session as the round
+    names it, "in Race" on a normal round and "in Feature Race" on a sprint round, not
+    "in FEATURE_RACE" (#720); the mention is wrapped in backticks as the log router writes every
+    mention in a line. An amendment's stage line lists the amended sessions the same way,
+    "sessions: Race" or "sessions: Feature Race", never "sessions: FEATURE_RACE"."""
     if token == "APPEALS_REVIEW_APPROVED":
         league = await _appeals_league(tmp_path)
-        await _approve_appeals(league, staged=[_correction()])
     elif token == "AMEND_STAGE_2":
         league = await amend_league(tmp_path)
-        await _amend_reports(league)
     else:
         league = await amend_league(tmp_path, reports_approved=True)
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE rounds SET format = ? WHERE id = ?", (round_format, ROUND_ID))
+        await db.commit()
+
+    if token == "APPEALS_REVIEW_APPROVED":
+        await _approve_appeals(league, staged=[_correction()])
+    elif token == "AMEND_STAGE_2":
+        await _amend_reports(league)
+    else:
         await _amend_appeals(league, staged=[_correction()])
 
-    assert carries in _line_of(league, token)
+    line = _line_of(league, token)
+    assert carries.format(session=session) in line
+    if token != "APPEALS_REVIEW_APPROVED":
+        assert f"sessions: {session}\n" in f"{line}\n"

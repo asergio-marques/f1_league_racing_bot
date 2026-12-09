@@ -15,7 +15,7 @@ import discord
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.division import DivisionStatus
-from leaguebot.core.models.round import RoundStatus
+from leaguebot.core.models.round import RoundFormat, RoundStatus
 from leaguebot.core.models.season import SeasonStatus
 from leaguebot.core.models.season_end import COMPLETION
 from leaguebot.core.services.seasons import season_service
@@ -520,11 +520,6 @@ AMENDMENT_RE_RUN = "Re-run `/results rounds amend` to try again."
 ROUND_PUT_BACK = "The round was put back as it was. " + AMENDMENT_RE_RUN
 
 
-def _sessions_text(session_types) -> str:
-    """The sessions of an amendment as its log lines name them."""
-    return ", ".join(st.value if isinstance(st, SessionType) else str(st) for st in session_types)
-
-
 async def _claim_amendment_on(db: aiosqlite.Connection, round_id: int) -> str | None:
     """Take an open amendment's deadline, so that the sweep no longer finds it.
 
@@ -610,7 +605,8 @@ async def _open_amendments_among_on(
 
 
 async def open_amendment_in_division(db_path: str, division_id: int) -> dict[str, Any] | None:
-    """The amendment open in a division — its round, round number, channel and sessions — or None.
+    """The amendment open in a division — its round, round number, channel, sessions and whether
+    its round is a sprint, which is how the sessions are named (#720) — or None.
 
     One is open from the moment its channel is recorded until it is approved, cancelled or
     reverted. A row carrying ``closed_at`` is one that has ended and could not delete its
@@ -628,6 +624,7 @@ async def open_amendment_in_division(db_path: str, division_id: int) -> dict[str
             return {
                 "round_id": each.id, "round_number": each.round_number,
                 "channel_id": row["channel_id"], "session_types": row["session_types"],
+                "is_sprint": each.format is RoundFormat.SPRINT,
             }
     return None
 
@@ -796,6 +793,7 @@ async def run_amendment_review_stages(
     division_name: str,
     session_types: list[SessionType],
     attendance: AttendanceAfterReview,
+    is_sprint: bool = False,
 ) -> "PenaltyReviewState":
     """Replay a settled round's report and appeal stages in the amendment channel (#345).
 
@@ -818,6 +816,9 @@ async def run_amendment_review_stages(
 
     *attendance* is the hook the change type was built with: it says which of the round's pardons
     the review may offer, so results reads nothing of attendance's switch itself.
+
+    *is_sprint* says whether the round is a sprint round, which is how the review names its
+    sessions (#720).
 
     Returns the state the screens share. The approvals happen through the screens themselves.
     """
@@ -858,6 +859,7 @@ async def run_amendment_review_stages(
         round_number=round_number,
         division_name=division_name,
         is_amendment=True,
+        is_sprint=is_sprint,
     )
 
     view = PenaltyReviewView(state=state)

@@ -36,7 +36,7 @@ import discord
 from leaguebot.results.models.switch import SWITCH_KEY
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult, Verdict
-from leaguebot.core.models.round import RoundStatus
+from leaguebot.core.models.round import RoundFormat, RoundStatus
 from leaguebot.framework.services.queue.change_queue import (
     ChangeQueue,
 )
@@ -50,10 +50,14 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.core.services.seasons.season_service import live_season, round_facts_on
 from leaguebot.core.utils.season_gate import LIVE_STAGES, stage_refusal
 from leaguebot.results.models.points_config import SessionType
+from leaguebot.results.utils.results_formatter import format_session_label
 from leaguebot.results.services.round_amendment.amend_views import AmendCancelView
 from leaguebot.results.services.review.review_changes import division_job_in_hand
 from leaguebot.results.services.review.review_posting import DELETE_CHANNEL, posting_steps
 from leaguebot.results.services.round_amendment.amendment_writes import open_amendment_in_division
+from leaguebot.results.services.submission.result_submission_service import (
+    get_sessions_for_format,
+)
 from leaguebot.results.services.submission.submission_steps import (
     CREATE_CHANNEL,
     POST_PROMPT,
@@ -84,23 +88,35 @@ COMMAND = "results rounds amend"
 
 ServerConfig = Callable[[], Awaitable[Any]]
 
-_SESSION_LABEL = {
-    SessionType.SPRINT_QUALIFYING: "Sprint Qualifying",
-    SessionType.SPRINT_RACE: "Sprint Race",
-    SessionType.FEATURE_QUALIFYING: "Feature Qualifying",
-    SessionType.FEATURE_RACE: "Feature Race",
-}
-
 __all__ = [
     "ARM_LAPSE", "COMMAND", "DELETE_STALE", "KIND", "LAPSE_KIND", "PLAN_OPEN", "POST_OPENING", "TIMER", "WAIT",
     "amend_open_change", "amendable_sessions", "amendment_open_refusal", "label_of", "lapse_key",
-    "prompt_steps", "record_prompt_posted",
+    "prompt_steps", "record_prompt_posted", "round_is_sprint",
 ]
 
 
-def label_of(session: SessionType) -> str:
-    """The session as an amendment's prompts name it."""
-    return _SESSION_LABEL.get(session, session.value)
+def label_of(session: SessionType, *, is_sprint: bool) -> str:
+    """The session as an amendment's prompts name it: as the round names it, "Qualifying" and
+    "Race" on a normal round, the sprint's own four on a sprint round (#720)."""
+    return format_session_label(session, is_sprint=is_sprint)
+
+
+def session_named(name: str, *, is_sprint: bool) -> SessionType | None:
+    """The session a round gives *name* to, or None where it names none of the round's sessions.
+
+    The inverse of `label_of` over the sessions the round's format has: "Race" is a normal
+    round's Feature Race, and "Sprint Race" names nothing on a normal round. A stored code
+    such as FEATURE_RACE is no name and finds nothing (#720)."""
+    sessions = get_sessions_for_format(RoundFormat.SPRINT if is_sprint else RoundFormat.NORMAL)
+    return next((each for each in sessions if label_of(each, is_sprint=is_sprint) == name), None)
+
+
+async def round_is_sprint(db: aiosqlite.Connection, round_id: int) -> bool:
+    """Whether *round_id* is a sprint round, which is how its sessions are named (#720)."""
+    facts = await round_facts_on(db, round_id)
+    if facts is None:
+        raise LookupError(f"round {round_id} is not in the database")
+    return facts.format is RoundFormat.SPRINT
 
 
 async def amendable_sessions(db_path: str, round_id: int) -> list[SessionType]:
@@ -117,14 +133,17 @@ async def amendable_sessions(db_path: str, round_id: int) -> list[SessionType]:
     return sorted((SessionType(each["session_type"]) for each in rows), key=order.index)
 
 
-def amendment_open_refusal(division_name: str, open_row: Any) -> str:
-    """Why `/results rounds amend` was refused: another amendment is open in the division."""
+def amendment_open_refusal(division_name: str, open_row: Any, *, is_sprint: bool) -> str:
+    """Why `/results rounds amend` was refused: another amendment is open in the division. Its
+    sessions are named as the open amendment's round names them (#720), *is_sprint* saying which
+    kind of round that is."""
     channel_id = open_row["channel_id"] if open_row else None
     if channel_id is None:
         return f"❌ {division_name} already has an amendment open. Finish or cancel it first."
     try:
         sessions = ", ".join(
-            str(each).replace("_", " ").title() for each in json.loads(open_row["session_types"])
+            label_of(SessionType(each), is_sprint=is_sprint)
+            for each in json.loads(open_row["session_types"])
         )
     except (TypeError, ValueError):
         sessions = "its sessions"
@@ -264,10 +283,13 @@ def amend_open_change(
         present = {each["session_type"] for each in held}
         for chosen in payload["session_types"]:
             if chosen not in present:
-                return Verdict.refuse(f"❌ No {chosen} session found for this round.")
+                named = label_of(SessionType(chosen), is_sprint=row.format is RoundFormat.SPRINT)
+                return Verdict.refuse(f"❌ No {named} session found for this round.")
         other = await open_amendment_in_division(ctx.db_path, division_id)
         if other is not None:
-            return Verdict.refuse(amendment_open_refusal(row.division_name, other))
+            return Verdict.refuse(amendment_open_refusal(
+                row.division_name, other, is_sprint=bool(other["is_sprint"])
+            ))
         return Verdict.go()
 
     async def plan_open(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
@@ -312,6 +334,7 @@ def amend_open_change(
             "round_number": row.round_number,
             "division_name": row.division_name,
             "session_types": [each.value for each in sessions],
+            "is_sprint": row.format is RoundFormat.SPRINT,
             "opener_id": ctx.actor_id,
         }))
         return StepResult(result={"planned": len(planned)}, then=tuple(planned))
@@ -345,7 +368,9 @@ def amend_open_change(
         made = await shared_create.run(ctx)
         channel_id = int(made.result["channel_id"])
         sessions = [SessionType(each) for each in payload["session_types"]]
-        labels = ", ".join(label_of(each) for each in sessions)
+        labels = ", ".join(
+            label_of(each, is_sprint=bool(payload["is_sprint"])) for each in sessions
+        )
         opening = (
             f"📋 **Amend Results — Round {payload['round_number']} ({payload['division_name']})**\n"
             f"Sessions: {labels}.\n"

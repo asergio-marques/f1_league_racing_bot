@@ -454,6 +454,7 @@ def turn_steps(
                 data.reserve_team_role_id, data.driver_team_map, data.reserve_driver_ids,
                 other_active_assignments=other, current_of=current_of,
                 team_names=data.team_names, team_of_shorthand=data.team_of_shorthand,
+                is_sprint=row.format is RoundFormat.SPRINT,
             )
         )
         again = PlannedStep(

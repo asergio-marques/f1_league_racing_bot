@@ -19,6 +19,7 @@ stage three reaches the same place without knowing it is an amendment at all.
 from __future__ import annotations
 
 import os
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -98,7 +99,7 @@ def _channel():
     return channel
 
 
-async def _run(db_path, channel=None, *, attendance=True):
+async def _run(db_path, channel=None, *, attendance=True, **handed_in: Any):
     """Stage two's prompt posted for round 3 of Pro, inside a job: the prompt is a post the
     amendment's stage-two job makes (#439 slice 6b), never one made outside a job. Imported here
     so the file still collects should the function move.
@@ -106,7 +107,8 @@ async def _run(db_path, channel=None, *, attendance=True):
     Attendance is on or off as *attendance* says, in the league's own setting and in the bot's
     module service alike. The function is handed attendance's real hook, over that setting, where
     it takes one (#439 slice 8, G4: the hook says which pardons the review may offer); until it
-    does, it reads the switch itself, so the pins below hold either way."""
+    does, it reads the switch itself, so the pins below hold either way. Anything in
+    *handed_in* is handed to the function by keyword as it stands."""
     import inspect
 
     from leaguebot.attendance.services.hooks.attendance_after_review import AttendanceAfterReview
@@ -132,7 +134,7 @@ async def _run(db_path, channel=None, *, attendance=True):
             db_path, ROUND_ID, DIVISION_ID, channel, bot, bot.change_queue,
             bot.config_service.get_server_config, bot.output_router,
             round_number=3, division_name="Pro",
-            session_types=[SessionType.FEATURE_RACE], **handed,
+            session_types=[SessionType.FEATURE_RACE], **handed, **handed_in,
         )
     return state, channel, bot
 
@@ -170,6 +172,18 @@ async def test_the_state_is_marked_an_amendment(tmp_path):
     state, _, _ = await _run(db_path)
 
     assert state.is_amendment is True
+
+
+@pytest.mark.parametrize("is_sprint", [True, False], ids=["sprint", "normal"])
+async def test_the_state_knows_whether_the_round_is_a_sprint(tmp_path, is_sprint):
+    """Round 3 of Pro is amended, the stage's prompt posted with the round's format handed in:
+    the review's state says whether the round is a sprint, which is how its sessions are named,
+    "Feature Race" on a sprint round and "Race" on a normal one (#720)."""
+    db_path, _ = await _db(tmp_path, f"stage_sprint_{is_sprint}")
+
+    state, _, _ = await _run(db_path, is_sprint=is_sprint)
+
+    assert state.is_sprint is is_sprint
 
 
 async def test_the_amendment_channel_is_the_review_channel(tmp_path):

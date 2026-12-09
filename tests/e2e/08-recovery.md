@@ -474,21 +474,21 @@ restart the review is posted afresh and the old prompt deleted once the new one 
 (`review_recovery`, `results.review.open` and `results.appeals.open`, asked as the bot's own). A
 review has no timer: it does not expire.
 
-23. **Stage a penalty.** **Do:** press **➕ Add Penalty** on the review, then **Feature Race**, and
-    fill the form **Add Penalty — Feature Race** as `01-full-season.md` step 34: **Driver**
-    `9000000000000000018`, **Penalty value** `+5s`, **Penalty description**
+23. **Stage a penalty.** **Do:** press **➕ Add Penalty** on the review; the form **Add Penalty**
+    opens at once. Fill it as `01-full-season.md` step 34: **Session** `Race` and **Driver**
+    `Rafael Rossi` chosen from their lists, **Penalty value** `+5s`, **Penalty description**
     `Gained an advantage leaving the track at Copse`, **Justification** `Track limits, lap 12`.
     Submit.
 
     **Expect:** as `01-full-season.md` steps 33 and 34:
     - **Ack:** `Staging a penalty in the penalty review`
-    - **Then:** `✅ Staged Penalty: <@9000000000000000018> | Feature Race | **+5s**`
+    - **Then:** `✅ Staged Penalty: <@9000000000000000018> | Race | **+5s**`
     - **Posts:** the review edited, its last line
-      `  1. <@9000000000000000018> (Rafael Rossi) | Feature Race | **+5s**  ← Remove #1 below`
+      `  1. <@9000000000000000018> (Rafael Rossi) | Race | **+5s**  ← Remove #1 below`
       beneath `**Staged Penalties (1):**`, a **Remove #1** button added and **✅ Approve** live.
-    - **Log:** the `<you> | the “Add Penalty — Feature Race” form | Success` line, with
+    - **Log:** the `<you> | the “Add Penalty” form | Success` line, with
       `review: penalty review of round 1 (Division 1)` and
-      `staged: Penalty +5s for <@9000000000000000018> in Feature Race` beneath.
+      `staged: Penalty +5s for <@9000000000000000018> in Race` beneath.
 
 24. **Do:** with the staged penalty showing, **restart the bot**.
 
@@ -582,9 +582,9 @@ channel says turns on whether there was anything to put back. The amendment's ow
 timer for a paste is a one-off timer with no lateness limit; step 31 lets it fall due while the
 bot is down.
 
-30. **Do:** `/results rounds amend division_name:Division 1 round_number:1 session:Feature Race`
+30. **Do:** `/results rounds amend division_name:Division 1 round_number:1 session:Race`
 
-    **Expect:** as `01-full-season.md` step 136:
+    **Expect:** as `01-full-season.md` step 137:
     - **Ack:** `Opening an amendment of a round's results`
     - **Then:** `✅ Amendment channel created: <#<amend channel id>>`
     - **Posts:** the channel **`amend-s1-division-1-r1`**, with the opening
@@ -604,7 +604,7 @@ bot is down.
     - **Log**, one line:
       ```
       ℹ️ `/results rounds amend` of round 1 (Division 1), started by <you>, was ended by a restart
-        Sessions: Feature Race
+        Sessions: Race
         Amendment channel being deleted; nothing needed putting back. If the amendment had not been approved, re-run /results rounds amend. If it had, its channels may be part-rebuilt: run /results rounds sync and /results standings sync.
       ```
       Neutral, not a lapse: the amendment had no corrected results to put back, and the bot
@@ -635,7 +635,7 @@ bot is down.
       ```
       <you> | AMEND_STAGE_1 | Recorded
         season: 1, division: 'Division 1'
-        round: 1, sessions: FEATURE_RACE=Standard
+        round: 1, sessions: Race=Standard
         Corrected classification recorded. Nothing is published until the report and appeal stages are approved.
       ```
     - Nothing in the league's channels.
@@ -649,7 +649,7 @@ bot is down.
     - **Log**, one line:
       ```
       ⌛ `/results rounds amend` of round 1 (Division 1) lapsed unconfirmed (started by <you>)
-        Sessions: Feature Race
+        Sessions: Race
         Amendment channel being deleted, and the round put back as it was. Please re-run /results rounds amend.
       ```
     - The round is as step 28 left it, Kevin Keller its winner. Part G shows it, posting the

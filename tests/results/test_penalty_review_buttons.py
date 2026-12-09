@@ -43,16 +43,18 @@ import pytest
 import leaguebot.results.services.review.penalty_review_views as penalty_review_views
 import leaguebot.results.services.review.penalty_wizard as pw
 import leaguebot.results.services.review.review_state as review_state
-from leaguebot.framework.db.database import run_migrations
+from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.models.season import SeasonStatus
 from leaguebot.core.services.seasons import season_service
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review.penalty_review_views import (
+    AddPenaltyModal,
     ApprovalView,
     PenaltyReviewView,
 )
 from leaguebot.results.services.review.review_state import PenaltyReviewState
+from tests.support.review_forms import ROUND_DRIVERS, member_cache_guild, seed_round_results
 from tests.support.change_queue import (
     acknowledgement,
     attach_queue,
@@ -80,12 +82,6 @@ CLEAR_CANCELLED = "↩️ Cancelled. The staged penalties are kept."
 CLEAR_LAPSED = (
     "⏱️ This confirmation lapsed. Nothing was cleared; the staged list stands. "
     "Press “No Penalties / Confirm” again to clear it."
-)
-
-#: What the session picker reads once Alex chooses Feature Race, or leaves it to lapse.
-PICKED = "➕ Opened the penalty form for Feature Race."
-PICKER_LAPSED = (
-    "⏱️ No session was chosen, so nothing was added. Press “➕ Add Penalty” again to add one."
 )
 
 #: Every button on the review, by attribute name.
@@ -304,63 +300,55 @@ async def test_every_button_refuses_somebody_without_the_tier(monkeypatch, butto
 # ---------------------------------------------------------------------------
 
 
-async def test_add_penalty_offers_a_session_to_choose():
-    """A round has several sessions and a penalty belongs to one; the modal cannot be
-    opened until that is known.
-
-    Alex presses ➕ Add Penalty on round 3's penalty review (Division 1) and is offered its
-    sessions, then chooses Feature Race. The Add Penalty form for Feature Race opens, and the
-    picker itself reads "➕ Opened the penalty form for Feature Race.", its buttons gone, rather
-    than being deleted (#750)."""
-    view = PenaltyReviewView(_state())
-    interaction = _interaction()
-
-    await _press(view, "add_penalty_btn", interaction)
-
-    interaction.response.send_message.assert_awaited_once()
-    picker = interaction.response.send_message.await_args.kwargs["view"]
-    assert picker is not None
-    choice = _interaction()
-    choice.client = interaction.client
-    await next(b for b in picker.children if b.label == "Feature Race").callback(choice)
-    await settle_background()
-
-    (form,) = [call.args[0] for call in choice.response.send_modal.await_args_list]
-    assert form.title == "Add Penalty — Feature Race"
-    assert panel_closings(choice.response.edit_message, interaction.edit_original_response) == [
-        PICKED
-    ]
-    interaction.delete_original_response.assert_not_awaited()
-
-
-async def test_a_session_picker_left_to_lapse_is_recorded():
-    """Alex presses ➕ Add Penalty on round 3's penalty review (Division 1) and is offered its
-    sessions, then chooses none until the picker lapses. Nothing is staged, the picker itself
-    reads "⏱️ No session was chosen, so nothing was added. Press “➕ Add Penalty” again to add
-    one.", its buttons gone, rather than being deleted, and exactly one lapse line records it,
-    naming the session choice of the review and Alex as the one who started it, with what became
-    of it beneath (#750). The picker noted itself open on the queue as it was posted, naming Alex
-    and the session choice as its lapse line does, so that a stop while it stood would have the
-    next start record the same lapse, "It lapsed when the bot stopped." beneath (#750)."""
+async def test_add_penalty_opens_its_form_at_once_with_the_round_s_sessions_and_drivers(tmp_path):
+    """Round 3 (Division 1) is a normal round: Zoe and Max qualified, Max and Bea raced. Alex
+    presses ➕ Add Penalty on its penalty review. The press is answered with the Add Penalty form
+    itself, titled "Add Penalty", with no panel asking for the session first and no message
+    (#720). Its five fields are, in order, the session, a list reading Qualifying and Race; the
+    driver, a list reading Bea, Max and Zoe, in name order, each valued by their user id; then the
+    value, the description and the justification. The driver names are read from the server's
+    member cache, and nobody is fetched from Discord."""
+    db_path = os.path.join(str(tmp_path), "add_penalty_press.db")
+    await run_migrations(db_path)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO seasons (id, season_number, start_date, status) "
+            "VALUES (1, 1, '2026-01-01', 'ACTIVE')"
+        )
+        await db.execute(
+            "INSERT INTO divisions (id, season_id, name, tier, mention_role_id) "
+            "VALUES (?, 1, 'Division 1', 1, 555)",
+            (DIVISION_ID,),
+        )
+        await db.execute(
+            "INSERT INTO rounds (id, division_id, round_number, format, scheduled_at, status) "
+            "VALUES (?, ?, 3, 'NORMAL', '2026-02-01T18:00:00+00:00', 'AWAITING_REPORT_VERDICTS')",
+            (ROUND_ID, DIVISION_ID),
+        )
+        await db.commit()
+    await seed_round_results(db_path, ROUND_ID, DIVISION_ID)
     state = _state()
+    state.db_path = db_path
+    state.session_types_present = [SessionType.FEATURE_QUALIFYING, SessionType.FEATURE_RACE]
     interaction = _interaction()
-    state.bot.output_router = state.router = interaction.client.output_router
+    interaction.guild = member_cache_guild()
 
     await _press(PenaltyReviewView(state), "add_penalty_btn", interaction)
-    await interaction.response.send_message.await_args.kwargs["view"].on_timeout()
-    await settle_background()
 
-    assert state.staged == []
-    assert panel_closings(interaction.edit_original_response) == [PICKER_LAPSED]
-    interaction.delete_original_response.assert_not_awaited()
-    (line,) = [call.args[0] for call in interaction.client.output_router.post_log.await_args_list]
-    first, *detail = line.splitlines()
-    assert first == (
-        "⌛ the session choice of the penalty review of round 3 (Division 1) lapsed unconfirmed "
-        "(started by Alex (<@77>))"
-    ), line
-    assert "nothing was added" in "\n".join(detail).lower(), line
-    assert lapses_at_next_start(state.queue.ask) == [f"{line}\n  It lapsed when the bot stopped."]
+    (form,) = [call.args[0] for call in interaction.response.send_modal.await_args_list]
+    assert isinstance(form, AddPenaltyModal)
+    assert form.title == "Add Penalty"
+    assert not form.use_appeals_staging
+    assert [getattr(child, "component", child) for child in form.children] == [
+        form.session_input, form.driver_input,
+        form.penalty_input, form.description_input, form.justification_input,
+    ]
+    assert [(o.label, o.value) for o in form.session_input.options] == [
+        ("Qualifying", "FEATURE_QUALIFYING"), ("Race", "FEATURE_RACE"),
+    ]
+    assert [(o.label, o.value) for o in form.driver_input.options] == ROUND_DRIVERS
+    interaction.response.send_message.assert_not_awaited()
+    interaction.guild.fetch_member.assert_not_awaited()
 
 
 # ---------------------------------------------------------------------------
@@ -576,17 +564,6 @@ async def test_resubmit_asks_the_queue_to_start_the_resubmission():
     assert payload["round_id"] == ROUND_ID
 
 
-async def test_the_pardon_button_opens_the_pardon_modal():
-    """A pardon waives an attendance penalty and needs a justification, so it is a form
-    rather than a button."""
-    view = PenaltyReviewView(_state())
-    interaction = _interaction()
-
-    await _press(view, "pardon_btn", interaction)
-
-    interaction.response.send_modal.assert_awaited_once()
-
-
 # ---------------------------------------------------------------------------
 # Room for every Remove button, and the amendment's own controls (#345)
 # ---------------------------------------------------------------------------
@@ -666,6 +643,10 @@ async def test_five_penalties_and_two_pardons_all_get_a_remove_button():
 
 @pytest.mark.parametrize("amendment", [False, True])
 async def test_removing_a_pardon_takes_it_off_the_staged_list(amendment, tmp_path):
+    """Round 3's review, a first pass or an amendment, has a penalty and two Absence pardons
+    staged. Alex presses Remove Pardon #1: the first pardon goes, and Alex is answered
+    "🗑️ Removed pardon: <@driver> | Absence", the pardon named by its label, never its code
+    (#708)."""
     state = _state(staged=[_penalty()])
     state.staged_pardons = [_pardon(0), _pardon(1)]
     state.is_amendment = amendment
@@ -680,7 +661,8 @@ async def test_removing_a_pardon_takes_it_off_the_staged_list(amendment, tmp_pat
         await run_queue(state.bot)
 
     assert [p.attendance_id for p in state.staged_pardons] == [42]
-    assert "Removed pardon" in _answered(interaction)
+    assert f"🗑️ Removed pardon: <@{DRIVER}> | Absence" in _answered(interaction)
+    assert "ABSENT" not in _answered(interaction)
 
 
 async def test_the_appeals_review_draws_with_more_corrections_than_there_is_room_for():
@@ -966,7 +948,10 @@ def _press_case(case_id, kind, label, staged, *named):
 
 _PRESSES = [
     _press_case("remove-penalty", "review", "Remove #1", (5,), "+5s", f"<@{DRIVER}>"),
-    _press_case("remove-pardon", "review", "Remove Pardon #1", (5,), "ABSENT", f"<@{DRIVER}>"),
+    pytest.param(
+        "review", "Remove Pardon #1", (5,), (f"removed: Absence pardon for <@{DRIVER}>",),
+        id="remove-pardon",
+    ),
     _press_case("no-penalties-posts-the-question", "review", "No Penalties / Confirm", ()),
     _press_case("clear", "clear", _CLEAR_BUTTONS[0], (5, 10), "+5s", "+10s"),
     _press_case("make-changes", "approval", "✏️ Make Changes", (5,)),

@@ -79,16 +79,18 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
     TakenDown,
 )
+from leaguebot.core.models.round import RoundFormat
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.seasons.season_lifecycle_service import season_stage_on
 from leaguebot.core.services.seasons.season_service import round_facts_on, rounds_called
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.log_lines import abandoned_line, name_of_member
+from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.models.recovery_failed import RecoveryFailed
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.publishing.results_post_service import PENDING_COMPLETION_REPOST
 from leaguebot.results.services.round_amendment import amendment_writes
-from leaguebot.results.services.round_amendment.amend_changes import COMMAND, LAPSE_KIND, WAIT, lapse_key
+from leaguebot.results.services.round_amendment.amend_changes import COMMAND, LAPSE_KIND, WAIT, label_of, lapse_key
 from leaguebot.results.services.round_amendment.amend_turn_change import (
     CLOSE_KIND,
     CONFIG_KIND,
@@ -516,7 +518,12 @@ def amend_lapse_change(
         stage = await season_stage_on(db, facts.season_id)
         return StepResult(
             result={
-                "reverted": reverted, "what": what, "sessions": _sessions_of(row),
+                "reverted": reverted, "what": what,
+                # Named as the round names them, so a rerun of the line words it the same (#720).
+                "sessions": [
+                    label_of(SessionType(each), is_sprint=facts.format is RoundFormat.SPRINT)
+                    for each in _sessions_of(row)
+                ],
                 "season_number": facts.season_number,
                 "pending_completion": stage == SeasonStage.PENDING_COMPLETION,
             },
@@ -534,7 +541,7 @@ def amend_lapse_change(
         cause, reverted = ctx.payload["cause"], bool(result.get("reverted"))
         what, sessions = str(result["what"]), list(result["sessions"])
         named = await name_of_member(ctx.bot, ctx.payload.get("started_by"))
-        shown = ", ".join(str(each).replace("_", " ").title() for each in sessions)
+        shown = ", ".join(sessions)
         if cause == RESTART and not reverted:
             # Nothing to put back means one of two things, and the row cannot say which: the
             # corrected results were never entered, or the amendment had been approved and its
@@ -562,7 +569,7 @@ def amend_lapse_change(
         elif cause == SWEEP:
             line = abandoned_line(named, what, lapsed=True, detail=(
                 f"season: {result['season_number']}, sessions: "
-                f"{amendment_writes._sessions_text(sessions)}\n"
+                f"{shown}\n"
                 "The amendment's report and appeal stages were not approved in time, so the "
                 f"round has been put back as it was. {amendment_writes.AMENDMENT_RE_RUN}"
             ))

@@ -356,20 +356,29 @@ async def test_each_staged_penalty_is_numbered_for_removal(tmp_path):
     assert "Remove #2" in content
 
 
-async def test_the_session_a_penalty_belongs_to_is_named(tmp_path):
+@pytest.mark.parametrize("is_sprint, session, named", [
+    pytest.param(True, SessionType.FEATURE_QUALIFYING, "| Feature Qualifying |", id="sprint-qualifying"),
+    pytest.param(False, SessionType.FEATURE_QUALIFYING, "| Qualifying |", id="normal-qualifying"),
+    pytest.param(False, SessionType.FEATURE_RACE, "| Race |", id="normal-race"),
+])
+async def test_the_session_a_penalty_belongs_to_is_named(tmp_path, is_sprint, session, named):
     """A penalty applies to one session, and a qualifying penalty read as a race penalty
-    would move the wrong grid."""
+    would move the wrong grid. The session is named as the round names it (#720): "Feature
+    Qualifying" on a sprint round, "Qualifying" and "Race" on a normal one."""
     db_path = await _make_db(tmp_path, attendees=(DRIVER_A,))
-    staged = [StagedPenalty(DRIVER_A, SessionType.FEATURE_QUALIFYING, "TIME", 5)]
+    staged = [StagedPenalty(DRIVER_A, session, "TIME", 5)]
+    state = _state_for(db_path, staged=staged)
+    state.is_sprint = is_sprint
 
-    content = await _render_prompt_content(_state_for(db_path, staged=staged))
+    content = await _render_prompt_content(state)
 
-    assert "Feature Qualifying" in content
+    assert named in content
 
 
 async def test_staged_pardons_are_shown_with_their_kind(tmp_path):
     """A pardon waives an attendance penalty, so it changes the standings as surely as a
-    time penalty does and must be visible before approval."""
+    time penalty does and must be visible before approval. A No-show pardon is listed by its
+    label, "No-show", never by its code (#708)."""
     db_path = await _make_db(tmp_path, attendees=(DRIVER_A,))
     pardons = [
         StagedPardon(
@@ -385,7 +394,8 @@ async def test_staged_pardons_are_shown_with_their_kind(tmp_path):
     content = await _render_prompt_content(_state_for(db_path, pardons=pardons))
 
     assert "Staged Attendance Pardons (1)" in content
-    assert "NO_SHOW" in content
+    assert "— **No-show** *(justification logged)*" in content
+    assert "NO_SHOW" not in content
 
 
 async def test_a_pardon_s_justification_is_not_shown_on_the_prompt(tmp_path):

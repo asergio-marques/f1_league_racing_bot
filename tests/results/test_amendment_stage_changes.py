@@ -396,6 +396,51 @@ async def test_a_stage_prompt_is_posted_on_the_amendment_s_lane(tmp_path):
     assert len(_amend_appeals_prompts(league)) == 1
 
 
+@pytest.mark.parametrize("round_format, is_sprint", [
+    pytest.param("NORMAL", False, id="normal"),
+    pytest.param("SPRINT", True, id="sprint"),
+])
+@pytest.mark.parametrize("stage, view", [
+    pytest.param("reports", "PenaltyReviewView", id="report-stage"),
+    pytest.param("appeals", "AppealsReviewView", id="appeals-stage"),
+])
+async def test_each_amendment_stage_s_prompt_knows_whether_the_round_is_a_sprint(
+    tmp_path, stage, view, round_format, is_sprint,
+):
+    """Round 3 of Pro, a round of *round_format*, is under an amendment. Its report stage's
+    prompt is posted, or Alex approves the report stage and its appeals stage's prompt is posted:
+    the review's state behind the prompt's buttons says whether the round is a sprint, which is
+    how its sessions are named, "Feature Race" on a sprint round and "Race" on a normal one
+    (#720)."""
+    league = await _amend_league(tmp_path, attendance=stage == "appeals")
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE rounds SET format = ? WHERE id = ?", (round_format, ROUND_ID))
+        await db.commit()
+    amend = league.channel(AMEND_CHANNEL)
+    standing = set(amend.messages)
+
+    if stage == "reports":
+        await league.bot.change_queue.ask(
+            "results.amend.prompt",
+            {
+                "stage": "reports", "round_id": ROUND_ID, "division_id": DIVISION_ID,
+                "channel_id": AMEND_CHANNEL, "session_types": ["FEATURE_RACE"],
+                "round_number": 3, "division_name": "Pro",
+            },
+            interaction=_manager(league),
+            what="the stage-two prompt of round 3's amendment",
+        )
+    else:
+        await _approve_reports(league)
+    await run_queue(league.bot)
+
+    [posted] = [
+        amend.messages[mid].view for mid in sorted(set(amend.messages) - standing)
+        if type(amend.messages[mid].view).__name__ == view
+    ]
+    assert posted.state.is_sprint is is_sprint
+
+
 def _refuses_the_buttons_once() -> Any:
     """A `fail_when` refusing the first post that carries buttons, and no other."""
     refused: list[bool] = []
@@ -1686,6 +1731,9 @@ async def test_the_report_stage_offers_the_pardons_the_builder_s_hook_gives(monk
     channel = SimpleNamespace(id=AMEND_CHANNEL)
     monkeypatch.setattr(review_posting, "_league_guild", AsyncMock(return_value=MagicMock()))
     monkeypatch.setattr(review_posting, "_channel", lambda *_args: channel)
+    # The job reads the round's format on a connection of its own; the stub holds no database.
+    monkeypatch.setattr(stages, "get_connection", lambda _path: AsyncMock())
+    monkeypatch.setattr(stages, "_round_names", AsyncMock(return_value=(3, "Pro", 1, False)))
     ctx = SimpleNamespace(
         db_path="unused.db", bot=MagicMock(), kept=None,
         step_payload={"channel_id": AMEND_CHANNEL, "round_id": ROUND_ID,

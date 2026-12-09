@@ -824,7 +824,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       ```
 
 32. **A refusal: a round in its review cannot be amended.** **Do:**
-    `/results rounds amend division_name:Division 1 round_number:1 session:Feature Race`
+    `/results rounds amend division_name:Division 1 round_number:1 session:Race`
 
     **Expect:**
     - **Reply:** `❌ This round cannot be amended yet. Round results must reach **FINAL** status (approved through the full penalty review and appeals process) before they can be amended.`
@@ -834,34 +834,34 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
 33. **Stage a penalty.** **Do:** press **➕ Add Penalty** on the review.
 
     **Expect:**
-    - **Reply**, with two buttons, **Feature Qualifying** and **Feature Race**:
-      `Select which session to penalise:`
+    - The form **Add Penalty** opens at once, with no reply before it. It holds five fields:
+      **Session**, a list of the round's two sessions, `Qualifying` and `Race`, named as the
+      review names them; **Driver**, a list of the drivers in the round's results, each once and
+      by name, in name order; then **Penalty value**, **Penalty description**
+      and **Justification**.
     - **Log:** nothing.
 
-    The buttons name the sessions by their stored type, though the review calls them
-    `Qualifying` and `Race`.
-
-34. **Do:** press **Feature Race**. In the form **Add Penalty — Feature Race**,
-    fill **Driver (@mention or user ID)** `9000000000000000018`, **Penalty value** `+5s`,
-    **Penalty description** `Gained an advantage leaving the track at Copse`, **Justification**
-    `Track limits, lap 12`, and submit.
+34. **Do:** in the form, choose **Session** `Race` and **Driver** `Rafael Rossi`, fill
+    **Penalty value** `+5s`, **Penalty description** `Gained an advantage leaving the track at
+    Copse`, **Justification** `Track limits, lap 12`, and submit.
 
     **Expect:**
-    - The session buttons' reply is replaced in place, with no buttons: `➕ Opened the penalty form for Feature Race.`
     - **Ack:** `Staging a penalty in the penalty review`
-    - **Then:** `✅ Staged Penalty: <@9000000000000000018> | Feature Race | **+5s**`
+    - **Then:** `✅ Staged Penalty: <@9000000000000000018> | Race | **+5s**`
     - **Posts:** the review is edited: its last line becomes
       ```
       **Staged Penalties (1):**
-        1. <@9000000000000000018> (Rafael Rossi) | Feature Race | **+5s**  ← Remove #1 below
+        1. <@9000000000000000018> (Rafael Rossi) | Race | **+5s**  ← Remove #1 below
       ```
       a **Remove #1** button is added, and **✅ Approve** is live.
     - **Log:**
       ```
-      <you> | the “Add Penalty — Feature Race” form | Success
+      <you> | the “Add Penalty” form | Success
         review: penalty review of round 1 (Division 1)
-        staged: Penalty +5s for <@9000000000000000018> in Feature Race
+        staged: Penalty +5s for <@9000000000000000018> in Race
       ```
+
+    Closing the form without submitting stages nothing and records nothing.
 
 35. **Approve the reports.** **Do:** press **✅ Approve** on the review.
 
@@ -1102,41 +1102,41 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
       `**Preliminary Attendees (21):**`.
     - **Log:** as step 31, with `round 1 (Division 2)`.
 
-45. **A disqualification in qualifying.** **Do:** press **➕ Add Penalty** on the review, then
-    **Feature Qualifying**. In the form **Add Penalty — Feature Qualifying**, fill **Driver
-    (@mention or user ID)** `9000000000000000038`, **Penalty value** `DSQ`, **Penalty description**
-    `Car below the minimum weight`, **Justification** `Technical delegate's report`, and submit.
+45. **A disqualification in qualifying.** **Do:** press **➕ Add Penalty** on the review. In
+    the form **Add Penalty**, choose **Session** `Qualifying` and **Driver** `Lucas Lambert`, fill
+    **Penalty value** `DSQ`, **Penalty description** `Car below the minimum weight`,
+    **Justification** `Technical delegate's report`, and submit.
 
     A qualifying session takes `DSQ` or `NFA` alone; a time would be refused with
     `❌ Only DSQ or NFA (no further action) is accepted for qualifying sessions.`
 
     **Expect:**
     - **Ack:** `Staging a penalty in the penalty review`
-    - **Then:** `✅ Staged Penalty: <@9000000000000000038> | Feature Qualifying | **DSQ**`
+    - **Then:** `✅ Staged Penalty: <@9000000000000000038> | Qualifying | **DSQ**`
     - **Posts:** the review edited, its last lines
       ```
       **Staged Penalties (1):**
-        1. <@9000000000000000038> (Lucas Lambert) | Feature Qualifying | **DSQ**  ← Remove #1 below
+        1. <@9000000000000000038> (Lucas Lambert) | Qualifying | **DSQ**  ← Remove #1 below
       ```
       a **Remove #1** button added, and **✅ Approve** live.
     - **Log:**
       ```
-      <you> | the “Add Penalty — Feature Qualifying” form | Success
+      <you> | the “Add Penalty” form | Success
         review: penalty review of round 1 (Division 2)
-        staged: Penalty DSQ for <@9000000000000000038> in Feature Qualifying
+        staged: Penalty DSQ for <@9000000000000000038> in Qualifying
       ```
 
-46. **A time penalty.** **Do:** **➕ Add Penalty**, **Feature Race**; driver
-    `9000000000000000028`, value `+5s`, description `Caused a collision at the first chicane`,
+46. **A time penalty.** **Do:** **➕ Add Penalty**; session `Race`, driver
+    `Bastien Blanc`, value `+5s`, description `Caused a collision at the first chicane`,
     justification `Turn 1, lap 1`; submit.
 
     **Expect:** as step 45: **Then:**
-    `✅ Staged Penalty: <@9000000000000000028> | Feature Race | **+5s**`; the review listing it as
-    `  2. <@9000000000000000028> (Bastien Blanc) | Feature Race | **+5s**  ← Remove #2 below`; the
-    log's `staged:` line `Penalty +5s for <@9000000000000000028> in Feature Race`.
+    `✅ Staged Penalty: <@9000000000000000028> | Race | **+5s**`; the review listing it as
+    `  2. <@9000000000000000028> (Bastien Blanc) | Race | **+5s**  ← Remove #2 below`; the
+    log's `staged:` line `Penalty +5s for <@9000000000000000028> in Race`.
 
-47. **A time penalty taken off.** **Do:** **➕ Add Penalty**, **Feature Race**;
-    driver `9000000000000000030`, value `-3s`, description `In-game penalty reduced on review`,
+47. **A time penalty taken off.** **Do:** **➕ Add Penalty**; session `Race`,
+    driver `Diego Duarte`, value `-3s`, description `In-game penalty reduced on review`,
     justification `The corner cut at turn 4 was forced`; submit.
 
     A negative value is accepted only up to the time penalties the driver already holds in the
@@ -1144,19 +1144,19 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
     holding fewer it would be refused with
     `❌ A -3s penalty cannot be applied — the driver only has <n: the seconds he holds>s of time penalties in this session.`
 
-    **Expect:** **Then:** `✅ Staged Penalty: <@9000000000000000030> | Feature Race | **-3s**`;
+    **Expect:** **Then:** `✅ Staged Penalty: <@9000000000000000030> | Race | **-3s**`;
     the review listing
-    `  3. <@9000000000000000030> (Diego Duarte) | Feature Race | **-3s**  ← Remove #3 below`; the
-    log's `staged:` line `Penalty -3s for <@9000000000000000030> in Feature Race`.
+    `  3. <@9000000000000000030> (Diego Duarte) | Race | **-3s**  ← Remove #3 below`; the
+    log's `staged:` line `Penalty -3s for <@9000000000000000030> in Race`.
 
-48. **No further action.** **Do:** **➕ Add Penalty**, **Feature Race**; driver
-    `9000000000000000040`, value `NFA`, description `Reported for impeding in the pit lane`,
+48. **No further action.** **Do:** **➕ Add Penalty**; session `Race`, driver
+    `Noah Novak`, value `NFA`, description `Reported for impeding in the pit lane`,
     justification `No infringement found on review`; submit.
 
-    **Expect:** **Then:** `✅ Staged Penalty: <@9000000000000000040> | Feature Race | **NFA**`; the
+    **Expect:** **Then:** `✅ Staged Penalty: <@9000000000000000040> | Race | **NFA**`; the
     review listing
-    `  4. <@9000000000000000040> (Noah Novak) | Feature Race | **NFA**  ← Remove #4 below`; the
-    log's `staged:` line `Penalty NFA for <@9000000000000000040> in Feature Race`.
+    `  4. <@9000000000000000040> (Noah Novak) | Race | **NFA**  ← Remove #4 below`; the
+    log's `staged:` line `Penalty NFA for <@9000000000000000040> in Race`.
 
 49. **Do:** press **✅ Approve** on the review. With penalties staged it approves
     at once, asking no question.
@@ -1235,9 +1235,9 @@ him to Reserve. Its results test the approval question's **✏️ Make Changes**
 
 Division 2's round tests the **two other pardons** and the **resubmission** of results pasted
 wrong, and crosses the **auto-sack** threshold, set to 3 before it ("The thresholds switched", below). Kai Kimura
-(`HTL`) never answers and does not race: no-RSVP and absent, 5, of which a `NO_RSVP` pardon waives
+(`HTL`) never answers and does not race: no-RSVP and absent, 5, of which a No-RSVP pardon waives
 2, leaving him on 3, the limit, so approving sacks him. Marco Moretti (`IND`) declines and does not
-race: absent, 3, waived by an `ABSENT` pardon, which takes him off the warning. Rory Reid accepts first and goes to `Bravo Motorsport`; Stefan Sommer accepts
+race: absent, 3, waived by an Absence pardon, which takes him off the warning. Rory Reid accepts first and goes to `Bravo Motorsport`; Stefan Sommer accepts
 after the last notice and goes to `India Motorsport`, a team with a driver who declined coming
 before the team with an empty seat.
 
@@ -1609,14 +1609,13 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
 
 75. **A penalty in the sprint.** **Do:** press **➕ Add Penalty**.
 
-    **Expect:** **Reply** `Select which session to penalise:`, with **four** buttons, a Sprint round
-    offering every session: **Sprint Qualifying**, **Sprint Race**, **Feature Qualifying**,
-    **Feature Race**.
+    **Expect:** the form **Add Penalty** opens at once, its **Session** list holding **four**
+    sessions, a Sprint round offering every one: `Sprint Qualifying`, `Sprint Race`,
+    `Feature Qualifying`, `Feature Race`.
 
-    **Do:** press **Sprint Race**; the reply reads `➕ Opened the penalty form for Sprint Race.`, with
-    no buttons. In the form **Add Penalty — Sprint Race** fill driver
-    `9000000000000000002`, value `+5s`, description `Forced a driver off the track at turn 1`,
-    justification `Sprint race, lap 3`; submit.
+    **Do:** choose **Session** `Sprint Race` and **Driver** `Bruno Bianchi`, fill value `+5s`,
+    description `Forced a driver off the track at turn 1`, justification `Sprint race, lap 3`;
+    submit.
 
     **Expect:**
     - **Ack:** `Staging a penalty in the penalty review`
@@ -1625,39 +1624,42 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
       `  1. <@9000000000000000002> (Bruno Bianchi) | Sprint Race | **+5s**  ← Remove #1 below`.
     - **Log:**
       ```
-      <you> | the “Add Penalty — Sprint Race” form | Success
+      <you> | the “Add Penalty” form | Success
         review: penalty review of round 2 (Division 1)
         staged: Penalty +5s for <@9000000000000000002> in Sprint Race
       ```
 
 76. **A refusal: a pardon of the wrong kind.** **Do:** press
-    **🏳️ Attendance Pardon**. In the form **Attendance Pardon** fill **Driver Discord User ID**
-    `9000000000000000009`, **Pardon Type** `NO_SHOW`, **Justification** `Family emergency`; submit.
+    **🏳️ Attendance Pardon**. The form **Attendance Pardon** opens with three fields: **Driver**,
+    a list of the drivers the round's check-in holds a record for, each by name, in name order;
+    **Pardon**, a list of `No-RSVP`, `Absence` and `No-show`; and **Justification**. Choose
+    **Driver** `Ian Irwin` and **Pardon** `No-show`, fill **Justification** `Family emergency`;
+    submit.
 
     **Expect:**
-    - **Reply:** ``❌ NO_SHOW pardon rejected: <@9000000000000000009> has RSVP status `TENTATIVE` — NO_SHOW requires ACCEPTED status.``
-    - **Log:** ``⛔ the “Attendance Pardon” form refused for <you> — NO_SHOW pardon rejected: <@9000000000000000009> has RSVP status `TENTATIVE` — NO_SHOW requires ACCEPTED status.``
+    - **Reply:** `❌ No-show pardon rejected: <@9000000000000000009> answered the check-in *tentative* — a No-show pardon is for a driver who accepted.`
+    - **Log:** `⛔ the “Attendance Pardon” form refused for <you> — No-show pardon rejected: <@9000000000000000009> answered the check-in *tentative* — a No-show pardon is for a driver who accepted.`
     - Nothing staged. Ian Irwin answered tentative and missed the race: his is an absence, which
       this round leaves to stand.
 
 77. **A no-show pardoned.** **Do:** press **🏳️ Attendance Pardon**; driver
-    `9000000000000000023`, type `NO_SHOW`, justification `Placed for Victor Vance, who raced after all`;
+    `Willem Wouters`, pardon `No-show`, justification `Placed for Victor Vance, who raced after all`;
     submit.
 
     **Expect:**
     - **Ack:** `Staging an attendance pardon in the penalty review`
-    - **Then:** `✅ Pardon staged: <@9000000000000000023> — **NO_SHOW**`
+    - **Then:** `✅ Pardon staged: <@9000000000000000023> — **No-show**`
     - **Posts:** the review gains, beneath the staged penalties and a blank line,
       ```
       **Staged Attendance Pardons (1):**
-        • <@9000000000000000023> (Willem Wouters) — **NO_SHOW** *(justification logged)*  ← Remove Pardon #1 below
+        • <@9000000000000000023> (Willem Wouters) — **No-show** *(justification logged)*  ← Remove Pardon #1 below
       ```
       and a button to remove it, the warning of step 72 still beneath: a reserve's pardon moves
       no full-time driver's total.
     - **Log:**
       ```
       <you> | ATTENDANCE_PARDON_STAGED | Success
-        pardon: NO_SHOW
+        pardon: No-show
         driver: <@9000000000000000023> | round: 2 (Division 1)
         justification: Placed for Victor Vance, who raced after all
       ```
@@ -1703,13 +1705,12 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
 79. **An appeal upheld.** **Do:** press **➕ Add Correction** on the appeals
     review.
 
-    **Expect:** **Reply** `Select which session to apply a correction to:`, with the four session
-    buttons.
+    **Expect:** the form **Add Correction** opens at once, as step 75's, its **Session** list
+    holding the four sessions.
 
-    **Do:** press **Sprint Race**; the reply reads `➕ Opened the correction form for Sprint Race.`,
-    with no buttons. In the form **Add Correction — Sprint Race** fill driver
-    `9000000000000000002`, value `-5s`, description `Appeal upheld: a racing incident`,
-    justification `Onboard footage from both cars`; submit. A correction may take off the time the
+    **Do:** choose **Session** `Sprint Race` and **Driver** `Bruno Bianchi`, fill value `-5s`,
+    description `Appeal upheld: a racing incident`, justification `Onboard footage from both
+    cars`; submit. A correction may take off the time the
     reports added.
 
     **Expect:**
@@ -1722,7 +1723,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
       ```
     - **Log:**
       ```
-      <you> | the “Add Correction — Sprint Race” form | Success
+      <you> | the “Add Correction” form | Success
         review: appeals review of round 2 (Division 1)
         staged: Correction -5s for <@9000000000000000002> in Sprint Race
       ```
@@ -1747,7 +1748,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
       <you> | APPEALS_REVIEW_APPROVED | Success
         round: 2 (Division 1)
         corrections: 1
-        applied: -5s for <@9000000000000000002> in SPRINT_RACE
+        applied: -5s for <@9000000000000000002> in Sprint Race
         old=<JSON>
         new=<JSON>
       ```
@@ -1968,40 +1969,40 @@ same two pastes.
       `**Preliminary Attendees (19):**`, nothing staged, and the warning of step 92.
 
 95. **A no-RSVP pardoned.** **Do:** press **🏳️ Attendance Pardon**; driver
-    `9000000000000000037`, type `NO_RSVP`, justification `His message to the league was missed`;
+    `Kai Kimura`, pardon `No-RSVP`, justification `His message to the league was missed`;
     submit.
 
     **Expect:**
     - **Ack:** `Staging an attendance pardon in the penalty review`
-    - **Then:** `✅ Pardon staged: <@9000000000000000037> — **NO_RSVP**`
+    - **Then:** `✅ Pardon staged: <@9000000000000000037> — **No-RSVP**`
     - **Posts:** the review gains
       ```
       **Staged Attendance Pardons (1):**
-        • <@9000000000000000037> (Kai Kimura) — **NO_RSVP** *(justification logged)*  ← Remove Pardon #1 below
+        • <@9000000000000000037> (Kai Kimura) — **No-RSVP** *(justification logged)*  ← Remove Pardon #1 below
       ```
-    - **Log:** as step 77, with `pardon: NO_RSVP`,
+    - **Log:** as step 77, with `pardon: No-RSVP`,
       `driver: <@9000000000000000037> | round: 2 (Division 2)` and the justification.
 
-    A `NO_RSVP` pardon waives the no-RSVP penalty alone: Kai Kimura did not race, and his absent
+    A No-RSVP pardon waives the no-RSVP penalty alone: Kai Kimura did not race, and his absent
     penalty stands. The warning beneath is redrawn counting it, Kai Kimura still on the limit:
     `• <@9000000000000000037> (Kai Kimura) — 3 points, limit 3: approving sacks them from every seat in every division.`
 
 96. **An absence pardoned.** **Do:** press **🏳️ Attendance Pardon**; driver
-    `9000000000000000039`, type `ABSENT`, justification `Declined for a hospital appointment`; submit.
+    `Marco Moretti`, pardon `Absence`, justification `Declined for a hospital appointment`; submit.
 
     **Expect:**
-    - **Then:** `✅ Pardon staged: <@9000000000000000039> — **ABSENT**`
+    - **Then:** `✅ Pardon staged: <@9000000000000000039> — **Absence**`
     - **Posts:** the review's pardons now
       ```
       **Staged Attendance Pardons (2):**
-        • <@9000000000000000037> (Kai Kimura) — **NO_RSVP** *(justification logged)*  ← Remove Pardon #1 below
-        • <@9000000000000000039> (Marco Moretti) — **ABSENT** *(justification logged)*  ← Remove Pardon #2 below
+        • <@9000000000000000037> (Kai Kimura) — **No-RSVP** *(justification logged)*  ← Remove Pardon #1 below
+        • <@9000000000000000039> (Marco Moretti) — **Absence** *(justification logged)*  ← Remove Pardon #2 below
 
       **Attendance limits reached on approval (1):**
       • <@9000000000000000037> (Kai Kimura) — 3 points, limit 3: approving sacks them from every seat in every division.
       ```
       Marco Moretti is no longer named: the pardon keeps him under the limit.
-    - **Log:** as step 95, with `pardon: ABSENT` and Marco Moretti's id.
+    - **Log:** as step 95, with `pardon: Absence` and Marco Moretti's id.
 
 97. **Do:** press **No Penalties / Confirm** on the review.
 
@@ -2011,8 +2012,8 @@ same two pastes.
     ✅ **No penalties staged.**
 
     **Staged Attendance Pardons (2):**
-      • <@9000000000000000037> — **NO_RSVP**
-      • <@9000000000000000039> — **ABSENT**
+      • <@9000000000000000037> — **No-RSVP**
+      • <@9000000000000000039> — **Absence**
 
     **Attendance limits reached on approval (1):**
     • <@9000000000000000037> (Kai Kimura) — 3 points, limit 3: approving sacks them from every seat in every division.
@@ -2677,10 +2678,10 @@ paste of step 138 ready before step 137.
 
 ### Stage 1 — the classification
 
-137. **Do:** `/results rounds amend division_name:Division 1 round_number:1 session:Feature Race`
+137. **Do:** `/results rounds amend division_name:Division 1 round_number:1 session:Race`
 
-     Naming `session` skips the session picker. `Feature Race` is the stored name of a Normal
-     round's Race.
+     Naming `session` skips the session picker. Once the division and the round are filled in,
+     the `session` option suggests round 1's own sessions, `Qualifying` and `Race`; pick `Race`.
 
      **Expect:**
      - **Ack:** `Opening an amendment of a round's results`
@@ -2691,7 +2692,7 @@ paste of step 138 ready before step 137.
        - the opening, with a **❌ Cancel Amendment** button:
          ```
          📋 **Amend Results — Round 1 (Division 1)**
-         Sessions: Feature Race.
+         Sessions: Race.
          **Stage 1 of 3.** Paste each session's corrected results when asked, in the same format as a first submission — the two sanction columns amendments used to take have been withdrawn. The reports and appeals of these sessions are reviewed together in the two stages that follow.
          Click **❌ Cancel Amendment** to abort and delete this channel.
          ```
@@ -2744,7 +2745,7 @@ paste of step 138 ready before step 137.
        ```
        <you> | AMEND_STAGE_1 | Recorded
          season: 1, division: 'Division 1'
-         round: 1, sessions: FEATURE_RACE=Standard
+         round: 1, sessions: Race=Standard
          Corrected classification recorded. Nothing is published until the report and appeal stages are approved.
        ```
      - Nothing in the league's channels. With two configurations attached, the amended session
@@ -2766,7 +2767,7 @@ paste of step 138 ready before step 137.
      …
 
      **Staged Penalties (1):**
-       1. <@9000000000000000018> (Rafael Rossi) | Feature Race | **+5s**  ← Remove #1 below
+       1. <@9000000000000000018> (Rafael Rossi) | Race | **+5s**  ← Remove #1 below
      ```
 
      **Do:** press **✅ Approve** on the report stage, keeping the penalty.
@@ -2779,9 +2780,9 @@ paste of step 138 ready before step 137.
      - **Log:**
        ```
        <you> | AMEND_STAGE_2 | Recorded
-         round: 1 (Division 1), sessions: FEATURE_RACE
+         round: 1 (Division 1), sessions: Race
          reports: 1
-         applied: +5s for <@9000000000000000018> in FEATURE_RACE
+         applied: +5s for <@9000000000000000018> in Race
          Nothing is published until the appeal stage is approved.
        ```
 
@@ -2835,7 +2836,7 @@ paste of step 138 ready before step 137.
        ```
        <you> | RESULT_AMENDED | Success
          season: 1, division: 'Division 1'
-         round: 1, sessions: FEATURE_RACE
+         round: 1, sessions: Race
        ```
        `Incomplete` in place of `Success` names what could not be reposted: a failure here.
 

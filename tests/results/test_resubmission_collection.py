@@ -252,11 +252,23 @@ async def test_team_agreement_is_checked_against_the_resubmission_not_the_old_re
     assert [swap["state"] for swap in await _changes(league, SWAP_KIND)] == ["DONE"]
 
 
-async def test_a_team_disagreement_within_the_resubmission_is_refused(tmp_path, monkeypatch):
-    """Lewis is a reserve, so no seat pins his team: only the Qualifying just typed does, under
+@pytest.mark.parametrize(("round_format", "recorded_in"), [
+    pytest.param(
+        "NORMAL", "Qualifying", id="normal",
+    ),
+    pytest.param("SPRINT", "Sprint Qualifying", id="sprint"),
+])
+async def test_a_team_disagreement_within_the_resubmission_is_refused(
+    tmp_path, monkeypatch, round_format, recorded_in,
+):
+    """Lewis is a reserve, so no seat pins his team: only the qualifying just typed does, under
     FER. The race typed with him under MCL is refused, saying where he was recorded, and only
-    Qualifying is held."""
+    the qualifying is held. The refusal names that session as the round does (#720): "in
+    Qualifying of this round" on a normal round, "in Sprint Qualifying" on a sprint round."""
     league = await _reviewing(tmp_path, monkeypatch)
+    await _write(
+        league, "UPDATE rounds SET format = ? WHERE id = ?", round_format, ROUND_ID
+    )
     monkeypatch.setattr(
         paste_reading, "_build_division_validation_data",
         AsyncMock(return_value=DivisionValidationData(
@@ -271,8 +283,13 @@ async def test_a_team_disagreement_within_the_resubmission_is_refused(tmp_path, 
 
     await _type(league, RACE_PASTE.replace("<@101>, FER", "<@101>, MCL"))
 
-    assert any("was recorded under" in text for text in _texts(league))
-    assert await _drafts(league) == [(QUALIFYING_TYPE.value, "ACTIVE")]
+    refusal = (
+        f"Row 2: driver <@101> was recorded under **Team 3001** in {recorded_in} of this round, "
+        "but is submitted here as MCL."
+    )
+    assert any(refusal in text for text in _texts(league))
+    qualifying = get_sessions_for_format(RoundFormat[round_format])[0]
+    assert await _drafts(league) == [(qualifying.value, "ACTIVE")]
 
 
 # ---------------------------------------------------------------------------
