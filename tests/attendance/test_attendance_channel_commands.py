@@ -155,13 +155,15 @@ def _acknowledged(which: str, first_job: int) -> str:
     )
 
 
-def _success_line(which: str, *, name: str = "Division 1", channel_name: str = "notices") -> str:
-    """The success line of a channel set where Division 1 held none: the channel, with "(was not
-    set)" (#803)."""
+def _success_line(
+    which: str, *, name: str = "Division 1", channel_name: str = "notices", was: str = "not set"
+) -> str:
+    """The success line of a channel set: the channel, with the one it replaced, *was*, "not set"
+    where Division 1 held none (#803)."""
     return (
         f"{NAMED} | /attendance channel {which} | Success\n"
         f"  division: {name}\n"
-        f"  channel: #{channel_name} (was not set)"
+        f"  channel: #{channel_name} (was {was})"
     )
 
 
@@ -655,6 +657,7 @@ async def test_a_fault_in_the_save_saves_neither_the_channel_nor_its_audit(
 
 
 @pytest.mark.parametrize("which", BOTH)
+@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_two_changes_waiting_for_one_division_each_record_the_channel_they_replace(
     tmp_path, which
 ):
@@ -663,7 +666,8 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
     runs, for channel 780002, and is acknowledged for each. Each change reads the channel it
     replaces as it saves: the first is told its channel was set and records none replaced, the
     second is told its channel was updated and records 780001 replaced, and Division 1 is left
-    with 780002."""
+    with 780002. The log channel holds a line for each: the first's giving "(was not set)", the
+    second's the channel it replaced by its mention, "(was <#780001>)" (#803)."""
     db_path = await _make_db(tmp_path)
     cog = await _make_cog(db_path)
     first, second = _interaction(cog, which), _interaction(cog, which)
@@ -682,6 +686,10 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
     ]
     assert replaced == [(None, CHANNEL_ID), (CHANNEL_ID, OTHER_CHANNEL_ID)]
     assert (await _channels(db_path))[which] == OTHER_CHANNEL_ID
+    assert _lines(cog) == [
+        _success_line(which),
+        _success_line(which, channel_name="second", was=f"<#{CHANNEL_ID}>"),
+    ]
 
 
 @pytest.mark.parametrize("which", BOTH)

@@ -661,6 +661,7 @@ async def test_a_fault_in_the_save_saves_neither_the_channel_nor_its_audit(tmp_p
     assert await stopped_job(db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_two_changes_waiting_for_one_division_each_record_the_channel_they_replace(
     tmp_path,
 ):
@@ -668,7 +669,9 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
     #forecasts, then, before the queue runs, for #weather, and is acknowledged for each. Each
     change reads the channel it replaces as it saves: the first is told its channel was set and
     records none replaced, the second is told its channel was updated and records #forecasts
-    replaced, and Division 1 is left with #weather."""
+    replaced, and Division 1 is left with #weather. The log channel holds a line for each: the
+    first's giving "(was not set)", the second's the channel it replaced by its mention,
+    "(was <#770001>)" (#803)."""
     db_path = await _make_db(tmp_path)
     cog = await _make_cog(db_path)
     first, second = _interaction(cog), _interaction(cog)
@@ -695,6 +698,12 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
          {"channel_type": "weather", "channel_id": OTHER_CHANNEL_ID}),
     ]
     assert await _forecast_channel(db_path) == OTHER_CHANNEL_ID
+    assert _lines(cog) == [
+        f"{NAMED} | /weather channel | Success\n"
+        "  division: Division 1\n"
+        f"  channel: {channel}"
+        for channel in ("#forecasts (was not set)", f"#weather (was <#{CHANNEL_ID}>)")
+    ]
 
 
 @pytest.mark.xfail(strict=True, reason=_WAS)

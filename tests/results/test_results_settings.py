@@ -58,6 +58,13 @@ XML_30_20 = (
     '<position id="1">30</position><position id="2">20</position>'
     "</session></config>"
 )
+#: P1 30, P2 20 and a fastest-lap bonus of 2 with a limit of P8, for Standard's Feature Race.
+XML_30_20_FL = (
+    "<config><session><type>Feature Race</type>"
+    '<position id="1">30</position><position id="2">20</position>'
+    '<fastest-lap limit="8">2</fastest-lap>'
+    "</session></config>"
+)
 XML_HELD = (
     "<config><session><type>Feature Race</type>"
     '<position id="1">25</position><position id="2">18</position>'
@@ -368,6 +375,19 @@ CASES: dict[str, Case] = {
          ("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 2, 18), _position(CONFIG, 2, 20))),
         POINTS, [(1, 30), (2, 20)],
     ),
+    "config-xml-import-fastest-lap": Case(
+        _form("xml", XML_30_20_FL),
+        f"Importing into config **{CONFIG}**",
+        f"✅ Config **{CONFIG}** updated:\n  **Feature Race**: 2 position(s) updated\n"
+        "  **Feature Race** FL: 2 pts, limit P8",
+        f"/results config xml-import | Success\n  config: {CONFIG}\n"
+        "  Feature Race: P1 30 (was 25), P2 20 (was 18)\n"
+        "  Feature Race fastest lap: 2 pts, limit P8 (was 1 pts, limit P10)",
+        (("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 1, 25), _position(CONFIG, 1, 30)),
+         ("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 2, 18), _position(CONFIG, 2, 20)),
+         ("POINTS_CONFIG_FL_SET", _fastest_lap(1, 10), _fastest_lap(2, 8))),
+        FL, [(2, 8)],
+    ),
     "config-append": Case(
         _slash("config_append", "results config append", name=CONFIG),
         f"Attaching config **{CONFIG}** to the current season",
@@ -614,10 +634,16 @@ async def test_a_bulk_paste_saves_its_positions_audit_entries_and_line_together(
 
 
 @pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
-@pytest.mark.parametrize("route", ["config-xml-import-form", "config-xml-import-file"])
+@pytest.mark.parametrize(
+    "route", ["config-xml-import-form", "config-xml-import-file", "config-xml-import-fastest-lap"]
+)
 async def test_an_xml_import_saves_its_values_audit_entries_and_line_together(tmp_path, route):
-    """An XML import of P1 30 and P2 20 into Standard's Feature Race, through the form and as an
-    attached file: both saved, an entry per position, and one Success line with the values."""
+    """An XML import of P1 30 and P2 20 into Standard's Feature Race, which holds P1 25, P2 18 and
+    a fastest-lap bonus of 1 limited to P10, through the form and as an attached file, and through
+    the form with a fastest-lap bonus of 2 limited to P8 as well: all saved, an entry per position
+    and one for the fastest lap, and one Success line giving each value with the one it replaced,
+    "Feature Race: P1 30 (was 25), P2 20 (was 18)" and "Feature Race fastest lap: 2 pts, limit P8
+    (was 1 pts, limit P10)" (#803)."""
     await _saves_with_record(tmp_path, CASES[route])
 
 
