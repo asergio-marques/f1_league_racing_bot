@@ -351,10 +351,7 @@ async def test_a_retry_deletes_only_what_the_last_try_left(tmp_path):
     "server_recorded",
     [
         pytest.param(True, id="server recorded"),
-        pytest.param(False, id="no server recorded",
-                     marks=pytest.mark.xfail(
-                         strict=True,
-                         reason="#637: a discard names one message of the review by id")),
+        pytest.param(False, id="no server recorded"),
     ],
 )
 async def test_a_discard_after_a_failed_channel_lookup_names_every_message_of_the_review(
@@ -364,8 +361,9 @@ async def test_a_discard_after_a_failed_channel_lookup_names_every_message_of_th
     review to be taken down, confirmed: the queue stops at the review's delete job, nothing
     deleted. A league admin discards it: the change goes on and is done, the prompt's row is gone,
     and the log channel's NOT DELETED line names Q, R1 and R2, each as a link to its message on
-    the league's server. Where the bot's record holds no league server by then, there is no link
-    to give, and the line names each as its id in channel 700."""
+    the league's server. Where the bot's record holds no league server by then, there is no log
+    channel to post the line in and no link to give: the NOT DELETED line forgetting the review
+    returns names each as its id in channel 700."""
     channel = standing.channel
     _server(standing.bot)
 
@@ -392,7 +390,7 @@ async def test_a_discard_after_a_failed_channel_lookup_names_every_message_of_th
     assert channel.deleted == []
     assert await stopped_job(standing.db_path) is None
     assert await _prompts(standing.db_path) == []
-    line = _not_deleted(standing)
+    line = _not_deleted(standing) if server_recorded else await _forget_line(standing)
     for message in (channel.q, channel.r1, channel.r2):
         named = (f"https://discord.com/channels/{SERVER_ID}/{REVIEW_CHANNEL}/{message.id}"
                  if server_recorded else f"{message.id} in <#{REVIEW_CHANNEL}>")
@@ -401,6 +399,30 @@ async def test_a_discard_after_a_failed_channel_lookup_names_every_message_of_th
         assert "https://" not in line
     [change] = await _changes(standing, TAKE_DOWN)
     assert change["state"] == "DONE"
+
+
+async def _forget_line(env: Any) -> str:
+    """The NOT DELETED line that forgetting Alex's review returns, the take-down's `forget` run
+    again on the change's steps as the queue holds them."""
+    from leaguebot.core.services.seasons.season_review_changes import (
+        season_review_take_down_change,
+    )
+    from leaguebot.framework.services.queue.change_types import StepContext, StepView
+
+    [change] = await _changes(env, TAKE_DOWN)
+    rows = await step_rows(env.db_path, change["id"])
+    [forget] = [row for row in rows if row["name"] == "forget"]
+    ctx = StepContext(
+        bot=env.bot, db_path=env.db_path, change_id=change["id"], kind=TAKE_DOWN,
+        payload=json.loads(change["payload"]), what=change["what"], actor_id=None,
+        actor_name=None, named="", step_name="forget", step_payload=json.loads(forget["payload"]),
+        steps=tuple(StepView(row["name"], json.loads(row["payload"]), row["result"],
+                             row["done_at"] is not None) for row in rows),
+    )
+    async with get_connection(env.db_path) as db:
+        result = await season_review_take_down_change(now=env.clock).steps["forget"].run(db, ctx)
+    [line] = [line for line in result.lines if "NOT DELETED" in line]
+    return line
 
 
 CANNOT_DISCARD_FORGET = (
