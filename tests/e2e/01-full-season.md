@@ -824,7 +824,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       ```
 
 32. **A refusal: a round in its review cannot be amended.** **Do:**
-    `/results rounds amend division_name:Division 1 round_number:1 session:Feature Race`
+    `/results rounds amend division_name:Division 1 round_number:1 session:Race`
 
     **Expect:**
     - **Reply:** `❌ This round cannot be amended yet. Round results must reach **FINAL** status (approved through the full penalty review and appeals process) before they can be amended.`
@@ -2678,10 +2678,10 @@ paste of step 138 ready before step 137.
 
 ### Stage 1 — the classification
 
-137. **Do:** `/results rounds amend division_name:Division 1 round_number:1 session:Feature Race`
+137. **Do:** `/results rounds amend division_name:Division 1 round_number:1 session:Race`
 
-     Naming `session` skips the session picker. `Feature Race` is the stored name of a Normal
-     round's Race.
+     Naming `session` skips the session picker. Once the division and the round are filled in,
+     the `session` option suggests round 1's own sessions, `Qualifying` and `Race`; pick `Race`.
 
      **Expect:**
      - **Ack:** `Opening an amendment of a round's results`

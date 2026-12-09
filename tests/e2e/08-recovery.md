@@ -582,7 +582,7 @@ channel says turns on whether there was anything to put back. The amendment's ow
 timer for a paste is a one-off timer with no lateness limit; step 31 lets it fall due while the
 bot is down.
 
-30. **Do:** `/results rounds amend division_name:Division 1 round_number:1 session:Feature Race`
+30. **Do:** `/results rounds amend division_name:Division 1 round_number:1 session:Race`
 
     **Expect:** as `01-full-season.md` step 136:
     - **Ack:** `Opening an amendment of a round's results`
