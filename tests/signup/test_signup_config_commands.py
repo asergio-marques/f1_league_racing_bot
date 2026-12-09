@@ -154,12 +154,19 @@ TOGGLES = [
     ("time_image", "time_image_required"),
 ]
 
-#: Each toggle's detail in the log once run from the defaults: the setting in words, the value it
-#: became and the value it replaced (#803).
+#: Each toggle's detail in the log once run from the defaults, then once run again back to them:
+#: the setting in words, the value it became and the value it replaced (#803).
 _LOGGED = {
-    "nationality": "  nationality requirement: off (was on)",
-    "time_type": "  time type: Short Qualification (was Time Trial)",
-    "time_image": "  time image requirement: off (was on)",
+    "nationality": (
+        "  nationality requirement: off (was on)", "  nationality requirement: on (was off)",
+    ),
+    "time_type": (
+        "  time type: Short Qualification (was Time Trial)",
+        "  time type: Time Trial (was Short Qualification)",
+    ),
+    "time_image": (
+        "  time image requirement: off (was on)", "  time image requirement: on (was off)",
+    ),
 }
 
 _IN_WORDS = "#803: a toggle's log line names its column and its raw value, with no value replaced"
@@ -289,20 +296,26 @@ async def test_the_time_type_command_records_both_values(tmp_path):
 )
 @pytest.mark.xfail(strict=True, reason=_IN_WORDS)
 async def test_every_toggle_tells_the_manager_and_the_log(tmp_path, command):
-    """The toggle is acknowledged at once as under way, and once run the manager reads what it
-    became; one Success line names the member and the command, and beneath it the setting in
+    """The signup settings stand at their defaults: nationality and time image required, time
+    type Time Trial. The manager runs the toggle, and then runs it again. The first is
+    acknowledged at once as under way, and once run the manager reads what it became; each run
+    writes one Success line naming the member and the command, and beneath it the setting in
     words with the value it became and the value it replaced, never a column's name or a stored
-    code (#803)."""
+    code: the first from the default ("off (was on)", "Short Qualification (was Time Trial)"),
+    the second back to it ("on (was off)", "Time Trial (was Short Qualification)") (#803)."""
     league = await _league(tmp_path)
 
     asked = await _run(league, command)
 
     assert said(asked)[0].startswith("⏳ ")
     assert last_said(asked) == _TOGGLED[command]
-    [line] = await log_lines(league)
-    assert line.startswith(f"{NAMED} (")
-    assert f" | /signup {command.replace('_', '-')} | Success" in line.splitlines()[0]
-    assert line.splitlines()[1:] == [_LOGGED[command]]
+    await _run(league, command)
+    lines = await log_lines(league)
+    assert len(lines) == 2
+    for line in lines:
+        assert line.startswith(f"{NAMED} (")
+        assert f" | /signup {command.replace('_', '-')} | Success" in line.splitlines()[0]
+    assert [line.splitlines()[1:] for line in lines] == [[logged] for logged in _LOGGED[command]]
 
 
 @pytest.mark.parametrize(
