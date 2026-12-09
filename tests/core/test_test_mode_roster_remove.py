@@ -45,8 +45,6 @@ _FINISHED_SEASON, _FINISHED_AM, _FINISHED_ALPHA = 91, 92, 93
 
 _AUDIT_TYPE = "TEST_DRIVER_REMOVED"
 _DOING = "Removing fake driver **Mock Alpha**"
-#: Why the removal's line fails until it names the driver as a member is named (#803).
-_DRIVER_NAMED = "#803: the removal's line gives the driver's ID on a user_id line of its own"
 _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
 _NOT_FOUND = "⛔ No test driver found with that user ID on this server."
 
@@ -158,7 +156,6 @@ def _refused(refusal: str) -> str:
     return f"⛔ `/test-mode roster remove` refused for {_NAMED} — {refusal[2:]}"
 
 
-@pytest.mark.xfail(strict=True, reason=_DRIVER_NAMED)
 async def test_a_removal_and_its_audit_entry_and_line_are_one_save(league):
     """The core specification's test roster, changed by hand under test mode, and its record of
     what changed. The season is in Placements under test mode, Mock Alpha a fake driver
@@ -457,7 +454,6 @@ async def _kept_from_a_finished_season(league) -> None:
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_DRIVER_NAMED)
 async def test_a_fake_driver_holding_no_confirmed_seat_now_is_removed(league, unplaced):
     """D15 refuses only a fake driver who has raced or holds a confirmed seat now. The season is
     in Placements under test mode, Mock Alpha a fake driver at McLaren in Am beside Charles, a

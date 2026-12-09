@@ -39,8 +39,6 @@ ROSTER = (
 )
 
 _AUDIT_TYPE = "TEST_DRIVER_ADDED"
-#: Why the roster's line fails until its counts are in words (#803).
-_COUNTS_IN_WORDS = "#803: the roster's line counts drivers_added and drivers_already_held"
 _DOING = "Adding 2 test drivers"
 _ADDED = (
     "✅ Added **2** test driver(s).\n"
@@ -139,7 +137,6 @@ def _created(uid: str, name: str) -> dict:
             "team_instance_id": None, "seat_number": None, "division_id": None}
 
 
-@pytest.mark.xfail(strict=True, reason=_COUNTS_IN_WORDS)
 async def test_a_roster_and_its_audit_entries_and_line_are_one_save(league):
     """The core specification's test roster, changed by hand under test mode, and its record of
     what changed. The season is in Placements under test mode. Admin (77) submits `/test-mode
@@ -214,7 +211,7 @@ async def _held(league, *uids: str) -> None:
             f"{_NAMED} | /test-mode roster add-bulk | Success\n"
             "  drivers added: 1\n"
             "  drivers already on the server: 1",
-            id="one of two held", marks=pytest.mark.xfail(strict=True, reason=_COUNTS_IN_WORDS),
+            id="one of two held",
         ),
         pytest.param(
             ROSTER_OF_THREE, (ALPHA, BETA),
@@ -223,7 +220,7 @@ async def _held(league, *uids: str) -> None:
             f"{_NAMED} | /test-mode roster add-bulk | Success\n"
             "  drivers added: 1\n"
             "  drivers already on the server: 2",
-            id="two of three held", marks=pytest.mark.xfail(strict=True, reason=_COUNTS_IN_WORDS),
+            id="two of three held",
         ),
         pytest.param(
             ROSTER, (ALPHA, BETA),

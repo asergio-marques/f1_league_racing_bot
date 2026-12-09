@@ -231,7 +231,6 @@ async def _alpha_confirmed_in_a_finished_season(league) -> None:
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="#803: the clear's line counts removed_drivers")
 async def test_a_clear_and_its_audit_entries_and_line_are_one_save(league, meanwhile):
     """The core specification's test roster, changed by hand under test mode, and its record of
     what changed. The season is in Placements under test mode, Mock Alpha and Mock Beta

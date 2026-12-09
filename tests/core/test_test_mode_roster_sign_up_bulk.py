@@ -34,8 +34,6 @@ from tests.support.settings_league import interaction as member_asks
 ACTOR_ID = 77
 _NAMED = f"Admin (`<@{ACTOR_ID}>`)"
 _COMMAND = "test-mode roster sign-up-bulk"
-#: Why the list's line fails until its count is in words (#803).
-_COUNT_IN_WORDS = "#803: the sign-up list's line counts drivers_signed_up"
 
 ALPHA, BETA = "9000000000000000001", "9000000000000000002"
 
@@ -189,7 +187,6 @@ async def _nothing_written(league) -> None:
      pytest.param("ONGOING_SIGNUPS", id="ongoing, signups open")],
     indirect=True,
 )
-@pytest.mark.xfail(strict=True, reason=_COUNT_IN_WORDS)
 async def test_a_pasted_list_signs_up_and_approves_every_driver_in_one_save(league):
     """The core specification's test mode: a fake driver signs up as any driver, and the helper
     is a second way through the signup. Signups are open, the season at Signups or at Ongoing,
@@ -585,7 +582,6 @@ async def _alpha_kept(league) -> int:
     return int(profile["id"])
 
 
-@pytest.mark.xfail(strict=True, reason=_COUNT_IN_WORDS)
 async def test_a_driver_already_on_the_server_is_signed_up_where_it_stands(league):
     """The core specification's fake drivers and rosters: a fake driver kept from an earlier test
     season is signed up for the next by the same list. Signups to season 3 are open, and Mock Alpha
