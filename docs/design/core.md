@@ -1088,8 +1088,10 @@ module's column. Each channel is read back through Discord to its beginning, sin
 list of its own posts, and a bound would leave every post older than it standing for good.
 *Rejected:* one register of every post the bot makes, a second place to forget a post and blind to
 every one made before it; a bounded count or look-back, which goes against the full auditing the
-bot keeps; and an off-queue sweep as the factory reset's is, since the specification makes a
-confirmed clearing a change on the queue.
+bot keeps; an off-queue sweep as the factory reset's is, since the specification makes a
+confirmed clearing a change on the queue; and deleting the chosen messages together through
+`bulk_delete`, since the specification asks for one job for each message deleted and counts the
+messages already gone, which one request can do neither of.
 
 **Six more test-mode commands are each a change of their own, in one shape:**
 `/test-mode set-former-driver` (`core.test_mode_former_driver`), the four roster commands of

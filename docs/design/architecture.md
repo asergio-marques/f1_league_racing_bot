@@ -117,7 +117,7 @@ its name, and several files are named for neither.
 flat folder to be read. The framework's are `queue/` (the change queue, its types and records, the
 stop view, the typed turns, the setting change, the audit writers), `posting/` (the four handlers
 for each kind of post, the log writer among them, the retry queue, the standing posts, the channel
-notice), `switches/` (the module service, which holds the keyed hook the modules' switch readers
+notice, the delete of several messages of one channel), `switches/` (the module service, which holds the keyed hook the modules' switch readers
 sign up on) and `jobs/` (the scheduler's timers and the start-up sweep). Core's are `seasons/` (with
 the readers of a season's confirmation and review), `cancellations/`, `rounds/` (divisions, rounds
 and their amendments, tracks, the calendar post, and the arming of a round's timed work through the
@@ -1394,7 +1394,7 @@ log lines. Each handler is a service in the framework, in a file of its own:
 | Handler | File | Its functions |
 |---|---|---|
 | Log writer | `framework/services/posting/output_router.py` | the router, and `send_log_text`, which divides a line and sends it mentioning nobody, for the retry of a late one |
-| Notice handler | `framework/services/posting/notice_handler.py` | `send_notice`, `edit_notice` and `delete_notice` |
+| Notice handler | `framework/services/posting/notice_handler.py` | `send_notice`, `edit_notice`, `delete_notice` and `delete_notices`, which deletes several messages of one channel in one request |
 | Standing-post handler | `framework/services/posting/standing_post_handler.py` | `post_standing`, `edit_standing` and `delete_standing` |
 | Bot-owned channel handler | `framework/services/posting/owned_channel_handler.py` | `post_in_owned_channel`, `edit_in_owned_channel`, `delete_in_owned_channel` and `delete_owned_channel` |
 
