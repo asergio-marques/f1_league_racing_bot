@@ -1163,10 +1163,7 @@ _FAKE_DRIVER_NAMED = [
                  id="close, arming the channel's deletion discarded"),
     pytest.param(_mock_switch_off_discarding,
                  "\n  not done: Mock Alpha was not told signups had closed.", None,
-                 id="signup switched off, telling the channel discarded",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#803: /module disable signup's line still says failed_step"
-                 )),
+                 id="signup switched off, telling the channel discarded"),
 ]
 
 #: The signup changes whose in-progress text names the driver they are for: the closing of a

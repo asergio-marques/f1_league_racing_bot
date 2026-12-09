@@ -1244,20 +1244,12 @@ async def _season_stage(league: SeasonLeague) -> str:
     return str(row["stage"])
 
 
-#: Why the switch-off's line tests fail until #803's second slice is built.
-NOT_YET_IN_WORDS = (
-    "#803: /module disable signup's line still names drivers_returned_to_not_signed_up and "
-    "failed_step"
-)
-
-
 def _failed_steps(lines: list[str]) -> list[str]:
     """The steps the switch-off's one line names as not done, each from its `not done:` key."""
     [line] = {each for each in lines if "drivers returned to Not Signed Up" in each}
     return [step.split("\n")[0] for step in line.split("\n  not done: ")[1:]]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_IN_WORDS)
 async def test_a_discarded_closed_notice_is_named_and_the_season_stays_in_configuration(tmp_path):
     """Kimi is still signing up, the window is open (left open by an earlier season's end whose
     close was discarded) and the new season is in Configuration. Manager 77 disables signup;
@@ -1285,7 +1277,6 @@ async def test_a_discarded_closed_notice_is_named_and_the_season_stays_in_config
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_IN_WORDS)
 async def test_a_discarded_return_of_the_drivers_says_the_button_was_left_standing(tmp_path, monkeypatch):
     """The first job of the close, returning the drivers still signing up, fails and is discarded.
     Nothing after it was planned, so the Sign Up button stands and no closed notice was posted:
@@ -1318,7 +1309,6 @@ async def test_a_discarded_return_of_the_drivers_says_the_button_was_left_standi
            "signup_button_message_id": None, "close_at": None}]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_IN_WORDS)
 async def test_a_switch_off_discarded_after_the_close_says_what_the_close_did(tmp_path, monkeypatch):
     """The window is open and Kimi still signing up. The close's jobs run, then the switch-off's
     save fails and a league admin discards it. The module is still on, but the window was
