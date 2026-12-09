@@ -353,13 +353,28 @@ async def test_a_retry_deletes_only_what_the_last_try_left(tmp_path):
     assert change["state"] == "DONE"
 
 
-@pytest.mark.xfail(strict=True, reason="#637: a discard names one message of the review by id")
-async def test_a_discard_after_a_failed_channel_lookup_names_every_message_of_the_review(standing):
+@pytest.mark.parametrize(
+    "server_recorded",
+    [
+        pytest.param(True, id="server recorded",
+                     marks=pytest.mark.xfail(
+                         strict=True,
+                         reason="#637: a discard names one message of the review by id")),
+        pytest.param(False, id="no server recorded",
+                     marks=pytest.mark.xfail(
+                         strict=True,
+                         reason="#637: a discard names one message of the review by id")),
+    ],
+)
+async def test_a_discard_after_a_failed_channel_lookup_names_every_message_of_the_review(
+    standing, server_recorded,
+):
     """Channel 700 is in no cache and Discord fails to look it up (500). The bot asks for Alex's
     review to be taken down, confirmed: the queue stops at the review's delete job, nothing
     deleted. A league admin discards it: the change goes on and is done, the prompt's row is gone,
     and the log channel's NOT DELETED line names Q, R1 and R2, each as a link to its message on
-    the league's server."""
+    the league's server. Where the bot's record holds no league server by then, there is no link
+    to give, and the line names each as its id in channel 700."""
     channel = standing.channel
     _server(standing.bot)
 
@@ -376,6 +391,10 @@ async def test_a_discard_after_a_failed_channel_lookup_names_every_message_of_th
     job = await stopped_job(standing.db_path)
     assert job is not None and job["name"] == "delete_messages"
 
+    if not server_recorded:
+        async with get_connection(standing.db_path) as db:
+            await db.execute("UPDATE server_configs SET server_id = NULL")
+            await db.commit()
     await discard_job(standing.bot)
     await run_queue(standing.bot)
 
@@ -384,8 +403,11 @@ async def test_a_discard_after_a_failed_channel_lookup_names_every_message_of_th
     assert await _prompts(standing.db_path) == []
     line = _not_deleted(standing)
     for message in (channel.q, channel.r1, channel.r2):
-        assert (f"https://discord.com/channels/{SERVER_ID}/{REVIEW_CHANNEL}/{message.id}"
-                in line)
+        named = (f"https://discord.com/channels/{SERVER_ID}/{REVIEW_CHANNEL}/{message.id}"
+                 if server_recorded else f"{message.id} in <#{REVIEW_CHANNEL}>")
+        assert named in line
+    if not server_recorded:
+        assert "https://" not in line
     [change] = await _changes(standing, TAKE_DOWN)
     assert change["state"] == "DONE"
 
