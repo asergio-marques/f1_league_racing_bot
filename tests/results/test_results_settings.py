@@ -92,12 +92,13 @@ SEASONS = {
 
 async def _league(tmp_path: Any, *, season: str | None = None, attached: bool = True,
                   amend: bool = False, staged: bool = False, others: tuple[str, ...] = (),
-                  fastest_lap: bool = True) -> Any:
+                  fastest_lap: bool = True, fastest_lap_points: int = 1) -> Any:
     """The league of the module docstring, results alone on. *season* is None, "setup",
     "active" or "pending"; *attached* links `Standard` to it (an active one holding its points);
     *amend* turns amendment mode on, its store a copy of the season's points, and *staged* stages
     P1 at 26 in it. *others* are further configurations, each holding no points. Without
-    *fastest_lap*, `Standard`'s Feature Race holds no fastest-lap row at all."""
+    *fastest_lap*, `Standard`'s Feature Race holds no fastest-lap row at all; with it, a bonus of
+    *fastest_lap_points* limited to P10."""
     league = await settings_league(tmp_path, modules=("results",))
     async with get_connection(league.db_path) as db:
         await db.execute("INSERT INTO points_config_store (id, config_name) VALUES (1, ?)", (CONFIG,))
@@ -112,7 +113,8 @@ async def _league(tmp_path: Any, *, season: str | None = None, attached: bool = 
         if fastest_lap:
             await db.execute(
                 "INSERT INTO points_config_fl (config_id, session_type, fl_points, "
-                "fl_position_limit) VALUES (1, 'FEATURE_RACE', 1, 10)"
+                "fl_position_limit) VALUES (1, 'FEATURE_RACE', ?, 10)",
+                (fastest_lap_points,),
             )
         if season is not None:
             status, stage = SEASONS[season]
@@ -415,6 +417,19 @@ CASES: dict[str, Case] = {
          ("POINTS_CONFIG_FL_SET", _fastest_lap(1, 10), _fastest_lap(2, 10))),
         FL, [(2, 10)],
     ),
+    "config-xml-import-fastest-lap-held-no-limit": Case(
+        _form("xml", XML_30_20_FL_NO_LIMIT),
+        f"Importing into config **{CONFIG}**",
+        f"✅ Config **{CONFIG}** updated:\n  **Feature Race**: 2 position(s) updated\n"
+        "  **Feature Race** FL: 2 pts, limit P10",
+        f"/results config xml-import | Success\n  config: {CONFIG}\n"
+        "  Feature Race: P1 30 (was 25), P2 20 (was 18)\n"
+        "  Feature Race fastest lap: 2 pts, limit P10",
+        (("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 1, 25), _position(CONFIG, 1, 30)),
+         ("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 2, 18), _position(CONFIG, 2, 20))),
+        FL, [(2, 10)],
+        {"fastest_lap_points": 2},
+    ),
     "config-append": Case(
         _slash("config_append", "results config append", name=CONFIG),
         f"Attaching config **{CONFIG}** to the current season",
@@ -666,6 +681,7 @@ async def test_a_bulk_paste_saves_its_positions_audit_entries_and_line_together(
         "config-xml-import-file",
         "config-xml-import-fastest-lap",
         pytest.param("config-xml-import-fastest-lap-no-limit"),
+        "config-xml-import-fastest-lap-held-no-limit",
     ],
 )
 async def test_an_xml_import_saves_its_values_audit_entries_and_line_together(tmp_path, route):
@@ -677,7 +693,10 @@ async def test_an_xml_import_saves_its_values_audit_entries_and_line_together(tm
     Race fastest lap: 2 pts, limit P8 (was 1 pts, limit P10)"; and with a fastest-lap bonus of 2
     naming no limit, which keeps the row's P10, the reply giving "**Feature Race** FL: 2 pts, limit
     P10", the limit kept, never an unlimited bonus, the line giving "Feature Race fastest lap: 2
-    pts, limit P10 (was 1 pts, limit P10)" and the entry the limit of 10 on both sides (#803)."""
+    pts, limit P10 (was 1 pts, limit P10)" and the entry the limit of 10 on both sides; and where
+    the Feature Race already holds a bonus of 2 limited to P10 and the import names 2 with no
+    limit, no fastest-lap entry, the same reply, and the line giving "Feature Race fastest lap: 2
+    pts, limit P10" alone, with no "(was …)" (#803)."""
     await _saves_with_record(tmp_path, CASES[route])
 
 
