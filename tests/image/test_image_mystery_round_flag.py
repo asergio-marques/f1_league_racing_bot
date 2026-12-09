@@ -145,9 +145,6 @@ async def test_a_mystery_round_keeps_its_flag_through_the_fill(db_path):
     assert "round_2_flag" not in spec.remove
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#814: the standings headings do not mark a cancelled round yet"
-)
 async def test_a_cancelled_round_s_heading_is_marked_cancelled(db_path):
     """Round 1 raced and final, round 2 (the mystery) not yet run, round 3 at Zandvoort
     cancelled: only round 3's heading is marked cancelled, and it is still headed as any other,

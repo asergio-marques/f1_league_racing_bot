@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Mapping, Protocol, Sequence
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
+from leaguebot.core.models.round import RoundStatus
 from leaguebot.core.services.drivers.driver_names import (
     read_driver_names,
     read_driver_nationalities,
@@ -426,7 +427,9 @@ async def _calendar(db_path: str, division_id: int):
 
     Every round the division holds is headed, run or not: the grid is the season's shape,
     and a column that disappears when a round is cancelled would redraw the graphic's width
-    from one posting to the next. A round's *cells* are what emptying handles.
+    from one posting to the next. A round's *cells* are what emptying handles; a round
+    recorded as cancelled is headed as any other and marked, so that the template's
+    cancellation overlay, where it draws one, veils it.
     """
     from leaguebot.core.services.rounds.calendar_post_service import tracks_by_name
     from leaguebot.core.services.rounds.round_context import division_rounds
@@ -454,6 +457,7 @@ async def _calendar(db_path: str, division_id: int):
                 track=track_name,
                 country=getattr(record, "country", None) if record else None,
                 mystery=mystery,
+                cancelled=row.status == RoundStatus.CANCELLED.value,
             )
         )
         ordinal_of_round[row.round_id] = ordinal
