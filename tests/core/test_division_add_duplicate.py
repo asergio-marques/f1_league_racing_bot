@@ -385,9 +385,6 @@ _PRO_ROUNDS = (
     ("SPRINT", "Monza", datetime(2026, 11, 8, 18, tzinfo=timezone.utc)),
 )
 
-#: Why a test pinning `/division duplicate`'s success line fails until #803 is built.
-_IN_WORDS = "#803: the line names the new division as new_division"
-
 #: `/division duplicate` as the log channel names it in a refusal.
 _DUPLICATE = "`/division duplicate`"
 
@@ -461,7 +458,6 @@ def _shifted(rounds, **offset) -> list[tuple[int, str, str, datetime]]:
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=_IN_WORDS)
 async def test_a_duplicate_its_rounds_teams_audit_entry_and_line_are_one_save(tmp_path):
     """The core specification's record of what changed, and its rule that a duplicated division
     inherits none of its source's channels. Season #1 is being set up, in Placements, holding Pro
@@ -542,7 +538,6 @@ async def test_a_duplicate_its_rounds_teams_audit_entry_and_line_are_one_save(tm
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_IN_WORDS)
 async def test_the_source_division_is_matched_regardless_of_case(tmp_path):
     """The core specification's Divisions: a division's name is what the bot displays. Season #1
     is being set up, in Placements, holding Pro with its two rounds. The manager runs `/division
@@ -597,14 +592,12 @@ async def _approve_the_season(db) -> None:
             "❌ A division named **am** already exists.",
             [("Pro", 1, 10), ("Am", 2, 556)], [_duplicate_line("Pro", "Am", 2, "+0d +0.0h")],
             id="a-second-duplicate-onto-the-same-name",
-            marks=pytest.mark.xfail(strict=True, reason=_IN_WORDS),
         ),
         pytest.param(
             ("Rookie", 2), _duplicate_pro_as_am, None,
             "⛔ A division with tier **2** already exists in this season.",
             [("Pro", 1, 10), ("Am", 2, 556)], [_duplicate_line("Pro", "Am", 2, "+0d +0.0h")],
             id="a-second-duplicate-onto-the-same-tier",
-            marks=pytest.mark.xfail(strict=True, reason=_IN_WORDS),
         ),
         pytest.param(
             ("Am", 2), None, _delete_pro,
@@ -682,7 +675,6 @@ async def test_a_duplicate_offset_beyond_the_dates_a_datetime_holds_raises_at_th
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_IN_WORDS)
 async def test_a_division_duplicate_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. Season #1

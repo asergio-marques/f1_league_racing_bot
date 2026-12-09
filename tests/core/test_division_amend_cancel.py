@@ -219,10 +219,6 @@ _HELD = (("Pro", 1, 555, ()), ("Am", 2, 556, ()))
 
 #: Pro and Am as `_divisions` reads them, before anything is changed.
 _STANDING = [("Pro", 1, 555), ("Am", 2, 556)]
-
-#: Why a test pinning a rename's or an amendment's line fails until #803 is built.
-_IN_WORDS = "#803: the line gives old_name and new_name, and no value the amendment replaced"
-
 #: Each command as the log channel names it in a refusal.
 _RENAME = "`/division rename`"
 _AMEND = "`/division amend`"
@@ -353,7 +349,6 @@ async def _writes_of_the_change_queued(db_path: str) -> tuple[str, ...]:
     return change_type.writes
 
 
-@pytest.mark.xfail(strict=True, reason=_IN_WORDS)
 async def test_a_division_rename_its_audit_entry_and_line_are_one_save(tmp_path):
     """The core specification's record of what changed. Season #1 is being set up, in Placements,
     holding Pro (tier 1, role 555) and Am (tier 2, role 556). The league manager Admin (4242) runs
@@ -394,7 +389,6 @@ async def test_a_division_rename_its_audit_entry_and_line_are_one_save(tmp_path)
     assert last_said(asked) == _renamed("Pro", "Elite", after)
 
 
-@pytest.mark.xfail(strict=True, reason=_IN_WORDS)
 async def test_a_division_amendment_its_audit_entry_and_line_are_one_save(tmp_path):
     """The core specification's record of what changed. Season #1 is being set up, in Placements,
     holding Pro (tier 1, role 555) and Am (tier 2, role 556). The league manager Admin (4242) runs
@@ -441,18 +435,18 @@ async def test_a_division_amendment_its_audit_entry_and_line_are_one_save(tmp_pa
         pytest.param(
             {"new_name": "Elite"}, [("Elite", 1, 555), ("Am", 2, 556)],
             ("name: Elite (was Pro)",),
-            id="a-new-name", marks=pytest.mark.xfail(strict=True, reason=_IN_WORDS),
+            id="a-new-name",
         ),
         pytest.param(
             {"role": (888, "Elite drivers")}, [("Pro", 1, 888), ("Am", 2, 556)],
             ("role: Elite drivers (was `<@&555>`)",),
-            id="a-new-role-logged-by-name", marks=pytest.mark.xfail(strict=True, reason=_IN_WORDS),
+            id="a-new-role-logged-by-name",
         ),
         pytest.param(
             {"new_name": "Elite", "tier": 3, "role": (888, "Elite drivers")},
             [("Am", 2, 556), ("Elite", 3, 888)],
             ("name: Elite (was Pro)", "tier: 3 (was 1)", "role: Elite drivers (was `<@&555>`)"),
-            id="all-three-at-once", marks=pytest.mark.xfail(strict=True, reason=_IN_WORDS),
+            id="all-three-at-once",
         ),
     ],
 )
@@ -550,7 +544,6 @@ async def _approve_the_season(db) -> None:
             "❌ A division named **elite** already exists.",
             [("Pro", 1, 555), ("Elite", 2, 556)], [_rename_line("Am", "Elite")],
             id="rename-a-second-rename-onto-the-same-name",
-            marks=pytest.mark.xfail(strict=True, reason=_IN_WORDS),
         ),
         pytest.param(
             "rename", {}, None, _delete_pro,
@@ -575,14 +568,12 @@ async def _approve_the_season(db) -> None:
             "❌ A division named **elite** already exists.",
             [("Pro", 1, 555), ("Elite", 2, 556)], [_amend_line("Am", "name: Elite (was Am)")],
             id="amend-a-second-amendment-onto-the-same-name",
-            marks=pytest.mark.xfail(strict=True, reason=_IN_WORDS),
         ),
         pytest.param(
             "amend", {"tier": 3}, _amend_am_to_tier_3, None,
             "⛔ A division with tier **3** already exists in this setup.",
             [("Pro", 1, 555), ("Am", 3, 556)], [_amend_line("Am", "tier: 3 (was 2)")],
             id="amend-a-second-amendment-onto-the-same-tier",
-            marks=pytest.mark.xfail(strict=True, reason=_IN_WORDS),
         ),
         pytest.param(
             "amend", {"tier": 3}, None, _delete_pro,
@@ -647,8 +638,8 @@ async def test_a_division_rename_or_amendment_is_judged_again_as_it_starts(
 @pytest.mark.parametrize(
     "command",
     [
-        pytest.param("rename", marks=pytest.mark.xfail(strict=True, reason=_IN_WORDS)),
-        pytest.param("amend", marks=pytest.mark.xfail(strict=True, reason=_IN_WORDS)),
+        pytest.param("rename"),
+        pytest.param("amend"),
     ],
 )
 async def test_a_division_rename_or_amendment_asked_again_while_it_waits_is_refused_as_a_repeat(

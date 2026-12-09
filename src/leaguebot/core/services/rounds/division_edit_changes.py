@@ -58,6 +58,7 @@ from leaguebot.core.services.seasons.season_service import (
     validate_division_tier,
 )
 from leaguebot.core.utils.formatting import format_division_list
+from leaguebot.framework.utils.log_lines import NOT_SET, replaced
 
 if TYPE_CHECKING:
     from leaguebot.core.services.seasons.season_service import SeasonService
@@ -218,8 +219,7 @@ def _rename_save(
         before = division_values(division)
         line = (
             f"{ctx.named} | {RENAME} | Success\n"
-            f"  old_name: {division.name}\n"
-            f"  new_name: {new_name}"
+            f"  name: {replaced(new_name, division.name)}"
         )
         return StepResult(
             result={
@@ -315,6 +315,11 @@ def _amend_check(seasons: "SeasonService") -> Callable[[CheckContext], Awaitable
     return check
 
 
+def _set_to(value: str, was: str, *, same: bool) -> str:
+    """*value* with the one it replaced, or alone where the division already held it."""
+    return value if same else replaced(value, was)
+
+
 def _amend_save(
     seasons: "SeasonService",
 ) -> Callable[[aiosqlite.Connection, StepContext], Awaitable[StepResult]]:
@@ -347,11 +352,13 @@ def _amend_save(
         )
         given = []
         if new_name is not None:
-            given.append(f"  new_name: {new_name}")
+            given.append(f"  name: {_set_to(new_name, before['name'], same=new_name == before['name'])}")
         if tier is not None:
-            given.append(f"  tier: {tier}")
+            given.append(f"  tier: {_set_to(str(tier), str(before['tier']), same=tier == before['tier'])}")
         if role_id is not None:
-            given.append(f"  role: {payload['role_name']}")
+            held = before["mention_role_id"]
+            was = f"<@&{held}>" if held else NOT_SET
+            given.append(f"  role: {_set_to(str(payload['role_name']), was, same=role_id == held)}")
         line = "\n".join(
             [f"{ctx.named} | {AMEND} | Success", f"  division: {division.name}", *given]
         )
