@@ -52,6 +52,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
+from leaguebot.core.models.round import RoundFormat
 from leaguebot.core.services.seasons.season_service import RoundFacts, round_facts_on
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import refusal_line
@@ -139,6 +140,11 @@ class _Amendment:
     @property
     def division_name(self) -> str:
         return self.round.division_name
+
+    @property
+    def is_sprint(self) -> bool:
+        """Whether the round is a sprint round, which is how its sessions are named (#720)."""
+        return self.round.format is RoundFormat.SPRINT
 
     @property
     def season_id(self) -> int:
@@ -302,6 +308,7 @@ def turn_steps(
                 data.reserve_team_role_id, data.driver_team_map, data.reserve_driver_ids,
                 other_active_assignments=others, current_of=current_of,
                 team_names=data.team_names, team_of_shorthand=data.team_of_shorthand,
+                is_sprint=row.is_sprint,
             )
         )
 

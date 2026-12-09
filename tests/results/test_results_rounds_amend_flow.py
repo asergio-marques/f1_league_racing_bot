@@ -927,10 +927,6 @@ async def test_a_later_paste_is_checked_against_the_earlier_one_not_the_old_rows
 @pytest.mark.parametrize(("round_format", "recorded_in"), [
     pytest.param(
         "NORMAL", "Qualifying", id="normal",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="#720: the team refusal names a normal round's Qualifying by the fixed map",
-        ),
     ),
     pytest.param("SPRINT", "Feature Qualifying", id="sprint"),
 ])

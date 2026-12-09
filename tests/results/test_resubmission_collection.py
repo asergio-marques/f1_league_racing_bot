@@ -255,10 +255,6 @@ async def test_team_agreement_is_checked_against_the_resubmission_not_the_old_re
 @pytest.mark.parametrize(("round_format", "recorded_in"), [
     pytest.param(
         "NORMAL", "Qualifying", id="normal",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="#720: the team refusal names a normal round's Qualifying by the fixed map",
-        ),
     ),
     pytest.param("SPRINT", "Sprint Qualifying", id="sprint"),
 ])

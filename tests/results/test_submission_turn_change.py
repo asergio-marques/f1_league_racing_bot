@@ -238,10 +238,6 @@ async def test_a_paste_that_fails_validation_is_refused_by_its_job_with_a_line(
 @pytest.mark.parametrize(("round_format", "recorded_in"), [
     pytest.param(
         "NORMAL", "Qualifying", id="normal",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="#720: the team refusal names a normal round's Qualifying by the fixed map",
-        ),
     ),
     pytest.param("SPRINT", "Sprint Qualifying", id="sprint"),
 ])

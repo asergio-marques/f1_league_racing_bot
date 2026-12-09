@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Mapping, NamedTuple, TypeVar
 from leaguebot.framework.db.database import get_connection
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.models.session_result import OutcomeModifier
+from leaguebot.results.utils.results_formatter import format_session_label
 from leaguebot.core.services.drivers.team_service import TeamService, resolve_team_reference
 from leaguebot.utils.messages import USER_MENTION
 from leaguebot.core.utils.input_validator import (
@@ -372,6 +373,7 @@ def validate_submission_block(
     current_of: Mapping[int, int] | None = None,
     team_names: Mapping[int, str] | None = None,
     team_of_shorthand: Mapping[str, int] | None = None,
+    is_sprint: bool = True,
 ) -> list[ParsedQualifyingRow | ParsedRaceRow] | list[str]:
     """Validate all result lines for a session.
 
@@ -391,6 +393,7 @@ def validate_submission_block(
     role mid-season, and the rounds recorded before stay the team's all the same. So a
     refusal names a team by its name, from *team_names*: the role a driver's team holds now is
     not necessarily the one a round was recorded under. What was typed is echoed as typed.
+    Another session is named as the round names it, *is_sprint* saying which round that is (#720).
 
     *current_of* maps a driver's past accounts to their current one (issue #243). Any account
     names the driver, so each row is moved onto the current account before anything is
@@ -513,7 +516,10 @@ def validate_submission_block(
             existing = other_active_assignments.get(row.driver_user_id)
             if existing is not None and existing[0] != row.team_instance_id:
                 existing_team, existing_session = existing
-                existing_label = existing_session.replace("_", " ").title()
+                # Named as the round names it (#720): *is_sprint* says whether it is a sprint.
+                existing_label = format_session_label(
+                    SessionType(existing_session), is_sprint=is_sprint
+                )
                 errors.append(
                     f"Row {row.position}: driver <@{row.driver_user_id}> was recorded under "
                     f"{_team(existing_team)} in {existing_label} of this round, but is "
