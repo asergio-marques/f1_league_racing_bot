@@ -117,12 +117,7 @@ MOVED: tuple[Moved, ...] = (
                 "Session to amend (if omitted, bot will ask)",
                 "string",
                 False,
-                (
-                    ("Sprint Qualifying", "SPRINT_QUALIFYING"),
-                    ("Sprint Race", "SPRINT_RACE"),
-                    ("Feature Qualifying", "FEATURE_QUALIFYING"),
-                    ("Feature Race", "FEATURE_RACE"),
-                ),
+                (),
                 (),
             ),
         ),
