@@ -445,13 +445,13 @@ async def test_a_division_amendment_its_audit_entry_and_line_are_one_save(tmp_pa
         ),
         pytest.param(
             {"role": (888, "Elite drivers")}, [("Pro", 1, 888), ("Am", 2, 556)],
-            ("role: Elite drivers (was <@&555>)",),
+            ("role: Elite drivers (was `<@&555>`)",),
             id="a-new-role-logged-by-name", marks=pytest.mark.xfail(strict=True, reason=_IN_WORDS),
         ),
         pytest.param(
             {"new_name": "Elite", "tier": 3, "role": (888, "Elite drivers")},
             [("Am", 2, 556), ("Elite", 3, 888)],
-            ("name: Elite (was Pro)", "tier: 3 (was 1)", "role: Elite drivers (was <@&555>)"),
+            ("name: Elite (was Pro)", "tier: 3 (was 1)", "role: Elite drivers (was `<@&555>`)"),
             id="all-three-at-once", marks=pytest.mark.xfail(strict=True, reason=_IN_WORDS),
         ),
     ],
@@ -463,8 +463,9 @@ async def test_each_field_of_a_division_is_amended_as_asked(tmp_path, asked, aft
     runs it. Pro holds what was given and every field not given as it was, so that no field slips
     into the save with a default; Am is untouched; one audit entry is written; the success line
     names each field given and no other, the role by its name rather than its id, each with the
-    value it replaced, the role it replaced by its mention, "<@&555>" (#803); and the reply is
-    today's, word for word, naming the division by the name it had."""
+    value it replaced, the role it replaced by its mention as the log channel writes it,
+    "`<@&555>`" (#803); and the reply is today's, word for word, naming the division by the name
+    it had."""
     from tests.support.change_queue import run_queue
     from tests.support.settings_league import audit_rows, last_said, log_lines
 
