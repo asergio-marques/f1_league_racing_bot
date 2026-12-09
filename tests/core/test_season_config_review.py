@@ -814,11 +814,6 @@ async def test_a_disabled_modules_configuration_is_not_reported(monkeypatch):
         assert heading not in text
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#802: /season config-review still cuts its image section by line, so a part can "
-    "begin at a reason, parted from its output",
-)
 async def test_the_image_outputs_are_reported_when_the_module_is_on(monkeypatch):
     """With the image module on, the review asked of the queue carries its outputs.
 
