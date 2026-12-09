@@ -632,9 +632,9 @@ occasion's heading; and `redraw_sheet`, which a cancellation of any scope, and a
 `end_round_not_held_on` calls the same hook), plans for a division holding a live sheet and a
 round with attendance scored, and which posts that round's sheet afresh, so that a stop leaves
 both standing, the old one deleted after by the framework's `delete_replaced`, which core
-registers for its calendar, so that attendance does not register it again. It asks no aspect gate, being the module's own posting
-step and not the picture's: what it is due for, and when, is the specification's "Changes to a
-round". Each stops the queue where Discord refuses the post or the division has no attendance
+registers for its calendar, so that attendance does not register it again. It puts no aspect gate on whether it runs, being the
+module's own posting step: its posting still asks `attendance_wanted()` for the picture. What it
+is due for, and when, is the specification's "Changes to a round". Each stops the queue where Discord refuses the post or the division has no attendance
 channel, to be set and retried. The rows are the drivers core seats full-time in the
 division (`seat_holders_on`), and every driver with a total recorded in the division up to the
 round, so that one sacked or moved to Reserve stays on the sheet (`_sheet_rows`' docstring). Each

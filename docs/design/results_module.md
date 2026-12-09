@@ -716,10 +716,11 @@ docstring holds the shape:
   for the latest raced round of each division it tells, run by the same `_post_standings` made
   afresh: the new standings are posted and the old messages taken down after, never edited in place,
   so that a stop leaves both standing. It is planned only where a standings channel is set and that
-  round has standings posted (results specification, "Submitting round results"). The job asks no
-  aspect gate, being the module's own posting step, `_post_standings`, and not the picture's. What a
-  discard is named by is in its payload, read by core without naming results: `picture_target` and
-  `redo` for the job, `division_name` and `deletion_target` for each old message's deletion it hands
+  round has standings posted (results specification, "Submitting round results"). The job puts no
+  aspect gate on whether it runs, being the module's own posting step, `_post_standings`, which
+  still asks `aspect_wanted` for the picture. What a
+  discard is named by is in its payload, read by core without naming results: `picture_target`, `redo`
+  and, under a season's cancellation, the flag `earlier_post_stands` for the job, `division_name` and `deletion_target` for each old message's deletion it hands
   back. `redo` is chosen when the job is planned, by the cancellation's scope and the season's stage
   (`standings_redraw`'s docstring). A round ended as not held plans it through the same hook, and
   `end_round` drops it where the later-rounds repost it also plans already posts that round.
