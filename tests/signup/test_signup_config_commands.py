@@ -169,8 +169,6 @@ _LOGGED = {
     ),
 }
 
-_IN_WORDS = "#803: a toggle's log line names its column and its raw value, with no value replaced"
-
 #: Each toggle's reply once run from the defaults, as the manager reads it.
 _TOGGLED = {
     "nationality": "✅ Nationality requirement: **OFF**.",
@@ -294,7 +292,6 @@ async def test_the_time_type_command_records_both_values(tmp_path):
 @pytest.mark.parametrize(
     "command", ["nationality", "time_type", "time_image"],
 )
-@pytest.mark.xfail(strict=True, reason=_IN_WORDS)
 async def test_every_toggle_tells_the_manager_and_the_log(tmp_path, command):
     """The signup settings stand at their defaults: nationality and time image required, time
     type Time Trial. The manager runs the toggle, and then runs it again. The first is

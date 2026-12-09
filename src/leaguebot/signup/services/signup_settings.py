@@ -35,9 +35,10 @@ from leaguebot.framework.models.change import AuditRecord, Verdict
 from leaguebot.framework.models.refusal import Refused
 from leaguebot.framework.services.queue.change_types import CheckContext
 from leaguebot.framework.services.queue.setting_change import Saved, Setting
+from leaguebot.framework.utils.log_lines import replaced
 from leaguebot.core.services.seasons.season_lifecycle_service import configuration_fixed
 from leaguebot.utils.time_parsing import parse_time_of_day
-from leaguebot.signup.models.signup_module import AvailabilitySlot
+from leaguebot.signup.models.signup_module import AvailabilitySlot, time_type_label
 from leaguebot.signup.services.signup_module_service import settings_on, slots_on
 
 if TYPE_CHECKING:
@@ -79,6 +80,22 @@ def fixed_refusal(season_number: int, command: str) -> str:
     )
 
 
+#: Each toggle's field as the log line names it: the setting in words, never the column.
+_LOG_NAMES = {
+    "nationality_required": "nationality requirement",
+    "time_type": "time type",
+    "time_image_required": "time image requirement",
+}
+
+
+def _shown(field: str, value: Any) -> str:
+    """A toggle's *value* as the log line gives it: the time type by its label, the others on
+    or off."""
+    if field == "time_type":
+        return time_type_label(value)
+    return "on" if value else "off"
+
+
 def _toggle(command: str, field: str, *, modules: "ModuleService") -> Setting:
     """The setting of a toggle: *field* of the module's settings, flipped."""
     name = f"/signup {command}"
@@ -117,15 +134,14 @@ def _toggle(command: str, field: str, *, modules: "ModuleService") -> Setting:
                     {"field": field, "value": new},
                 ),
             ),
-            details=(f"{field}: {new}",),
+            details=(f"{_LOG_NAMES[field]}: {replaced(_shown(field, new), _shown(field, old))}",),
             result={"value": new},
         )
 
     def reply(_payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         value = results["save"]["value"]
         if field == "time_type":
-            label = "Time Trial" if value == "TIME_TRIAL" else "Short Qualification"
-            return f"✅ Time type: **{label}**."
+            return f"✅ Time type: **{time_type_label(value)}**."
         state = "**ON**" if value else "**OFF**"
         what = "Nationality" if field == "nationality_required" else "Time image"
         return f"✅ {what} requirement: {state}."
