@@ -193,6 +193,55 @@ def test_a_division_holding_no_driver_is_fatal_and_names_it():
     assert "Division 2" in str(exc.value)
 
 
+def _layer_two_report(tmp_path, ids):
+    """Write a sheet declaring *ids*, in that order, and evaluate it as the module does at
+    each of the three moments a template is judged."""
+    from leaguebot.image.models.image_constants import ASSET_DIRECTORIES, TEMPLATE_COLUMNS
+    from leaguebot.image.models.image_module import ImageConfig
+    from leaguebot.image.services.validity.image_validity_service import (
+        TemplateContext,
+        evaluate_template,
+    )
+
+    directory = tmp_path / "templates"
+    directory.mkdir(exist_ok=True)
+    ET.ElementTree(_svg(ids)).write(directory / TEMPLATE_COLUMNS[SHEET])
+    config = ImageConfig(
+        module_enabled=True,
+        template_directory="templates",
+        # The packaged asset folders, which are tracked, rather than the league's own.
+        **{column: packaged for column, (_cmd, _league, packaged) in ASSET_DIRECTORIES.items()},
+        use_pfp=False,
+        pfp_prerender=True,
+        pfp_daily=False,
+        pfp_daily_time="03:00",
+        time_zone="UTC",
+        time_format="24H",
+        date_format="DDD_DD_MON_YYYY",
+        fastest_lap_colour="#A020F0",
+        **dict(TEMPLATE_COLUMNS),
+    )
+    return evaluate_template(TemplateContext(config=config, template_key=SHEET, root=tmp_path))
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#814: where a sheet draws a cancellation overlay is not judged"
+)
+def test_a_sheet_overlay_drawn_under_its_round_heading_is_refused(tmp_path):
+    """The placement rules apply through the layers, so a sheet veiling a round's heading
+    from underneath is refused at all three moments a template is judged, as a calendar is."""
+    from leaguebot.image.models.image_module import LAYER_CATALOGUE
+
+    ids = _sound_sheet(rows=1) + ["round_1_group", "round_1_cancelled", "round_1_number"]
+
+    report = _layer_two_report(tmp_path, ids)
+
+    assert not report.valid
+    assert report.failed_layer == LAYER_CATALOGUE
+    assert "round_1_cancelled" in report.reason
+    assert "drawn before" in report.reason
+
+
 # ── The row ceiling at the assignment (FR-042) ────────────────────────────
 
 
