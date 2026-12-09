@@ -790,6 +790,8 @@ their channels is told; with images off, the calendars go out as text.
         notices of `02-roster-changes.md` step 31 are each their module's, and each module is off.
       - Nothing deleted in `#d1-weather` or `#d1-rsvp`: the forecast of step 20 and the call of
         step 25 were withdrawn at steps 21 and 27, and their notes stay.
+      - Nothing in `#dN-standings` or `#dN-attendance`: results and attendance are off, so
+        neither the standings of Division 1's round 1 nor an attendance sheet is posted again.
     - **Roles:** none taken. Fake drivers hold none.
     - **Log:**
       ```

@@ -806,8 +806,10 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
     - **Posts:**
       - `#d2-calendar`: a new calendar, a picture with no text, round 3 covered by its
         cancellation overlay; then the calendar posted at approval is deleted.
-      - Nothing in `#d2-rsvp`, `#d2-weather`, `#d2-results` or `#d2-standings`: no call, forecast
-        or result was out for the round, and its start is a year away. Its check-in call, Phase 1
+      - Nothing in `#d2-rsvp`, `#d2-weather`, `#d2-results`, `#d2-standings` or
+        `#d2-attendance`: no call, forecast or result was out for the round, and its start is a
+        year away. No round of Division 2 has been raced, so neither its standings nor its
+        attendance sheet is posted again. Its check-in call, Phase 1
         and start keep their timers to carry the three notices at their own moments; Division 2
         is cancelled in Part G before any of them comes up, and they are removed with it.
     - **Log:**
@@ -862,6 +864,9 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
         stays: it is no forecast.
       - Nothing in `#d1-results` or `#d1-standings` yet: the round's start is a year away, and
         its notes wait for it (step 55).
+      - Nothing in `#d1-attendance`, and no standings posted again in `#d1-standings`: no round
+        of Division 1 has been raced, so the opening classification and the opening sheet
+        stand.
       - `#d1-calendar`: a new calendar, round 1 covered by its cancellation overlay; then step
         38's calendar deleted.
     - **Log:** the round's line, with the check-in it held beneath, read before the call came
@@ -995,6 +1000,8 @@ stays ongoing.
         The Phase 1 forecast of step 56 stays.
       - `#d2-calendar`: a new calendar with rounds 1 and 2 covered by the cancellation overlay as
         well as round 3; then step 50's calendar deleted.
+      - Nothing in `#d2-standings` or `#d2-attendance`: no round of Division 2 has been raced,
+        so neither its standings nor its attendance sheet is posted again.
       - One notice per channel: the division is told once, and round 3, called off at step 50,
         is not told on its own. Its kept timers are removed after the save, so none of its
         notices comes later either.
