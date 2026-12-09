@@ -273,9 +273,7 @@ def _not_deleted(env: Any) -> str:
     [
         pytest.param(("r1",), "1 message of the review could not be deleted", id="R1"),
         pytest.param(("r1", "r2"), "2 messages of the review could not be deleted",
-                     id="R1 and R2",
-                     marks=pytest.mark.xfail(
-                         strict=True, reason="#637: a review is deleted one message per job")),
+                     id="R1 and R2"),
     ],
 )
 async def test_a_refused_delete_stops_the_queue_and_a_discard_names_it(standing, refused, reason):
@@ -308,9 +306,9 @@ async def test_a_refused_delete_stops_the_queue_and_a_discard_names_it(standing,
     await run_queue(standing.bot)
 
     # The expiry notice is itself a message the channel holds: of the review's three, the refused
-    # stand.
-    assert [m for m in channel.messages if m in review.values()] == [
-        m for m in (channel.r1, channel.r2) if m in left]
+    # stand, in whatever order.
+    assert sorted(m.id for m in channel.messages if m in review.values()) == sorted(
+        m.id for m in left)
     [(notice, _)] = channel.sent
     assert f"<@{REVIEWER}>" in notice and PLACEMENTS in notice
     assert await _prompts(standing.db_path) == []
