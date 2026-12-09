@@ -1641,11 +1641,6 @@ _STANDINGS_LINK = "https://discord.com/channels/1/66/7"
          "the earlier post stands; a part of it was posted before it stopped and stands in "
          "<#44> (message 501): delete it by hand"],
         id="a standings repost that stopped part-way under a season's cancellation",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="#814: the part left standing is still to be deleted by hand 'first' where "
-            "nothing is posted again",
-        ),
     ),
     pytest.param(
         "redraw_sheet",

@@ -444,6 +444,9 @@ DIVISION_UNARM_DISCARDED = (
     "Nothing was cancelled: **{division}** stands as it was. Run `/division cancel` again."
 )
 _DISCARDED_NOTICE = "the notice could not be posted, and a league admin discarded it"
+# What a discarded repost names where its module hands no `redo`, and what a module's `redo` says
+# under a season's cancellation, where no command posts the picture again.
+_EARLIER_POST_STANDS = "the earlier post stands"
 _DISCARDED_CHANNEL = (
     "it could not be deleted, and a league admin discarded it; delete <#{channel_id}> by hand"
 )
@@ -713,9 +716,9 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                 ))
         elif picture_target is not None:
             if _discarded(view):
+                redo = str(view.payload.get("redo", _EARLIER_POST_STANDS))
                 reason = (
-                    "the repost could not be made, and a league admin discarded it; "
-                    + str(view.payload.get("redo", "the earlier post stands"))
+                    "the repost could not be made, and a league admin discarded it; " + redo
                 )
                 if result.get("new") and "channel_id" in result:
                     # A table that stopped part-way left its first part standing, which no
@@ -723,7 +726,9 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                     kept_ids = ", ".join(str(each) for each in result["new"])
                     reason += (
                         f"; a part of it was posted before it stopped and stands in "
-                        f"<#{result['channel_id']}> (message {kept_ids}): delete it by hand first"
+                        f"<#{result['channel_id']}> (message {kept_ids}): delete it by hand"
+                        # "first" comes before the redo, where there is one.
+                        + ("" if redo == _EARLIER_POST_STANDS else " first")
                     )
                 failures.append(notices.NoticeFailure(name, picture_target, reason))
         elif deletion_target is not None or view.name == standing_posts.DELETE_REPLACED:
