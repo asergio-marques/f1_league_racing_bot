@@ -452,9 +452,9 @@ PENDING_COMPLETION_REMEDY = "re-run the round's amendment with `/results rounds 
 async def test_while_the_season_is_pending_completion_a_sheet_posted_as_text_names_the_amendment(
     tmp_path,
 ):
-    """Season 3 is pending completion: every division is finished, and `/attendance sync` is
-    refused. The image module is on with the attendance graphic switched on and its template
-    valid, and Inkscape is not installed. Pro's sheet is posted for round 1, as an approved
+    """Season 3 is pending completion, where `/attendance sync` is refused. The image module is
+    on with the attendance graphic switched on and its template valid, and Inkscape is not
+    installed. Pro's sheet is posted for round 1, as an approved
     amendment of the round posts it: the sheet goes out as text with no picture, and its line
     about the picture keeps the render's words, says that the host must install Inkscape, and
     once it has, to re-run the round's amendment with `/results rounds amend`. It does not name

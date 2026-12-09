@@ -54,6 +54,7 @@ def _faults_of(root, template_key: str) -> list[str]:
     check = getattr(service, "cancellation_overlay_faults_of", None)
     return (check or service.calendar_overlay_faults_of)(root, template_key)
 
+
 #: One round's card: the fields a round draws, and where this fixture puts them.
 FIELDS = ("number", "country_name", "race_name", "date")
 CARD_W, CARD_H, ROW_H = 600.0, 100.0, 140.0
