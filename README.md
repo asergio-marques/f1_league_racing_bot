@@ -3133,7 +3133,7 @@ offer the approve button while the configuration is one that could never fetch a
 
 No parameters. Lists every setting with a validity status, and each aspect as ✅ enabled, ❌ disabled, or ⚠️ enabled but invalid. An invalid report names the individual template at fault — which weather phase and variant, or which half of a results or standings pair — never just the group.
 
-A report too long for one message arrives in parts, each beginning at a section or at the note on how deeply the templates were checked; a section too long for one is divided between its outputs, each kept with its reasons.
+A report too long for one message arrives in parts, each beginning at a section or at the note on how deeply the templates were checked; a section too long for one is divided between its entries (outputs or templates), each kept with its reasons.
 
 **Every aspect that is not ✅ says why, underneath itself — and what to do about it.** A ⚠️ names what is broken. A ❌ says the aspect is switched off, that the posting is made as text instead, and gives you `/images config toggle aspect:…` with the right choice already named; it then lists what would need fixing first if you switched it on — a template at fault, a source module that is itself switched off, or a missing rasteriser. What the ❌ promises is the same check the ⚠️ would report, so switching an aspect on never springs a surprise on you.
 
