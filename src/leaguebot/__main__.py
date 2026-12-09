@@ -292,11 +292,12 @@ def _sign_up_to_cancellations(bot: LeagueBot) -> None:
     in the order core calls them: what stands in the way (results' refusal of a round whose
     submission accepted results), the rounds called off (results closes their empty submissions,
     in the save, then attendance's take-down of their calls), the notices told of a division
-    (attendance's check-in notice, then weather's forecast note, then results' results note),
-    and the steps a module plans (results' deletion of a submission channel, attendance's
+    (what each module posts for it: attendance's check-in notice and its live sheet posted again,
+    then weather's forecast note, then results' results note and its latest standings posted
+    again), and the steps a module plans (results' deletion of a submission channel, attendance's
     take-down of a call, attendance's reading of a round's check-in record, then each module's
-    own notice, attendance's, weather's, then results'). Results' not-held round end is handed
-    `cancellation_notices` too, which core's writer of it calls."""
+    own notice and repost steps, attendance's, weather's, then results'). Results' not-held round
+    end is handed `cancellation_notices` too, which core's writer of it calls."""
     bot.rounds_called_off = AwaitedHook()
     results_wiring.sign_up_to_rounds_called_off(bot)
     attendance_wiring.sign_up_to_rounds_called_off(bot)

@@ -9,15 +9,23 @@ what the modules take part in (what stands in a cancellation's way, the rounds c
 notices a division told is owed, and the steps a module plans) reaches it as hooks the builder signs
 them up to, and it reads the season through the service it is handed.
 
-**Cancellation notices.** Each division told is also told by `cancellation_notices`, called inside
-the save, after the modules' `rounds_called_off` steps are planned for it: every subscriber hands
-back a `CancellationNotices`, whose `steps` are placed before the rounds-called-off modules'
-`with_division` steps for that division and whose `after_with_division` are placed after them, so
-that the notices keep their order without this module naming which job is whose. A job the hook
-plans says in its own payload or result which target it is (`notice_target`, "check-in channel" and
-so on), so that `not_notified` can name it without naming the module; a channel a job could not
-delete (`channel_target`) and a call Discord would not delete (`call_target`) are named the same
-way, from the job's own payload rather than its result, without naming the job that plans either.
+**What each module posts for a division told.** Each division told is also told by
+`cancellation_notices`, called inside the save, after the modules' `rounds_called_off` steps are
+planned for it, and it carries what a module posts for that division, its notice and the tables it
+posts again: every subscriber hands back a `CancellationNotices`, whose `steps` are placed before
+the rounds-called-off modules' `with_division` steps for that division and whose
+`after_with_division` are placed after them, so that the jobs keep their order without this module
+naming which job is whose. The subscribers sign up in this order, and their jobs land in it:
+attendance's check-in notice, then attendance's live sheet posted again, weather's forecast note,
+then results' results note and results' latest standings posted again, the calendar following them
+all. A job the hook plans says in its own payload or result which target it is (`notice_target`,
+"check-in channel" and so on), so that `not_notified` can name it without naming the module; a
+channel a job could not delete (`channel_target`), a call Discord would not delete
+(`call_target`), a table posted again (`picture_target`, with the `redo` that puts it right) and
+an old message of a module's deleted (`deletion_target`) are named the same way, from the job's
+own payload rather than its result, without naming the job that plans any. The reply's "Image
+notices" are gathered the same way: from the calendar's repost and from every job carrying a
+`picture_target`.
 
 **A round whose submission stands open is cancelled only while it has accepted nothing**
 (Constitution XII): any `session_results` row, of either status, is data the cancellation would
@@ -400,16 +408,17 @@ async def _notices_planned_by_the_modules(
     hook: AwaitedHook, db: aiosqlite.Connection, scope: str, target: dict[str, Any],
     *, now: datetime,
 ) -> tuple[tuple[PlannedStep, ...], tuple[PlannedStep, ...]]:
-    """Each module's own steps for *target*'s notice, told inside the save on *db*
+    """Each module's own steps for *target*, told inside the save on *db*
     (`cancellation_notices`), together in the order the modules signed up: attendance's
-    check-in notice, weather's forecast note, then results' results note.
+    check-in notice and its live sheet posted again, weather's forecast note, then results'
+    results note and its latest standings posted again.
 
     *now* is the moment the save judges at, handed to each module so that it plans, for a round,
     only the notice already due (`cancellation_notices`).
 
     Returns the steps planned before the rounds-called-off modules' `with_division` steps, and
     those planned after, each in that order: today, attendance's check-in notice before, and
-    weather's and results' notes after.
+    after, attendance's sheet, weather's note, results' note and results' standings.
     """
     steps: list[PlannedStep] = []
     after: list[PlannedStep] = []
@@ -654,15 +663,16 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
     it, from the same payload. A channel a job could not delete is named the same way, by its own
     `channel_target` (results' `close_called_off_on`); a call Discord would not delete is named
     by its own `call_target` (attendance's `take_down_called_off_on`, weather's deletion of a
-    forecast), read without naming either job. A discarded repost of a table is named by its `picture_target` (results' "standings",
-    attendance's "attendance sheet"), with what puts it right in the `redo` its payload carries,
-    chosen when the repost was planned. A discarded deletion of an old post is named by what
-    it was, to delete by hand: a replaced post by the `what` its payload carries ("attendance
-    sheet"; the calendar's own keeps its words), an old message by its own `deletion_target` (results'
-    old standings), each with the link the job's result kept. Both a channel's and a call's discard
-    are named from the job's own payload rather than
-    its result, so a fault that is not Discord's — one that leaves no partial result to keep, such
-    as the division going missing — is still named. The reasons stay core's text."""
+    forecast), read without naming either job. A discarded repost of a table is named by its
+    `picture_target` (results' "standings", attendance's "attendance sheet"), with what puts it
+    right in the `redo` its payload carries, chosen when the repost was planned. A discarded
+    deletion of an old post is named by what it was, to delete by hand: a replaced post by the
+    `what` its payload carries ("attendance sheet"; the calendar's own keeps its words), an old
+    message by its own `deletion_target` (results' old standings), each with the link the job's
+    result kept. A channel's, a call's, a repost's and a deletion's discard are all named from the
+    job's own payload rather than its result, so a fault that is not Discord's, one that leaves
+    no partial result to keep, such as the division going missing, is still named. The reasons
+    stay core's text."""
     failures: list[notices.NoticeFailure] = []
     for view in ctx.steps:
         result = view.result or {}
