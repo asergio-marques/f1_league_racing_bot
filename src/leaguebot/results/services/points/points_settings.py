@@ -194,18 +194,6 @@ def fastest_lap_replaced(saved: Saved) -> dict[str, tuple[int | None, int | None
     }
 
 
-def fastest_lap_stored(saved: Saved) -> dict[str, tuple[int | None, int | None]]:
-    """The bonus and limit each session's fastest-lap row holds after a save changed it, by session
-    value, read from the audit entries' new side. An import naming no limit keeps the one the row
-    held, so this, not the payload, is what the row came to hold."""
-    return {
-        str(audit.new_value["session_type"]):
-            (audit.new_value["fl_points"], audit.new_value["fl_position_limit"])
-        for audit in saved.audits
-        if "fl_points" in audit.new_value
-    }
-
-
 def points_given(
     value: str, was: Mapping[tuple[str, int], int | None], key: tuple[str, int], unit: str = ""
 ) -> str:
@@ -480,7 +468,7 @@ def _config_import(modules: "ModuleService") -> Setting:
         one it replaced where the import changed it."""
         was = points_replaced(saved)
         was_fl = fastest_lap_replaced(saved)
-        now_fl = fastest_lap_stored(saved)
+        held_fl = saved.result["fastest_laps"]
         lines = []
         for session, pairs in payload["positions"].items():
             lines.append(
@@ -491,8 +479,7 @@ def _config_import(modules: "ModuleService") -> Setting:
                 )
             )
         for session, (points, limit) in payload["fastest_laps"].items():
-            if session in was_fl:
-                points, limit = now_fl[session]
+            points, limit = held_fl[session]
             line = f"{SessionType(session).label()} fastest lap: {fastest_lap_words(points, limit)}"
             if session in was_fl:
                 line = replaced(line, fastest_lap_words(*was_fl[session]))
@@ -523,12 +510,6 @@ def _config_import(modules: "ModuleService") -> Setting:
             saved,
             outcome="Success" if saved.changed else None,
             details=(f"config: {name}", *value_lines(payload, saved)),
-            result={
-                **saved.result,
-                "fastest_laps": {
-                    session: list(limits) for session, limits in fastest_lap_stored(saved).items()
-                },
-            },
         )
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:

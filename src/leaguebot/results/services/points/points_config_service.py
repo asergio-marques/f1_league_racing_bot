@@ -584,11 +584,14 @@ async def xml_import_config_on(
 
     One entry for each position whose points change and each fastest-lap row that changes, from
     what to what; a value already held writes nothing, and where nothing changes the answer is
-    unchanged. A fastest-lap row naming no limit keeps the one it holds. Raises
-    :class:`ConfigNotFoundError` if *config_name* does not exist.
+    unchanged. A fastest-lap row naming no limit keeps the one it holds. ``result["fastest_laps"]``
+    gives the bonus and limit each named session's row holds after the import, by session value,
+    changed or not, for the reply and the log to give. Raises :class:`ConfigNotFoundError` if
+    *config_name* does not exist.
     """
     config_id = await _get_config_id(db, config_name)
     audits = []
+    held: dict[str, list[int | None]] = {}
     for session_type, by_position in positions.items():
         for position, points in by_position.items():
             audit = await _write_position(
@@ -609,6 +612,7 @@ async def xml_import_config_on(
         old_fl = (
             (existing["fl_points"], existing["fl_position_limit"]) if existing else (None, None)
         )
+        held[session_type.value] = [fl_pts, fl_limit]
         if old_fl == (fl_pts, fl_limit):
             continue
         await db.execute(
@@ -627,4 +631,4 @@ async def xml_import_config_on(
             _fastest_lap_value(config_name, session_type, old_fl[0], old_fl[1]),
             _fastest_lap_value(config_name, session_type, fl_pts, fl_limit),
         ))
-    return Saved(changed=bool(audits), audits=tuple(audits))
+    return Saved(changed=bool(audits), audits=tuple(audits), result={"fastest_laps": held})
