@@ -160,11 +160,17 @@ def _acknowledged(which: str, first_job: int) -> str:
 
 
 def _success_line(which: str, *, name: str = "Division 1", channel_name: str | None = None) -> str:
+    """The success line of a channel set where Division 1 held none: the channel, with "(was not
+    set)" (#803)."""
     return (
         f"{NAMED} | /results channel {which} | Success\n"
         f"  division: {name}\n"
-        f"  channel: #{channel_name or which}"
+        f"  channel: #{channel_name or which} (was not set)"
     )
+
+
+#: Why a test pinning the channel's log line fails until #803 is built.
+_WAS = "#803: the channel's line does not give the channel it replaced"
 
 
 async def _make_db(tmp_path, name: str = "results_channels", *, status: str = "SETUP",
@@ -363,6 +369,7 @@ async def test_an_unknown_division_is_refused_by_name(tmp_path):
     assert await _channels(db_path) == _none_set()
 
 
+@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_a_division_is_matched_regardless_of_case(tmp_path):
     """A manager typing `dIvIsIoN 1` for `/results channel results` means Division 1: once the
     queue has run, Division 1 (id 11) has #results as its results channel, and the reply and the
@@ -532,6 +539,7 @@ async def test_the_audit_records_the_channel_being_replaced(tmp_path):
 
 
 @pytest.mark.parametrize("channel_type", ["results", "standings"])
+@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_the_results_channels_are_logged_under_results_channel(tmp_path, channel_type):
     """A log line names the member, the command and its outcome, and the command is the one a
     league now types: `/results channel results` (or `standings`). It is the log channel's only
@@ -630,6 +638,7 @@ async def test_moving_the_verdicts_channel_says_it_was_updated(tmp_path):
     assert json.loads((await _audit(db_path))[0]["old_value"]) == {"channel_id": 111}
 
 
+@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_the_verdicts_channel_is_logged_under_results_channel_verdicts(tmp_path):
     """A log line names the member, the command and its outcome, with the division and the
     channel beneath it. It is the log channel's only line, word for word."""
@@ -862,6 +871,7 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
 
 
 @pytest.mark.parametrize("which", sorted(COMMANDS))
+@pytest.mark.xfail(strict=True, reason=_WAS)
 async def test_the_same_change_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path, which):
     """Season 1 is being set up, and its Division 1 has none of its results channels. The manager
     (id 77) asks `/results channel results`, `standings` or `verdicts` for channel 770001, and is
