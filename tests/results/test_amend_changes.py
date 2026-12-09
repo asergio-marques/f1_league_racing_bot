@@ -267,11 +267,6 @@ def _stage_two(content: str, _kwargs: dict[str, Any]) -> bool:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#720: the command reads its session option as a fixed choice, not the string its "
-           "autocomplete gives",
-)
 async def test_an_amendment_is_acknowledged_and_opens_its_channel_with_the_first_prompt(
     tmp_path, monkeypatch,
 ):

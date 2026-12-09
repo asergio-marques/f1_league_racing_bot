@@ -23,6 +23,7 @@ from leaguebot.framework.utils.league_server import (
 )
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.core.utils.season_gate import season_for_command
+from leaguebot.framework.utils.autocomplete import bounded_autocomplete
 
 
 #: What a `/results rounds amend` left at its session picker leaves beneath its line.
@@ -202,19 +203,13 @@ class RoundsCommands(ResultsSubgroup):
         round_number="Round number",
         session="Session to amend (if omitted, bot will ask)",
     )
-    @app_commands.choices(session=[
-        app_commands.Choice(name="Sprint Qualifying", value="SPRINT_QUALIFYING"),
-        app_commands.Choice(name="Sprint Race", value="SPRINT_RACE"),
-        app_commands.Choice(name="Feature Qualifying", value="FEATURE_QUALIFYING"),
-        app_commands.Choice(name="Feature Race", value="FEATURE_RACE"),
-    ])
     @league_admin_only
     async def rounds_amend(
         self,
         interaction: discord.Interaction,
         division_name: str,
         round_number: int,
-        session: app_commands.Choice[str] | None = None,
+        session: str | None = None,
     ) -> None:
         """Amend the results of a round that has reached FINAL.
 
@@ -290,7 +285,17 @@ class RoundsCommands(ResultsSubgroup):
         what_amended = f"`/results rounds amend` of round {rnd.round_number} ({div.name})"
         asked = {"round_id": rnd.id, "division_id": div.id}
         if session is not None:
-            chosen = [session.value]
+            try:
+                chosen = [SessionType(session).value]
+            except ValueError:
+                # The option is an autocomplete, so a manager may type past its suggestions.
+                await refuse(
+                    interaction,
+                    f"\u274c `{session}` is not a session. Pick one of the sessions the "
+                    "suggestions offer.",
+                    what=what_amended,
+                )
+                return
         else:
             probe = {**asked, "session_types": []}
             if (await queue.check(KIND, probe)).kind is not VerdictKind.GO:
@@ -335,3 +340,46 @@ class RoundsCommands(ResultsSubgroup):
             KIND, {**asked, "session_types": chosen}, interaction=interaction, what=what,
             refusal_what=describe(interaction),
         )
+
+    @bounded_autocomplete()
+    async def _amend_session_autocomplete(
+        self, interaction: discord.Interaction, current: str
+    ) -> list[app_commands.Choice[str]]:
+        """The sessions of the round `/results rounds amend` names, under the round's own names
+        (#720): "Qualifying" and "Race" on a normal round, the sprint's four on a sprint round.
+
+        Each carries the stored session as its value and is offered in running order. Only the
+        sessions whose results stand are offered, as the session chooser offers them. Nothing is
+        offered until the division and the round are filled in and found, and a manager may type
+        past the suggestions: the command refuses what names no session. Registered imperatively
+        below, the way `/round`'s track autocomplete is.
+        """
+        from leaguebot.results.services.round_amendment.amend_changes import (
+            amendable_sessions,
+            label_of,
+        )
+
+        namespace = interaction.namespace
+        division_name = getattr(namespace, "division_name", None)
+        round_number = getattr(namespace, "round_number", None)
+        if not division_name or round_number is None:
+            return []
+        season = await self.bot.season_service.get_setup_or_active_season()
+        if season is None:
+            return []
+        divisions = await self.bot.season_service.get_divisions(season.id)
+        div = next((d for d in divisions if d.name.lower() == str(division_name).lower()), None)
+        if div is None:
+            return []
+        rounds = await self.bot.season_service.get_division_rounds(div.id)
+        rnd = next((r for r in rounds if r.round_number == round_number), None)
+        if rnd is None:
+            return []
+        suggested = []
+        for each in await amendable_sessions(self.bot.db_path, rnd.id):
+            name = label_of(each, is_sprint=rnd.format is RoundFormat.SPRINT)
+            if current.lower() in name.lower():
+                suggested.append(app_commands.Choice(name=name, value=each.value))
+        return suggested
+
+    rounds_amend.autocomplete("session")(_amend_session_autocomplete)
