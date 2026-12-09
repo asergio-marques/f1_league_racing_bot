@@ -1352,7 +1352,7 @@ These hold for every image type of the module and are stated here rather than re
     - division_tier - Optional - Field on which the tier given to the division at "division add" is placed
     - round_number - Mandatory - Field on which the human-readable number of the round the verdict pertains to is placed as text, read from the round object definition
     - race_name - Optional - Field on which the grand prix name of that round is placed as text, read from the track object definition
-    - session_name - Mandatory - Field on which the name of the session the verdict pertains to is placed as text
+    - session_name - Mandatory - Field on which the name of the session the verdict pertains to, or "Round" for an attendance sanction, is placed as text
     - verdict_stage - Mandatory - Field on which the stage at which the verdict was issued is placed as text
     - driver_name - Mandatory - Field on which the name of the driver the verdict pertains to is placed as text
     - driver_flag - Optional - Field on which an image representing the nationality of that driver will be placed, searched for in the directory configured via "images config flag-directory"
