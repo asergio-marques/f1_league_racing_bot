@@ -139,6 +139,22 @@ async def test_a_round_heading_carries_the_country_its_circuit_is_run_in(grid_db
 
 
 @pytest.mark.asyncio
+async def test_a_cancelled_round_s_heading_is_marked_cancelled(grid_db):
+    """Round 1 raced and final, round 2 (the mystery) and round 4 not yet run, round 3 at
+    Zandvoort cancelled: only round 3's heading is marked cancelled, and it is still headed as
+    any other, its number and its country's flag kept."""
+    async with get_connection(grid_db) as db:
+        await db.execute("UPDATE rounds SET status = 'FINAL' WHERE id = 10")
+        await db.execute("UPDATE rounds SET status = 'CANCELLED' WHERE id = 12")
+        await db.commit()
+
+    headings, _, _ = await attendance_sheet._round_grid(grid_db, 7, [501, 502])
+
+    assert [h.cancelled for h in headings] == [False, False, True, False]
+    assert (headings[2].number, headings[2].country) == ("3", "Netherlands")
+
+
+@pytest.mark.asyncio
 async def test_the_cells_carry_the_points_each_round_conferred(grid_db):
     _, cells, _ = await attendance_sheet._round_grid(grid_db, 7, [501, 502])
     assert cells[501][1] == 2

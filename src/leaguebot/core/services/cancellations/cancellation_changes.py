@@ -9,15 +9,24 @@ what the modules take part in (what stands in a cancellation's way, the rounds c
 notices a division told is owed, and the steps a module plans) reaches it as hooks the builder signs
 them up to, and it reads the season through the service it is handed.
 
-**Cancellation notices.** Each division told is also told by `cancellation_notices`, called inside
-the save, after the modules' `rounds_called_off` steps are planned for it: every subscriber hands
-back a `CancellationNotices`, whose `steps` are placed before the rounds-called-off modules'
-`with_division` steps for that division and whose `after_with_division` are placed after them, so
-that the notices keep their order without this module naming which job is whose. A job the hook
-plans says in its own payload or result which target it is (`notice_target`, "check-in channel" and
-so on), so that `not_notified` can name it without naming the module; a channel a job could not
-delete (`channel_target`) and a call Discord would not delete (`call_target`) are named the same
-way, from the job's own payload rather than its result, without naming the job that plans either.
+**What each module posts for a division told.** Each division told is also told by
+`cancellation_notices`, called inside the save, after the modules' `rounds_called_off` steps are
+planned for it, and it carries what a module posts for that division, its notice and the tables it
+posts again: every subscriber hands back a `CancellationNotices`, whose `steps` are placed before
+the rounds-called-off modules' `with_division` steps for that division and whose
+`after_with_division` are placed after them, so that the jobs keep their order without this module
+naming which job is whose. The subscribers sign up in this order, and their jobs land in it:
+attendance's check-in notice, then attendance's live sheet posted again, weather's forecast note,
+then results' results note and results' latest standings posted again, the calendar following them
+all. A job the hook plans says in its own payload or result which target it is (`notice_target`,
+"check-in channel" and so on), so that `not_notified` can name it without naming the module; a
+channel a job could not delete (`channel_target`), a call Discord would not delete
+(`call_target`), a table posted again (`picture_target`, with the `redo` that puts it right, and the flag `earlier_post_stands` where
+that is no command but the earlier post standing) and
+an old message of a module's deleted (`deletion_target`) are named the same way, from the job's
+own payload rather than its result, without naming the job that plans any. The reply's "Image
+notices" are gathered the same way: from the calendar's repost and from every job carrying a
+`picture_target`.
 
 **A round whose submission stands open is cancelled only while it has accepted nothing**
 (Constitution XII): any `session_results` row, of either status, is data the cancellation would
@@ -154,7 +163,7 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
     StepView,
-    drawn_notices_of,
+    drawn_notices_in,
 )
 from leaguebot.core.services.modules.image_drawing import ImageDrawing
 from leaguebot.core.services.seasons.season_end_changes import (
@@ -400,16 +409,17 @@ async def _notices_planned_by_the_modules(
     hook: AwaitedHook, db: aiosqlite.Connection, scope: str, target: dict[str, Any],
     *, now: datetime,
 ) -> tuple[tuple[PlannedStep, ...], tuple[PlannedStep, ...]]:
-    """Each module's own steps for *target*'s notice, told inside the save on *db*
+    """Each module's own steps for *target*, told inside the save on *db*
     (`cancellation_notices`), together in the order the modules signed up: attendance's
-    check-in notice, weather's forecast note, then results' results note.
+    check-in notice and its live sheet posted again, weather's forecast note, then results'
+    results note and its latest standings posted again.
 
     *now* is the moment the save judges at, handed to each module so that it plans, for a round,
     only the notice already due (`cancellation_notices`).
 
     Returns the steps planned before the rounds-called-off modules' `with_division` steps, and
     those planned after, each in that order: today, attendance's check-in notice before, and
-    weather's and results' notes after.
+    after, attendance's sheet, weather's note, results' note and results' standings.
     """
     steps: list[PlannedStep] = []
     after: list[PlannedStep] = []
@@ -435,6 +445,8 @@ DIVISION_UNARM_DISCARDED = (
     "Nothing was cancelled: **{division}** stands as it was. Run `/division cancel` again."
 )
 _DISCARDED_NOTICE = "the notice could not be posted, and a league admin discarded it"
+# What a discarded repost names where its module hands no `redo`.
+_EARLIER_POST_STANDS = "the earlier post stands"
 _DISCARDED_CHANNEL = (
     "it could not be deleted, and a league admin discarded it; delete <#{channel_id}> by hand"
 )
@@ -504,13 +516,19 @@ def _view(ctx: OutcomeContext, name: str) -> StepView:
     return next((view for view in reversed(ctx.steps) if view.name == name), _EMPTY)
 
 
-def _calendar_notices(ctx: OutcomeContext) -> str:
-    """The "Image notices" section a reply ends in for the calendars the cancellation drew again,
-    each linked to the log message holding its notices, with the blank line that parts it from
-    the reply; "" where none was drawn with a notice. The notices are a line of the posting job's
+def _image_notices(ctx: OutcomeContext) -> str:
+    """The "Image notices" section a reply ends in for the pictures the cancellation drew again:
+    the calendars, and every table a module reposted (a job whose payload carries a
+    `picture_target`, read without naming the module or the job), each linked to the log message
+    holding its notices, in the order of the jobs, with the blank line that parts it from the
+    reply; "" where none was drawn with a notice. The notices are a line of the posting job's
     own, in the log channel, so the reply carries them without logging them again (Constitution
     XIV.4)."""
-    section = drawn_notices_section(drawn_notices_of(ctx.steps, POST_CALENDAR))
+    drawn = drawn_notices_in([
+        view for view in ctx.steps
+        if view.name == POST_CALENDAR or "picture_target" in view.payload
+    ])
+    section = drawn_notices_section(drawn)
     return "\n\n" + section if section else ""
 
 
@@ -648,15 +666,30 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
     it, from the same payload. A channel a job could not delete is named the same way, by its own
     `channel_target` (results' `close_called_off_on`); a call Discord would not delete is named
     by its own `call_target` (attendance's `take_down_called_off_on`, weather's deletion of a
-    forecast), read without naming either job. Both a channel's and a call's discard are named from the job's own payload rather than
-    its result, so a fault that is not Discord's — one that leaves no partial result to keep, such
-    as the division going missing — is still named. The reasons stay core's text."""
+    forecast), read without naming either job. A discarded repost of a table is named by its
+    `picture_target` (results' "standings", attendance's "attendance sheet"), with what puts it
+    right in the `redo` its payload carries, chosen when the repost was planned, and with any part
+    of it posted before it stopped (the `new` its result keeps) named, to be deleted by hand,
+    "first" where a command is to post the table again. Whether the remedy is instead that the
+    earlier post stands, so that nothing is to come first, is the flag `earlier_post_stands` the
+    module sets on the repost (under a season's cancellation, where no command posts it again);
+    core reads the flag, never the words of `redo`, and a payload with no `redo` counts as
+    standing. A discarded
+    deletion of an old post is named by what it was, to delete by hand: a replaced post by the
+    `what` its payload carries ("attendance sheet"; the calendar's own keeps its words), an old
+    message by its own `deletion_target` (results' old standings), each with the link the job's
+    result kept. A channel's, a call's, a repost's and a deletion's discard are all named from the
+    job's own payload rather than its result, so a fault that is not Discord's, one that leaves
+    no partial result to keep, such as the division going missing, is still named. The reasons
+    stay core's text."""
     failures: list[notices.NoticeFailure] = []
     for view in ctx.steps:
         result = view.result or {}
         target = view.payload.get("notice_target")
         channel_target = view.payload.get("channel_target")
         call_target = view.payload.get("call_target")
+        deletion_target = view.payload.get("deletion_target")
+        picture_target = view.payload.get("picture_target")
         name = str(view.payload.get("division_name", ""))
         if target is not None:
             if _discarded(view):
@@ -686,13 +719,51 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                     f"{len(ids)} message(s) could not be deleted and must be removed by hand "
                     f"(ids {', '.join(ids)})",
                 ))
-        elif view.name == standing_posts.DELETE_REPLACED:
+        elif picture_target is not None:
+            if _discarded(view):
+                redo = str(view.payload.get("redo", _EARLIER_POST_STANDS))
+                # No command redoes it where the module says the earlier post stands, or names
+                # no redo at all: nothing for a part left standing to come "first" before.
+                earlier_stands = bool(view.payload.get("earlier_post_stands")) or (
+                    "redo" not in view.payload
+                )
+                reason = (
+                    "the repost could not be made, and a league admin discarded it; " + redo
+                )
+                if result.get("new") and "channel_id" in result:
+                    # A table that stopped part-way left its first part standing, which no
+                    # record holds: it is to be deleted by hand, or the redo posts a second one.
+                    # The kept message is a list, or one id where the module's record step
+                    # raised with a single message posted.
+                    kept = result["new"]
+                    kept_ids = ", ".join(
+                        str(each) for each in (kept if isinstance(kept, (list, tuple)) else [kept])
+                    )
+                    reason += (
+                        f"; a part of it was posted before it stopped and stands in "
+                        f"<#{result['channel_id']}> (message {kept_ids}): delete it by hand"
+                        # "first" comes before the redo, where there is one.
+                        + ("" if earlier_stands else " first")
+                    )
+                failures.append(notices.NoticeFailure(name, picture_target, reason))
+        elif deletion_target is not None or view.name == standing_posts.DELETE_REPLACED:
             if _discarded(view):
                 link = result.get("link") or f"in <#{view.payload['channel_id']}>"
-                failures.append(notices.NoticeFailure(
-                    name, "calendar",
-                    f"the earlier calendar could not be deleted ({link}); delete it by hand",
-                ))
+                what = deletion_target or view.payload.get("what", "calendar")
+                if what == "calendar":
+                    failures.append(notices.NoticeFailure(
+                        name, "calendar",
+                        f"the earlier calendar could not be deleted ({link}); delete it by hand",
+                    ))
+                else:
+                    # An old post of a module's, named in the words its own job carries: a
+                    # replaced post by its `what`, a message by its `deletion_target`.
+                    old = deletion_target or f"the old {what}"
+                    failures.append(notices.NoticeFailure(
+                        name, old,
+                        f"it could not be deleted ({link}), and a league admin discarded it; "
+                        "delete it by hand",
+                    ))
         elif view.name == POST_CALENDAR:
             if _discarded(view):
                 # A season cancelled for good is refused by `/division calendar-sync`; one whose
@@ -1015,7 +1086,7 @@ def round_cancel_change(
         return (
             f"✅ Round **{words['number']}** in **{words['division']}** cancelled."
             + notices.failure_lines(not_notified(ctx))
-            + _calendar_notices(ctx)
+            + _image_notices(ctx)
         )
 
     steps: dict[str, Step] = {
@@ -1272,7 +1343,7 @@ def division_cancel_change(
         return (
             f"✅ Division **{name}** cancelled."
             + notices.failure_lines(not_notified(ctx))
-            + _calendar_notices(ctx)
+            + _image_notices(ctx)
         )
 
     steps: dict[str, Step] = {
@@ -1627,7 +1698,7 @@ def season_cancel_change(
             return (
                 SEASON_END_DISCARDED.format(number=number)
                 + notices.failure_lines(not_notified(ctx))
-                + _calendar_notices(ctx)
+                + _image_notices(ctx)
             )
         return (
             SEASON_CANCELLED
@@ -1636,7 +1707,7 @@ def season_cancel_change(
                 shared_not_done(ctx, steps), discarded=anything_discarded(ctx)
             )
             + swap_not_done_reply(ctx.steps)
-            + _calendar_notices(ctx)
+            + _image_notices(ctx)
             + reload_reply(ctx.steps)
         )
 

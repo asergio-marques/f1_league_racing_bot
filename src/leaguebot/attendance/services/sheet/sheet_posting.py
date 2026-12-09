@@ -43,6 +43,7 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.framework.services.posting import standing_posts
 from leaguebot.framework.services.switches.module_service import ModuleService
+from leaguebot.core.services.seasons.season_end_changes import SEASON_CANCEL
 from leaguebot.core.services.seasons.season_lifecycle_service import require_guild
 from leaguebot.core.services.seasons.season_service import division_first_round
 from leaguebot.framework.utils.league_server import league_guild
@@ -88,9 +89,11 @@ def _stop_keeping_pictures(ctx: StepContext, stop: StepFailedOnDiscord) -> StepF
 
 
 def sheet_step(
-    modules: ModuleService, drawing: ImageDrawing, driver_names_read: AwaitedHook | None = None
+    modules: ModuleService, drawing: ImageDrawing, driver_names_read: AwaitedHook | None = None,
+    *, name: str = POST_SHEET,
 ) -> Step:
-    """The job that posts a division's attendance sheet for a round.
+    """The job that posts a division's attendance sheet for a round, under *name* (`POST_SHEET`;
+    the sheet a cancellation posts again, `sheet_redraw`, is the same job under its own).
 
     The payload is `{"division_id", "division_name", "round_id"}`; the sheet marks the sanctions
     standing against its drivers by what is recorded (`post_attendance_sheet`), not by anything
@@ -117,6 +120,7 @@ def sheet_step(
                 ctx.bot, guild, ctx.db_path, int(payload["round_id"]),
                 int(payload["division_id"]),
                 as_text=ctx.tries > 0, drawing=drawing, driver_names_read=driver_names_read,
+                season_cancelled=ctx.kind == SEASON_CANCEL,
             )
         except StepFailedOnDiscord as stop:
             raise _stop_keeping_pictures(ctx, stop) from stop.__cause__
@@ -139,9 +143,7 @@ def sheet_step(
         payload = ctx.step_payload or ctx.payload
         return f"posting the attendance sheet of **{payload.get('division_name', 'the division')}**"
 
-    return Step(
-        POST_SHEET, StepKind.ACT, run, still_due=still_due, describe=describe, record=record,
-    )
+    return Step(name, StepKind.ACT, run, still_due=still_due, describe=describe, record=record)
 
 
 async def _opening_round(db_path: str, division_id: int):

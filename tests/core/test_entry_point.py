@@ -358,10 +358,14 @@ _CANCELLATION_PARTS = (
      "take_down_called_off_on", "attendance's take-down"),
     ("cancellation_notices", "leaguebot.attendance.services.hooks.cancellation_notice",
      "notices_on", "attendance's check-in notice"),
+    ("cancellation_notices", "leaguebot.attendance.services.sheet.sheet_redraw",
+     "redraw_on", "attendance's sheet redraw"),
     ("cancellation_notices", "leaguebot.weather.services.cancellation_notice",
      "notices_on", "weather's forecast note"),
     ("cancellation_notices", "leaguebot.results.services.publishing.cancellation_notice",
      "notices_on", "results' results note"),
+    ("cancellation_notices", "leaguebot.results.services.publishing.standings_redraw",
+     "redraw_on", "results' standings redraw"),
 )
 
 
@@ -676,9 +680,9 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     # Each part is handed the save's connection, the scope, then the division told.
     assert cancellation_handed == [(None, SCOPE_ROUND, told)] * len(called)
     assert sorted(name for steps in bot.cancellation_steps.call() for name in steps) == [
-        "delete_channel", "delete_forecast", "delete_forecast_part", "notify_checkin",
-        "notify_forecast", "notify_results", "notify_standings", "read_check_in",
-        "take_down_call",
+        "delete_channel", "delete_forecast", "delete_forecast_part", "delete_message",
+        "notify_checkin", "notify_forecast", "notify_results", "notify_standings",
+        "read_check_in", "redraw_sheet", "redraw_standings", "take_down_call",
     ]
     called.clear()
     await bot.round_leads_read.call()

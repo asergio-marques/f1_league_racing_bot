@@ -146,6 +146,9 @@ DEFAULT_NOTICE = "\U0001f3a8 Updating results and standings — one moment."
 _RESULTS_SYNC = "/results rounds sync"
 _STANDINGS_SYNC = "/results standings sync"
 _AMEND = AMEND_COMMAND
+#: The remedy of a job that has none: a table posted again under a season's cancellation, which no
+#: command posts again once the season is cancelled, so that its text stands (`_put_right`).
+NO_REMEDY = "none"
 
 
 #: The job that deletes an approval message a review no longer stands behind.
@@ -419,13 +422,26 @@ def _put_right(
     refused the upload, or the connection failed it, the template is not at fault: the picture
     is posted again with the same command. Otherwise it is worded by where the fault lies,
     *source* (`picture_remedy`): the template to fix where the league's, or the bot's fault or
-    the converter's absence to be cleared first, the same command posting the picture after."""
+    the converter's absence to be cleared first, the same command posting the picture after.
+    A job with `NO_REMEDY` says that nothing does, whoever's the fault, and that the text stands,
+    as the calendar's line does, with no word of where the fault lies."""
+    if remedy == NO_REMEDY:
+        return _nothing_puts_it_right(picture)
     if at_discord:
         if remedy == _AMEND:
             return f"post the {picture} picture again by amending the round with `{_AMEND}`"
         return f"post the {picture} picture again with `{remedy}`"
     then = _then(remedy)
     return picture_remedy(source, template=f"fix the {picture} template, then {then}", then=then)
+
+
+def _nothing_puts_it_right(picture: str) -> str:
+    """What a *picture* posted as text during a season's cancellation has instead of a remedy: no
+    command posts it again once the season is cancelled, and the text stands."""
+    return (
+        "nothing does; no command posts the picture again now the season is cancelled, "
+        f"and the text {picture} stand"
+    )
 
 
 def _then(remedy: str) -> str:
@@ -436,7 +452,14 @@ def _then(remedy: str) -> str:
 
 def _with_host_remedy(lines: tuple[str, ...], remedy: str) -> tuple[str, ...]:
     """*lines*, each of a picture not drawn for want of Inkscape given what puts it right: the host
-    must install it, and the job's own *remedy* then posts the picture (`with_host_remedy`)."""
+    must install it, and the job's own *remedy* then posts the picture (`with_host_remedy`). A job
+    with `NO_REMEDY` says only that nothing does, with no word of the host (`_put_right`)."""
+    if remedy == NO_REMEDY:
+        return tuple(
+            f"{line} To put it right: {_nothing_puts_it_right('standings')}"
+            if source_of(line) is FaultSource.HOST else line
+            for line in lines
+        )
     return tuple(with_host_remedy(line, then=_then(remedy)) for line in lines)
 
 
@@ -1510,6 +1533,6 @@ def cancellation_steps() -> dict[str, Step]:
 
 
 __all__ = [
-    "cancellation_steps", "cancellation_delete_step", "channel_taken_down", "WITHDRAW_APPROVAL", "NAMES", "display_names", "DEFAULT_NOTICE", "DELETE_BATCH_NOTICE", "DELETE_CHANNEL", "DELETE_MESSAGE", "POST_BATCH_NOTICE",
+    "cancellation_steps", "cancellation_delete_step", "channel_taken_down", "NO_REMEDY", "WITHDRAW_APPROVAL", "NAMES", "display_names", "DEFAULT_NOTICE", "DELETE_BATCH_NOTICE", "DELETE_CHANNEL", "DELETE_MESSAGE", "POST_BATCH_NOTICE",
     "POST_SESSION_RESULTS", "POST_STANDINGS", "POST_STANDINGS_AFRESH", "not_done", "plan_division_posts", "plan_posts", "posting_steps",
 ]

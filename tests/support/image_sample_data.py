@@ -443,6 +443,11 @@ SAMPLE_SHEET_ROUNDS = [
 #: The round the fabricated sheet stands after: the third of five.
 SAMPLE_SHEET_STANDS_AFTER = 3
 
+#: The round the fabricated sheet draws as called off (#814): the last, after the one the sheet
+#: stands after, so no attendance is fabricated under it, and the overlay a template draws over
+#: a cancelled round's heading is on the sample a league checks its template against.
+SAMPLE_SHEET_CANCELLED = 5
+
 
 def build_attendance_drawing(root, teams, *, limits: bool = True):
     """The fabricated sheet ``/images test attendance`` draws (wip-spec "Test data").
@@ -504,6 +509,11 @@ def build_attendance_drawing(root, teams, *, limits: bool = True):
             SAMPLE_SHEET_ROUNDS[:rounds_drawn], start=1
         )
     ]
+    for heading in headings:
+        if heading.ordinal == SAMPLE_SHEET_CANCELLED:
+            # Set as the frozen model's own ``__post_init__`` sets a value, so the sample builds
+            # the same before and after the heading learnt to carry its cancellation.
+            object.__setattr__(heading, "cancelled", True)
 
     finalised = min(SAMPLE_SHEET_STANDS_AFTER, rounds_drawn)
 

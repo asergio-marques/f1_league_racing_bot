@@ -25,6 +25,7 @@ from tests.support.change_queue import (
     change_rows,
     discard_job,
     http_error,
+    in_a_job,
     member_interaction,
     queued_log_lines,
     retry_job,
@@ -437,6 +438,59 @@ async def test_a_sheet_s_render_fault_is_named_as_the_attendance_sheet_image(
     assert "Results image" not in log, log
     if kind == "CONVERTER_ABSENT":
         assert CONVERTER_ABSENT_REMEDY in line, line
+
+
+#: What the sheet's line says puts its picture right where Inkscape is not installed and the
+#: season is pending completion, `/attendance sync` being refused then.
+PENDING_COMPLETION_REMEDY = "re-run the round's amendment with `/results rounds amend`"
+
+
+async def test_while_the_season_is_pending_completion_a_sheet_posted_as_text_names_the_amendment(
+    tmp_path,
+):
+    """Season 3 is pending completion, where `/attendance sync` is refused. The image module is
+    on with the attendance graphic switched on and its template valid, and Inkscape is not
+    installed. Pro's sheet is posted for round 1, as an approved
+    amendment of the round posts it: the sheet goes out as text with no picture, and its line
+    about the picture keeps the render's words, says that the host must install Inkscape, and
+    once it has, to re-run the round's amendment with `/results rounds amend`. It does not name
+    `/attendance sync`."""
+    from leaguebot.framework.utils.league_server import league_guild
+    from leaguebot.image.models.image_module import Problem, RenderOutcome
+    from leaguebot.image.services.aspects.image_attendance_post import (
+        ATTENDANCE_ASPECT,
+        ATTENDANCE_TEMPLATE_KEY,
+    )
+    from leaguebot.image.services.render.image_drawing import as_image_drawing
+
+    league = await _scored_league(tmp_path, images=True)
+    await league.write("UPDATE seasons SET stage = 'PENDING_COMPLETION'")
+    league.bot.image_config_service.get_toggles = AsyncMock(
+        return_value={ATTENDANCE_ASPECT: True}
+    )
+    league.bot.image_validity_service.template_reports = AsyncMock(
+        return_value={ATTENDANCE_TEMPLATE_KEY: MagicMock(valid=True)}
+    )
+    league.bot.image_render_service.render = AsyncMock(return_value=RenderOutcome(
+        problem=Problem(
+            kind="CONVERTER_ABSENT", detail=CONVERTER_ABSENT_WORDS,
+            template_key=ATTENDANCE_TEMPLATE_KEY,
+        ),
+    ))
+
+    with in_a_job():
+        posted = await attendance_sheet.post_attendance_sheet(
+            league.bot, await league_guild(league.bot), league.db_path, ROUND_1, PRO,
+            drawing=as_image_drawing(league.bot.image_drawing),
+            driver_names_read=league.bot.driver_names_read,
+        )
+
+    assert league.channel(SHEET).files == [None]
+    lines = attendance_sheet.sheet_lines(attendance_sheet.sheet_result(posted))
+    [line] = [line for line in lines if CONVERTER_ABSENT_WORDS in line]
+    assert "the host must install it" in line, line
+    assert PENDING_COMPLETION_REMEDY in line, line
+    assert "/attendance sync" not in line, line
 
 
 #: The detail of the one render notice the sheet's render below comes back with.

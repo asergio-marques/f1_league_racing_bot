@@ -161,6 +161,20 @@ from `.20em` to `.04em`: a sentence in a caps register reads as neither. Give it
 that clears whatever stands to its right — `result_status` at the far edge on the standings, the
 point-limit plate on the attendance sheet.
 
+## A grid veils a cancelled round at its heading
+
+`standings_drivers_template.svg`, `standings_constructors_template.svg` and `attendance_template.svg` each draw a
+`round_<z>_cancelled` group for every one of their twelve rounds: a near-opaque dark panel over the
+round's heading, with a red cross across it. The bot keeps it on a round that has been cancelled and removes it
+from the others, so a league reading the picture can tell a called-off round from one yet to be raced.
+The panel covers the round's number and flag; the cells of a cancelled round are empty as they are
+for any round not raced.
+
+The overlay is last in its round's group and left of that round's horizontal crop point, as the
+checks for it require: a grid is cut across, so an overlay at or right of the point would be cut
+away with the rounds the cut removes. A league's own grid may declare none; it is then drawn as it
+was, a cancelled round looking like one not yet raced.
+
 ## The constructors grid names no driver
 
 `standings_constructors_template.svg` draws two results per round for each of a team's cars —

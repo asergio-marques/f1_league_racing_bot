@@ -54,6 +54,8 @@ from tests.support.season_league import (
     SEASON_COMPLETE_KIND,
     SEASON_END_IN_HAND,
     SEASON_ID,
+    SHEET_POSTED,
+    STANDINGS_POSTED,
     SUBMISSION_CHANNEL,
     accept_session,
     amend_round,
@@ -75,6 +77,7 @@ from tests.support.season_league import (
     reply,
     round_id,
     seed_season_end,
+    tables_posted,
 )
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
@@ -1246,6 +1249,128 @@ async def test_each_enabled_module_says_its_piece_in_its_own_channel_as_a_job_of
         assert message not in league.channel(PRO_CH.forecast).messages
 
 
+def _repeats_merged(items: list[Any]) -> list[Any]:
+    """*items* with each run of one item kept once: the messages a post is sent in, or the
+    deletions of an old post's messages, counted as one."""
+    return [item for i, item in enumerate(items) if i == 0 or items[i - 1] != item]
+
+
+async def test_a_round_cancelled_reposts_in_order(tmp_path):
+    """Every module is on, pictures off. Pro's round 1 is raced: its standings stand in the
+    standings channel and Pro's attendance sheet in its attendance channel. Round 3's check-in call
+    stands, its Phase 1 forecast is up and its start passed an hour ago. Round 3 is cancelled.
+    Pro is told, and its tables posted again, in this order: the check-in notice and the call taken
+    down; the sheet posted again, then the old sheet deleted; the forecast note and the forecast
+    deleted; the results note and the standings note; round 1's standings posted again, then the
+    old standings deleted; then the calendar. The old sheet and the old standings are gone."""
+    league = await ongoing_league(tmp_path, weather=True, attendance=True)
+    await tables_posted(league)
+    await _forecast_out_and_start_passed(league)
+    await _asked(league)
+
+    await _done(league)
+
+    assert _repeats_merged(await _names(league)) == [
+        "unarm", "apply", "notify_checkin", "take_down_call", "redraw_sheet", "delete_replaced",
+        "notify_forecast", "delete_forecast", "notify_results", "notify_standings",
+        "redraw_standings", "delete_message", "post_calendar", "delete_replaced", "close",
+    ]
+    sent = [cid for kind, cid, _mid in league.events if kind == "send"]
+    assert _repeats_merged(sent) == [
+        PRO_CH.checkin, PRO_CH.attendance, PRO_CH.forecast, PRO_CH.results, PRO_CH.standings,
+        PRO_CH.calendar,
+    ]
+    assert SHEET_POSTED[PRO] not in league.channel(PRO_CH.attendance).messages
+    assert STANDINGS_POSTED[PRO] not in league.channel(PRO_CH.standings).messages
+
+
+async def _cancel_pro(league: Any) -> Any:
+    """Cancel Pro, as admin 77; the queue is not run."""
+    return await cancel_division(league, "Pro")
+
+
+async def _cancel_the_season(league: Any) -> Any:
+    """Cancel season 3, as admin 77; the queue is not run."""
+    from tests.support.season_league import cancel_season
+
+    return await cancel_season(league)
+
+
+@pytest.mark.parametrize(("cancel", "command"), [
+    pytest.param(_asked, "/round cancel", id="/round cancel"),
+    pytest.param(_cancel_pro, "/division cancel", id="/division cancel"),
+    pytest.param(_cancel_the_season, "/season cancel", id="/season cancel"),
+])
+async def test_a_cancellation_s_reply_names_the_reposted_pictures_drawn_with_notices(
+    tmp_path, monkeypatch, cancel, command,
+):
+    """Season 3 being raced with images, results and attendance on, the standings and attendance
+    graphics switched on and their templates sound, the league drawing no calendar picture. Pro's
+    round 1 is raced, its standings and its attendance sheet standing. Admin cancels Pro's round 3,
+    Pro, or season 3. Pro's drivers' and constructors' standings pictures and its attendance sheet
+    are posted again, each drawn as a PNG with one font substituted, a font of its own. In the log
+    channel each notice is held once, in a block opening with the member and the command
+    ("| `/round cancel` |") and then "Image render notices — <picture>:". The reply ends in one
+    "Image notices" section listing each of the three pictures under the name its log line gives
+    it, linked to the log channel's message holding it, its notice beneath, once (image spec,
+    Errors and the rejection of input; the calendar's notices are listed already)."""
+    from types import SimpleNamespace
+
+    from leaguebot.image.models.image_module import RenderNotice
+    from leaguebot.image.services.aspects import image_attendance_post, image_standings_post
+    from leaguebot.image.services.aspects.image_attendance_post import SheetRender
+    from tests.support.season_league import standings_pictures_are_due
+
+    league = await ongoing_league(tmp_path, attendance=True, images=True)
+    await tables_posted(league)
+    draw_calendars_with(league.bot, monkeypatch, CalendarDrawingStub(wanted=False))
+    league.bot.image_config_service.is_aspect_enabled = AsyncMock(return_value=True)
+    standings_pictures_are_due(monkeypatch)
+    monkeypatch.setattr(league.bot.image_drawing, "attendance_wanted",
+                        AsyncMock(return_value=True))
+    fonts: list[str] = []
+
+    def _drawn(stem: str) -> tuple[Any, RenderNotice]:
+        fonts.append(f"Font{len(fonts) + 1}")
+        png = tmp_path / f"{stem}_{len(fonts)}.png"
+        png.write_bytes(b"\x89PNG\r\n\x1a\n")
+        return png, RenderNotice(
+            image_type=stem, notice_kind="FONT_SUBSTITUTED", field_id="driver_name_1",
+            detail=f"{fonts[-1]} was unavailable, so a substitute was drawn",
+        )
+
+    async def _standings(*_args: Any, **_kwargs: Any) -> Any:
+        png, notice = _drawn("standings_drivers")
+        return SimpleNamespace(notices=[notice], problem=None, posts_image=True, png_paths=[png])
+
+    async def _sheet(*_args: Any, **_kwargs: Any) -> Any:
+        png, notice = _drawn("attendance_sheet")
+        return SheetRender(png=png, notices=[notice])
+
+    monkeypatch.setattr(image_standings_post, "render_png", _standings)
+    monkeypatch.setattr(image_attendance_post, "render_sheet", _sheet)
+    interaction = await cancel(league)
+    assert not league.errors, league.errors
+
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert len(fonts) == 3, fonts
+    told = reply(interaction)
+    assert told.count("⚠️ **Image notices**") == 1, told
+    assert "\n\n⚠️ **Image notices**\n" in told, told
+    opening = f"| `{command}` | Image render notices — "
+    for font in fonts:
+        held = [(n, line) for n, line in enumerate(league.bot.log_channel.sent, 1)
+                if font + " " in line]
+        assert len(held) == 1, (font, league.bot.log_channel.sent)
+        n, line = held[0]
+        block = line[line.rindex(opening, 0, line.index(font + " ")):]
+        label = block.removeprefix(opening).split(":\n", 1)[0]
+        assert f"  **{label}** ([see them in the log](https://discord.test/{n}))" in told, told
+        assert told.count(font + " ") == 1, told
+
+
 def _kept_timer(league: Any, kind: str) -> Any:
     """The handler weather or attendance signs up for the round's timer *kind* (`weather_p1` or
     `rsvp_notice`), as the scheduler fires it, handed a round's id."""
@@ -1461,6 +1586,157 @@ async def test_a_discarded_calendar_repost_names_calendar_sync_while_the_season_
     assert CANCELLED in reply(interaction)
     assert CALENDAR_DISCARDED in _not_notified(reply(interaction))
     assert f"\n  not notified: {CALENDAR_DISCARDED}" in _success_lines(league)[0]
+
+
+#: A discarded job's result: the queue keeps what its stopped try left beside the discard.
+_DISCARD = {"discarded": {"by": 77, "at": "2026-12-08T20:00:00+00:00"}}
+_SHEET_LINK = "https://discord.com/channels/1/55/9"
+_STANDINGS_LINK = "https://discord.com/channels/1/66/7"
+
+
+@pytest.mark.parametrize("name,payload,result,named", [
+    pytest.param(
+        "redraw_standings",
+        {"division_name": "Pro", "picture_target": "standings",
+         "redo": "run `/results standings sync`"},
+        _DISCARD,
+        ["**Pro** — standings: the repost could not be made, and a league admin discarded it; "
+         "run `/results standings sync`"],
+        id="a standings repost while the season is raced",
+    ),
+    pytest.param(
+        "redraw_standings",
+        {"division_name": "Pro", "picture_target": "standings",
+         "redo": "re-run the round's amendment with `/results rounds amend`"},
+        _DISCARD,
+        ["**Pro** — standings: the repost could not be made, and a league admin discarded it; "
+         "re-run the round's amendment with `/results rounds amend`"],
+        id="a standings repost while the season is pending completion",
+    ),
+    pytest.param(
+        "redraw_sheet",
+        {"division_name": "Pro", "picture_target": "attendance sheet",
+         "redo": "the earlier post stands", "earlier_post_stands": True},
+        _DISCARD,
+        ["**Pro** — attendance sheet: the repost could not be made, and a league admin "
+         "discarded it; the earlier post stands"],
+        id="a sheet repost under a season's cancellation",
+    ),
+    pytest.param(
+        "redraw_standings",
+        {"division_name": "Pro", "picture_target": "standings",
+         "redo": "run `/results standings sync`"},
+        {**_DISCARD, "new": [501], "channel_id": 44},
+        ["**Pro** — standings: the repost could not be made, and a league admin discarded it; "
+         "run `/results standings sync`; a part of it was posted before it stopped and stands in "
+         "<#44> (message 501): delete it by hand first"],
+        id="a standings repost that stopped part-way",
+    ),
+    pytest.param(
+        "redraw_standings",
+        {"division_name": "Pro", "picture_target": "standings",
+         "redo": "the earlier post stands", "earlier_post_stands": True},
+        {**_DISCARD, "new": [501], "channel_id": 44},
+        ["**Pro** — standings: the repost could not be made, and a league admin discarded it; "
+         "the earlier post stands; a part of it was posted before it stopped and stands in "
+         "<#44> (message 501): delete it by hand"],
+        id="a standings repost that stopped part-way under a season's cancellation",
+    ),
+    pytest.param(
+        "redraw_sheet",
+        {"division_name": "Pro", "picture_target": "attendance sheet",
+         "redo": "the sheet posted before stands", "earlier_post_stands": True},
+        {**_DISCARD, "new": 501, "channel_id": 44},
+        ["**Pro** — attendance sheet: the repost could not be made, and a league admin "
+         "discarded it; the sheet posted before stands; a part of it was posted before it stopped "
+         "and stands in <#44> (message 501): delete it by hand"],
+        id="a repost flagged as leaving the earlier post, in the module's own words",
+    ),
+    pytest.param(
+        "redraw_sheet",
+        {"division_name": "Pro", "picture_target": "attendance sheet",
+         "redo": "run `/attendance sync`"},
+        {**_DISCARD, "new": 501, "channel_id": 44},
+        ["**Pro** — attendance sheet: the repost could not be made, and a league admin "
+         "discarded it; run `/attendance sync`; a part of it was posted before it stopped and "
+         "stands in <#44> (message 501): delete it by hand first"],
+        id="a sheet repost that kept a single message",
+    ),
+    pytest.param(
+        "redraw_sheet",
+        {"division_name": "Pro", "picture_target": "attendance sheet",
+         "redo": "run `/attendance sync`"},
+        {**_DISCARD, "new": None, "channel_id": 44},
+        ["**Pro** — attendance sheet: the repost could not be made, and a league admin "
+         "discarded it; run `/attendance sync`"],
+        id="a sheet repost that posted nothing",
+    ),
+    pytest.param(
+        "delete_replaced",
+        {"channel_id": 55, "message_id": 9, "what": "attendance sheet", "division_name": "Pro"},
+        {**_DISCARD, "link": _SHEET_LINK},
+        [f"**Pro** — the old attendance sheet: it could not be deleted ({_SHEET_LINK}), and a "
+         "league admin discarded it; delete it by hand"],
+        id="the old attendance sheet's deletion",
+    ),
+    pytest.param(
+        "delete_replaced",
+        {"channel_id": 55, "message_id": 9, "what": "attendance sheet", "division_name": "Pro"},
+        _DISCARD,
+        ["**Pro** — the old attendance sheet: it could not be deleted (in <#55>), and a league "
+         "admin discarded it; delete it by hand"],
+        id="the old attendance sheet's deletion, its link lost",
+    ),
+    pytest.param(
+        "delete_message",
+        {"channel_id": 66, "message_id": 7, "what": "round 5's standings", "kind": "standing",
+         "division_name": "Pro", "deletion_target": "the old standings"},
+        {**_DISCARD, "link": _STANDINGS_LINK},
+        [f"**Pro** — the old standings: it could not be deleted ({_STANDINGS_LINK}), and a "
+         "league admin discarded it; delete it by hand"],
+        id="the old standings' deletion, named by its payload",
+    ),
+    pytest.param(
+        "delete_message",
+        {"channel_id": 66, "message_id": 7, "what": "round 5's standings", "kind": "standing"},
+        {**_DISCARD, "link": _STANDINGS_LINK},
+        [],
+        id="a message's deletion naming nothing for core",
+    ),
+    pytest.param(
+        "delete_replaced",
+        {"channel_id": 44, "message_id": 3, "what": "calendar", "division_name": "Pro"},
+        {**_DISCARD, "link": "https://discord.com/channels/1/44/3"},
+        ["**Pro** — calendar: the earlier calendar could not be deleted "
+         "(https://discord.com/channels/1/44/3); delete it by hand"],
+        id="the old calendar's deletion, in its own words",
+    ),
+])
+def test_a_discarded_repost_or_old_post_deletion_is_named_by_its_payload(
+    name, payload, result, named
+):
+    """A cancellation's job a league admin discarded, read on its own: a repost of the standings or
+    the sheet is named by its `picture_target` with what redoes it (`redo`), in each of the three
+    forms a module hands. A repost that stopped after posting part of itself names that part, its
+    channel and its messages (a list, or a sheet's single id), to delete by hand, "first" where a
+    command is to post it again; one that posted nothing keeps the plain wording. Whether the
+    remedy is that the earlier post stands, so with no "first", core reads from the flag
+    `earlier_post_stands` the module sets on the repost, never from the words of its `redo`. A discarded
+    deletion of an old post is named by what it was, to delete by
+    hand: a replaced attendance sheet by its `what`, an old standings message by the
+    `deletion_target` its payload carries. A message's deletion carrying no such key stays
+    unnamed, and the calendar's own deletion keeps its words."""
+    from leaguebot.core.services.cancellations.cancellation_changes import not_notified
+    from leaguebot.framework.services.queue.change_types import OutcomeContext, StepView
+
+    ctx = OutcomeContext(
+        bot=None, db_path="", change_id=1, kind="season.round.cancel",
+        payload={"division_name": "Pro", "round_number": 3}, what="`/round cancel`",
+        actor_id=None, actor_name=None, named="Admin",
+        steps=(StepView(name, payload, result, True),),
+    )
+
+    assert [failure.describe() for failure in not_notified(ctx)] == named
 
 
 async def test_the_save_cannot_be_discarded_once_the_timed_work_is_removed(tmp_path):

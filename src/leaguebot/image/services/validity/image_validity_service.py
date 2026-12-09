@@ -369,8 +369,15 @@ def map_bearing_faults_of(root, template_key: str) -> list[str]:
     return faults
 
 
-#: The calendar's cancellation overlay, and the fields it is judged against (#175).
+#: The image types whose cancellation overlay is judged where it is drawn (#175, #814): the
+#: calendar, which veils a round's card and is cut down the page, and the three grids, which
+#: may veil a round's heading and are cut across it.
 _CALENDAR_KEY = "calendar_template"
+_GRID_KEYS = (
+    "standings_drivers_template",
+    "standings_constructors_template",
+    "attendance_template",
+)
 
 
 def _box_of(element) -> tuple[float, float, float, float] | None:
@@ -441,29 +448,38 @@ def _within(node, name: str) -> bool:
     return False
 
 
-def calendar_overlay_faults_of(root, template_key: str) -> list[str]:
-    """Every cancellation overlay of a calendar drawn where it cannot do its work (#175).
+def cancellation_overlay_faults_of(root, template_key: str) -> list[str]:
+    """Every cancellation overlay drawn where it cannot do its work (#175, #814).
 
     The overlay veils a round called off, and the render only keeps it or removes it — it
     never moves it, resizes it or restacks it. So where it is drawn is the whole of whether
     it works, and a fault shows itself for the first time in a league's channel the day a
     round is cancelled, which is exactly the moment not to discover it.
 
+    It applies to the calendar, whose overlay is mandatory, and to the three grid types, whose
+    overlay over a round's heading is optional: a grid template declaring none is not faulted
+    here, and a missing overlay is the catalogue's report to make on the calendar alone.
+
     Four rules, none of which depends on a transform being resolved. The first two are read
     off the tree itself; the last two compare the overlay against the fields of **its own
     round**, which share whatever transform their group carries, so a template authored in a
-    graphical editor is judged on the same terms as one written by hand.
+    graphical editor is judged on the same terms as one written by hand. The third reads the
+    round's crop point as the render cuts at it: a calendar's rounds are cut down the page, so
+    the veil is drawn above its vertical crop point; a grid's are cut across it, so the veil is
+    drawn left of its horizontal crop point.
     """
-    if template_key != _CALENDAR_KEY:
+    grid = template_key in _GRID_KEYS
+    if template_key != _CALENDAR_KEY and not grid:
         return []
 
     from leaguebot.image.utils.svg_fill import _element_x, _element_y
 
     catalogue = catalogue_for(template_key)
     try:
-        capacity = catalogue.capacity(root) or 0
+        capacity = (catalogue.column_capacity(root) if grid else catalogue.capacity(root)) or 0
     except CapacityError:
         return []  # Layer 2 reports an uncountable collection in its own terms.
+    crop_name = "horizontal" if grid else "vertical"
 
     index = FieldIndex(root)
     order = _document_positions(root)
@@ -481,7 +497,7 @@ def calendar_overlay_faults_of(root, template_key: str) -> list[str]:
         excluded = (
             f"round_{ordinal}_cancelled",
             f"round_{ordinal}_group",
-            f"round_{ordinal}_vertical_crop_point",
+            f"round_{ordinal}_{crop_name}_crop_point",
         )
         resolved = {
             name: index.resolve(name)
@@ -515,15 +531,19 @@ def calendar_overlay_faults_of(root, template_key: str) -> list[str]:
             )
             continue
 
-        # 3. Above its own crop point, read as the crop itself reads it.
-        crop = index.resolve(f"round_{ordinal}_vertical_crop_point")
-        crop_y = None if crop is None else _element_y(crop)
-        overlay_y = _element_y(overlay)
-        if crop_y is not None and overlay_y is not None and overlay_y >= crop_y:
+        # 3. Before its own crop point, read as the crop itself reads it: above it on the
+        #    calendar, left of it on a grid.
+        crop = index.resolve(f"round_{ordinal}_{crop_name}_crop_point")
+        read = _element_x if grid else _element_y
+        crop_at = None if crop is None else read(crop)
+        overlay_at_crop = read(overlay)
+        if crop_at is not None and overlay_at_crop is not None and overlay_at_crop >= crop_at:
+            where = "at or right of" if grid else "at or below"
+            draw = "left of" if grid else "above"
             faults.append(
-                f"`round_{ordinal}_cancelled` is drawn at or below "
-                f"`round_{ordinal}_vertical_crop_point`, where the cut removes it. Draw it "
-                f"above that point."
+                f"`round_{ordinal}_cancelled` is drawn {where} "
+                f"`round_{ordinal}_{crop_name}_crop_point`, where the cut removes it. Draw it "
+                f"{draw} that point."
             )
             continue
 
@@ -656,10 +676,10 @@ class CatalogueLayer:
 
         missing = sorted(name for name in mandatory if index.resolve(name) is None)
         if not missing:
-            # Where the calendar's cancellation overlays are drawn (#175). After the missing
+            # Where a cancellation overlay is drawn (#175, #814). After the missing
             # report, since a template lacking one wants telling that rather than where the
             # one it does not have is not drawn.
-            placement = calendar_overlay_faults_of(root, ctx.template_key)
+            placement = cancellation_overlay_faults_of(root, ctx.template_key)
             if placement:
                 # One fault a round, and a template drawn wrong is usually drawn wrong
                 # throughout, so the reason is capped as the missing-field report is: a

@@ -26,11 +26,14 @@ from leaguebot.core.models.round import RoundFormat, RoundStatus
 from leaguebot.core.models.team import SeatHolder
 from leaguebot.core.services.drivers.driver_service import driver_identities_on
 from leaguebot.core.services.drivers.team_service import TeamService
+from leaguebot.core.models.fault_source import FaultWords
+from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.modules.image_drawing import with_host_remedy
 from leaguebot.core.services.seasons.season_service import (
     RoundFacts,
     division_on,
     division_rounds_in_order_on,
+    live_season_on,
     round_facts_on,
     season_divisions_on,
 )
@@ -92,6 +95,7 @@ async def post_attendance_sheet(
     as_text: bool = False,
     drawing: ImageDrawing | None = None,
     driver_names_read: AwaitedHook | None = None,
+    season_cancelled: bool = False,
 ) -> PostedSheet | None:
     """Post a new sheet to the division's attendance channel, which replaces the prior one.
 
@@ -111,6 +115,12 @@ async def post_attendance_sheet(
     *as_text* leaves the graphic out, which is how a job retries (Constitution XIV rule 8).
     A fault of the name read (`read_driver_names`) is not caught here: it propagates and stops the
     job for Retry, on the text-only path too, since the text sheet is ordered by the same names.
+
+    **What puts a picture not drawn right** is worded by when the sheet is posted: `/attendance
+    sync` while the season is being raced; re-running the round's amendment once the season is
+    pending completion, which refuses the sync; and, where *season_cancelled* (the sheet is posted
+    by a season's cancellation, the season being cancelled after), that nothing does and the text
+    sheet stands (`_put_right_lines`).
 
     *drawing* is the image module's, which the graphic is asked of; none draws no picture, as
     *as_text* does. What it hands back, the render's notices and the fault of a picture that was
@@ -286,6 +296,7 @@ async def post_attendance_sheet(
             cfg_row=cfg_row,
             occasion=occasion,
             faults=faults,
+            season_cancelled=season_cancelled,
         )
     )
 
@@ -614,6 +625,7 @@ async def _sheet_attachment(
     driver_names_read: AwaitedHook | None = None,
     display_names: dict[int, str] | None = None,
     lines: list[str] | None = None,
+    season_cancelled: bool = False,
 ):
     """The sheet graphic to attach, or None to post the textual sheet alone.
 
@@ -746,10 +758,7 @@ async def _sheet_attachment(
         label = _sheet_label(division_name, facts, occasion, round_id)
         picture, drawn = await drawing.draw_attendance_sheet(sheet, what=label)
         if lines is not None:
-            lines.extend(
-                with_host_remedy(line, then="run `/attendance sync` to post the sheet again")
-                for line in drawn
-            )
+            lines.extend(await _put_right_lines(db_path, drawn, season_cancelled=season_cancelled))
         return picture
     except Exception as exc:  # noqa: BLE001 — the sheet must post whatever happens here
         _stop_on_unreadable_grid(exc)
@@ -763,6 +772,38 @@ async def _sheet_attachment(
             f"{drawing.drawing_fault(exc)}",
         )
         return None
+
+
+#: What posts a sheet's picture again while the season is being raced, and once it is pending
+#: completion, `/attendance sync` being refused then.
+_SYNC_THEN = "run `/attendance sync` to post the sheet again"
+_AMEND_THEN = "re-run the round's amendment with `/results rounds amend`"
+#: What a season's cancellation has instead, no command posting a sheet once the season is cancelled.
+_NOTHING_PUTS_IT_RIGHT = (
+    "nothing does; no command posts the picture again now the season is cancelled, and the text "
+    "attendance sheet stands"
+)
+
+
+async def _put_right_lines(
+    db_path: str, drawn: Sequence[str], *, season_cancelled: bool
+) -> tuple[str, ...]:
+    """*drawn*, the lines the sheet's drawing handed back, each of a picture not drawn given what
+    puts it right: where *season_cancelled*, that nothing does, with no word of where the fault
+    lies, as the calendar's line has it; otherwise,
+    where Inkscape is not installed, the command that posts the sheet again, which is the round's
+    amendment once the season is pending completion and `/attendance sync` is refused."""
+    if season_cancelled:
+        return tuple(
+            f"{line} To put it right: {_NOTHING_PUTS_IT_RIGHT}"
+            if isinstance(line, FaultWords) else line
+            for line in drawn
+        )
+    async with get_connection(db_path) as db:
+        season = await live_season_on(db)
+    pending = season is not None and season.stage is SeasonStage.PENDING_COMPLETION
+    then = _AMEND_THEN if pending else _SYNC_THEN
+    return tuple(with_host_remedy(line, then=then) for line in drawn)
 
 
 def _note(faults: list[str] | None, clause: str) -> None:
@@ -842,6 +883,7 @@ async def _round_grid(
                         track=track_name,
                         country=getattr(record, "country", None) if record else None,
                         mystery=mystery,
+                        cancelled=rnd.status == RoundStatus.CANCELLED.value,
                     )
                 )
 

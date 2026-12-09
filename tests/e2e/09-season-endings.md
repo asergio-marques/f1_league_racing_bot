@@ -149,7 +149,8 @@ every division before it records the season's end (`cancellation_changes`, `seas
      `📢 **Season Cancelled**` with `No further weather forecasts will be posted this season.`; in
      `#dN-results` `📢 **Season Cancelled**` with `No further results will be posted this season.`;
      in `#dN-calendar` the calendar posted again, every round cancelled, and the old one deleted.
-     Nothing in `#dN-lineup`, `#dN-standings` or `#dN-attendance`.
+     Nothing in `#dN-lineup`, `#dN-standings` or `#dN-attendance`: no round has been raced, so
+     neither the standings nor the attendance sheet is posted again.
    - **Roles:** none taken. Fake drivers hold none.
    - **Log:** `<you> | /season cancel | Success`, and nothing beneath it: no check-in call stood.
 

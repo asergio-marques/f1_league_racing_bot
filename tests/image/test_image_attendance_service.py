@@ -608,6 +608,51 @@ def test_more_rounds_than_the_template_declares_is_fatal_and_names_them():
     assert "3" in str(exc.value)
 
 
+def test_a_cancelled_round_keeps_its_heading_overlay_and_a_live_one_loses_it():
+    """Rounds 1 and 2 under a sheet veiling both headings, round 2 cancelled: round 2 keeps its
+    overlay and round 1 loses it, and round 2's number and flag are filled all the same."""
+    drawing = resolve_drawing(
+        division_name="D",
+        round_number=1,
+        records=_records((1, 4, {1: 2}, False)),
+        display_names={1: "A"},
+        rounds=[
+            RoundHeading(1, "1", "Albert Park Circuit", "Australia"),
+            RoundHeading(2, "2", "Silverstone Circuit", "United Kingdom", cancelled=True),
+        ],
+    )
+    spec = build_fill_spec(
+        drawing,
+        _sheet_svg(rows=1, rounds=2, extras=("round_1_cancelled", "round_2_cancelled")),
+    )
+
+    assert "round_1_cancelled" in spec.remove
+    assert "round_2_cancelled" not in spec.remove
+    assert "round_2_cancelled" not in spec.text
+    assert "round_2_cancelled" not in spec.empty
+    assert spec.text["round_2_number"] == "2"
+    assert spec.image_data["round_2_flag"] == ("flag", "United Kingdom")
+
+
+def test_a_template_declaring_no_overlay_draws_a_cancelled_round_as_before():
+    """A sheet drawing no ``round_<z>_cancelled``, its one round cancelled: the heading is drawn
+    as any other, and the spec names no overlay to keep or remove."""
+    drawing = resolve_drawing(
+        division_name="D",
+        round_number=1,
+        records=_records((1, 4, {}, False)),
+        display_names={1: "A"},
+        rounds=[RoundHeading(1, "1", "Silverstone Circuit", "United Kingdom", cancelled=True)],
+    )
+    spec = build_fill_spec(drawing, _sheet_svg(rows=1, rounds=1))
+
+    assert spec.text["round_1_number"] == "1"
+    assert spec.image_data["round_1_flag"] == ("flag", "United Kingdom")
+    for field_ids in (spec.remove, spec.empty, spec.empty_quietly, spec.off_canvas):
+        assert "round_1_cancelled" not in field_ids
+    assert "round_1_cancelled" not in spec.text
+
+
 def test_a_rounds_image_is_resolved_from_its_track():
     drawing = resolve_drawing(
         division_name="D",

@@ -1270,72 +1270,120 @@
     <text id="round_1_number" inkscape:label="round_1_number" class="rnum" x="485" y="278" text-anchor="middle" style="font-variant-numeric:tabular-nums">1</text>
     <image id="round_1_flag" inkscape:label="round_1_flag" x="475" y="289.333" width="20" height="13.3333" preserveAspectRatio="xMidYMid meet"/>
     <rect id="round_1_horizontal_crop_point" inkscape:label="round_1_horizontal_crop_point" x="510" y="252" width="240" height="0" fill="none"/>
+    <g id="round_1_cancelled" inkscape:label="round_1_cancelled">
+      <path d="M 461 264 h 48 v 46 h -48 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 473.8 272.8 L 493.8 302.8 L 496.2 301.2 L 476.2 271.2 Z M 493.8 271.2 L 473.8 301.2 L 476.2 302.8 L 496.2 272.8 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_2_group" inkscape:label="round_2_group">
     <line x1="510" y1="262" x2="510" y2="1936" stroke="#262B33" stroke-width="1"/>
     <text id="round_2_number" inkscape:label="round_2_number" class="rnum" x="535" y="278" text-anchor="middle" style="font-variant-numeric:tabular-nums">2</text>
     <image id="round_2_flag" inkscape:label="round_2_flag" x="525" y="289.333" width="20" height="13.3333" preserveAspectRatio="xMidYMid meet"/>
     <rect id="round_2_horizontal_crop_point" inkscape:label="round_2_horizontal_crop_point" x="560" y="252" width="240" height="0" fill="none"/>
+    <g id="round_2_cancelled" inkscape:label="round_2_cancelled">
+      <path d="M 511 264 h 48 v 46 h -48 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 523.8 272.8 L 543.8 302.8 L 546.2 301.2 L 526.2 271.2 Z M 543.8 271.2 L 523.8 301.2 L 526.2 302.8 L 546.2 272.8 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_3_group" inkscape:label="round_3_group">
     <line x1="560" y1="262" x2="560" y2="1936" stroke="#262B33" stroke-width="1"/>
     <text id="round_3_number" inkscape:label="round_3_number" class="rnum" x="585" y="278" text-anchor="middle" style="font-variant-numeric:tabular-nums">3</text>
     <image id="round_3_flag" inkscape:label="round_3_flag" x="575" y="289.333" width="20" height="13.3333" preserveAspectRatio="xMidYMid meet"/>
     <rect id="round_3_horizontal_crop_point" inkscape:label="round_3_horizontal_crop_point" x="610" y="252" width="240" height="0" fill="none"/>
+    <g id="round_3_cancelled" inkscape:label="round_3_cancelled">
+      <path d="M 561 264 h 48 v 46 h -48 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 573.8 272.8 L 593.8 302.8 L 596.2 301.2 L 576.2 271.2 Z M 593.8 271.2 L 573.8 301.2 L 576.2 302.8 L 596.2 272.8 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_4_group" inkscape:label="round_4_group">
     <line x1="610" y1="262" x2="610" y2="1936" stroke="#262B33" stroke-width="1"/>
     <text id="round_4_number" inkscape:label="round_4_number" class="rnum" x="635" y="278" text-anchor="middle" style="font-variant-numeric:tabular-nums">4</text>
     <image id="round_4_flag" inkscape:label="round_4_flag" x="625" y="289.333" width="20" height="13.3333" preserveAspectRatio="xMidYMid meet"/>
     <rect id="round_4_horizontal_crop_point" inkscape:label="round_4_horizontal_crop_point" x="660" y="252" width="240" height="0" fill="none"/>
+    <g id="round_4_cancelled" inkscape:label="round_4_cancelled">
+      <path d="M 611 264 h 48 v 46 h -48 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 623.8 272.8 L 643.8 302.8 L 646.2 301.2 L 626.2 271.2 Z M 643.8 271.2 L 623.8 301.2 L 626.2 302.8 L 646.2 272.8 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_5_group" inkscape:label="round_5_group">
     <line x1="660" y1="262" x2="660" y2="1936" stroke="#262B33" stroke-width="1"/>
     <text id="round_5_number" inkscape:label="round_5_number" class="rnum" x="685" y="278" text-anchor="middle" style="font-variant-numeric:tabular-nums">5</text>
     <image id="round_5_flag" inkscape:label="round_5_flag" x="675" y="289.333" width="20" height="13.3333" preserveAspectRatio="xMidYMid meet"/>
     <rect id="round_5_horizontal_crop_point" inkscape:label="round_5_horizontal_crop_point" x="710" y="252" width="240" height="0" fill="none"/>
+    <g id="round_5_cancelled" inkscape:label="round_5_cancelled">
+      <path d="M 661 264 h 48 v 46 h -48 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 673.8 272.8 L 693.8 302.8 L 696.2 301.2 L 676.2 271.2 Z M 693.8 271.2 L 673.8 301.2 L 676.2 302.8 L 696.2 272.8 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_6_group" inkscape:label="round_6_group">
     <line x1="710" y1="262" x2="710" y2="1936" stroke="#262B33" stroke-width="1"/>
     <text id="round_6_number" inkscape:label="round_6_number" class="rnum" x="735" y="278" text-anchor="middle" style="font-variant-numeric:tabular-nums">6</text>
     <image id="round_6_flag" inkscape:label="round_6_flag" x="725" y="289.333" width="20" height="13.3333" preserveAspectRatio="xMidYMid meet"/>
     <rect id="round_6_horizontal_crop_point" inkscape:label="round_6_horizontal_crop_point" x="760" y="252" width="240" height="0" fill="none"/>
+    <g id="round_6_cancelled" inkscape:label="round_6_cancelled">
+      <path d="M 711 264 h 48 v 46 h -48 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 723.8 272.8 L 743.8 302.8 L 746.2 301.2 L 726.2 271.2 Z M 743.8 271.2 L 723.8 301.2 L 726.2 302.8 L 746.2 272.8 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_7_group" inkscape:label="round_7_group">
     <line x1="760" y1="262" x2="760" y2="1936" stroke="#262B33" stroke-width="1"/>
     <text id="round_7_number" inkscape:label="round_7_number" class="rnum" x="785" y="278" text-anchor="middle" style="font-variant-numeric:tabular-nums">7</text>
     <image id="round_7_flag" inkscape:label="round_7_flag" x="775" y="289.333" width="20" height="13.3333" preserveAspectRatio="xMidYMid meet"/>
     <rect id="round_7_horizontal_crop_point" inkscape:label="round_7_horizontal_crop_point" x="810" y="252" width="240" height="0" fill="none"/>
+    <g id="round_7_cancelled" inkscape:label="round_7_cancelled">
+      <path d="M 761 264 h 48 v 46 h -48 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 773.8 272.8 L 793.8 302.8 L 796.2 301.2 L 776.2 271.2 Z M 793.8 271.2 L 773.8 301.2 L 776.2 302.8 L 796.2 272.8 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_8_group" inkscape:label="round_8_group">
     <line x1="810" y1="262" x2="810" y2="1936" stroke="#262B33" stroke-width="1"/>
     <text id="round_8_number" inkscape:label="round_8_number" class="rnum" x="835" y="278" text-anchor="middle" style="font-variant-numeric:tabular-nums">8</text>
     <image id="round_8_flag" inkscape:label="round_8_flag" x="825" y="289.333" width="20" height="13.3333" preserveAspectRatio="xMidYMid meet"/>
     <rect id="round_8_horizontal_crop_point" inkscape:label="round_8_horizontal_crop_point" x="860" y="252" width="240" height="0" fill="none"/>
+    <g id="round_8_cancelled" inkscape:label="round_8_cancelled">
+      <path d="M 811 264 h 48 v 46 h -48 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 823.8 272.8 L 843.8 302.8 L 846.2 301.2 L 826.2 271.2 Z M 843.8 271.2 L 823.8 301.2 L 826.2 302.8 L 846.2 272.8 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_9_group" inkscape:label="round_9_group">
     <line x1="860" y1="262" x2="860" y2="1936" stroke="#262B33" stroke-width="1"/>
     <text id="round_9_number" inkscape:label="round_9_number" class="rnum" x="885" y="278" text-anchor="middle" style="font-variant-numeric:tabular-nums">9</text>
     <image id="round_9_flag" inkscape:label="round_9_flag" x="875" y="289.333" width="20" height="13.3333" preserveAspectRatio="xMidYMid meet"/>
     <rect id="round_9_horizontal_crop_point" inkscape:label="round_9_horizontal_crop_point" x="910" y="252" width="240" height="0" fill="none"/>
+    <g id="round_9_cancelled" inkscape:label="round_9_cancelled">
+      <path d="M 861 264 h 48 v 46 h -48 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 873.8 272.8 L 893.8 302.8 L 896.2 301.2 L 876.2 271.2 Z M 893.8 271.2 L 873.8 301.2 L 876.2 302.8 L 896.2 272.8 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_10_group" inkscape:label="round_10_group">
     <line x1="910" y1="262" x2="910" y2="1936" stroke="#262B33" stroke-width="1"/>
     <text id="round_10_number" inkscape:label="round_10_number" class="rnum" x="935" y="278" text-anchor="middle" style="font-variant-numeric:tabular-nums">10</text>
     <image id="round_10_flag" inkscape:label="round_10_flag" x="925" y="289.333" width="20" height="13.3333" preserveAspectRatio="xMidYMid meet"/>
     <rect id="round_10_horizontal_crop_point" inkscape:label="round_10_horizontal_crop_point" x="960" y="252" width="240" height="0" fill="none"/>
+    <g id="round_10_cancelled" inkscape:label="round_10_cancelled">
+      <path d="M 911 264 h 48 v 46 h -48 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 923.8 272.8 L 943.8 302.8 L 946.2 301.2 L 926.2 271.2 Z M 943.8 271.2 L 923.8 301.2 L 926.2 302.8 L 946.2 272.8 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_11_group" inkscape:label="round_11_group">
     <line x1="960" y1="262" x2="960" y2="1936" stroke="#262B33" stroke-width="1"/>
     <text id="round_11_number" inkscape:label="round_11_number" class="rnum" x="985" y="278" text-anchor="middle" style="font-variant-numeric:tabular-nums">11</text>
     <image id="round_11_flag" inkscape:label="round_11_flag" x="975" y="289.333" width="20" height="13.3333" preserveAspectRatio="xMidYMid meet"/>
     <rect id="round_11_horizontal_crop_point" inkscape:label="round_11_horizontal_crop_point" x="1010" y="252" width="240" height="0" fill="none"/>
+    <g id="round_11_cancelled" inkscape:label="round_11_cancelled">
+      <path d="M 961 264 h 48 v 46 h -48 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 973.8 272.8 L 993.8 302.8 L 996.2 301.2 L 976.2 271.2 Z M 993.8 271.2 L 973.8 301.2 L 976.2 302.8 L 996.2 272.8 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_12_group" inkscape:label="round_12_group">
     <line x1="1010" y1="262" x2="1010" y2="1936" stroke="#262B33" stroke-width="1"/>
     <text id="round_12_number" inkscape:label="round_12_number" class="rnum" x="1035" y="278" text-anchor="middle" style="font-variant-numeric:tabular-nums">12</text>
     <image id="round_12_flag" inkscape:label="round_12_flag" x="1025" y="289.333" width="20" height="13.3333" preserveAspectRatio="xMidYMid meet"/>
     <rect id="round_12_horizontal_crop_point" inkscape:label="round_12_horizontal_crop_point" x="1060" y="252" width="240" height="0" fill="none"/>
+    <g id="round_12_cancelled" inkscape:label="round_12_cancelled">
+      <path d="M 1011 264 h 48 v 46 h -48 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 1023.8 272.8 L 1043.8 302.8 L 1046.2 301.2 L 1026.2 271.2 Z M 1043.8 271.2 L 1023.8 301.2 L 1026.2 302.8 L 1046.2 272.8 Z" fill="#E8113C"/>
+    </g>
   </g>
 
   <!--  footer  -->

@@ -379,6 +379,26 @@ def test_the_calendar_cards_tile_without_overlapping():
         assert top + height <= next_top, (top, height, next_top)
 
 
+@pytest.mark.parametrize(
+    "template",
+    ["standings_drivers_template", "standings_constructors_template", "attendance_template"],
+)
+def test_every_shipped_grid_template_veils_every_round(template):
+    """A league sees a cancelled round on its standings and its attendance sheet with no
+    artwork of its own: every round heading the shipped grid draws carries its veil."""
+    from leaguebot.image.models.image_catalogues import catalogue_for
+    from leaguebot.image.utils.svg_document import FieldIndex
+
+    root = etree.parse(str(RESOURCES / "templates" / f"{template}.svg")).getroot()
+    declared = FieldIndex(root).declared()
+    capacity = catalogue_for(template).column_capacity(root)
+    assert capacity == 12
+    assert [
+        ordinal for ordinal in range(1, capacity + 1)
+        if f"round_{ordinal}_cancelled" not in declared
+    ] == []
+
+
 def test_the_last_calendar_crop_point_sits_at_the_declared_height():
     """A division filling the file must be drawn whole — the crop may not cut into it."""
     root = etree.parse(str(RESOURCES / "templates" / f"{CALENDAR}.svg")).getroot()

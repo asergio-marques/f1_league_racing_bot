@@ -183,10 +183,16 @@ def sign_up_to_rounds_called_off(bot: "LeagueBot") -> None:
 
 
 def sign_up_to_cancellation_notices(bot: "LeagueBot") -> None:
-    """Sign results' note up to the hook the notices told of a division are gathered through."""
+    """Sign results' note, then the repost of its latest standings, up to the hook the notices told
+    of a division are gathered through. They are two subscribers, in that order: the note
+    (`cancellation_notice.notices_on`) posts the call's note in the results and standings
+    channels, and the repost (`standings_redraw.redraw_on`) plans the latest raced round's
+    standings posted again, before the division's calendar."""
     from leaguebot.results.services.publishing import cancellation_notice as results_cancellation_notice
+    from leaguebot.results.services.publishing import standings_redraw
 
     bot.cancellation_notices.subscribe(results_cancellation_notice.notices_on)
+    bot.cancellation_notices.subscribe(standings_redraw.redraw_on)
 
 
 def sign_up_to_cancellation_steps(bot: "LeagueBot") -> None:
@@ -198,14 +204,21 @@ def sign_up_to_cancellation_steps(bot: "LeagueBot") -> None:
 
 
 def sign_up_to_cancellation_notice_steps(bot: "LeagueBot") -> None:
-    """Sign results' notice of a cancellation up to the hook the steps a cancellation plans are
-    gathered through."""
+    """Sign results' notice of a cancellation, and the jobs of its standings' repost, up to the hook
+    the steps a cancellation plans are gathered through."""
     from leaguebot.results.services.publishing import cancellation_notice as results_cancellation_notice
+    from leaguebot.results.services.publishing import standings_redraw
 
     bot.cancellation_steps.subscribe(partial(
         results_cancellation_notice.notify_results_steps,
         modules=bot.module_service,
         seasons=bot.season_service,
+    ))
+    bot.cancellation_steps.subscribe(partial(
+        standings_redraw.redraw_steps,
+        drawing=as_image_drawing(bot.image_drawing),
+        modules=bot.module_service,
+        driver_names_read=bot.driver_names_read,
     ))
 
 

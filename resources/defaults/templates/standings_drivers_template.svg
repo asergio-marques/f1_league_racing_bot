@@ -6990,6 +6990,10 @@
     <text class="colhead" x="488" y="318" text-anchor="middle">S</text>
     <text class="colhead" x="542" y="318" text-anchor="middle">F</text>
     <rect id="round_1_horizontal_crop_point" inkscape:label="round_1_horizontal_crop_point" x="570" y="252" width="48" height="0" fill="none"/>
+    <g id="round_1_cancelled" inkscape:label="round_1_cancelled">
+      <path d="M 461 264 h 108 v 62 h -108 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 474.3 273.3 L 554.3 319.3 L 555.7 316.7 L 475.7 270.7 Z M 554.3 270.7 L 474.3 316.7 L 475.7 319.3 L 555.7 273.3 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_2_group" inkscape:label="round_2_group">
     <line x1="570" y1="262" x2="570" y2="1936" stroke="#262B33" stroke-width="1"/>
@@ -6998,6 +7002,10 @@
     <text class="colhead" x="598" y="318" text-anchor="middle">S</text>
     <text class="colhead" x="652" y="318" text-anchor="middle">F</text>
     <rect id="round_2_horizontal_crop_point" inkscape:label="round_2_horizontal_crop_point" x="680" y="252" width="48" height="0" fill="none"/>
+    <g id="round_2_cancelled" inkscape:label="round_2_cancelled">
+      <path d="M 571 264 h 108 v 62 h -108 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 584.3 273.3 L 664.3 319.3 L 665.7 316.7 L 585.7 270.7 Z M 664.3 270.7 L 584.3 316.7 L 585.7 319.3 L 665.7 273.3 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_3_group" inkscape:label="round_3_group">
     <line x1="680" y1="262" x2="680" y2="1936" stroke="#262B33" stroke-width="1"/>
@@ -7006,6 +7014,10 @@
     <text class="colhead" x="708" y="318" text-anchor="middle">S</text>
     <text class="colhead" x="762" y="318" text-anchor="middle">F</text>
     <rect id="round_3_horizontal_crop_point" inkscape:label="round_3_horizontal_crop_point" x="790" y="252" width="48" height="0" fill="none"/>
+    <g id="round_3_cancelled" inkscape:label="round_3_cancelled">
+      <path d="M 681 264 h 108 v 62 h -108 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 694.3 273.3 L 774.3 319.3 L 775.7 316.7 L 695.7 270.7 Z M 774.3 270.7 L 694.3 316.7 L 695.7 319.3 L 775.7 273.3 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_4_group" inkscape:label="round_4_group">
     <line x1="790" y1="262" x2="790" y2="1936" stroke="#262B33" stroke-width="1"/>
@@ -7014,6 +7026,10 @@
     <text class="colhead" x="818" y="318" text-anchor="middle">S</text>
     <text class="colhead" x="872" y="318" text-anchor="middle">F</text>
     <rect id="round_4_horizontal_crop_point" inkscape:label="round_4_horizontal_crop_point" x="900" y="252" width="48" height="0" fill="none"/>
+    <g id="round_4_cancelled" inkscape:label="round_4_cancelled">
+      <path d="M 791 264 h 108 v 62 h -108 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 804.3 273.3 L 884.3 319.3 L 885.7 316.7 L 805.7 270.7 Z M 884.3 270.7 L 804.3 316.7 L 805.7 319.3 L 885.7 273.3 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_5_group" inkscape:label="round_5_group">
     <line x1="900" y1="262" x2="900" y2="1936" stroke="#262B33" stroke-width="1"/>
@@ -7022,6 +7038,10 @@
     <text class="colhead" x="928" y="318" text-anchor="middle">S</text>
     <text class="colhead" x="982" y="318" text-anchor="middle">F</text>
     <rect id="round_5_horizontal_crop_point" inkscape:label="round_5_horizontal_crop_point" x="1010" y="252" width="48" height="0" fill="none"/>
+    <g id="round_5_cancelled" inkscape:label="round_5_cancelled">
+      <path d="M 901 264 h 108 v 62 h -108 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 914.3 273.3 L 994.3 319.3 L 995.7 316.7 L 915.7 270.7 Z M 994.3 270.7 L 914.3 316.7 L 915.7 319.3 L 995.7 273.3 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_6_group" inkscape:label="round_6_group">
     <line x1="1010" y1="262" x2="1010" y2="1936" stroke="#262B33" stroke-width="1"/>
@@ -7030,6 +7050,10 @@
     <text class="colhead" x="1038" y="318" text-anchor="middle">S</text>
     <text class="colhead" x="1092" y="318" text-anchor="middle">F</text>
     <rect id="round_6_horizontal_crop_point" inkscape:label="round_6_horizontal_crop_point" x="1120" y="252" width="48" height="0" fill="none"/>
+    <g id="round_6_cancelled" inkscape:label="round_6_cancelled">
+      <path d="M 1011 264 h 108 v 62 h -108 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 1024.3 273.3 L 1104.3 319.3 L 1105.7 316.7 L 1025.7 270.7 Z M 1104.3 270.7 L 1024.3 316.7 L 1025.7 319.3 L 1105.7 273.3 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_7_group" inkscape:label="round_7_group">
     <line x1="1120" y1="262" x2="1120" y2="1936" stroke="#262B33" stroke-width="1"/>
@@ -7038,6 +7062,10 @@
     <text class="colhead" x="1148" y="318" text-anchor="middle">S</text>
     <text class="colhead" x="1202" y="318" text-anchor="middle">F</text>
     <rect id="round_7_horizontal_crop_point" inkscape:label="round_7_horizontal_crop_point" x="1230" y="252" width="48" height="0" fill="none"/>
+    <g id="round_7_cancelled" inkscape:label="round_7_cancelled">
+      <path d="M 1121 264 h 108 v 62 h -108 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 1134.3 273.3 L 1214.3 319.3 L 1215.7 316.7 L 1135.7 270.7 Z M 1214.3 270.7 L 1134.3 316.7 L 1135.7 319.3 L 1215.7 273.3 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_8_group" inkscape:label="round_8_group">
     <line x1="1230" y1="262" x2="1230" y2="1936" stroke="#262B33" stroke-width="1"/>
@@ -7046,6 +7074,10 @@
     <text class="colhead" x="1258" y="318" text-anchor="middle">S</text>
     <text class="colhead" x="1312" y="318" text-anchor="middle">F</text>
     <rect id="round_8_horizontal_crop_point" inkscape:label="round_8_horizontal_crop_point" x="1340" y="252" width="48" height="0" fill="none"/>
+    <g id="round_8_cancelled" inkscape:label="round_8_cancelled">
+      <path d="M 1231 264 h 108 v 62 h -108 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 1244.3 273.3 L 1324.3 319.3 L 1325.7 316.7 L 1245.7 270.7 Z M 1324.3 270.7 L 1244.3 316.7 L 1245.7 319.3 L 1325.7 273.3 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_9_group" inkscape:label="round_9_group">
     <line x1="1340" y1="262" x2="1340" y2="1936" stroke="#262B33" stroke-width="1"/>
@@ -7054,6 +7086,10 @@
     <text class="colhead" x="1368" y="318" text-anchor="middle">S</text>
     <text class="colhead" x="1422" y="318" text-anchor="middle">F</text>
     <rect id="round_9_horizontal_crop_point" inkscape:label="round_9_horizontal_crop_point" x="1450" y="252" width="48" height="0" fill="none"/>
+    <g id="round_9_cancelled" inkscape:label="round_9_cancelled">
+      <path d="M 1341 264 h 108 v 62 h -108 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 1354.3 273.3 L 1434.3 319.3 L 1435.7 316.7 L 1355.7 270.7 Z M 1434.3 270.7 L 1354.3 316.7 L 1355.7 319.3 L 1435.7 273.3 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_10_group" inkscape:label="round_10_group">
     <line x1="1450" y1="262" x2="1450" y2="1936" stroke="#262B33" stroke-width="1"/>
@@ -7062,6 +7098,10 @@
     <text class="colhead" x="1478" y="318" text-anchor="middle">S</text>
     <text class="colhead" x="1532" y="318" text-anchor="middle">F</text>
     <rect id="round_10_horizontal_crop_point" inkscape:label="round_10_horizontal_crop_point" x="1560" y="252" width="48" height="0" fill="none"/>
+    <g id="round_10_cancelled" inkscape:label="round_10_cancelled">
+      <path d="M 1451 264 h 108 v 62 h -108 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 1464.3 273.3 L 1544.3 319.3 L 1545.7 316.7 L 1465.7 270.7 Z M 1544.3 270.7 L 1464.3 316.7 L 1465.7 319.3 L 1545.7 273.3 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_11_group" inkscape:label="round_11_group">
     <line x1="1560" y1="262" x2="1560" y2="1936" stroke="#262B33" stroke-width="1"/>
@@ -7070,6 +7110,10 @@
     <text class="colhead" x="1588" y="318" text-anchor="middle">S</text>
     <text class="colhead" x="1642" y="318" text-anchor="middle">F</text>
     <rect id="round_11_horizontal_crop_point" inkscape:label="round_11_horizontal_crop_point" x="1670" y="252" width="48" height="0" fill="none"/>
+    <g id="round_11_cancelled" inkscape:label="round_11_cancelled">
+      <path d="M 1561 264 h 108 v 62 h -108 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 1574.3 273.3 L 1654.3 319.3 L 1655.7 316.7 L 1575.7 270.7 Z M 1654.3 270.7 L 1574.3 316.7 L 1575.7 319.3 L 1655.7 273.3 Z" fill="#E8113C"/>
+    </g>
   </g>
   <g id="round_12_group" inkscape:label="round_12_group">
     <line x1="1670" y1="262" x2="1670" y2="1936" stroke="#262B33" stroke-width="1"/>
@@ -7078,6 +7122,10 @@
     <text class="colhead" x="1698" y="318" text-anchor="middle">S</text>
     <text class="colhead" x="1752" y="318" text-anchor="middle">F</text>
     <rect id="round_12_horizontal_crop_point" inkscape:label="round_12_horizontal_crop_point" x="1780" y="252" width="48" height="0" fill="none"/>
+    <g id="round_12_cancelled" inkscape:label="round_12_cancelled">
+      <path d="M 1671 264 h 108 v 62 h -108 Z" fill="#0B0D10" fill-opacity="0.86"/>
+      <path d="M 1684.3 273.3 L 1764.3 319.3 L 1765.7 316.7 L 1685.7 270.7 Z M 1764.3 270.7 L 1684.3 316.7 L 1685.7 319.3 L 1765.7 273.3 Z" fill="#E8113C"/>
+    </g>
   </g>
 
   <!--  footer  -->

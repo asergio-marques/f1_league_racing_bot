@@ -213,6 +213,11 @@ class RoundHeading:
     #: is the module's own datum in place of the country, and no track is named.
     mystery: bool = False
 
+    #: Whether the round is recorded as cancelled, which the builder says from the round's
+    #: status. The heading is drawn as any other either way; this decides only whether the
+    #: template's optional ``round_<z>_cancelled`` overlay is kept or removed.
+    cancelled: bool = False
+
     def __post_init__(self) -> None:
         if self.mystery:
             object.__setattr__(self, "country", MYSTERY_DATUM)

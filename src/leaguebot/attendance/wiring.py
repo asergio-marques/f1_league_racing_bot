@@ -164,19 +164,25 @@ def sign_up_to_rounds_called_off(bot: "LeagueBot") -> None:
 
 
 def sign_up_to_cancellation_notices(bot: "LeagueBot") -> None:
-    """Sign attendance's check-in notice up to the hook the notices told of a division are read
-    through."""
+    """Sign attendance's check-in notice, then the repost of its live sheet, up to the hook the
+    notices told of a division are read through. They are two subscribers, in that order: the
+    notice (`cancellation_notice.notices_on`) tells the check-in channel, and the repost
+    (`sheet_redraw.redraw_on`) plans the division's live sheet posted again, before the division's
+    other modules' notes and its calendar."""
     from leaguebot.attendance.services.hooks import cancellation_notice
+    from leaguebot.attendance.services.sheet import sheet_redraw
 
     bot.cancellation_notices.subscribe(cancellation_notice.notices_on)
+    bot.cancellation_notices.subscribe(sheet_redraw.redraw_on)
 
 
 def sign_up_to_cancellation_steps(bot: "LeagueBot") -> None:
     """Sign attendance's steps up to the hook the steps a cancellation plans are read through, in
     the order they run: the take-down of a call, the reading of a round's check-in record, then
-    attendance's own notice."""
+    attendance's own notice and the job of its sheet's repost."""
     from leaguebot.attendance.services.hooks import cancellation_notice
     from leaguebot.attendance.services.check_in import check_in_clean_up, check_in_record
+    from leaguebot.attendance.services.sheet import sheet_redraw
 
     bot.cancellation_steps.subscribe(partial(
         check_in_clean_up.take_down_steps,
@@ -192,6 +198,12 @@ def sign_up_to_cancellation_steps(bot: "LeagueBot") -> None:
         cancellation_notice.notify_checkin_steps,
         modules=bot.module_service,
         seasons=bot.season_service,
+    ))
+    bot.cancellation_steps.subscribe(partial(
+        sheet_redraw.redraw_steps,
+        modules=bot.module_service,
+        drawing=as_image_drawing(bot.image_drawing),
+        driver_names_read=bot.driver_names_read,
     ))
 
 

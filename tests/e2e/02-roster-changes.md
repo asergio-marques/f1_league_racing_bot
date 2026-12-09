@@ -512,7 +512,9 @@ roster change posts nothing, and in placements no lineup is posted until approva
         ```
       - `#dN-calendar`: the division's calendar, posted again as a picture with its three rounds
         cancelled, and the calendar posted at the base's approval deleted.
-      - Nothing in `#dN-lineup`, `#dN-standings` or `#dN-attendance`: their pictures stay.
+      - Nothing in `#dN-lineup`, `#dN-standings` or `#dN-attendance`: their pictures stay. No
+        round has been raced, so neither the standings nor the attendance sheet is posted again:
+        the opening classification and the opening sheet stand.
       The order is per division, in tier order: the check-in notice, the weather note, the
       results note, then the calendar, as the modules sign up to the cancellation notices.
       > UNVERIFIED: how the calendar draws a cancelled round.

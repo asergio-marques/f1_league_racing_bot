@@ -94,6 +94,7 @@ from leaguebot.core.services.seasons.season_lifecycle_service import WIND_DOWN, 
 from leaguebot.core.services.seasons.season_service import set_round_status_on
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.league_server import league_guild
+from leaguebot.results.services.publishing.standings_redraw import REDRAW_STANDINGS
 from leaguebot.results.services.review import review_posting
 from leaguebot.results.services.module.module_switch_settings import results_enabled_on
 from leaguebot.results.services.review.review_posting import (
@@ -720,10 +721,14 @@ def submission_all_cancelled_change(
             await review_posting.plan_posts(db, round_id, label="", later_rounds=True)
             if held else []
         )
+        # A round's standings the later rounds' repost posts already are not posted a second time
+        # by the cancellation's own repost of the latest standings.
+        reposted = {int(step.payload["round_id"]) for step in reposts}
         by_notices = [
             step
             for planned in ended.notices
             for step in (*planned.steps, *planned.after_with_division)
+            if not (step.name == REDRAW_STANDINGS and int(step.payload["round_id"]) in reposted)
         ]
         check_in_read = await attendance.check_in_read_on(db, target)
         return StepResult(
@@ -804,6 +809,11 @@ def submission_all_cancelled_change(
         )
         if not ended.get("ended"):
             return ()
+        # An old standings message a league admin discarded the deletion of is named once, by core
+        # (`not_notified`), from the `deletion_target` its job carries, and not again by results'.
+        unnamed_by_core = dataclasses.replace(ctx, steps=tuple(
+            view for view in ctx.steps if "deletion_target" not in view.payload
+        ))
         line = (
             f"{ctx.named} | ROUND_CANCELLED | Success\n"
             f"  division: {ended['division_name']}\n"
@@ -812,7 +822,7 @@ def submission_all_cancelled_change(
             + check_in_record_line(ctx)
             + failure_log_lines(not_notified(ctx))
             + "".join(f"\n  {text}" for text in check_in_not_written_lines(ctx))
-            + "".join(f"\n  {text}" for text in review_posting.not_done(ctx))
+            + "".join(f"\n  {text}" for text in review_posting.not_done(unnamed_by_core))
         )
         return (line,)
 

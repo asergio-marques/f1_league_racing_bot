@@ -492,6 +492,10 @@ def test_the_round_heading_draws_a_flag_and_not_a_track_map(catalogue):
 
     Only the calendar and the check-in graphic may declare a track-class field
     (Constitution XIV.13), and the heading's id names the class it draws (XIV.11).
+
+    The heading may also draw ``round_<z>_cancelled``, the overlay a cancelled round is veiled
+    by: optional, so a template drawing none is still valid, and valueless, since it is kept or
+    removed and never written to.
     """
     columns = catalogue.columns
     assert columns.prefix == "round"
@@ -499,6 +503,10 @@ def test_the_round_heading_draws_a_flag_and_not_a_track_map(catalogue):
     assert "image" not in columns.fields, "a standings round must not draw a map"
     assert columns.assets.get("flag") == "flag"
     assert "track" not in columns.assets.values()
+    assert "cancelled" in columns.fields
+    assert "cancelled" in columns.valueless_fields
+    assert "cancelled" not in columns.mandatory_fields
+    assert "cancelled" not in columns.assets
 
 
 @pytest.mark.parametrize(

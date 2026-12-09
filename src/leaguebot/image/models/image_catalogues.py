@@ -1224,13 +1224,20 @@ _COLUMN_CROP_FIELD = "horizontal_crop_point"
 
 
 def _round_heading_columns() -> RowSpec:
+    """The heading every round grid draws over a round's column.
+
+    ``cancelled`` is the overlay a round recorded as cancelled is veiled by, as on the
+    calendar, but **optional** here: a grid template drawing none is valid and draws a
+    cancelled round as it always has. Valueless, since it is kept or removed and never
+    written to.
+    """
     return RowSpec(
         prefix="round",
         capacity=None,
         optional_unit=True,
-        fields=frozenset({"group", "number", "flag", _COLUMN_CROP_FIELD}),
+        fields=frozenset({"group", "number", "flag", _COLUMN_CROP_FIELD, "cancelled"}),
         mandatory_fields=frozenset({"number"}),
-        valueless_fields=frozenset({"group", _COLUMN_CROP_FIELD}),
+        valueless_fields=frozenset({"group", _COLUMN_CROP_FIELD, "cancelled"}),
         assets={"flag": "flag"},
     )
 
