@@ -1599,7 +1599,6 @@ async def test_a_discarded_calendar_repost_names_calendar_sync_while_the_season_
 _DISCARD = {"discarded": {"by": 77, "at": "2026-12-08T20:00:00+00:00"}}
 _SHEET_LINK = "https://discord.com/channels/1/55/9"
 _STANDINGS_LINK = "https://discord.com/channels/1/66/7"
-_NOT_YET = "#814: core names no discarded repost, nor an old post's deletion, by its payload"
 
 
 @pytest.mark.parametrize("name,payload,result,named", [
@@ -1611,7 +1610,6 @@ _NOT_YET = "#814: core names no discarded repost, nor an old post's deletion, by
         ["**Pro** — standings: the repost could not be made, and a league admin discarded it; "
          "run `/results standings sync`"],
         id="a standings repost while the season is raced",
-        marks=pytest.mark.xfail(strict=True, reason=_NOT_YET),
     ),
     pytest.param(
         "redraw_standings",
@@ -1621,7 +1619,6 @@ _NOT_YET = "#814: core names no discarded repost, nor an old post's deletion, by
         ["**Pro** — standings: the repost could not be made, and a league admin discarded it; "
          "re-run the round's amendment with `/results rounds amend`"],
         id="a standings repost while the season is pending completion",
-        marks=pytest.mark.xfail(strict=True, reason=_NOT_YET),
     ),
     pytest.param(
         "redraw_sheet",
@@ -1631,7 +1628,6 @@ _NOT_YET = "#814: core names no discarded repost, nor an old post's deletion, by
         ["**Pro** — attendance sheet: the repost could not be made, and a league admin "
          "discarded it; the earlier post stands"],
         id="a sheet repost under a season's cancellation",
-        marks=pytest.mark.xfail(strict=True, reason=_NOT_YET),
     ),
     pytest.param(
         "delete_replaced",
