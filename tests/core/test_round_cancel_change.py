@@ -1288,6 +1288,96 @@ async def test_a_round_cancelled_reposts_in_order(tmp_path):
     assert STANDINGS_POSTED[PRO] not in league.channel(PRO_CH.standings).messages
 
 
+async def _cancel_pro(league: Any) -> Any:
+    """Cancel Pro, as admin 77; the queue is not run."""
+    return await cancel_division(league, "Pro")
+
+
+async def _cancel_the_season(league: Any) -> Any:
+    """Cancel season 3, as admin 77; the queue is not run."""
+    from tests.support.season_league import cancel_season
+
+    return await cancel_season(league)
+
+
+@pytest.mark.parametrize(("cancel", "command"), [
+    pytest.param(_asked, "/round cancel", id="/round cancel"),
+    pytest.param(_cancel_pro, "/division cancel", id="/division cancel"),
+    pytest.param(_cancel_the_season, "/season cancel", id="/season cancel"),
+])
+@pytest.mark.xfail(strict=True, reason=(
+    "#814: a cancellation posts neither table again, and its reply lists the calendar's image "
+    "notices alone"))
+async def test_a_cancellation_s_reply_names_the_reposted_pictures_drawn_with_notices(
+    tmp_path, monkeypatch, cancel, command,
+):
+    """Season 3 being raced with images, results and attendance on, the standings and attendance
+    graphics switched on and their templates sound, the league drawing no calendar picture. Pro's
+    round 1 is raced, its standings and its attendance sheet standing. Admin cancels Pro's round 3,
+    Pro, or season 3. Pro's drivers' and constructors' standings pictures and its attendance sheet
+    are posted again, each drawn as a PNG with one font substituted, a font of its own. In the log
+    channel each notice is held once, in a block opening with the member and the command
+    ("| `/round cancel` |") and then "Image render notices — <picture>:". The reply ends in one
+    "Image notices" section listing each of the three pictures under the name its log line gives
+    it, linked to the log channel's message holding it, its notice beneath, once (image spec,
+    Errors and the rejection of input; the calendar's notices are listed already)."""
+    from types import SimpleNamespace
+
+    from leaguebot.image.models.image_module import RenderNotice
+    from leaguebot.image.services.aspects import image_attendance_post, image_standings_post
+    from leaguebot.image.services.aspects.image_attendance_post import SheetRender
+    from tests.support.season_league import standings_pictures_are_due
+
+    league = await ongoing_league(tmp_path, attendance=True, images=True)
+    await tables_posted(league)
+    draw_calendars_with(league.bot, monkeypatch, CalendarDrawingStub(wanted=False))
+    league.bot.image_config_service.is_aspect_enabled = AsyncMock(return_value=True)
+    standings_pictures_are_due(monkeypatch)
+    monkeypatch.setattr(league.bot.image_drawing, "attendance_wanted",
+                        AsyncMock(return_value=True))
+    fonts: list[str] = []
+
+    def _drawn(stem: str) -> tuple[Any, RenderNotice]:
+        fonts.append(f"Font{len(fonts) + 1}")
+        png = tmp_path / f"{stem}_{len(fonts)}.png"
+        png.write_bytes(b"\x89PNG\r\n\x1a\n")
+        return png, RenderNotice(
+            image_type=stem, notice_kind="FONT_SUBSTITUTED", field_id="driver_name_1",
+            detail=f"{fonts[-1]} was unavailable, so a substitute was drawn",
+        )
+
+    async def _standings(*_args: Any, **_kwargs: Any) -> Any:
+        png, notice = _drawn("standings_drivers")
+        return SimpleNamespace(notices=[notice], problem=None, posts_image=True, png_paths=[png])
+
+    async def _sheet(*_args: Any, **_kwargs: Any) -> Any:
+        png, notice = _drawn("attendance_sheet")
+        return SheetRender(png=png, notices=[notice])
+
+    monkeypatch.setattr(image_standings_post, "render_png", _standings)
+    monkeypatch.setattr(image_attendance_post, "render_sheet", _sheet)
+    interaction = await cancel(league)
+    assert not league.errors, league.errors
+
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert len(fonts) == 3, fonts
+    told = reply(interaction)
+    assert told.count("⚠️ **Image notices**") == 1, told
+    assert "\n\n⚠️ **Image notices**\n" in told, told
+    opening = f"| `{command}` | Image render notices — "
+    for font in fonts:
+        held = [(n, line) for n, line in enumerate(league.bot.log_channel.sent, 1)
+                if font + " " in line]
+        assert len(held) == 1, (font, league.bot.log_channel.sent)
+        n, line = held[0]
+        block = line[line.rindex(opening, 0, line.index(font + " ")):]
+        label = block.removeprefix(opening).split(":\n", 1)[0]
+        assert f"  **{label}** ([see them in the log](https://discord.test/{n}))" in told, told
+        assert told.count(font + " ") == 1, told
+
+
 def _kept_timer(league: Any, kind: str) -> Any:
     """The handler weather or attendance signs up for the round's timer *kind* (`weather_p1` or
     `rsvp_notice`), as the scheduler fires it, handed a round's id."""
