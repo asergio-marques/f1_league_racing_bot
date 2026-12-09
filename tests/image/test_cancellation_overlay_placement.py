@@ -156,7 +156,7 @@ def test_the_packaged_calendar_draws_every_overlay_where_it_belongs():
 
 
 def test_nothing_is_checked_on_another_image_type():
-    """Only the calendar declares the field; another type's template is not its business."""
+    """Only the calendar and the grids declare the field; another type's template is not its business."""
     assert _faults_of(_template(2, overlay_first=True), "lineup_template") == []
 
 
