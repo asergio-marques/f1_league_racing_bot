@@ -56,6 +56,12 @@ TIME_FORMATS: dict[str, str] = {
     "24H": "%H:%M",
 }
 
+#: Time-format token -> the name the manager is shown for it, in the choice list and the log.
+TIME_FORMAT_NAMES: dict[str, str] = {
+    "24H": "24-hour (14:30)",
+    "12H": "12-hour (2:30 PM)",
+}
+
 #: What an unset or unrecognised setting falls back to. The weekday-carrying format is the
 #: default because a season run on the same weekday every second week makes the weekday
 #: the part of a date a driver reads for (FR-023).
