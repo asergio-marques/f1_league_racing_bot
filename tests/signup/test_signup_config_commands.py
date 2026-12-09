@@ -417,9 +417,6 @@ async def test_removing_slot_n_twice_removes_one_slot(tmp_path):
     assert [e["change_type"] for e in await _audit(league.db_path)] == ["SIGNUP_SLOT_REMOVE"]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#803: a removed slot is logged by its place as `slot_id`, beside its name"
-)
 async def test_a_removed_slot_is_logged_as_the_slot_and_its_place(tmp_path):
     """Monday 19:00 (#1), Wednesday 20:00 (#2) and Friday 21:00 (#3) saved;
     `/signup time-slot remove 2`: one Success line, and beneath it the slot removed named in

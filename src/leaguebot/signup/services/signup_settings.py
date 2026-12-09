@@ -272,8 +272,7 @@ def _slot_remove(*, modules: "ModuleService", signup: "SignupModuleService") -> 
                 ),
             ),
             details=(
-                f"slot_id: {payload['rank']}",
-                f"slot: {AvailabilitySlot.make_label(day, time)}",
+                f"slot: {AvailabilitySlot.make_label(day, time)} (#{payload['rank']} in the list)",
             ),
             result={"slots": format_slots(await slots_on(db))},
         )
