@@ -809,8 +809,8 @@ def window_close_change(
         if not closed and not any(step == NOT_RETURNED for step in failed):
             failed.append(WINDOW_NOT_CLOSED)
         line = (
-            f"{head}\n  drivers_returned_to_not_signed_up: {drivers_returned(ctx.steps)}"
-            + "".join(f"\n  failed_step: {step}" for step in failed)
+            f"{head}\n  drivers returned to Not Signed Up: {drivers_returned(ctx.steps)}"
+            + "".join(f"\n  not done: {step}" for step in failed)
         )
         return StepResult(result={}, lines=(line,))
 

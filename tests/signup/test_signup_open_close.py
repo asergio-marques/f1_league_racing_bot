@@ -970,9 +970,6 @@ CLOSE_LAPSED = (
 )
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#803: the close logs the drivers it returned by a column-like key"
-)
 async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     """The reply and the log say what the close did, not what the confirmation feared. The log
     used to record `in_progress_drivers_discarded: true` whoever was waiting (issue #128).
