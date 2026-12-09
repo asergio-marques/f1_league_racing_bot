@@ -665,14 +665,7 @@ async def test_a_bulk_paste_saves_its_positions_audit_entries_and_line_together(
         "config-xml-import-form",
         "config-xml-import-file",
         "config-xml-import-fastest-lap",
-        pytest.param(
-            "config-xml-import-fastest-lap-no-limit",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#803: the import's reply gives a bonus naming no limit as unlimited, "
-                "not with the limit the session kept",
-            ),
-        ),
+        "config-xml-import-fastest-lap-no-limit",
     ],
 )
 async def test_an_xml_import_saves_its_values_audit_entries_and_line_together(tmp_path, route):

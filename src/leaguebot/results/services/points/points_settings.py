@@ -523,6 +523,12 @@ def _config_import(modules: "ModuleService") -> Setting:
             saved,
             outcome="Success" if saved.changed else None,
             details=(f"config: {name}", *value_lines(payload, saved)),
+            result={
+                **saved.result,
+                "fastest_laps": {
+                    session: list(limits) for session, limits in fastest_lap_stored(saved).items()
+                },
+            },
         )
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
@@ -534,7 +540,11 @@ def _config_import(modules: "ModuleService") -> Setting:
         lines: list[str] = []
         for session, pairs in payload["positions"].items():
             lines.append(f"  **{SessionType(session).label()}**: {len(pairs)} position(s) updated")
+        # An import naming no limit keeps the row's: the reply gives the limit the row holds.
+        kept = results[SAVE].get("fastest_laps", {})
         for session, (points, limit) in payload["fastest_laps"].items():
+            if session in kept:
+                points, limit = kept[session]
             limit_text = f", limit P{limit}" if limit is not None else ""
             lines.append(f"  **{SessionType(session).label()}** FL: {points} pts{limit_text}")
         if payload["warnings"]:
