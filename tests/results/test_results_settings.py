@@ -70,8 +70,6 @@ XML_HELD = (
     '<position id="1">25</position><position id="2">18</position>'
     "</session></config>"
 )
-#: Why a test pinning a setting's line with the value it replaced fails until #803 is built.
-XFAIL_WAS = "#803: the line names the value in words, without giving the value it replaced"
 #: Each season the league may hold: its status and stage.
 SEASONS = {
     "setup": ("SETUP", "CONFIGURATION"),
@@ -682,28 +680,24 @@ async def test_reverting_the_modification_store_records_what_was_discarded(tmp_p
     await _saves_with_record(tmp_path, CASES["amend-revert"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_staging_a_position_saves_it_with_its_audit_entry_and_line(tmp_path):
     """`/results amend session Standard Feature Race 1 27`: P1 staged at 27, one
     `POINTS_AMENDMENT_STAGED` entry from 25 to 27, and today's Success line."""
     await _saves_with_record(tmp_path, CASES["amend-session"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_staging_a_fastest_lap_bonus_saves_it_with_its_audit_entry_and_line(tmp_path):
     """`/results amend fl Standard Feature Race 2`: the bonus staged at 2, one
     `POINTS_AMENDMENT_FL_STAGED` entry from 1 to 2, and today's Success line."""
     await _saves_with_record(tmp_path, CASES["amend-fl"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_staging_a_fastest_lap_limit_saves_it_with_its_audit_entry_and_line(tmp_path):
     """`/results amend fl-plimit Standard Feature Race 8`: the limit staged at 8, one
     `POINTS_AMENDMENT_FL_STAGED` entry from top 10 to top 8, and today's Success line."""
     await _saves_with_record(tmp_path, CASES["amend-fl-plimit"])
 
 
-@pytest.mark.xfail(strict=True, reason=XFAIL_WAS)
 async def test_an_amend_bulk_paste_saves_its_positions_audit_entries_and_line_together(tmp_path):
     """The amend bulk form pasting P1 30 and P2 20: both staged, one `POINTS_AMENDMENT_STAGED`
     entry per position, and one "2 change(s)" line with both values."""

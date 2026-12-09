@@ -44,7 +44,12 @@ from leaguebot.results.services.points.points_config_service import (
     ordering_notice,
     points_value_refusal,
 )
-from leaguebot.results.services.points.points_settings import MODULE_OFF
+from leaguebot.results.services.points.points_settings import (
+    MODULE_OFF,
+    fastest_lap_detail,
+    points_given,
+    points_replaced,
+)
 from leaguebot.results.services.points.season_points_service import get_attached_config_names
 
 if TYPE_CHECKING:
@@ -266,8 +271,14 @@ def _amend_points(modules: "ModuleService", seasons: "SeasonService") -> Setting
             db, season_id, name, session.value
         )
         result = {**saved.result, "warnings": warnings}
+        was = points_replaced(saved)
         if payload.get("bulk"):
-            values = tuple(f"P{position} → {points} pts" for position, points in pairs)
+            values = tuple(
+                points_given(
+                    f"P{position} → {points} pts", was, (session.value, position), " pts"
+                )
+                for position, points in pairs
+            )
             return dataclasses.replace(
                 saved,
                 result=result,
@@ -281,7 +292,10 @@ def _amend_points(modules: "ModuleService", seasons: "SeasonService") -> Setting
             result=result,
             details=(
                 f"config: {name}",
-                f"session: {session.label()}, position: {position}, points: {points}",
+                points_given(
+                    f"session: {session.label()}, position: {position}, points: {points}",
+                    was, (session.value, position),
+                ),
             ),
         )
 
@@ -385,16 +399,16 @@ def _amend_fastest_lap(modules: "ModuleService", seasons: "SeasonService") -> Se
             saved = await amendment_mode_service.stage_fastest_lap_on(
                 db, season_id, name, session.value, fl_points=int(payload["fl_points"])
             )
-            value = f"fl_bonus: {payload['fl_points']}"
+            detail = fastest_lap_detail(session, saved, fl_points=int(payload["fl_points"]))
         else:
             saved = await amendment_mode_service.stage_fastest_lap_on(
                 db, season_id, name, session.value,
                 fl_position_limit=int(payload["fl_position_limit"]),
             )
-            value = f"fl_position_limit: {payload['fl_position_limit']}"
-        return dataclasses.replace(
-            saved, details=(f"config: {name}", f"session: {session.label()}, {value}")
-        )
+            detail = fastest_lap_detail(
+                session, saved, fl_position_limit=int(payload["fl_position_limit"])
+            )
+        return dataclasses.replace(saved, details=(f"config: {name}", detail))
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         name = str(payload["config"])

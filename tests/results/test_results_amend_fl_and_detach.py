@@ -199,11 +199,6 @@ async def test_detaching_is_refused_while_the_module_is_off(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#803: the staged fastest lap is logged as fl_bonus or fl_position_limit, without the "
-           "value it replaced",
-)
 @pytest.mark.parametrize(
     "command,value,stored,phrase,logged",
     [
