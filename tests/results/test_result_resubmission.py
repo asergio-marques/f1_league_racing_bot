@@ -72,11 +72,6 @@ from tests.support.review_league import APPROVAL
 
 #: The button the resubmission's line names, as the review's other lines name it.
 BUTTON = "the “Resubmit Initial Results” button"
-#: Why a test of the resubmission's line fails until #803 is built.
-NOT_IN_WORDS = (
-    "#803: the resubmission is logged as RESULTS_RESUBMISSION, its round by its database id and "
-    "its discards as JSON"
-)
 
 SERVER_ID = 9908
 SEASON_ID = 1
@@ -297,7 +292,6 @@ async def test_the_staged_pardons_are_discarded(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_IN_WORDS)
 async def test_the_discarded_penalties_are_logged_in_full(tmp_path, monkeypatch):
     """Once they are gone there is no other record they were ever staged, so a manager who
     pressed the button by mistake could not reconstruct what they had been reviewing. With a
@@ -317,7 +311,6 @@ async def test_the_discarded_penalties_are_logged_in_full(tmp_path, monkeypatch)
                    for line in logged)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_IN_WORDS)
 async def test_the_discarded_pardons_are_logged_in_full(tmp_path, monkeypatch):
     """The entry listed the penalties it threw away and not the pardons, which went with them
     unrecorded (#356). They are written as the penalties are, count and detail, a line apiece
@@ -335,7 +328,6 @@ async def test_the_discarded_pardons_are_logged_in_full(tmp_path, monkeypatch):
     assert f"    <@{DRIVER_A}> — NO_RSVP: “Doença — febre”" in logged
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_IN_WORDS)
 async def test_the_resubmission_counts_the_pardons_it_discarded(tmp_path, monkeypatch):
     """Resubmit pressed with one pardon staged and no penalty: the resubmission's one line
     counts no penalty and one pardon discarded."""
@@ -346,7 +338,6 @@ async def test_the_resubmission_counts_the_pardons_it_discarded(tmp_path, monkey
     assert "\n  pardons discarded: 1\n" in started
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_IN_WORDS)
 async def test_resubmit_writes_one_line_naming_what_it_discarded(tmp_path, monkeypatch):
     """Alex presses Resubmit on round 3 (Pro) with a 5-second penalty and an ABSENT pardon
     justified "Ill" staged: once the queue has run, the log channel holds one resubmission line,
@@ -368,7 +359,6 @@ async def test_resubmit_writes_one_line_naming_what_it_discarded(tmp_path, monke
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_IN_WORDS)
 async def test_a_resubmission_with_nothing_staged_still_logs(tmp_path, monkeypatch):
     """A manager may resubmit because the results were wrong rather than because a penalty
     was — the round still changed and the log still has to say so."""
