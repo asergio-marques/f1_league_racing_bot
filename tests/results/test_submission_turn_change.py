@@ -235,6 +235,49 @@ async def test_a_paste_that_fails_validation_is_refused_by_its_job_with_a_line(
     assert "<@103>" in "\n".join(await queued_log_lines(league.db_path)) + league.log()
 
 
+@pytest.mark.parametrize(("round_format", "recorded_in"), [
+    pytest.param(
+        "NORMAL", "Qualifying", id="normal",
+        marks=pytest.mark.xfail(
+            strict=True,
+            reason="#720: the team refusal names a normal round's Qualifying by the fixed map",
+        ),
+    ),
+    pytest.param("SPRINT", "Sprint Qualifying", id="sprint"),
+])
+async def test_a_team_disagreement_across_a_first_submission_s_sessions_is_refused(
+    tmp_path, monkeypatch, round_format, recorded_in,
+):
+    """Lewis is a reserve, so no seat pins his team: only the qualifying already saved does,
+    under Ferrari. The race pasted with him under McLaren is refused, saying where he was
+    recorded, and only the qualifying is saved. The refusal names that session as the round does
+    (#720): "in Qualifying of this round" on a normal round, "in Sprint Qualifying" on a sprint
+    round."""
+    league = await _league(tmp_path, monkeypatch)
+    await league.write("UPDATE rounds SET format = ? WHERE id = ?", round_format, ROUND_3)
+    monkeypatch.setattr(
+        paste_reading, "_build_division_validation_data",
+        AsyncMock(return_value=DivisionValidationData(
+            division_driver_ids={101, 102}, team_of_role={}, reserve_team_role_id=None,
+            driver_team_map={102: 31}, reserve_driver_ids={101},
+            team_names={31: "Ferrari", 32: "McLaren"},
+            team_of_shorthand={"fer": 31, "mcl": 32},
+        )),
+    )
+    await _type(league, QUALI_PASTE)
+    await run_queue(league.bot)
+
+    await _type(league, RACE_PASTE.replace("<@101>, FER", "<@101>, MCL"))
+    await run_queue(league.bot)
+
+    assert (
+        f"Row 1: driver <@101> was recorded under **Ferrari** in {recorded_in} of this round, "
+        "but is submitted here as MCL."
+    ) in _said(league)
+    qualifying = get_sessions_for_format(RoundFormat[round_format])[0]
+    assert await _sessions(league) == [(qualifying.value, "ACTIVE")]
+
+
 async def test_a_paste_judged_against_the_session_expected_when_it_runs(tmp_path, monkeypatch):
     """The admin pastes a race while the qualifying is still expected; before the queue reaches
     it, the qualifying is saved. When the paste's turn runs it is judged as the race, the session
