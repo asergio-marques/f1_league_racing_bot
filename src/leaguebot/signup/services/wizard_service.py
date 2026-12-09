@@ -19,7 +19,12 @@ import discord
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.driver_profile import DriverState
-from leaguebot.signup.models.signup_module import SignupRecord, SignupWizardRecord, WizardState
+from leaguebot.signup.models.signup_module import (
+    SignupRecord,
+    SignupWizardRecord,
+    WizardState,
+    time_type_label,
+)
 from leaguebot.core.utils.input_validator import parse_nationality, parse_time, render_lap_time
 from leaguebot.signup.services.closing_steps import recover_correction_timeouts
 
@@ -390,11 +395,7 @@ class WizardService:
             if snapshot.selected_track_ids and idx < len(snapshot.selected_track_ids):
                 track_id = snapshot.selected_track_ids[idx]
                 track_name = (track_name_map or {}).get(track_id, track_id)
-                label = (
-                    "Time Trial"
-                    if snapshot.time_type == "TIME_TRIAL"
-                    else "Short Qualification"
-                )
+                label = time_type_label(snapshot.time_type)
                 img_note = " **(attach screenshot)**" if snapshot.time_image_required else ""
                 total = len(snapshot.selected_track_ids)
                 return (

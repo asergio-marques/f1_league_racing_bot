@@ -31,6 +31,7 @@ from leaguebot.framework.utils.interaction_errors import describe, describe_form
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import LeagueModal
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.signup.models.signup_module import time_type_label
 from leaguebot.signup.models.switch import SWITCH_KEY
 from leaguebot.signup.services.channel_setting import KIND as SIGNUP_CHANNEL_KIND
 from leaguebot.signup.services.close_time_settings import kind_of as close_time_kind
@@ -410,7 +411,7 @@ async def config_view(bot: LeagueBot, interaction: discord.Interaction) -> None:
     )
 
     nat_val = "ON" if settings.nationality_required else "OFF"
-    tt_val = "Time Trial" if settings.time_type == "TIME_TRIAL" else "Short Qualification"
+    tt_val = time_type_label(settings.time_type)
     img_val = "ON" if settings.time_image_required else "OFF"
     embed.add_field(name="Nationality Required", value=nat_val, inline=True)
     embed.add_field(name="Time Type", value=tt_val, inline=True)
