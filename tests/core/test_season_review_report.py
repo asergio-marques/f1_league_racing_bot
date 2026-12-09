@@ -500,11 +500,6 @@ async def test_a_disabled_modules_configuration_is_not_reviewed(db_path):
     assert "Attendance Config" not in public
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#802: the review's image section is cut at the last line break, parting an output "
-    "from its reasons",
-)
 async def test_each_subsection_is_its_own_message_in_the_order_a_manager_reads_them(db_path):
     """Every module on, the image module's section running past Discord's 2000 characters: the
     review asked of the queue opens with the season and its modules, then signup's, attendance's,

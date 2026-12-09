@@ -567,16 +567,19 @@ class SeasonCog(commands.Cog):
         #
         # Still chunked underneath. The image subsection alone can carry eight
         # outputs, each with its cause and its remedy, and pass the 2000-character
-        # limit on its own; an over-long send loses the message, not merely its tail.
-        for block in (
-            header_lines,
-            *[section.lines for section in sections],
-            image_lines,
-        ):
+        # limit on its own; an over-long send loses the message, not merely its tail. The
+        # image subsection is divided between its outputs, never between an output and the
+        # reasons indented beneath it, so it is chunked in records mode.
+        blocks = (
+            (header_lines, False),
+            *[(section.lines, False) for section in sections],
+            (image_lines, True),
+        )
+        for block, by_entry in blocks:
             body = "\n".join(block).strip()
             if not body:
                 continue
-            report.extend(chunk_message(body))
+            report.extend(chunk_message(body, records=by_entry))
 
         # ── Per-division blocks (4 messages each) ────────────────
         # The rounds are read once here, and the review's calendars are made from them.
