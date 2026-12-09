@@ -271,9 +271,6 @@ def _init_line(*, admin_name: str = "Stewards", named: str = None, log_channel: 
     )
 
 
-#: Why `/bot init`'s line fails until its keys are words (#803).
-_INIT_IN_WORDS = "#803: /bot init's line names each setting by its payload key"
-
 
 async def test_bot_init_configures_an_unconfigured_server(tmp_path):
     """No server is claimed yet. An administrator runs `/bot init` with the interaction role, the
@@ -506,7 +503,6 @@ async def _init_configured(tmp_path) -> tuple[Any, MagicMock]:
     return bot, interaction
 
 
-@pytest.mark.xfail(strict=True, reason=_INIT_IN_WORDS)
 async def test_bot_init_s_line_names_the_league_admin_role(tmp_path):
     """The line lists all four settings it saved, the league admin role among them (#482), and is
     written to the log channel `/bot init` has just set, so that it is told about itself."""
@@ -638,7 +634,6 @@ async def test_bot_init_on_a_second_server_is_refused_and_writes_nothing(tmp_pat
     assert await _audit_rows(db_path) == []
 
 
-@pytest.mark.xfail(strict=True, reason=_INIT_IN_WORDS)
 async def test_a_pack_frees_the_server_for_another(tmp_path):
     """The claim is the configuration row's `server_id`, and `/bot pack` clears it (#247).
 
@@ -686,7 +681,6 @@ async def test_a_pack_frees_the_server_for_another(tmp_path):
     assert await stopped_job(db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_INIT_IN_WORDS)
 async def test_a_lost_race_to_another_server_names_the_other_server(tmp_path, caplog):
     """No server is claimed yet. An administrator on the league's server runs `/bot init`, and a
     member on another server ("rival", id 8) runs it too before the queue has run the first. The
@@ -729,7 +723,6 @@ async def test_a_lost_race_to_another_server_names_the_other_server(tmp_path, ca
 
 
 @pytest.mark.parametrize("judged_by", ["check", "save"])
-@pytest.mark.xfail(strict=True, reason=_INIT_IN_WORDS)
 async def test_a_second_bot_init_queued_behind_the_first_is_refused_as_it_starts(
     tmp_path, judged_by
 ):
