@@ -1,6 +1,29 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-08 — v14.23.1 → v14.24.0: MINOR — the pardon form's driver is chosen, not typed (issue #720)]
+  Version change    : 14.23.1 → 14.24.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-12-08 on
+                      #720 changes what the Attendance Pardon form requests for the driver, from
+                      an ID the manager types to a choice from the drivers the round's check-in
+                      holds a record for. Nothing is added to or removed from the principle, and
+                      the pardon types, the validation rules and the justification are as they were.
+
+  Modified sections :
+    - Principle XIII, Attendance Pardon Workflow, item 1: "The Discord User ID of the driver being
+      pardoned" becomes "The driver being pardoned, chosen in the form from the drivers the round's
+      check-in holds a record for".
+
+  Added sections    : none.
+  Removed sections  : none.
+  Deliberately NOT changed:
+    - Item 2 still names the types NO_RSVP, ABSENT and NO_SHOW: the type is still requested and
+      stored as that code. What a manager reads is a label, which is not the constitution's concern.
+  Templates checked : .specify/templates/*.md cite principles by number only — no change needed.
+  Documents to follow: the attendance specification, the README and the guides already say so on
+                      this branch.
+  Deferred / TODO   : none.
+
 [2026-12-08 — v14.23.0 → v14.23.1: PATCH — the verdict's worked example moves from the sanction's session to its team (issue #731)]
   Version change    : 14.23.0 → 14.23.1
   Bump rationale    : PATCH, sized by how much it matters: the owner's decision of 2026-12-08 on
@@ -6831,7 +6854,8 @@ A dedicated **Attendance Pardon** button MUST be available in the penalty wizard
 exclusively during the penalty review stage (NOT during the appeals stage). When pressed,
 a modal form MUST request:
 
-1. The Discord User ID of the driver being pardoned.
+1. The driver being pardoned, chosen in the form from the drivers the round's check-in holds a
+   record for.
 2. The type of attendance event being waived: NO_RSVP, ABSENT, or NO_SHOW.
 3. A free-text justification (logged to the calculation log channel; never displayed
    elsewhere for privacy reasons).
@@ -9325,4 +9349,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.23.1 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-08
+**Version**: 14.24.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-08
