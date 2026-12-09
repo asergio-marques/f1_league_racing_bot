@@ -438,7 +438,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Log:**
       ```
       <you> | /round amend | Success
-        round 2
+        round 2 in **Division 1**
         time: <t:<unix time: <YEAR+1>-03-22 20:00 UTC>:F> (was <t:<unix time: <YEAR+1>-03-08 20:00 UTC>:F>)
       ```
       The line names the round by the number it bore when the amendment was asked.
@@ -489,7 +489,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Log:**
       ```
       <you> | /round amend | Success
-        round 1
+        round 1 in **Division 2**
         format: Sprint (was Normal)
       ```
     - **Posts:** none.
@@ -725,7 +725,7 @@ round has started cannot be reached with a round dated a year ahead.
     - **Log:**
       ```
       <you> | /round amend | Success
-        round 1
+        round 1 in **Division 1**
         track: Suzuka International Racing Course (was Silverstone Circuit)
       ```
       and no further line: the call's take-down, the forecast's deletion and the notice write none.
