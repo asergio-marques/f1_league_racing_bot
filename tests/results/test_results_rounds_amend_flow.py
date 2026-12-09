@@ -329,19 +329,37 @@ async def test_a_fastest_lap_override_in_the_paste_is_passed_on(tmp_path, monkey
 OUTSIDER_PASTE = "1, <@103>, FER, 1:30:00.000, 1:20.000, N/A\n2, <@101>, FER, +5.000, 1:21.000, N/A"
 
 
-async def test_a_paste_that_fails_validation_writes_nothing(tmp_path, monkeypatch):
+#: Round 3's format, and what it names its Feature Race (#720).
+ROUND_NAMES = [
+    pytest.param("NORMAL", "Race", id="normal"),
+    pytest.param("SPRINT", "Feature Race", id="sprint"),
+]
+
+
+@pytest.mark.parametrize(("round_format", "named"), ROUND_NAMES)
+@pytest.mark.xfail(
+    strict=True,
+    reason="#720: an amended paste's refusal log line names the session by its stored code",
+)
+async def test_a_paste_that_fails_validation_writes_nothing(
+    tmp_path, monkeypatch, round_format, named,
+):
     """Alex's amended Feature Race names a driver (103) outside the division. Once its turn runs,
     nothing is written, Lewis still ahead; the amendment channel is told validation errors were
-    found, the log channel carries what failed validation, and the channel is deleted and its row
-    closed."""
-    league = await _league(tmp_path, monkeypatch)
+    found, the log channel carries what failed validation, naming the session as round 3 names it,
+    "session Race failed validation" on a normal round and "session Feature Race failed
+    validation" on a sprint round, never the stored code (#720), and the channel is deleted and
+    its row closed."""
+    league = await _league(tmp_path, monkeypatch, round_format=round_format)
     await _ask_open(league)
 
     await _type(league, OUTSIDER_PASTE)
 
     assert await _winner(league) == LEWIS
     assert any("validation errors were found" in text for text in _texts(league))
-    assert "failed validation" in league.log()
+    [refusal] = [line for line in league.bot.log_channel.sent if "failed validation" in line]
+    assert f"session {named} failed validation" in refusal
+    assert "FEATURE_RACE" not in refusal
     assert _deleted(league)
     [row] = await _amendment_rows(league)
     assert row["closed_at"] is not None
@@ -366,15 +384,22 @@ RACE_PASTE_MAX_NO_LAP = (
         ),
     ],
 )
+@pytest.mark.parametrize(("round_format", "named"), ROUND_NAMES)
+@pytest.mark.xfail(
+    strict=True,
+    reason="#720: an amended paste's refusal log line names the session by its stored code",
+)
 async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
-    tmp_path, monkeypatch, paste, told,
+    tmp_path, monkeypatch, paste, told, round_format, named,
 ):
     """It would award a bonus to somebody who did not set the lap. Alex's amended Feature Race,
     Max ahead, opens with "FL: <@103>", a driver not in it, or "FL: <@102>", Max, whose Fastest
     Lap is N/A. Once its turn runs, nothing is written, Lewis still ahead; the amendment channel
     is told the reason, and the log channel carries one refusal line in the standard form,
-    refused for Alex, giving the override as the reason (results :358, :478; #769)."""
-    league = await _league(tmp_path, monkeypatch)
+    refused for Alex, giving the override as the reason (results :358, :478; #769). The reason
+    names the session as round 3 names it, "session Race: FL override …" on a normal round and
+    "session Feature Race: FL override …" on a sprint round, never the stored code (#720)."""
+    league = await _league(tmp_path, monkeypatch, round_format=round_format)
     await _ask_open(league)
 
     await _type(league, paste)
@@ -384,7 +409,8 @@ async def test_a_fastest_lap_override_the_paste_cannot_support_is_refused(
     refusals = [line for line in league.bot.log_channel.sent if line.startswith("⛔ ")]
     assert len(refusals) == 1
     assert "refused for Alex" in refusals[0]
-    assert "FL override" in refusals[0]
+    assert f"session {named}: FL override" in refusals[0]
+    assert "FEATURE_RACE" not in refusals[0]
     assert "AMEND_REJECTED" not in league.log()
 
 
