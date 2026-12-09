@@ -10,8 +10,7 @@ TimeType = Literal["TIME_TRIAL", "SHORT_QUALIFICATION"]
 
 def time_type_label(time_type: str) -> str:
     """The words a league reads for a time type: "Time Trial", or "Short Qualification" for any
-    other. The one place the label is written; every reply, view, prompt and log line takes it
-    from here."""
+    other, for the replies, views, prompts and log lines that name the time type."""
     return "Time Trial" if time_type == "TIME_TRIAL" else "Short Qualification"
 
 

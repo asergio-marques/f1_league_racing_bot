@@ -300,23 +300,23 @@ way: the job stops the queue, as set out below, and your reply says so. If it ke
 that log-channel line to whoever hosts the bot. The full detail is in the host's log.
 
 **The log channel records everything that acts, whoever uses it.** Every command, button and
-form that changes something, or tries to, writes its outcome there: a success with the values
-it set, in words (and, for a setting, the value each replaced), a refusal as *"⛔ `/signup open`
+form that changes something, or tries to, writes its outcome there: a success with the values it
+set, in words (and, for a setting, the value each replaced), a refusal as *"⛔ `/signup open`
 refused for Alex (@Alex) — Signups are already open."*, a failure, and a confirmation cancelled
 (*"↩️ … cancelled by …"*) or left to lapse (*"⌛ … lapsed unconfirmed (started by …)"*). A
-refusal, a cancel or a lapse names the member
-by their display name on the server and their mention, which notifies nobody. Views, lists,
-previews and the hub's About change nothing and record nothing. A refusal to someone on
-another server, to a command used in a direct message, or made before `/bot init` or after
-`/bot pack` is answered as ever but written to the host's log alone: there is no log channel to
-write it in, or no way to tell whether the person belongs to the league. A results paste into a
-submission channel is a message, not a command, and is not covered; so is an answer typed into the
-signup wizard, which records only its refusal. Where the bot's handling of something Discord
-tells it — a message posted, a member leaving, the connection made — fails, one line says so:
-*"❌ The bot's handling of the Discord event `on_message` failed — the bot hit an internal fault. The details are in
-the host's log."* It is kept and delivered later like any line. A timed job or the bot's own
-background work that fails, with no member to answer, is reported the same way: *"❌ The bot's
-timed job `rsvp_notice` (key 12) failed — the bot hit an internal fault. The details are in the host's log."* A job that
+refusal, a cancel or a lapse names the member by their display name on the server and their
+mention, which notifies nobody. Views, lists, previews and the hub's About change nothing and
+record nothing. A refusal to someone on another server, to a command used in a direct message,
+or made before `/bot init` or after `/bot pack` is answered as ever but written to the host's
+log alone: there is no log channel to write it in, or no way to tell whether the person belongs
+to the league. A results paste into a submission channel is a message, not a command, and is not
+covered; so is an answer typed into the signup wizard, which records only its refusal. Where the
+bot's handling of something Discord tells it — a message posted, a member leaving, the
+connection made — fails, one line says so: *"❌ The bot's handling of the Discord event
+`on_message` failed — the bot hit an internal fault. The details are in the host's log."* It is
+kept and delivered later like any line. A timed job or the bot's own background work that fails,
+with no member to answer, is reported the same way: *"❌ The bot's timed job `rsvp_notice` (key
+12) failed — the bot hit an internal fault. The details are in the host's log."* A job that
 repeats runs again at its next time. A round of retrying the lines the log channel refused that
 fails, whole or for some of the lines, is reported by one such line; if the log channel refuses
 that line it is not kept, and the host's log alone records it. One line failing never stops the
