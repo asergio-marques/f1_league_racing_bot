@@ -225,7 +225,7 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
     - **Ack:** `Setting **Zoe Zimmer**'s former-driver flag to **True**`
     - **Then:**
       ```
-      ✅ former_driver flag updated.
+      ✅ former-driver flag updated.
          User     : Zoe Zimmer
          Old value: False
          New value: True

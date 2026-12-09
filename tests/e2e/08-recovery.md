@@ -901,7 +901,7 @@ nothing fired twice. Every round is a year ahead under test mode, so nothing has
     - **Log:**
       ```
       <you> | /round rearm | Success
-        round 1 in **Division 1** (round_id: <id: Division 1's round 1>)
+        round 1 in **Division 1**
         armed: timed work
       ```
     - Nothing posted anywhere else on Discord: no forecast, no check-in call, no submission

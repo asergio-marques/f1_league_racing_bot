@@ -438,8 +438,8 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Log:**
       ```
       <you> | /round amend | Success
-        round 2 (round_id: <id: Division 1's Hungaroring round>)
-        scheduled_at: <YEAR+1>-03-08T20:00:00 → <YEAR+1>-03-22T20:00:00
+        round 2
+        time: <t:<unix time: <YEAR+1>-03-22 20:00 UTC>:F> (was <t:<unix time: <YEAR+1>-03-08 20:00 UTC>:F>)
       ```
       The line names the round by the number it bore when the amendment was asked.
     - **Posts:** none. No forecast was drawn and no call posted, so nothing is withdrawn or
@@ -489,8 +489,8 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Log:**
       ```
       <you> | /round amend | Success
-        round 1 (round_id: <id: Division 2's Monza round>)
-        format: Normal → Sprint
+        round 1
+        format: Sprint (was Normal)
       ```
     - **Posts:** none.
 
@@ -725,8 +725,8 @@ round has started cannot be reached with a round dated a year ahead.
     - **Log:**
       ```
       <you> | /round amend | Success
-        round 1 (round_id: <id: Division 1's round 1>)
-        track: Silverstone Circuit → Suzuka International Racing Course
+        round 1
+        track: Suzuka International Racing Course (was Silverstone Circuit)
       ```
       and no further line: the call's take-down, the forecast's deletion and the notice write none.
 
