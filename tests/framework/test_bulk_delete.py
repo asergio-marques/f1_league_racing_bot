@@ -26,7 +26,6 @@ NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 YOUNG = NOW - timedelta(hours=1)
 OLD = NOW - timedelta(days=15)
 BOT_USER = SimpleNamespace(id=1, name="LeagueBot")
-NOT_BUILT = "#637: the bulk delete is not built yet"
 
 
 async def _delete_several(channel: Any, messages: list[Any]) -> tuple[list[int], list[Any]]:
@@ -43,7 +42,6 @@ async def _delete_several(channel: Any, messages: list[Any]) -> tuple[list[int],
     return list(left), list(failures)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_young_messages_go_in_one_request_and_old_ones_singly():
     """Channel 700 holds two messages the bot posted an hour ago and two it posted fifteen days
     ago. All four are deleted: the two young ones in one bulk request, the two old ones each on
@@ -64,7 +62,6 @@ async def test_young_messages_go_in_one_request_and_old_ones_singly():
     young_2.delete.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_bulk_request_carries_at_most_a_hundred():
     """Channel 700 holds a hundred and fifty messages the bot posted an hour ago. They are
     deleted in two bulk requests, of a hundred and of fifty, and none on its own."""
@@ -80,7 +77,6 @@ async def test_a_bulk_request_carries_at_most_a_hundred():
     assert not any(message.delete.await_count for message in messages)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_lone_young_message_is_deleted_singly():
     """Channel 700 holds one message the bot posted an hour ago. It is deleted on its own, with
     no bulk request."""
@@ -102,7 +98,6 @@ def _member_unresolved(channel: Any) -> None:
     channel.guild.me = None
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 @pytest.mark.parametrize("without", [_manage_messages_denied, _member_unresolved],
                          ids=["permission_denied", "member_unresolved"])
 async def test_without_manage_messages_every_message_is_deleted_singly(without):
@@ -120,7 +115,6 @@ async def test_without_manage_messages_every_message_is_deleted_singly(without):
     assert channel.deleted == messages
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_refused_bulk_request_falls_back_and_names_only_the_messages_refused():
     """Channel 700 holds three messages the bot posted an hour ago. Discord refuses the bulk
     request, then refuses to delete the second message on its own (403). The first and third are
@@ -139,7 +133,6 @@ async def test_a_refused_bulk_request_falls_back_and_names_only_the_messages_ref
     assert channel.messages == [second]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_message_already_gone_is_not_left():
     """Channel 700 held three messages: one posted fifteen days ago and two an hour ago. The old
     one and one young one were deleted by hand. Deleting all three deletes the young one standing,
@@ -170,7 +163,6 @@ async def test_a_message_already_gone_is_not_left():
     tried[old_gone.id].delete.assert_awaited_once()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_BUILT)
 async def test_a_bulk_request_on_a_channel_gone_leaves_nothing():
     """Channel 700 has been deleted: Discord answers the bulk request for its two young messages
     with Unknown Channel (404). Nothing is left, nothing is refused, and no message is tried on its
