@@ -143,20 +143,31 @@ async def test_a_refused_bulk_request_falls_back_and_names_only_the_messages_ref
 async def test_a_message_already_gone_is_not_left():
     """Channel 700 held three messages: one posted fifteen days ago and two an hour ago. The old
     one and one young one were deleted by hand. Deleting all three deletes the young one standing,
-    in a bulk request that also names the one gone; the old one gone is passed over. Nothing is
-    left and nothing is refused."""
+    in a bulk request that also names the one gone; the old one gone is tried on its own delete,
+    which Discord answers with Unknown Message, and passed over. Nothing is left and nothing is
+    refused."""
     channel = history_channel(700)
     old_gone = post_in(channel, BOT_USER, at=OLD)
     young = post_in(channel, BOT_USER, at=YOUNG)
     young_gone = post_in(channel, BOT_USER, at=YOUNG)
     channel.messages.remove(old_gone)
     channel.messages.remove(young_gone)
+    find = channel.get_partial_message.side_effect
+    tried: dict[int, Any] = {}
+
+    def _find(message_id: int) -> Any:
+        tried[message_id] = find(message_id)
+        return tried[message_id]
+
+    channel.get_partial_message.side_effect = _find
 
     left, failures = await _delete_several(channel, [old_gone, young, young_gone])
 
     assert (left, failures) == ([], [])
     assert [sorted(ids) for ids in channel.bulk_calls] == [sorted([young.id, young_gone.id])]
     assert channel.deleted == [young]
+    assert old_gone.id in tried
+    tried[old_gone.id].delete.assert_awaited_once()
 
 
 @pytest.mark.xfail(strict=True, reason=NOT_BUILT)
