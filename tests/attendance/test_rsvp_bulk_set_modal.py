@@ -540,7 +540,6 @@ async def test_a_missing_embed_channel_does_not_fail_the_updates(tmp_path):
     assert await stopped_job(bot.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason="#803: the bulk answers name the round by its database id")
 async def test_the_changes_are_logged(tmp_path):
     """Test mode changes what a league's data says, so the log is what distinguishes a
     rehearsal's state from a real one afterwards. Pro's round 1 (stored as round 21) answered

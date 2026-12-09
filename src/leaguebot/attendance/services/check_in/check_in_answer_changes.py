@@ -237,7 +237,7 @@ def _bulk_success_line(ctx: OutcomeContext, *, not_redrawn: bool) -> str:
     applied, errors = saved.get("applied", []), saved.get("errors", [])
     details = [
         f"division: {ctx.payload['division_name']}",
-        f"round_id: {ctx.payload['round_id']}",
+        f"round: {saved.get('round_number') or '?'}",
         f"updates: {len(applied)}",
         f"changes: {', '.join(applied)}",
     ]
@@ -355,7 +355,11 @@ def check_in_answer_steps(
                 errors.append(
                     f"Line {entry['line']}: the answer for `{entry['shown']}` could not be saved"
                 )
-        result: dict[str, Any] = {"applied": applied, "errors": errors}
+        round_facts = await round_facts_on(db, int(payload["round_id"]))
+        result: dict[str, Any] = {
+            "applied": applied, "errors": errors,
+            "round_number": round_facts.round_number if round_facts is not None else None,
+        }
         if applied:
             return StepResult(result=result)
         # Nothing was written: the paste is refused as a paste with nothing applied is, and the
