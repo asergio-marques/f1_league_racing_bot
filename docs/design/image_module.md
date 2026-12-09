@@ -152,6 +152,15 @@ for all sixteen), it carries every mandatory field (Layer 2), and every bounded 
 out (Layer 3), stopping at the first that fails and stating the depth it reached. The fill then
 works through the six operations the constitution allows and no others (`svg_fill`).
 
+A field a catalogue declares optional and valueless, `round_<z>_cancelled` on the three grids'
+headings as on the calendar's rows, is kept or removed by the fill and never given a value; a
+template that declares none draws as it always did, because every fill guards on what the template
+declares. Where such an overlay is drawn is judged by one check for the calendar and the three
+grids (`cancellation_overlay_faults_of`, Layer 2). Its four rules are the same for each; the third
+reads the round's crop point as the render cuts at it, the vertical one on a calendar, whose rounds
+are cut down the page, and the horizontal one on a grid, whose rounds are cut across it. A grid
+template with no overlay is not faulted, the calendar's overlay alone being mandatory.
+
 `image_catalogues` is one file of every catalogue, one entry for each of the sixteen templates.
 Declaring a type's catalogue entry is all that brings its catalogue-driven checks to life (its
 module docstring).
@@ -305,7 +314,11 @@ and the textual sheet reads from the same map; the verdicts' banner, which resul
 through `verdict_banner_drawing`; and `VerdictKind`, which names a verdict results asks to be drawn.
 The aspect a results or a standings picture is switched by is declared beside its model, for results
 to ask the gate about. Results reads a verdict's team name and key from core's team readers itself.
-Attendance hands in a check-in call's deadline. The attendance
+Attendance hands in a check-in call's deadline. Both grids' `RoundHeading` carry whether
+their round is cancelled, which results and attendance read from core's round status and hand in;
+image keeps or removes the heading's overlay by it and decides nothing else of what a cancellation
+means. A cancellation's repost of a standings picture or a sheet is the owning module's posting,
+which image only draws. The attendance
 sheet's rows are drawn in the order attendance hands them: the sheet's own order is attendance's
 (the attendance specification, "Updating attendance sheets"), and the picture adds none of its own
 (`attendance_drawing.resolve_drawing`). A resolution kept
@@ -339,7 +352,9 @@ Every picture drawn for a post or for a command's output, but the weather foreca
 `/images test` previews', asks `ImageDrawing.aspect_wanted` (`architecture.md`, "Errors and
 failures"); the forecast asks `_weather_gate`. Results asks the gate for each standings template
 before composing, and hands the drawing only the championships wanted. The `/images test` previews
-ask the module's switch alone.
+ask the module's switch alone. A cancellation's repost of the standings and of the sheet asks no
+gate of its own: its jobs post a picture or the text by the switch, as the ordinary posts do,
+and are due while their module is on.
 
 `aspect_attaches_files` answers the attachment a channel's permissions are judged by: results'
 reposting, attendance's recalculation and each module's channels at a confirmation, each stating

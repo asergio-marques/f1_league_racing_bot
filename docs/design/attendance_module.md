@@ -182,7 +182,7 @@ topic. The table names a service by its file.
 | `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided and written with its history row, the call's rows, and `rsvp_lock`, `lock_moment` and `derive_checkin_deadline`, the rules of the lock, of the moment it is judged against and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed, the last notice's text, the call's graphic), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_answer_history` (every press of a round's call, read on its own connection and written to nothing, for `/attendance answers`), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), the check-in's four changes, below, and the withdrawal a switch-off asks (`check_in_withdrawn`) | `driver_round_attendance`, `check_in_answers`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
 | `scoring/` | `attendance_scoring` (who attended and the points a round confers), `attendance_recompute` (the one recompute of the stored copies, and what stands in the way of a recalculation), `attendance_pardons` | `driver_round_attendance`, `attendance_pardons` |
 | `sanctions/` | `attendance_sanctions` (who is owed one, at which round, and its save), `sanction_warnings` (the read-only projection of the sanctions a change would apply, and its lines), `attendance_sync_change` (`/attendance sync`, its cards among its jobs) | `driver_round_attendance` (the kind of sanction applied, `sanction`); the placement itself is core's, written on the handed connection |
-| `sheet/` | `attendance_sheet` (the rows, the graphic and its posting), `sheet_posting` (the `post_sheet` job, and the opening and final sheets) | `attendance_division_config` (the sheet's id and its channel) |
+| `sheet/` | `attendance_sheet` (the rows, the graphic and its posting), `sheet_posting` (the `post_sheet` job, and the opening and final sheets), `sheet_redraw` (the live sheet posted again on a cancellation of any scope) | `attendance_division_config` (the sheet's id and its channel) |
 | `settings/` | `attendance_settings` (the eight), `penalty_recalculation` (a penalty changed while a season is ongoing), `channel_settings` and `division_channels` (the two channels), `module_switch_settings` (the switch) | `attendance_config`, `attendance_division_config`; through the sync's save, the recalculation's and the sanctions' tables |
 | `hooks/` | `attendance_hooks` (the deletes, the round's leads, the review's section and lines, and the messages it holds for the test-mode purge), `attendance_after_review` (the review's share, below), `cancellation_notice`, `preview_sources` (`AttendancePreviewSources`, the check-in deadline the image module's previews draw and the order its sheet lists drivers in after a round), `test_mode_steps`, `fingerprint_areas` | the rows of the delete hooks |
 
@@ -287,8 +287,11 @@ a league is told.
 Attendance also contributes jobs to changes core owns, through the hooks of a round amended, a
 cancellation and a season approved or completed: the reopening of a round's check-in inside the
 amendment's save and the call posted again, or posted where none stands and it has fallen due, when the round is armed, the take-down of a call and the
-reading of its record before a cancellation, and attendance's own notice of the cancellation
-(`NOTIFY_CHECKIN`).
+reading of its record before a cancellation, attendance's own notice of the cancellation
+(`NOTIFY_CHECKIN`), and the division's live sheet posted again (`REDRAW_SHEET`), because a
+cancelled round is veiled on it. The sheet's job is planned by a second subscriber to
+`cancellation_notices`, after the notice, so that on a division's save the sheet stands first,
+then weather's note, results' note and standings, and core's calendar last.
 
 **A round called off keeps the call's timer, and it carries the notice.** Attendance marks
 `rsvp_notice` as kept at its wiring, so core's cancellation of a round leaves it and removes the
@@ -619,11 +622,16 @@ queue's, retried when the database can be read. Pinned by
 
 ### The sheet
 
-A division's sheet is posted by one of four jobs, each raising where it cannot post: results'
+A division's sheet is posted by one of five jobs, each raising where it cannot post: results'
 `attendance_sheet`, in a round's review, through `AttendanceAfterReview.post_sheet`; `post_sheet`,
 which the sync and a penalty's change plan among their jobs; and `opening_sheet` and `final_sheet`,
 attendance's jobs in core's approval of a season's placements and in its completion, under the
-occasion's heading. Each stops the queue where Discord refuses the post or the division has no
+occasion's heading; and `redraw_sheet`, which a cancellation of any scope plans for a division
+holding a live sheet and a round with attendance scored, and which posts that round's sheet
+afresh, so that a stop leaves both standing, the old one deleted after by core's `delete_replaced`,
+a step attendance does not register again. It asks no aspect gate: it is due while attendance is
+on and posts the picture or the text by the switch. A division with no round scored holds only its
+opening sheet, which is left as it stands. Each stops the queue where Discord refuses the post or the division has no
 attendance channel, to be set and retried. The rows are the drivers core seats full-time in the
 division (`seat_holders_on`), and every driver with a total recorded in the division up to the
 round, so that one sacked or moved to Reserve stays on the sheet (`_sheet_rows`' docstring). Each
@@ -683,7 +691,7 @@ Attendance declares no hook of its own. Core declares them and attendance subscr
 | `amendment_judged` | `check_in_amendment.amendment_judged` | attendance's part of judging a round's amendment: the deadline refusal, the refusals of a move into the call window past its last notice or after the last notice is posted, the warning of a call due (posted at once or posted again), and the check-in it reopens, which it keeps for the amendment's save (`check_in_amendment_rules.judge_check_in` is pure, handed whether a call stands, whether its last notice is posted and whether the round moves). Core hands it no lead times: it reads its own, and what is posted of the round's check-in, which it reads itself (`check_in_posted_on`). In a save it reads both on the save's connection; outside one it reads the lead times through its own reader and what is posted on a connection opened on `db_path`. It keeps the lead times in its part as `attendance_windows`, which core keeps as `architecture.md`, "Timed work and restarts", has it and hands back to `round_armed` and to its steps (`windows_kept`), read afresh where the record holds none |
 | `round_amended`, `round_armed`, `round_clean_ups_due` | `check_in_amendment.round_amended_on`, `amendment_posts`, `amendment_clean_ups` | reopens the check-in inside the amendment's save; answers the check-in leads the round is armed with (at the lead times its part kept, and only while attendance is on) and posts the call again, or posts it where none stands and it has fallen due; hands the clean-ups due |
 | `amendment_steps`, `amendment_step_failure` | `check_in_amendment.amendment_steps`, `check_in_failure` | the steps an amendment asks of the check-in, and its words for one left undone, so that core's outcome names none of them; the entry point signs the hook up, weather then attendance |
-| `rounds_called_off`, `cancellation_notices`, `cancellation_steps` | `take_down_called_off_on`, `notices_on`, `take_down_steps`, `read_check_in_steps`, `notify_checkin_steps` | takes down the calls, reads the check-in's record before they come down and plans its own notice |
+| `rounds_called_off`, `cancellation_notices` (twice), `cancellation_steps` (four times) | `take_down_called_off_on`, `notices_on` then `sheet_redraw.redraw_on`, `take_down_steps`, `read_check_in_steps`, `notify_checkin_steps`, `sheet_redraw.redraw_steps` | takes down the calls, reads the check-in's record before they come down, plans its own notice, and posts the live sheet again (`REDRAW_SHEET`) |
 | `rounds_deleted`, `divisions_deleted`, `profiles_deleted`, `profiles_merged`, `bot_packed` | `attendance_hooks` | see "The database" |
 | `division_lines_read`, `division_channel_faults_read`, `channel_uses_read`, `setting_channels_read` | `attendance_hooks`, `division_channels` | its channels, read for the reviews, the channel registry (answering nothing while attendance is off) and the factory reset and the test-mode purge |
 | `held_messages_read` | `attendance_hooks.held_messages` | the ids of the check-in posts and sheets it holds, in any season and whatever the switch, which the test-mode purge leaves |
