@@ -42,7 +42,8 @@ async def build_configuration_report(
     line, each section, the note on how deeply the templates were checked and the note
     on aspects not yet in effect. None falls inside a section's own entries, and each
     reason is indented beneath its output, so that a section too long for one message
-    is divided between outputs and never between an output and its reasons.
+    is divided between its entries (outputs or templates) and never between an output
+    and its reasons.
     `test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_with_its_reasons`
     pins the indentation on the real report;
     `test_a_long_configuration_report_is_divided_only_between_its_sections` pins the

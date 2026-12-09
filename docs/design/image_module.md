@@ -538,7 +538,7 @@ Each of these is held by the docstring named, and pinned by a test where one is 
 - **The configuration report sets a blank line only round its title, its rasteriser line, each
   section, the templates' depth note and the note on aspects not yet in effect, and indents each
   reason beneath its output**, because `/images config view` divides a long reply at its blank
-  lines and, within a section too long for one message, between outputs, as the image
-  specification's "Errors and the rejection of input" requires
+  lines and, within a section too long for one message, between its entries (outputs or
+  templates), as the image specification's "Errors and the rejection of input" requires
   (`build_configuration_report`,
   `test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_with_its_reasons`).
