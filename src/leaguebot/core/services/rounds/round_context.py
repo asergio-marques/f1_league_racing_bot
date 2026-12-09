@@ -51,6 +51,9 @@ class RoundOfDivision:
     format: str
     track_name: str | None
 
+    #: The round's recorded status, so that a picture listing the rounds can mark a cancelled one.
+    status: str
+
 
 async def division_context(db_path: str, division_id: int) -> DivisionContext | None:
     """The division *division_id* with its season, or None where it is gone."""
@@ -96,18 +99,22 @@ async def round_context(db_path: str, round_id: int) -> RoundContext | None:
 
 
 async def division_rounds(db_path: str, division_id: int) -> list[RoundOfDivision]:
-    """Every round the division holds, run or not, in round order."""
+    """Every round the division holds, run or not, in round order, each with its status."""
     async with get_connection(db_path) as db:
         rows = await (
             await db.execute(
-                "SELECT id, round_number, format, track_name FROM rounds "
+                "SELECT id, round_number, format, track_name, status FROM rounds "
                 "WHERE division_id = ? ORDER BY round_number",
                 (division_id,),
             )
         ).fetchall()
     return [
         RoundOfDivision(
-            int(row["id"]), int(row["round_number"]), row["format"], row["track_name"]
+            int(row["id"]),
+            int(row["round_number"]),
+            row["format"],
+            row["track_name"],
+            row["status"],
         )
         for row in rows
     ]

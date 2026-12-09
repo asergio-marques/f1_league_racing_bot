@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import os
 
-import pytest
-
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.core.services.rounds.round_context import (
     division_context,
@@ -101,9 +99,6 @@ async def test_a_division_s_context_carries_its_season(tmp_path):
     assert (division.season_id, division.season_number) == (7, 3)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#814: a division's rounds do not carry their status yet"
-)
 async def test_a_division_s_rounds_come_in_round_order(tmp_path):
     """Pro's three rounds, made 3, 1, 2, come back 1, 2, 3, each with its id, format, track and
     status, the round with no track named as None, so a picture listing them can mark the
