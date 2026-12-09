@@ -540,9 +540,12 @@ async def test_a_missing_embed_channel_does_not_fail_the_updates(tmp_path):
     assert await stopped_job(bot.db_path) is None
 
 
+@pytest.mark.xfail(strict=True, reason="#803: the bulk answers name the round by its database id")
 async def test_the_changes_are_logged(tmp_path):
     """Test mode changes what a league's data says, so the log is what distinguishes a
-    rehearsal's state from a real one afterwards."""
+    rehearsal's state from a real one afterwards. Pro's round 1 (stored as round 21) answered
+    for one driver: the line names the division, the round by its number, never its database
+    id, and the driver."""
     bot = await _bot(await _make_db(tmp_path, name="bulk_log"))
 
     await _submit(bot, "900000001, accept")
@@ -550,7 +553,8 @@ async def test_the_changes_are_logged(tmp_path):
     logged = str(bot.output_router.post_log.await_args.args[0])
     assert "/attendance test rsvp" in logged
     assert "Pro" in logged
-    assert str(ROUND_ID) in logged
+    assert "  round: 1" in logged.splitlines()
+    assert "round_id:" not in logged
     assert "900000001" in logged
 
 
