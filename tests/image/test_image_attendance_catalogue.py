@@ -116,6 +116,10 @@ def test_the_sheet_carries_none_of_what_the_wip_spec_forbids_it():
         assert not any(forbidden in name for name in every), forbidden
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#814: the sheet's round heading declares no round_<z>_cancelled overlay yet",
+)
 def test_the_round_cells_hang_off_the_row_and_the_headings_stand_at_top_level():
     """A cell belongs to its row and its column both, and a node has one parent (XIV.2)."""
     nested = ATTENDANCE_CATALOGUE.rows.nested
@@ -127,8 +131,11 @@ def test_the_round_cells_hang_off_the_row_and_the_headings_stand_at_top_level():
     assert columns.prefix == "round"
     # ``horizontal_crop_point`` joined the column in 2026-09-02: geometry the render reads
     # to cut a sheet built for more rounds than the division runs, never text it writes.
-    assert columns.fields == {"group", "number", "flag", "horizontal_crop_point"}
+    # ``cancelled`` is the overlay a cancelled round is veiled by: optional, and valueless,
+    # since it is kept or removed and never written to.
+    assert columns.fields == {"group", "number", "flag", "horizontal_crop_point", "cancelled"}
     assert columns.mandatory_fields == {"number"}
+    assert columns.valueless_fields == {"group", "horizontal_crop_point", "cancelled"}
     assert columns.assets == {"flag": "flag"}
 
     # The column carries chrome alone — no cell of any row.
