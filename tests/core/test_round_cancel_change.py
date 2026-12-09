@@ -1623,6 +1623,54 @@ _STANDINGS_LINK = "https://discord.com/channels/1/66/7"
         id="a sheet repost under a season's cancellation",
     ),
     pytest.param(
+        "redraw_standings",
+        {"division_name": "Pro", "picture_target": "standings",
+         "redo": "run `/results standings sync`"},
+        {**_DISCARD, "new": [501], "channel_id": 44},
+        ["**Pro** — standings: the repost could not be made, and a league admin discarded it; "
+         "run `/results standings sync`; a part of it was posted before it stopped and stands in "
+         "<#44> (message 501): delete it by hand first"],
+        id="a standings repost that stopped part-way",
+    ),
+    pytest.param(
+        "redraw_standings",
+        {"division_name": "Pro", "picture_target": "standings",
+         "redo": "the earlier post stands"},
+        {**_DISCARD, "new": [501], "channel_id": 44},
+        ["**Pro** — standings: the repost could not be made, and a league admin discarded it; "
+         "the earlier post stands; a part of it was posted before it stopped and stands in "
+         "<#44> (message 501): delete it by hand"],
+        id="a standings repost that stopped part-way under a season's cancellation",
+        marks=pytest.mark.xfail(
+            strict=True,
+            reason="#814: the part left standing is still to be deleted by hand 'first' where "
+            "nothing is posted again",
+        ),
+    ),
+    pytest.param(
+        "redraw_sheet",
+        {"division_name": "Pro", "picture_target": "attendance sheet",
+         "redo": "run `/attendance sync`"},
+        {**_DISCARD, "new": 501, "channel_id": 44},
+        ["**Pro** — attendance sheet: the repost could not be made, and a league admin "
+         "discarded it; run `/attendance sync`; a part of it was posted before it stopped and "
+         "stands in <#44> (message 501): delete it by hand first"],
+        id="a sheet repost that kept a single message",
+        marks=pytest.mark.xfail(
+            strict=True,
+            reason="#814: a sheet's single kept message id is not yet read, and naming it fails",
+        ),
+    ),
+    pytest.param(
+        "redraw_sheet",
+        {"division_name": "Pro", "picture_target": "attendance sheet",
+         "redo": "run `/attendance sync`"},
+        {**_DISCARD, "new": None, "channel_id": 44},
+        ["**Pro** — attendance sheet: the repost could not be made, and a league admin "
+         "discarded it; run `/attendance sync`"],
+        id="a sheet repost that posted nothing",
+    ),
+    pytest.param(
         "delete_replaced",
         {"channel_id": 55, "message_id": 9, "what": "attendance sheet", "division_name": "Pro"},
         {**_DISCARD, "link": _SHEET_LINK},
@@ -1668,7 +1716,10 @@ def test_a_discarded_repost_or_old_post_deletion_is_named_by_its_payload(
 ):
     """A cancellation's job a league admin discarded, read on its own: a repost of the standings or
     the sheet is named by its `picture_target` with what redoes it (`redo`), in each of the three
-    forms a module hands; a discarded deletion of an old post is named by what it was, to delete by
+    forms a module hands. A repost that stopped after posting part of itself names that part, its
+    channel and its messages (a list, or a sheet's single id), to delete by hand, "first" where a
+    command is to post it again; one that posted nothing keeps the plain wording. A discarded
+    deletion of an old post is named by what it was, to delete by
     hand: a replaced attendance sheet by its `what`, an old standings message by the
     `deletion_target` its payload carries. A message's deletion carrying no such key stays
     unnamed, and the calendar's own deletion keeps its words."""
