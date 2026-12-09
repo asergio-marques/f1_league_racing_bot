@@ -309,10 +309,11 @@ async def test_under_a_season_s_cancellation_standings_posted_as_text_name_no_co
     repost runs and its pictures are not posted: the drawing fails inside the bot, the league's
     standings template refuses what it is given, Inkscape is not installed on the host, or the
     pictures are drawn and Discord refuses each upload. Round 3's standings are posted as text.
-    Every line of the job's that says what puts it right says the same, whatever the fault and
-    with no word of where it lies: "nothing does; no command posts the picture again now the
-    season is cancelled, and the text standings stand". None names a sync command or an
-    amendment, both of which a cancelled season refuses."""
+    At least one of the job's lines says what puts it right, and on every such line the words
+    after "to put it right:" are the same, whatever the fault: "nothing does; no command posts
+    the picture again now the season is cancelled, and the text standings stand". So no remedy
+    says where the fault lies or names a sync command or an amendment, both of which a cancelled
+    season refuses; the rest of each line, which may say what went wrong, is not checked."""
     from leaguebot.core.models.fault_source import FaultSource, FaultWords
     from leaguebot.image.models.standings_drawing import StandingsDataError
     from leaguebot.image.services.aspects.image_standings_post import StandingsDrawn
