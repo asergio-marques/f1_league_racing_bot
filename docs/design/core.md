@@ -801,7 +801,9 @@ which each `_sign_up_to_*` docstring states where it matters.
 **A step a module plans is defined by the module.** Where a hook's subscribers hand back jobs to
 plan, a plain hook beside it (`*_steps`) carries each module's step definitions by name, which core
 merges into the change type's steps (`season_lifecycle_service.steps_of_the_modules` and its
-callers). Core then plans what it is handed without knowing whose it is.
+callers). Core then plans what it is handed without knowing whose it is. Steps handed back under
+one name must be the same step: the merge refuses two different ones at start-up rather than let
+the later overwrite the earlier (see `steps_of_the_modules`' docstring).
 
 ### Keyed hooks
 

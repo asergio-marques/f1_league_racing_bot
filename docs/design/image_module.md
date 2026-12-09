@@ -352,9 +352,11 @@ Every picture drawn for a post or for a command's output, but the weather foreca
 `/images test` previews', asks `ImageDrawing.aspect_wanted` (`architecture.md`, "Errors and
 failures"); the forecast asks `_weather_gate`. Results asks the gate for each standings template
 before composing, and hands the drawing only the championships wanted. The `/images test` previews
-ask the module's switch alone. A cancellation's repost of the standings and of the sheet asks no
-gate of its own: its jobs post a picture or the text by the switch, as the ordinary posts do,
-and are due while their module is on.
+ask the module's switch alone. A cancellation's repost of the standings and of the sheet puts no
+aspect gate on whether its jobs run, being the owning module's posting step: each posting asks
+`aspect_wanted` for the picture as an ordinary post does, and when the jobs are due and in what
+form they post is the specifications' (results, "Submitting round results"; attendance,
+"Changes to a round").
 
 `aspect_attaches_files` answers the attachment a channel's permissions are judged by: results'
 reposting, attendance's recalculation and each module's channels at a confirmation, each stating

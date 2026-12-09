@@ -289,8 +289,10 @@ cancellation and a season approved or completed: the reopening of a round's chec
 amendment's save and the call posted again, or posted where none stands and it has fallen due, when the round is armed, the take-down of a call and the
 reading of its record before a cancellation, attendance's own notice of the cancellation
 (`NOTIFY_CHECKIN`), and the division's live sheet posted again (`REDRAW_SHEET`), because a
-cancelled round is veiled on it. The sheet's job is planned by a second subscriber to
-`cancellation_notices`, after the notice, so that on a division's save the sheet stands first,
+cancelled round is veiled on it. The sheet's job is filed by a second subscriber to
+`cancellation_notices` with the jobs that run after the division's check-in steps
+(`after_with_division`), and the entry point signs attendance up before weather and results: so
+the sheet comes after the check-in notice and the calls taken down, and first of what follows,
 then weather's note, results' note and standings, and core's calendar last.
 
 **A round called off keeps the call's timer, and it carries the notice.** Attendance marks
@@ -626,10 +628,11 @@ A division's sheet is posted by one of five jobs, each raising where it cannot p
 `attendance_sheet`, in a round's review, through `AttendanceAfterReview.post_sheet`; `post_sheet`,
 which the sync and a penalty's change plan among their jobs; and `opening_sheet` and `final_sheet`,
 attendance's jobs in core's approval of a season's placements and in its completion, under the
-occasion's heading; and `redraw_sheet`, which a cancellation of any scope plans for a division
-holding a live sheet and a round with attendance scored, and which posts that round's sheet
-afresh, so that a stop leaves both standing, the old one deleted after by core's `delete_replaced`,
-a step attendance does not register again. It asks no aspect gate, being the module's own posting
+occasion's heading; and `redraw_sheet`, which a cancellation of any scope, and a round ended as not held (core's
+`end_round_not_held_on` calls the same hook), plans for a division holding a live sheet and a
+round with attendance scored, and which posts that round's sheet afresh, so that a stop leaves
+both standing, the old one deleted after by the framework's `delete_replaced`, which core
+registers for its calendar, so that attendance does not register it again. It asks no aspect gate, being the module's own posting
 step and not the picture's: what it is due for, and when, is the specification's "Changes to a
 round". Each stops the queue where Discord refuses the post or the division has no attendance
 channel, to be set and retried. The rows are the drivers core seats full-time in the
