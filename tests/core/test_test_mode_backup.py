@@ -349,15 +349,20 @@ async def test_a_save_that_fails_unexpectedly_reaches_the_failure_line(live, mon
     assert cog.bot.scheduler_service.events == ["pause", "resume"]
 
 
+@pytest.mark.xfail(strict=True, reason="#803: the save's line gives its size as size_kb")
 async def test_a_save_is_recorded(live):
-    """A save changes what a restore brings back, so it is recorded (#482)."""
+    """A save changes what a restore brings back, so it is recorded (#482). Its line gives the
+    backup's size in words, as the reply does: "size: N KB" (#803)."""
     cog = _cog(live)
     interaction = _recorded(cog, "test-mode backup save")
 
     await _body(Cog.backup_save)(cog, interaction)
 
     [line] = _log_lines(cog)
-    assert line.startswith(f"Manager (<@{USER_ID}>) | /test-mode backup save | Success")
+    kb = bs.state(str(live.db)).size_bytes // 1024
+    assert line == (
+        f"Manager (<@{USER_ID}>) | /test-mode backup save | Success\n  size: {kb} KB"
+    )
 
 
 async def test_a_locked_backup_refuses_the_save(live):

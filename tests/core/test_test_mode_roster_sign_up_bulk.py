@@ -34,6 +34,8 @@ from tests.support.settings_league import interaction as member_asks
 ACTOR_ID = 77
 _NAMED = f"Admin (`<@{ACTOR_ID}>`)"
 _COMMAND = "test-mode roster sign-up-bulk"
+#: Why the list's line fails until its count is in words (#803).
+_COUNT_IN_WORDS = "#803: the sign-up list's line counts drivers_signed_up"
 
 ALPHA, BETA = "9000000000000000001", "9000000000000000002"
 
@@ -187,6 +189,7 @@ async def _nothing_written(league) -> None:
      pytest.param("ONGOING_SIGNUPS", id="ongoing, signups open")],
     indirect=True,
 )
+@pytest.mark.xfail(strict=True, reason=_COUNT_IN_WORDS)
 async def test_a_pasted_list_signs_up_and_approves_every_driver_in_one_save(league):
     """The core specification's test mode: a fake driver signs up as any driver, and the helper
     is a second way through the signup. Signups are open, the season at Signups or at Ongoing,
@@ -204,7 +207,7 @@ async def test_a_pasted_list_signs_up_and_approves_every_driver_in_one_save(leag
     and its approval (Pending Admin Approval to Unassigned). The reply reads "✅ Signed up and
     approved **2** fake driver(s). Close signups with `/signup close`, then seat each with
     `/driver assign`.", and the log channel holds one
-    line, counting the two drivers signed up. Afterwards they read as any approved driver: Admin's
+    line, counting the two drivers signed up in words (#803). Afterwards they read as any approved driver: Admin's
     `/signup unassigned list` names Mock Alpha and Mock Beta by their test names."""
     from leaguebot.core.utils.input_validator import parse_nationality
     from leaguebot.signup.services.signup_module_service import slots_on
@@ -269,7 +272,7 @@ async def test_a_pasted_list_signs_up_and_approves_every_driver_in_one_save(leag
     assert last_said(interaction) == _SIGNED_UP
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster sign-up-bulk | Success\n"
-        "  drivers_signed_up: 2"
+        "  drivers signed up: 2"
     ]
     listing = _asks(league)
     await _unassigned_list(league, listing)
@@ -582,6 +585,7 @@ async def _alpha_kept(league) -> int:
     return int(profile["id"])
 
 
+@pytest.mark.xfail(strict=True, reason=_COUNT_IN_WORDS)
 async def test_a_driver_already_on_the_server_is_signed_up_where_it_stands(league):
     """The core specification's fake drivers and rosters: a fake driver kept from an earlier test
     season is signed up for the next by the same list. Signups to season 3 are open, and Mock Alpha
@@ -594,7 +598,7 @@ async def test_a_driver_already_on_the_server_is_signed_up_where_it_stands(leagu
     Mock Alpha's audit entries are its signup's start and approval alone, with no
     `TEST_DRIVER_ADDED`; Mock Beta's are its addition, its signup's start and its approval. The
     reply counts both drivers signed up ("✅ Signed up and approved **2** fake driver(s). ..."), and
-    so does the log line (`drivers_signed_up: 2`)."""
+    so does the log line ("drivers signed up: 2", in words, #803)."""
     from leaguebot.core.utils.input_validator import parse_nationality
 
     profile = await _alpha_kept(league)
@@ -641,7 +645,7 @@ async def test_a_driver_already_on_the_server_is_signed_up_where_it_stands(leagu
     assert last_said(interaction) == _SIGNED_UP
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster sign-up-bulk | Success\n"
-        "  drivers_signed_up: 2"
+        "  drivers signed up: 2"
     ]
 
 

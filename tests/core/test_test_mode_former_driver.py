@@ -151,6 +151,10 @@ def _lines(league) -> list[str]:
     return [unruled(str(line)) for line in league.bot.log_channel.sent]
 
 
+#: The former-driver flag in the log line's words (#803).
+_YES_NO = {True: "yes", False: "no"}
+
+
 def _doing(value: bool, name: str = "Racer") -> str:
     return f"Setting **{name}**'s former-driver flag to **{value}**"
 
@@ -166,6 +170,7 @@ def _doing(value: bool, name: str = "Racer") -> str:
         pytest.param(False, True, "fake driver", id="a fake driver by its ID"),
     ],
 )
+@pytest.mark.xfail(strict=True, reason="#803: the flag's line reads former_driver: False -> True")
 async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
     league, former, value, named_by
 ):
@@ -183,8 +188,9 @@ async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
     `TEST_FORMER_DRIVER_FLAG_SET`, by Admin, on no division, stamped with the queue's clock, names
     the driver (Ghost by its test name) and the account the driver holds now (the one moved to, in
     the third case) and records the flag before and after; the acknowledgement reads today's reply,
-    naming the driver and both values; and the log channel holds today's success line once, naming
-    the driver and mentioning the account the driver holds now."""
+    naming the driver and both values; and the log channel holds the success line once, naming
+    the driver and mentioning the account the driver holds now, and giving the flag in words,
+    "yes" or "no", with the value it replaced, or alone where it already read *value* (#803)."""
     fake = named_by == "fake driver"
     if fake:
         await _seed_ghost(league.db_path, former=former)
@@ -227,10 +233,11 @@ async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
         f"   Old value: {former}\n"
         f"   New value: {value}"
     )
+    was = "" if former == value else f" (was {_YES_NO[former]})"
     assert _lines(league) == [
         f"{_NAMED} | /test-mode set-former-driver | Success\n"
         f"  user: {name} (`<@{held}>`)\n"
-        f"  former_driver: {former} -> {value}"
+        f"  former driver: {_YES_NO[value]}{was}"
     ]
 
 

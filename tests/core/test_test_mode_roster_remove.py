@@ -45,6 +45,8 @@ _FINISHED_SEASON, _FINISHED_AM, _FINISHED_ALPHA = 91, 92, 93
 
 _AUDIT_TYPE = "TEST_DRIVER_REMOVED"
 _DOING = "Removing fake driver **Mock Alpha**"
+#: Why the removal's line fails until it names the driver as a member is named (#803).
+_DRIVER_NAMED = "#803: the removal's line gives the driver's ID on a user_id line of its own"
 _NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
 _NOT_FOUND = "⛔ No test driver found with that user ID on this server."
 
@@ -156,6 +158,7 @@ def _refused(refusal: str) -> str:
     return f"⛔ `/test-mode roster remove` refused for {_NAMED} — {refusal[2:]}"
 
 
+@pytest.mark.xfail(strict=True, reason=_DRIVER_NAMED)
 async def test_a_removal_and_its_audit_entry_and_line_are_one_save(league):
     """The core specification's test roster, changed by hand under test mode, and its record of
     what changed. The season is in Placements under test mode, Mock Alpha a fake driver
@@ -169,9 +172,9 @@ async def test_a_removal_and_its_audit_entry_and_line_are_one_save(league):
     nationality, a fake driver's being its signup's alone;
     the bot's own delete hook, which each module signs up to so that it deletes its own rows of
     the driver, is called once, with Mock Alpha's profile; the acknowledgement reads today's
-    reply, naming the driver and the team's full name; and the log channel holds today's success
-    line once, naming the driver, the team and the ID, the ID being what a maintainer would need
-    to add the driver back."""
+    reply, naming the driver and the team's full name; and the log channel holds the success
+    line once, naming the driver with their mention, which carries the ID a maintainer would need
+    to add the driver back, and the team, with no `user_id` line (#803)."""
     handed = _watch_deletions(league)
     profile_id = await _profile_id(league)
     interaction = _asks(league)
@@ -209,9 +212,8 @@ async def test_a_removal_and_its_audit_entry_and_line_are_one_save(league):
     )
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster remove | Success\n"
-        "  driver: Mock Alpha\n"
-        "  team: McLaren F1 Team\n"
-        f"  user_id: {MOCK_ID}"
+        f"  driver: Mock Alpha (`<@{MOCK_ID}>`)\n"
+        "  team: McLaren F1 Team"
     ]
 
 
@@ -455,6 +457,7 @@ async def _kept_from_a_finished_season(league) -> None:
         ),
     ],
 )
+@pytest.mark.xfail(strict=True, reason=_DRIVER_NAMED)
 async def test_a_fake_driver_holding_no_confirmed_seat_now_is_removed(league, unplaced):
     """D15 refuses only a fake driver who has raced or holds a confirmed seat now. The season is
     in Placements under test mode, Mock Alpha a fake driver at McLaren in Am beside Charles, a
@@ -468,8 +471,8 @@ async def test_a_fake_driver_holding_no_confirmed_seat_now_is_removed(league, un
     handed Mock Alpha's profile. Holding no seat, Mock Alpha has no team, and nothing names one:
     one `TEST_DRIVER_REMOVED` audit entry by Admin, on no division, records the driver and the ID
     with team and division unset, each unset after; the reply reads "✅ Removed fake driver
-    **Mock Alpha**."; and the log channel holds the one success line, naming Mock Alpha and the
-    ID, with no team line."""
+    **Mock Alpha**."; and the log channel holds the one success line, naming Mock Alpha with
+    their mention and no `user_id` line (#803), with no team line."""
     await unplaced(league)
 
     async def raced_nowhere(db, accounts):
@@ -494,8 +497,7 @@ async def test_a_fake_driver_holding_no_confirmed_seat_now_is_removed(league, un
     assert last_said(interaction) == "✅ Removed fake driver **Mock Alpha**."
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster remove | Success\n"
-        "  driver: Mock Alpha\n"
-        f"  user_id: {MOCK_ID}"
+        f"  driver: Mock Alpha (`<@{MOCK_ID}>`)"
     ]
 
 
