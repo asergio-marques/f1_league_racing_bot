@@ -671,12 +671,12 @@ async def test_a_bulk_paste_saves_its_positions_audit_entries_and_line_together(
 async def test_an_xml_import_saves_its_values_audit_entries_and_line_together(tmp_path, route):
     """An XML import of P1 30 and P2 20 into Standard's Feature Race, which holds P1 25, P2 18 and
     a fastest-lap bonus of 1 limited to P10, through the form and as an attached file, and through
-    the form with a fastest-lap bonus of 2 limited to P8 as well: all saved, an entry per position
-    and one for the fastest lap, and one Success line giving each value with the one it replaced,
-    "Feature Race: P1 30 (was 25), P2 20 (was 18)" and "Feature Race fastest lap: 2 pts, limit P8
-    (was 1 pts, limit P10)"; and with a fastest-lap bonus of 2 naming no limit, which keeps the
-    row's P10, the line giving "Feature Race fastest lap: 2 pts, limit P10 (was 1 pts, limit P10)"
-    and the entry the limit of 10 on both sides (#803)."""
+    the form with a fastest-lap bonus of 2 limited to P8 as well: all saved, an entry per position,
+    one for the fastest lap only where the import names one, and one Success line giving each
+    value with the one it replaced, "Feature Race: P1 30 (was 25), P2 20 (was 18)" and "Feature
+    Race fastest lap: 2 pts, limit P8 (was 1 pts, limit P10)"; and with a fastest-lap bonus of 2
+    naming no limit, which keeps the row's P10, the line giving "Feature Race fastest lap: 2 pts,
+    limit P10 (was 1 pts, limit P10)" and the entry the limit of 10 on both sides (#803)."""
     await _saves_with_record(tmp_path, CASES[route])
 
 
