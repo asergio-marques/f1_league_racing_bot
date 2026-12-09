@@ -288,3 +288,44 @@ def test_the_calendar_sample_draws_a_cancelled_round():
     spec = build_fill_spec(drawing, root)
     assert "round_2_cancelled" not in spec.remove
     assert "round_1_cancelled" in spec.remove
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#814: the attendance sample draws no round cancelled, and a sheet's round "
+    "heading cannot keep a cancellation overlay yet",
+)
+def test_the_attendance_sample_draws_a_cancelled_round():
+    """The overlay a sheet template may draw over a round called off (#814) is only ever seen
+    in a league's channel the day a round is cancelled, unless the sample shows it: round 5 of
+    the five is drawn cancelled, with nothing recorded under it, and keeps its overlay while
+    round 1 loses its own."""
+    from pathlib import Path
+
+    from lxml import etree
+
+    from leaguebot.image.services.aspects.image_attendance_service import build_fill_spec
+    from tests.support.image_sample_data import build_attendance_drawing
+
+    class _Team:
+        def __init__(self, name, reserve=False):
+            self.name, self.is_reserve = name, reserve
+
+    template = (
+        Path(__file__).resolve().parents[2]
+        / "resources" / "defaults" / "templates" / "attendance_template.svg"
+    )
+    root = etree.parse(str(template)).getroot()
+    drawing = build_attendance_drawing(
+        root, [_Team("Alpha"), _Team("Bravo"), _Team("Charlie"), _Team("Reserve", True)]
+    )
+
+    assert [heading.ordinal for heading in drawing.rounds if heading.cancelled] == [5]
+    spec = build_fill_spec(drawing, root)
+    assert not [
+        field_id
+        for field_id, value in spec.text.items()
+        if field_id.startswith("row_") and field_id.endswith("_round_5_points") and value
+    ]
+    assert "round_5_cancelled" not in spec.remove
+    assert "round_1_cancelled" in spec.remove
