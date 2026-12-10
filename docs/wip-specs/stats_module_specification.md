@@ -34,6 +34,7 @@
     - (^) - 3 variants (overall, per division tier, in current season for a given division)
     - (~) - 2 variants (overall, with rain forecast if weather module active)
     - (+) - 2 variants (driver, lap time)
+    - (#) - 2 variants (division tier across all seasons, current season of a given division).
   - Track stats - those listed with (*) have 2 variants (overall, per division tier).
     - Total rounds run on track (^)
     - Driver with most feature race wins (*)
@@ -72,7 +73,6 @@
     - Best qualifying position
     - Average qualifying position (^) (~)
     - Average gap to pole
-    - Teammate race finish head-to-head
     - Biggest point tally in a single round (^)
     - Average position gain/loss from the grid in races
     - Pole conversion rate
@@ -162,6 +162,81 @@
     - Different winners per division
     - Different pole positions per division
   - Division stats
-    - <!-- TBD -->
+    - Total rounds run (#)
+    - Total different drivers entered (#)
+    - Different winners (#)
+    - Different pole positions (#)
+    - Different podium finishers (#)
+    - Different fastest lap holders (#)
+    - Different first-time winners (#)
+    - Drivers' Champion per season
+    - Drivers' Championship runner-up and 3rd place per season
+    - Constructors' Champion per season
+    - Constructors' Championship runner-up and 3rd place per season
+    - Driver with most Drivers' Championship wins
+    - Team with most Constructors' Championship wins
+    - Driver with most race wins (#)
+    - Driver with most race podiums (#)
+    - Driver with most pole positions (#)
+    - Driver with most fastest laps (#)
+    - Driver with most entries (#)
+    - Driver with most points (#)
+    - Driver with most hat-tricks, mini hat-tricks and full hat-tricks (#)
+    - Driver with the biggest point tally in a single round (#)
+    - Longest win streak, podium streak, pole position streak and attendance streak (#)
+    - Lowest grid position to win (#)
+    - Pole conversion rate (#)
+    - Percentage of wins from non-first row starts (#)
+    - Average grid size (drivers entered per round) (#)
+    - Average attendance rate (#)
+    - Average time penalties per round (#)
+    - Total penalty points issued (warnings count as fraction of a penalty point if converted) (#)
+    - Driver with most penalty points (#)
+    - Closest Drivers' Championship margin
+    - Biggest Drivers' Championship margin
+    - Closest Constructors' Championship margin
+    - Biggest Constructors' Championship margin
+    - Earliest Drivers' Championship clinch (rounds before the end of the season)
+    - Earliest Constructors' Championship clinch (rounds before the end of the season)
+    - Latest race winner
+    - Latest pole position driver
   - League stats
-    - <!-- TBD -->
+    - Total seasons run
+    - Total rounds run
+    - Total races run (feature and sprint)
+    - Total different drivers entered
+    - Total different winners
+    - Total different pole positions
+    - Total different Drivers' Champions
+    - Total different Constructors' Champions
+    - Total different tracks raced
+    - Most raced track
+    - Latest track raced
+    - Driver with most seasons raced
+    - Driver with most entries
+    - Driver with most points
+    - Driver with most race wins
+    - Driver with most race podiums
+    - Driver with most pole positions
+    - Driver with most front row starts
+    - Driver with most fastest laps
+    - Driver with most track record laps held
+    - Driver with most hat-tricks, mini hat-tricks and full hat-tricks
+    - Driver with most Drivers' Championship wins
+    - Team with most Constructors' Championship wins
+    - Driver with most Drivers' Championship wins per season raced as full-time driver
+    - Driver with the biggest point tally in a single round
+    - Driver with the highest average finishing position (minimum entries to qualify)
+    - Driver with the highest pole conversion rate (minimum pole positions to qualify)
+    - Driver with the highest attendance rate (minimum entries to qualify)
+    - Driver with the most penalty points per entry (minimum entries to qualify)
+    - Driver with the fewest penalty points per entry (minimum entries to qualify)
+    - Longest win streak, podium streak, top 10 streak, pole position streak, front row streak and attendance streak
+    - Longest Drivers' Championship win streak
+    - Longest Constructors' Championship win streak
+    - Lowest grid position to win
+    - Total hat-tricks, mini hat-tricks and full hat-tricks
+    - Total penalty points issued (warnings count as fraction of a penalty point if converted)
+    - Average attendance rate across the league
+    - Latest first-time winner
+    - Latest first-time pole position driver
