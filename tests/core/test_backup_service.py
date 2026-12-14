@@ -831,7 +831,6 @@ async def test_log_lines_kept_for_retry_are_carried_across_the_swap(tmp_path):
     assert _pending_lines(live) == ["kept after the restore was staged"]
 
 
-@pytest.mark.xfail(strict=True, reason="#826: there is no unstage yet")
 def test_unstage_removes_both_staged_files(tmp_path, monkeypatch):
     """A staging that failed after the bot stood still is undone: both staged files and their side
     files go, and `unstage` says nothing is left staged; asked again with nothing staged it says the

@@ -357,24 +357,13 @@ def discard(db_path: str | Path, jobstore_path: str | Path) -> bool:
     return removed
 
 
-def stage_restore(db_path: str | Path, jobstore_path: str | Path) -> None:
-    """Verify the backup, keep what is live, and stage the swap for the next startup.
+def check_restorable(db_path: str | Path, jobstore_path: str | Path) -> None:
+    """Raise `BackupError`, saying why, unless the saved backup can be restored.
 
-    Nothing live is replaced here — see the module docstring on why the swap belongs to
-    startup. What *is* done now is the checking, so a manager learns their backup is
-    unusable while they still have the working database, rather than after it is gone.
-
-    **Staging is all or nothing.** If a copy fails, both staged names are removed (whichever
-    call wrote them, an earlier staging awaiting a restart included) and a `BackupFault` is
-    raised, so the caller may say nothing was restored. Any other error reaches the caller as
-    it is, including a staged file that cannot be removed.
-
-    **A backup with no scheduler half stages an empty scheduler database** beside the league
-    one, so the restart replaces the live scheduler with one holding no job, and the restored
-    league runs with none it did not have when it was saved. The file is a real, non-empty
-    one: only its header page is written (`PRAGMA user_version`), the connection closed
-    explicitly so Windows can rename it, and the scheduler creates its table on it at start.
-    The live scheduler is kept in its pre-restore copy first, as ever.
+    The league backup must be there and readable, and the scheduler's too where it was saved:
+    asked first by `stage_restore`, and by whoever would stand the bot still for a restore before
+    that, so that a backup nothing can restore costs the league no standstill. Nothing is copied
+    or changed.
     """
     league_backup = backup_path(db_path)
     if not league_backup.is_file():
@@ -395,6 +384,51 @@ def stage_restore(db_path: str | Path, jobstore_path: str | Path) -> None:
             "database, so it will not be restored."
         )
 
+
+def unstage(db_path: str | Path, jobstore_path: str | Path) -> bool:
+    """Remove both staged files and their `-wal` and `-shm`, and say whether none is left.
+
+    How a staging that failed after the bot stood still is undone, so that the bot may carry on:
+    a staged file left beside a live database would be swapped in at the next start. Every file is
+    tried whatever becomes of the others, each fault logged and none raised. False means a staged
+    file could not be removed: the caller keeps the bot still until it is restarted, and the start
+    then swaps in or discards what is left (`apply_staged_restore`). Asked with nothing staged, it
+    is True.
+    """
+    left = False
+    for live in (Path(db_path), Path(jobstore_path)):
+        staged = staged_path(live)
+        for path in (staged, *_side_files(staged)):
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:  # noqa: PERF203 — one file failing must not keep the others
+                log.exception("backup: could not remove the staged file %s", path)
+                left = True
+    return not left
+
+
+def stage_restore(db_path: str | Path, jobstore_path: str | Path) -> None:
+    """Verify the backup, keep what is live, and stage the swap for the next startup.
+
+    Nothing live is replaced here — see the module docstring on why the swap belongs to
+    startup. What *is* done now is the checking, so a manager learns their backup is
+    unusable while they still have the working database, rather than after it is gone.
+
+    **Staging is all or nothing.** If a copy fails, both staged names are removed (whichever
+    call wrote them, an earlier staging awaiting a restart included) and a `BackupFault` is
+    raised, so the caller may say nothing was restored. Any other error reaches the caller as
+    it is, including a staged file that cannot be removed.
+
+    **A backup with no scheduler half stages an empty scheduler database** beside the league
+    one, so the restart replaces the live scheduler with one holding no job, and the restored
+    league runs with none it did not have when it was saved. The file is a real, non-empty
+    one: only its header page is written (`PRAGMA user_version`), the connection closed
+    explicitly so Windows can rename it, and the scheduler creates its table on it at start.
+    The live scheduler is kept in its pre-restore copy first, as ever.
+    """
+    check_restorable(db_path, jobstore_path)
+    league_backup = backup_path(db_path)
+    jobstore_backup = backup_path(jobstore_path)
     staged = (staged_path(db_path), staged_path(jobstore_path))
     try:
         # What is live now, kept before anything is staged: a restore nobody wanted is
