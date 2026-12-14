@@ -419,18 +419,18 @@ def prompt_steps(payload: dict[str, Any], channel_id: int) -> list[PlannedStep]:
     ``pickers`` (each a ``message_id`` and ``channel_id``, read by the opening where a resubmission
     ends), each edited to say the resubmission ended."""
     steps = [PlannedStep(_POST_REVIEW_PROMPT)]
-    for part in standing_parts(payload.get("old_prompt_ids") or [], payload.get("old_prompt_id")):
-        steps.append(PlannedStep(DELETE_MESSAGE, {
-            "channel_id": channel_id, "message_id": int(part),
-            "what": "penalty review prompt", "kind": "owned",
-        }))
+    steps.extend(review_posting._deletes(
+        channel_id, standing_parts(payload.get("old_prompt_ids") or [], payload.get("old_prompt_id")),
+        "penalty review prompt", kind="owned",
+    ))
     # The staged list the approval message confirmed was lost with the restart. Every part of it
-    # goes, the part carrying the buttons last, which is the one that clears the row.
-    for part in standing_parts(payload.get("old_approval_ids") or [], payload.get("old_approval_id")):
-        steps.append(PlannedStep(review_posting.WITHDRAW_APPROVAL, {
-            "round_id": int(payload["round_id"]), "channel_id": channel_id,
-            "message_id": int(part), "what": "penalty approval message", "kind": "owned",
-        }))
+    # goes in one job, the part carrying the buttons last, whose record clears the row.
+    steps.extend(review_posting._deletes(
+        channel_id,
+        standing_parts(payload.get("old_approval_ids") or [], payload.get("old_approval_id")),
+        "penalty approval message", kind="owned", name=review_posting.WITHDRAW_APPROVAL,
+        round_id=int(payload["round_id"]),
+    ))
     if payload.get("cancel_message_id") is not None:
         steps.append(PlannedStep(_TAKE_DOWN_CANCEL, {
             "channel_id": channel_id, "message_id": int(payload["cancel_message_id"]),
@@ -451,13 +451,11 @@ def appeals_stage_steps(payload: dict[str, Any]) -> list[PlannedStep]:
     """The jobs that put the appeals stage up, in order: each message the stage-one review leaves
     standing taken down (``takedowns``), then the appeals prompt."""
     channel_id = int(payload["channel_id"])
-    steps = [
-        PlannedStep(DELETE_MESSAGE, {
-            "channel_id": channel_id, "message_id": int(down["message_id"]),
-            "what": down["what"], "kind": "owned",
-        })
-        for down in payload.get("takedowns", [])
-    ]
+    takedowns = payload.get("takedowns", [])
+    steps = list(review_posting._deletes(
+        channel_id, [int(down["message_id"]) for down in takedowns],
+        " and ".join(dict.fromkeys(str(down["what"]) for down in takedowns)), kind="owned",
+    ))
     steps.append(PlannedStep(
         review_verdicts.POST_APPEALS_PROMPT,
         {"round_id": int(payload["round_id"]), "division_id": int(payload["division_id"])},

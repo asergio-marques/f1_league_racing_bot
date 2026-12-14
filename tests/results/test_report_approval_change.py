@@ -2070,9 +2070,7 @@ EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART = 8890, 8891
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message-each"),
-    pytest.param(True, id="several-parts-each", marks=pytest.mark.xfail(
-        strict=True, reason="#637: each part taken down is still a delete_message job of its own",
-    )),
+    pytest.param(True, id="several-parts-each"),
 ])
 async def test_the_prompt_and_approval_message_are_taken_down_after_the_reposts(tmp_path, split):
     """Approving the reports takes the review's prompt and its approval question down, after the

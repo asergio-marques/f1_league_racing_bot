@@ -1722,8 +1722,6 @@ def _appeals_stage_steps() -> list[Any]:
     })
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#637: each old part is still a job of its own")
 @pytest.mark.parametrize("planned, name, job", [
     pytest.param(_restart_steps, "delete_message", {
         "channel_id": 600, "message_ids": [8890, 8900], "what": "penalty review prompt",

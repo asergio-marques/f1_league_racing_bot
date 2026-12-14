@@ -158,16 +158,20 @@ async def clear_approval_on_the_row(
     db: aiosqlite.Connection, ctx: StepContext, result: StepResult
 ) -> None:
     """The record of an approval message's withdrawal: the row no longer names the message taken
-    down (a payload of ``round_id`` and ``message_id``). Shared by the staging, which withdraws
-    the message, and a put-back of the penalty review, which deletes the one a restart left.
+    down (a payload of ``round_id`` and ``message_ids``, or one ``message_id``). Shared by the
+    staging, which withdraws the message, and a put-back of the penalty review, which deletes the
+    one a restart left.
 
-    A question posted in several messages (#722) is withdrawn by one such job a part, the parts
-    carrying no buttons first: only the job for the part the row names as its ``approval_message_id``
-    clears the row, its list of parts with it, so that the row names nothing while a part stands."""
+    A question posted in several messages (#722) is withdrawn by one such job over all its parts,
+    the one carrying the buttons last: it clears the row, its list of parts with it, where the
+    row names one of the messages as its ``approval_message_id`` (#637)."""
+    payload = ctx.step_payload
+    ids = [int(i) for i in payload.get("message_ids") or [payload["message_id"]]]
     await db.execute(
         "UPDATE round_submission_channels SET approval_message_id = NULL, "
-        "approval_message_ids = NULL WHERE round_id = ? AND approval_message_id = ?",
-        (int(ctx.step_payload["round_id"]), int(ctx.step_payload["message_id"])),
+        "approval_message_ids = NULL WHERE round_id = ? AND approval_message_id IN (%s)"
+        % ", ".join("?" * len(ids)),
+        (int(payload["round_id"]), *ids),
     )
 
 
@@ -874,17 +878,19 @@ def _stranded(error: Exception, channel_id: int) -> dict[str, Any] | None:
 
 
 def _deletes(
-    channel_id: int, ids: list[int], what: str, *, kind: str = "standing"
+    channel_id: int, ids: list[int], what: str, *, kind: str = "standing",
+    name: str = DELETE_MESSAGE, **more: Any,
 ) -> tuple[PlannedStep, ...]:
-    """One `delete_message` job for *ids*, in *channel_id*, the ids once each and in order; none
-    where there are none. The one author of the job's payload (``channel_id``, ``message_ids``,
-    ``what`` and ``kind``), so that every change that takes down several messages of a channel
-    plans them as one job (#637)."""
+    """One job for *ids*, in *channel_id*, the ids once each and in order; none where there are
+    none. It is a `delete_message` job, or one of *name* that runs the same step (a withdrawn
+    approval question, whose payload carries *more*, its ``round_id``). The one author of the
+    job's payload (``channel_id``, ``message_ids``, ``what`` and ``kind``), so that every change
+    that takes down several messages of a channel plans them as one job (#637)."""
     once = list(dict.fromkeys(int(i) for i in ids))
     if not once:
         return ()
-    return (PlannedStep(DELETE_MESSAGE, {
-        "channel_id": channel_id, "message_ids": once, "what": what, "kind": kind,
+    return (PlannedStep(name, {
+        **more, "channel_id": channel_id, "message_ids": once, "what": what, "kind": kind,
     }),)
 
 
