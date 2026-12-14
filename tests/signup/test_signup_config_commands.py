@@ -139,10 +139,6 @@ async def _audit(db_path: str) -> list[dict]:
         return [dict(r) for r in await cursor.fetchall()]
 
 
-#: Why each config-view test fails until `/signup config view` answers as text.
-_AS_TEXT = "#831: /signup config view still answers as an embed, not as text"
-
-
 def _reply(interaction) -> str:
     """The text `/signup config view` answered with, checked to carry no embed (#831)."""
     call = interaction.response.send_message.await_args
@@ -454,7 +450,6 @@ async def test_a_removed_slot_is_logged_as_the_slot_and_its_place(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_AS_TEXT)
 async def test_the_configuration_is_reported(tmp_path):
     """The report names the three settings as well as the channels: the toggles have no
     other read-back, so this report is the only way a league can confirm what it set. It
@@ -494,7 +489,6 @@ async def test_the_configuration_is_reported(tmp_path):
     assert fields["Time image required"] in ("ON", "OFF")
 
 
-@pytest.mark.xfail(strict=True, reason=_AS_TEXT)
 async def test_a_deleted_channel_is_reported_as_not_found(tmp_path):
     """The third state. A channel that was configured and has since been deleted looks
     configured and works like nothing — reporting it as "not configured" would send a
@@ -508,7 +502,6 @@ async def test_a_deleted_channel_is_reported_as_not_found(tmp_path):
     assert "not found" in _fields(interaction)["Channel"]
 
 
-@pytest.mark.xfail(strict=True, reason=_AS_TEXT)
 async def test_a_deleted_role_is_reported_as_not_found(tmp_path):
     db_path = await _make_db(tmp_path)
     cog = _make_cog(db_path)
@@ -521,7 +514,6 @@ async def test_a_deleted_role_is_reported_as_not_found(tmp_path):
     assert "not found" in fields["Driver role"]
 
 
-@pytest.mark.xfail(strict=True, reason=_AS_TEXT)
 async def test_an_unconfigured_channel_is_reported_as_not_configured(tmp_path):
     """Distinct from "not found" — nothing was ever set here. Each unset value names the
     command that sets it."""
@@ -563,7 +555,6 @@ async def test_a_server_that_has_configured_nothing_reports_the_channel_not_conf
     assert fields["Driver role"] == "@role"
 
 
-@pytest.mark.xfail(strict=True, reason=_AS_TEXT)
 async def test_the_report_reflects_a_toggle_that_has_been_flipped(tmp_path):
     league = await _league(tmp_path)
     cog = _make_cog(league.db_path)
@@ -578,7 +569,6 @@ async def test_the_report_reflects_a_toggle_that_has_been_flipped(tmp_path):
     assert _fields(after)["Nationality required"] != was
 
 
-@pytest.mark.xfail(strict=True, reason=_AS_TEXT)
 async def test_open_signups_are_reported_as_open(tmp_path):
     db_path = await _make_db(tmp_path)
     async with get_connection(db_path) as db:

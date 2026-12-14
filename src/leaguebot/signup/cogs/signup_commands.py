@@ -370,54 +370,59 @@ async def ask_close_time(
 
 
 async def config_view(bot: LeagueBot, interaction: discord.Interaction) -> None:
+    """Answer `/signup config view` privately as text, as the other modules' views do: a bold
+    heading, then three bold sections (the channel and roles, whether signups are open, the
+    three questions), each value on an indented line under its label. A plain value is bold; a
+    mention and a *(not configured)* or *(not found)* state are not. The answer is ephemeral,
+    which is all that keeps the role mentions in its text from pinging anyone."""
     cfg = await bot.signup_module_service.get_config()
     settings = await bot.signup_module_service.get_settings()
 
     guild = interaction.guild
     assert guild is not None
 
-    embed = discord.Embed(title="Signup Module Configuration", color=discord.Color.blue())
-
     # The two roles are the league's (issue #276), shown here because signups cannot
     # open without them, and shown whether or not the module is enabled.
     server_cfg = await bot.config_service.get_server_config()
 
+    def _not_configured(command: str) -> str:
+        return f"*(not configured)* — `{command}`"
+
     def _role_value(role_id: int | None, command: str) -> str:
         if role_id is None:
-            return f"*(not configured)* — `{command}`"
+            return _not_configured(command)
         role = guild.get_role(role_id)
         return role.mention if role else "*(not found)*"
 
     if cfg:
-        ch = guild.get_channel(cfg.signup_channel_id) if cfg.signup_channel_id else None
-        ch_val = ch.mention if ch else ("*(not configured)*" if cfg.signup_channel_id is None else "*(not found)*")
-        embed.add_field(name="Channel", value=ch_val, inline=False)
+        channel_id = cfg.signup_channel_id
+        ch = guild.get_channel(channel_id) if channel_id else None
+        if ch:
+            ch_val = ch.mention
+        else:
+            ch_val = _not_configured("/signup channel") if channel_id is None else "*(not found)*"
     else:
-        embed.add_field(name="Channel", value="Not set", inline=False)
-    embed.add_field(
-        name="Base Role",
-        value=_role_value(server_cfg.base_role_id if server_cfg else None, "/bot base-role"),
-        inline=True,
-    )
-    embed.add_field(
-        name="Driver Role",
-        value=_role_value(
-            server_cfg.driver_role_id if server_cfg else None, "/bot driver-role"
-        ),
-        inline=True,
-    )
-    embed.add_field(
-        name="Signups Open", value="Yes" if cfg and cfg.signups_open else "No", inline=True
-    )
+        ch_val = "Not set"
 
-    nat_val = "ON" if settings.nationality_required else "OFF"
-    tt_val = time_type_label(settings.time_type)
-    img_val = "ON" if settings.time_image_required else "OFF"
-    embed.add_field(name="Nationality Required", value=nat_val, inline=True)
-    embed.add_field(name="Time Type", value=tt_val, inline=True)
-    embed.add_field(name="Time Image Required", value=img_val, inline=True)
-
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+    lines = [
+        "**Signup module configuration**",
+        "",
+        "**Channel and roles**",
+        f"  Channel: {ch_val}",
+        "  Base role: "
+        + _role_value(server_cfg.base_role_id if server_cfg else None, "/bot base-role"),
+        "  Driver role: "
+        + _role_value(server_cfg.driver_role_id if server_cfg else None, "/bot driver-role"),
+        "",
+        "**Signups**",
+        f"  Open: **{'Yes' if cfg and cfg.signups_open else 'No'}**",
+        "",
+        "**Questions**",
+        f"  Nationality required: **{'ON' if settings.nationality_required else 'OFF'}**",
+        f"  Time type: **{time_type_label(settings.time_type)}**",
+        f"  Time image required: **{'ON' if settings.time_image_required else 'OFF'}**",
+    ]
+    await interaction.response.send_message("\n".join(lines), ephemeral=True)
 
 
 async def signup_channel(

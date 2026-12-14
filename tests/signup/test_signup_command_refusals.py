@@ -158,7 +158,6 @@ async def test_a_list_refused_while_the_module_is_off_is_answered_and_not_record
     bot.output_router.post_log.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason="#831: /signup config view still answers as an embed, not as text")
 async def test_the_configuration_view_still_answers_while_the_module_is_off(tmp_path):
     """Signups disabled, a manager runs `/signup config view`: it is left outside the module
     gate, as it always was, so the manager sees the configuration, as text under its heading
