@@ -221,17 +221,18 @@ neither the stop notice nor the delivery of a job's lines falls back on a follow
 
 A staged restore swaps the league's database in at the next start, wiping what the bot did after
 the staging, and the copy of the live state is taken at the staging, so from staging until the
-restart the bot must do nothing. `Standstill` (`framework/services/queue/standstill.py`) is the one
-service that makes it so. The builder makes it over the scheduler and the change queue and attaches
-it as `bot.standstill`; it is handed what it drives and never reaches either through the bot. It holds a reason and nothing else: `stand_still(reason, limit=...)` holds the scheduler,
-then stands the queue still, and `resume()` lets both go, in that order.
+restart the bot must do nothing (the core specification, "Saving a state and returning to it").
+`Standstill` (`framework/services/queue/standstill.py`) is the one service that makes it so. The
+builder makes it over the scheduler and the change queue and attaches it as `bot.standstill`; it is
+handed what it drives and never reaches either through the bot. It holds a reason and nothing else:
+`stand_still(reason, limit=...)` holds the scheduler, then stands the queue still, and `resume()`
+lets the queue go, then the scheduler.
 
 - **The queue stands still on request** (`ChangeQueue.stand_still`). The dispatcher starts no lane,
   no lane takes another job, and no retry is timed, so what is in hand finishes and nothing
   follows. The call waits up to its limit for the lanes to end and says whether they did; it never
   cancels the job in hand, which would leave a change half done, so a caller that gives up on a
-  late finish resumes. *Rejected:* cancelling the lanes, and stopping the dispatcher, which a
-  resume would have to start again.
+  late finish resumes. *Rejected:* cancelling the lanes.
 - **An ask is answered by who made it.** A member's request that carries its interaction, admitted
   just before the standstill, is refused with the standstill's reason and recorded: saved, it would
   be lost at the restart and leave the member on "thinking...". A typed message (a kind that
@@ -252,9 +253,9 @@ then stands the queue still, and `resume()` lets both go, in that order.
   and recorded nowhere. Someone on another server is refused as ever, in the host's log alone. The
   refusal names a press by `control_named` (`interaction_errors.py`), which the leftover-press
   answer shares.
-- **The retry loop for log lines keeps running**, since it tries only lines already owed and asks
-  for no change; the lines kept for retry are carried across a restore's swap by
-  `retry_service.carry_pending_lines_sync`.
+- **The retry loop for log lines keeps running**; the lines kept for retry are carried across a
+  restore's swap by `retry_service.carry_pending_lines_sync`, so what the loop delivers meanwhile
+  is not posted twice (the core specification, "Saving a state and returning to it").
 
 When to ask for the standstill, how long to wait, and how to undo it where staging fails is core's
 (`core.md`, "Staging stands the bot still, in one function"); each part is pinned in
@@ -396,6 +397,9 @@ before it, from reading the settings to connecting, is the entry point's (`core.
 - **The hold is released when the sweep has asked its own**, on leaving `sweeping()`, and again in
   an outer `finally`, so a scheduler that cannot start does not leave every request waiting for the
   rest of the run.
+- **The entry point's notes are posted first.** `start_up` takes the lines the entry point owes the
+  log channel, an abandoned restore among them, and posts each once, contained like a step, before
+  the scheduler starts (`architecture.md`, "Start-up runs once, in one function", step 2).
 - **The queue's start follows the sweep.** `ChangeQueue.start` registers the stop notice's view,
   leaves every stopped job stopped, delivers lines never tried, posts any stop notice not
   saved, and starts the dispatcher.
