@@ -75,9 +75,6 @@ from tests.support.mentions import NOBODY, notified
 
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
-#: Why a discarded take-down of a check-in call is not yet named with a proper plural and a link
-#: to each message left.
-_CALL_NAMED_BY_LINK = "#637: a discarded call take-down is named by ids, as message(s)"
 R3, R4 = round_id(PRO, 3), round_id(PRO, 4)
 HORIZONS = (5, 2, 2)
 
@@ -649,7 +646,6 @@ async def test_an_invalidation_notice_discord_refuses_stops_the_queue(tmp_path):
             "be posted, and a league admin discarded it") in outcome
 
 
-@pytest.mark.xfail(strict=True, reason=_CALL_NAMED_BY_LINK)
 async def test_a_discarded_check_in_call_take_down_is_named_and_the_call_is_still_posted_again(
     tmp_path, reposts,
 ):
@@ -3098,7 +3094,6 @@ _UNDONE_STEPS = [
         [("check-in call", "2 messages could not be deleted and must be removed by hand "
           f"({', '.join(_CALL_LINKS)})")],
         id="take-down-call",
-        marks=pytest.mark.xfail(strict=True, reason=_CALL_NAMED_BY_LINK),
     ),
     pytest.param(
         [("take_down_call", {}, {**_GONE, "undeleted": [11]}),
