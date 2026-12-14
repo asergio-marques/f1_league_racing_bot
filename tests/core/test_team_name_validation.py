@@ -144,6 +144,58 @@ def test_uniqueness_is_only_judged_against_the_scope_supplied():
     assert validate_team_name("Red Bull", {"red_bull": "Red Bull"}) is not None
 
 
+# ── A team's name may not be another team's other name (#744) ────────────
+
+def _held_as_full_name(held: str) -> str:
+    return f'"{held}" is already the full name of another team, so it cannot be a shorthand.'
+
+
+def _held_as_shorthand(held: str) -> str:
+    return f'"{held}" is already the shorthand of another team, so it cannot be a full name.'
+
+
+@pytest.mark.parametrize(
+    "kind, name, held, reply",
+    [
+        pytest.param(
+            "shorthand", "scuderia FERRARI", "Scuderia Ferrari",
+            _held_as_full_name("Scuderia Ferrari"), id="shorthand-another-s-full-name",
+        ),
+        pytest.param(
+            "shorthand", "E\u0301quipe Rouge", "\u00c9quipe Rouge",
+            _held_as_full_name("\u00c9quipe Rouge"), id="shorthand-decomposed-accent",
+        ),
+        pytest.param(
+            "full name", "FERRARI", "Ferrari", _held_as_shorthand("Ferrari"),
+            id="full-name-another-s-shorthand",
+        ),
+        pytest.param(
+            "full name", "\u00c9QUIPE", "E\u0301quipe", _held_as_shorthand("E\u0301quipe"),
+            id="full-name-decomposed-accent",
+        ),
+        pytest.param(
+            "shorthand", "Red-Bull", "Red Bull", None, id="shorthand-alike-but-not-the-same",
+        ),
+        pytest.param(
+            "full name", "Red-Bull", "Red Bull", None, id="full-name-alike-but-not-the-same",
+        ),
+    ],
+)
+def test_a_name_may_not_be_another_team_s_other_name(kind, name, held, reply):
+    """A shorthand may not be another team's full name, nor a full name another team's shorthand,
+    compared trimmed, composed and ignoring case as two full names are, so that a name read in a
+    post names one team only (decided 2026-12-14). The reply quotes the other team's name as it is
+    held. A name alike only once normalised for a filename, "Red-Bull" beside "Red Bull", is
+    another name and is admitted."""
+    from leaguebot.core.services.drivers.team_service import full_name_key
+
+    other = {full_name_key(held): held}
+    if kind == "shorthand":
+        assert validate_team_name(name, full_names=other) == reply
+    else:
+        assert validate_full_name(name, shorthands=other) == reply
+
+
 # ── Rule 4: the reserved word ─────────────────────────────────────────────
 
 
@@ -338,41 +390,53 @@ async def test_season_review_reports_the_scope_a_fault_was_found_in(tmp_path):
 
 @pytest.mark.asyncio
 async def test_season_review_catches_two_teams_normalising_alike(tmp_path):
-    """No longer fatal at render (047), so the review is where it must be caught."""
+    """No longer fatal at render (047), so the review is where it must be caught. "Red Bull" sorts
+    first, so Red-Bull is at fault, its line naming the team by its full name, "Team 2" (#744)."""
     problems = await _review_problems(tmp_path, [], ["Red Bull", "Red-Bull"])
 
-    assert len(problems) == 1
-    assert "red_bull" in problems[0]
+    assert problems == [
+        'division **Elite**: the shorthand of team Team 2: "Red-Bull" and "Red Bull" both reduce '
+        'to "red_bull", so both would draw the same team image. Choose a more distinct name.'
+    ]
 
 
 @pytest.mark.asyncio
 async def test_season_review_names_every_full_name_breaking_the_rules(tmp_path):
     """Constitution IX: the review fails a season any team of which breaks the naming rules,
-    naming every offending team. A full-name line names its team by its shorthand, so the league
-    knows which to rename where two full names are alike. RBX holds "Red Bull" first, by name, so
-    RBY is the one at fault; EQA holds "\u00c9quipe Rouge" first, so EQB, typing it with a
-    decomposed accent, is."""
+    naming every offending team, by its full name as it stands, as every review names a team.
+    RBX holds "Red Bull" first, by name, so RBY is the one at fault; EQA holds "\u00c9quipe Rouge"
+    first, so EQB, typing it with a decomposed accent, is. FER holds the full name "Ferrari", so
+    the team whose shorthand is "ferrari" is at fault, and MCL holds the shorthand, so the team
+    whose full name is "mcl" is (#744)."""
     problems = await _review_problems(
         tmp_path,
         [("RBR", "Red Bull, Racing")],
         [("HAA", "Haas & Co"), ("ALP", "__Alpine__"), ("UNS", "unseated"),
          ("RBX", "Red Bull"), ("RBY", "RED BULL"),
-         ("EQA", "\u00c9quipe Rouge"), ("EQB", "E\u0301quipe Rouge")],
+         ("EQA", "\u00c9quipe Rouge"), ("EQB", "E\u0301quipe Rouge"),
+         ("FER", "Ferrari"), ("ferrari", "Scuderia"),
+         ("MCL", "McLaren"), ("WOK", "mcl")],
     )
 
-    assert len(problems) == 6
-    expected = [
-        ("the server's team list", "RBR", _refused("Red Bull, Racing")),
-        ("Elite", "HAA", _refused("Haas & Co")),
-        ("Elite", "ALP", "The formatting `` __Alpine__ `` in the full name"),
-        ("Elite", "UNS", "holds no seat"),
-        ("Elite", "RBY", '"Red Bull" is already the full name of a team.'),
-        ("Elite", "EQB", '"\u00c9quipe Rouge" is already the full name of a team.'),
+    elite = "division **Elite**"
+    assert problems == [
+        f"the server's team list: the full name of team Red Bull, Racing: "
+        f"{_refused('Red Bull, Racing')}",
+        f"{elite}: the full name of team __Alpine__: The formatting `` __Alpine__ `` in the full "
+        "name reads differently as text and on a graphic. Remove it, then try again.",
+        f'{elite}: the full name of team E\u0301quipe Rouge: "\u00c9quipe Rouge" is already the '
+        "full name of a team. A full name names one team only.",
+        f"{elite}: the full name of team Haas & Co: {_refused('Haas & Co')}",
+        f'{elite}: the full name of team RED BULL: "Red Bull" is already the full name of a team. '
+        "A full name names one team only.",
+        f'{elite}: the full name of team unseated: "unseated" is what the standings and the '
+        "attendance sheet show for a driver who holds no seat, so it cannot be a team's full "
+        "name. Choose another name.",
+        f'{elite}: the full name of team mcl: "MCL" is already the shorthand of another team, so '
+        "it cannot be a full name.",
+        f'{elite}: the shorthand of team Scuderia: "Ferrari" is already the full name of another '
+        "team, so it cannot be a shorthand.",
     ]
-    for scope, shorthand, fault in expected:
-        assert any(
-            scope in p and shorthand in p and fault in p for p in problems
-        ), (scope, shorthand, fault)
 
 
 @pytest.mark.asyncio
