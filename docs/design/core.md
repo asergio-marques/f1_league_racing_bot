@@ -1189,3 +1189,26 @@ through SQLite's backup API, and a restore is staged, then swapped in by `main()
 is built, for the reasons its module docstring gives; a restore brings back an empty queue and
 no open confirmation, and carries the job numbering on. The backups are a testing convenience, not disaster recovery (the
 same docstring).
+
+**Staging stands the bot still, in one function.** The swap at the restart replaces whatever the
+bot did since the staging, and the copy of the live state is taken at the staging, so the bot must
+do nothing between the two; stopping it only at the restart would lose the work first and miss it
+in the copy. `restore_staging.stage_standing_still` holds the whole order (check the backup, stand
+still, copy and stage, undo on failure), so the cog words its replies from one outcome and the
+order is tested without Discord. The alternatives rejected: refusing from the cog alone, which
+knows nothing of events, bookkeeping and timed work; and cancelling the change in hand, which would
+leave a half-done change, so the wait is bounded and a restore past the bound is given up, the bot
+carrying on. Staging that fails leaves the bot to carry on, except where the staged file cannot be
+removed, which the next start would swap in whatever the bot did, so the bot stays still. The
+standstill itself is the framework's (`framework.md`, "The standstill"), the part core owns being
+when to ask for it and when to lift it.
+
+**The swap takes both files or neither.** `apply_staged_restore` checks both staged files before
+replacing either: one missing or unreadable, and both are discarded and the restore abandoned,
+since a league database beside the live job store, or the reverse, is a state nobody saved. The
+abandonment is returned to `main()`, which hands it to the start-up as a line for the log channel,
+so the wording lives in `backup_service` while the framework imports nothing of core. A stop in the
+instant between the two renames leaves the restore half-applied, which the docstring accepts and a
+second restore puts right. The log lines kept for retry are carried from the live file into the
+staged one before the swap (`retry_service.carry_pending_lines_sync`), replacing the staged file's
+own rather than adding to them, since the saved state's lines may have been delivered since.
