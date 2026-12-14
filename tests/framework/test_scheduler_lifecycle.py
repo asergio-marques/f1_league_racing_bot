@@ -94,6 +94,68 @@ def test_a_stopped_scheduler_is_neither_paused_nor_resumed():
     service._scheduler.resume.assert_not_called()
 
 
+def _running(state=None):
+    """A service whose scheduler is running, its pause and resume moving its state as
+    APScheduler's do."""
+    from apscheduler.schedulers.base import STATE_PAUSED, STATE_RUNNING
+
+    service = _service()
+    service._scheduler.running = True
+    service._scheduler.state = STATE_RUNNING if state is None else state
+
+    def _pause():
+        service._scheduler.state = STATE_PAUSED
+
+    def _resume():
+        service._scheduler.state = STATE_RUNNING
+
+    service._scheduler.pause.side_effect = _pause
+    service._scheduler.resume.side_effect = _resume
+    return service
+
+
+@pytest.mark.xfail(strict=True, reason="#826: the scheduler cannot be held yet")
+def test_a_held_scheduler_stays_held_after_a_paused_block():
+    """A restore is staged, so the scheduler is held; a backup copy then pauses it for its block.
+    Leaving the block does not resume it: it stays held until released."""
+    service = _running()
+
+    service.hold()
+    with service.paused():
+        pass
+
+    service._scheduler.pause.assert_called_once_with()
+    service._scheduler.resume.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "state", ["running", "started paused", "not running"],
+    ids=["running", "held by the start-up", "not running"],
+)
+@pytest.mark.xfail(strict=True, reason="#826: the scheduler cannot be held yet")
+def test_release_resumes_only_a_scheduler_the_hold_paused(state):
+    """A running scheduler is paused by the hold and resumed by the release, once: a second
+    release does nothing. One the start-up started paused is left paused by both, since only the
+    start-up's last act may let its jobs run, and one not running is neither paused nor resumed."""
+    from apscheduler.schedulers.base import STATE_PAUSED
+
+    if state == "not running":
+        service = _service()
+    else:
+        service = _running(STATE_PAUSED if state == "started paused" else None)
+
+    service.hold()
+    service.release()
+    service.release()
+
+    if state == "running":
+        service._scheduler.pause.assert_called_once_with()
+        service._scheduler.resume.assert_called_once_with()
+    else:
+        service._scheduler.pause.assert_not_called()
+        service._scheduler.resume.assert_not_called()
+
+
 def test_starting_a_running_scheduler_does_not_start_it_again():
     service = _service()
     service._scheduler.running = True
