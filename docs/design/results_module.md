@@ -710,8 +710,8 @@ docstring holds the shape:
   (`_superseded_standings`'s docstring). The job's result names what it superseded, and
   `_record_standings_post` clears those ids from the result alone, with no read of its own, so that
   the switch-off never reaches for a message already gone. A refused deletion stops the queue with
-  the old messages standing, and a discarded one names each message it left, with a link, for
-  deletion by hand, as any replaced message is. A withdrawn round that leaves no raced round
+  the old messages standing, and a discarded one is named for deletion by hand, as any replaced
+  message is (results specification, "Standings"). A withdrawn round that leaves no raced round
   plans none (results specification, "Standings").
 - **A cancellation plans one standings job of its own**, `REDRAW_STANDINGS` (`standings_redraw`),
   for the latest raced round of each division it tells, run by the same `_post_standings` made
