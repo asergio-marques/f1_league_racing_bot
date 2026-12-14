@@ -575,9 +575,9 @@ async def build_review_summary(
     """Return a formatted multi-line string summarising all rounds and phase status.
 
     Core heads the review with the season's number and its stage in the words a league knows it
-    by (``**Season 1 — Pending completion**``), and lays out its divisions (in the order they were made) and each division's
-    rounds (by race time), each a line of its number, track and date; every cancelled round and
-    every round of a cancelled division is left out. The marks after a round's date are the
+    by (``**Season 1 — Pending completion**``), and lays out its divisions (in the order they
+    were made) and each division's rounds (by race time), each a line of its number, track and
+    date; every cancelled round and every round of a cancelled division is left out. The marks after a round's date are the
     modules': each is asked, through *review_marks_read* and in the order it signed up, for its
     own marks of the rounds, from its own state, so the review reflects actual progress whether
     or not scheduler jobs have fired or been evicted, and shows nothing of a module that is off.
