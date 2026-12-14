@@ -1681,7 +1681,7 @@ async def test_the_five_minutes_and_a_refused_press_ask_the_take_down(
     assert change["origin"] == "BOT"
 
 
-@pytest.mark.xfail(strict=True, reason="#637: the season review take-down still asks to be handed the queue's clock")
+@pytest.mark.xfail(strict=True, reason="#637: the review take-down still asks to be handed a clock")
 async def test_approve_refuses_where_the_season_changed_while_the_review_waited(
     posting, monkeypatch,
 ):
