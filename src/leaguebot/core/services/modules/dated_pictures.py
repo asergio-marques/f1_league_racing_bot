@@ -11,9 +11,9 @@ divisions still racing).
 **The redraw is a change of its own, asked after the setting is saved** (`redraw_after`), not a step
 of the setting: a setting never holds up the queue, and a calendar the server refuses must stop the
 league's lane for a Retry or a Discard as every calendar post does (Constitution XIV.8). The setting
-saves and replies as it always has, the reply saying the pictures are being posted again, and the
-change this module defines (`dated_pictures_change`) carries the jobs, on the league's lane, as the
-bot's. **A fault in finding the jobs leaves the setting saved:** the step ends the setting's part,
+saves and replies as it always has, the reply saying the calendars are being posted again where
+they are, and the change this module defines (`dated_pictures_change`) carries the jobs, on the
+league's lane, as the bot's. **A fault in finding the jobs leaves the setting saved:** the step ends the setting's part,
 the reply says the pictures were not posted again and what puts it right, and no change is asked.
 
 **Repeatable, never turned away as a repeat:** each ask carries the jobs found as it was made, so
@@ -71,7 +71,7 @@ NOT_POSTED_AGAIN = (
 )
 
 #: What the change is called in the log and in the lines that say it stopped the queue.
-_WHAT = "Posting the standing calendars again"
+_WHAT = "Drawing the standing pictures again"
 
 
 def redraw_after(picture_dates_restyled: "AwaitedHook", cause: str) -> After:
@@ -79,8 +79,9 @@ def redraw_after(picture_dates_restyled: "AwaitedHook", cause: str) -> After:
     for the jobs that post the pictures standing again, for *cause*, and asks the change that
     carries them as a follow-on, where there are any.
 
-    Its result says whether pictures are being posted again (`posting`), for the setting's reply to
-    read through `redrawing`. A fault in the hook ends the step and leaves the setting saved, the
+    Its result says whether calendars are being posted again (`posting`: a `post_calendar` job is
+    planned, which a check-in picture's redraw is not), for the setting's reply to read through
+    `redrawing`. A fault in the hook ends the step and leaves the setting saved, the
     reply saying what was not done."""
 
     async def run(ctx: StepContext) -> StepResult:
@@ -93,7 +94,7 @@ def redraw_after(picture_dates_restyled: "AwaitedHook", cause: str) -> After:
             return StepResult(result={"posting": False})
         asked = {"steps": [{"name": job.name, "payload": job.payload} for job in planned]}
         return StepResult(
-            result={"posting": True},
+            result={"posting": any(job.name == POST_CALENDAR for job in planned)},
             follow_ons=(FollowOn(PICTURE_DATES_RESTYLED, asked, _WHAT),),
         )
 
@@ -104,8 +105,8 @@ def redraw_after(picture_dates_restyled: "AwaitedHook", cause: str) -> After:
 
 
 def redrawing(results: Mapping[str, dict[str, Any]]) -> str | None:
-    """The line a setting's reply adds where *results* show pictures are being posted again, or
-    None where none are (the step planned nothing, or never ran)."""
+    """The line a setting's reply adds where *results* show calendars are being posted again, or
+    None where none are (the step planned no calendar, or never ran)."""
     return POSTED_AGAIN if results.get(PLAN_REDRAWS, {}).get("posting") else None
 
 
