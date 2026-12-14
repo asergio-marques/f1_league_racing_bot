@@ -241,7 +241,6 @@ async def test_an_invalid_template_falls_back_to_the_textual_table(tmp_path):
 # ── The image path, when it does run ──────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason="#719: the picture is still posted under its heading and label")
 async def test_a_posted_graphic_is_returned_with_the_message_it_replaces(tmp_path):
     """The picture is posted with no message text, and handed back with the message it replaces,
     111, which it leaves standing and the stored id unchanged: the caller's job saves the new id
