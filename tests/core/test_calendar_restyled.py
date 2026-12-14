@@ -187,7 +187,6 @@ def _reposted(league: Any) -> int:
     pytest.param("FINISHED", id="Am finished, its calendar posted"),
 ])
 @pytest.mark.parametrize("route", sorted(RESTYLES))
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_restyled_date_reposts_only_calendars_already_posted_as_pictures(
     tmp_path, monkeypatch, route, am
 ):
@@ -242,7 +241,6 @@ async def test_a_restyle_that_changes_no_picture_reposts_nothing(tmp_path, monke
     assert await _calendar_id(league) == str(CALENDAR_MESSAGE)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_calendar_that_cannot_be_drawn_is_posted_again_as_text(tmp_path, monkeypatch):
     """The time zone set to Europe/Lisbon, the calendar output on, Pro's calendar standing as
     message 6001, and drawing Pro's calendar raising "KeyError: 7". No member asked for this
@@ -280,7 +278,6 @@ def _pictures_refused(league: Any) -> None:
     )
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_refused_repost_stops_the_lane_and_retries_as_text(tmp_path, monkeypatch):
     """The time zone set to Europe/Lisbon, the calendar output on, Pro's calendar standing as
     message 6001, and Discord refusing the picture in Pro's calendar channel. Once run, the
@@ -306,7 +303,6 @@ async def test_a_refused_repost_stops_the_lane_and_retries_as_text(tmp_path, mon
     assert await _calendar_id(league) == str(new)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_discarded_repost_names_the_division_and_the_sync_in_the_log(
     tmp_path, monkeypatch
 ):
@@ -330,7 +326,6 @@ async def test_a_discarded_repost_names_the_division_and_the_sync_in_the_log(
     assert len(named) == 1, await _logged(league)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_fault_finding_the_calendars_leaves_the_setting_saved_and_says_so(
     tmp_path, monkeypatch
 ):

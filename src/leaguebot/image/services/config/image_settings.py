@@ -38,6 +38,12 @@ import dataclasses
 from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
+from leaguebot.core.services.modules.dated_pictures import (
+    PLAN_REDRAWS,
+    RESTYLED,
+    redraw_after,
+    redrawing,
+)
 from leaguebot.core.services.modules.picture_channels import (
     PictureChannel,
     fault_line,
@@ -596,13 +602,18 @@ _PRESENTATION: dict[str, tuple[str, str, str]] = {
 }
 
 
-def _presentation(modules: "ModuleService") -> Setting:
+def _presentation(modules: "ModuleService", picture_dates_restyled: AwaitedHook) -> Setting:
     """The time zone, the clock format and the date format: `{"column", "value", "shown"}`.
 
     *shown* is how the member sees the value: the name of the choice picked for the two formats,
     the zone itself for the zone. A zone is checked against the memoised list of IANA names, not
     `available_timezones()`, which walks the whole TZPATH tree on every call (325 ms cold on the
     Pi, for one membership test).
+
+    **A value that changed redraws the pictures already standing** (`redraw_after`): a step after
+    the save asks core's hook for the jobs and core's change posts them, the setting posting
+    nothing itself. A value already held plans no step, and the reply says the pictures are being
+    posted again only where the step found some.
     """
 
     def shown(payload: dict[str, Any]) -> str:
@@ -626,21 +637,25 @@ def _presentation(modules: "ModuleService") -> Setting:
         name = _PRESENTATION[column][1]
         words = str if column == "time_zone" else (lambda old: format_name(column, old))
         line = f"{name}: {value if column == 'time_zone' else shown(payload)}"
-        return _with(saved, _given(line, saved, column, words))
+        return dataclasses.replace(
+            _with(saved, _given(line, saved, column, words)), then=(PlannedStep(PLAN_REDRAWS),)
+        )
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         column = str(payload["column"])
         if column == "time_zone":
             if not results["save"]["changed"]:
                 return _held("the time zone", f"`{payload['value']}`")
-            return (
+            said = (
                 f"✅ Time zone set to `{payload['value']}`.\n"
                 f"Times are shown in the offset that zone carries **on the date displayed**, "
                 f"so a season spanning a daylight-saving change stays correct."
             )
-        if not results["save"]["changed"]:
+        elif not results["save"]["changed"]:
             return _held(_PRESENTATION[column][2], shown(payload))
-        return f"✅ {_PRESENTATION[column][1]} set to **{shown(payload)}**."
+        else:
+            said = f"✅ {_PRESENTATION[column][1]} set to **{shown(payload)}**."
+        return "\n".join([said, *filter(None, [redrawing(results)])])
 
     def doing(payload: dict[str, Any]) -> str:
         if payload["column"] == "time_zone":
@@ -655,6 +670,7 @@ def _presentation(modules: "ModuleService") -> Setting:
         save=save,
         reply=reply,
         writes=("image_config",),
+        after={PLAN_REDRAWS: redraw_after(picture_dates_restyled, RESTYLED)},
     )
 
 
@@ -1113,9 +1129,10 @@ def image_settings(
     seasons: "SeasonService",
     scheduler: "SchedulerService",
     picture_channels_read: AwaitedHook,
+    picture_dates_restyled: AwaitedHook,
 ) -> tuple[Setting, ...]:
-    """Every image setting, built from the services handed in and the hook the channels a picture
-    posts to are read through.
+    """Every image setting, built from the services handed in and the hooks the channels a picture
+    posts to are read through and a restyle of the pictures' dates is answered through.
 
     The services are values, never read through the bot (`docs/design/architecture.md`,
     "Composition"), so a setting's check and its steps are testable with doubles.
@@ -1125,7 +1142,7 @@ def image_settings(
         _template_directory(modules, config),
         _template(modules, config),
         _aspect(modules, config, validity, picture_channels_read),
-        _presentation(modules),
+        _presentation(modules, picture_dates_restyled),
         _fastest_lap_colour(modules, config, validity, render, seasons),
         _per_tier(modules, validity),
         _tier_colours(modules, config, validity),
