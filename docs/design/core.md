@@ -205,9 +205,11 @@ and `/season abort` each send an `AskOnConfirmView` (`framework.md`, "Posting to
 asks the queue the same change as the command would have asked at once, through the press;
 `/bot pack` (`_ConfirmPackView`) and `/bot factory-reset` (`_ConfirmFactoryResetView`) are
 `ConfirmOrKeepView`s with their own `_on_confirm`, since the press of each carries out the act
-itself and asks no change. Each command refuses before the panel is sent through
-`ChangeQueue.refused_now`, so that no panel is offered to be pressed for nothing, and the change is
-judged again when the press is asked. A panel that follows the start-up hold is sent as a follow-up
+itself and asks no change. The four commands that send an `AskOnConfirmView` refuse before the
+panel is sent through `ChangeQueue.refused_now`, so that no panel is offered to be pressed for
+nothing, and the change is judged again when the press is asked; `/bot pack` refuses through
+`what_stops_a_pack`, which its press asks again inside its transaction, and `/bot factory-reset`
+asks no change. A panel that follows the start-up hold is sent as a follow-up
 and bound to its edit, not to the original response. `what_stops_a_pack` and `pack` take the
 panel's `open_key`, so that a pack passes over its own panel's note (`architecture.md`, the
 exceptions to the queue); `_ConfirmFactoryResetView` replaces the two record hooks, since it may be
