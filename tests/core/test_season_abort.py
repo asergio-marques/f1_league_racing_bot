@@ -28,6 +28,9 @@ def _cog(stage: SeasonStage | None) -> SeasonCog:
         return_value=None if stage is None else SimpleNamespace(id=7, stage=stage)
     )
     cog.bot.change_queue.ask = AsyncMock(return_value=1)
+    # Nothing refuses the request before its panel is offered; what the queue refuses is the
+    # change type's own and is tested through the real queue.
+    cog.bot.change_queue.refused_now = AsyncMock(return_value=False)
     cog.bot.output_router.post_log = AsyncMock()
     return cog
 
@@ -42,16 +45,11 @@ def _interaction():
     return interaction
 
 
-#: Why a test of `/season abort` fails until #830 is built.
-_ASKED_BY_A_PANEL = "#830: /season abort offers a panel to press, not a typed CONFIRM"
-
-
 @pytest.mark.parametrize(
     "stage, reply",
     [
         pytest.param(
             None, "\u274c There is no season to abort.", id="abort-with-no-season",
-            marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL),
         ),
     ],
 )
@@ -148,7 +146,6 @@ async def _offered(tmp_path):
     return cog, interaction, str(content), call.kwargs["view"]
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_season_abort_offers_a_panel_and_asks_on_the_act_s_button(tmp_path):
     """Season 2 is in Configuration. The admin (Admin, id 42) runs /season abort. Nothing is
     asked of the change queue yet: the command answers with a private panel whose text ends
@@ -185,7 +182,6 @@ async def test_a_season_abort_offers_a_panel_and_asks_on_the_act_s_button(tmp_pa
     interaction.response.defer.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
 async def test_a_season_abort_left_unconfirmed_asks_nothing(tmp_path, ending):
     """Season 2 is in Configuration. The admin (Admin, id 42) runs /season abort, is offered its

@@ -49,9 +49,6 @@ from tests.support.season_league import (
     round_id,
 )
 
-#: Why a test asking a cancel or abort through the shared helpers fails until #830 is built.
-_ASKED_BY_A_PANEL = "#830: the command offers a panel to press, not a typed CONFIRM"
-
 PRO_RESULTS = DIVISIONS[PRO][3].results
 PRO_STANDINGS = DIVISIONS[PRO][3].standings
 ROUND_3 = round_id(PRO, 3)

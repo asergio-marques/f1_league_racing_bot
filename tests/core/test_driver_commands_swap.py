@@ -36,9 +36,6 @@ from tests.support.change_queue import (
     stopped_job,
 )
 
-#: Why a test asking a cancel or abort through the shared helpers fails until #830 is built.
-_ASKED_BY_A_PANEL = "#830: the command offers a panel to press, not a typed CONFIRM"
-
 #: The queue's "now", and the league admin who runs the toggle.
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 ACTOR_ID = 77
@@ -412,17 +409,14 @@ _ENDS = {"complete": _completed, "abort": _aborted, "cancel": _cancelled}
 @pytest.mark.parametrize(
     ("end", "test_mode"),
     [
-        pytest.param("abort", True, marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL),
+        pytest.param("abort", True,
                      id="abort-test-season"),
         pytest.param("cancel", True,
-                     marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL),
                      id="cancel-test-season"),
         pytest.param("complete", True, id="complete-test-season"),
         pytest.param("abort", False,
-                     marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL),
                      id="abort-real-season"),
         pytest.param("cancel", False,
-                     marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL),
                      id="cancel-real-season"),
         pytest.param("complete", False, id="complete-real-season"),
     ],
@@ -461,8 +455,8 @@ _ENDED = {"complete": [{"status": "COMPLETED"}], "cancel": [{"status": "CANCELLE
 
 
 @pytest.mark.parametrize("end", [
-    pytest.param("abort", marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)),
-    pytest.param("cancel", marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)),
+    pytest.param("abort"),
+    pytest.param("cancel"),
     "complete",
 ])
 async def test_a_swap_discord_refuses_at_a_test_seasons_end_ends_on_a_fault_and_the_season_ends(

@@ -13,9 +13,6 @@ from leaguebot.core.models.season import SeasonStage, status_of_stage
 from leaguebot.core.services.seasons import season_lifecycle_service as lifecycle
 from leaguebot.core.services.seasons.season_service import SeasonService, refresh_division_status_on
 
-#: Why a test asking a cancel or abort through the shared helpers fails until #830 is built.
-_ASKED_BY_A_PANEL = "#830: the command offers a panel to press, not a typed CONFIRM"
-
 SERVER_ID = 22110
 SEASON_ID = 1
 

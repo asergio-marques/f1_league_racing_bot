@@ -47,6 +47,9 @@ def _make_cog(*, season=...) -> SeasonCog:
     bot.season_service.get_confirmed_season = AsyncMock(return_value=season)
     bot.season_service.get_setup_or_active_season = AsyncMock(return_value=season)
     bot.change_queue.ask = AsyncMock(return_value=1)
+    # Nothing refuses the request before its panel is offered; what the queue refuses is the
+    # change type's own and is tested through the real queue.
+    bot.change_queue.refused_now = AsyncMock(return_value=False)
     bot.output_router = MagicMock()
     bot.output_router.post_log = AsyncMock(return_value=None)
 
@@ -123,16 +126,12 @@ def _logged(cog) -> list[str]:
     return [str(call.args[0]) for call in cog.bot.output_router.post_log.await_args_list]
 
 
-#: Why a test of `/season cancel` fails until #830 is built.
-_ASKED_BY_A_PANEL = "#830: /season cancel offers a panel to press, not a typed CONFIRM"
-
 # (command, what the cog is built with, the reply the admin gets today)
 _SEASON_REFUSALS = [
     pytest.param(
         "season cancel", {"season": None},
         "❌ There is no season to cancel.",
         id="cancel-with-no-season-being-raced",
-        marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL),
     ),
     pytest.param(
         "season complete", {"season": None},
@@ -221,7 +220,6 @@ async def _offered_by_a_season(tmp_path, stage: SeasonStage):
     return cog, interaction, text, view
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("stage, kind, payload", [
     pytest.param(SeasonStage.ONGOING, "season.cancel", {"season_id": SEASON_ID, "season_number": 3},
                  id="a season being raced"),
@@ -268,7 +266,6 @@ async def test_a_season_cancel_offers_a_panel_and_asks_on_the_act_s_button(
     interaction.response.defer.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
 async def test_a_season_cancel_left_unconfirmed_asks_nothing(tmp_path, ending):
     """Season 3 is being raced. The admin (Admin, id 77) runs /season cancel and is offered its

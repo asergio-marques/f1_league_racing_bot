@@ -1317,7 +1317,6 @@ async def _cancel_the_season(league: Any) -> Any:
     return await cancel_season(league)
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize(("cancel", "command"), [
     pytest.param(_asked, "/round cancel", id="/round cancel"),
     pytest.param(_cancel_pro, "/division cancel", id="/division cancel"),

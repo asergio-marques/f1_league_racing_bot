@@ -87,10 +87,6 @@ from tests.support.season_league import (
     standings_pictures_are_due,
 )
 
-#: Why a test asking a cancel or abort through the shared helpers fails until #830 is built.
-_ASKED_BY_A_PANEL = "#830: the command offers a panel to press, not a typed CONFIRM"
-
-
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
 COMPLETED = "✅ Season marked as complete."
 SUCCESS = "Admin (`<@77>`) | /season complete | Success\n  season: Season #3"
@@ -680,10 +676,8 @@ async def test_a_module_s_job_of_the_season_s_end_is_named_as_today_when_it_stop
 _END_SAVES = [
     pytest.param(SEASON_COMPLETE_KIND, "ACTIVE", id="completion"),
     pytest.param(SEASON_CANCEL_KIND, "ACTIVE",
-                 marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL),
                  id="cancellation"),
     pytest.param(SEASON_ABORT_KIND, "SETUP",
-                 marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL),
                  id="cancellation before it was raced"),
 ]
 
@@ -759,7 +753,6 @@ async def test_a_module_s_part_of_each_end_save_runs_on_that_save_s_connection(
 @pytest.mark.parametrize("kind", [
     pytest.param(SEASON_COMPLETE_KIND, id="completion"),
     pytest.param(SEASON_CANCEL_KIND,
-                 marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL),
                  id="cancellation"),
 ])
 async def test_the_history_asks_each_driver_s_standing_inside_the_end_save(tmp_path, kind):
@@ -803,7 +796,6 @@ async def test_the_history_asks_each_driver_s_standing_inside_the_end_save(tmp_p
 @pytest.mark.parametrize("kind", [
     pytest.param(SEASON_COMPLETE_KIND, id="completion"),
     pytest.param(SEASON_CANCEL_KIND,
-                 marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL),
                  id="cancellation"),
 ])
 async def test_the_history_holds_each_driver_s_final_standing_as_the_bot_is_built(tmp_path, kind):
@@ -2147,9 +2139,8 @@ async def _refuse_returning(league: Any, user_id: int) -> None:
 #: Each end of a season that closes the signup window, as `_ending` names it.
 ENDS = [
     "completion",
-    pytest.param("cancellation", marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)),
-    pytest.param("cancellation before it was raced",
-                 marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)),
+    pytest.param("cancellation"),
+    pytest.param("cancellation before it was raced"),
     "wind-down",
 ]
 
@@ -2353,11 +2344,9 @@ async def _ending(league: Any, end: str) -> Any:
 
 @pytest.mark.parametrize(("end", "named"), [
     ("completion", "closing the signup window as season 3 ends"),
-    pytest.param("cancellation", "closing the signup window as season 3 ends",
-                 marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)),
+    pytest.param("cancellation", "closing the signup window as season 3 ends"),
     pytest.param("cancellation before it was raced",
-                 "closing the signup window as the season being set up is abandoned",
-                 marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)),
+                 "closing the signup window as the season being set up is abandoned"),
     ("wind-down", "winding the season down"),
 ], ids=["completion", "cancellation", "cancellation before it was raced", "wind-down"])
 async def test_a_season_s_close_that_fails_is_named_in_the_stop_notice_as_today(

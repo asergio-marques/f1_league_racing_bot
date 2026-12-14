@@ -195,10 +195,6 @@ async def _cancel(cog, interaction, *, name="Pro"):
     await undecorate(DivisionCog.division_cancel)(cog, interaction, name)
 
 
-#: Why a test of `/division cancel` fails until #830 is built.
-_ASKED_BY_A_PANEL = "#830: /division cancel offers a panel to press, not a typed CONFIRM"
-
-
 def _offered(interaction) -> tuple[str, object]:
     """The text and the view of the one private panel the command offered."""
     interaction.response.send_message.assert_awaited_once()
