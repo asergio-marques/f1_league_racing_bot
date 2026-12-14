@@ -1338,7 +1338,7 @@ async def test_a_server_out_of_cache_erases_the_rows_and_names_every_message_lef
         _link(STANDINGS_CHANNEL_ID, 2000),
         _link(STANDINGS_CHANNEL_ID, 3000),
     }
-    assert "⚠️ 1 channel(s) could not be removed — delete them by hand:\n<#8000>" in reply
+    assert "⚠️ 1 channel could not be removed — delete it by hand:\n<#8000>" in reply
     closing = await _line_starting(bot, f"{NAMED} | /module disable results | Messages removed")
     assert "left standing, to delete by hand: 3" in closing
     assert "<#8000>" in closing.split("channels left standing, to delete by hand:", 1)[1]
