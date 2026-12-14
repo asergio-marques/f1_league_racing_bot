@@ -423,6 +423,31 @@ async def test_a_matching_pardon_is_staged(tmp_path, pardon_type, rsvp_status, t
     assert pardon_type not in replied
 
 
+async def test_the_reply_names_a_test_driver_beside_the_mention(tmp_path):
+    """A driver test mode created has no Discord account, so a mention alone shows as an unknown
+    user: the reply names one by its test name beside the mention, and the log line by the
+    mention alone (#706)."""
+    db_path = await _make_db(tmp_path)
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Test Lewis' "
+            "WHERE id = ?",
+            (PROFILE_ID,),
+        )
+        await db.commit()
+    state = _state(db_path)
+
+    interaction, _ = await _submit(state)
+
+    assert (
+        f"\u2705 Pardon staged: <@{DRIVER_USER_ID}> (Test Lewis) \u2014 **No-RSVP**"
+        in _replied(interaction)
+    )
+    logged = "\n".join(_logged(state))
+    assert f"driver: <@{DRIVER_USER_ID}> | round: 3" in logged
+    assert "Test Lewis" not in logged
+
+
 async def test_the_staged_pardon_carries_who_granted_it_and_why(tmp_path):
     """A pardon is a steward's decision, and the record of who made it is what makes it
     reviewable afterwards."""

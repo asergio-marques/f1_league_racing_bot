@@ -222,6 +222,7 @@ class AppealsReviewView(LeagueView):
                 removed = state.staged_appeals[idx]
                 pl = _pen_label(removed)
                 shown = await _shown(state, removed.driver_user_id)
+                named = (await _named_drivers(state, [removed.driver_user_id]))[removed.driver_user_id]
                 what = _button(f"Remove #{idx + 1}", state, "appeals")
                 await _ask_stage(
                     state.queue,
@@ -230,7 +231,7 @@ class AppealsReviewView(LeagueView):
                     {"op": "remove", "list": "appeals", "entry": removed.to_payload()},
                     appeals=True,
                     doing="Removing a staged correction from the appeals review",
-                    reply=f"\U0001f5d1\ufe0f Removed: <@{shown}> | {pl}",
+                    reply=f"\U0001f5d1\ufe0f Removed: {named} | {pl}",
                     what=what,
                     log_what=what,
                     log_detail=[f"removed: {pl} for <@{shown}>"],

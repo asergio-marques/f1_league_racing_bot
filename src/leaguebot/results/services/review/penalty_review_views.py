@@ -440,6 +440,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
 
         pl = _pen_label(result)
         sl = session_label(session_type, is_sprint=self.state.is_sprint)
+        named = (await _named_drivers(self.state, [shown_user_id]))[shown_user_id]
         action = "Correction" if self.use_appeals_staging else "Penalty"
         review = "appeals" if self.use_appeals_staging else "penalty"
         await _ask_stage(
@@ -449,7 +450,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
             {"op": "penalty", "penalty": result.to_payload()},
             appeals=self.use_appeals_staging,
             doing=f"Staging a {action.lower()} in the {review} review",
-            reply=f"\u2705 Staged {action}: <@{shown_user_id}> | {sl} | **{pl}**",
+            reply=f"\u2705 Staged {action}: {named} | {sl} | **{pl}**",
             what=describe_form(self),
             log_what=describe_form(self),
             log_detail=[
@@ -659,6 +660,7 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             justification=justification,
             grantor_id=interaction.user.id,
         )
+        named = (await _named_drivers(self.state, [driver_user_id]))[driver_user_id]
         # --- Ask the round's lane to stage it (FR-010: the justification goes to the log) ---
         await _ask_stage(
             self.state.queue,
@@ -667,7 +669,7 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             {"op": "pardon", "pardon": pardon.to_payload()},
             appeals=False,
             doing="Staging an attendance pardon in the penalty review",
-            reply=f"\u2705 Pardon staged: <@{driver_user_id}> \u2014 **{PARDON_LABELS[pardon_type]}**",
+            reply=f"\u2705 Pardon staged: {named} \u2014 **{PARDON_LABELS[pardon_type]}**",
             what=describe_form(self),
             log_what="ATTENDANCE_PARDON_STAGED",
             log_detail=[
@@ -1043,6 +1045,7 @@ class PenaltyReviewView(LeagueView):
                 removed = state.staged[idx]
                 pl = _pen_label(removed)
                 shown = await _shown(state, removed.driver_user_id)
+                named = (await _named_drivers(state, [removed.driver_user_id]))[removed.driver_user_id]
                 what = _button(f"Remove #{idx + 1}", state)
                 await _ask_stage(
                     state.queue,
@@ -1051,7 +1054,7 @@ class PenaltyReviewView(LeagueView):
                     {"op": "remove", "list": "staged", "entry": removed.to_payload()},
                     appeals=False,
                     doing="Removing a staged penalty from the penalty review",
-                    reply=f"🗑️ Removed: <@{shown}> | {pl}",
+                    reply=f"🗑️ Removed: {named} | {pl}",
                     what=what,
                     log_what=what,
                     log_detail=[f"removed: {pl} for <@{shown}>"],
@@ -1079,6 +1082,7 @@ class PenaltyReviewView(LeagueView):
             if idx < len(state.staged_pardons):
                 removed = state.staged_pardons[idx]
                 shown = await _shown(state, removed.driver_user_id)
+                named = (await _named_drivers(state, [removed.driver_user_id]))[removed.driver_user_id]
                 what = _button(f"Remove Pardon #{idx + 1}", state)
                 await _ask_stage(
                     state.queue,
@@ -1087,7 +1091,7 @@ class PenaltyReviewView(LeagueView):
                     {"op": "remove", "list": "pardons", "entry": removed.to_payload()},
                     appeals=False,
                     doing="Removing a staged pardon from the penalty review",
-                    reply=f"🗑️ Removed pardon: <@{shown}> | {PARDON_LABELS[removed.pardon_type]}",
+                    reply=f"🗑️ Removed pardon: {named} | {PARDON_LABELS[removed.pardon_type]}",
                     what=what,
                     log_what=what,
                     log_detail=[f"removed: {PARDON_LABELS[removed.pardon_type]} pardon for <@{shown}>"],

@@ -364,17 +364,34 @@ async def test_a_disqualification_is_staged(tmp_path):
     assert state.staged[0].penalty_type == "DSQ"
 
 
-async def test_the_reply_names_what_was_staged(tmp_path):
+@pytest.mark.parametrize("appeals, test_name, named", [
+    pytest.param(False, None, f"<@{DRIVER}>", id="penalty-real-driver"),
+    pytest.param(False, "Test Lewis", f"<@{DRIVER}> (Test Lewis)", id="penalty-test-driver"),
+    pytest.param(True, "Test Lewis", f"<@{DRIVER}> (Test Lewis)", id="correction-test-driver"),
+])
+async def test_the_reply_names_what_was_staged(tmp_path, appeals, test_name, named):
     """The prompt is refreshed too, but the steward needs an immediate answer to the form
-    they just submitted."""
-    state = _state(await _make_db(tmp_path))
+    they just submitted. A driver test mode created, who has no Discord account, is named by its
+    test name beside the mention, a real driver by mention alone; the log line keeps the
+    mention alone (#706)."""
+    db_path = await _make_db(
+        tmp_path, round_status="AWAITING_APPEAL_VERDICTS" if appeals else "AWAITING_REPORT_VERDICTS"
+    )
+    if test_name is not None:
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "INSERT INTO driver_profiles (discord_user_id, current_state, "
+                "is_test_driver, test_display_name) VALUES (?, 'ACTIVE', 1, ?)",
+                (str(DRIVER), test_name),
+            )
+            await db.commit()
+    state = _state(db_path)
 
-    interaction = await _submit(state)
+    interaction = await _submit(state, appeals=appeals)
 
-    replied = _replied(interaction)
-    assert "Staged Penalty" in replied
-    assert "| Race |" in replied
-    assert "+5s" in replied
+    action = "Correction" if appeals else "Penalty"
+    assert f"\u2705 Staged {action}: {named} | Race | **+5s**" in _replied(interaction)
+    assert any(f"staged: {action} +5s for <@{DRIVER}> in Race" in line for line in _lines(interaction))
 
 
 async def test_an_appeal_correction_is_staged_on_the_appeals_list(tmp_path):
