@@ -911,8 +911,6 @@ async def _snapshot_rounds(league: Any, round_id: int) -> tuple[int, int]:
 MOVED_STANDINGS_CHANNEL = 706
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#637: a delete_message job still names its message as message_id")
 @pytest.mark.parametrize("moved", [
     pytest.param(False, id="kept"),
     pytest.param(True, id="moved"),
