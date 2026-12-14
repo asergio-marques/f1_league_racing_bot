@@ -462,6 +462,62 @@ async def test_a_second_sync_announces_nothing_already_announced(tmp_path):
     assert ["*(Sacked)*" in sheet for sheet in league.sheets()] == [True, True]
 
 
+#: The heading over round 2's sanctions in the verdicts channel, in words, images being off.
+ROUND_2_HEADING = "**Season 1 Division 1 Round 2**"
+
+
+async def record_banners(db_path: str, *banners: tuple[int, int]) -> None:
+    """Record a verdicts banner in Division 1's verdicts channel for each (round, message id) of
+    *banners*, in that order."""
+    async with get_connection(db_path) as db:
+        for round_id, message_id in banners:
+            await db.execute(
+                "INSERT INTO verdict_banner_messages (round_id, channel_id, message_id, "
+                "posted_at) VALUES (?, ?, ?, ?)",
+                (round_id, str(VERDICTS_CHANNEL), str(message_id), NOW.isoformat()),
+            )
+        await db.commit()
+
+
+#: Each case: the banners recorded in the verdicts channel, oldest first, as (round, message id),
+#: and whether round 2's sanction cards then raise a heading of their own.
+SYNC_BANNERS = [
+    pytest.param([(1, 9001), (2, 9002)], False, id="round-2-s-banner-stands-last"),
+    pytest.param([(2, 9001), (1, 9002)], True, id="round-1-s-banner-stands-below-it",
+                 marks=pytest.mark.xfail(
+                     strict=True,
+                     reason="#759: a sync's card goes beneath any banner of its round, standing "
+                            "last or not")),
+]
+
+
+@pytest.mark.parametrize("banners, raised", SYNC_BANNERS)
+async def test_a_sync_s_cards_go_beneath_the_round_s_banner_only_where_it_stands_last(
+    tmp_path, banners, raised,
+):
+    """Rounds 1 and 2 are final and round 3 still to run; the driver accepted both and raced
+    neither, so a sync owes an auto-sack at round 2. Banners of rounds 1 and 2 are recorded in the
+    verdicts channel, round 2's last or round 1's. Manager 77 runs `/attendance sync` from round 1
+    and the queue is run. Where round 2's banner stands last, the verdicts channel is sent the
+    sack's card alone, beneath it; where round 1's stands below it, it is sent round 2's heading
+    and then the card."""
+    league = await _league(tmp_path, rounds={1: "FINAL", 2: "FINAL", 3: "NOT_RUN"})
+    await record_banners(league.db_path, *banners)
+
+    await _sync(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _seated(league.db_path) == []
+    sent = league.verdicts()
+    if raised:
+        heading, card = sent
+        assert heading == ROUND_2_HEADING
+    else:
+        [card] = sent
+    assert "<@5101>" in card
+
+
 async def test_a_sanction_the_sync_cannot_apply_is_named_and_the_sync_still_finishes(tmp_path):
     """Round 1 is final; Division 1 has no Reserve team, and its driver, given the no-show penalty
     of 5 against an auto-reserve of 3 with auto-sack off, is owed an auto-reserve that cannot be
