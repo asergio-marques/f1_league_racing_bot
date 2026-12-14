@@ -95,8 +95,15 @@ def _channel(channel_id: int, events: list[tuple[str, int, int]]) -> Any:
     """A text channel holding its messages by id and recording each send, edit and delete.
 
     `send_fails`, an exception, refuses every send; `fail_send_at`, a number, refuses that send
-    (counted from 1) alone; `delete_fails` refuses every delete. `messages` maps an id to the
-    message standing; `seed(id, content)` places one as though posted earlier.
+    (counted from 1) alone; `delete_fails` refuses every delete of a single message. `messages`
+    maps an id to the message standing; `seed(id, content)` places one as though posted earlier
+    and gives back its id, which with `at=` is a snowflake of that time, so its age is read from
+    its id as Discord's is (an id seeded without one dates from 2015).
+
+    The bot may manage the channel's messages. `delete_messages` is Discord's bulk delete: each
+    call's ids, in the order given, are kept in `bulk_calls`, and it raises `bulk_fails` where
+    that is set, deleting nothing. Otherwise it deletes every message standing among those given,
+    each recorded as a `delete` event, and passes over an id already gone, as a bulk request does.
     """
     channel = MagicMock(spec=discord.TextChannel)
     channel.id = channel_id
@@ -107,6 +114,9 @@ def _channel(channel_id: int, events: list[tuple[str, int, int]]) -> Any:
     channel.fail_send_at = None
     channel.delete_fails = None
     channel.sends = 0
+    channel.bulk_calls = []
+    channel.bulk_fails = None
+    channel.permissions_for = MagicMock(return_value=MagicMock(manage_messages=True))
 
     def _message(message_id: int, content: str) -> Any:
         message = MagicMock()
@@ -135,8 +145,21 @@ def _channel(channel_id: int, events: list[tuple[str, int, int]]) -> Any:
         message.delete = AsyncMock(side_effect=_delete)
         return message
 
-    def seed(message_id: int, content: str = "earlier posting") -> None:
+    def seed(message_id: int, content: str = "earlier posting", *,
+             at: datetime | None = None) -> int:
+        if at is not None:
+            message_id = discord.utils.time_snowflake(at) + message_id % (1 << 22)
         channel.messages[message_id] = _message(message_id, content)
+        return message_id
+
+    async def _delete_messages(messages: Any, *_args: Any, **_kwargs: Any) -> None:
+        ids = [message.id for message in messages]
+        channel.bulk_calls.append(ids)
+        if channel.bulk_fails is not None:
+            raise channel.bulk_fails
+        for message_id in ids:
+            if channel.messages.pop(message_id, None) is not None:
+                events.append(("delete", channel_id, message_id))
 
     async def _send(content: str = "", **_kwargs: Any) -> Any:
         channel.sends += 1
@@ -161,6 +184,7 @@ def _channel(channel_id: int, events: list[tuple[str, int, int]]) -> Any:
     channel.send = AsyncMock(side_effect=_send)
     channel.fetch_message = AsyncMock(side_effect=_fetch)
     channel.get_partial_message = MagicMock(side_effect=_partial)
+    channel.delete_messages = AsyncMock(side_effect=_delete_messages)
     return channel
 
 
