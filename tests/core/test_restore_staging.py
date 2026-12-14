@@ -75,7 +75,6 @@ def _cannot_remove(monkeypatch, stuck: Path) -> None:
     monkeypatch.setattr(Path, "unlink", refuse)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_staging_stands_the_bot_still_before_the_pre_restore_copy(saved):
     """The bot is stood still, with the restore's reason and the 60-second limit, before the live
     databases are copied aside, so the copy holds everything the restart replaces. The restore is
@@ -124,7 +123,6 @@ async def test_staging_stands_the_bot_still_before_the_pre_restore_copy(saved):
     ],
     ids=["no backup", "unreadable backup", "unreadable scheduler backup"],
 )
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_refused_check_never_stands_still(saved, spoil, reason):
     """A backup that is missing or unreadable is refused with the reason the maintainer can act
     on, before the bot is stood still: it never stops, and nothing is copied or staged."""
@@ -143,7 +141,6 @@ async def test_a_refused_check_never_stands_still(saved, spoil, reason):
     assert _nothing_staged(db, jobs)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_lapsed_wait_resumes_and_stages_nothing(saved):
     """A change in hand that does not finish within the limit: the bot carries on, and nothing is
     copied or staged."""
@@ -161,7 +158,6 @@ async def test_a_lapsed_wait_resumes_and_stages_nothing(saved):
     assert _nothing_staged(db, jobs)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_backup_error_from_staging_resumes(saved):
     """The backup is deleted by hand while the bot waits for the change in hand: staging refuses
     with its own reason, nothing is staged, and the bot carries on."""
@@ -188,7 +184,6 @@ async def test_a_backup_error_from_staging_resumes(saved):
     assert _nothing_staged(db, jobs)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_fault_unstages_and_resumes(saved, monkeypatch):
     """A copy that fails after one staged file was written: the staged file is removed, nothing is
     restored, the bot carries on, and the outcome carries the fault for the failure reply."""
@@ -207,7 +202,6 @@ async def test_a_fault_unstages_and_resumes(saved, monkeypatch):
     assert _nothing_staged(db, jobs)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_fault_leaving_a_staged_file_stays_still(saved, monkeypatch):
     """A copy that fails, and a staged file that then cannot be removed: the bot stays still until
     it is restarted, and the outcome carries the fault."""
@@ -229,7 +223,6 @@ async def test_a_fault_leaving_a_staged_file_stays_still(saved, monkeypatch):
 
 
 @pytest.mark.parametrize("removable", [True, False], ids=["file removed", "file stuck"])
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_an_unexpected_error_cleans_up_then_re_raises(saved, monkeypatch, removable):
     """An error nobody foresaw, after one staged file was written: the staged file is removed and
     the bot carries on, or, where it cannot be removed, the bot stays still; either way the error
