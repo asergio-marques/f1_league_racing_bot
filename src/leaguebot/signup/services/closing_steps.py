@@ -35,6 +35,7 @@ from leaguebot.core.services.drivers.driver_service import drivers_in_states
 from leaguebot.framework.models.change import (
     ChangeOrigin,
     FollowOn,
+    GuildUnavailable,
     PlannedStep,
     StepFailedOnDiscord,
     StepKind,
@@ -57,9 +58,15 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
+from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.signup.services.driver_naming import fake_name_of, mention_or_name, named_in_progress
-from leaguebot.signup.services.signup_posting import post, post_standing_message, take_buttons_down
+from leaguebot.signup.services.signup_posting import (
+    delete_standing_parts,
+    post,
+    post_standing_message,
+    take_buttons_down,
+)
 from leaguebot.signup.services.signup_views import is_signup_channel_button
 
 if TYPE_CHECKING:
@@ -662,23 +669,24 @@ async def recover_correction_timeouts(
 
 
 def window_close_jobs(
-    cause: str, returned: int, *, channel_id: int | None, button_message_id: int | None,
+    cause: str, returned: int, *, channel_id: int | None, button_message_ids: Sequence[int],
     button_channel_id: int | None = None,
 ) -> tuple[PlannedStep, ...]:
     """The jobs that close the signup window once a close nobody ran has returned its drivers:
-    the Sign Up button's deletion where one stands, from *button_channel_id*, the channel it was
-    posted in (the signup channel where none is recorded), then the "Signups are now closed" post
+    the deletion, in one job, of every part of the information message where any stands
+    (*button_message_ids*), from *button_channel_id*, the channel they were posted in (the signup
+    channel where none is recorded), then the "Signups are now closed" post
     in the signup channel, whose record closes the window. The post names no channel: it reads the
     signup channel as it stands when it runs, so a retry after `/signup channel` posts in the new
-    one. *channel_id* is the signup channel as planned, the default home of the button. *cause* is
+    one. *channel_id* is the signup channel as planned, the default home of the parts. *cause* is
     a key of `CLOSE_CAUSES`, *returned* how many drivers the close returned, for the line the
     post's record writes."""
     audit_action, head = CLOSE_CAUSES[cause]
     planned: list[PlannedStep] = []
-    if button_message_id is not None and channel_id is not None:
+    if button_message_ids and channel_id is not None:
         planned.append(PlannedStep(DELETE_BUTTON, {
             "channel_id": standing_posts.posted_in(button_channel_id, channel_id),
-            "message_id": button_message_id, "what": "Sign Up button", "division_name": "signups",
+            "message_ids": [int(each) for each in button_message_ids],
         }))
     planned.append(PlannedStep(POST_CLOSED, {
         "audit_action": audit_action, "head": head, "returned": returned,
@@ -691,7 +699,10 @@ def window_close_steps(
 ) -> dict[str, Step]:
     """The two jobs that close the window in its channel, for a change that ends signups.
 
-    `delete_button` takes the Sign Up button down (a button already gone completes it).
+    `delete_button` takes the information message down, every part of it, with the Sign Up button
+    on the last: it deletes them from the channel they were posted in, in one job, a part already
+    gone or a channel no longer on the server completing it and a part Discord refuses to delete
+    stopping the queue, naming the parts still standing (`delete_standing_parts`).
     `post_closed` posts "Signups are now closed" in the signup channel as it stands when the job
     runs, not as it stood when the close was planned (a retry after `/signup channel` posts in the
     new one), and in the save that marks it done its record closes the window with the post's id
@@ -749,11 +760,26 @@ def window_close_steps(
     async def describe_button(_ctx: StepContext) -> str:
         return "taking the Sign Up button down"
 
-    button = dataclasses.replace(
-        standing_posts.delete_replaced_step(DELETE_BUTTON), describe=describe_button
-    )
+    async def delete_button(ctx: StepContext) -> StepResult:
+        payload = ctx.step_payload
+        channel_id = int(payload["channel_id"])
+        channel = as_text_channel(ctx.bot.get_channel(channel_id))
+        if channel is None:
+            # Not in the cache at all: the league's server is asked, so that a server not yet
+            # cached stops the queue rather than counting the parts as gone with their channel.
+            guild = await league_guild(ctx.bot)
+            if guild is None:
+                raise GuildUnavailable("the league's server is not in the cache")
+            channel = as_text_channel(guild.get_channel(channel_id))
+        if channel is None:
+            return StepResult(result={"gone": True})
+        await delete_standing_parts(
+            channel, payload["message_ids"], now=ctx.now, what="information message with its Sign Up button",
+        )
+        return StepResult(result={"deleted": True})
+
     return {
-        DELETE_BUTTON: button,
+        DELETE_BUTTON: Step(DELETE_BUTTON, StepKind.DELETE, delete_button, describe=describe_button),
         POST_CLOSED: Step(
             POST_CLOSED, StepKind.ACT, post_closed, still_due=window_stands,
             describe=describe_closed, record=record,

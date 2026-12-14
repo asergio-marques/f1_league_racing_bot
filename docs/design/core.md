@@ -229,11 +229,11 @@ is what a confirmation wants. The strict reader raises so that a caller free to 
 could not make may, and the kept-channels check is that caller. Setting one of a division's channels
 judges a channel's needs too, and reads `judged_presence`, so it stands aside as the confirmation
 does, and so do the server's own channels (the log channel, the interaction channel and the hub),
-which judge through `unusable_refusal` straight after the in-use and same-value refusals, at the
-ask and again as the change starts; core_specification.md, "Channels", says what a league sees
-where it cannot tell. The one exception is signup's: its change sets the channel's permissions
-after the save, which needs the server, so its check fails where the server is not to hand rather
-than standing aside (`signup_module.md`, "Settings are `Setting` changes").
+which judge through `unusable_refusal` straight after the in-use and same-value refusals, at the ask
+and again as the change starts; core_specification.md, "Channels", says what a league sees where it
+cannot tell. The one exception is signup's: its change sets the channel's permissions after the
+save, which needs the server, so its check fails where the server is not to hand rather than
+standing aside (`signup_module.md`, "Settings are `Setting` changes").
 `channel_registry_service.unusable_refusal` is handed the server, the id, the needs and the use, and
 judges through `judged_presence` without owning a need, a permission or a channel of any module. The
 gates before a repost and a recalculation judge from the cache alone, through
@@ -245,18 +245,21 @@ configuration. A need is data (`core/models/channel_needs.py`) and each part bui
 from it in its own service (`channel_needs`: weather's forecast channel, results' three,
 attendance's two, and signup's one in `channel_uses`), asking the image module's drawing, handed
 through the module's wiring, only whether a picture could attach a file (signup's, which has no
-picture, asks nothing). The alternatives rejected: one table of every channel's needs in core, which
-would hold each module's rule (architecture.md, "What each part may do"); and each gate keeping its
-own list, which lets two gates judge one channel differently.
+picture, asks nothing). A need may carry a way out beside giving the bot the permission, which the
+module that states it words (`Need.alternative`), and core's refusals offer what the answer hands
+them (`Presence.ways_out`) without knowing whose it is, worded against its own permission where
+another is missing beside it (`other_ways_out`). The alternatives rejected: one table of every
+channel's needs in core, which would hold each module's rule (architecture.md, "What each part may
+do"); and each gate keeping its own list, which lets two gates judge one channel differently.
 
 **The server's channels hand their needs from the service that owns the setting.** `hub_service`
 owns `HUB_NEEDS`, the five core_specification.md, "The hub", lists: the bot's own overwrite in the
-hub grants it Embed Links, and the hub is held to the same five needs as the signup channel;
-`bot_settings` owns `LOG_CHANNEL_NEEDS`, `INTERACTION_CHANNEL_NEEDS` (the text needs of the command
-channel) and `interaction_channel_needs(drawing)`, which asks the image module's drawing, as the
-division channels do, whether a lineup or calendar picture attaches a file. `/bot init` judges both
-its channels through `init_channel_refusals`, which words every refusal on a line of its own, the
-command channel first. It is called from two places: the cog, at the ask, against the server the
+hub grants it Embed Links, which the hub asks for and the signup channel does not (its post is plain
+text); `bot_settings` owns `LOG_CHANNEL_NEEDS`, `INTERACTION_CHANNEL_NEEDS` (the text needs of the
+command channel) and `interaction_channel_needs(drawing)`, which asks the image module's drawing, as
+the division channels do, whether a lineup or calendar picture attaches a file. `/bot init` judges
+both its channels through `init_channel_refusals`, which words every refusal on a line of its own,
+the command channel first. It is called from two places: the cog, at the ask, against the server the
 command runs in, and `bot_init_change`'s check, against the server in its payload, which runs at the
 ask and again as the change claims the server, because the Discord read belongs in a check and never
 in a save. Both judge only where no server is claimed (core_specification.md, "Setting the bot up",
@@ -296,9 +299,11 @@ order). Asking the hook, not a list of modules' rules, keeps core free of any mo
 **Core's models** (`core/models/`) are plain data and the enums the schema ties to: the season's
 status and stage, a division's and a round's status, the driver's state and the dependency table
 (`module_dependencies.py`), and the permissions a saved channel needs (`channel_needs.py`: `Needs`,
-the named permissions, which each part states its channels' needs from, and `attaching`, which adds
-Attach Files to them where a picture attaches a file). The change queue's vocabulary and `Refused`
-are the framework's models (`framework.md`, "How the code is laid out").
+the named permissions, which each part states its channels' needs from, `Need`, which carries the
+way out a module gives beside a permission, with `ways_out_of` and `other_ways_out`, which find and
+word it, and `attaching`, which adds Attach Files to them where a picture attaches a file). The
+change queue's vocabulary and `Refused` are the framework's models (`framework.md`, "How the code is
+laid out").
 
 **Core's helpers** (`core/utils/`) are the tier guards (`channel_guard.py`), the season-stage gate
 (`season_gate.py`), the team choices a command's autocomplete offers (`team_autocomplete.py`),
@@ -483,13 +488,15 @@ before the save (`Setting.before`, `framework.md`, "Settings"): `kept_channels_c
 (`core/services/modules/kept_channels.py`). It takes the reader of the module's own channels that
 each switch-on hands it (`KeptReader`: a connection and the live season's divisions in, the kept
 channels out, awaiting only the connection; a kept channel is a division's, or the server's, as
-signup's is, and then names no division and is spoken of as "the signup channel"), asks the registry
-which are taken (`find_channel_use`, through the bot's `channel_uses_read` hook, which every module
-holding channels answers), and `channel_presence` which are gone or unusable. `architecture.md`
-gives the arrangement in "How modules and core fit together" and the invariant the reading rests on
-in "How a change is carried out"; core_specification.md, "Modules" and "Channels", gives the rules a
-league sees. `live_divisions_on` (`channel_registry_service`) names the divisions of the live
-season, which the registry and the check both read, so that they judge the same channels.
+signup's is, and then names no division and is spoken of as "the signup channel"; its needs are
+fixed, or a `NeedsOf` the check hands the server where the server's settings decide them, as the
+base role decides signup's), asks the registry which are taken (`find_channel_use`, through the
+bot's `channel_uses_read` hook, which every module holding channels answers), and `channel_presence`
+which are gone or unusable. `architecture.md` gives the arrangement in "How modules and core fit
+together" and the invariant the reading rests on in "How a change is carried out";
+core_specification.md, "Modules" and "Channels", gives the rules a league sees. `live_divisions_on`
+(`channel_registry_service`) names the divisions of the live season, which the registry and the
+check both read, so that they judge the same channels.
 
 **An output switched to a picture does the same before its save.** The image module's toggle and its
 switch-on run `picture_channels_check` (`core/services/modules/picture_channels.py`) as a step

@@ -16,7 +16,7 @@ Every name and value below is fixed here, once. The later specs reuse them; do n
 | Bot host folder | The folder the bot is started from, with `.env` holding `DB_PATH=bot.db` and `SCHEDULER_DB_PATH=` (empty) |
 | League admin role | `@League Admin` — held by you, the tester, who are also the server owner or hold Discord's Administrator permission |
 | Interaction role | `@League Manager` |
-| Base role | `@Members` |
+| Base role | `@Members`, set to allow anyone to mention it |
 | Driver role | `@Driver` |
 | Division roles | `@Division 1`, `@Division 2` |
 | Team roles | `@Alpha Racing`, `@Bravo Motorsport`, `@Charlie GP`, `@Delta Racing`, `@Echo Racing`, `@Foxtrot Motorsport`, `@Golf GP`, `@Hotel Racing`, `@India Motorsport`, `@Juliett GP`, `@Kilo Racing`, `@Reserve` |
@@ -122,6 +122,8 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
    - create every role and channel in the Fixture; on a re-run, clear the Fixture's posting
      channels first, since a previous run's posts remain in them;
    - give yourself `@League Admin`;
+   - in `@Members`' settings, switch on **Allow anyone to @mention this role**: steps 13 and 23
+     refuse a base role the bot cannot ping (`signup/services/channel_uses.py`, `ping_needs`);
    - drag the bot's own role **above** every role in the Fixture;
    - give the bot, in every Fixture channel, View Channel, Send Messages, Embed Links, Attach
      Files, Read Message History and Manage Messages;
@@ -448,9 +450,11 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     **Expect:**
     - **Ack:** `Opening signups`
     - **Then:** `✅ Signups opened. Button posted in <#<signup id>>.`
-    - **Posts** (`#signup`): one message, an embed titled `🏁 Driver Signups Are Open!` with a
-      **Sign Up** button, its description:
+    - **Posts** (`#signup`): one plain message, no embed, with a **Sign Up** button beneath it,
+      pinging `@Members`, its text:
       ```
+      **🏁 Driver Signups Are Open!**
+
       **Available time slots:**
       • Monday 20:00 UTC
 

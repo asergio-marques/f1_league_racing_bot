@@ -1080,13 +1080,17 @@ async def _gate_2b_no_signup_channel(db_path, monkeypatch):
 
 
 async def _a_signup_channel_on(db_path, server):
-    """Signup on, its signup channel (900) set, and the press made on *server*, which the test
-    reads off the cog."""
+    """Signup on, its signup channel (900) set, the league's base role 950, and the press made on
+    *server*, which the test reads off the cog."""
     cog = _cog(db_path)
     answer_switch(cog.bot.module_service, "signup", True)
     cog.bot.signup_module_service.get_config = AsyncMock(
         return_value=SimpleNamespace(signup_channel_id=900)
     )
+    # The base role, whose ping the signup channel's check judges (#825).
+    cog.bot.config_service.get_server_config = AsyncMock(return_value=SimpleNamespace(
+        test_mode_active=False, base_role_id=950, driver_role_id=951,
+    ))
     sign_up_signup_refusals(cog.bot)
     cog.guild = server
     return cog
@@ -1102,10 +1106,23 @@ async def _gate_2b_signup_channel_gone(db_path, monkeypatch):
 async def _gate_2b_signup_channel_unusable(db_path, monkeypatch):
     from tests.support.channel_faults import server_holding
 
-    cog = await _a_signup_channel_on(db_path, server_holding(unusable={900: ("embed_links",)}))
+    cog = await _a_signup_channel_on(db_path, server_holding(unusable={900: ("send_messages",)}))
     # A confirmed season's `/signup channel` only replaces a channel gone from the server.
     return cog, (
-        "missing permissions the bot needs there: Embed Links", "give the bot them",
+        "missing permissions the bot needs there: Send Messages", "give the bot them",
+    ), ("`/signup channel`",)
+
+
+async def _gate_2b_signup_channel_cannot_ping_the_base_role(db_path, monkeypatch):
+    from tests.support.channel_faults import server_holding
+
+    server = server_holding(unusable={900: ("mention_everyone",)})
+    # The base role does not allow anyone to mention it.
+    server.get_role.return_value.mentionable = False
+    cog = await _a_signup_channel_on(db_path, server)
+    return cog, (
+        "missing permissions the bot needs there: Mention @everyone, @here and All Roles",
+        "give the bot them or let anyone mention the base role",
     ), ("`/signup channel`",)
 
 
@@ -1144,6 +1161,10 @@ async def _gate_4b_an_image_fault(db_path, monkeypatch):
         pytest.param(_gate_2b_no_signup_channel, id="2b_no_signup_channel"),
         pytest.param(_gate_2b_signup_channel_gone, id="2b_signup_channel_gone"),
         pytest.param(_gate_2b_signup_channel_unusable, id="2b_signup_channel_unusable"),
+        pytest.param(
+            _gate_2b_signup_channel_cannot_ping_the_base_role,
+            id="2b_signup_channel_cannot_ping_the_base_role",
+        ),
         _gate_2d_a_round_already_run,
         pytest.param(_gate_3a_an_unusable_team_name, id="3a_an_unusable_team_name"),
         _gate_4a_a_lineup_too_small,

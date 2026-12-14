@@ -1539,8 +1539,8 @@ async def test_the_builder_signs_signup_up_to_a_confirmation_refused_after_resul
 
     assert called == [
         ("results", (bot.module_service, bot.db_path, 7, "the placements review"), {}),
-        ("signup", (bot.module_service, bot.signup_module_service, 7, "the placements review"),
-         {}),
+        ("signup", (bot.module_service, bot.signup_module_service, bot.config_service, 7,
+                    "the placements review"), {}),
         ("signup faults",
          (bot.module_service, bot.signup_module_service, bot.config_service, 7, None), {}),
     ]

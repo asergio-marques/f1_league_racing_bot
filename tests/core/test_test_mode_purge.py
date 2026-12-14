@@ -220,11 +220,13 @@ async def _attendance_messages(db) -> frozenset[int]:
 
 
 async def _signup_messages(db) -> frozenset[int]:
-    """Signup's: the signup button and the closed message in the signup channel, and the review
-    panel of each driver who has one (the second driver's wizard has posted none)."""
+    """Signup's: the information message in two parts (5000, then 5001 carrying the signup
+    button) and the closed message in the signup channel, and the review panel of each driver who
+    has one (the second driver's wizard has posted none)."""
     await db.execute(
         "INSERT INTO signup_module_config (id, signup_channel_id, signup_button_message_id, "
-        "signup_closed_message_id) VALUES (1, 860, 5001, 5002)"
+        "signup_button_message_ids, signup_closed_message_id) "
+        "VALUES (1, 860, 5001, '[5000, 5001]', 5002)"
     )
     await db.execute(
         "INSERT INTO signup_wizard_records (discord_user_id, signup_channel_id, last_activity_at, "
@@ -232,7 +234,7 @@ async def _signup_messages(db) -> frozenset[int]:
         "('78', 862, ?, ?, NULL)",
         (_POSTED_AT, _POSTED_AT, _POSTED_AT, _POSTED_AT),
     )
-    return frozenset({5001, 5002, 5011})
+    return frozenset({5000, 5001, 5002, 5011})
 
 
 #: Each part that holds messages: the module and function the purge's hook asks it through,
@@ -323,6 +325,7 @@ _MESSAGE_COLUMNS = {
     ("rsvp_embed_messages", "distribution_msg_id"): "attendance",
     ("attendance_division_config", "attendance_message_id"): "attendance",
     ("signup_module_config", "signup_button_message_id"): "signup",
+    ("signup_module_config", "signup_button_message_ids"): "signup",
     ("signup_module_config", "signup_closed_message_id"): "signup",
     ("signup_wizard_records", "review_panel_message_id"): "signup",
 }

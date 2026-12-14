@@ -817,10 +817,10 @@ cancelled, so this is Season #2.
     **Expect:**
     - **Ack:** `Opening signups`
     - **Then:** `✅ Signups opened. Button posted in <#<signup id>>.`
-    - **Posts** (`#signup`): an embed titled `🏁 Driver Signups Are Open!`, listing the base's
-      availability slots under `**Available time slots:**` and `No tracks specified` under
-      `**Tracks:**`, ending `<@&<Members role id>> — click below to sign up!`, with a **Sign Up**
-      button. The `🔒 Signups are now closed.` notice the base's close left in `#signup` is
+    - **Posts** (`#signup`): a plain message headed `**🏁 Driver Signups Are Open!**`, listing
+      the base's availability slots under `**Available time slots:**` and `No tracks specified`
+      under `**Tracks:**`, ending `<@&<Members role id>> — click below to sign up!`, which pings
+      `@Members`, with a **Sign Up** button. The `🔒 Signups are now closed.` notice the base's close left in `#signup` is
       deleted.
       > UNVERIFIED: that the base's closed notice still stands to be deleted; where an earlier spec
       > took it down, the deletion finds it gone and nothing more is said.

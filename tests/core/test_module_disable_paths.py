@@ -516,16 +516,22 @@ async def test_re_enabling_signup_keeps_a_standing_row(tmp_path):
     assert config is not None and str(config["signup_channel_id"]) == "620"
 
 
-@pytest.mark.parametrize("kept", [
-    pytest.param(False, id="no channel kept"),
-    pytest.param(True, id="a channel kept"),
+@pytest.mark.parametrize("kept, lacking", [
+    pytest.param(False, (), id="no channel kept"),
+    pytest.param(True, (), id="a channel kept"),
+    pytest.param(
+        True, ("embed_links",), id="a channel kept lacking only embed links",
+    ),
 ])
-async def test_enabling_signup_names_the_three_commands_that_follow(tmp_path, kept):
+async def test_enabling_signup_names_the_three_commands_that_follow(tmp_path, kept, lacking):
     """A module enabled with nothing configured does nothing at all, and these are the
     difference between a league proceeding and a league wondering what happened. With neither
     role set and no signup channel kept, the reply names all three, word for word. Where the
     configuration kept from before the switch-off names channel 620, on the server and usable,
-    `/signup channel` is not asked for, and only the two roles are."""
+    `/signup channel` is not asked for, and only the two roles are. So too where the bot lacks
+    only Embed Links in 620, which the plain signups-open post does not need (#825)."""
+    import discord
+
     from tests.support.settings_league import last_said
 
     league, cog, asked = await _signup_league(tmp_path)
@@ -537,6 +543,10 @@ async def test_enabling_signup_names_the_three_commands_that_follow(tmp_path, ke
             )
             await db.commit()
         _kept_channel_on_the_server(league)
+        held = discord.Permissions.all()
+        for permission in lacking:
+            setattr(held, permission, False)
+        league.bot.get_guild.return_value.get_channel(620).permissions_for.return_value = held
 
     await cog._enable_signup(asked)
     await run_queue(league.bot)

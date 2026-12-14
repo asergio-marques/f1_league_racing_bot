@@ -573,29 +573,50 @@ async def test_the_signup_configuration_is_reviewed(db_path):
     assert "Available slots: Sunday 20:00" in public
 
 
-@pytest.mark.parametrize("channel, server, named, unsaid", [
+@pytest.mark.parametrize("channel, server, named, unsaid, mentionable", [
     pytest.param(
-        None, {}, ["`/signup channel`", "`/season placements-review`"], [],
+        None, {}, ["`/signup channel`", "`/season placements-review`"], [], True,
         id="unset",
     ),
     pytest.param(
         900, {"gone": (900,)},
         ["⛔ **The signup channel <#900> is no longer on the server.**", "`/signup channel`",
          "`/season placements-review`"],
-        [],
+        [], True,
         id="deleted",
     ),
     pytest.param(
         900, {"unusable": {900: ("manage_channels",)}},
         ["<#900>", "missing permissions the bot needs there: Manage Channel",
          "give the bot them", "`/season placements-review`"],
-        ["`/signup channel`"],
+        ["`/signup channel`"], True,
         id="lacking_manage_channel",
     ),
-    pytest.param(900, {"unreadable": (900,)}, None, [], id="unreadable"),
+    pytest.param(900, {"unreadable": (900,)}, None, [], True, id="unreadable"),
+    pytest.param(900, {"unusable": {900: ("embed_links",)}}, None, [], True,
+                 id="lacking_only_embed_links"),
+    pytest.param(
+        900, {"unusable": {900: ("mention_everyone",)}},
+        ["<#900>",
+         "missing permissions the bot needs there: Mention @everyone, @here and All Roles",
+         "give the bot them or let anyone mention the base role, then run "
+         "`/season placements-review` again."],
+        ["`/signup channel`"], False,
+        id="base_role_cannot_be_pinged",
+    ),
+    pytest.param(
+        900, {"unusable": {900: ("send_messages", "mention_everyone")}},
+        ["<#900>",
+         "missing permissions the bot needs there: Send Messages, Mention @everyone, @here and "
+         "All Roles.** ",
+         "give the bot them (or, for Mention @everyone, @here and All Roles, let anyone mention "
+         "the base role), then run `/season placements-review` again."],
+        ["`/signup channel`", "give the bot them or let anyone"], False,
+        id="base_role_cannot_be_pinged_nor_posted_to",
+    ),
 ])
 async def test_a_signup_channel_the_approval_would_refuse_withholds_approval(
-    db_path, channel, server, named, unsaid,
+    db_path, channel, server, named, unsaid, mentionable,
 ):
     """Signup is on. Its signup channel is unset, deleted from the server, or missing a
     permission the bot needs there (Manage Channel here); `/season placements-review` names it
@@ -603,7 +624,12 @@ async def test_a_signup_channel_the_approval_would_refuse_withholds_approval(
     since the press would refuse it. An unusable channel's line says to give the bot the
     permissions and never `/signup channel`, which a confirmed season refuses unless the channel
     is gone. One the server could not be asked about (a server error) is not named, and Approve
-    is offered."""
+    is offered; nor is one lacking only Embed Links, which the plain signups-open post does not
+    need (#825). Where the base role (901) does not allow anyone to mention it and the bot lacks
+    Mention @everyone, @here and All Roles there, the line names that permission and offers the
+    two fixes as alternatives: give the bot them or let anyone mention the base role. Where the
+    bot lacks Send Messages there too, letting anyone mention the role is offered for that
+    permission alone, since it leaves Send Messages missing."""
     from tests.support.channel_faults import server_holding
     from tests.support.review_workflows import sign_up_signup_refusals
 
@@ -614,6 +640,7 @@ async def test_a_signup_channel_the_approval_would_refuse_withholds_approval(
     sign_up_signup_refusals(cog.bot)
     interaction = _interaction()
     interaction.guild = server_holding(**server)
+    interaction.guild.get_role.return_value.mentionable = mentionable
 
     messages = await _review(cog, interaction)
 

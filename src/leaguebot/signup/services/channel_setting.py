@@ -12,7 +12,8 @@ for it: where the stored signup channel is no longer on the server, the league m
 mid-season), signup configured, the
 channel not doing another job, then the bot's permission on the new channel and on the old one
 it is to clear. The new channel is judged against everything the bot needs of it
-(`channel_needs`: posting there and setting who may see it), in the words every channel check
+(`channel_needs`: posting there, pinging the base role there and setting who may see it), in the
+words every channel check
 gives (`unusable_refusal`), a channel deleted meanwhile refused as no longer on the server. Setting
 who may see a channel needs both Manage Channel and Manage Permissions, and the old channel,
 where it is not the new one, is judged for that pair alone, so that a move Discord will refuse for
@@ -28,7 +29,9 @@ to run the command again.
 
 **The overwrites follow the save, the new channel's set first and the old one's cleared last**
 (`SET_PERMISSIONS`, an `After` step carrying the line), so the new channel is tried while the
-old one still stands as it was. What Discord refuses that the check could not foresee
+old one still stands as it was. The new channel's overwrites are replaced whole, so the bot's own
+keeps Mention @everyone, @here and All Roles where the bot held it there just before
+(`signup_channel_overwrites`), the grant the check may have passed the base role's ping on. What Discord refuses that the check could not foresee
 (`discord.HTTPException`, caught by name) leaves the channel saved and is named, in the reply
 and beside the line, by `describe_fault`; the old channel is cleared all the same, since it is
 no longer the signup channel. A fault of the bot's own in the step leaves the channel saved too,
@@ -95,7 +98,7 @@ from leaguebot.framework.services.posting.standing_posts import posted_in
 from leaguebot.framework.utils.interaction_errors import describe_fault
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import NOT_SET, replaced
-from leaguebot.signup.services.channel_uses import channel_needs
+from leaguebot.signup.services.channel_uses import base_role_of, channel_needs
 from leaguebot.signup.services.closing_steps import CLOSED_NOTICE, POST_CLOSED
 from leaguebot.signup.services.information_post import post_information
 from leaguebot.signup.services.signup_module_service import signup_channel_overwrites
@@ -168,7 +171,11 @@ def _set_permissions(config: "ConfigService") -> After:
         )
 
         faults: list[str] = []
-        overwrites = signup_channel_overwrites(guild, await config.get_server_config())
+        # The mention permission is read before the edit replaces the grant it may stand on.
+        overwrites = signup_channel_overwrites(
+            guild, await config.get_server_config(),
+            mention=bool(channel.permissions_for(guild.me).mention_everyone),
+        )
         try:
             await channel.edit(overwrites=overwrites)
         except discord.HTTPException as error:
@@ -217,10 +224,13 @@ def _post_information(
     closing, and the notice will go to this channel when the close is retried. The result says
     so (`HELD_BACK`) for the reply.
 
-    The record saves the id and its channel in the save that marks the step done. Like every step
-    after a setting's save it ends on a fault and never stops the lane, so no later try finds an
-    earlier copy to remove; its reply says what was not done. The step is no longer due where the
-    window has closed or the signup channel has moved on since.
+    The record saves the ids of every part (the last carries the button) and the channel in the
+    save that marks the step done. Like every step after a setting's save it ends on a fault and
+    never stops the lane, so no later try finds an earlier copy to remove: where Discord refuses a
+    part after others were posted, the step takes those down itself before it fails; its reply
+    says what was not done, and where Discord refuses that take-down too, the failure names the
+    parts left standing for deletion by hand. The step is no longer due where the window has closed
+    or the signup channel has moved on since.
     """
 
     async def due(ctx: StepContext) -> bool:
@@ -234,22 +244,50 @@ def _post_information(
         channel_id = int(ctx.payload["channel_id"])
         if await job_waiting(ctx.db_path, POST_CLOSED):
             return StepResult(result={HELD_BACK: True})
-        message_id = await post_information(
-            ctx.bot, signup=signup, config=config, queue=queue(), channel_id=channel_id,
-            track_ids=[str(each) for each in ctx.step_payload["track_ids"]],
-            close_at=ctx.step_payload["close_at"],
-        )
-        return StepResult(result={"new": message_id, "channel_id": channel_id})
+        try:
+            message_ids = await post_information(
+                ctx.bot, signup=signup, config=config, queue=queue(), channel_id=channel_id,
+                track_ids=[str(each) for each in ctx.step_payload["track_ids"]],
+                close_at=ctx.step_payload["close_at"],
+            )
+        except StepFailedOnDiscord as refused:
+            # The step ends on a fault and is never tried again, so the parts a refusal part-way
+            # left in the new channel come down here, before the refusal goes on. Where Discord
+            # refuses that too, the parts still standing are named for deletion by hand.
+            try:
+                await standing_posts.remove_kept(ctx.bot, refused.result)
+            except StepFailedOnDiscord as stuck:
+                left = [int(each) for each in (stuck.result or {}).get("new", [])]
+                guild = await league_guild(ctx.bot)
+                names = ", ".join(
+                    f"https://discord.com/channels/{guild.id}/{channel_id}/{each}"
+                    if guild else str(each)
+                    for each in left
+                )
+                raise StepFailedOnDiscord(
+                    refused.reason,
+                    notice=(
+                        f"{'The part' if len(left) == 1 else 'The parts'} of the information "
+                        f"message left standing in <#{channel_id}> could not be deleted "
+                        f"({names}): delete {'it' if len(left) == 1 else 'them'} by hand."
+                    ),
+                ) from refused
+            raise
+        return StepResult(result={"new": message_ids, "channel_id": channel_id})
 
     async def record(
         db: "aiosqlite.Connection", _ctx: StepContext, result: StepResult
     ) -> None:
         if (result.result or {}).get(HELD_BACK):
             return
+        message_ids = [int(each) for each in (result.result or {})["new"]]
         await db.execute(
             "UPDATE signup_module_config SET signup_button_message_id = ?, "
-            "signup_button_message_channel_id = ?",
-            (int((result.result or {})["new"]), int((result.result or {})["channel_id"])),
+            "signup_button_message_ids = ?, signup_button_message_channel_id = ?",
+            (
+                message_ids[-1], json.dumps(message_ids),
+                int((result.result or {})["channel_id"]),
+            ),
         )
 
     async def describe(ctx: StepContext) -> str:
@@ -478,7 +516,11 @@ def channel_setting(
         guild = await league_guild(ctx.bot)
         if guild is None:
             raise RuntimeError("the league's server is not in the cache")
-        unusable = await unusable_refusal(guild, new_id, channel_needs(), ChannelUse("signup"))
+        server = await config.get_server_config()
+        base_role = base_role_of(guild, None if server is None else server.base_role_id)
+        unusable = await unusable_refusal(
+            guild, new_id, channel_needs(base_role), ChannelUse("signup")
+        )
         if unusable is not None:
             return Verdict.refuse(unusable)
         old_id = held.signup_channel_id
@@ -534,7 +576,7 @@ def channel_setting(
         text = f"✅ Signup channel set to <#{channel_id}>."
         for fault in (results.get(SET_PERMISSIONS) or {}).get("faults", ()):
             text += f"\n⚠️ {fault}"
-        for name in (CARRY_CLOSED, DELETE_CARRIED_CLOSED):
+        for name in (POST_INFORMATION, CARRY_CLOSED, DELETE_CARRIED_CLOSED):
             if notice := (results.get(name) or {}).get(LEFT):
                 text += f"\n⚠️ {notice}"
         if (results.get(POST_INFORMATION) or {}).get(HELD_BACK):

@@ -5,9 +5,10 @@
 the bot's permissions on the signup channel, so that a refusal names what is wrong before anything
 is posted. Its jobs are three:
 
-- `post_info` posts the information message with the Sign Up button, pinging the base role. **The
-  window is recorded open in the save that marks this job done** (its record: the window, the
-  button's id, the tracks, the season's move to its signup stage, the close time and the
+- `post_info` posts the information message, a plain message in as many parts as its length needs
+  and the last with the Sign Up button, pinging the base role. **The window is recorded open in
+  the save that marks this job done** (its record: the window, the ids of every part, the
+  button's among them, the tracks, the season's move to its signup stage, the close time and the
   `SIGNUP_OPEN` audit row), so signups are open only once the message is up. A post Discord
   refuses stops the queue with signups still closed, and a Discard leaves them closed.
 - `arm_close` arms the close timer, where a close time was given.
@@ -29,7 +30,7 @@ the restart past the close time. Its jobs, in order, are:
 - `return_drivers` (a save) returns each driver still filling in the wizard to Not Signed Up, ends
   their wizard and plans every job that follows, so that a driver returned is never left without
   their notice (the first job it plans, `disarm_timers`, takes their timers away);
-- `delete_button` takes the Sign Up button down, and `post_closed` posts "Signups are now closed"
+- `delete_button` takes every part of the information message down, and `post_closed` posts "Signups are now closed"
   and, in the save that marks it done, records the window closed, moves the season on and audits
   the close: no window is ever recorded closed with its season left behind, and a post Discord
   refuses stops the queue with signups still open;
@@ -57,6 +58,7 @@ from leaguebot.signup.models.switch import SWITCH_KEY
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.services.rounds import track_service
 from leaguebot.core.models.driver_profile import DriverState, InvalidDriverTransition
+from leaguebot.core.models.channel_needs import other_ways_out, ways_out_of
 from leaguebot.framework.models.change import (
     AuditRecord,
     PlannedStep,
@@ -87,7 +89,7 @@ from leaguebot.core.services.seasons.season_lifecycle_service import (
 )
 from leaguebot.core.utils.channel_guard import league_role_faults
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.signup.services.channel_uses import POSTING_NEEDS
+from leaguebot.signup.services.channel_uses import POSTING_NEEDS, base_role_of, ping_needs
 from leaguebot.signup.services.closing_steps import (
     ARM_DELETION,
     BUTTON_KEPT,
@@ -109,6 +111,7 @@ from leaguebot.signup.services.closing_steps import (
 from leaguebot.signup.services.close_time_settings import logged_close_time
 from leaguebot.signup.services.information_post import post_information
 from leaguebot.signup.services.information_post import stamp as _stamp
+from leaguebot.signup.services.signup_module_service import button_message_ids_of
 from leaguebot.signup.services.window_close import (
     CLOSE_TIMER, CLOSE_TIMER_KEY, close_time_ahead, close_time_of,
 )
@@ -244,6 +247,17 @@ def window_open_change(
                 f"❌ The bot needs {NEEDED} on {found.mention} to post the Sign Up button. "
                 "Signups were not opened."
             )
+        # The post's ping notifies only where the base role allows anyone to mention it or the bot
+        # may mention every role; the way out beside the permission is the need's own.
+        unpingable = ping_needs(base_role_of(guild, base_role_id))
+        lacking = [name for attribute, name in unpingable if not getattr(have, attribute)]
+        if lacking:
+            return Verdict.refuse(
+                f"❌ The bot cannot ping the base role in {found.mention}, so nobody would be told "
+                f"signups are open: give the bot **{', '.join(lacking)}** there"
+                f"{other_ways_out(lacking, ways_out_of(unpingable, lacking), only=True)}. "
+                "Signups were not opened."
+            )
         return Verdict.go()
 
     def plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
@@ -262,18 +276,30 @@ def window_open_change(
         return tuple(planned)
 
     async def post_info(ctx: StepContext) -> StepResult:
-        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         payload = ctx.step_payload
         close_at = payload["close_at"]
         track_ids = [str(each) for each in payload["track_ids"]]
         cfg = await signup.get_config()
         if cfg is None or cfg.signup_channel_id is None:
+            # Before the earlier try's parts come down, so that the ids the job keeps are still
+            # the parts standing.
             raise StepFailedOnDiscord("the signup channel could not be found to post in")
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         channel_id = int(cfg.signup_channel_id)
-        message_id = await post_information(
-            ctx.bot, signup=signup, config=config, queue=queue(),
-            channel_id=channel_id, track_ids=track_ids, close_at=close_at,
-        )
+        try:
+            message_ids = await post_information(
+                ctx.bot, signup=signup, config=config, queue=queue(),
+                channel_id=channel_id, track_ids=track_ids, close_at=close_at,
+            )
+        except StepFailedOnDiscord as refused:
+            if refused.result is not None:
+                raise
+            # Nothing was posted this try, and the earlier try's parts are down: the job keeps
+            # none, so a Discard does not name them as standing.
+            raise StepFailedOnDiscord(
+                refused.reason, result={"new": [], "channel_id": channel_id},
+                notice=refused.notice,
+            ) from refused.__cause__
         audited: dict[str, Any] = {"track_ids": track_ids}
         if close_at:
             audited["close_at"] = close_at
@@ -284,7 +310,7 @@ def window_open_change(
             line += f"\n  tracks: {', '.join(names[each] for each in track_ids)}"
         if close_at:
             line += f"\n  close time: {logged_close_time(close_at)}"
-        result: dict[str, Any] = {"new": message_id, "channel_id": channel_id}
+        result: dict[str, Any] = {"new": message_ids, "channel_id": channel_id}
         if cfg.signup_closed_message_id is not None:
             result["held"] = {
                 "message_id": int(cfg.signup_closed_message_id),
@@ -298,9 +324,10 @@ def window_open_change(
     async def record(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
         payload = ctx.step_payload
         posted = result.result or {}
+        message_ids = [int(each) for each in posted["new"]]
         await signup.set_window_open_on(
-            db, int(posted["new"]), [str(each) for each in payload["track_ids"]],
-            now=queue().now(), channel_id=int(posted["channel_id"]),
+            db, message_ids[-1], [str(each) for each in payload["track_ids"]],
+            now=queue().now(), channel_id=int(posted["channel_id"]), message_ids=message_ids,
         )
         await advance_on_window_open_on(db)
         if payload["close_at"]:
@@ -315,7 +342,10 @@ def window_open_change(
         opens: the closed notice stays, and no close timer is armed for a window that is not
         open or was opened by another change."""
         posted = next((view for view in ctx.steps if view.name == POST_INFO), None)
-        return posted is not None and "new" in (posted.result or {})
+        return (
+            posted is not None and "new" in (posted.result or {})
+            and "discarded" not in (posted.result or {})
+        )
 
     async def describe_post(_ctx: StepContext) -> str:
         return "posting the signup information and opening the window"
@@ -351,11 +381,19 @@ def window_open_change(
 
     def outcome(ctx: OutcomeContext) -> str:
         views = {view.name: view for view in ctx.steps}
-        if "discarded" in (views[POST_INFO].result or {}):
-            return (
+        kept = views[POST_INFO].result or {}
+        if "discarded" in kept:
+            text = (
                 "⚠️ Signups were not opened: the information message could not be posted and "
                 "was discarded. Run `/signup open` again."
             )
+            if kept.get("new"):
+                text += (
+                    f"\nThe parts of it already posted in <#{kept['channel_id']}> are still "
+                    f"standing (message ids {', '.join(str(each) for each in kept['new'])}): "
+                    "delete them by hand."
+                )
+            return text
         posted_in = (views[POST_INFO].result or {}).get("channel_id", ctx.payload["channel_id"])
         text = f"✅ Signups opened. Button posted in <#{posted_in}>."
         close_at = ctx.payload["close_at"]
@@ -457,30 +495,30 @@ def window_was_closed(steps: tuple[StepView, ...]) -> bool:
     ) and not any(view.name == RETURN_DRIVERS and discarded(view) for view in steps)
 
 
-#: What a close plans once it has returned its drivers: given the job, the signup channel, the Sign
-#: Up button's message and the channel it was posted in where the configuration holds them, and
+#: What a close plans once it has returned its drivers: given the job, the signup channel, the ids
+#: of every part of the information message and the channel they were posted in where the configuration holds them, and
 #: each driver returned with the signup channel their wizard held, it gives the jobs that follow.
 PlanAfter = Callable[
-    [StepContext, int | None, int | None, int | None, Sequence[tuple[str, int | None]]],
+    [StepContext, int | None, Sequence[int], int | None, Sequence[tuple[str, int | None]]],
     tuple[PlannedStep, ...],
 ]
 
 
 def planned_by_a_member_s_close(
-    ctx: StepContext, channel_id: int | None, button_id: int | None,
+    ctx: StepContext, channel_id: int | None, button_ids: Sequence[int],
     button_channel_id: int | None, returned: Sequence[tuple[str, int | None]],
 ) -> tuple[PlannedStep, ...]:
-    """The jobs after the return of a close the queue was asked for: the Sign Up button's
-    deletion, from the channel it was posted in (*button_channel_id*, the signup channel where
-    none is recorded), and the "Signups are now closed" post, which names no channel and posts in
+    """The jobs after the return of a close the queue was asked for: the deletion of every part
+    of the information message (*button_ids*), in one job, from the channel they were posted in
+    (*button_channel_id*, the signup channel where none is recorded), and the "Signups are now closed" post, which names no channel and posts in
     the signup channel as it stands when it runs (whose record closes the window and moves the
     season on), then for each driver whose wizard held a channel their notice, lock and deletion's
     arming. The payload's ``audit_action`` is what the close is audited under."""
     planned: list[PlannedStep] = []
-    if button_id is not None and channel_id is not None:
+    if button_ids and channel_id is not None:
         planned.append(PlannedStep(DELETE_BUTTON, {
             "channel_id": standing_posts.posted_in(button_channel_id, int(channel_id)),
-            "message_id": int(button_id), "what": "Sign Up button", "division_name": "signups",
+            "message_ids": [int(each) for each in button_ids],
         }))
     planned.append(PlannedStep(POST_CLOSED, {
         "audit_action": str(ctx.step_payload["audit_action"]), "advance_season": True,
@@ -498,16 +536,16 @@ def planned_by_a_member_s_close(
 
 
 def planned_by_a_season_s_end(
-    ctx: StepContext, channel_id: int | None, button_id: int | None,
+    ctx: StepContext, channel_id: int | None, button_ids: Sequence[int],
     button_channel_id: int | None, returned: Sequence[tuple[str, int | None]],
 ) -> tuple[PlannedStep, ...]:
-    """The jobs after the return of a close at a season's end: the Sign Up button's deletion and
+    """The jobs after the return of a close at a season's end: the information message's deletion and
     the "Signups are now closed" post (whose record closes the window, with its audit and the line
     for the cause the job was given), then for each driver returned their notice and the closing
     of their channel, which the season's end tells and locks itself."""
     planned = list(window_close_jobs(
         str(ctx.step_payload["cause"]), len(returned),
-        channel_id=channel_id, button_message_id=button_id, button_channel_id=button_channel_id,
+        channel_id=channel_id, button_message_ids=button_ids, button_channel_id=button_channel_id,
     ))
     for account, _wizard_channel in returned:
         planned.append(PlannedStep(SIGNUP_NOTICE, {"user_id": account, "notice": WINDOW_CLOSED_NOTICE}))
@@ -541,12 +579,16 @@ def return_drivers_step(
         states = [state.value for state in returned_by_close]
         rows = await drivers_in_states(db, states)
         cursor = await db.execute(
-            "SELECT signup_channel_id, signup_button_message_id, signup_button_message_channel_id "
-            "FROM signup_module_config WHERE id = 1"
+            "SELECT signup_channel_id, signup_button_message_id, signup_button_message_ids, "
+            "signup_button_message_channel_id FROM signup_module_config WHERE id = 1"
         )
         config = await cursor.fetchone()
         channel_id = None if config is None else config["signup_channel_id"]
-        button_id = None if config is None else config["signup_button_message_id"]
+        button_ids = (
+            [] if config is None else button_message_ids_of(
+                config["signup_button_message_ids"], config["signup_button_message_id"]
+            )
+        )
         button_channel_id = None if config is None else config["signup_button_message_channel_id"]
         returned: list[tuple[str, int | None]] = []
         fake_names: dict[str, str] = {}
@@ -574,7 +616,7 @@ def return_drivers_step(
                 [account for account, _ in returned],
                 close_timer=disarm_close_timer,
             ),
-            *plan_after(ctx, channel_id, button_id, button_channel_id, returned),
+            *plan_after(ctx, channel_id, button_ids, button_channel_id, returned),
         )
         result: dict[str, Any] = {"returned": [account for account, _ in returned]}
         if fake_names:

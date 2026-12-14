@@ -48,19 +48,13 @@ def sign_up_confirmation_refused(bot: Any) -> None:
 def sign_up_signup_refusals(bot: Any) -> None:
     """Sign signup's refusals of a season's confirmation up to *bot*'s `confirmation_refused`,
     after whatever is signed up to it already (results', where `sign_up_confirmation_refused` gave
-    it), as signup's wiring signs them: handed *bot*'s module service and signup's service, then
-    what the hook is called with. Signup's function is looked up as the hook is called, and its
-    service read off *bot* then, as they stand when asked. It mirrors signup's wiring's
-    `sign_up_to_confirmation_refused` (#286, item 25)."""
+    it), through signup's own wiring (`sign_up_to_confirmation_refused`), so that they are handed
+    whatever the wiring hands them off *bot*, then what the hook is called with. Through the wiring
+    rather than mirroring it, as what the refusals are handed changes with what they judge (#825:
+    the base role's ping, read through the configuration service)."""
+    from leaguebot.signup.wiring import sign_up_to_confirmation_refused
 
-    async def signup_refusals(*args: Any, **kwargs: Any) -> Any:
-        from leaguebot.signup.services import signup_prerequisites
-
-        return await signup_prerequisites.confirmation_refusals(
-            bot.module_service, bot.signup_module_service, *args, **kwargs
-        )
-
-    bot.confirmation_refused.subscribe(signup_refusals)
+    sign_up_to_confirmation_refused(bot)
 
 
 def sign_up_configuration_faults_read(bot: Any) -> None:

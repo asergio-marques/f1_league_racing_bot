@@ -192,9 +192,11 @@ names you as the one who acted, and the driver by its test name beneath.
    **Expect:**
    - **Ack:** `Opening signups`
    - **Then:** `✅ Signups opened. Button posted in <#<signup id>>.`
-   - **Posts** (`#signup`): an embed titled `🏁 Driver Signups Are Open!`, with a **Sign Up**
-     button, whose text reads:
+   - **Posts** (`#signup`): one plain message, no embed, with a **Sign Up** button beneath it,
+     pinging `@Members`, its text:
      ```
+     **🏁 Driver Signups Are Open!**
+
      **Available time slots:**
      • Monday 20:00 UTC
 
@@ -208,7 +210,7 @@ names you as the one who acted, and the driver by its test name beneath.
      <@&<Members role id>> — click below to sign up!
      ```
      The `🔒 Signups are now closed.` notice the base's close left in `#signup` is deleted once
-     the embed stands, where an earlier spec has not already taken it down
+     the message stands, where an earlier spec has not already taken it down
      (`02-roster-changes.md` step 57 does); a notice already gone is passed over silently.
    - **Log:**
      ```
@@ -778,8 +780,8 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     **Expect:**
     - **Ack:** `Closing signups`
     - **Then:** `✅ Signups closed.`
-    - **Posts** (`#signup`): the embed of step 6 is deleted, and `🔒 Signups are now closed.` is
-      posted.
+    - **Posts** (`#signup`): the message of step 6 is deleted, with its **Sign Up** button, and
+      `🔒 Signups are now closed.` is posted.
     - **Log:**
       ```
       <you> | /signup close | Success

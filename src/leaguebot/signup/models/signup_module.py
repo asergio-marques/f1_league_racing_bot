@@ -54,6 +54,9 @@ class SignupModuleConfig:
     #: can be replaced after they went out, and the delete is aimed where the message stands.
     signup_button_message_channel_id: int | None = None
     signup_closed_message_channel_id: int | None = None
+    #: Every part of the information message, in the order posted, the last carrying the Sign Up
+    #: button (`signup_button_message_id`); empty while no window is open.
+    signup_button_message_ids: list[int] = field(default_factory=list)
 
 
 @dataclass

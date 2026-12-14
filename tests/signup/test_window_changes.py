@@ -18,6 +18,7 @@ close time.
 
 from __future__ import annotations
 
+import json
 import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -71,8 +72,11 @@ DRIVER_ROLE = 555002
 CLOSED_NOTICE = 8901
 #: The signup channel before `/signup channel` moved it, still on the server.
 OLD_SIGNUP_CHANNEL = 621
-#: The permissions the bot needs on the signup channel to post the Sign Up button.
-NEEDED = ("**View Channel**", "**Send Messages**", "**Embed Links**")
+#: The permissions the bot needs on the signup channel to post the Sign Up button: the post is
+#: plain text (#825), so Embed Links is not among them.
+NEEDED = ("**View Channel**", "**Send Messages**")
+#: The permission Discord names for pinging a role that does not allow anyone to mention it.
+MENTION_ANY_ROLE = "Mention @everyone, @here and All Roles"
 
 
 def _role(role_id: int) -> MagicMock:
@@ -210,6 +214,21 @@ def _sent_in(league: _League, channel_id: int) -> list[int]:
     return [mid for kind, cid, mid in league.events if kind == "send" and cid == channel_id]
 
 
+#: Every hour of every day of the week, as availability slots: their list alone runs past the
+#: 2,000 characters a message may carry, so the information message goes in more than one.
+EVERY_HOUR = [(day, f"{hour:02d}:00") for day in range(1, 8) for hour in range(24)]
+
+
+async def _every_hour_a_slot(db_path: str) -> None:
+    """Make every hour of the week a slot (`EVERY_HOUR`), the one the league holds included."""
+    async with get_connection(db_path) as db:
+        await db.executemany(
+            "INSERT OR IGNORE INTO signup_availability_slots (day_of_week, time_hhmm) "
+            "VALUES (?, ?)", EVERY_HOUR,
+        )
+        await db.commit()
+
+
 def _refuse_posts(league: _League) -> None:
     league.signup.send_fails = http_error(discord.Forbidden, status=403,
                                           text="Missing Permissions")
@@ -218,8 +237,8 @@ def _refuse_posts(league: _League) -> None:
 async def test_signup_open_is_acknowledged_and_posts_the_information_with_its_button(tmp_path):
     """Manager 77 runs `/signup open`. He is answered at once with an under-way line and nothing
     is posted yet. When the queue runs, one message is posted in the signup channel carrying the
-    Sign Up button and naming the league's time type in the words a driver reads, "Time Trial",
-    and his acknowledgement is updated with a ✅ outcome."""
+    Sign Up button, a plain message with no embed (#825) naming the league's time type in the
+    words a driver reads, "Time Trial", and his acknowledgement is updated with a ✅ outcome."""
     league = await _league(tmp_path)
 
     interaction = await _open(league)
@@ -231,9 +250,8 @@ async def test_signup_open_is_acknowledged_and_posts_the_information_with_its_bu
 
     [posted] = league.posts()
     assert type(posted.view).__name__ == "SignupButtonView"
-    [embed] = [call.kwargs["embed"] for call in league.signup.send.call_args_list
-               if "embed" in call.kwargs]
-    assert "\n\n**Time type:** Time Trial\n" in embed.description
+    assert not [call for call in league.signup.send.call_args_list if "embed" in call.kwargs]
+    assert "\n\n**Time type:** Time Trial\n" in posted.content
     assert updated_reply(interaction).startswith("✅")
     assert await stopped_job(league.db_path) is None
 
@@ -349,10 +367,11 @@ async def test_an_opening_takes_down_the_closed_notice_a_move_carried_since_it_w
 
 
 async def test_signup_open_without_the_bot_s_permissions_is_refused_naming_them(tmp_path):
-    """The bot may view the signup channel and send messages in it, but not embed links. Manager
-    77 runs `/signup open`: he is refused at once, the reply naming View Channel, Send Messages
-    and Embed Links; no change is asked, nothing is posted and signups stay closed."""
-    league = await _league(tmp_path, perms={"embed_links": False})
+    """The bot may view the signup channel but not send messages in it. Manager 77 runs
+    `/signup open`: he is refused at once, the reply naming View Channel and Send Messages and
+    not Embed Links, which the plain post does not need (#825); no change is asked, nothing is
+    posted and signups stay closed."""
+    league = await _league(tmp_path, perms={"send_messages": False})
 
     interaction = await _open(league)
     await run_queue(league.bot)
@@ -360,6 +379,56 @@ async def test_signup_open_without_the_bot_s_permissions_is_refused_naming_them(
     reply = acknowledgement(interaction)
     assert reply.startswith("❌")
     assert all(name in reply for name in NEEDED)
+    assert "Embed Links" not in reply
+    assert await _open_change(league) is None
+    assert league.posts() == []
+    assert not (await league.config())["signups_open"]
+
+
+async def test_signup_open_needs_no_embed_links_on_the_signup_channel(tmp_path):
+    """The bot may view the signup channel and send messages in it, but not embed links. Manager
+    77 runs `/signup open` and the queue runs: he is not refused, the information message with its
+    Sign Up button is posted in the signup channel, and signups are open."""
+    league = await _league(tmp_path, perms={"embed_links": False})
+
+    interaction = await _open(league)
+    await run_queue(league.bot)
+
+    assert acknowledgement(interaction).startswith("⏳")
+    assert updated_reply(interaction).startswith("✅")
+    assert type(league.posts()[-1].view).__name__ == "SignupButtonView"
+    assert (await league.config())["signups_open"]
+
+
+@pytest.mark.parametrize("mentionable, mention_everyone", [
+    pytest.param(False, False, id="role closed to mentions, bot may not mention every role"),
+    pytest.param(False, True, id="role closed to mentions, bot may mention every role"),
+    pytest.param(True, False, id="role open to mentions"),
+])
+async def test_signup_open_is_refused_where_the_bot_cannot_ping_the_base_role(
+    tmp_path, mentionable, mention_everyone
+):
+    """The base role allows anyone to mention it or not, as *mentionable* says, and the bot holds
+    Mention @everyone, @here and All Roles on the signup channel or not, as *mention_everyone*
+    says. Manager 77 runs `/signup open` and the queue runs. Where the role is closed to mentions
+    and the bot lacks that permission, the ping could not notify anyone: he is refused at once,
+    the reply naming both ways out, giving the bot the permission or letting anyone mention the
+    base role, worded from the need that carries it; no change is asked, nothing is posted and
+    signups stay closed. Otherwise signups open with the information message posted."""
+    league = await _league(tmp_path, perms={"mention_everyone": mention_everyone})
+    league.guild.get_role(BASE_ROLE).mentionable = mentionable
+
+    interaction = await _open(league)
+    await run_queue(league.bot)
+
+    reply = acknowledgement(interaction)
+    if mentionable or mention_everyone:
+        assert reply.startswith("⏳")
+        assert (await league.config())["signups_open"]
+        return
+    assert reply.startswith("❌")
+    assert MENTION_ANY_ROLE in reply
+    assert f"**{MENTION_ANY_ROLE}** there or let anyone mention the base role." in reply
     assert await _open_change(league) is None
     assert league.posts() == []
     assert not (await league.config())["signups_open"]
@@ -383,6 +452,168 @@ async def test_a_refused_information_post_stops_the_queue_with_signups_still_clo
     assert config["signup_button_message_id"] is None
     assert await league.stage() == "WAITING"
     assert await league.audits() == []
+
+
+async def test_an_information_message_too_long_for_one_post_goes_in_parts_its_ping_and_button_on_the_last(
+    tmp_path,
+):
+    """The league offers a slot at every hour of the week (168 slots), so the information message
+    runs past the 2,000 characters one Discord message may carry. Manager 77 runs `/signup open`
+    and the queue runs: the message is posted in the signup channel (620) in as many messages as
+    it needs, in order, each within 2,000 characters, the first headed "🏁 Driver Signups Are
+    Open!", every slot named once; the base role's mention, "click below to sign up!", and the
+    Sign Up button are on the last part alone. The window is recorded open, keeping every part's
+    id in order and the last one's as the Sign Up button's, posted in 620."""
+    league = await _league(tmp_path)
+    await _every_hour_a_slot(league.db_path)
+
+    await _open(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    parts = league.posts()
+    assert len(parts) > 1
+    assert all(len(part.content) <= 2000 for part in parts)
+    assert parts[0].content.startswith("**🏁 Driver Signups Are Open!**")
+    text = "\n".join(part.content for part in parts)
+    days = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+    for day, hhmm in EVERY_HOUR:
+        label = f"• {days[day - 1]} {hhmm} UTC"
+        assert text.count(label) == 1, label
+    assert [type(part.view).__name__ for part in parts] == (
+        ["NoneType"] * (len(parts) - 1) + ["SignupButtonView"]
+    )
+    assert parts[-1].content.endswith(f"<@&{BASE_ROLE}> — click below to sign up!")
+    assert not [part for part in parts[:-1] if f"<@&{BASE_ROLE}>" in part.content]
+    config = await league.config()
+    assert config["signups_open"]
+    assert json.loads(config["signup_button_message_ids"]) == [part.id for part in parts]
+    assert config["signup_button_message_id"] == parts[-1].id
+    assert config["signup_button_message_channel_id"] == SIGNUP_CHANNEL
+
+
+async def test_an_information_message_refused_at_a_later_part_is_taken_down_before_it_is_posted_again(
+    tmp_path,
+):
+    """The league offers a slot at every hour of the week, so the information message goes in
+    parts, and Discord refuses the last part, the one carrying the Sign Up button. Manager 77
+    runs `/signup open` and the queue stops at `post_info`: the earlier parts stand in the signup
+    channel (620), with no button, and signups are still closed. Discord accepts posts again and
+    a league manager presses Retry: the parts the first try posted are deleted before any part is
+    posted again; the message then stands in 620 once, all its parts the retry's, and the window
+    is recorded open keeping those parts' ids, the last carrying the button."""
+    league = await _league(tmp_path)
+    await _every_hour_a_slot(league.db_path)
+    league.signup.fail_when = lambda _content, kwargs: "view" in kwargs
+
+    await _open(league)
+    await run_queue(league.bot)
+
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "post_info"
+    first_try = [part.id for part in league.posts()]
+    assert first_try
+    assert all(part.view is None for part in league.posts())
+    assert not (await league.config())["signups_open"]
+
+    league.signup.fail_when = None
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert not [mid for mid in first_try if mid in league.signup.messages]
+    retried = [part.id for part in league.posts()]
+    assert retried and not set(retried) & set(first_try)
+    first_resent = league.events.index(("send", SIGNUP_CHANNEL, retried[0]))
+    for mid in first_try:
+        assert league.events.index(("delete", SIGNUP_CHANNEL, mid)) < first_resent
+    assert sorted(league.signup.messages) == sorted(retried)
+    config = await league.config()
+    assert config["signups_open"]
+    assert json.loads(config["signup_button_message_ids"]) == retried
+    assert config["signup_button_message_id"] == retried[-1]
+    assert type(league.signup.messages[retried[-1]].view).__name__ == "SignupButtonView"
+
+
+async def test_an_information_message_refused_at_a_later_part_and_discarded_names_the_parts_left_standing(
+    tmp_path,
+):
+    """The league offers a slot at every hour of the week, so the information message goes in
+    parts, and Discord refuses the last part, the one carrying the Sign Up button. Manager 77
+    runs `/signup open` and the queue stops at `post_info`, the earlier parts standing in the
+    signup channel (620). A league admin presses Discard: the queue is no longer stopped, the
+    earlier parts are left standing, and manager 77's reply names each of them, in 620, for
+    deletion by hand, as a discarded deletion is named. Signups stay closed, no part's id is kept,
+    and the season still waits for its window."""
+    league = await _league(tmp_path)
+    await _every_hour_a_slot(league.db_path)
+    league.signup.fail_when = lambda _content, kwargs: "view" in kwargs
+    interaction = await _open(league)
+    await run_queue(league.bot)
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "post_info"
+    left = [part.id for part in league.posts()]
+    assert left
+
+    await discard_job(league.bot)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert all(mid in league.signup.messages for mid in left)
+    reply = updated_reply(interaction)
+    assert "by hand" in reply, reply
+    assert f"{SIGNUP_CHANNEL}" in reply, reply
+    for mid in left:
+        assert str(mid) in reply, (mid, reply)
+    config = await league.config()
+    assert not config["signups_open"]
+    assert config["signup_button_message_id"] is None
+    assert config["signup_button_message_ids"] is None
+    assert await league.stage() == "WAITING"
+
+
+async def test_a_retry_refused_before_its_first_part_and_then_discarded_names_no_parts_left_standing(
+    tmp_path,
+):
+    """The league offers a slot at every hour of the week, so the information message goes in
+    parts, and Discord refuses the last part, the one carrying the Sign Up button. Manager 77
+    runs `/signup open` and the queue stops at `post_info`, the earlier parts standing in the
+    signup channel (620) and kept by the job. Discord now refuses every post, and a league manager
+    presses Retry: the earlier parts are deleted, then the retry is refused at its first part, and
+    the queue stops again. A league admin presses Discard: the queue is no longer stopped, and
+    manager 77's reply says signups were not opened but names no message and asks nothing to be
+    deleted by hand, since no part stands in 620. Signups stay closed and no part's id is kept."""
+    league = await _league(tmp_path)
+    await _every_hour_a_slot(league.db_path)
+    league.signup.fail_when = lambda _content, kwargs: "view" in kwargs
+    interaction = await _open(league)
+    await run_queue(league.bot)
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "post_info"
+    earlier = [part.id for part in league.posts()]
+    assert earlier
+
+    league.signup.fail_when = lambda _content, _kwargs: True
+    await retry_job(league.bot)
+
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "post_info"
+    assert league.posts() == []
+    assert not [mid for mid in earlier if mid in league.signup.messages]
+
+    await discard_job(league.bot)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    reply = updated_reply(interaction)
+    assert "not opened" in reply.lower(), reply
+    assert "by hand" not in reply, reply
+    for mid in earlier:
+        assert str(mid) not in reply, (mid, reply)
+    config = await league.config()
+    assert not config["signups_open"]
+    assert config["signup_button_message_id"] is None
+    assert config["signup_button_message_ids"] is None
+    assert await league.stage() == "WAITING"
 
 
 async def test_a_stopped_information_post_retried_after_the_channel_is_set_posts_in_the_new_channel(
@@ -655,18 +886,24 @@ async def test_signup_close_returns_drivers_deletes_the_button_posts_the_notice_
     assert await stopped_job(league.db_path) is None
 
 
+#: The first part of an information message posted in two, the Sign Up button (`SIGNUP_BUTTON`)
+#: on the second.
+EARLIER_PART = 6200
+
+
 @pytest.mark.parametrize("close", ["/signup close", "the close time", "a restart past it",
                                    "signup switched off"])
 async def test_a_close_takes_the_sign_up_button_down_from_the_channel_it_was_posted_in(
     tmp_path, close,
 ):
-    """Kimi is still filling in the wizard. The Sign Up button (6201) stands in the channel it
-    was posted in (621), recorded as its channel, and the signup channel has since been moved to
-    620. The window is closed: by manager 77 running `/signup close` and pressing Confirm Close,
-    by the close time passing, by the bot starting after it, or by manager 77 running
-    `/module disable signup` (the season in Configuration). When the queue runs, the button is
-    deleted from 621 and nothing from 620; "Signups are now closed" is posted in 620, the
-    present signup channel, and recorded as posted there."""
+    """Kimi is still filling in the wizard. The information message was posted in two parts,
+    6200 and the Sign Up button (6201), which stand in the channel they were posted in (621),
+    recorded as their channel, and the signup channel has since been moved to 620. The window is
+    closed: by manager 77 running `/signup close` and pressing Confirm Close, by the close time
+    passing, by the bot starting after it, or by manager 77 running `/module disable signup` (the
+    season in Configuration). When the queue runs, one `delete_button` job deletes both parts
+    from 621 and nothing from 620; "Signups are now closed" is posted in 620, the present signup
+    channel, and recorded as posted there."""
     from leaguebot.core.cogs.module_cog import ModuleCog
 
     stage = "CONFIGURATION" if close == "signup switched off" else "SIGNUPS"
@@ -674,10 +911,12 @@ async def test_a_close_takes_the_sign_up_button_down_from_the_channel_it_was_pos
     del league.channel(LEAGUE_SIGNUP_CHANNEL).messages[SIGNUP_BUTTON]
     old = league._recording(channel(OLD_SIGNUP_CHANNEL, league.events))
     old.guild = league.guild
+    old.seed(EARLIER_PART, "🏁 Driver Signups Are Open!")
     old.seed(SIGNUP_BUTTON, "Sign Up")
     league.channels[OLD_SIGNUP_CHANNEL] = old
-    await league.write("UPDATE signup_module_config SET signup_button_message_channel_id = ?",
-                       OLD_SIGNUP_CHANNEL)
+    await league.write("UPDATE signup_module_config SET signup_button_message_channel_id = ?, "
+                       "signup_button_message_ids = ?",
+                       OLD_SIGNUP_CHANNEL, json.dumps([EARLIER_PART, SIGNUP_BUTTON]))
 
     if close == "/signup close":
         await _confirm_close(league)
@@ -692,8 +931,13 @@ async def test_a_close_takes_the_sign_up_button_down_from_the_channel_it_was_pos
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert SIGNUP_BUTTON not in old.messages
+    assert EARLIER_PART not in old.messages and SIGNUP_BUTTON not in old.messages
+    assert ("delete", OLD_SIGNUP_CHANNEL, EARLIER_PART) in league.events
     assert ("delete", OLD_SIGNUP_CHANNEL, SIGNUP_BUTTON) in league.events
+    deleting = [job for change in await change_rows(league.db_path)
+                for job in await step_rows(league.db_path, change["id"])
+                if job["name"] == "delete_button"]
+    assert len(deleting) == 1
     assert not [event for event in league.events
                 if event[0] == "delete" and event[1] == LEAGUE_SIGNUP_CHANNEL]
     [notice] = _closed_notices(league)

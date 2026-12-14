@@ -934,17 +934,22 @@ async def test_switching_signup_back_on_puts_the_permissions_back_with_the_curre
 ):
     """Signup is off with the signup channel (620) kept, and while it is off the league's base role
     is changed from 3001 to 3005. Where *league_own*, the league has also set by hand, on 620,
-    Add Reactions for 3005 and an overwrite for its own role 3009, which the bot sets nothing for.
-    Manager 77 switches signup on and the queue runs: signup is on, and the bot's permissions are
-    put on 620 for each target `/signup channel` sets as the roles stand now: 3005 is given the
-    base role's permissions, alongside the league's Add Reactions where it set one, 3001 is given
-    none, and 3009's overwrite is not touched."""
+    Add Reactions for 3005 and an overwrite for its own role 3009, which the bot sets nothing for,
+    and has granted the bot Mention @everyone, @here and All Roles there. Manager 77 switches
+    signup on and the queue runs: signup is on, and the bot's permissions are put on 620 for each
+    target `/signup channel` sets as the roles stand now: 3005 is given the base role's
+    permissions, alongside the league's Add Reactions where it set one, 3001 is given none, 3009's
+    overwrite is not touched, and the bot keeps the mention permission where it was granted and is
+    not given it where it was not."""
     league, channel = await _off_with_the_channel_kept(tmp_path)
     await league.write("UPDATE server_configs SET base_role_id = ?", NEW_BASE_ROLE)
     new_role = league.guild.get_role(NEW_BASE_ROLE)
     league_role = league.guild.get_role(LEAGUE_ROLE)
     if league_own:
-        _standing(channel, {new_role: _league_own(), league_role: _league_role_own()})
+        _standing(channel, {
+            new_role: _league_own(), league_role: _league_role_own(),
+            league.guild.me: discord.PermissionOverwrite(mention_everyone=True),
+        })
 
     await _switch_on(league)
     await run_queue(league.bot)
@@ -959,6 +964,9 @@ async def test_switching_signup_back_on_puts_the_permissions_back_with_the_curre
     expected = _league_own() if league_own else discord.PermissionOverwrite()
     expected.update(**{name: value for name, value in wanted[new_role] if value is not None})
     assert given == expected
+    [bot_own] = [call.kwargs["overwrite"] for call in channel.set_permissions.await_args_list
+                 if call.args[0] is league.guild.me]
+    assert bot_own.mention_everyone is (True if league_own else None)
 
 
 async def test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set(

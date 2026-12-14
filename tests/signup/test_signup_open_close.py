@@ -271,6 +271,14 @@ async def _close_changes(db_path: str) -> list[dict]:
     return [row for row in await change_rows(db_path) if row["kind"] == "signup.close"]
 
 
+def _information(interaction) -> str:
+    """The text of the information message posted in the signup channel, a plain message with no
+    embed, so that the mention in it notifies (#825)."""
+    call = interaction._signup_channel.send.await_args
+    assert "embed" not in call.kwargs, "the information message is still an embed"
+    return call.args[0] if call.args else call.kwargs["content"]
+
+
 async def _is_open(db_path: str) -> bool:
     cfg = await SignupModuleService(db_path).get_config()
     return bool(cfg and cfg.signups_open)
@@ -436,17 +444,18 @@ async def test_signups_cannot_be_opened_with_no_season(tmp_path):
 
 async def test_the_posted_message_describes_what_a_driver_is_agreeing_to(tmp_path):
     """The slots, the time type and whether a screenshot is needed — a driver decides
-    whether to sign up from this message alone."""
+    whether to sign up from this message alone, posted as plain text with no embed (#825)."""
     db_path = await _seed(tmp_path, slots=2)
     interaction = _interaction()
 
     await _open(await _cog(db_path), interaction)
 
-    embed = interaction._signup_channel.send.await_args.kwargs["embed"]
-    assert "Monday 19:00" in embed.description
-    assert "Monday 20:00" in embed.description
-    assert "Time type" in embed.description
-    assert "Nationality" in embed.description
+    text = _information(interaction)
+    assert text.startswith("**🏁 Driver Signups Are Open!**")
+    assert "Monday 19:00" in text
+    assert "Monday 20:00" in text
+    assert "Time type" in text
+    assert "Nationality" in text
 
 
 async def test_selected_tracks_are_named_in_the_message(tmp_path):
@@ -455,8 +464,7 @@ async def test_selected_tracks_are_named_in_the_message(tmp_path):
 
     await _open(await _cog(db_path), interaction, track_ids="1")
 
-    embed = interaction._signup_channel.send.await_args.kwargs["embed"]
-    assert "No tracks specified" not in embed.description
+    assert "No tracks specified" not in _information(interaction)
 
 
 async def test_no_tracks_says_so_rather_than_leaving_the_section_blank(tmp_path):
@@ -465,20 +473,25 @@ async def test_no_tracks_says_so_rather_than_leaving_the_section_blank(tmp_path)
 
     await _open(await _cog(db_path), interaction)
 
-    embed = interaction._signup_channel.send.await_args.kwargs["embed"]
-    assert "No tracks specified" in embed.description
+    assert "No tracks specified" in _information(interaction)
 
 
-async def test_only_the_base_role_may_be_pinged(tmp_path):
-    """The message mentions a role, so the allowed mentions are narrowed to that one — a
-    stray `@everyone` in a team name would otherwise ping the server."""
+async def test_the_base_role_is_pinged_in_the_message_text_and_no_one_else(tmp_path):
+    """The base role (555001) is on the server. `/signup open` posts the information message as
+    plain text, ending with the base role's mention and "click below to sign up!", so that the
+    mention notifies its members (Discord notifies none inside an embed, #825); the allowed
+    mentions name that role alone — a stray `@everyone` in a track name would otherwise ping the
+    server."""
     db_path = await _seed(tmp_path)
     interaction = _interaction()
+    base_role = interaction.guild.get_role(BASE_ROLE_ID)
+    base_role.mention = f"<@&{BASE_ROLE_ID}>"
 
     await _open(await _cog(db_path), interaction)
 
+    assert _information(interaction).endswith(f"<@&{BASE_ROLE_ID}> — click below to sign up!")
     allowed = interaction._signup_channel.send.await_args.kwargs["allowed_mentions"]
-    assert allowed.roles is not True
+    assert allowed.roles == [base_role]
 
 
 async def test_opening_without_a_close_time_arms_nothing(tmp_path):

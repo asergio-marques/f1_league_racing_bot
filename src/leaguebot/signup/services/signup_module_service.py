@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -102,7 +102,7 @@ def _league_roles(
 
 
 def signup_channel_overwrites(
-    guild: discord.Guild, league: "ServerConfig | None"
+    guild: discord.Guild, league: "ServerConfig | None", *, mention: bool = False
 ) -> dict[discord.Role | discord.Member | discord.Object, discord.PermissionOverwrite]:
     """Who may see the signup channel, as `/signup channel` sets it.
 
@@ -113,11 +113,20 @@ def signup_channel_overwrites(
     role gets the interaction role's sight, skipped where the league has set none. The base role
     is the league's, not this module's (issue #276). *league* is None where the server is not
     configured, and the roles are then not read.
+
+    **The bot keeps Mention @everyone, @here and All Roles where it holds it** (*mention*, read by
+    the caller on the channel before its overwrites are replaced): a league may grant it on the
+    signup channel alone, as the way to let the bot ping a base role nobody may mention, and
+    replacing the channel's overwrites would otherwise take the grant away after the check that
+    asked for it passed, leaving `/signup open` to refuse. It is never granted where the bot did
+    not hold it, so the bot takes no power the league did not give it.
     """
     interaction_role, admin_role, base_role = _league_roles(guild, league)
     overwrites: dict[discord.Role | discord.Member | discord.Object, discord.PermissionOverwrite] = {
         guild.default_role: discord.PermissionOverwrite(view_channel=False),
-        guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True),
+        guild.me: discord.PermissionOverwrite(
+            view_channel=True, send_messages=True, mention_everyone=True if mention else None
+        ),
     }
     if base_role:
         overwrites[base_role] = discord.PermissionOverwrite(
@@ -359,6 +368,7 @@ class SignupModuleService:
         await db.execute(
             "UPDATE signup_module_config "
             "SET signups_open = 0, signup_button_message_id = NULL, "
+            "    signup_button_message_ids = NULL, "
             "    signup_button_message_channel_id = NULL, close_at = NULL"
         )
         await db.execute(
@@ -457,11 +467,15 @@ class SignupModuleService:
         *,
         now: datetime,
         channel_id: int | None = None,
+        message_ids: Sequence[int] | None = None,
     ) -> None:
         """Open the window, and record it as a window of the server's active season, on the
         caller's connection, committing nothing: the Sign Up button's message is kept with
         *channel_id*, the channel it was posted in, and the previous closed notice, with its
         channel, forgotten (it is taken down by this opening).
+
+        *message_ids* is every part of the information message, in the order posted, the last
+        being *button_message_id*; where none is given the message is the button's alone.
 
         The record is what a signup made through this window is kept against (issue #220):
         the tracks it asked times for, and later its close time. A server with no active
@@ -471,10 +485,14 @@ class SignupModuleService:
         await db.execute(
             "UPDATE signup_module_config "
             "SET signups_open = 1, signup_button_message_id = ?, selected_tracks_json = ?, "
-            "    signup_button_message_channel_id = ?, signup_closed_message_id = NULL, "
+            "    signup_button_message_channel_id = ?, signup_button_message_ids = ?, "
+            "    signup_closed_message_id = NULL, "
             "    signup_closed_message_channel_id = NULL "
             "",
-            (button_message_id, json.dumps(selected_tracks), channel_id),
+            (
+                button_message_id, json.dumps(selected_tracks), channel_id,
+                json.dumps([button_message_id] if message_ids is None else list(message_ids)),
+            ),
         )
         season_id = await self._live_season_id(db)
         if season_id is not None:
@@ -523,6 +541,7 @@ class SignupModuleService:
         await db.execute(
             "UPDATE signup_module_config "
             "SET signups_open = 0, signup_button_message_id = NULL, "
+            "    signup_button_message_ids = NULL, "
             "    signup_button_message_channel_id = NULL, signup_closed_message_id = ?, "
             "    signup_closed_message_channel_id = ?, close_at = NULL "
             "",
@@ -1061,7 +1080,8 @@ async def config_on(db: aiosqlite.Connection) -> SignupModuleConfig | None:
         "SELECT signup_channel_id, "
         "       signups_open, signup_button_message_id, selected_tracks_json, "
         "       signup_closed_message_id, close_at, "
-        "       signup_button_message_channel_id, signup_closed_message_channel_id "
+        "       signup_button_message_channel_id, signup_closed_message_channel_id, "
+        "       signup_button_message_ids "
         "FROM signup_module_config",
     )
     row = await cursor.fetchone()
@@ -1076,7 +1096,19 @@ async def config_on(db: aiosqlite.Connection) -> SignupModuleConfig | None:
         close_at=row["close_at"],
         signup_button_message_channel_id=row["signup_button_message_channel_id"],
         signup_closed_message_channel_id=row["signup_closed_message_channel_id"],
+        signup_button_message_ids=button_message_ids_of(
+            row["signup_button_message_ids"], row["signup_button_message_id"]
+        ),
     )
+
+
+def button_message_ids_of(raw_ids: str | None, button_id: int | None) -> list[int]:
+    """Every part of the information message, in order, from the column that lists them
+    (*raw_ids*, a JSON list) and the id of the one that carries the Sign Up button (*button_id*):
+    the button's alone where no list was kept, and none where no message stands."""
+    if raw_ids is not None:
+        return [int(each) for each in json.loads(raw_ids)]
+    return [] if button_id is None else [int(button_id)]
 
 
 async def window_state_on(db: aiosqlite.Connection) -> bool:
@@ -1349,7 +1381,8 @@ async def bot_packed_on(db: aiosqlite.Connection) -> dict[str, Any]:
     wizards = (await db.execute("DELETE FROM signup_wizard_records")).rowcount
     await db.execute(
         "UPDATE signup_module_config SET signup_channel_id = NULL, "
-        "signup_button_message_id = NULL, signup_button_message_channel_id = NULL, "
+        "signup_button_message_id = NULL, signup_button_message_ids = NULL, "
+        "signup_button_message_channel_id = NULL, "
         "signup_closed_message_id = NULL, signup_closed_message_channel_id = NULL"
     )
     return {
@@ -1417,8 +1450,9 @@ async def review_section(
 
 async def held_messages(db_path: str) -> frozenset[int]:
     """The ids of every message signup holds a record of, whatever the module's switch: the
-    signup button and the closed message in the signup channel, and each driver's review panel.
-    The messages the test-mode purge must leave (it asks each part through `held_messages_read`).
+    information message, every part, and the closed message in the signup channel, and each
+    driver's review panel: the messages the test-mode purge must leave (it asks each part through
+    `held_messages_read`).
     """
     held: set[int] = set()
     async with get_connection(db_path) as db:
@@ -1428,4 +1462,9 @@ async def held_messages(db_path: str) -> frozenset[int]:
         ):
             for row in await (await db.execute(read)).fetchall():
                 held.update(int(value) for value in row if value is not None and value != "")
+        for row in await (await db.execute(
+            "SELECT signup_button_message_ids FROM signup_module_config"
+        )).fetchall():
+            if row["signup_button_message_ids"] is not None:
+                held.update(int(each) for each in json.loads(row["signup_button_message_ids"]))
     return frozenset(held)

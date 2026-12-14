@@ -20,6 +20,7 @@ configuration read from the database, the guild and the bot finding the channels
 """
 from __future__ import annotations
 
+import json
 import os
 from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock
@@ -336,7 +337,6 @@ async def test_a_fault_saves_no_channel_and_says_to_run_it_again(tmp_path, where
     [
         pytest.param("new", ("manage_roles",), "Manage Permissions", id="new-only-manage-channels"),
         pytest.param("new", ("manage_channels",), "Manage Channel", id="new-only-manage-roles"),
-        pytest.param("new", ("embed_links",), "Embed Links", id="new-no-embed-links"),
         pytest.param("new", ("send_messages",), "Send Messages", id="new-no-send-messages"),
         pytest.param("new", ("view_channel",), "View Channel", id="new-no-view-channel"),
         pytest.param("old", ("manage_roles",), None, id="old-only-manage-channels"),
@@ -347,8 +347,8 @@ async def test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_befor
     tmp_path, refused, denied, missing
 ):
     """Core spec, Channels, and the signup spec. The league's signup channel is 650 and the
-    manager moves it to 700. Where the bot lacks one of View Channel, Send Messages, Embed Links,
-    Manage Channel and Manage Permissions on 700, the new channel, it is refused in the words every
+    manager moves it to 700. Where the bot lacks one of View Channel, Send Messages, Manage
+    Channel and Manage Permissions on 700, the new channel, it is refused in the words every
     channel setting uses, naming what the bot lacks there; where it lacks Manage Channel or Manage
     Permissions on 650, the old channel, whose permissions the move clears, it is refused in the
     hub's words naming 650, as before. Either way the move is refused before anything is edited:
@@ -368,13 +368,69 @@ async def test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_befor
     await _assert_one_refusal_line(league, "/signup channel", said.removeprefix("❌ "))
 
 
+async def test_signup_channel_takes_a_channel_where_the_bot_lacks_only_embed_links(tmp_path):
+    """Signup spec: the signups-open post is plain text (#825), so the signup channel does not
+    need Embed Links. The league's signup channel is 650 and the manager moves it to 700, where
+    the bot holds every permission but Embed Links. The move is not refused: once the queue runs
+    the manager is told 700 is set, and 700 is saved as the signup channel."""
+    league = await _league(tmp_path, held=OLD)
+    old, new = _channel(OLD), _channel(NEW, denied=("embed_links",))
+    _discord(league, old, new)
+
+    asked = await _run(league, new)
+
+    assert last_said(asked) == f"✅ Signup channel set to <#{NEW}>."
+    assert await _stored(league.db_path) == NEW
+
+
+@pytest.mark.parametrize("mentionable, mention_everyone", [
+    pytest.param(False, False, id="role closed to mentions, bot may not mention every role"),
+    pytest.param(False, True, id="role closed to mentions, bot may mention every role"),
+    pytest.param(True, False, id="role open to mentions"),
+])
+async def test_signup_channel_refuses_a_channel_where_the_bot_cannot_ping_the_base_role(
+    tmp_path, mentionable, mention_everyone
+):
+    """The signups-open post pings the base role (#825), so the signup channel's check asks that
+    the ping can notify. The league's signup channel is 650 and the manager moves it to 700. The
+    base role allows anyone to mention it or not, as *mentionable* says, and the bot holds Mention
+    @everyone, @here and All Roles on 700 or not, as *mention_everyone* says. Where the role is
+    closed to mentions and the bot lacks that permission, the move is refused before anything is
+    edited, naming both ways out, giving the bot the permission or letting anyone mention the base
+    role: 650 stays the signup channel and neither channel's permissions are touched. Otherwise
+    700 is set, and the bot's own overwrite on 700 keeps Mention @everyone, @here and All Roles
+    where it held it there, which replacing 700's overwrites would otherwise take away, and is not
+    given it where it did not."""
+    league = await _league(tmp_path, held=OLD)
+    old = _channel(OLD)
+    new = _channel(NEW, denied=() if mention_everyone else ("mention_everyone",))
+    edits = _discord(league, old, new)
+    league.guild.get_role = MagicMock(side_effect=lambda rid: MagicMock(
+        spec=discord.Role, id=rid, mention=f"<@&{rid}>", mentionable=mentionable))
+
+    asked = await _run(league, new)
+
+    if mentionable or mention_everyone:
+        assert last_said(asked) == f"✅ Signup channel set to <#{NEW}>."
+        assert await _stored(league.db_path) == NEW
+        [bot_own] = [overwrites[league.guild.me] for cid, overwrites in edits if cid == NEW]
+        assert bot_own.mention_everyone is (True if mention_everyone else None)
+        return
+    said = last_said(asked)
+    assert said.startswith("❌ ")
+    assert "Mention @everyone, @here and All Roles" in said
+    assert "let anyone mention the base role" in said.lower()
+    assert edits == []
+    assert await _stored(league.db_path) == OLD
+
+
 @pytest.mark.parametrize("meanwhile", ["permission_lost", "channel_deleted"])
 async def test_a_signup_channel_change_is_refused_as_it_starts_where_its_channel_can_no_longer_be_used(
     tmp_path, meanwhile
 ):
     """Core spec, Channels: a channel's needs are judged again as the change starts. The league's
     signup channel is 650 and the manager moves it to 700, the bot holding every permission on
-    both, and is acknowledged. Before the change runs, the bot is denied Embed Links on 700
+    both, and is acknowledged. Before the change runs, the bot is denied Send Messages on 700
     (*permission_lost*), or 700 is deleted (*channel_deleted*). The move is refused: the manager's
     reply becomes the refusal, naming what the bot lacks on 700 or that 700 is no longer on the
     server; 650 stays the signup channel, neither channel's permissions are touched, nothing is
@@ -386,8 +442,8 @@ async def test_a_signup_channel_change_is_refused_as_it_starts_where_its_channel
     asked = await _ask(league, new)
     assert acknowledgement(asked).startswith("⏳ ")
     if meanwhile == "permission_lost":
-        new.permissions_for.return_value.embed_links = False
-        said = _cannot_use(NEW, "Embed Links")
+        new.permissions_for.return_value.send_messages = False
+        said = _cannot_use(NEW, "Send Messages")
     else:
         standing = {OLD: old}
         league.guild.get_channel = MagicMock(side_effect=standing.get)
@@ -838,6 +894,14 @@ async def _signups_open_in_the_old_channel(league) -> None:
         await db.commit()
 
 
+async def _information_parts_kept(db_path) -> list[int]:
+    """Every message of the window's information message, in order, as the configuration keeps
+    them (#825)."""
+    async with get_connection(db_path) as db:
+        cursor = await db.execute("SELECT signup_button_message_ids FROM signup_module_config")
+        return json.loads((await cursor.fetchone())[0])
+
+
 async def _sign_up_button_kept(db_path) -> tuple[int, int]:
     """The window's information message as the configuration keeps it: its id and the channel it
     was posted in."""
@@ -849,13 +913,14 @@ async def _sign_up_button_kept(db_path) -> tuple[int, int]:
         return tuple(await cursor.fetchone())
 
 
-@pytest.mark.parametrize("close_in", [
-    pytest.param(None, id="no-close-time"),
-    pytest.param(timedelta(days=7), id="close-time-ahead"),
-    pytest.param(timedelta(minutes=-1), id="close-time-passed"),
+@pytest.mark.parametrize("close_in, every_hour", [
+    pytest.param(None, False, id="no-close-time"),
+    pytest.param(timedelta(days=7), False, id="close-time-ahead"),
+    pytest.param(timedelta(minutes=-1), False, id="close-time-passed"),
+    pytest.param(None, True, id="in-parts"),
 ])
 async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign_up_button(
-    tmp_path, close_in,
+    tmp_path, close_in, every_hour,
 ):
     """Season 3 is in its Signups stage with the window open, its information message (900)
     posted in the league's signup channel, 650, which has since been deleted from the server. The
@@ -866,7 +931,11 @@ async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign
     posted in, so drivers can sign up again without the window being closed and reopened. The
     message carries an "Auto-closes" line for the close time a week on alone: never for one
     already passed. The old message went with its channel, so nothing is left to delete by hand:
-    the queue goes on and the admin is told the move succeeded."""
+    the queue goes on and the admin is told the move succeeded. Where the league offers a slot at
+    every hour of the week, the message runs to more than one part, all posted in 700 (901, 902,
+    and on): every part's id is kept, in order, and the last one's, carrying the button and the
+    base role's ping, as the Sign Up button's, posted in 700, so a later close takes every part
+    down (#825)."""
     from leaguebot.signup.services.signup_views import SignupButtonView
 
     league = await _league(tmp_path, held=OLD)
@@ -877,9 +946,24 @@ async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign
             "UPDATE signup_module_config SET signup_button_message_channel_id = ?, close_at = ?",
             (OLD, close_at),
         )
+        if every_hour:
+            await db.executemany(
+                "INSERT OR IGNORE INTO signup_availability_slots (day_of_week, time_hhmm) "
+                "VALUES (?, ?)",
+                [(day, f"{hour:02d}:00") for day in range(1, 8) for hour in range(24)],
+            )
         await db.commit()
     new = _channel(NEW)
-    new.send = AsyncMock(return_value=MagicMock(id=901))
+    sent: list[int] = []
+
+    async def _send(*args, **kwargs):
+        # The league's log lines land in 700 too here; each ends with a rule, and is no part.
+        if args and str(args[0]).endswith("―"):
+            return MagicMock(id=800)
+        sent.append(901 + len(sent))
+        return MagicMock(id=sent[-1])
+
+    new.send = AsyncMock(side_effect=_send)
     _discord(league, new)
     gone = discord.NotFound(MagicMock(status=404, reason="Not Found"), "Unknown Channel")
 
@@ -894,16 +978,147 @@ async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign
     asked = await _run(league, new)
 
     assert await _stored(league.db_path) == NEW
-    posted = [
+    parts = [
         call for call in new.send.await_args_list
-        if isinstance(call.kwargs.get("view"), SignupButtonView)
+        if not (call.args and str(call.args[0]).endswith("―"))
     ]
-    assert len(posted) == 1
-    shown = "Auto-closes" in posted[0].kwargs["embed"].description
+    assert len(parts) == len(sent)
+    if every_hour:
+        assert len(sent) > 1
+    else:
+        assert sent == [901]
+    assert [isinstance(call.kwargs.get("view"), SignupButtonView) for call in parts] == (
+        [False] * (len(parts) - 1) + [True]
+    )
+    assert not [call for call in parts if "embed" in call.kwargs]
+    texts = [call.args[0] if call.args else call.kwargs["content"] for call in parts]
+    shown = "Auto-closes" in "\n".join(texts)
     assert shown == (close_in is not None and close_in > timedelta(0))
-    assert await _sign_up_button_kept(league.db_path) == (901, NEW)
+    assert texts[-1].endswith(" — click below to sign up!")
+    assert [role.id for role in parts[-1].kwargs["allowed_mentions"].roles] == [BASE_ROLE]
+    assert await _sign_up_button_kept(league.db_path) == (sent[-1], NEW)
+    assert await _information_parts_kept(league.db_path) == sent
     assert await stopped_job(league.db_path) is None
     assert last_said(asked).startswith("✅")
+
+
+async def _a_move_whose_last_part_is_refused(league, *, deletes_refused: bool = False):
+    """Signups open in the league's old signup channel (650), since deleted from the server, and a
+    slot at every hour of the week, so the information message runs to more than one part. The
+    new channel (700) accepts every part but the last, the one carrying the Sign Up button, and
+    refuses every deletion where *deletes_refused*. Returns 700, the ids of the parts it accepted
+    (901 on) and the list of those deleted from it."""
+    await _signups_open_in_the_old_channel(league)
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "UPDATE signup_module_config SET signup_button_message_channel_id = ?", (OLD,)
+        )
+        await db.executemany(
+            "INSERT OR IGNORE INTO signup_availability_slots (day_of_week, time_hhmm) "
+            "VALUES (?, ?)",
+            [(day, f"{hour:02d}:00") for day in range(1, 8) for hour in range(24)],
+        )
+        await db.commit()
+    new = _channel(NEW)
+    sent: list[int] = []
+    deleted: list[int] = []
+
+    async def _send(*args, **kwargs):
+        # The league's log lines land in 700 too here; each ends with a rule, and is no part.
+        if args and str(args[0]).endswith("―"):
+            return MagicMock(id=800)
+        if "view" in kwargs:
+            raise _forbidden()
+        sent.append(901 + len(sent))
+        return MagicMock(id=sent[-1])
+
+    def _partial(message_id):
+        async def _delete(*_args, **_kwargs):
+            if deletes_refused:
+                raise _forbidden()
+            deleted.append(message_id)
+        return MagicMock(id=message_id, delete=AsyncMock(side_effect=_delete))
+
+    async def _delete_messages(messages, *_args, **_kwargs):
+        if deletes_refused:
+            raise _forbidden()
+        deleted.extend(message.id for message in messages)
+
+    new.send = AsyncMock(side_effect=_send)
+    new.get_partial_message = MagicMock(side_effect=_partial)
+    new.fetch_message = AsyncMock(side_effect=_partial)
+    new.delete_messages = AsyncMock(side_effect=_delete_messages)
+    _discord(league, new)
+    gone = discord.NotFound(MagicMock(status=404, reason="Not Found"), "Unknown Channel")
+
+    async def _fetch(channel_id):
+        if channel_id == OLD:
+            raise gone
+        return new
+
+    league.guild.fetch_channel = AsyncMock(side_effect=_fetch)
+    league.bot.fetch_channel = AsyncMock(side_effect=_fetch)
+
+    return new, sent, deleted
+
+
+async def test_a_signup_channel_move_whose_information_message_is_refused_part_way_takes_down_the_parts_it_posted(
+    tmp_path,
+):
+    """Season 3 is in its Signups stage with the window open, its information message (900)
+    posted in the league's signup channel, 650, since deleted from the server. The league offers a
+    slot at every hour of the week, so the message runs to more than one part, and in the new
+    channel, 700, Discord accepts the earlier parts but refuses the last, the one carrying the
+    Sign Up button. An admin replaces the channel with 700 through `/signup channel`: 700 is saved,
+    every part posted in 700 is deleted again, the window's information message is left as it was
+    recorded (900, in 650), the queue goes on, and the admin is told the information message with
+    its Sign Up button could not be posted in 700."""
+    league = await _league(tmp_path, held=OLD)
+    new, sent, deleted = await _a_move_whose_last_part_is_refused(league)
+
+    asked = await _run(league, new)
+
+    assert await _stored(league.db_path) == NEW
+    assert sent
+    assert sorted(deleted) == sent
+    assert await _sign_up_button_kept(league.db_path) == (OLD_INFORMATION, OLD)
+    assert await stopped_job(league.db_path) is None
+    assert (
+        f"The information message with its Sign Up button could not be posted in <#{NEW}>"
+        in last_said(asked)
+    )
+
+
+async def test_a_signup_channel_move_whose_information_message_is_refused_part_way_names_the_parts_it_could_not_take_down(
+    tmp_path,
+):
+    """Season 3 is in its Signups stage with the window open, its information message (900)
+    posted in the league's signup channel, 650, since deleted from the server. The league offers a
+    slot at every hour of the week, so the message runs to more than one part. In the new channel,
+    700, Discord accepts the earlier parts, refuses the last, the one carrying the Sign Up button,
+    and then refuses every deletion of the parts it accepted. An admin replaces the channel with
+    700 through `/signup channel`: 700 is saved, the queue goes on, the window's information
+    message is left as it was recorded (900, in 650), and the admin is told the information
+    message could not be posted in 700 and that the parts left standing there, each named by its
+    message link, could not be deleted and are to be deleted by hand."""
+    league = await _league(tmp_path, held=OLD)
+    new, sent, deleted = await _a_move_whose_last_part_is_refused(league, deletes_refused=True)
+
+    asked = await _run(league, new)
+
+    assert await _stored(league.db_path) == NEW
+    assert sent and deleted == []
+    assert await _sign_up_button_kept(league.db_path) == (OLD_INFORMATION, OLD)
+    assert await stopped_job(league.db_path) is None
+    said = last_said(asked)
+    assert (
+        f"The information message with its Sign Up button could not be posted in <#{NEW}>"
+        in said
+    ), said
+    assert f"left standing in <#{NEW}> could not be deleted" in said, said
+    for message_id in sent:
+        assert f"https://discord.com/channels/{SERVER_ID}/{NEW}/{message_id}" in said, said
+    assert "by hand" in said, said
 
 
 async def test_a_signup_channel_replaced_while_a_close_s_notice_waits_posts_no_sign_up_button(
@@ -1037,7 +1252,7 @@ SIGNUP_CHANNEL_REFUSALS = [
     pytest.param("signup_channel", lambda: (_channel(INTERACTION_CHANNEL_ID),), None,
                  "/signup channel", "already the", id="signup-channel-already-in-use"),
     pytest.param("signup_channel",
-                 lambda: (_channel(INTERACTION_CHANNEL_ID, denied=("embed_links",)),), None,
+                 lambda: (_channel(INTERACTION_CHANNEL_ID, denied=("send_messages",)),), None,
                  "/signup channel", "already the", id="signup-channel-already-in-use-lacking"),
     pytest.param("signup_channel", lambda: (_channel(),), "fixed", "/signup channel",
                  "fixed for Season 3", id="signup-channel-fixed"),
