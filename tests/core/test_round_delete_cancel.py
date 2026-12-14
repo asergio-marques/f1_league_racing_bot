@@ -14,8 +14,9 @@ and number and judged by its id from then on; one save deletes it, with every mo
 through the delete hook, renumbers its division and writes its audit entry and line.
 
 **`/round cancel` is carried out on the change queue (#439).** The command keeps only the gates it
-needs to find the round — the word `CONFIRM`, a season being raced and not archived, the division
-and the round by name — and then asks the queue for the change, which is its response. Every gate
+needs to find the round — a season being raced and not archived, the division and the round by
+name — and then offers a private panel (#830); its act's button asks the queue for the change, and
+the queue's acknowledgement is the press's response. Every gate
 after the lookups (already cancelled, results entered, a submission open) is the change type's
 check, made when the change is asked for and again when it runs; those, and what the change does,
 are tested in `test_round_cancel_change.py`.
@@ -148,13 +149,46 @@ def _replied(interaction) -> str:
     )
 
 
-async def _cancel(
-    cog, interaction, division: str = "Division 1", number: int = 5, confirm: str = "CONFIRM",
-):
+async def _cancel(cog, interaction, division: str = "Division 1", number: int = 5):
     """Run the command. What the change does once asked is the change queue's, and is tested in
-    `test_round_cancel_change.py`; here the command is held to asking it, once, for the right
-    round."""
-    await undecorate(RoundCog.round_cancel)(cog, interaction, division, number, confirm)
+    `test_round_cancel_change.py`; here the command is held to offering its panel and, once the
+    act's button is pressed, asking the change, once, for the right round."""
+    await undecorate(RoundCog.round_cancel)(cog, interaction, division, number)
+
+
+#: Why a test of `/round cancel` fails until #830 is built.
+_ASKED_BY_A_PANEL = "#830: /round cancel offers a panel to press, not a typed CONFIRM"
+
+
+def _offered(interaction) -> tuple[str, object]:
+    """The text and the view of the one private panel the command offered."""
+    interaction.response.send_message.assert_awaited_once()
+    call = interaction.response.send_message.await_args
+    assert call.kwargs.get("ephemeral") is True
+    content = call.args[0] if call.args else call.kwargs["content"]
+    return str(content), call.kwargs["view"]
+
+
+def _pressed_by_the_admin(cog):
+    """The admin's press of a button on the panel, not yet answered: answered by editing the
+    panel, as a panel closes in place."""
+    press = _run_by_the_admin(cog, _interaction(), "round cancel")
+    answered = press.response.defer.side_effect
+
+    press.response.edit_message = AsyncMock(side_effect=answered)
+    return press
+
+
+async def _settle() -> None:
+    """Let the work the panel started in the background (its open and end notes) run out."""
+    import asyncio
+
+    from leaguebot.framework.utils import background
+
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if background._running:
+            await asyncio.gather(*list(background._running))
 
 
 async def _migrated(tmp_path) -> str:
@@ -165,11 +199,19 @@ async def _migrated(tmp_path) -> str:
     return db_path
 
 
+def _changes_asked(cog) -> list:
+    """The changes asked of the queue, the panel's own open and end notes left out."""
+    calls = cog.bot.change_queue.ask.await_args_list
+    return [call for call in calls
+            if not str(call.args[0] if call.args else call.kwargs["kind"]).startswith(
+                "confirmation.")]
+
+
 def _asked(cog) -> tuple[str, dict]:
-    """The kind and the payload of the one change the command asked the queue for."""
-    ask = cog.bot.change_queue.ask
-    ask.assert_awaited_once()
-    call = ask.await_args
+    """The kind and the payload of the one change asked of the queue."""
+    asked = _changes_asked(cog)
+    assert len(asked) == 1, asked
+    call = asked[0]
     kind = call.args[0] if call.args else call.kwargs["kind"]
     payload = call.args[1] if len(call.args) > 1 else call.kwargs["payload"]
     return kind, payload
@@ -180,19 +222,36 @@ def _asked(cog) -> tuple[str, dict]:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_cancelling_asks_the_queue_with_the_round(tmp_path):
     """A season being raced (season 3) holds round 5 of Division 1, at Monza, not yet run. The
-    admin runs /round cancel on it with CONFIRM. The command asks the change queue, once, for a
-    round's cancellation (`season.round.cancel`) naming the round, its number and track, and its
-    division by id and name with the season's number, and no season id; it is asked as the
-    admin's `/round cancel`. Nothing is deferred, since the queue's acknowledgement is the
-    response, and the command itself neither removes the round's timed work nor records it
-    cancelled: the change does both when it runs."""
+    admin runs /round cancel on it. The command asks nothing yet: it answers with a private panel
+    whose text ends "**This cannot be undone.**", offering "🗑️ Cancel round 5" beside "Keep it",
+    which lapses after two minutes. The admin presses "🗑️ Cancel round 5": the change queue is
+    then asked, once, for a round's cancellation (`season.round.cancel`) naming the round, its
+    number and track, and its division by id and name with the season's number, and no season
+    id; it is asked as the admin's `/round cancel`, through the press, so that the queue's
+    acknowledgement is the press's response. The command is never deferred, and neither it nor
+    the press removes the round's timed work or records it cancelled: the change does both when
+    it runs."""
     cog = _make_cog()
     cog.bot.db_path = await _migrated(tmp_path)
     interaction = _run_by_the_admin(cog, _interaction(), "round cancel")
+    interaction.edit_original_response = AsyncMock()
 
     await _cancel(cog, interaction)
+    await _settle()
+
+    text, view = _offered(interaction)
+    assert text.endswith("**This cannot be undone.**"), text
+    assert view.confirm.label == "🗑️ Cancel round 5"
+    assert view.cancel.label == "Keep it"
+    assert view.timeout == 120
+    assert _changes_asked(cog) == []
+
+    press = _pressed_by_the_admin(cog)
+    await view.confirm.callback(press)
+    await _settle()
 
     kind, payload = _asked(cog)
     assert kind == "season.round.cancel"
@@ -200,10 +259,51 @@ async def test_cancelling_asks_the_queue_with_the_round(tmp_path):
         "round_id": ROUND_ID, "round_number": 5, "track_name": "Monza",
         "division_id": DIVISION_ID, "division_name": "Division 1", "season_number": 3,
     }
-    call = cog.bot.change_queue.ask.await_args
-    assert call.kwargs["interaction"] is interaction
+    call = _changes_asked(cog)[0]
+    assert call.kwargs["interaction"] is press
     assert call.kwargs["what"] == "`/round cancel`"
     interaction.response.defer.assert_not_awaited()
+    cog.bot.round_jobs.cancel_round.assert_not_called()
+    cog.bot.season_service.cancel_round.assert_not_awaited()
+
+
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
+@pytest.mark.parametrize("ending", ["kept", "lapsed"])
+async def test_a_round_cancel_left_unconfirmed_asks_nothing(tmp_path, ending):
+    """A season being raced holds round 5 of Division 1, not yet run. The admin (Admin, id 77)
+    runs /round cancel on it and is offered its panel, then either presses "Keep it" or leaves
+    the panel to lapse. Kept, the panel closes reading "↩️ Kept. Round 5 still stands." and the
+    log channel records "↩️ `/round cancel` cancelled by Admin (<@77>)"; lapsed, it closes with
+    "⏱️ This confirmation lapsed." and the log records "⌛ `/round cancel` lapsed unconfirmed
+    (started by Admin (<@77>))". Either way the queue is asked for no cancellation, and the
+    round's timed work and status are left alone."""
+    cog = _make_cog()
+    cog.bot.db_path = await _migrated(tmp_path)
+    interaction = _run_by_the_admin(cog, _interaction(), "round cancel")
+    interaction.edit_original_response = AsyncMock()
+
+    await _cancel(cog, interaction)
+    await _settle()
+    _text, view = _offered(interaction)
+
+    if ending == "kept":
+        press = _pressed_by_the_admin(cog)
+        await view.cancel.callback(press)
+        closed = press.response.edit_message.await_args
+        expected, line = "↩️ Kept. Round 5 still stands.", (
+            f"↩️ `/round cancel` cancelled by Admin (<@{ACTOR_ID}>)")
+    else:
+        await view.on_timeout()
+        closed = interaction.edit_original_response.await_args
+        expected, line = "⏱️ This confirmation lapsed.", (
+            f"⌛ `/round cancel` lapsed unconfirmed (started by Admin (<@{ACTOR_ID}>))")
+    await _settle()
+
+    assert closed.kwargs["content"].startswith(expected), closed
+    assert closed.kwargs["view"] is None
+    assert _changes_asked(cog) == []
+    logged = _logged(cog)
+    assert len(logged) == 1 and logged[0].startswith(line), logged
     cog.bot.round_jobs.cancel_round.assert_not_called()
     cog.bot.season_service.cancel_round.assert_not_awaited()
 
@@ -235,29 +335,10 @@ def _logged(cog) -> list[str]:
     return [str(call.args[0]) for call in cog.bot.output_router.post_log.await_args_list]
 
 
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize(
     "arranged, asked, reply",
     [
-        pytest.param(
-            {}, {"confirm": "confirm"},
-            "❌ Type exactly `CONFIRM` in the `confirm` field to proceed.",
-            id="without_the_exact_word",
-        ),
-        pytest.param(
-            {}, {"confirm": "Confirm"},
-            "❌ Type exactly `CONFIRM` in the `confirm` field to proceed.",
-            id="without_the_exact_word_capitalised",
-        ),
-        pytest.param(
-            {}, {"confirm": "yes"},
-            "❌ Type exactly `CONFIRM` in the `confirm` field to proceed.",
-            id="without_the_exact_word_another_word",
-        ),
-        pytest.param(
-            {}, {"confirm": ""},
-            "❌ Type exactly `CONFIRM` in the `confirm` field to proceed.",
-            id="without_the_exact_word_empty",
-        ),
         pytest.param(
             {"active_season": None}, {},
             "❌ `/round cancel` is available only while the season is ongoing.",
@@ -283,9 +364,8 @@ def _logged(cog) -> list[str]:
 async def test_every_round_cancel_refusal_is_recorded(tmp_path, arranged, asked, reply):
     """A season being raced with round 5 in Division 1, unless the case says otherwise. Each
     refusal the command makes before it asks the queue answers as today, asks the queue for
-    nothing, and writes one refusal line (#482, criterion 1). The confirmation word must be
-    `CONFIRM` exactly: 'confirm', 'Confirm', 'yes' and nothing at all are each refused. The
-    refusals the change's check makes are tested in `test_round_cancel_change.py`."""
+    nothing, offers no panel, and writes one refusal line (#482, criterion 1). The refusals the
+    change's check makes are tested in `test_round_cancel_change.py`."""
     cog = _make_cog(**arranged)
     cog.bot.db_path = await _migrated(tmp_path)
     interaction = _run_by_the_admin(cog, _interaction(), "round cancel")
@@ -310,6 +390,7 @@ async def test_every_round_cancel_refusal_is_recorded(tmp_path, arranged, asked,
 # line name the division as it stands, never as the admin typed it.
 
 
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize(
     "arranged",
     [
@@ -320,15 +401,19 @@ async def test_a_round_cancelled_in_a_division_typed_in_another_case_names_it_as
     tmp_path, arranged
 ):
     """A season being raced holds division Pro with round 5. The admin (id 77) runs /round
-    cancel on round 5 with CONFIRM, typing the division's name as 'pro'. The change asked of the
-    queue names the division as it is named, Pro, and nowhere 'pro', so the acknowledgement, the
+    cancel on round 5, typing the division's name as 'pro', and presses the act's button on the
+    panel it offers. The change asked of the queue names the division as it is named, Pro, and nowhere 'pro', so the acknowledgement, the
     reply and the log line the change writes from it do too. The refusal of a round already
     cancelled, typed so, is the change's check's, and is tested in `test_round_cancel_change.py`."""
     cog = _make_cog(divisions=[_division("Pro")], **arranged)
     cog.bot.db_path = await _migrated(tmp_path)
     interaction = _run_by_the_admin(cog, _interaction(), "round cancel")
 
+    interaction.edit_original_response = AsyncMock()
     await _cancel(cog, interaction, division="pro")
+    _text, view = _offered(interaction)
+    await view.confirm.callback(_pressed_by_the_admin(cog))
+    await _settle()
 
     _kind, payload = _asked(cog)
     assert payload["division_name"] == "Pro", payload
