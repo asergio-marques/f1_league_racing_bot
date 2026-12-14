@@ -267,9 +267,6 @@ async def test_only_the_live_season_s_calls_are_withdrawn(tmp_path):
     assert await _calls(league) == [611]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#637: a discarded call take-down is named by ids, as message(s)"
-)
 @pytest.mark.parametrize("refused, not_done", [
     pytest.param((7002,), NOT_DONE, id="one left"),
     pytest.param((7001, 7002), (

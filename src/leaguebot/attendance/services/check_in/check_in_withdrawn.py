@@ -281,11 +281,16 @@ def check_in_withdrawn_change(
         kept = []
         for view in ctx.steps:
             if view.name == TAKE_DOWN_CALL and "discarded" in (view.result or {}):
-                ids = [str(each) for each in (view.result or {}).get("undeleted", [])]
+                result = view.result or {}
+                links = [str(each) for each in result.get("links", [])]
+                ids = links or [str(each) for each in result.get("undeleted", [])]
+                several = len(ids) > 1
                 kept.append(
                     f"the check-in call of **{view.payload.get('division_name', '')}**, round "
-                    f"{view.payload.get('round_number', '')}: {len(ids)} message(s) could not be "
-                    f"deleted, delete them by hand (ids {', '.join(ids)})"
+                    f"{view.payload.get('round_number', '')}: {len(ids)} "
+                    f"message{'s' if several else ''} could not be deleted, delete "
+                    f"{'them' if several else 'it'} by hand "
+                    f"({'' if links else 'ids '}{', '.join(ids)})"
                 )
         return (
             f"{ctx.named} | {ctx.payload.get('command', SWITCH_OFF_COMMAND)} | {WITHDRAWN}"
