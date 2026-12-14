@@ -771,8 +771,6 @@ async def test_a_superseded_announcement_stays_where_a_replacement_was_discarded
 YOUNG_VERDICT, YOUNG_VERDICT_CHUNK, OLD_VERDICT_CHUNK, LAST_VERDICT_CHUNK = 8961, 8962, 8963, 8964
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#637: a verdict announcement's chunks are still deleted one at a time")
 async def test_a_superseded_announcement_s_chunks_are_deleted_together_and_a_discard_links_each_left(
     tmp_path,
 ):

@@ -677,15 +677,24 @@ def amendment_stage_changes(
         if channel is None:
             return StepResult(result={"gone": True})
         anchor = int(payload["anchor"])
+        # A retry deletes only the chunks the last try left, which a Discard then names.
+        kept = ctx.kept or {}
+        chunks = (
+            [int(i) for i in kept["left"]] if "left" in kept
+            else payload.get("chunks") or [anchor]
+        )
         failures: list[Any] = []
         left = await _delete_posting(
-            channel, anchor, payload.get("chunks") or [anchor], label="verdict",
+            channel, chunks[0] if "left" in kept else anchor, chunks, label="verdict",
             kind="notice", now=ctx.now, failures=failures,
         )
         if left:
             raise StepFailedOnDiscord(
                 "the superseded verdict announcement could not be deleted",
-                result={"link": payload.get("link")},
+                result={
+                    "left": left,
+                    "links": [channel.get_partial_message(i).jump_url for i in left],
+                },
             ) from (failures[0] if failures else None)
         return StepResult(result={"deleted": True})
 
@@ -956,7 +965,7 @@ def _left(ctx: OutcomeContext) -> list[str]:
         if view.name not in (TAKE_DOWN_VERDICT, TAKE_DOWN_BANNER):
             continue
         result = view.result or {}
-        link = result.get("link") or view.payload.get("link")
+        link = ", ".join(result.get("links") or []) or result.get("link") or view.payload.get("link")
         what = "banner" if view.name == TAKE_DOWN_BANNER else "announcement"
         if _discarded(result):
             standing.append(
