@@ -53,10 +53,10 @@ PRO_NOTE = (
 CHECKIN_HEAD = "check-in, Pro, Round 3 (Silverstone):"
 
 #: The line a discarded take-down of round 3's call leaves in the log, its last notice (7002)
-#: still standing.
+#: still standing, linked.
 NOT_DONE = (
-    "  not done: the check-in call of **Pro**, round 3: 1 message(s) could not be deleted, "
-    "delete them by hand (ids 7002)"
+    "  not done: the check-in call of **Pro**, round 3: 1 message could not be deleted, "
+    f"delete it by hand (https://discord.test/{PRO_CHECKIN}/7002)"
 )
 
 #: The switch-off's reply, as it reads with nothing standing.
@@ -267,6 +267,9 @@ async def test_only_the_live_season_s_calls_are_withdrawn(tmp_path):
     assert await _calls(league) == [611]
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#637: a discarded call take-down is named by ids, as message(s)"
+)
 async def test_a_call_deletion_refused_at_a_switch_off_stops_the_queue_and_a_discard_names_it(
     tmp_path,
 ):
@@ -274,7 +277,7 @@ async def test_a_call_deletion_refused_at_a_switch_off_stops_the_queue_and_a_dis
     the queue runs: the note is posted, then the queue stops at the call's `take_down_call` job,
     the last notice and the call's record kept. A league admin discards it: posted after the
     discard, the log reads, word for word, "  not done: the check-in call of **Pro**, round 3: 1
-    message(s) could not be deleted, delete them by hand (ids 7002)", and no line names the
+    message could not be deleted, delete it by hand (<link to 7002>)", and no line names the
     check-in call as not notified; round 3's check-in is in the log too."""
     league = await ongoing_league(tmp_path, attendance=True)
     league.undeletable.add(7002)

@@ -75,6 +75,9 @@ from tests.support.mentions import NOBODY, notified
 
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
+#: Why a discarded take-down of a check-in call is not yet named with a proper plural and a link
+#: to each message left.
+_CALL_NAMED_BY_LINK = "#637: a discarded call take-down is named by ids, as message(s)"
 R3, R4 = round_id(PRO, 3), round_id(PRO, 4)
 HORIZONS = (5, 2, 2)
 
@@ -646,6 +649,7 @@ async def test_an_invalidation_notice_discord_refuses_stops_the_queue(tmp_path):
             "be posted, and a league admin discarded it") in outcome
 
 
+@pytest.mark.xfail(strict=True, reason=_CALL_NAMED_BY_LINK)
 async def test_a_discarded_check_in_call_take_down_is_named_and_the_call_is_still_posted_again(
     tmp_path, reposts,
 ):
@@ -654,7 +658,8 @@ async def test_a_discarded_check_in_call_take_down_is_named_and_the_call_is_stil
     notice (7002): the queue stops at the take-down, the call's record kept, and no call is
     posted again while it stands stopped. A league admin discards the take-down: the amendment
     goes on, the call is posted again beside the message left standing, and the reply names 7002
-    to remove by hand."""
+    to remove by hand: "1 message could not be deleted and must be removed by hand", with a link
+    to it."""
     league = await ongoing_league(tmp_path, attendance=True)
     await _no_last_notice(league)
     league.undeletable.add(CALL_MESSAGES[1])
@@ -672,8 +677,8 @@ async def test_a_discarded_check_in_call_take_down_is_named_and_the_call_is_stil
     assert CALL_MESSAGES[1] in league.channel(PRO_CH.checkin).messages
     outcome = _outcome(press)
     assert outcome.startswith(AMENDED) and NOT_DONE in outcome
-    assert (f"**Pro** — check-in call: 1 message(s) could not be deleted and must be removed by "
-            f"hand (ids {CALL_MESSAGES[1]})") in outcome
+    assert (f"**Pro** — check-in call: 1 message could not be deleted and must be removed by "
+            f"hand (https://discord.test/{PRO_CH.checkin}/{CALL_MESSAGES[1]})") in outcome
 
 
 @pytest.mark.parametrize("meanwhile", [
@@ -3074,6 +3079,8 @@ async def test_a_mystery_round_whose_date_is_moved_keeps_its_notice(tmp_path, da
 # names are the queue's own, kept as they are stored, whichever module comes to name them.
 
 _LINK = "https://discord.com/channels/5/6/7"
+#: The links of two check-in call messages a discarded take-down left standing.
+_CALL_LINKS = ["https://discord.com/channels/5/6/11", "https://discord.com/channels/5/6/12"]
 _VANISHED = (
     "check-in call", "it could not be posted again and none can be seen; post it by hand with "
     "`/attendance post-check-in` once the cause is cleared (or the check-in channel is set), "
@@ -3087,10 +3094,11 @@ _GONE = {"discarded": True}
 
 _UNDONE_STEPS = [
     pytest.param(
-        [("take_down_call", {}, {**_GONE, "undeleted": [11, 12]})],
-        [("check-in call", "2 message(s) could not be deleted and must be removed by hand "
-          "(ids 11, 12)")],
+        [("take_down_call", {}, {**_GONE, "undeleted": [11, 12], "links": _CALL_LINKS})],
+        [("check-in call", "2 messages could not be deleted and must be removed by hand "
+          f"({', '.join(_CALL_LINKS)})")],
         id="take-down-call",
+        marks=pytest.mark.xfail(strict=True, reason=_CALL_NAMED_BY_LINK),
     ),
     pytest.param(
         [("take_down_call", {}, {**_GONE, "undeleted": [11]}),
