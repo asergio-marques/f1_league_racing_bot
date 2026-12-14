@@ -201,11 +201,19 @@ def verdict_steps(
 
     async def record_card(db: Any, ctx: StepContext, result: StepResult) -> None:
         # The banner the card stands beneath is noted as heading a sanction card, in the save that
-        # marks the card posted: a replay of the round's verdicts then keeps it (#345).
+        # marks the card posted: a replay of the round's verdicts then keeps it (#345). Where this
+        # change's heading over the sanctions was discarded the card stands beneath no banner of
+        # the round, and none is noted.
         payload = ctx.step_payload
-        banners = await vas._banners_of_on(
-            db, int(payload.get("heading_round_id", payload["round_id"]))
-        )
+        round_id = int(payload.get("heading_round_id", payload["round_id"]))
+        if any(
+            view.name == ANNOUNCE_HEADING and _discarded(view)
+            and view.payload.get("over") == _OVER_SANCTIONS
+            and int(view.payload.get("round_id", 0)) == round_id
+            for view in ctx.steps
+        ):
+            return
+        banners = await vas._banners_of_on(db, round_id)
         if banners:
             await vas._mark_banner_over_sanction_on(db, banners[-1][1])
 
