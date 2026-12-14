@@ -82,6 +82,8 @@ OLD_STANDINGS = 8801
 OLD_LATER_STANDINGS = 8802
 LABEL = "Final Results"
 KIND = "test.review_posting"
+ONE_DELETE_JOB = "#637: each old message is still a delete_message job of its own"
+MESSAGE_IDS = "#637: a delete_message job still names its message as message_id"
 
 _ids = itertools.count(9000)
 
@@ -1427,16 +1429,33 @@ def _first_touched(league: _League, message_id: int | None) -> int:
     )
 
 
+@pytest.mark.xfail(strict=True, reason=ONE_DELETE_JOB)
 async def test_with_only_the_latest_kept_a_round_s_standings_replace_the_previous_round_s(
     tmp_path
 ):
     """Rounds 3 and 4 of Pro raced, round 3's standings posted as message 8801 and round 4's as
-    8802, the league keeping only the latest. Round 4 is republished, as its approval does: round
-    4's standings go up before round 3's message comes down, by a `delete_message` job of its own
-    in the channel it stood in, and round 3's standings ids are cleared. The standings channel
-    holds round 4's standings alone, and round 3's results table is left standing."""
+    two pictures, 8807 (drivers) and 8808 (constructors), all in channel 701, the league keeping
+    only the latest. Round 4 is republished, as its approval does: round 4's standings are posted
+    afresh, and go up before round 3's message comes down. Round 3's message and round 4's own two
+    old pictures come down by one `delete_message` job, the channel's only one, and round 3's
+    standings ids are cleared. The standings channel holds round 4's new standings alone, and
+    round 3's results table is left standing."""
     league = await _league(tmp_path)
     await _keep_only_the_latest(league, raced=(LATER_ROUND_ID,))
+    async with get_connection(league.db_path) as db:
+        await set_standings_message_id_on(
+            db, DIVISION_ID, LATER_ROUND_ID, DRIVERS_GRAPHIC,
+            message_ids=json.dumps([DRIVERS_GRAPHIC]),
+        )
+        await set_standings_message_id_on(
+            db, DIVISION_ID, LATER_ROUND_ID, CONSTRUCTORS_GRAPHIC, STANDINGS_CONSTRUCTORS,
+            message_ids=json.dumps([CONSTRUCTORS_GRAPHIC]),
+        )
+        await db.commit()
+    standings = league.channel(STANDINGS_CHANNEL)
+    del standings.messages[OLD_LATER_STANDINGS]
+    standings.seed(DRIVERS_GRAPHIC, "round 4 drivers' standings graphic")
+    standings.seed(CONSTRUCTORS_GRAPHIC, "round 4 constructors' standings graphic")
     await _ask(league, round_id=LATER_ROUND_ID)
     await run_queue(league.bot)
 
@@ -1447,9 +1466,11 @@ async def test_with_only_the_latest_kept_a_round_s_standings_replace_the_previou
         ("delete", STANDINGS_CHANNEL, OLD_STANDINGS)
     )
     deleted = [json.loads(row["payload"]) for row in await step_rows(league.db_path)
-               if row["name"] == "delete_message" and row["done_at"] is not None]
-    assert any(job["message_id"] == OLD_STANDINGS and job["channel_id"] == STANDINGS_CHANNEL
-               for job in deleted)
+               if row["name"] == "delete_message" and row["done_at"] is not None
+               and json.loads(row["payload"])["channel_id"] == STANDINGS_CHANNEL]
+    assert [set(job["message_ids"]) for job in deleted] == [
+        {OLD_STANDINGS, DRIVERS_GRAPHIC, CONSTRUCTORS_GRAPHIC}
+    ]
     assert set(league.channel(STANDINGS_CHANNEL).messages) == {latest}
     assert await get_standings_message_id(league.db_path, DIVISION_ID, ROUND_ID) is None
     assert await get_standings_message_ids(league.db_path, DIVISION_ID, ROUND_ID) is None
@@ -1998,6 +2019,7 @@ async def _drawn(league: _League, tmp_path: Any, picture: str, *,
     return patch.object(ImageRenderService, "render", new=_render)
 
 
+@pytest.mark.xfail(strict=True, reason=MESSAGE_IDS)
 async def test_a_drawn_table_s_id_is_saved_with_its_post_and_the_old_table_deleted_by_a_job(
     tmp_path,
 ):
@@ -2020,7 +2042,7 @@ async def test_a_drawn_table_s_id_is_saved_with_its_post_and_the_old_table_delet
     assert await stopped_job(league.db_path) is None
     assert set(league.channel(RESULTS_CHANNEL).messages) == {new}
     deletes = [row for row in await step_rows(league.db_path) if row["name"] == "delete_message"
-               and json.loads(row["payload"])["message_id"] == OLD_RESULTS]
+               and OLD_RESULTS in json.loads(row["payload"])["message_ids"]]
     assert len(deletes) == 1 and deletes[0]["done_at"] is not None
 
 
@@ -2088,6 +2110,7 @@ async def test_standings_whose_channel_moved_are_posted_afresh_and_the_old_delet
     assert await _standings_posted_in(league.db_path) == NEW_STANDINGS_CHANNEL
 
 
+@pytest.mark.xfail(strict=True, reason=MESSAGE_IDS)
 @pytest.mark.parametrize("present, posted_in", [
     pytest.param(STANDINGS_CHANNEL, None, id="kept"),
     pytest.param(NEW_STANDINGS_CHANNEL, STANDINGS_CHANNEL, id="moved"),
@@ -2120,22 +2143,23 @@ async def test_a_standings_picture_s_old_message_is_deleted_by_a_job_of_its_own(
         *pictures, OLD_LATER_STANDINGS,
     }
     deletes = [row for row in await step_rows(league.db_path) if row["name"] == "delete_message"
-               and json.loads(row["payload"])["message_id"] == OLD_STANDINGS]
+               and OLD_STANDINGS in json.loads(row["payload"])["message_ids"]]
     assert len(deletes) == 1 and deletes[0]["done_at"] is not None
     assert league.events.index(("send", present, pictures[0])) < league.events.index(
         ("delete", STANDINGS_CHANNEL, OLD_STANDINGS)
     )
 
 
+@pytest.mark.xfail(strict=True, reason=ONE_DELETE_JOB)
 async def test_a_refused_delete_of_an_old_standings_picture_stops_the_queue_keeping_both(
     tmp_path,
 ):
     """Round 3's standings stand as two pictures, 8807 (drivers) and 8808 (constructors), each
     recorded. They are drawn again, and Discord refuses to delete the old ones: the queue stops
-    at the first `delete_message` job, the drivers' 8807, the old pictures and the new standing
-    together, and the new pictures' ids saved with their post. A league admin discards it, the
-    queue stops again at the constructors' 8808, and the admin discards that too: the outcome
-    links the old picture left standing."""
+    once, at the one `delete_message` job carrying 8807 and 8808, its notice saying 2 earlier
+    messages could not be deleted, the old pictures and the new standing together, and the new
+    pictures' ids saved with their post. A league admin discards it once: nothing else stops,
+    both old pictures stand, and the outcome links each of them."""
     league = await _built_league(tmp_path)
     async with get_connection(league.db_path) as db:
         await set_standings_message_id_on(
@@ -2150,7 +2174,7 @@ async def test_a_refused_delete_of_an_old_standings_picture_stops_the_queue_keep
     standings = league.channel(STANDINGS_CHANNEL)
     standings.seed(DRIVERS_GRAPHIC, "drivers' standings graphic")
     standings.seed(CONSTRUCTORS_GRAPHIC, "constructors' standings graphic")
-    old_link = standings.messages[DRIVERS_GRAPHIC].jump_url
+    old_links = [standings.messages[i].jump_url for i in (DRIVERS_GRAPHIC, CONSTRUCTORS_GRAPHIC)]
     standings.delete_fails = http_error(discord.Forbidden, status=403, text="Missing Permissions")
     with await _drawn(league, tmp_path, "standings"):
         interaction = await _ask(league)
@@ -2158,7 +2182,10 @@ async def test_a_refused_delete_of_an_old_standings_picture_stops_the_queue_keep
 
     job = await stopped_job(league.db_path)
     assert job is not None and job["name"] == "delete_message"
-    assert json.loads(job["payload"])["message_id"] == DRIVERS_GRAPHIC
+    assert set(json.loads(job["payload"])["message_ids"]) == {
+        DRIVERS_GRAPHIC, CONSTRUCTORS_GRAPHIC,
+    }
+    assert "2 earlier messages could not be deleted" in await _stop_notice(league)
     drivers, constructors = league.sent_to(STANDINGS_CHANNEL)
     assert {DRIVERS_GRAPHIC, CONSTRUCTORS_GRAPHIC, drivers, constructors} <= set(
         standings.messages
@@ -2166,14 +2193,90 @@ async def test_a_refused_delete_of_an_old_standings_picture_stops_the_queue_keep
     assert await _standings_ids(league.db_path) == (drivers, constructors)
 
     await discard_job(league.bot)
+    assert await stopped_job(league.db_path) is None
+    reply = updated_reply(interaction)
+    assert all(link in reply for link in old_links)
+    assert {DRIVERS_GRAPHIC, CONSTRUCTORS_GRAPHIC} <= set(standings.messages)
+
+
+#: Round 3's Feature Race table as three chunks, seeded as posted just now.
+YOUNG_CHUNKS = (8811, 8812, 8813)
+
+
+async def _results_as_young_chunks(league: _League) -> tuple[int, ...]:
+    """Round 3's Feature Race table standing in channel 700 as three chunks posted at the
+    queue's present time, recorded as the session's messages in place of 8800, which is gone;
+    gives back their ids."""
+    results = league.channel(RESULTS_CHANNEL)
+    del results.messages[OLD_RESULTS]
+    chunks = tuple(results.seed(i, "provisional results", at=NOW) for i in YOUNG_CHUNKS)
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "UPDATE session_results SET results_message_id = ?, results_message_ids = ? "
+            "WHERE round_id = ?",
+            (chunks[0], json.dumps(list(chunks)), ROUND_ID),
+        )
+        await db.commit()
+    return chunks
+
+
+@pytest.mark.xfail(strict=True, reason=ONE_DELETE_JOB)
+async def test_an_old_table_s_young_chunks_are_deleted_in_one_job_and_one_request(tmp_path):
+    """Round 3's Feature Race table stands in channel 700 as three chunks posted just now, and the
+    bot may manage the channel's messages. It is posted again: the new table goes out first, then
+    one `delete_message` job carries the three old chunks, and they go in one bulk request, none
+    deleted on its own."""
+    league = await _league(tmp_path)
+    chunks = await _results_as_young_chunks(league)
+    results = league.channel(RESULTS_CHANNEL)
+    messages = [results.messages[i] for i in chunks]
+    await _ask(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    deletes = [json.loads(row["payload"]) for row in await step_rows(league.db_path)
+               if row["name"] == "delete_message"
+               and json.loads(row["payload"])["channel_id"] == RESULTS_CHANNEL]
+    assert [job["message_ids"] for job in deletes] == [list(chunks)]
+    assert results.bulk_calls == [list(chunks)]
+    assert all(message.delete.await_count == 0 for message in messages)
+    [new] = league.sent_to(RESULTS_CHANNEL)
+    assert set(results.messages) == {new}
+    assert league.events.index(("send", RESULTS_CHANNEL, new)) < league.events.index(
+        ("delete", RESULTS_CHANNEL, chunks[0]))
+
+
+@pytest.mark.xfail(strict=True, reason=ONE_DELETE_JOB)
+async def test_a_retried_delete_deletes_only_what_the_last_try_left(tmp_path):
+    """Round 3's Feature Race table stands in channel 700 as three chunks posted just now. It is
+    posted again, and Discord refuses the bulk request for the old chunks, then refuses to delete
+    the second and third on their own: the first is deleted and the queue stops at the
+    `delete_message` job. The fault is lifted and a league manager presses Retry: one bulk
+    request carries the second and third chunks alone, and the change ends with only the new
+    table standing."""
+    league = await _league(tmp_path)
+    first, second, third = await _results_as_young_chunks(league)
+    results = league.channel(RESULTS_CHANNEL)
+    refused = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    results.bulk_fails = http_error(status=500, text="Discord failed")
+    deletes = {i: results.messages[i].delete.side_effect for i in (second, third)}
+    for i in (second, third):
+        results.messages[i].delete.side_effect = refused
+    await _ask(league)
+    await run_queue(league.bot)
+
     job = await stopped_job(league.db_path)
     assert job is not None and job["name"] == "delete_message"
-    assert json.loads(job["payload"])["message_id"] == CONSTRUCTORS_GRAPHIC
+    assert first not in results.messages and {second, third} <= set(results.messages)
 
-    await discard_job(league.bot)
+    results.bulk_fails = None
+    for i, delete in deletes.items():
+        results.messages[i].delete.side_effect = delete
+    await retry_job(league.bot)
+
     assert await stopped_job(league.db_path) is None
-    assert old_link in updated_reply(interaction)
-    assert DRIVERS_GRAPHIC in standings.messages
+    assert results.bulk_calls[-1] == [second, third]
+    assert set(results.messages) == set(league.sent_to(RESULTS_CHANNEL))
 
 
 async def test_a_standings_picture_s_id_is_saved_with_its_mark(tmp_path):
