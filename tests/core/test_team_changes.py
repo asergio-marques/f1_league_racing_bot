@@ -180,6 +180,7 @@ _STANDING = {
     "Reserve": ("Reserve", None),
 }
 
+
 async def _no_live_season(league):
     """Season 3 completed: the server holds no live season, as between seasons."""
     await league.write("UPDATE seasons SET status = 'COMPLETED', stage = 'COMPLETED'")
