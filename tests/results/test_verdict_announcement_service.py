@@ -1,5 +1,6 @@
-"""Tests for verdict_announcement_service: the penalty wording, the repair hint and the round's
-label. The sanction's card and its banner are posted by queued jobs (#439, slice 6b), pinned in
+"""Tests for verdict_announcement_service: the penalty wording, the repair hint, the round's
+label, and whether a round's banner stands last in its division's verdicts channel. The
+sanction's card and its banner are posted by queued jobs (#439, slice 6b), pinned in
 tests/attendance/test_attendance_sync.py."""
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.results.services.review.verdict_announcement_service import (
     describe_penalty,
     translate_penalty,
@@ -83,3 +85,74 @@ def test_a_round_label_without_a_round_number_says_the_round():
 
     assert _round_label(SimpleNamespace()) == "The round"
     assert _round_label(SimpleNamespace(round_number="not a number")) == "The round"
+
+
+# ---------------------------------------------------------------------------
+# Whether a round's banner stands last (#759)
+# ---------------------------------------------------------------------------
+
+#: The division's verdicts channel, and one it used before.
+VERDICTS, OLD_VERDICTS = 704, 799
+
+#: Each case: the banners recorded, oldest first, as (round number, channel, message id), and
+#: whether round 2's banner then stands last. Message ids of differing length are compared as
+#: numbers, never as text.
+STANDING = [
+    pytest.param([], False, id="no-banner"),
+    pytest.param([(1, VERDICTS, 900), (2, VERDICTS, 1000)], True,
+                 id="its-banner-is-the-latest"),
+    pytest.param([(2, VERDICTS, 900), (1, VERDICTS, 1000)], False,
+                 id="another-round-s-banner-came-later"),
+    pytest.param([(2, VERDICTS, 900), (1, OLD_VERDICTS, 1000)], True,
+                 id="a-later-banner-stands-in-another-channel"),
+    pytest.param([(1, VERDICTS, 900), (2, OLD_VERDICTS, 1000)], False,
+                 id="its-banner-is-in-a-channel-no-longer-used"),
+    pytest.param([(2, VERDICTS, 900), (1, VERDICTS, 950), (2, VERDICTS, 1000)], True,
+                 id="its-newer-banner-stands-last"),
+]
+
+
+@pytest.mark.xfail(strict=True, reason="#759: no check of whether a round's banner stands last")
+@pytest.mark.parametrize("banners, stands_last", STANDING)
+async def test_a_round_s_banner_stands_last_only_where_no_later_banner_stands_in_its_channel(
+    tmp_path, banners, stands_last,
+):
+    """Pro, of season 1, posts its verdicts in channel 704, and used 799 before; its rounds 1 and
+    2 are final. The banners of *banners* are recorded, in that order. Round 2's banner stands
+    last only where its latest banner is in 704 and no banner recorded in 704 has a larger
+    message id, judged from the records alone."""
+    from leaguebot.results.services.review.verdict_announcement_service import (
+        _round_banner_stands_last_on,
+    )
+
+    path = str(tmp_path / "banners.db")
+    await run_migrations(path)
+    async with get_connection(path) as db:
+        await db.execute(
+            "INSERT INTO seasons (id, season_number, start_date, status, stage) "
+            "VALUES (1, 1, '2026-01-01', 'ACTIVE', 'ONGOING')"
+        )
+        await db.execute(
+            "INSERT INTO divisions (id, season_id, name, tier, mention_role_id) "
+            "VALUES (11, 1, 'Pro', 1, 555)"
+        )
+        for number in (1, 2):
+            await db.execute(
+                "INSERT INTO rounds (id, division_id, round_number, format, track_name, "
+                "scheduled_at, status) VALUES (?, 11, ?, 'NORMAL', 'Silverstone', ?, 'FINAL')",
+                (number, number, f"2026-09-0{number}T18:00:00+00:00"),
+            )
+        await db.execute(
+            "INSERT INTO division_results_config (division_id, reserves_in_standings, "
+            "penalty_channel_id) VALUES (11, 1, ?)",
+            (str(VERDICTS),),
+        )
+        for number, channel, message in banners:
+            await db.execute(
+                "INSERT INTO verdict_banner_messages (round_id, channel_id, message_id, "
+                "posted_at) VALUES (?, ?, ?, '2026-09-10T12:00:00+00:00')",
+                (number, str(channel), str(message)),
+            )
+        await db.commit()
+
+        assert await _round_banner_stands_last_on(db, 2) is stands_last
