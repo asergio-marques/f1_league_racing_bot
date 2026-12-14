@@ -849,6 +849,7 @@ async def test_a_purge_naming_no_channel_passes_over_one_it_cannot_clear_and_nam
     assert "passed over: <#701>" in line
 
 
+@pytest.mark.xfail(strict=True, reason="#637: a discarded delete is counted as message(s)")
 async def test_a_purge_writes_one_log_line_with_its_counts_and_names_a_discarded_delete(
     purge_league,
 ):
@@ -856,7 +857,8 @@ async def test_a_purge_writes_one_log_line_with_its_counts_and_names_a_discarded
     record of, then A and then B; Discord refuses to delete A. Admin confirms a purge of 700: B
     is deleted, the hub panel is left, and the queue stops at A's delete job, one job per
     message. Admin discards it: the purge completes with A and the hub panel standing, Admin's
-    reply names A as not deleted, and the log channel is sent one line for it naming Admin, the
+    reply names A as not deleted, "1 message could not be deleted and a league admin discarded the
+    job", with a link to A, and the log channel is sent one line for it naming Admin, the
     command and its success, channel 700, one message deleted and one that could not be."""
     from tests.support.change_queue import (
         discard_job,
@@ -890,7 +892,9 @@ async def test_a_purge_writes_one_log_line_with_its_counts_and_names_a_discarded
     assert names.count("delete_message") == 2
     assert purge_league.purged.messages == [a, panel]
     assert purge_league.purged.deleted == [b]
-    assert str(a.id) in updated_reply(interaction)
+    assert (
+        f"⚠️ 1 message could not be deleted and a league admin discarded the job: {a.jump_url}"
+    ) in updated_reply(interaction)
     [line] = _purge_lines(purge_league)
     assert "Admin" in line
     assert "<#700>" in line
