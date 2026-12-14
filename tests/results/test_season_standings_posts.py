@@ -18,6 +18,7 @@ that a posting raises where it cannot be made; what the standings *say* is cover
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -45,6 +46,10 @@ from tests.support.season_league import (
     season_league,
 )
 
+#: The queue's clock, as a job hands it to the opening and final standings.
+NOW = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)
+TAKES_NOW = "#637: the opening and final standings do not yet take the job's clock"
+
 
 def _hook(db_path):
     """The hook signup answers how a driver is named, as the builder signs it up."""
@@ -66,6 +71,7 @@ async def db_path(tmp_path):
     return path
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_the_opening_standings_are_posted_for_every_division(db_path):
     """Div A and Div B, one round and one seated driver each: each division's opening standings
     are posted once, under the opening's heading."""
@@ -78,7 +84,7 @@ async def test_the_opening_standings_are_posted_for_every_division(db_path):
     with first, second:
         for division_id in division_ids:
             await service.post_opening_standings(
-                _hook(db_path), guild_double(), db_path, division_id, as_text=False
+                _hook(db_path), guild_double(), db_path, division_id, now=NOW, as_text=False
             )
 
     assert standings.await_count == 2
@@ -88,6 +94,7 @@ async def test_the_opening_standings_are_posted_for_every_division(db_path):
     )
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_the_opening_standings_are_drawn_against_the_division_s_first_round(db_path):
     """Not because they stand after it — the grid of rounds is read from the calendar."""
     from leaguebot.results.services.standings import season_standings_posts as service
@@ -106,12 +113,13 @@ async def test_the_opening_standings_are_drawn_against_the_division_s_first_roun
     first, second = classification_posts(standings)
     with first, second:
         await service.post_opening_standings(
-            _hook(db_path), guild_double(), db_path, division_ids[0], as_text=False
+            _hook(db_path), guild_double(), db_path, division_ids[0], now=NOW, as_text=False
         )
 
     assert standings.await_args.args[2] == opener
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_a_division_with_no_rounds_posts_no_opening_standings(db_path):
     """Div A's only round deleted: its opening standings post nothing."""
     from leaguebot.results.services.standings import season_standings_posts as service
@@ -125,12 +133,13 @@ async def test_a_division_with_no_rounds_posts_no_opening_standings(db_path):
     first, second = classification_posts(standings)
     with first, second:
         await service.post_opening_standings(
-            _hook(db_path), guild_double(), db_path, division_ids[0], as_text=False
+            _hook(db_path), guild_double(), db_path, division_ids[0], now=NOW, as_text=False
         )
 
     assert standings.await_count == 0
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_the_opening_standings_post_reads_the_division_s_standings_channel(db_path):
     """Div A's standings channel (900) is set with `/division results-channel`, in the results
     module's own settings: the opening classification is posted there, both championships."""
@@ -147,7 +156,7 @@ async def test_the_opening_standings_post_reads_the_division_s_standings_channel
     first, second = classification_posts(standings)
     with first, second:
         await service.post_opening_standings(
-            _hook(db_path), guild, db_path, division_ids[0], as_text=False
+            _hook(db_path), guild, db_path, division_ids[0], now=NOW, as_text=False
         )
 
     standings.assert_awaited_once()
@@ -159,6 +168,7 @@ async def test_the_opening_standings_post_reads_the_division_s_standings_channel
     assert args[10] == "", "the opening carries no lifecycle label"
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_an_opening_standings_channel_set_and_gone_raises(db_path):
     """Div A's standings channel (900) has been deleted from the server: the job raises for
     the queue to stop on, rather than passing over the division in silence."""
@@ -173,12 +183,13 @@ async def test_an_opening_standings_channel_set_and_gone_raises(db_path):
     first, second = classification_posts(standings)
     with first, second, pytest.raises(StepFailedOnDiscord):
         await service.post_opening_standings(
-            _hook(db_path), guild, db_path, division_ids[0], as_text=False
+            _hook(db_path), guild, db_path, division_ids[0], now=NOW, as_text=False
         )
 
     standings.assert_not_awaited()
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_a_division_with_no_standings_channel_set_posts_no_opening_standings(
     tmp_path, monkeypatch,
 ):
@@ -194,7 +205,8 @@ async def test_a_division_with_no_standings_channel_set_posts_no_opening_standin
     for division in (PRO, AM):
         with in_a_job():
             await season_standings_posts.post_opening_standings(
-                _hook(league.db_path), league.guild, league.db_path, division, as_text=False,
+                _hook(league.db_path), league.guild, league.db_path, division, now=NOW,
+                as_text=False,
             )
 
     assert league.texts(DIVISIONS[PRO][3].standings)
@@ -232,6 +244,7 @@ def _final_inputs(round_id: int, division_id: int):
     )
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_the_final_standings_are_drawn_against_the_last_round_with_results(db_path):
     """The final standings *are* that round's classification, restated under their own heading.
     Div A's round 2 is its last round with results, as the completion's first save finds it: its
@@ -246,7 +259,7 @@ async def test_the_final_standings_are_drawn_against_the_last_round_with_results
     inputs = _final_inputs(second, division_ids[0])
     with first, last, inputs[0], inputs[1]:
         await service.post_final_standings(
-            _hook(db_path), guild_double(), db_path, division_ids[0], second, as_text=False
+            _hook(db_path), guild_double(), db_path, division_ids[0], second, now=NOW, as_text=False
         )
 
     assert standings.await_args.args[2] == second
@@ -254,6 +267,7 @@ async def test_the_final_standings_are_drawn_against_the_last_round_with_results
     assert standings.await_args.kwargs["occasion"] is ClassificationOccasion.SEASON_FINAL
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_the_final_standings_stand_beside_the_last_round_s_and_replace_nothing(db_path):
     """Div A's round 2 has its standings posted as message 9100, recorded against it. The final
     standings are posted as text: a new message is sent beside it, and 9100 is neither edited
@@ -277,7 +291,7 @@ async def test_the_final_standings_stand_beside_the_last_round_s_and_replace_not
     with first, second:
         with in_a_job():
             await service.post_final_standings(
-                _hook(db_path), guild, db_path, division_id, round_id, as_text=True
+                _hook(db_path), guild, db_path, division_id, round_id, now=NOW, as_text=True
             )
 
     channel.send.assert_awaited()
@@ -287,6 +301,7 @@ async def test_the_final_standings_stand_beside_the_last_round_s_and_replace_not
     assert await get_standings_message_id(db_path, division_id, round_id) == 9100
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_final_standings_whose_channel_was_deleted_raise(db_path):
     """Div A's standings channel (900) has been deleted from the server: the job raises for the
     queue to stop on."""
@@ -303,12 +318,13 @@ async def test_final_standings_whose_channel_was_deleted_raise(db_path):
     inputs = _final_inputs(round_id, division_ids[0])
     with first, second, inputs[0], inputs[1], pytest.raises(StepFailedOnDiscord):
         await service.post_final_standings(
-            _hook(db_path), guild, db_path, division_ids[0], round_id, as_text=False
+            _hook(db_path), guild, db_path, division_ids[0], round_id, now=NOW, as_text=False
         )
 
     standings.assert_not_awaited()
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_the_final_standings_record_no_message_id(db_path):
     """The final standings of Div A, drawn against its round 2, go out as message 9200 through
     results' posting that records nothing, asked to post afresh as the final classification:
@@ -326,7 +342,7 @@ async def test_the_final_standings_record_no_message_id(db_path):
         "leaguebot.results.services.publishing.results_post_service.produce_standings", produce
     ):
         await service.post_final_standings(
-            _hook(db_path), guild_double(), db_path, division_id, round_id, as_text=False
+            _hook(db_path), guild_double(), db_path, division_id, round_id, now=NOW, as_text=False
         )
 
     produce.assert_awaited_once()
@@ -336,6 +352,7 @@ async def test_the_final_standings_record_no_message_id(db_path):
     assert await get_standings_message_id(db_path, division_id, round_id) is None
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_a_part_posted_final_standings_is_kept_and_removed_by_the_next_try(db_path):
     """Div A's final standings are posted in part: message 9201 went out and the rest was
     refused. The job raises with 9201 to keep; the next try, handed it, removes 9201 from the
@@ -362,20 +379,21 @@ async def test_a_part_posted_final_standings_is_kept_and_removed_by_the_next_try
     ):
         with pytest.raises(StepFailedOnDiscord) as failed:
             await service.post_final_standings(
-                _hook(db_path), guild, db_path, division_id, round_id, as_text=False
+                _hook(db_path), guild, db_path, division_id, round_id, now=NOW, as_text=False
             )
         assert failed.value.result == {"new": [9201], "channel_id": 900}
         remove.assert_not_awaited()
 
         await service.post_final_standings(
             _hook(db_path), guild, db_path, division_id, round_id,
-            as_text=True, kept=failed.value.result,
+            now=NOW, as_text=True, kept=failed.value.result,
         )
 
-    remove.assert_awaited_once_with(channel, [9201])
+    remove.assert_awaited_once_with(channel, [9201], now=NOW)
     assert produce.await_count == 2
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_the_earlier_try_s_picture_lines_stay_on_what_a_removal_returns(db_path):
     """The earlier try left message 9201 posted in part and kept the line of a picture Discord
     refused. Taking 9201 down, `remove_earlier_try` returns what the job keeps, naming nothing
@@ -393,16 +411,17 @@ async def test_the_earlier_try_s_picture_lines_stay_on_what_a_removal_returns(db
     removals = "leaguebot.results.services.publishing.results_post_service.remove_part_posted_messages"
 
     with patch(removals, AsyncMock(return_value=([], []))):
-        removed = await service.remove_earlier_try(guild, kept)
+        removed = await service.remove_earlier_try(guild, kept, now=NOW)
     assert removed == {"new": [], "channel_id": 900, DRAWN_LINES: [line]}
 
     with patch(removals, AsyncMock(return_value=([9201], [RuntimeError("Missing Permissions")]))):
         with pytest.raises(StepFailedOnDiscord) as stopped:
-            await service.remove_earlier_try(guild, kept)
+            await service.remove_earlier_try(guild, kept, now=NOW)
     assert stopped.value.result["new"] == [9201]
     assert drawn_lines_kept(stopped.value.result) == (line,)
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_the_final_standings_keep_the_earlier_try_s_picture_lines_when_this_try_fails(
     db_path,
 ):
@@ -432,14 +451,16 @@ async def test_the_final_standings_keep_the_earlier_try_s_picture_lines_when_thi
     ):
         with pytest.raises(StepFailedOnDiscord) as stopped:
             await service.post_final_standings(
-                _hook(db_path), guild, db_path, division_id, round_id, as_text=True, kept=kept,
+                _hook(db_path), guild, db_path, division_id, round_id, now=NOW, as_text=True,
+                kept=kept,
             )
 
-    remove.assert_awaited_once_with(channel, [9201])
+    remove.assert_awaited_once_with(channel, [9201], now=NOW)
     assert stopped.value.result["new"] == []
     assert drawn_lines_kept(stopped.value.result) == (line,)
 
 
+@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_a_final_standings_channel_never_set_posts_nothing(db_path):
     """Div A was never given a standings channel: its final standings post nothing and raise
     nothing."""
@@ -461,7 +482,7 @@ async def test_a_final_standings_channel_never_set_posts_nothing(db_path):
     inputs = _final_inputs(round_id, division_id)
     with first, second, inputs[0], inputs[1]:
         await service.post_final_standings(
-            _hook(db_path), guild_double(), db_path, division_id, round_id, as_text=False
+            _hook(db_path), guild_double(), db_path, division_id, round_id, now=NOW, as_text=False
         )
 
     standings.assert_not_awaited()
