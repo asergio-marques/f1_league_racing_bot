@@ -702,6 +702,11 @@ def _link(channel_id: int, message_id: int) -> str:
     return f"https://discord.com/channels/{SERVER_ID}/{channel_id}/{message_id}"
 
 
+#: What is not yet true of the switch-off's line naming what it left (#637).
+_PLURAL = "#637: the switch-off names what it left as message(s)"
+
+
+@pytest.mark.xfail(strict=True, reason=_PLURAL)
 async def test_a_verdict_left_standing_is_linked_not_counted(tmp_path) -> None:
     """**What the bot could not remove is named, with a link** (decided 2026-09-21, #189).
 
@@ -719,7 +724,7 @@ async def test_a_verdict_left_standing_is_linked_not_counted(tmp_path) -> None:
 
     assert discarded == 1
     assert "1 verdict(s) removed" in reply
-    assert "1 message(s) could not be removed" in reply
+    assert "1 message could not be removed — delete it by hand" in reply
     assert _left_standing(reply) == [_link(VERDICTS_CHANNEL_ID, 5001)]
     assert cog.bot.channels[VERDICTS_CHANNEL_ID].deleted_messages == [6001]
 
@@ -828,6 +833,7 @@ async def test_an_open_submission_channel_is_closed(tmp_path) -> None:
     assert submission_channel.deleted is True
 
 
+@pytest.mark.xfail(strict=True, reason=_PLURAL)
 async def test_a_guild_out_of_cache_still_erases_the_rows(tmp_path) -> None:
     """A bot that cannot reach the messages is not a reason to half-erase the season.
 
@@ -844,7 +850,7 @@ async def test_a_guild_out_of_cache_still_erases_the_rows(tmp_path) -> None:
     assert await _count(db_path, "session_results") == 0
     assert await _count(db_path, "driver_standings_snapshots") == 0
     reply = updated_reply(interaction)
-    assert "3 message(s) could not be removed" in reply
+    assert "3 messages could not be removed — delete them by hand" in reply
     assert sorted(_left_standing(reply)) == sorted([
         _link(RESULTS_CHANNEL_ID, 1000),
         _link(STANDINGS_CHANNEL_ID, 2000),

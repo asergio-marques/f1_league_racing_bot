@@ -19,6 +19,7 @@ record what was deleted from them.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -703,13 +704,23 @@ async def test_turning_results_off_deletes_a_session_cancelled_line(tmp_path):
     assert 1500 in _deleted(bot, RESULTS_CHANNEL_ID)
 
 
+#: What is not yet true of the switch-off's line naming what it left (#637).
+_PLURAL = "#637: the switch-off names what it left as message(s)"
+
+
+@pytest.mark.xfail(strict=True, reason=_PLURAL)
 async def test_a_removal_discord_refuses_stops_the_queue_and_once_discarded_is_linked_not_counted(
-    tmp_path,
+    tmp_path, caplog,
 ):
     """A removal Discord refuses stops the queue and is tried again a minute on, like any job (owner,
     2026-10-02, withdrawing "Try once"); once a league admin discards it, its message is linked for
     removal by hand and not counted. The stop notice and the Discard line name the job by what it
-    removes and that message's link, so a manager knows what to fix before pressing Retry."""
+    removes and that message's link, so a manager knows what to fix before pressing Retry. The
+    failure the host's log records reads "1 message could not be removed", and the reply's line
+    "1 message could not be removed — delete it by hand"."""
+    from leaguebot.framework.models.change import StepFailedOnDiscord
+
+    caplog.set_level(logging.DEBUG)
     seeded = await _seed(tmp_path)
     await _announce_verdicts(seeded.db_path)
     bot = _league(seeded.db_path)
@@ -729,6 +740,10 @@ async def test_a_removal_discord_refuses_stops_the_queue_and_once_discarded_is_l
     await run_queue(bot)
     assert bot.channels[VERDICTS_CHANNEL_ID].attempts.count(5001) == 2
     assert (await _change(seeded.db_path, "module.off:results"))["state"] == "RUNNING"
+    assert {
+        record.exc_info[1].reason for record in caplog.records
+        if record.exc_info and isinstance(record.exc_info[1], StepFailedOnDiscord)
+    } == {"1 message could not be removed"}
 
     await discard_job(bot)
 
@@ -738,11 +753,12 @@ async def test_a_removal_discord_refuses_stops_the_queue_and_once_discarded_is_l
     reply = updated_reply(interaction)
     assert "1 verdict(s) removed" in reply
     assert (
-        "⚠️ 1 message(s) could not be removed — delete them by hand:\n"
+        "⚠️ 1 message could not be removed — delete it by hand:\n"
         + _link(VERDICTS_CHANNEL_ID, 5001)
     ) in reply
 
 
+@pytest.mark.xfail(strict=True, reason=_PLURAL)
 async def test_messages_left_standing_are_listed_in_the_reply_and_the_closing_line_with_their_links(  # noqa: E501
     tmp_path,
 ):
@@ -765,7 +781,7 @@ async def test_messages_left_standing_are_listed_in_the_reply_and_the_closing_li
     links = {_link(RESULTS_CHANNEL_ID, 1000), _link(STANDINGS_CHANNEL_ID, 2000),
              _link(STANDINGS_CHANNEL_ID, 4000)}
     reply = updated_reply(interaction)
-    head = "⚠️ 3 message(s) could not be removed — delete them by hand:\n"
+    head = "⚠️ 3 messages could not be removed — delete them by hand:\n"
     assert head in reply
     assert set(reply.split(head, 1)[1].splitlines()[:3]) == links
     closing = await _line_starting(bot, f"{NAMED} | /module disable results | Messages removed")
@@ -1292,6 +1308,7 @@ async def test_an_outcome_after_a_restart_is_left_to_the_log_channel(tmp_path):
     await _line_starting(bot, f"{NAMED} | /module disable results | Messages removed")
 
 
+@pytest.mark.xfail(strict=True, reason=_PLURAL)
 async def test_a_server_out_of_cache_erases_the_rows_and_names_every_message_left_standing(
     tmp_path,
 ):
@@ -1314,7 +1331,7 @@ async def test_a_server_out_of_cache_erases_the_rows_and_names_every_message_lef
     assert await _count(seeded.db_path, "penalty_records") == 0
     reply = updated_reply(interaction)
     assert "0 results and standings message(s)" in reply
-    head = "⚠️ 3 message(s) could not be removed — delete them by hand:\n"
+    head = "⚠️ 3 messages could not be removed — delete them by hand:\n"
     assert head in reply
     assert set(reply.split(head, 1)[1].splitlines()[:3]) == {
         _link(RESULTS_CHANNEL_ID, 1000),
