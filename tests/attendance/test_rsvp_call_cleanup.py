@@ -575,8 +575,9 @@ async def test_each_check_in_message_s_channel_is_saved_with_it(tmp_path):
 async def test_a_call_whose_channel_is_gone_names_each_message_left_by_its_link(tmp_path):
     """Pro's check-in channel was deleted with round 3's call, last notice and announcement in
     it. Taking the call down raises `StepFailedOnDiscord` chained from no Discord failure, so the
-    stop notice reads its reason: "3 messages of the check-in call for round … could not be
-    deleted", with a link to each of the three, never "message(s)" or bare ids."""
+    stop notice reads its reason: "3 messages of the check-in call for round 3 of **Pro** could
+    not be deleted", the round as the league knows it, with a link to each of the three, never
+    "message(s)", the round's internal number or bare ids."""
     from leaguebot.attendance.services.check_in.check_in_clean_up import check_in_deletes
     from leaguebot.framework.models.change import StepFailedOnDiscord
 
@@ -588,8 +589,38 @@ async def test_a_call_whose_channel_is_gone_names_each_message_left_by_its_link(
 
     reason = raised.value.reason
     assert raised.value.__cause__ is None
-    assert reason.startswith("3 messages of the check-in call for round "), reason
+    assert reason.startswith(
+        "3 messages of the check-in call for round 3 of **Pro** could not be deleted ("
+    ), reason
     assert "message(s)" not in reason and "ids" not in reason, reason
     links = [f"https://discord.com/channels/{SERVER_ID}/{CHECK_IN}/{each}"
              for each in CALL_MESSAGES]
     assert all(link in reason for link in links), reason
+
+
+async def test_a_vanished_call_s_messages_left_are_linked_in_the_log(tmp_path):
+    """Pro's check-in channel was deleted with round 3's call in it, so the call is one nobody
+    can see. What a stop leaves of it (`forget_vanished_call`) drops the call's record and queues
+    the log line naming the messages it could not delete: each by its link, not a bare id."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from leaguebot.attendance.services.check_in.check_in_clean_up import forget_vanished_call
+
+    league = await ongoing_league(tmp_path, attendance=True)
+    league.remove_channel(CHECK_IN)
+    router = MagicMock(queue_log_on=AsyncMock())
+    row = {"division_name": "Pro", "round_number": 3}
+
+    forget = await forget_vanished_call(
+        SimpleNamespace(bot=league.bot), league.bot.attendance_service, router, row, ROUND_3, PRO,
+    )
+    async with get_connection(league.db_path) as db:
+        await forget(db)
+        await db.commit()
+
+    [(_db, line), ] = [call.args for call in router.queue_log_on.await_args_list]
+    assert line.startswith("ATTENDANCE | check-in call | NOT DELETED\n"), line
+    links = [f"https://discord.com/channels/{SERVER_ID}/{CHECK_IN}/{each}"
+             for each in CALL_MESSAGES]
+    assert f"  messages: {', '.join(links)}\n" in line, line
+    assert await _call_row(league) == []
