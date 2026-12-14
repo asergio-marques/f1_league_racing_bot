@@ -4067,7 +4067,6 @@ def _job_in_hand(api, ran: list) -> tuple[Any, asyncio.Event, asyncio.Event]:
     return _type("first", steps=[api.Step("f", api.StepKind.ACT, _slow)]), running, may_end
 
 
-@pytest.mark.xfail(strict=True, reason="#826: the change queue cannot stand still yet")
 async def test_standing_still_waits_for_the_job_in_hand_and_runs_no_other(env):
     """A restore is being staged while the worker runs a job of one change, a second change
     waiting behind it on the lane. Standing still does not return until that job ends, then says
@@ -4099,7 +4098,6 @@ async def test_standing_still_waits_for_the_job_in_hand_and_runs_no_other(env):
         await maybe_await(queue.stop())
 
 
-@pytest.mark.xfail(strict=True, reason="#826: the change queue cannot stand still yet")
 async def test_standing_still_gives_up_after_its_limit(env):
     """The job in hand does not end within the limit: standing still gives up and says the queue
     is not still, and the job is not cut off. Once the queue is resumed the job ends and its change
@@ -4129,7 +4127,6 @@ async def test_standing_still_gives_up_after_its_limit(env):
     assert ran == ["first"]
 
 
-@pytest.mark.xfail(strict=True, reason="#826: the change queue cannot stand still yet")
 async def test_an_event_s_ask_while_standing_still_is_held_and_acted_on_at_resume(env):
     """While the queue stands still, Discord reports an event and the bot asks its change, with no
     member's interaction. Nothing is saved and the call waits; once the queue is resumed the change
@@ -4152,7 +4149,6 @@ async def test_an_event_s_ask_while_standing_still_is_held_and_acted_on_at_resum
     assert ran == ["a"]
 
 
-@pytest.mark.xfail(strict=True, reason="#826: the change queue cannot stand still yet")
 async def test_a_typed_message_s_ask_while_standing_still_is_dropped_and_logged_on_the_host(
     env, caplog
 ):
@@ -4185,7 +4181,6 @@ async def test_a_typed_message_s_ask_while_standing_still_is_dropped_and_logged_
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#826: the change queue cannot stand still yet")
 async def test_a_member_s_ask_while_standing_still_is_refused_with_the_reason_and_recorded(env):
     """While the queue stands still, a member's request admitted just before reaches the queue
     with its interaction. It is refused at once with the standstill's reason, seen by the member
@@ -4210,7 +4205,6 @@ async def test_a_member_s_ask_while_standing_still_is_refused_with_the_reason_an
 
 
 @pytest.mark.parametrize("asked_by", ["member", "event"])
-@pytest.mark.xfail(strict=True, reason="#826: the change queue cannot stand still yet")
 async def test_an_ask_past_the_hold_meets_the_flag_under_the_asking_lock(env, asked_by):
     """A request is past the hold and its check is running when the queue stands still; the check
     then passes. A member's request is refused with the standstill's reason and nothing is saved;
@@ -4255,7 +4249,6 @@ async def test_an_ask_past_the_hold_meets_the_flag_under_the_asking_lock(env, as
         assert ran == ["a"]
 
 
-@pytest.mark.xfail(strict=True, reason="#826: the change queue cannot stand still yet")
 async def test_a_queue_resumed_runs_what_waited(env):
     """A change is saved, then the queue stands still before the worker starts: the worker starts
     nothing. Once the queue is resumed the worker runs the change."""
@@ -4283,7 +4276,6 @@ async def test_a_queue_resumed_runs_what_waited(env):
     assert ran == ["a"]
 
 
-@pytest.mark.xfail(strict=True, reason="#826: the change queue cannot stand still yet")
 async def test_resuming_leaves_the_start_up_hold_in_place(env):
     """The queue is held for the start-up sweep, then stood still and resumed before the sweep
     ends. An event's request still waits for the sweep, and is saved once it ends."""
