@@ -23,7 +23,14 @@ from typing import Any, TypeVar
 import discord
 
 from leaguebot.framework.db.database import get_connection
-from leaguebot.core.models.channel_needs import EMBED, SEND, VIEW, Needs, attaching
+from leaguebot.core.models.channel_needs import (
+    EMBED,
+    SEND,
+    VIEW,
+    Needs,
+    attaching,
+    other_ways_out,
+)
 from leaguebot.core.models.division import Division
 from leaguebot.core.models.round import Round, RoundLead, RoundStatus
 from leaguebot.core.services.seasons.approval_window_service import calendar_faults
@@ -219,7 +226,8 @@ async def channel_fault(
     if presence.state is PresenceState.UNUSABLE:
         return (
             f"{owner} is missing permissions the bot needs there: "
-            f"{', '.join(presence.missing)} — give the bot them, or `{command}`."
+            f"{', '.join(presence.missing)} — give the bot them{other_ways_out(presence.missing)}, "
+            f"or `{command}`."
         )
     return None
 

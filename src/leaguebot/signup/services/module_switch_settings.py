@@ -431,7 +431,8 @@ def module_on_signup(
         not_saved=_still_off,
         before=(
             kept_channels_check(
-                kept_channels, command=_ENABLE_COMMAND, channel_uses_read=channel_uses_read
+                lambda: kept_channels(config), command=_ENABLE_COMMAND,
+                channel_uses_read=channel_uses_read
             ),
             _record_permissions(config),
             _restore_permissions(),

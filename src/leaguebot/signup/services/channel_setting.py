@@ -12,7 +12,8 @@ for it: where the stored signup channel is no longer on the server, the league m
 mid-season), signup configured, the
 channel not doing another job, then the bot's permission on the new channel and on the old one
 it is to clear. The new channel is judged against everything the bot needs of it
-(`channel_needs`: posting there and setting who may see it), in the words every channel check
+(`channel_needs`: posting there, pinging the base role there and setting who may see it), in the
+words every channel check
 gives (`unusable_refusal`), a channel deleted meanwhile refused as no longer on the server. Setting
 who may see a channel needs both Manage Channel and Manage Permissions, and the old channel,
 where it is not the new one, is judged for that pair alone, so that a move Discord will refuse for
@@ -95,7 +96,7 @@ from leaguebot.framework.services.posting.standing_posts import posted_in
 from leaguebot.framework.utils.interaction_errors import describe_fault
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.utils.log_lines import NOT_SET, replaced
-from leaguebot.signup.services.channel_uses import channel_needs
+from leaguebot.signup.services.channel_uses import base_role_of, channel_needs
 from leaguebot.signup.services.closing_steps import CLOSED_NOTICE, POST_CLOSED
 from leaguebot.signup.services.information_post import post_information
 from leaguebot.signup.services.signup_module_service import signup_channel_overwrites
@@ -490,7 +491,11 @@ def channel_setting(
         guild = await league_guild(ctx.bot)
         if guild is None:
             raise RuntimeError("the league's server is not in the cache")
-        unusable = await unusable_refusal(guild, new_id, channel_needs(), ChannelUse("signup"))
+        server = await config.get_server_config()
+        base_role = base_role_of(guild, None if server is None else server.base_role_id)
+        unusable = await unusable_refusal(
+            guild, new_id, channel_needs(base_role), ChannelUse("signup")
+        )
         if unusable is not None:
             return Verdict.refuse(unusable)
         old_id = held.signup_channel_id

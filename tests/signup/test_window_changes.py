@@ -75,9 +75,6 @@ OLD_SIGNUP_CHANNEL = 621
 #: The permissions the bot needs on the signup channel to post the Sign Up button: the post is
 #: plain text (#825), so Embed Links is not among them.
 NEEDED = ("**View Channel**", "**Send Messages**")
-#: Why the tests of the signup channel's needs fail until #825 is built.
-NOT_YET_NEEDS = ("#825: the signup channel still needs Embed Links, and the bot's leave to ping "
-                 "the base role is not checked")
 #: The permission Discord names for pinging a role that does not allow anyone to mention it.
 MENTION_ANY_ROLE = "Mention @everyone, @here and All Roles"
 
@@ -369,7 +366,6 @@ async def test_an_opening_takes_down_the_closed_notice_a_move_carried_since_it_w
     assert "could not be deleted" not in updated_reply(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS)
 async def test_signup_open_without_the_bot_s_permissions_is_refused_naming_them(tmp_path):
     """The bot may view the signup channel but not send messages in it. Manager 77 runs
     `/signup open`: he is refused at once, the reply naming View Channel and Send Messages and
@@ -389,7 +385,6 @@ async def test_signup_open_without_the_bot_s_permissions_is_refused_naming_them(
     assert not (await league.config())["signups_open"]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS)
 async def test_signup_open_needs_no_embed_links_on_the_signup_channel(tmp_path):
     """The bot may view the signup channel and send messages in it, but not embed links. Manager
     77 runs `/signup open` and the queue runs: he is not refused, the information message with its
@@ -406,8 +401,7 @@ async def test_signup_open_needs_no_embed_links_on_the_signup_channel(tmp_path):
 
 
 @pytest.mark.parametrize("mentionable, mention_everyone", [
-    pytest.param(False, False, id="role closed to mentions, bot may not mention every role",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS)),
+    pytest.param(False, False, id="role closed to mentions, bot may not mention every role"),
     pytest.param(False, True, id="role closed to mentions, bot may mention every role"),
     pytest.param(True, False, id="role open to mentions"),
 ])

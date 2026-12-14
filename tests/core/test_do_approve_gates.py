@@ -1164,8 +1164,6 @@ async def _gate_4b_an_image_fault(db_path, monkeypatch):
         pytest.param(
             _gate_2b_signup_channel_cannot_ping_the_base_role,
             id="2b_signup_channel_cannot_ping_the_base_role",
-            marks=pytest.mark.xfail(strict=True, reason="#825: the approval does not check that "
-                                    "the bot can ping the base role in the signup channel"),
         ),
         _gate_2d_a_round_already_run,
         pytest.param(_gate_3a_an_unusable_team_name, id="3a_an_unusable_team_name"),

@@ -521,8 +521,6 @@ async def test_re_enabling_signup_keeps_a_standing_row(tmp_path):
     pytest.param(True, (), id="a channel kept"),
     pytest.param(
         True, ("embed_links",), id="a channel kept lacking only embed links",
-        marks=pytest.mark.xfail(strict=True, reason="#825: the signup channel still needs "
-                                "Embed Links"),
     ),
 ])
 async def test_enabling_signup_names_the_three_commands_that_follow(tmp_path, kept, lacking):

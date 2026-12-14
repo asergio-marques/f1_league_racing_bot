@@ -88,7 +88,7 @@ from leaguebot.core.services.seasons.season_lifecycle_service import (
 )
 from leaguebot.core.utils.channel_guard import league_role_faults
 from leaguebot.framework.utils.league_server import league_guild
-from leaguebot.signup.services.channel_uses import POSTING_NEEDS
+from leaguebot.signup.services.channel_uses import POSTING_NEEDS, base_role_of, ping_needs
 from leaguebot.signup.services.closing_steps import (
     ARM_DELETION,
     BUTTON_KEPT,
@@ -245,6 +245,15 @@ def window_open_change(
             return Verdict.refuse(
                 f"❌ The bot needs {NEEDED} on {found.mention} to post the Sign Up button. "
                 "Signups were not opened."
+            )
+        # The post's ping notifies only where the base role allows anyone to mention it or the bot
+        # may mention every role.
+        unpingable = ping_needs(base_role_of(guild, base_role_id))
+        if not all(getattr(have, attribute) for attribute, _ in unpingable):
+            return Verdict.refuse(
+                f"❌ The bot cannot ping the base role in {found.mention}, so nobody would be told "
+                f"signups are open: give the bot **{unpingable[0][1]}** there, or let anyone "
+                "mention the base role. Signups were not opened."
             )
         return Verdict.go()
 

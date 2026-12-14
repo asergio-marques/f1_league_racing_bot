@@ -38,7 +38,7 @@ from dataclasses import dataclass
 import aiosqlite
 import discord
 
-from leaguebot.core.models.channel_needs import Needs
+from leaguebot.core.models.channel_needs import Needs, other_ways_out
 from leaguebot.core.services.seasons import approval_checks
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -343,8 +343,8 @@ async def unusable_refusal(
     if presence.state is approval_checks.PresenceState.UNUSABLE:
         return (
             f"❌ The bot is missing permissions it needs in {mention} as the {use.describe()}: "
-            f"{', '.join(presence.missing)}. Give the bot them there, or pick another channel. "
-            f"Nothing was changed."
+            f"{', '.join(presence.missing)}. Give the bot them there"
+            f"{other_ways_out(presence.missing)}, or pick another channel. Nothing was changed."
         )
     return None
 

@@ -24,7 +24,8 @@ from leaguebot.core.services.seasons.approval_checks import (
     judged_presence,
 )
 from leaguebot.core.utils.channel_guard import league_role_faults
-from leaguebot.signup.services.channel_uses import COMMAND, LABEL, channel_needs
+from leaguebot.core.models.channel_needs import other_ways_out
+from leaguebot.signup.services.channel_uses import COMMAND, LABEL, base_role_of, channel_needs
 
 if TYPE_CHECKING:
     import discord
@@ -43,6 +44,7 @@ _RUN_AGAIN = "run `/season placements-review` again."
 async def confirmation_refusals(
     modules: "ModuleService",
     signup: "SignupModuleService",
+    configs: "ConfigService",
     season_id: int,
     confirmation: Confirmation,
     guild: discord.Guild | None = None,
@@ -50,7 +52,8 @@ async def confirmation_refusals(
     """What signup refuses a season's approval on, and withholds the placements review's Approve
     button on: its signup channel, unset while signup is on, or, where *guild* (which the hook
     hands every subscriber, None where the caller has no server) is given, gone from the server
-    or lacking a permission the bot needs there (`channel_needs`), named with what it lacks. A
+    or lacking a permission the bot needs there (`channel_needs`, which includes the leave to ping
+    the base role, read through *configs*), named with what it lacks. A
     channel the server could not be asked about is not refused (`judged_presence`), a check that
     cannot tell refusing nothing.
 
@@ -84,7 +87,9 @@ async def confirmation_refusals(
         )]
     if guild is None:
         return []
-    presence = await judged_presence(guild, channel_id, channel_needs())
+    server_config = await configs.get_server_config()
+    base_role = base_role_of(guild, None if server_config is None else server_config.base_role_id)
+    presence = await judged_presence(guild, channel_id, channel_needs(base_role))
     if presence.state is PresenceState.GONE:
         if not approval:
             return [Refusal(
@@ -97,11 +102,12 @@ async def confirmation_refusals(
         if not approval:
             return [Refusal(
                 f"⛔ **The signup channel <#{channel_id}> is missing permissions the bot needs "
-                f"there: {missing}.** {_WITHHELD} give the bot them, then {_RUN_AGAIN}"
+                f"there: {missing}.** {_WITHHELD} give the bot them"
+                f"{other_ways_out(presence.missing)}, then {_RUN_AGAIN}"
             )]
         return [_channel_refusal(
             f"<#{channel_id}> is missing permissions the bot needs there: {missing} — "
-            "give the bot them."
+            f"give the bot them{other_ways_out(presence.missing)}."
         )]
     return []
 
@@ -144,7 +150,8 @@ async def configuration_faults(
         # Judged on the server as the roles are: named where it is gone or the bot lacks what it
         # needs there, and not where the server could not be asked.
         fault = await channel_fault(
-            guild, None, config.signup_channel_id, LABEL, COMMAND, channel_needs()
+            guild, None, config.signup_channel_id, LABEL, COMMAND,
+            channel_needs(base_role_of(guild, base_role_id)),
         )
         if fault:
             faults.append(fault)

@@ -12,10 +12,14 @@ posts in. Read Message History is asked where the bot reposts and takes down wha
 Links is asked where the bot posts an embed (the lineup, the check-in call and the signup post).
 Attach Files is asked where the image module could attach a file to the posting, which the module
 answers by aspect (`ImageDrawing.aspect_attaches_files`). Manage Channel and Manage Permissions are
-asked where the bot sets who may see the channel (the hub, the signup channel). No permission to
-mention is asked of any channel.
+asked where the bot sets who may see the channel (the hub, the signup channel). Mention @everyone,
+@here and All Roles is asked of the signup channel alone, and only where the base role the
+signups-open post pings does not allow anyone to mention it (`signup/services/channel_uses.py`);
+`other_ways_out` words the second way out a refusal for it names.
 """
 from __future__ import annotations
+
+from collections.abc import Iterable
 
 #: The permissions a channel's use asks for, in the order a line names them.
 Needs = tuple[tuple[str, str], ...]
@@ -27,6 +31,15 @@ EMBED: tuple[str, str] = ("embed_links", "Embed Links")
 ATTACH: tuple[str, str] = ("attach_files", "Attach Files")
 MANAGE_CHANNEL: tuple[str, str] = ("manage_channels", "Manage Channel")
 MANAGE_PERMISSIONS: tuple[str, str] = ("manage_roles", "Manage Permissions")
+MENTION_ROLES: tuple[str, str] = ("mention_everyone", "Mention @everyone, @here and All Roles")
+
+
+def other_ways_out(missing: Iterable[str]) -> str:
+    """The clause a refusal adds, after the bot's missing permissions, where *missing* (the names
+    Discord gives them) holds Mention @everyone, @here and All Roles: the base role can be let be
+    mentioned by anyone instead, which needs no permission of the bot. Empty otherwise, so that a
+    line can carry it unconditionally: ``give the bot them{other_ways_out(missing)}, or ...``."""
+    return ", let anyone mention the base role" if MENTION_ROLES[1] in missing else ""
 
 
 def attaching(needs: Needs, attaches: bool) -> Needs:

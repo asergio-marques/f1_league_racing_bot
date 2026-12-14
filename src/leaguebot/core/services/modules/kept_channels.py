@@ -37,8 +37,9 @@ from dataclasses import dataclass
 from typing import Any
 
 import aiosqlite
+import discord
 
-from leaguebot.core.models.channel_needs import Needs
+from leaguebot.core.models.channel_needs import MENTION_ROLES, Needs
 from leaguebot.core.services.seasons.approval_checks import PresenceState, channel_presence
 from leaguebot.core.services.settings.channel_registry_service import (
     find_channel_use,
@@ -61,11 +62,17 @@ SET_AGAIN = (
 )
 
 
+#: What a channel needs of the bot where that depends on the server (a role's setting, as signup's
+#: ping of the base role does): given the league's server, as the check runs, it gives the needs.
+NeedsOf = Callable[[discord.Guild], Needs]
+
+
 @dataclass(frozen=True)
 class KeptChannel:
     """A channel a module kept, for a division of the live season or for the server: *setting* is
     its key in `SETTING_LABELS`, *label* what a league calls it and *command* the command that sets
-    it again, and *needs* what the module asks of the bot there. A channel of the server (signup's)
+    it again, and *needs* what the module asks of the bot there, or a `NeedsOf` that gives it where the
+    server decides it. A channel of the server (signup's)
     has no division: *division_id* and *division_name* are `None`, and the words call it "the
     {label}"."""
 
@@ -75,7 +82,7 @@ class KeptChannel:
     channel_id: int
     label: str
     command: str
-    needs: Needs
+    needs: Needs | NeedsOf
 
 
 @dataclass(frozen=True)
@@ -120,6 +127,11 @@ def _halt(unusable: list[tuple[KeptChannel, tuple[str, ...]]], command: str) -> 
         "Give the bot them, delete the channel, or give it to another setting (the module's own "
         f"channel command is refused while it is off), then run `{command}` again."
     )
+    if any(MENTION_ROLES[1] in missing for _kept, missing in unusable):
+        reply += (
+            f"\nWhere {MENTION_ROLES[1]} is what is missing, you can also let anyone mention the "
+            "base role instead of giving the bot it."
+        )
     reason = "kept channels are missing permissions the bot needs there: " + "; ".join(
         f"{_whose(kept)} ({', '.join(missing)})" for kept, missing in unusable
     )
@@ -163,7 +175,8 @@ def kept_channels_check(
                 )
                 said = "was given to another setting and is cleared"
             else:
-                presence = await channel_presence(guild, each.channel_id, each.needs)
+                needs = each.needs(guild) if callable(each.needs) else each.needs
+                presence = await channel_presence(guild, each.channel_id, needs)
                 if presence.state is PresenceState.UNUSABLE:
                     unusable.append((each, presence.missing))
                     continue
@@ -207,6 +220,6 @@ def named_reply(reply: str, named: list[str]) -> str:
 
 
 __all__ = [
-    "CHECK_KEPT", "KeptChannel", "KeptReader", "SET_AGAIN", "Taken", "division_of", "found_in",
+    "CHECK_KEPT", "KeptChannel", "KeptReader", "NeedsOf", "SET_AGAIN", "Taken", "division_of", "found_in",
     "kept_channels_check", "named_reply",
 ]

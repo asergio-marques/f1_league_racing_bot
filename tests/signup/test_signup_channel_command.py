@@ -368,12 +368,7 @@ async def test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_befor
     await _assert_one_refusal_line(league, "/signup channel", said.removeprefix("❌ "))
 
 
-#: Why the tests of the signup channel's needs fail until #825 is built.
-NOT_YET_NEEDS = ("#825: the signup channel still needs Embed Links, and the bot's leave to ping "
-                 "the base role is not checked")
 
-
-@pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS)
 async def test_signup_channel_takes_a_channel_where_the_bot_lacks_only_embed_links(tmp_path):
     """Signup spec: the signups-open post is plain text (#825), so the signup channel does not
     need Embed Links. The league's signup channel is 650 and the manager moves it to 700, where
@@ -390,8 +385,7 @@ async def test_signup_channel_takes_a_channel_where_the_bot_lacks_only_embed_lin
 
 
 @pytest.mark.parametrize("mentionable, mention_everyone", [
-    pytest.param(False, False, id="role closed to mentions, bot may not mention every role",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS)),
+    pytest.param(False, False, id="role closed to mentions, bot may not mention every role"),
     pytest.param(False, True, id="role closed to mentions, bot may mention every role"),
     pytest.param(True, False, id="role open to mentions"),
 ])

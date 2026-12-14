@@ -15,11 +15,12 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
 import aiosqlite
+import discord
 
 from leaguebot.core.models.channel_needs import (
-    EMBED,
     MANAGE_CHANNEL,
     MANAGE_PERMISSIONS,
+    MENTION_ROLES,
     SEND,
     VIEW,
     Needs,
@@ -34,6 +35,7 @@ from leaguebot.core.services.settings.channel_registry_service import (
 from leaguebot.signup.models.switch import SWITCH_KEY
 
 if TYPE_CHECKING:
+    from leaguebot.core.services.settings.config_service import ConfigService
     from leaguebot.framework.services.switches.module_service import ModuleService
 
 #: The signup channel as a league calls it, and the command that sets it: what its faults name.
@@ -41,29 +43,54 @@ LABEL = "signup channel"
 COMMAND = "/signup channel"
 
 #: What the bot needs on the signup channel to post there: the information post with its Sign Up
-#: button is an embed (`window_changes`), so View Channel, Send Messages and Embed Links.
-POSTING_NEEDS: Needs = (VIEW, SEND, EMBED)
+#: button is plain text (`window_changes`, so that its ping notifies), so View Channel and Send
+#: Messages, and no Embed Links.
+POSTING_NEEDS: Needs = (VIEW, SEND)
 #: What the bot needs on the signup channel to set who may see it (`channel_setting`): Manage
 #: Channel and Manage Permissions.
 OVERWRITE_NEEDS: Needs = (MANAGE_CHANNEL, MANAGE_PERMISSIONS)
 
 
-def channel_needs() -> Needs:
+def base_role_of(guild: discord.Guild | None, base_role_id: int | None) -> discord.Role | None:
+    """The league's base role as the server holds it, or None where none is set, the server is not
+    to hand or the role is gone from it (the league's roles are judged apart,
+    `league_role_faults`)."""
+    return None if guild is None or base_role_id is None else guild.get_role(int(base_role_id))
+
+
+def ping_needs(base_role: discord.Role | None) -> Needs:
+    """What the post's ping of the base role needs of the bot in the signup channel: Mention
+    @everyone, @here and All Roles where the role does not allow anyone to mention it, and nothing
+    where it does, or where there is no role to judge (*base_role* None)."""
+    if base_role is None or base_role.mentionable:
+        return ()
+    return (MENTION_ROLES,)
+
+
+def channel_needs(base_role: discord.Role | None) -> Needs:
     """What the signup channel needs of the bot, stated once: its posting needs
-    (`POSTING_NEEDS`), which `/signup open` checks before it posts, and its overwrite needs
-    (`OVERWRITE_NEEDS`). `/signup channel`'s check judges the new channel against all five
-    (`channel_setting`); the switch-on's check judges the kept channel against them (`kept_channels`)."""
-    return POSTING_NEEDS + OVERWRITE_NEEDS
+    (`POSTING_NEEDS`), the leave to ping the *base_role* (`ping_needs`), which `/signup open`
+    checks before it posts, and its overwrite needs (`OVERWRITE_NEEDS`). `/signup channel`'s check
+    judges the new channel against all of them (`channel_setting`); the switch-on's check judges the
+    kept channel against them (`kept_channels`), the season's review and approval likewise
+    (`signup_prerequisites`)."""
+    return POSTING_NEEDS + ping_needs(base_role) + OVERWRITE_NEEDS
 
 
-async def kept_channels() -> KeptReader:
+async def kept_channels(config: "ConfigService") -> KeptReader:
     """The reader of the signup channel signup keeps, for the check its switch-on makes
     (`core/services/modules/kept_channels.py`): given a connection, it gives the channel
     `signup_module_config` names, whatever the season, where one is set, with what it needs of the
     bot (`channel_needs`), and no division. The divisions it is handed are not read. Asked per run,
     as weather's is, though what signup's channel needs does not change while it is off. Reads
-    only."""
-    needs = channel_needs()
+    only. What the channel needs depends on the server (whether the base role allows anyone to
+    mention it), so its needs are handed the server as the check runs (`NeedsOf`), the base role
+    being read through *config* as the reader is asked."""
+    server = await config.get_server_config()
+    base_role_id = None if server is None else server.base_role_id
+
+    def needs(guild: discord.Guild) -> Needs:
+        return channel_needs(base_role_of(guild, base_role_id))
 
     async def read(db: aiosqlite.Connection, divisions: Mapping[int, str]) -> list[KeptChannel]:
         cursor = await db.execute(

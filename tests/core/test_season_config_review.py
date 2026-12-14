@@ -197,11 +197,6 @@ def _plain(line: str) -> str:
     return line.replace("**", "").lower()
 
 
-#: Why the review's tests of the signup channel's needs fail until #825 is built.
-NOT_YET_NEEDS = ("#825: the signup channel still needs Embed Links, and the bot's leave to ping "
-                 "the base role is not checked")
-
-
 @pytest.mark.parametrize("channel, server, closed, named", [
     pytest.param(None, None, False, "the signup module has no signup channel", id="unset"),
     pytest.param(
@@ -215,13 +210,11 @@ NOT_YET_NEEDS = ("#825: the signup channel still needs Embed Links, and the bot'
     pytest.param(1, {"unreadable": (1,)}, False, None, id="unreadable"),
     pytest.param(
         1, {"unusable": {1: ("embed_links",)}}, False, None, id="lacking_only_embed_links",
-        marks=pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS),
     ),
     pytest.param(
         1, {"unusable": {1: ("mention_everyone",)}}, True,
         "is missing permissions the bot needs there: mention @everyone, @here and all roles",
         id="base_role_closed_to_mentions",
-        marks=pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS),
     ),
 ])
 async def test_the_signup_module_needs_its_channel_and_both_roles(channel, server, closed, named):

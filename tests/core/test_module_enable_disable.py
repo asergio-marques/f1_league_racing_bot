@@ -1285,10 +1285,6 @@ async def test_a_switch_on_whose_kept_channels_cannot_be_checked_leaves_the_modu
     assert await _kept(league.db_path, setting, pro) == PRO_CHANNEL
 
 
-#: Why the switch-on's test of the base role's ping fails until #825 is built.
-NOT_YET_PING = "#825: the bot's leave to ping the base role in the signup channel is not checked"
-
-
 @pytest.mark.parametrize("setting, denied, missing, pictures", [
     ("weather", "forbidden", "View Channel", ()),
     ("results", "read_message_history", "Read Message History", ()),
@@ -1298,8 +1294,7 @@ NOT_YET_PING = "#825: the bot's leave to ping the base role in the signup channe
     ("attendance", "send_messages", "Send Messages", ()),
     ("signup", "manage_roles", "Manage Permissions", ()),
     pytest.param("signup", "mention_everyone", "Mention @everyone, @here and All Roles", (),
-                 id="signup-mention_everyone-base-role-closed-to-mentions",
-                 marks=pytest.mark.xfail(strict=True, reason=NOT_YET_PING)),
+                 id="signup-mention_everyone-base-role-closed-to-mentions"),
 ])
 async def test_a_switch_on_finding_a_kept_channel_the_bot_cannot_use_leaves_the_module_off_and_names_the_way_out(
     tmp_path, setting, denied, missing, pictures

@@ -594,9 +594,7 @@ async def test_the_signup_configuration_is_reviewed(db_path):
     ),
     pytest.param(900, {"unreadable": (900,)}, None, [], id="unreadable"),
     pytest.param(900, {"unusable": {900: ("embed_links",)}}, None, [],
-                 id="lacking_only_embed_links",
-                 marks=pytest.mark.xfail(strict=True, reason="#825: the signup channel still "
-                                         "needs Embed Links")),
+                 id="lacking_only_embed_links"),
 ])
 async def test_a_signup_channel_the_approval_would_refuse_withholds_approval(
     db_path, channel, server, named, unsaid,
