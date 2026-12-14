@@ -604,6 +604,16 @@ async def test_the_signup_configuration_is_reviewed(db_path):
         ["`/signup channel`"], False,
         id="base_role_cannot_be_pinged",
     ),
+    pytest.param(
+        900, {"unusable": {900: ("send_messages", "mention_everyone")}},
+        ["<#900>",
+         "missing permissions the bot needs there: Send Messages, Mention @everyone, @here and "
+         "All Roles.** ",
+         "give the bot them (or, for Mention @everyone, @here and All Roles, let anyone mention "
+         "the base role), then run `/season placements-review` again."],
+        ["`/signup channel`", "give the bot them or let anyone"], False,
+        id="base_role_cannot_be_pinged_nor_posted_to",
+    ),
 ])
 async def test_a_signup_channel_the_approval_would_refuse_withholds_approval(
     db_path, channel, server, named, unsaid, mentionable,
@@ -617,7 +627,9 @@ async def test_a_signup_channel_the_approval_would_refuse_withholds_approval(
     is offered; nor is one lacking only Embed Links, which the plain signups-open post does not
     need (#825). Where the base role (901) does not allow anyone to mention it and the bot lacks
     Mention @everyone, @here and All Roles there, the line names that permission and offers the
-    two fixes as alternatives: give the bot them or let anyone mention the base role."""
+    two fixes as alternatives: give the bot them or let anyone mention the base role. Where the
+    bot lacks Send Messages there too, letting anyone mention the role is offered for that
+    permission alone, since it leaves Send Messages missing."""
     from tests.support.channel_faults import server_holding
     from tests.support.review_workflows import sign_up_signup_refusals
 

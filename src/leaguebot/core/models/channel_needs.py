@@ -6,7 +6,8 @@ interface gives it, so that a league finds what a line asks for in the channel's
 translating. `Needs` is the pairs a channel's use asks for, and each module states its own
 channels' in its own services, from the named permissions here. A need may carry a way out beside
 giving the bot the permission (`Need.alternative`), which the module that states the need words;
-a refusal for the permission offers it (`other_ways_out`) and holds no rule of its own about it.
+a refusal for the permission offers it (`other_ways_out`), worded against that permission where
+another is missing beside it, and holds no rule of its own about it.
 
 **Where each answer comes from.** View Channel and Send Messages are asked of every channel the bot
 posts in. Read Message History is asked where the bot reposts and takes down what it posted
@@ -62,18 +63,26 @@ def ways_out_of(needs: Needs, missing: Iterable[str]) -> tuple[WayOut, ...]:
     )
 
 
-def other_ways_out(ways_out: Iterable[WayOut], *, only: bool = False) -> str:
-    """The clause a refusal adds, after the bot's missing permissions, for the *ways_out* the
-    module that asked for them gave (`ways_out_of`). Empty where there are none, so that a line can
-    carry it unconditionally: ``give the bot them{other_ways_out(ways)}, or ...``.
+def other_ways_out(
+    missing: Iterable[str], ways_out: Iterable[WayOut], *, only: bool = False
+) -> str:
+    """The clause a refusal adds, after the bot's *missing* permissions (the names Discord gives
+    them), for the *ways_out* the module that asked for them gave (`ways_out_of`). Empty where there
+    are none, so that a line can carry it unconditionally: ``give the bot them{clause}, or ...``.
 
-    A line that offers no way out beside it (*only*) gets the clause as the alternative, with no
-    comma, so that the two ways read as either one and not as two steps: ``give the bot them or
-    {way}``."""
-    ways = [way for _name, way in ways_out]
+    Where every missing permission has a way out, the clause offers them beside giving the bot the
+    permissions: as a further choice (``give the bot them, {way}, or ...``), or, on a line that
+    offers no way out beside it (*only*), as the alternative, with no comma, so that the two ways
+    read as either one and not as two steps (``give the bot them or {way}``). Where another
+    permission is missing too, a way out is worded against the permission it stands in for
+    (``give the bot them (or, for {name}, {way})``), whatever *only* holds, so that a league taking
+    it does not read it as answering what it leaves missing."""
+    ways = list(ways_out)
     if not ways:
         return ""
-    return (" or " if only else ", ") + " or ".join(ways)
+    if set(missing) - {name for name, _way in ways}:
+        return " (or, " + "; ".join(f"for {name}, {way}" for name, way in ways) + ")"
+    return (" or " if only else ", ") + " or ".join(way for _name, way in ways)
 
 
 def attaching(needs: Needs, attaches: bool) -> Needs:

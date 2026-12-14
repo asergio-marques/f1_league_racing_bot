@@ -99,15 +99,16 @@ async def confirmation_refusals(
         return [_channel_refusal(f"<#{channel_id}> is no longer on the server — `{COMMAND}`.")]
     if presence.state is PresenceState.UNUSABLE:
         missing = ", ".join(presence.missing)
+        ways = other_ways_out(presence.missing, presence.ways_out, only=True)
         if not approval:
             return [Refusal(
                 f"⛔ **The signup channel <#{channel_id}> is missing permissions the bot needs "
                 f"there: {missing}.** {_WITHHELD} give the bot them"
-                f"{other_ways_out(presence.ways_out, only=True)}, then {_RUN_AGAIN}"
+                f"{ways}, then {_RUN_AGAIN}"
             )]
         return [_channel_refusal(
             f"<#{channel_id}> is missing permissions the bot needs there: {missing} — "
-            f"give the bot them{other_ways_out(presence.ways_out, only=True)}."
+            f"give the bot them{ways}."
         )]
     return []
 

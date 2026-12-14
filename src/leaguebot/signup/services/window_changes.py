@@ -58,6 +58,7 @@ from leaguebot.signup.models.switch import SWITCH_KEY
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.services.rounds import track_service
 from leaguebot.core.models.driver_profile import DriverState, InvalidDriverTransition
+from leaguebot.core.models.channel_needs import other_ways_out, ways_out_of
 from leaguebot.framework.models.change import (
     AuditRecord,
     PlannedStep,
@@ -247,13 +248,15 @@ def window_open_change(
                 "Signups were not opened."
             )
         # The post's ping notifies only where the base role allows anyone to mention it or the bot
-        # may mention every role.
+        # may mention every role; the way out beside the permission is the need's own.
         unpingable = ping_needs(base_role_of(guild, base_role_id))
-        if not all(getattr(have, attribute) for attribute, _ in unpingable):
+        lacking = [name for attribute, name in unpingable if not getattr(have, attribute)]
+        if lacking:
             return Verdict.refuse(
                 f"❌ The bot cannot ping the base role in {found.mention}, so nobody would be told "
-                f"signups are open: give the bot **{unpingable[0][1]}** there, or let anyone "
-                "mention the base role. Signups were not opened."
+                f"signups are open: give the bot **{', '.join(lacking)}** there"
+                f"{other_ways_out(lacking, ways_out_of(unpingable, lacking), only=True)}. "
+                "Signups were not opened."
             )
         return Verdict.go()
 

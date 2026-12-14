@@ -413,7 +413,8 @@ async def test_signup_open_is_refused_where_the_bot_cannot_ping_the_base_role(
     says. Manager 77 runs `/signup open` and the queue runs. Where the role is closed to mentions
     and the bot lacks that permission, the ping could not notify anyone: he is refused at once,
     the reply naming both ways out, giving the bot the permission or letting anyone mention the
-    base role; no change is asked, nothing is posted and signups stay closed. Otherwise signups open with the information message posted."""
+    base role, worded from the need that carries it; no change is asked, nothing is posted and
+    signups stay closed. Otherwise signups open with the information message posted."""
     league = await _league(tmp_path, perms={"mention_everyone": mention_everyone})
     league.guild.get_role(BASE_ROLE).mentionable = mentionable
 
@@ -427,7 +428,7 @@ async def test_signup_open_is_refused_where_the_bot_cannot_ping_the_base_role(
         return
     assert reply.startswith("❌")
     assert MENTION_ANY_ROLE in reply
-    assert "let anyone mention the base role" in reply.lower()
+    assert f"**{MENTION_ANY_ROLE}** there or let anyone mention the base role." in reply
     assert await _open_change(league) is None
     assert league.posts() == []
     assert not (await league.config())["signups_open"]

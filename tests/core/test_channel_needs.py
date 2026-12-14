@@ -50,12 +50,17 @@ async def test_a_need_carries_its_own_way_out_and_core_words_only_what_it_is_han
         ("Attach Files", "switch the output to text"),
     )
 
-    # The clause words only what it is handed.
+    # The clause words only what it is handed: a way out answering everything missing is offered
+    # beside giving the bot it, and one answering only part of it is worded against its own
+    # permission, so that it never reads as answering Send Messages too.
     way = (("Attach Files", "switch the output to text"),)
-    assert other_ways_out(()) == ""
-    assert other_ways_out((), only=True) == ""
-    assert other_ways_out(way) == ", switch the output to text"
-    assert other_ways_out(way, only=True) == " or switch the output to text"
+    assert other_ways_out(["Send Messages"], ()) == ""
+    assert other_ways_out(["Send Messages"], (), only=True) == ""
+    assert other_ways_out(["Attach Files"], way) == ", switch the output to text"
+    assert other_ways_out(["Attach Files"], way, only=True) == " or switch the output to text"
+    scoped = " (or, for Attach Files, switch the output to text)"
+    assert other_ways_out(["Send Messages", "Attach Files"], way) == scoped
+    assert other_ways_out(["Send Messages", "Attach Files"], way, only=True) == scoped
 
     # Judging a channel carries the ways out of what it lacks, and none where it lacks nothing.
     unusable = await channel_presence(

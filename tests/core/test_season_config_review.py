@@ -216,6 +216,13 @@ def _plain(line: str) -> str:
         "is missing permissions the bot needs there: mention @everyone, @here and all roles",
         id="base_role_closed_to_mentions",
     ),
+    pytest.param(
+        1, {"unusable": {1: ("send_messages", "mention_everyone")}}, True,
+        "is missing permissions the bot needs there: send messages, mention @everyone, @here and "
+        "all roles — give the bot them (or, for mention @everyone, @here and all roles, let anyone "
+        "mention the base role), or `/signup channel`",
+        id="base_role_closed_to_mentions_and_send_messages_denied",
+    ),
 ])
 async def test_the_signup_module_needs_its_channel_and_both_roles(channel, server, closed, named):
     """Each fault names the command that sets it: the roles are the league's, set under
@@ -227,7 +234,8 @@ async def test_the_signup_module_needs_its_channel_and_both_roles(channel, serve
     is set and does not allow anyone to mention it, the driver role still unset: a channel where
     the bot also lacks Mention @everyone, @here and All Roles is named with that permission, since
     the post's ping would notify nobody, and with the other way out, letting anyone mention the
-    base role."""
+    base role; where Send Messages is missing too, that way out is offered for the mention
+    permission alone, since it leaves Send Messages missing."""
     from tests.support.channel_faults import server_holding
 
     roles = (2, None) if closed else (None, None)

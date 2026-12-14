@@ -228,9 +228,10 @@ async def channel_fault(
     if presence.state is PresenceState.GONE:
         return f"{owner} is no longer on the server — `{command}`."
     if presence.state is PresenceState.UNUSABLE:
+        ways = other_ways_out(presence.missing, presence.ways_out)
         return (
             f"{owner} is missing permissions the bot needs there: "
-            f"{', '.join(presence.missing)} — give the bot them{other_ways_out(presence.ways_out)}, "
+            f"{', '.join(presence.missing)} — give the bot them{ways}, "
             f"or `{command}`."
         )
     return None
