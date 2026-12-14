@@ -139,9 +139,24 @@ async def _audit(db_path: str) -> list[dict]:
         return [dict(r) for r in await cursor.fetchall()]
 
 
+def _reply(interaction) -> str:
+    """The text `/signup config view` answered with, checked to carry no embed (#831)."""
+    call = interaction.response.send_message.await_args
+    assert "embed" not in call.kwargs
+    return call.args[0] if call.args else call.kwargs["content"]
+
+
 def _fields(interaction) -> dict[str, str]:
-    embed = interaction.response.send_message.await_args.kwargs["embed"]
-    return {f.name: f.value for f in embed.fields}
+    """Each `  Label: value` line of the reply, keyed by its label in the order shown, a plain
+    value's bold dropped (`**No**` reads `No`) and a mention or an italic state left whole."""
+    fields: dict[str, str] = {}
+    for line in _reply(interaction).splitlines():
+        if line.startswith("  ") and ": " in line:
+            label, value = line.strip().split(": ", 1)
+            if len(value) > 4 and value.startswith("**") and value.endswith("**"):
+                value = value[2:-2]
+            fields[label] = value
+    return fields
 
 
 # ---------------------------------------------------------------------------
@@ -437,21 +452,41 @@ async def test_a_removed_slot_is_logged_as_the_slot_and_its_place(tmp_path):
 
 async def test_the_configuration_is_reported(tmp_path):
     """The report names the three settings as well as the channels: the toggles have no
-    other read-back, so this report is the only way a league can confirm what it set."""
+    other read-back, so this report is the only way a league can confirm what it set. It
+    answers privately as text, as the other modules' views do: a bold heading, then three
+    bold sections, each value on an indented line under its label, a plain value in bold and a
+    mention as it stands (#831)."""
     db_path = await _make_db(tmp_path)
     cog = _make_cog(db_path)
     interaction = _interaction()
 
     await undecorate(SignupCog.config_view)(cog, interaction)
 
+    lines = _reply(interaction).splitlines()
+    assert lines[0] == "**Signup module configuration**"
+    sections: dict[str, list[str]] = {}
+    for line in lines[1:]:
+        if line.startswith("**"):
+            heading = line
+            sections[heading] = []
+        elif line.strip():
+            sections[heading].append(line.strip().split(": ", 1)[0])
+    assert list(sections.items()) == [
+        ("**Channel and roles**", ["Channel", "Base role", "Driver role"]),
+        ("**Signups**", ["Open"]),
+        ("**Questions**", ["Nationality required", "Time type", "Time image required"]),
+    ]
+    assert "  Channel: #signups" in lines
+    assert "  Open: **No**" in lines
+    assert interaction.response.send_message.await_args.kwargs["ephemeral"] is True
     fields = _fields(interaction)
     assert fields["Channel"] == "#signups"
-    assert fields["Base Role"] == "@role"
-    assert fields["Driver Role"] == "@role"
-    assert fields["Signups Open"] == "No"
-    assert fields["Nationality Required"] in ("ON", "OFF")
-    assert fields["Time Type"] in ("Time Trial", "Short Qualification")
-    assert fields["Time Image Required"] in ("ON", "OFF")
+    assert fields["Base role"] == "@role"
+    assert fields["Driver role"] == "@role"
+    assert fields["Open"] == "No"
+    assert fields["Nationality required"] in ("ON", "OFF")
+    assert fields["Time type"] in ("Time Trial", "Short Qualification")
+    assert fields["Time image required"] in ("ON", "OFF")
 
 
 async def test_a_deleted_channel_is_reported_as_not_found(tmp_path):
@@ -475,12 +510,13 @@ async def test_a_deleted_role_is_reported_as_not_found(tmp_path):
     await undecorate(SignupCog.config_view)(cog, interaction)
 
     fields = _fields(interaction)
-    assert "not found" in fields["Base Role"]
-    assert "not found" in fields["Driver Role"]
+    assert "not found" in fields["Base role"]
+    assert "not found" in fields["Driver role"]
 
 
 async def test_an_unconfigured_channel_is_reported_as_not_configured(tmp_path):
-    """Distinct from "not found" — nothing was ever set here."""
+    """Distinct from "not found" — nothing was ever set here. Each unset value names the
+    command that sets it."""
     db_path = await _make_db(tmp_path)
     async with get_connection(db_path) as db:
         await db.execute("UPDATE signup_module_config SET signup_channel_id = NULL")
@@ -492,13 +528,14 @@ async def test_an_unconfigured_channel_is_reported_as_not_configured(tmp_path):
     await undecorate(SignupCog.config_view)(cog, interaction)
 
     fields = _fields(interaction)
-    assert "not configured" in fields["Channel"]
-    assert "not configured" in fields["Base Role"]
-    assert "/bot base-role" in fields["Base Role"]
+    assert fields["Channel"] == "*(not configured)* — `/signup channel`"
+    assert "not configured" in fields["Base role"]
+    assert "/bot base-role" in fields["Base role"]
 
 
-async def test_a_server_that_has_configured_nothing_reports_not_set(tmp_path):
-    """No configuration row at all — the state a league is in before `/signup channel`."""
+async def test_a_server_that_has_configured_nothing_reports_the_channel_not_configured(tmp_path):
+    """No configuration row at all — the state a league is in before `/signup channel`. The
+    channel reads as a cleared one does, not configured and naming `/signup channel` (#831)."""
     db_path = await _make_db(tmp_path, config=False)
     cog = _make_cog(db_path)
     interaction = _interaction()
@@ -506,11 +543,11 @@ async def test_a_server_that_has_configured_nothing_reports_not_set(tmp_path):
     await undecorate(SignupCog.config_view)(cog, interaction)
 
     fields = _fields(interaction)
-    assert fields["Channel"] == "Not set"
-    assert fields["Signups Open"] == "No"
+    assert fields["Channel"] == "*(not configured)* — `/signup channel`"
+    assert fields["Open"] == "No"
     # The league's roles are shown whether or not the module has a configuration.
-    assert fields["Base Role"] == "@role"
-    assert fields["Driver Role"] == "@role"
+    assert fields["Base role"] == "@role"
+    assert fields["Driver role"] == "@role"
 
 
 async def test_the_report_reflects_a_toggle_that_has_been_flipped(tmp_path):
@@ -518,13 +555,13 @@ async def test_the_report_reflects_a_toggle_that_has_been_flipped(tmp_path):
     cog = _make_cog(league.db_path)
     before = _interaction()
     await undecorate(SignupCog.config_view)(cog, before)
-    was = _fields(before)["Nationality Required"]
+    was = _fields(before)["Nationality required"]
 
     await _run(league, "nationality")
     after = _interaction()
     await undecorate(SignupCog.config_view)(cog, after)
 
-    assert _fields(after)["Nationality Required"] != was
+    assert _fields(after)["Nationality required"] != was
 
 
 async def test_open_signups_are_reported_as_open(tmp_path):
@@ -539,7 +576,7 @@ async def test_open_signups_are_reported_as_open(tmp_path):
 
     await undecorate(SignupCog.config_view)(cog, interaction)
 
-    assert _fields(interaction)["Signups Open"] == "Yes"
+    assert _fields(interaction)["Open"] == "Yes"
 
 
 #: The commands that wear the wait for the catch-up after a restart (#440): the `/signup` commands

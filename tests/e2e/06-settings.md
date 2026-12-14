@@ -231,20 +231,25 @@ Each view answers you alone and writes nothing to the log channel.
 12. **Do:** `/signup config view`
 
     **Expect:**
-    - **Reply:** an embed titled **Signup Module Configuration**, its fields in this order:
+    - **Reply:** as text, not an embed:
+      ```
+      **Signup module configuration**
 
-      | Field | Value |
-      |---|---|
-      | Channel | `<#<signup id>>` |
-      | Base Role | `<@&<Members role id>>` |
-      | Driver Role | `<@&<Driver role id>>` |
-      | Signups Open | `No` |
-      | Nationality Required | `ON` |
-      | Time Type | `Time Trial` |
-      | Time Image Required | `ON` |
+      **Channel and roles**
+        Channel: <#<signup id>>
+        Base role: <@&<Members role id>>
+        Driver role: <@&<Driver role id>>
 
-      The three settings are the module's defaults (`signup_module_service.settings_on`), which the
-      base never changed.
+      **Signups**
+        Open: **No**
+
+      **Questions**
+        Nationality required: **ON**
+        Time type: **Time Trial**
+        Time image required: **ON**
+      ```
+      The three questions are the module's defaults (`signup_module_service.settings_on`), which
+      the base never changed. The reply is private, so the two roles it names ping nobody.
     - **Log:** nothing.
 
 13. **Do:** `/signup time-slot list`
@@ -1084,8 +1089,8 @@ back is running it again (step 99).
 
 80. **Their effect.** **Do:** `/signup config view`
 
-    **Expect:** as step 12, but for **Nationality Required** `OFF`, **Time Type**
-    `Short Qualification` and **Time Image Required** `OFF`. No log line.
+    **Expect:** as step 12, but `Nationality required: **OFF**`, `Time type: **Short Qualification**`
+    and `Time image required: **OFF**`. No log line.
 
 ### The time slots
 
@@ -1227,7 +1232,7 @@ taken away first, so the slots below number as written; the restore of Part J br
         role: Stand-in (<@&<Stand-in role id>>) (was <@&<Driver role id>>)
       ```
     - No channel's permissions change: the driver role is given to people, not applied to places.
-      `/signup config view` now shows **Driver Role** `<@&<Stand-in role id>>`.
+      `/signup config view` now shows `Driver role: <@&<Stand-in role id>>`.
 
 94. **The same again.** **Do:** `/bot driver-role role:@Stand-in`
 
@@ -1298,7 +1303,7 @@ taken away first, so the slots below number as written; the restore of Part J br
 
 100. **Do:** `/signup config view`
 
-     **Expect:** as step 12, every field as the base had it. No log line.
+     **Expect:** as step 12, every value as the base had it. No log line.
 
 ---
 
