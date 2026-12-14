@@ -815,8 +815,11 @@ async def test_a_round_s_cancellation_queued_first_runs_first_and_the_division_s
     kinds = [row["kind"] for row in await change_rows(league.db_path)
              if row["kind"] in (ROUND_CANCEL_KIND, DIVISION_CANCEL_KIND)]
     assert kinds == [ROUND_CANCEL_KIND, ROUND_CANCEL_KIND, DIVISION_CANCEL_KIND]
-    # Every cancellation went through; the wind-down it asked drops itself where not due.
+    # Every cancellation went through; the wind-down it asked drops itself where not due. Each
+    # panel's own notes (its open and its end) are passed over.
     for row in await change_rows(league.db_path):
+        if row["kind"].startswith("confirmation."):
+            continue
         if row["kind"] in (ROUND_CANCEL_KIND, DIVISION_CANCEL_KIND):
             assert row["state"] == "DONE"
         else:
