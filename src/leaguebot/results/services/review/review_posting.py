@@ -630,7 +630,8 @@ def not_done(ctx: OutcomeContext, *, reposted: bool = False) -> list[str]:
     """One line for each posting job a league admin discarded, in the order the jobs stood.
 
     What was not done: a message not deleted is linked for deletion by hand, a notice left
-    standing is linked too, a channel left standing is named. The tables not posted end with one
+    standing is linked too, a channel left standing is named. A deletion that left several messages
+    counts them and links each. The tables not posted end with one
     line naming the commands that finish them, **both sync commands** since a league reads a
     round's results and the division's standings separately and each has its own, or
     `/results rounds amend` alone while the season is pending completion, where the sync commands
@@ -672,8 +673,14 @@ def not_done(ctx: OutcomeContext, *, reposted: bool = False) -> list[str]:
                 f"{'review' if reposted else 'sync'} will post the whole table beside it."
             )
         elif view.name == DELETE_MESSAGE:
-            link = result.get("link") or f"in <#{payload['channel_id']}>"
-            lines.append(f"⚠️ An earlier message could not be deleted ({link}): delete it by hand.")
+            links = result.get("links") or [result.get("link") or f"in <#{payload['channel_id']}>"]
+            if len(links) == 1:
+                lines.append(f"⚠️ An earlier message could not be deleted ({links[0]}): delete it by hand.")
+            else:
+                lines.append(
+                    f"⚠️ {len(links)} earlier messages could not be deleted "
+                    f"({', '.join(links)}): delete them by hand."
+                )
         elif view.name == POST_BATCH_NOTICE:
             lines.append("⚠️ The \"one moment\" notice was not posted.")
         elif view.name == DELETE_BATCH_NOTICE:
