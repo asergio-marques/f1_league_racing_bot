@@ -35,6 +35,7 @@ drivers.
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import logging
 from typing import TYPE_CHECKING
@@ -557,12 +558,13 @@ class TestModeCog(commands.Cog):
         db_path = self.bot.db_path
         scheduler = self.bot.scheduler_service
 
-        # Paused around the copy, so no job fires while it is taken. That does not make the
-        # copy whole: the copy is synchronous on the event-loop thread, which is what keeps
-        # `add_job` from writing the job store mid-copy, and it goes through SQLite's backup API.
+        # Paused around the copy, so no job fires while it is taken. The copy runs in a worker
+        # thread, so a large database does not freeze the bot's loop while it is taken; what goes
+        # on writing meanwhile is for SQLite's backup API, through which the copy goes, to cope
+        # with.
         try:
             with scheduler.paused():
-                backup_service.save(db_path, scheduler.jobstore_path)
+                await asyncio.to_thread(backup_service.save, db_path, scheduler.jobstore_path)
         except backup_service.BackupFault as exc:
             # A copy, write or check that failed: a fault in the bot, and one that left the
             # previous backup as it was. Any other error goes to the tree's failure handler,

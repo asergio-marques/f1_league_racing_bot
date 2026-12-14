@@ -295,7 +295,6 @@ async def test_save_pauses_the_scheduler_and_resumes_it(live):
     assert cog.bot.scheduler_service.events == ["pause", "resume"]
 
 
-@pytest.mark.xfail(strict=True, reason="#826: a save still copies the database on the bot's loop")
 async def test_a_save_copies_off_the_main_loop(live, monkeypatch):
     """The copy runs in a worker thread, so the bot goes on answering while a large database is
     copied: a coroutine on the loop releases the copy, which could not happen were the copy
