@@ -142,7 +142,6 @@ def _standing_still(bot):
 
 
 @pytest.mark.parametrize("entry", ["command", "press", "form", "leftover press"])
-@pytest.mark.xfail(strict=True, reason="#826: nothing is refused while a restore is waiting")
 async def test_a_command_press_or_form_while_the_bot_stands_still_is_refused_and_recorded(entry):
     """A restore is staged and the bot stands still. A member in the league's server runs a
     command, presses a button, submits a form, or presses a button no view answers any more: it
@@ -183,7 +182,6 @@ async def test_a_command_press_or_form_while_the_bot_stands_still_is_refused_and
     assert "restore is waiting" in line
 
 
-@pytest.mark.xfail(strict=True, reason="#826: nothing is refused while a restore is waiting")
 async def test_autocomplete_while_the_bot_stands_still_offers_nothing_and_records_nothing():
     """While the bot stands still for a staged restore, a member types into a command's option:
     the autocomplete does not proceed, nothing is sent, and the log channel records nothing."""

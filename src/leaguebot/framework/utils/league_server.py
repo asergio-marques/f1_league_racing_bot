@@ -35,6 +35,14 @@ foreign, and every command falls through to the tier guards — which refuse all
 and its four setting commands, as they always have. Buttons and forms are refused outright
 while no server is claimed; see `LeagueView`.
 
+**While a restore is waiting, nothing is admitted.** `admits` is also where the bot, standing still
+for a staged restore (`leaguebot.framework.services.queue.standstill`), takes nothing from
+anyone in the league's server: a command, a press or a form is refused with the standstill's reason,
+seen by its member alone, and recorded in the log channel as one refusal line through `refuse`, the
+one way the bot records a refusal. An autocomplete is refused by offering nothing, and records
+nothing. The check comes after the server's own, so that someone on another server is refused as
+ever, in the host's log alone, whether or not a restore waits.
+
 **The same three classes are where a failure is answered.** A command, button or form that
 raises is reported to its member, the log channel and the host's log by
 `leaguebot.framework.utils.interaction_errors.report_failure`, which each class's `on_error` calls.
@@ -55,6 +63,7 @@ from discord import app_commands
 
 from leaguebot.framework.utils.answering import answer_for
 from leaguebot.framework.utils.interaction_errors import (
+    control_named,
     describe,
     describe_form,
     event_failure_line,
@@ -128,6 +137,33 @@ async def league_guild(bot: LeagueBot) -> discord.Guild | None:
     return None if league is None else bot.get_guild(league)
 
 
+def _what_was_tried(interaction: discord.Interaction) -> str:
+    """What the member tried, as the log channel names it: the command, the control pressed, or a
+    form."""
+    if interaction.type is discord.InteractionType.component:
+        return f"a press of `{control_named(interaction)}`"
+    if interaction.type is discord.InteractionType.modal_submit:
+        return "a form submission"
+    return describe(interaction)
+
+
+async def _refused_while_still(client: LeagueBot, interaction: discord.Interaction) -> bool:
+    """Whether the bot stands still for a staged restore, and *interaction* was refused for it.
+
+    The member is answered with the standstill's reason, and one refusal line goes to the log
+    channel, through `refuse`. An autocomplete is refused by offering nothing, and recorded
+    nowhere: Discord accepts no message in reply to one.
+    """
+    standstill = getattr(client, "standstill", None)
+    if standstill is None or not standstill.active:
+        return False
+    if interaction.type is not discord.InteractionType.autocomplete:
+        from leaguebot.framework.utils.log_lines import refuse
+
+        await refuse(interaction, standstill.reason, what=_what_was_tried(interaction))
+    return True
+
+
 async def admits(
     client: LeagueBot, interaction: discord.Interaction, *, while_unclaimed: bool = True
 ) -> bool:
@@ -140,6 +176,12 @@ async def admits(
     A refused interaction is answered with `REFUSAL` or `UNCLAIMED_REFUSAL`, seen by its
     member alone — save an autocomplete, to which Discord accepts no message.
 
+    **While the bot stands still for a staged restore**, one from the league's server is refused
+    too: answered with the standstill's reason, and recorded in the log channel as one refusal
+    line, naming the member and what they tried. An autocomplete is offered nothing and recorded
+    nowhere. One from another server is refused as ever, in the host's log alone, whether or not
+    the bot stands still: it is no member of the league.
+
     An admitted one is recorded, through `leaguebot.framework.utils.answering`, as the interaction
     this task answers: discord.py runs the check and the body in one task, so every log line
     the body writes can find its member there if the log channel cannot take it.
@@ -149,6 +191,8 @@ async def admits(
         # A direct message is refused too, where a view asks: a press in one acts on the
         # league's data as surely as a press in a server does.
         if while_unclaimed:
+            if await _refused_while_still(client, interaction):
+                return False
             answer_for(interaction)
             return True
         message = UNCLAIMED_REFUSAL
@@ -159,6 +203,8 @@ async def admits(
         )
     elif interaction.guild_id is None or interaction.guild_id == league:
         # Outside a server the tier guards, or the view's own checks, decide.
+        if await _refused_while_still(client, interaction):
+            return False
         answer_for(interaction)
         return True
     else:

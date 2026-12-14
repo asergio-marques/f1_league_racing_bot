@@ -53,6 +53,7 @@ def _bot(league: int | None = LEAGUE) -> Any:
     bot = MagicMock()
     bot.league_settings.get_league_server_id = AsyncMock(return_value=league)
     bot.output_router.post_log = AsyncMock()
+    bot.standstill.active = False
     return bot
 
 
