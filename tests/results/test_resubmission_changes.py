@@ -495,7 +495,6 @@ async def test_the_last_resubmitted_paste_hands_the_swap_to_the_league(tmp_path,
     assert MARK not in message.marks
 
 
-@pytest.mark.xfail(strict=True, reason="#719: a resubmission's table still reads \"Provisional Results (amended)\"")
 async def test_an_amended_resubmission_replaces_the_earlier_tables(tmp_path, monkeypatch):
     """Round 3's provisional Feature Race table was posted in Pro's results channel when its
     review opened. Alex resubmits, types CANCELLED for Qualifying and then Max ahead of Lewis for

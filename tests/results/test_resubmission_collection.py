@@ -143,7 +143,6 @@ async def test_a_sprint_round_asks_for_all_four_sessions(tmp_path, monkeypatch):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#719: a resubmission is still labelled \"Provisional Results (amended)\"")
 async def test_the_round_goes_back_to_penalty_review_as_a_resubmission(tmp_path, monkeypatch):
     """Once the last session is in, the round's review is asked again, publishing the new
     results as "Provisional Results", as any first submission is: nothing marks them amended."""
