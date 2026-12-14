@@ -726,9 +726,10 @@ async def announce_sanction(
     What a queued sanction announcement is (#439): it raises where it cannot post, for the queue
     to stop on and try again. The card goes beneath the heading the round's verdicts already
     stand under, which the job's own record notes as heading a sanction card in the save that
-    marks the card posted (`review_verdicts`). A round whose verdicts posted no heading (no
-    penalty was applied) is headed by a job of its own, planned ahead of the first card; this
-    posts no heading, so a card whose heading was discarded stands beneath none. *as_text*
+    marks the card posted (`review_verdicts`). A round whose banner does not stand last in its
+    verdicts channel (no penalty was applied, or another round's banner was posted since) is
+    headed by a job of its own, planned ahead of the first card; this posts no heading, so a card
+    whose heading was discarded stands beneath none. *as_text*
     leaves the picture out of the card.
 
     Gives the lines the job writes to the log, as :func:`announce_verdict` does: what the card's
