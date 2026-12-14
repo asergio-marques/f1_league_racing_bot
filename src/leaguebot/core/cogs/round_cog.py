@@ -62,7 +62,7 @@ from leaguebot.core.utils.input_validator import parse_datetime
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
 from leaguebot.framework.utils.league_bot import LeagueBot, bot_of
 from leaguebot.framework.utils.interaction_errors import describe, describe_form, report_failure
-from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView, OneShotView
 from leaguebot.framework.utils.league_server import LeagueModal
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
 from leaguebot.utils.messages import discord_ts
@@ -552,7 +552,6 @@ class RoundCog(commands.Cog):
     @app_commands.describe(
         division_name="Name of the division containing this round",
         round_number="The round number to cancel",
-        confirm='Type "CONFIRM" to proceed.',
     )
     @league_admin_only
     async def round_cancel(
@@ -560,16 +559,7 @@ class RoundCog(commands.Cog):
         interaction: discord.Interaction,
         division_name: str,
         round_number: int,
-        confirm: str,
     ) -> None:
-        if confirm != "CONFIRM":
-            await refuse(
-                interaction,
-                "\u274c Type exactly `CONFIRM` in the `confirm` field to proceed.",
-                what=describe(interaction),
-            )
-            return
-
         season = await self.bot.season_service.get_confirmed_season()
         from leaguebot.core.models.season import ONGOING_STAGES
 
@@ -625,21 +615,43 @@ class RoundCog(commands.Cog):
             return
 
         # The rest of the gates (already cancelled, results entered, a submission open) are the
-        # change type's check, made now and again as the cancellation comes up to run. The
-        # queue's acknowledgement is this command's response, so nothing is deferred.
-        await self.bot.change_queue.ask(
-            ROUND_CANCEL,
-            {
-                "round_id": rnd.id,
-                "round_number": round_number,
-                "track_name": rnd.track_name,
-                "division_id": div.id,
-                "division_name": div.name,
-                "season_number": season.season_number,
-            },
-            interaction=interaction,
-            what=describe(interaction),
+        # change type's check, made now, so that a refusal comes at once with no panel to press,
+        # and again when the admin presses the act's button and as the cancellation comes up to
+        # run. The panel is the command's response; the queue's
+        # acknowledgement is the press's.
+        what = describe(interaction)
+        payload = {
+            "round_id": rnd.id,
+            "round_number": round_number,
+            "track_name": rnd.track_name,
+            "division_id": div.id,
+            "division_name": div.name,
+            "season_number": season.season_number,
+        }
+        if await self.bot.change_queue.refused_now(
+            ROUND_CANCEL, payload, interaction=interaction, what=what
+        ):
+            return
+        view = AskOnConfirmView(
+            change_queue=self.bot.change_queue,
+            output_router=self.bot.output_router,
+            member=interaction.user,
+            what=what,
+            question_kind=ROUND_CANCEL,
+            payload=payload,
+            confirm_label=f"\U0001f5d1\ufe0f Cancel round {round_number}",
+            kept_text=f"\u21a9\ufe0f Kept. Round {round_number} still stands.",
+            not_done_detail=_CANCEL_NOT_DONE_DETAIL,
         )
+        await interaction.response.send_message(
+            f"\u26a0\ufe0f Cancel round {round_number} of **{div.name}**"
+            f"{f' ({rnd.track_name})' if rnd.track_name else ''}? "
+            "Its scheduled work is called off and the cancellation announced. "
+            "**This cannot be undone.**",
+            view=view,
+            ephemeral=True,
+        )
+        view.bind(interaction.edit_original_response)
 
     @round.command(
         name="rearm",
@@ -757,6 +769,7 @@ def _round_amend_named(round_number: int | None, division_name: str | None = Non
 
 
 _AMEND_LAPSE_DETAIL = "Nothing was changed. Run `/round amend` again to start over."
+_CANCEL_NOT_DONE_DETAIL = "Nothing was cancelled. Run `/round cancel` again to start over."
 
 
 class _ConfirmView(OneShotView):

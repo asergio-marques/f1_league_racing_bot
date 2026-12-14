@@ -110,6 +110,9 @@ def _make_cog(
     bot.change_queue = MagicMock()
     # The change's id, as the queue gives it once the change is asked for.
     bot.change_queue.ask = AsyncMock(return_value=1)
+    # Nothing refuses the request before its panel is offered; what the queue refuses is the
+    # change type's own and is tested through the real queue.
+    bot.change_queue.refused_now = AsyncMock(return_value=False)
     bot.output_router = MagicMock()
     bot.output_router.post_log = AsyncMock(return_value=None)
 
@@ -154,10 +157,6 @@ async def _cancel(cog, interaction, division: str = "Division 1", number: int = 
     `test_round_cancel_change.py`; here the command is held to offering its panel and, once the
     act's button is pressed, asking the change, once, for the right round."""
     await undecorate(RoundCog.round_cancel)(cog, interaction, division, number)
-
-
-#: Why a test of `/round cancel` fails until #830 is built.
-_ASKED_BY_A_PANEL = "#830: /round cancel offers a panel to press, not a typed CONFIRM"
 
 
 def _offered(interaction) -> tuple[str, object]:
@@ -222,7 +221,6 @@ def _asked(cog) -> tuple[str, dict]:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_cancelling_asks_the_queue_with_the_round(tmp_path):
     """A season being raced (season 3) holds round 5 of Division 1, at Monza, not yet run. The
     admin runs /round cancel on it. The command asks nothing yet: it answers with a private panel
@@ -277,7 +275,6 @@ async def test_cancelling_asks_the_queue_with_the_round(tmp_path):
     cog.bot.season_service.cancel_round.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
 async def test_a_round_cancel_left_unconfirmed_asks_nothing(tmp_path, ending):
     """A season being raced holds round 5 of Division 1, not yet run. The admin (Admin, id 77)
@@ -345,7 +342,6 @@ def _logged(cog) -> list[str]:
     return [str(call.args[0]) for call in cog.bot.output_router.post_log.await_args_list]
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize(
     "arranged, asked, reply",
     [
@@ -400,7 +396,6 @@ async def test_every_round_cancel_refusal_is_recorded(tmp_path, arranged, asked,
 # line name the division as it stands, never as the admin typed it.
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize(
     "arranged",
     [

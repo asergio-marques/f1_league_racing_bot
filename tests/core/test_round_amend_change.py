@@ -757,7 +757,6 @@ async def test_an_amendment_judged_again_when_it_runs_is_refused_in_today_s_word
     assert [row["state"] for row in am_4] == ["DONE"]
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_track_amendment_whose_first_forecast_is_posted_while_it_waits_is_refused(tmp_path):
     """Weather and attendance on; Pro's round 3 is three days out, its first forecast not yet
     drawn, and the queue is stopped at Am's round 3 cancellation. Pro's round 3 is moved to the Hungaroring and
@@ -787,7 +786,6 @@ async def test_a_track_amendment_whose_first_forecast_is_posted_while_it_waits_i
     assert len(_amend_refusals(league)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_judgement_that_stopped_and_is_retried_after_the_window_passed_is_refused_by_the_save(
     tmp_path, monkeypatch,
 ):
@@ -950,7 +948,6 @@ async def test_a_round_moved_onto_a_cancelled_round_s_moment_is_amended_and_numb
     assert (await _numbers(league))[R3] == 4
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_round_gone_when_the_amendment_runs_is_refused(tmp_path):
     """Pro's round 4 is moved a day later and confirmed while the queue is stopped; the round is
     deleted while the amendment waits. Once the queue goes on, the amendment is refused with
@@ -1134,7 +1131,6 @@ async def test_a_module_s_part_of_the_save_runs_on_its_connection_before_the_ren
     assert (await _numbers(league))[R3] == 4
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_discarded_amendment_is_named_by_the_number_the_round_bears_when_the_reply_is_made(
     tmp_path, monkeypatch,
 ):
