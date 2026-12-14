@@ -1460,6 +1460,8 @@ Every team carries three, and each has one job:
 - matches another team in the same scope (`Red Bull` and `Red-Bull` collide — both would draw the same badge);
 - is `reserve`, which belongs to the Reserve team of every division.
 
+**A name may not be the other kind of name of another team.** A shorthand that is another team's full name is refused with `⛔ "<full name>" is already the full name of another team, so it cannot be a shorthand.`, and a full name that is another team's shorthand with `⛔ "<shorthand>" is already the shorthand of another team, so it cannot be a full name.` Case and a combining accent do not tell names apart here, as with full names, so `Red-Bull` beside `Red Bull` is still allowed. A team's own shorthand and full name may be the same word (`Haas` and `Haas`). The season review names a team whose names break this by its full name.
+
 > **A shorthand may begin with a digit.** `2 Fast` is accepted and draws `2_fast.svg`.
 
 > These checks apply whether or not the image module is enabled. A name is only cheap to fix at the moment you set it, and a league that turns the module on later would otherwise be stuck with names it cannot correct without losing that team's history.
