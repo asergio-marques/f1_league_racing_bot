@@ -783,12 +783,12 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
     - **Posts**, in this order:
       - submission channel: `✅ **Race** results saved.`, then
         `⏳ Posting the provisional results and standings; the penalty review follows (job #<n: the review's first job>).`;
-      - `#d1-results`: two pictures, captioned `**Season 1 Division 1 Round 1 — Qualifying**` and
-        `**Season 1 Division 1 Round 1 — Race**`, each with `Provisional Results` on the line
-        beneath and each naming `British Grand Prix` at its head, not the circuit: the qualifying
+      - `#d1-results`: two pictures with no message text, the qualifying's and the race's, each
+        labelled `Provisional Results` and each naming `British Grand Prix` at its head, not the
+        circuit: the qualifying
         in step 28's order, the race in step 30's, Kevin Keller first with the fastest lap marked;
-      - `#d1-standings`: two pictures, drivers and teams, each captioned
-        `**Season 1 Division 1 Round 1 — Race**` with `Provisional Results` beneath. Drivers: Kevin
+      - `#d1-standings`: two pictures with no message text, drivers and teams, each labelled
+        `Provisional Results`. Drivers: Kevin
         Keller 34, Hiro Hayashi 30, Rafael Rossi 25, Emil Engel 21, Bruno Bianchi 18, Samuel Shaw
         15, Olivier Orsini 13, Ian Irwin 11, Mateo Morales 9, Carlos Cortes 7, Ugo Ulivi 5, Willem
         Wouters 4, Liam Lavoie 3, Gabriel Gomes 2, Quinn Quayle 1, then the drivers on 0 in
@@ -872,8 +872,8 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
       - `#d1-verdicts`: the verdict banner, a picture, then the verdict, a picture with the text
         `<@9000000000000000018>`, for Rafael Rossi's +5s in the Race with its description and
         justification;
-      - `#d1-attendance`: the attendance sheet after Round 1, a picture captioned
-        `**Attendance Standings**`: Adam Archer on 3 points (declined, did not race: the absent
+      - `#d1-attendance`: the attendance sheet after Round 1, a picture with no message text:
+        Adam Archer on 3 points (declined, did not race: the absent
         penalty), every other racing driver on 0, and Willem Wouters on 0 with a row of his own,
         a reserve placed into a seat being scored (0, since he raced). Xavier Xu, on standby, is
         not scored and has no row. Rows run by total, highest first;
@@ -1552,10 +1552,9 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
     - **Posts:**
       - submission channel: `✅ **Feature Race** results saved.`, then
         `⏳ Posting the provisional results and standings; the penalty review follows (job #<n>).`;
-      - `#d1-results`: **four** pictures, captioned
-        `**Season 1 Division 1 Round 2 — Sprint Qualifying**`, `… — Sprint Race**`,
-        `… — Feature Qualifying**` and `… — Feature Race**`, each `Provisional Results`;
-      - `#d1-standings`: drivers and teams, captioned `**Season 1 Division 1 Round 2 — Feature Race**`.
+      - `#d1-results`: **four** pictures with no message text, the Sprint Qualifying's, the Sprint
+        Race's, the Feature Qualifying's and the Feature Race's, each labelled `Provisional Results`;
+      - `#d1-standings`: drivers and teams, with no message text, labelled `Provisional Results`.
         Drivers, after two rounds: Kevin Keller 80, Hiro Hayashi 72, Rafael Rossi 56, Emil Engel 52,
         Bruno Bianchi 42, Samuel Shaw 35, …; Willem Wouters still shown, on his 4 from Round 1,
         and Xavier Xu now shown, on 0. Teams: Foxtrot Motorsport 87, Delta Racing 77, …. The sprint
@@ -1958,8 +1957,8 @@ same two pastes.
       > UNVERIFIED: the acknowledgement and outcome of each configuration press during a
       > resubmission (the `results.resubmission.config` change). Record them.
     - Once the fourth is in, the round's results are replaced: the four results pictures and the
-      standings posted again, labelled `Provisional Results (amended)`, the Feature Race won by
-      Yuki Yamada. Drivers, after two rounds: Yuki Yamada 76, Finn Fischer 72, Aaron Abbott 61,
+      standings posted again, labelled `Provisional Results`, as any first submission is, the
+      Feature Race won by Yuki Yamada. Drivers, after two rounds: Yuki Yamada 76, Finn Fischer 72, Aaron Abbott 61,
       Lucas Lambert 44, …, Rory Reid and Stefan Sommer still on 0; teams: Alpha Racing 86,
       Foxtrot Motorsport 76, Charlie GP 61, …, **Bravo Motorsport 0** last.
       > UNVERIFIED: whether the Provisional pictures of step 92 are deleted or left.

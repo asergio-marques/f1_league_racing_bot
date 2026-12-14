@@ -242,9 +242,10 @@ async def test_an_invalid_template_falls_back_to_the_textual_table(tmp_path):
 
 
 async def test_a_posted_graphic_is_returned_with_the_message_it_replaces(tmp_path):
-    """The picture is posted and handed back with the message it replaces, 111, which it leaves
-    standing and the stored id unchanged: the caller's job saves the new id and deletes the old
-    message after it."""
+    """The picture is posted with no message text, and handed back with the message it replaces,
+    111, which it leaves standing and the stored id unchanged: the caller's job saves the new id
+    and deletes the old message after it. The picture draws the round and the label itself, so
+    a heading and label beside it would say it twice."""
     from leaguebot.framework.db.database import get_connection
     from leaguebot.image.services.aspects import image_results_post
     from leaguebot.results.services.publishing import results_drawing_composer
@@ -293,9 +294,8 @@ async def test_a_posted_graphic_is_returned_with_the_message_it_replaces(tmp_pat
     assert order == ["posted"]
 
     content, kwargs = sent[0]
-    # The heading and the lifecycle label stay message text; the table does not.
-    assert "Final Results" in content
-    assert "Round 5" in content
+    # The picture alone: no heading, no label, no table beside it.
+    assert content is None
     assert "file" in kwargs
 
     async with get_connection(db_path) as db:

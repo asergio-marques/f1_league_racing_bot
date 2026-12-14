@@ -231,7 +231,7 @@ class StandingsDrawing:
     division_name: str
     #: The occasion this sheet stands at, already composed into the phrase the heading draws
     #: — `Opening Classification`, `After Round 10`, `Final Classification`. Composed once, by
-    #: `ClassificationOccasion.label`, so the graphic and the message text cannot disagree.
+    #: `ClassificationOccasion.label`, so the graphic and the text fallback's heading cannot disagree.
     classification_label: str
     #: The round's results lifecycle phase. Empty at the season's opening, where no session
     #: has run and there is no phase to stand between.

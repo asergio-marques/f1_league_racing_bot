@@ -314,11 +314,12 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
     round's results replaced by the drafts (`replace_round_results_on`, which clears the
     resubmission's flag), the drafts deleted, and the next request asked in the same save. *now* is
     the queue's clock, which dates the sessions it saves (`ChangeQueue.now`). With a
-    session held the review is asked again, publishing the new results as "Provisional Results
-    (amended)"; with every session cancelled the cancelled sessions are asked posted and the
-    channel closed (`results.submission.all_cancelled`), told that it follows a resubmission, so
-    that the round's standings are withdrawn with it, and the tables of the earlier sessions the
-    resubmission does not enter, which the new rows could not carry, are taken down.
+    session held the review is asked again, publishing the new results as "Provisional Results",
+    as any first submission is; with every session cancelled the cancelled sessions are asked
+    posted and the channel closed (`results.submission.all_cancelled`), told that it follows a
+    resubmission, so that the round's standings are withdrawn with it, and the tables of the
+    earlier sessions the resubmission does not enter, which the new rows could not carry, are
+    taken down.
     """
 
     async def check(ctx: CheckContext) -> Verdict:
@@ -369,7 +370,7 @@ def resubmission_swap_change(*, now: Callable[[], datetime]) -> ChangeType:
                 "round_id": round_id,
                 "round_number": number,
                 "division_name": payload["division_name"],
-                "label": "Provisional Results (amended)",
+                "label": "Provisional Results",
                 "publish": True,
                 "cancel_message_id": payload.get("cancel_message_id"),
             }

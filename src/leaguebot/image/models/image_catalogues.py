@@ -1106,8 +1106,8 @@ RESULTS_RACE_CATALOGUE = _with_division_logo(FieldCatalogue(
 
 
 #: The heading fields both standings championships share. The lifecycle label is drawn on
-#: the graphic *and* kept as message text: XIV.16 (v4.5.0) makes that split non-exclusive,
-#: so a picture forwarded away from its message still says which phase it stands after.
+#: the graphic, so a picture forwarded away from its message still says which phase it stands
+#: after; it is kept as message text only in the text form, where no picture is drawn.
 #:
 #: **``classification_label`` replaced ``round_number``.** A season publishes its standings on
 #: three occasions — approved, after each round, completed — and they differ only in this

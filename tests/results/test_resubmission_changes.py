@@ -499,9 +499,9 @@ async def test_an_amended_resubmission_replaces_the_earlier_tables(tmp_path, mon
     """Round 3's provisional Feature Race table was posted in Pro's results channel when its
     review opened. Alex resubmits, types CANCELLED for Qualifying and then Max ahead of Lewis for
     the Feature Race. When the queue runs, the review opens again and posts the amended race
-    table, recorded as the race's results message, and only then is the earlier table deleted:
-    the amended table replaces the original rather than standing beside it (results :412; owner
-    Q-E6)."""
+    table, headed "Provisional Results" with no "(amended)", recorded as the race's results
+    message, and only then is the earlier table deleted: the amended table replaces the original
+    rather than standing beside it (results :412; owner Q-E6)."""
     league = await _reviewing(tmp_path, monkeypatch)
     earlier = league.sent_to(RESULTS_CHANNEL)
     assert earlier
@@ -517,7 +517,9 @@ async def test_an_amended_resubmission_replaces_the_earlier_tables(tmp_path, mon
     )
     amended = race["results_message_id"]
     assert amended is not None and amended not in earlier
-    assert "(amended)" in str(league.channel(RESULTS_CHANNEL).messages[amended].content)
+    content = str(league.channel(RESULTS_CHANNEL).messages[amended].content)
+    assert "Provisional Results" in content
+    assert "(amended)" not in content
     for message_id in earlier:
         assert message_id not in league.channel(RESULTS_CHANNEL).messages
         assert (league.events.index(("delete", RESULTS_CHANNEL, message_id))

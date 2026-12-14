@@ -643,9 +643,10 @@ async def produce_session_results(
     valid, the session is composed into a drawing (`results_drawing_composer`, its names read through
     core's readers and *driver_names_read*, the hook signup answers) and *drawing* (the image
     module's, which the posting jobs are handed) draws the PNG, which
-    this posts under the heading and the lifecycle label, replaces the previous message and
-    returns its id. A picture that Discord refuses, or whose drawing raises, goes out as the text
-    in the same try, with the fault on the table for the job to say why.
+    this posts with no message text (the picture draws the heading and the label itself; the text
+    form keeps them), replaces the previous message and returns its id. A picture that Discord
+    refuses, or whose drawing raises, goes out as the text in the same try, with the fault on the
+    table for the job to say why.
 
     Where it is not — no drawing in scope, the module off, the aspect off, an invalid template,
     or a render that failed — everything below runs exactly as it did before 039. The graphic is an alternative output beside the text, not a reform of it
@@ -754,7 +755,7 @@ async def produce_session_results(
         if file is not None:
             try:
                 message_id = await post_standing(
-                    results_channel, f"{heading}\n{label}",
+                    results_channel, None,
                     mentions=discord.AllowedMentions.none(), file=file,
                 )
             except UPLOAD_FAULTS as exc:
@@ -921,9 +922,10 @@ async def produce_standings(
     championships are composed into drawings (`standings_drawing_composer`, its names read through
     core's readers and *driver_names_read*, the hook signup answers) and *drawing* (the image
     module's, which the posting jobs are handed) draws the PNGs of those wanted, which
-    this posts each under the heading and the lifecycle label and names the messages each
-    replaces. A picture that Discord refuses goes out as its text section in the same try, with
-    the refusal on the table for the job to say so. The textual message below is then composed of
+    this posts each with no message text (the picture draws the heading and the label itself;
+    the text form keeps them) and names the messages each replaces. A picture that Discord refuses
+    goes out as its text section in the same try, with the refusal on the table for the job to say
+    so. The textual message below is then composed of
     whichever championships did *not* draw — one section, or neither, or both.
 
     Where the image flow does not run at all — no drawing in scope, the module off, the aspect
@@ -957,8 +959,8 @@ async def produce_standings(
             f"— {primary_session_label}**"
         )
     else:
-        # No round to head it with and no phase to label it. The graphic goes out bare; the
-        # textual fallback below is headed by the occasion's own phrase.
+        # No round to head it with and no phase to label it: the textual fallback below is
+        # headed by the occasion's own phrase.
         heading = f"**{season_prefix}{division_name} — {occasion.label()}**"
         label = ""
 
@@ -1037,7 +1039,7 @@ async def produce_standings(
                     try:
                         message_id = await post_standing(
                             standings_channel,
-                            f"{heading}\n{label}" if occasion.names_a_round else None,
+                            None,
                             mentions=discord.AllowedMentions.none(), file=file,
                         )
                     except UPLOAD_FAULTS as exc:

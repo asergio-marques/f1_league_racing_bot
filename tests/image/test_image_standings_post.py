@@ -1472,8 +1472,8 @@ async def test_the_three_marks_reach_the_raster_in_their_own_corners(tmp_path):
 # ── The season's two boundaries ───────────────────────────────────────────
 #
 # The opening and final classifications are the same two graphics under a different
-# heading. What differs at the posting site is that they carry no message text and take
-# part in no replacement — see `leaguebot.core.models.classification_occasion`.
+# heading. What differs at the posting site is that they take part in no replacement — see
+# `leaguebot.core.models.classification_occasion`. Like a round's, they carry no message text.
 
 
 async def _boundary(tmp_path, occasion, **previous):
@@ -1490,10 +1490,15 @@ async def _boundary(tmp_path, occasion, **previous):
     return (db_path, division_id, round_id), tables, pictures
 
 
-@pytest.mark.parametrize("occasion_name", ["SEASON_OPENING", "SEASON_FINAL"])
-async def test_an_opening_posting_carries_no_message_text(tmp_path, occasion_name):
-    """The phrase is drawn on the sheet; a heading above it would say it twice. The
-    season's final classification is drawn the same way."""
+@pytest.mark.parametrize("occasion_name", [
+    "SEASON_OPENING",
+    pytest.param("AFTER_ROUND"),
+    "SEASON_FINAL",
+])
+async def test_a_standings_picture_carries_no_message_text(tmp_path, occasion_name):
+    """Round 3's two standings pictures, drivers and constructors, posted at the season's
+    opening, after the round and at the season's end: each goes out with no message text. The
+    picture draws its own heading and the lifecycle label, so text above it would say it twice."""
     from leaguebot.core.models.classification_occasion import ClassificationOccasion
 
     _where, _tables, pictures = await _boundary(
@@ -1503,23 +1508,6 @@ async def test_an_opening_posting_carries_no_message_text(tmp_path, occasion_nam
     assert len(pictures) == 2
     assert [content for content, _file in pictures] == [None, None]
     assert all(file is not None for _content, file in pictures)
-
-
-async def test_an_ordinary_posting_still_carries_its_heading_and_label(tmp_path):
-    """The occasion that predates the enum is untouched by it: each picture goes out under the
-    round's heading and the lifecycle label."""
-    db_path, division_id, round_id = await _seed(tmp_path)
-    pictures: list = []
-
-    await _post(
-        db_path, division_id, round_id, [], pictures=pictures,
-        drawing=_poster_drawing(_standings_drawn(tmp_path)),
-    )
-
-    contents = [content for content, _file in pictures]
-    assert len(contents) == 2 and contents[0] == contents[1]
-    assert contents[0].startswith("**Season 2 Beta Round 3 — ")
-    assert contents[0].endswith("**\nFinal Results")
 
 
 @pytest.mark.parametrize("occasion_name", ["SEASON_OPENING", "SEASON_FINAL"])

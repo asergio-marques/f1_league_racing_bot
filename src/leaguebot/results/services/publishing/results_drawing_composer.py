@@ -53,7 +53,7 @@ _PENALTY_CLOSED_AT = frozenset({"AWAITING_APPEAL_VERDICTS", "FINAL"})
 _APPEAL_CLOSED_AT = frozenset({"FINAL"})
 
 #: Round result_status -> the lifecycle label. The same mapping the message text carries, so
-#: the label drawn on the graphic and the label beside it cannot disagree.
+#: the label drawn on the graphic and the text fallback's label cannot disagree.
 _STATUS_LABELS = {
     "AWAITING_REPORT_VERDICTS": "Provisional Results",
     "AWAITING_APPEAL_VERDICTS": "Post-Race Penalty Results",

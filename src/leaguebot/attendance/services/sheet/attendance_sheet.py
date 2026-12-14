@@ -306,14 +306,13 @@ async def post_attendance_sheet(
     try:
         if attachment is not None:
             # **The graphic replaces the table, not merely decorates it** (FR-043, XIV.16).
-            # The message keeps the heading and gives the sheet itself to the picture. Posting
-            # the full textual body beside the attachment would tell a league everything twice
-            # and ping every driver from a message whose point is the image — and the graphic
-            # carries names precisely so that it carries no mention.
-            # A season-boundary graphic goes out bare: the phrase naming the occasion is
-            # drawn on the sheet, so a heading above it would only say it twice.
+            # The message carries no text: the heading is drawn on the sheet, so text above it
+            # would only say it twice (the text form keeps the heading). Posting the full
+            # textual body beside the attachment would tell a league everything twice and ping
+            # every driver from a message whose point is the image — and the graphic carries
+            # names precisely so that it carries no mention.
             new_message_id = await post_standing(
-                channel, heading if occasion.names_a_round else None,
+                channel, None,
                 mentions=discord.AllowedMentions.none(), file=attachment,
             )
         else:

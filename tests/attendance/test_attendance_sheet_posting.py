@@ -498,30 +498,6 @@ async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
 
 
 @pytest.mark.asyncio
-async def test_with_a_graphic_the_message_carries_the_heading_alone(sheet_db, monkeypatch):
-    """FR-043 / XIV.16: the graphic replaces the table, it does not decorate it.
-
-    Posting the full textual body beside the attachment would tell a league everything twice
-    and ping every driver from a message whose point is the picture — and the graphic draws
-    names precisely so that it carries no mention.
-    """
-    monkeypatch.setattr(
-        attendance_sheet, "_sheet_attachment", _fake_attachment(object())
-    )
-    await _config(sheet_db, prior=None)
-    channel = _FakeChannel([])
-    guild = _FakeGuild(channel, {111: "Ayrton"})
-
-    with in_a_job():
-        await post_attendance_sheet(None, guild, sheet_db, round_id=3, division_id=7)
-
-    assert channel.sent_content == "**Attendance Standings**"
-    assert channel.sent_file is not None
-    assert "<@111>" not in channel.sent_content
-    assert "attendance point" not in channel.sent_content
-
-
-@pytest.mark.asyncio
 async def test_a_cancelled_round_posts_nothing_and_generates_nothing(sheet_db):
     """FR-047: a cancelled round distributes no points and produces no sheet.
 
@@ -1000,11 +976,15 @@ async def test_the_final_sheet_stands_beside_the_last_rounds(sheet_db):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("occasion_name", ["SEASON_OPENING", "SEASON_FINAL"])
-async def test_a_boundary_graphic_carries_no_message_text(sheet_db, occasion_name, monkeypatch):
-    """The phrase is drawn on the sheet, so a heading above it would say it twice."""
-    from leaguebot.attendance.services.sheet import attendance_sheet
+@pytest.mark.parametrize("occasion_name", [None, "SEASON_OPENING", "SEASON_FINAL"])
+async def test_with_a_graphic_the_message_carries_no_text(sheet_db, occasion_name, monkeypatch):
+    """FR-043 / XIV.16: the graphic replaces the table, it does not decorate it.
 
+    Division 7's sheet, after round 3 (no occasion) or at a season boundary, drawn as a picture,
+    is posted with no message text: not the "Attendance Standings" heading, not the boundary's
+    phrase, which the sheet draws, and not the textual body, which would tell a league everything
+    twice and ping every driver from a message whose point is the picture.
+    """
     await _config(sheet_db, prior=None)
     channel = _FakeChannel([])
     guild = _FakeGuild(channel, {111: "Ayrton"})
@@ -1015,7 +995,7 @@ async def test_a_boundary_graphic_carries_no_message_text(sheet_db, occasion_nam
     with in_a_job():
         await post_attendance_sheet(
             None, guild, sheet_db, round_id=3, division_id=7,
-            occasion=_occasion(occasion_name),
+            **({"occasion": _occasion(occasion_name)} if occasion_name else {}),
         )
 
     assert channel.sent_content is None
