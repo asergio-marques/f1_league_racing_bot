@@ -222,7 +222,8 @@ def _post_information(
     save that marks the step done. Like every step after a setting's save it ends on a fault and
     never stops the lane, so no later try finds an earlier copy to remove: where Discord refuses a
     part after others were posted, the step takes those down itself before it fails; its reply
-    says what was not done. The step is no longer due where the
+    says what was not done, and where Discord refuses that take-down too, the failure names the
+    parts left standing for deletion by hand. The step is no longer due where the
     window has closed or the signup channel has moved on since.
     """
 
@@ -245,8 +246,26 @@ def _post_information(
             )
         except StepFailedOnDiscord as refused:
             # The step ends on a fault and is never tried again, so the parts a refusal part-way
-            # left in the new channel come down here, before the refusal goes on.
-            await standing_posts.remove_kept(ctx.bot, refused.result)
+            # left in the new channel come down here, before the refusal goes on. Where Discord
+            # refuses that too, the parts still standing are named for deletion by hand.
+            try:
+                await standing_posts.remove_kept(ctx.bot, refused.result)
+            except StepFailedOnDiscord as stuck:
+                left = [int(each) for each in (stuck.result or {}).get("new", [])]
+                guild = await league_guild(ctx.bot)
+                names = ", ".join(
+                    f"https://discord.com/channels/{guild.id}/{channel_id}/{each}"
+                    if guild else str(each)
+                    for each in left
+                )
+                raise StepFailedOnDiscord(
+                    refused.reason,
+                    notice=(
+                        f"{'The part' if len(left) == 1 else 'The parts'} of the information "
+                        f"message left standing in <#{channel_id}> could not be deleted "
+                        f"({names}): delete {'it' if len(left) == 1 else 'them'} by hand."
+                    ),
+                ) from refused
             raise
         return StepResult(result={"new": message_ids, "channel_id": channel_id})
 
