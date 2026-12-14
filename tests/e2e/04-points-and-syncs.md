@@ -717,7 +717,7 @@ reserve may still race for any team.
     - **Then:** `✅ The Race of round 1 is saved, scored by **Standard**.`
     - **Posts**, in this order:
       - submission channel: `✅ **Race** results saved.`, then
-        `⏳ The penalty review is being opened (job #<n: the review's first job>).`;
+        `⏳ Posting the provisional results and standings; the penalty review follows (job #<n: the review's first job>).`;
       - `#d1-results`: the two pictures, `**Season 1 Division 1 Round 1 — Qualifying**` and
         `**Season 1 Division 1 Round 1 — Race**`, each `Provisional Results`;
       - `#d1-standings`: drivers and teams, `Provisional Results`, as `01-full-season.md` step 31

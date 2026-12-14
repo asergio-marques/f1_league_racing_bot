@@ -3,9 +3,9 @@
 A round's start timer asks the queue, as the bot, for this change. Its jobs move the round off
 NOT_RUN (`start_round`, written through core's season service so that results writes no `rounds`
 row itself), create the round's submission channel beside the interaction channel and record it
-(`create_channel`, results spec :244), post the opening that pings the league managers' role and
-the first session's prompt. Where results are off, the round has nothing to wait for: it ends
-FINAL and the change asks the season's wind-down, creating no channel.
+(`create_channel`, results spec, Submitting round results), post the opening that pings the league
+managers' role and the first session's prompt. Where results are off, the round has nothing to wait
+for: it ends FINAL and the change asks the season's wind-down, creating no channel.
 
 **The round's start and the channel's creation cannot be discarded.** Without the start the round
 would never open for results and its season could never be completed; without the creation it would
@@ -39,13 +39,14 @@ be discarded either: without it the round would take no results until the bot ne
 completes, doing nothing, where its round's row is gone.
 
 **`results.submission.all_cancelled`** is what a submission whose every session was entered as
-cancelled hands the league (results spec :363, :379). **It ends the round cancelled** (`end_round`,
+cancelled hands the league (results spec, Penalties and appeals are settled in the submission
+channel, and The three states of a round's results). **It ends the round cancelled** (`end_round`,
 its first job, which cannot be discarded: without it the round would never finish and its season
 could never be completed): the status, its audit, the division's finishing and the season's move on
-are one save of core's, and the round is marked as not held, which sets it apart from a round called
-off. There are no Provisional Results to carry the sessions' notes, so it then posts each session's
-"This session was cancelled." line in the division's results channel, in running order, each
-recorded as that session's results message (the posting job the review's tables use), and the
+are one save of core's, and the round is marked as not held, which sets it apart from a round
+called off. There are no Provisional Results to carry the sessions' notes, so it then posts each
+session's "This session was cancelled." line in the division's results channel, in running order,
+each recorded as that session's results message (the posting job the review's tables use), and the
 round's calendar again, struck through, where one was posted; and asks
 **`results.submission.close_channel`** on the round's own lane. That says "⏭️" in the submission
 channel and deletes it, closing the round's row with the deletion: the conversation ending itself,

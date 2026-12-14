@@ -8,9 +8,9 @@ channel's deletion stops the league's lane where Discord refuses it, and not the
 
 **The check** is judged at the press and again when the change comes up to run. A closed or gone
 amendment is too late to cancel; an amendment whose stage one is being recorded, or a stage of
-which is being approved, on the queue ahead of the cancel (`stage_in_hand`, stopped included) is left alone until that
-is done; one asked after it is not ahead, and is found no longer due once the cancel has ended
-the amendment (results specification :491, "Leave it while stuck").
+which is being approved, on the queue ahead of the cancel (`stage_in_hand`, stopped included) is
+left alone until that is done; one asked after it is not ahead, and is found no longer due once
+the cancel has ended the amendment (results specification, Amending a submitted session).
 
 **The jobs.** `names` resolves the standings names a full tie is settled by, outside any save;
 `revert` is one save: the round put back from the amendment's snapshot with its standings
@@ -34,16 +34,16 @@ deleting the channel and forgetting the row, saying nothing.
 
 **The lapse is not due** where the amendment has ended (but a restart, finishing a closed row whose channel's deletion is not in hand on the amendment's
 own lane, which retries it), where
-a stage of it is in hand on the queue, stopped included, the recording of stage one and the putting up
-of a stage's prompt among them (results specification :491: "Leave it while stuck"), where a timer
-finds stage one already written (the half-hour sweep has the amendment then) or finds a later prompt
-has replaced the one it was armed for, and where a paste or a choice typed in time waits on the
-amendment's lane (Q18): "in time" is typed before the five minutes ran out, from when the prompt
-appeared, however long its turn then waits (the turn itself finds a paste or a choice typed after
-the five minutes no longer due, so the lapse has the amendment). Nor is it due where the same lapse
-is already in hand: the check says so, for the queue's own repeat rule would take a lapse still
-waiting for an earlier prompt for a repeat of the next prompt's, and the amendment would be left
-without a timer. A request not due is dropped, as the check says.
+a stage of it is in hand on the queue, stopped included, the recording of stage one and the
+putting up of a stage's prompt among them (results specification, Amending a submitted session),
+where a timer finds stage one already written (the half-hour sweep has the amendment then) or
+finds a later prompt has replaced the one it was armed for, and where a paste or a choice typed
+in time waits on the amendment's lane (Q18): "in time" is typed before the five minutes ran out,
+from when the prompt appeared, however long its turn then waits (the turn itself finds a paste or
+a choice typed after the five minutes no longer due, so the lapse has the amendment). Nor is it
+due where the same lapse is already in hand: the check says so, for the queue's own repeat rule
+would take a lapse still waiting for an earlier prompt for a repeat of the next prompt's, and the
+amendment would be left without a timer. A request not due is dropped, as the check says.
 
 **The manager is told.** The lapse asked by the timer updates the reply of the manager who opened the
 amendment, which the queue keeps for it (`ChangeQueue.keep_reply`, armed by the opening's `arm_lapse`

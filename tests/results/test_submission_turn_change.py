@@ -5,9 +5,11 @@ A league manager's message in a round's open submission channel is taken by
 the member's, on the round's own lane (``channel:<submission channel>``). When its turn comes the
 change judges the paste against the session the round then expects, saves it or refuses it, posts
 "✅ … results saved." and the next session's prompt, and lastly clears the mark. The last paste
-hands the penalty review to the league (`results.review.open`) and says it is being opened with its
-job number (results spec :382). A message typed while a turn still waits in the channel is turned
-away at once with a note and deleted. A message from anyone but a league manager is ignored.
+hands the penalty review to the league (`results.review.open`) and says the provisional results and
+standings are being posted, the penalty review following, with its job number (results spec,
+"Penalties and appeals are settled in the submission channel"). A message typed while a turn
+still waits in the channel is turned away at once with a note and deleted. A message from anyone
+but a league manager is ignored.
 
 The league is `ongoing_league`'s, results on: Pro's round 3 awaits results, its submission open in
 channel `SUBMISSION_CHANNEL`; the admin (77) holds the league managers' role. The division's seats,
@@ -17,6 +19,7 @@ Charles (103) races in Am.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import sqlite3
 from typing import Any
@@ -301,10 +304,13 @@ async def test_cancelled_typed_is_confirmed_in_the_submission_channel_only(tmp_p
     assert league.texts(RESULTS) == []
 
 
-async def test_the_last_paste_asks_the_review_and_says_its_job_number(tmp_path, monkeypatch):
+async def test_the_last_paste_says_the_results_are_being_posted_with_its_job_number(
+    tmp_path, monkeypatch,
+):
     """The qualifying is saved; the admin pastes the race, the last session. When its turn comes
-    the race is saved, `results.review.open` is asked for round 3, and the channel says "⏳ The
-    penalty review is being opened (job #N)", N being that change's first job."""
+    the race is saved, `results.review.open` is asked for round 3, and the channel says
+    "⏳ Posting the provisional results and standings; the penalty review follows (job #N).",
+    N being that change's first job, and no longer that the penalty review is being opened."""
     league = await _league(tmp_path, monkeypatch)
     await accept_session(league, ROUND_3, session="FEATURE_QUALIFYING")
 
@@ -313,8 +319,13 @@ async def test_the_last_paste_asks_the_review_and_says_its_job_number(tmp_path, 
 
     assert ("FEATURE_RACE", "ACTIVE") in await _sessions(league)
     [review] = [row for row in await change_rows(league.db_path) if row["kind"] == REVIEW_OPEN]
+    assert json.loads(review["payload"])["round_id"] == ROUND_3
     first = min(step["id"] for step in await step_rows(league.db_path, review["id"]))
-    assert f"⏳ The penalty review is being opened (job #{first})" in _said(league)
+    assert (
+        "⏳ Posting the provisional results and standings; the penalty review follows "
+        f"(job #{first})." in _said(league)
+    )
+    assert "is being opened" not in _said(league)
 
 
 async def test_a_refused_prompt_stops_the_queue_with_the_session_saved(tmp_path, monkeypatch):

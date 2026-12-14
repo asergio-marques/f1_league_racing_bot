@@ -10,15 +10,17 @@ A league manager's message in a round's open submission channel is marked ⏳ at
 and `results.submission.turn` is asked for it, as the member's, on the round's own lane
 (``channel:<submission channel>``). Nothing waits in memory for the next paste. When its turn comes
 the change judges the paste against the session the round then expects (`judge`): a refused one is
-answered with its errors, logged as rejected (results spec :257) and the session asked for again;
-so is one whose round was cancelled or whose fastest-lap override is not among the finishers, and
-every paste held back or refused at its save is logged the same way, with a `reason:` line
-(results spec :261). An accepted one is held back while another round of the division is being amended, or the
-submission has been closed by a cancellation (`settle`), else saved scored by the season's points
-configuration (`save_session`), the channel told so and asked for the next session. The save reads
-again, inside itself, whether a cancellation's save has come since the turn was settled; where it
-has, it saves nothing and the channel is told the round has been cancelled (#439, slice 8). A message typed
-while a turn waits in the channel is turned away at once, with a note and a line in the log.
+answered with its errors, logged as rejected (results spec, Submitting round results) and the
+session asked for again; so is one whose round was cancelled or whose fastest-lap override is not
+among the finishers, and every paste held back or refused at its save is logged the same way,
+with a `reason:` line (results spec, Submitting round results). An accepted one is held back
+while another round of the division is being amended, or the submission has been closed by a
+cancellation (`settle`), else saved scored by the season's points configuration
+(`save_session`), the channel told so and asked for the next session. The save reads again,
+inside itself, whether a cancellation's save has come since the turn was settled; where it has,
+it saves nothing and the channel is told the round has been cancelled (#439, slice 8). A message
+typed while a turn waits in the channel is turned away at once, with a note and a line in the
+log.
 
 **The points configuration is a second change.** Where the season has several attached, the turn
 posts the picker (`post_config_choice`) and ends, saving nothing; the press asks
@@ -28,8 +30,10 @@ dead, and the restart's own recovery clears a first paste cut short. What the pi
 kept in the database (below), not in the view.
 
 **The last paste hands the review to the league** (`results.review.open`, a follow-on of the save),
-the channel told with the number of its first job (results spec :382). Its ⏳ stays: the review's
-prompt change clears it once the prompt appears, the member seeing nothing else meanwhile.
+the channel told that the provisional results and standings are being posted, the review following,
+with the number of its first job (results spec, "Penalties and appeals are settled in the
+submission channel"). Its ⏳ stays: the review's prompt change clears it once the prompt appears,
+the member seeing nothing else meanwhile.
 
 **Every picker is recorded, and closed once its session is entered.** The picker's post saves a
 `config_choices` row (`post_config_choice`'s record). The save that enters the session
@@ -330,9 +334,9 @@ def _refused_paste_line(
     named: str, *, season_number: object, division_name: object, round_number: object,
     session: str, content: str, reason: str | None = None,
 ) -> str:
-    """The log channel's line for a results paste refused at its turn (results spec :261): who
-    pasted it, the season, division, round and session, the paste as typed (to 500 characters)
-    and, where *reason* is given, a `reason:` line beneath the round's.
+    """The log channel's line for a results paste refused at its turn (results spec, Submitting
+    round results): who pasted it, the season, division, round and session, the paste as typed
+    (to 500 characters) and, where *reason* is given, a `reason:` line beneath the round's.
 
     A paste refused for its errors gives no reason, since the errors are its reason and the
     channel was told them; every other refusal gives the first line of what the channel was told.
@@ -647,7 +651,8 @@ def turn_steps(
         ).fetchall()
         if all(found["status"] == "CANCELLED" for found in entered):
             # No tables to carry the sessions' notes and no review: the league posts them in the
-            # results channel and asks the channel's closing back of this lane (results :363, :379).
+            # results channel and asks the channel's closing back of this lane (results spec,
+            # After submission of results and Revising results).
             order = list(SessionType)
             cancelled = sorted(
                 ((found["session_type"], int(found["id"])) for found in entered),
@@ -763,8 +768,10 @@ def turn_steps(
         )
 
     async def post_opening_review(ctx: StepContext) -> StepResult:
-        """Say in the channel that the review is being opened, with its first job's number and,
-        where the league's queue is stopped, the job it is stopped at (results spec :382)."""
+        """Say in the channel that the provisional results and standings are being posted and the
+        review follows, with its first job's number and, where the league's queue is stopped, the
+        job it is stopped at (results spec, "Penalties and appeals are settled in the submission
+        channel")."""
         payload = ctx.step_payload
         change = await queue_records.latest_change_for_round(
             ctx.db_path, review_open_change.KIND, int(payload["round_id"])
@@ -773,10 +780,14 @@ def turn_steps(
             return StepResult(result={"line": None})
         first = change.first_job
         _, stopped_at = await queue.job_numbers(change.change_id)
-        line = f"⏳ The penalty review is being opened (job #{first})."
+        line = (
+            "⏳ Posting the provisional results and standings; the penalty review follows "
+            f"(job #{first})."
+        )
         if stopped_at is not None:
             line += (
-                f" The queue is stopped at job #{stopped_at}, so it opens once that job is cleared."
+                f" The queue is stopped at job #{stopped_at}, so they are posted once that job "
+                "is cleared."
             )
         return StepResult(
             result={"line": line}, then=(_say(int(payload["channel_id"]), line),)
