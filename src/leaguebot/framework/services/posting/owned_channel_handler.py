@@ -7,8 +7,8 @@ done, a round's results submission channel among them. It is one of the output h
 **the caller says whom the post may notify** (*mentions*, required, so that no line in such a
 channel leaves it to the bot's default), `post_in_owned_channel` gives back the id of the
 message for the caller to keep, `edit_in_owned_channel` edits one in place,
-`delete_in_owned_channel` deletes one, and `delete_owned_channel` deletes the channel whole, with
-the reason the audit log shows. Whatever Discord raises reaches the caller unchanged, a
+`delete_in_owned_channel` deletes one, `delete_several_in_owned_channel` several in one request,
+and `delete_owned_channel` deletes the channel whole, with the reason the audit log shows. Whatever Discord raises reaches the caller unchanged, a
 `discord.NotFound` included; a caller that wants a reason of its own wraps the failure in
 `StepFailedOnDiscord` itself.
 
@@ -56,6 +56,19 @@ async def delete_in_owned_channel(message) -> None:
     """Delete the message *message* of a bot-owned channel, the channel left standing, raising
     whatever Discord raises, a message already gone (``discord.NotFound``) included."""
     await message.delete()
+
+
+@posts_in_a_job
+async def delete_several_in_owned_channel(channel, message_ids: list[int]) -> None:
+    """Delete the messages *message_ids* of the bot-owned *channel* in one request, the channel
+    left standing, raising whatever Discord raises: a refusal, or the channel gone
+    (``discord.NotFound``).
+
+    The bulk counterpart of `delete_in_owned_channel`, for `bulk_delete.delete_several` to hand a
+    batch of messages young enough to qualify (at least two, at most a hundred, the bot holding
+    Manage Messages); the choice between the two, and what a refusal leaves, is that service's.
+    """
+    await channel.delete_messages([discord.Object(message_id) for message_id in message_ids])
 
 
 @posts_in_a_job

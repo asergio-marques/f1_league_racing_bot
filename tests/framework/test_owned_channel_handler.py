@@ -143,9 +143,6 @@ async def test_a_message_in_an_owned_channel_is_deleted():
 
 @pytest.mark.parametrize("error", [http_error(), http_error(discord.NotFound, status=404)],
                          ids=["refused", "gone"])
-@pytest.mark.xfail(
-    strict=True, reason="#637: the bot-owned channel handler has no delete_several_in_owned_channel"
-)
 async def test_an_owned_channel_message_edit_or_delete_raises_what_discord_raises(error):
     """Discord refusing the edit or the delete of one message, or the delete of several in one
     request, or the message being gone (404), reaches the caller as Discord raised it."""
@@ -172,9 +169,6 @@ async def test_an_owned_channel_message_edit_or_delete_raises_what_discord_raise
     assert edited.value is deleted.value is deleted_together.value is error
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#637: the bot-owned channel handler has no delete_several_in_owned_channel"
-)
 async def test_several_messages_in_an_owned_channel_are_deleted_in_one_request():
     """Messages 5150, 5151 and 5152 stand in a round's own channel:
     `delete_several_in_owned_channel` deletes them with one bulk request naming the three, in the
