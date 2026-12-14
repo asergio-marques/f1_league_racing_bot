@@ -704,13 +704,14 @@ cleared last); see "The record is the queue's"), after any step before the save,
 it that the setting does not need (checking it against the templates, arming or removing a timed
 job, granting a role to every driver, asking the hub's panel to be posted again as the bot's own
 change, asking the posts of a moved results or standings channel to be carried as the bot's own
-change, asking the standing pictures that draw a date to be drawn again as the bot's own change
-(core's, the image module posting nothing) once the pictures' zone or a format changes or the
-calendar output is switched: calendars are reposted and check-in pictures swapped in place, and
-either stops the lane where Discord refuses it, as every post does; asking each division's standings
-channel to be put right as the bot's own change once the league's standings setting is switched,
-posting the signup information in the new signup channel where a window is open, or carrying the
-closed notice to it where signups are closed) is work nothing later depends on. Work the save waits
+change, asking the standing posts that draw a date to be posted or drawn again as core's own change
+once the pictures' dates are restyled or the calendar output is switched, asking each division's
+standings channel to be put right as the bot's own change once the league's standings setting is
+switched, posting the signup information in the new signup channel where a window is open, or
+carrying the closed notice to it where signups are closed) is work nothing later depends on. The
+redraw is core's change and the image module posts nothing in it; its jobs are posts made in a job,
+and stop the lane as those do. Which posts it touches, and when, is constitution XIV.8 and XIV.17
+and the image specification's. Work the save waits
 on may come before it (a module's kept channels checked before it is switched on, the channels
 an output switched to a picture posts to, and what it put back on Discord): it saves nothing, and a
 fault in it, or a refusal by it, ends the setting with nothing saved and no audit record, what a
