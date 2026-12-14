@@ -145,6 +145,23 @@ def test_a_hold_taken_inside_a_paused_block_outlasts_it():
     service._scheduler.resume.assert_called_once_with()
 
 
+def test_a_release_inside_a_paused_block_leaves_the_resume_to_the_block():
+    """A backup copy pauses the scheduler for its block, a restore staged meanwhile holds it, and
+    the staging gives up while the copy still runs, so the hold is released inside the block. The
+    release resumes nothing, since the copy is not done; leaving the block resumes the scheduler,
+    once, and a further release does nothing."""
+    service = _running()
+
+    with service.paused():
+        service.hold()
+        service.release()
+        service._scheduler.resume.assert_not_called()
+
+    service._scheduler.resume.assert_called_once_with()
+    service.release()
+    service._scheduler.resume.assert_called_once_with()
+
+
 @pytest.mark.parametrize(
     "state", ["running", "started paused", "not running"],
     ids=["running", "held by the start-up", "not running"],
