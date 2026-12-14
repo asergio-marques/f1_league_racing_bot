@@ -254,9 +254,6 @@ _PARTS = {
                _signup_messages),
 }
 
-#: Why the tests seeding the information message's parts fail until #825 is built.
-NO_PARTS_COLUMN = "#825: signup_module_config keeps no list of the information message's parts"
-
 _HELD_CASES = [
     pytest.param("core", id="core"),
     pytest.param("weather", id="weather"),
@@ -266,7 +263,6 @@ _HELD_CASES = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason=NO_PARTS_COLUMN)
 @pytest.mark.parametrize("part", _HELD_CASES)
 async def test_each_part_hands_the_purge_the_messages_it_holds(tmp_path, part):
     """Each part hands back exactly the messages it holds a record of, in any season, and no
@@ -335,7 +331,6 @@ _MESSAGE_COLUMNS = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason=NO_PARTS_COLUMN)
 async def test_every_column_that_records_a_message_is_held_from_the_purge(tmp_path):
     """Every column of the migrated schema whose name records a message (`message_id` or
     `msg_id` in it), and the amendment's superseded announcements, is one a part answers for, and

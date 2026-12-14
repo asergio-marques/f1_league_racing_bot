@@ -836,7 +836,12 @@ CREATE TABLE "signup_module_config" (
     id                          INTEGER PRIMARY KEY CHECK (id = 1),
     signup_channel_id           INTEGER,
     signups_open                INTEGER NOT NULL DEFAULT 0,
+    -- signup_button_message_id: the information message's LAST part, the one carrying the Sign Up
+    -- button. signup_button_message_ids: every part of it, as a JSON list in the order posted,
+    -- since the message runs to as many messages as its text needs; NULL where a row was kept
+    -- before the list was, which reads as the button's message alone.
     signup_button_message_id    INTEGER,
+    signup_button_message_ids   TEXT,
     selected_tracks_json        TEXT    NOT NULL DEFAULT '[]',
     signup_closed_message_id    INTEGER,
     close_at                    TEXT,
