@@ -1348,7 +1348,6 @@ async def _run_main(tmp_path, monkeypatch, calls: list[str], tree: _Tree,
     return bot, start_up
 
 
-@pytest.mark.xfail(strict=True, reason="#826: main hands the start-up no lines to post")
 async def test_migrations_run_before_the_bot_connects(tmp_path, monkeypatch):
     """`main` swaps in a staged restore, then applies the migrations, then builds the bot, then
     holds its change queue, so that an interaction arriving before the start-up's catch-up has
@@ -1377,8 +1376,6 @@ RESTORE_ABANDONED = (
 )
 
 
-@pytest.mark.xfail(strict=True, reason="#826: a restore abandoned at the start is said in the "
-                                       "host's log alone")
 async def test_a_restore_abandoned_at_the_start_is_handed_to_the_start_up_to_post(tmp_path,
                                                                                     monkeypatch):
     """The staged restore finds one of its two files missing or unreadable, discards both and says

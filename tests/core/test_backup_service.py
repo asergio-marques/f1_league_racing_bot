@@ -21,12 +21,6 @@ import pytest
 
 from leaguebot.core.services.upkeep import backup_service as bs
 
-#: Why a test of the start's swap is expected to fail until #826 is built.
-SAYS_WHAT_IT_DID = (
-    "#826: apply_staged_restore says whether it applied, found nothing or abandoned the restore, "
-    "not yet"
-)
-
 #: The time a lock is handed, as the command hands it the change queue's clock.
 NOW = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)
 
@@ -543,7 +537,6 @@ class _ShutilWhoseSchedulerStagingFails:
         pytest.param(True, id="after-an-earlier-staging"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=SAYS_WHAT_IT_DID)
 def test_a_staging_whose_scheduler_copy_fails_stages_nothing(tmp_path, monkeypatch, earlier):
     """Otherwise the next start swaps the league database in without its scheduler (#482, F1).
     Both staged names go, even where an earlier staging still awaiting a restart wrote them, and
@@ -575,7 +568,6 @@ def test_a_staging_whose_scheduler_copy_fails_stages_nothing(tmp_path, monkeypat
         pytest.param(sqlite3.OperationalError("disk I/O error"), id="sqlite-error"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=SAYS_WHAT_IT_DID)
 def test_a_staging_whose_pre_restore_copy_fails_stages_nothing(tmp_path, monkeypatch, failure):
     """The copy of what is live is taken before anything is staged, and its failure is a fault
     like any other copy's: an earlier staging still awaiting a restart goes too, so the next
@@ -602,7 +594,6 @@ def test_a_staging_whose_pre_restore_copy_fails_stages_nothing(tmp_path, monkeyp
     assert "live only" in _rows(live)
 
 
-@pytest.mark.xfail(strict=True, reason=SAYS_WHAT_IT_DID)
 def test_a_restore_with_no_scheduler_half_stages_an_empty_scheduler(tmp_path):
     """Otherwise the restored league meets whichever scheduler is live, with jobs it did not have
     when it was saved (#482, F5): an empty scheduler database is staged beside the league one, and
@@ -625,7 +616,6 @@ def test_a_restore_with_no_scheduler_half_stages_an_empty_scheduler(tmp_path):
     assert _rows_held(jobs) == 0
 
 
-@pytest.mark.xfail(strict=True, reason=SAYS_WHAT_IT_DID)
 def test_the_staged_database_replaces_the_live_one(tmp_path):
     live, jobs = tmp_path / "bot.db", tmp_path / "scheduler.db"
     _database(live, rows=1)
@@ -645,7 +635,6 @@ def test_the_staged_database_replaces_the_live_one(tmp_path):
     assert [path.name for path in side_files if path.exists()] == [], "nothing removes them later"
 
 
-@pytest.mark.xfail(strict=True, reason=SAYS_WHAT_IT_DID)
 def test_nothing_staged_changes_nothing(tmp_path):
     live, jobs = tmp_path / "bot.db", tmp_path / "scheduler.db"
     _database(live, rows=2)
@@ -670,7 +659,6 @@ def test_the_replaced_database_s_wal_goes_with_it(tmp_path):
     assert not Path(f"{live}-shm").exists()
 
 
-@pytest.mark.xfail(strict=True, reason=SAYS_WHAT_IT_DID)
 def test_a_stray_wal_beside_the_staged_file_is_never_replayed_into_it(tmp_path):
     """A `-wal` beside the staged file belongs to no write of its own: staging copies the main
     file alone. It goes before the staged file is first opened read-write, or SQLite would
@@ -726,8 +714,6 @@ def _abandoned_in(caplog) -> bool:
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#826: a corrupt staged league file leaves the good "
-                                       "staged scheduler file to be swapped in alone")
 def test_a_staged_file_that_is_corrupt_is_discarded_not_applied(tmp_path, caplog):
     """The last line before a corrupt file replaces a working database, and "both databases or
     neither": a corrupt staged league file beside a good staged scheduler file discards both, so the
@@ -751,7 +737,6 @@ def test_a_staged_file_that_is_corrupt_is_discarded_not_applied(tmp_path, caplog
     assert outcome is bs.StagedRestore.ABANDONED
 
 
-@pytest.mark.xfail(strict=True, reason="#826: a lone staged file is swapped in at the start")
 @pytest.mark.parametrize("left", [pytest.param("league", id="league-only"),
                                   pytest.param("scheduler", id="scheduler-only")])
 def test_a_lone_staged_file_is_discarded_and_the_restore_abandoned(tmp_path, caplog, left):
@@ -914,7 +899,6 @@ def test_status_reports_the_lock(tmp_path):
 # ── The round trip, against a database the bot would recognise ────────────
 
 
-@pytest.mark.xfail(strict=True, reason=SAYS_WHAT_IT_DID)
 def test_a_real_migrated_database_survives_the_round_trip(tmp_path):
     """End to end on the real schema, not the toy table the rest of this file uses.
 
@@ -1038,7 +1022,6 @@ def test_a_raising_discard_raises_after_trying_every_file(tmp_path, monkeypatch)
     assert not bs.lock_path(live).exists()
 
 
-@pytest.mark.xfail(strict=True, reason=SAYS_WHAT_IT_DID)
 async def test_a_restored_state_brings_back_no_queue(tmp_path):
     """A change saved with the state, stopped on a failed job, is not carried out again on a server
     whose messages it no longer knows: the staged file's queue is emptied before the swap."""

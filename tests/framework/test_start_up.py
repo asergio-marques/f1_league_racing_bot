@@ -191,7 +191,6 @@ async def test_the_sweep_runs_core_s_steps_then_each_enabled_module_s_in_turn():
     assert record.calls.index("queue started") > record.calls.index("RSVP views and deadlines")
 
 
-@pytest.mark.xfail(strict=True, reason="#826: start_up takes no lines to post as the bot comes up")
 async def test_the_lines_handed_to_the_start_up_are_posted_before_the_sweep_and_once():
     """`main` hands the start-up a line for the log channel, as it does for a restore the start
     abandoned. The bot is reported ready twice, as after a network drop: the line is posted once,

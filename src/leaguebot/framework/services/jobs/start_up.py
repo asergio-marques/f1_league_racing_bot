@@ -15,6 +15,9 @@ queue starts, and the scheduler resumes last: no scheduled job runs until start-
 is also why a restart's take-down of a standing season review is always asked before that review's
 expiry timer can fire.
 
+**Notes first.** The lines the entry point hands over (`notes`: a restore it abandoned) are posted
+before the sweep's first step, once per process, by the same guard, each through the job runner.
+
 **Everything is contained, by the job runner.** The sweep goes through `run_job`, one step at a
 time (architecture.md, "Errors and failures"): a step, a module's switch read, a module's list of
 steps and the queue's start that raises is logged with its traceback, naming it, and reported to
@@ -38,6 +41,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
+from functools import partial
 
 from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
@@ -68,8 +72,13 @@ async def start_up(
     change_queue: ChangeQueue,
     scheduler: SchedulerService,
     post_log: PostLog,
+    notes: tuple[str, ...] = (),
 ) -> bool:
     """Run the start-up once, and say whether this call was the one that ran it.
+
+    *notes* are lines the entry point has for the log channel as the bot comes up, such as a
+    restore it abandoned. They are posted once, in order, before the sweep's first step, each
+    contained like a step: a line that cannot be posted is kept for retry by `post_log`.
 
     Returns False, having run nothing, where start-up has run already in this process."""
     global _started
@@ -80,6 +89,9 @@ async def start_up(
 
     async def run(name: str, work: Callable[[], Awaitable[object]]) -> bool:
         return await run_job(name, work, report=post_log, line=start_up_failure_line)
+
+    for note in notes:
+        await run("start-up note", partial(post_log, note))
 
     try:
         scheduler.start(paused=True)
