@@ -631,6 +631,16 @@ def _in_division(payload: dict[str, Any]) -> str:
     return f" in {division}" if division else ""
 
 
+def _named_by_number(payload: dict[str, Any]) -> list[str]:
+    """What a discarded `delete_message` job that never ran names where its payload carries several
+    messages: each by its number in its channel, as the job's own list gives them. Empty where it
+    carries one or none, which the caller names by its channel as before."""
+    ids = payload.get("message_ids") or ()
+    if len(ids) < 2:
+        return []
+    return [f"{each} in <#{payload['channel_id']}>" for each in ids]
+
+
 def not_done(ctx: OutcomeContext, *, reposted: bool = False) -> list[str]:
     """One line for each posting job a league admin discarded, in the order the jobs stood.
 
@@ -678,7 +688,9 @@ def not_done(ctx: OutcomeContext, *, reposted: bool = False) -> list[str]:
                 f"{'review' if reposted else 'sync'} will post the whole table beside it."
             )
         elif view.name == DELETE_MESSAGE:
-            links = result.get("links") or [result.get("link") or f"in <#{payload['channel_id']}>"]
+            links = result.get("links") or _named_by_number(payload) or [
+                result.get("link") or f"in <#{payload['channel_id']}>"
+            ]
             if len(links) == 1:
                 lines.append(f"⚠️ An earlier message could not be deleted ({links[0]}): delete it by hand.")
             else:

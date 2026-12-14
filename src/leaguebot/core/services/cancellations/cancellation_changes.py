@@ -761,6 +761,12 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
         elif deletion_target is not None or view.name == standing_posts.DELETE_REPLACED:
             if _discarded(view):
                 links = [str(each) for each in result.get("links") or ()]
+                if not links and len(view.payload.get("message_ids") or ()) > 1:
+                    # A job that never ran names its messages by number in their channel.
+                    links = [
+                        f"{each} in <#{view.payload['channel_id']}>"
+                        for each in view.payload["message_ids"]
+                    ]
                 link = ", ".join(links) or result.get("link") or f"in <#{view.payload['channel_id']}>"
                 several = len(links) > 1
                 what = deletion_target or view.payload.get("what", "calendar")
