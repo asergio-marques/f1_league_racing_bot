@@ -82,9 +82,6 @@ from tests.support.season_league import (
     tables_posted,
 )
 
-#: Why a test asking a cancel or abort through the shared helpers fails until #830 is built.
-_ASKED_BY_A_PANEL = "#830: the command offers a panel to press, not a typed CONFIRM"
-
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
 R3 = round_id(PRO, 3)
 CANCELLED = "✅ Round **3** in **Pro** cancelled."
@@ -1023,7 +1020,6 @@ def _outcome(press: Any) -> str:
     return str(call.args[0]) if call.args else str(call.kwargs.get("content", ""))
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("case", [
     pytest.param("cancelled", id="cancelled"),
     pytest.param("submission", id="refused, its submission has accepted a session"),
@@ -1129,7 +1125,6 @@ async def test_the_timed_work_is_removed_before_the_round_is_recorded_cancelled(
     assert await _status(league) == "CANCELLED"
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_round_number_that_cannot_be_read_stops_the_job_before_its_timed_work_is_removed(
     tmp_path, monkeypatch,
 ):
@@ -1785,7 +1780,6 @@ def test_a_discarded_repost_or_old_post_deletion_is_named_by_its_payload(
     assert [failure.describe() for failure in not_notified(ctx)] == named
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_the_save_cannot_be_discarded_once_the_timed_work_is_removed(tmp_path):
     """The save stops on a fault after round 3's timed work came off. A league admin's Discard
     is refused, saying the round would be left with no timed work; the queue stays stopped at the

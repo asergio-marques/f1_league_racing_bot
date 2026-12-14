@@ -634,9 +634,6 @@ async def test_bot_init_on_a_second_server_is_refused_and_writes_nothing(tmp_pat
     assert await _audit_rows(db_path) == []
 
 
-#: Why a test of `/bot pack` fails until #830 is built.
-_PACK_ON_A_PANEL = "#830: /bot pack offers a panel to press, not a typed CONFIRM"
-
 
 async def test_a_pack_frees_the_server_for_another(tmp_path):
     """The claim is the configuration row's `server_id`, and `/bot pack` clears it (#247).
@@ -2106,7 +2103,6 @@ async def test_bot_pack_is_audited_as_the_member_who_ran_it(tmp_path):
     assert bot.bot_packed.call.await_args.kwargs == {}
 
 
-@pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)
 async def test_bot_pack_offers_a_panel_and_clears_nothing_until_the_act_s_button(tmp_path):
     """The bot serves the league on server 4242, nothing in the queue and no season current. The
     admin (admin, id 7) runs /bot pack: nothing is cleared and nothing logged yet; the command
@@ -2333,9 +2329,6 @@ def _resetting_bot(db_path: str, tmp_path) -> MagicMock:
     return bot
 
 
-#: Why a test of `/bot factory-reset` fails until #830 is built.
-_RESET_ON_A_PANEL = "#830: /bot factory-reset offers a panel to press, not a typed CONFIRM"
-
 
 def _owner_press(bot: MagicMock, interaction: MagicMock) -> MagicMock:
     """The press of a button on the panel *interaction* was offered, by the same member on the
@@ -2561,7 +2554,6 @@ def _backups(tmp_path) -> list[str]:
     return sorted(p.name for p in tmp_path.iterdir() if ".factory-" in p.name)
 
 
-@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act_s_button(
     tmp_path,
 ):

@@ -72,9 +72,6 @@ from tests.support.season_league import (
     tables_posted,
 )
 
-#: Why a test asking a cancel or abort through the shared helpers fails until #830 is built.
-_ASKED_BY_A_PANEL = "#830: the command offers a panel to press, not a typed CONFIRM"
-
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
 R3, R4 = round_id(PRO, 3), round_id(PRO, 4)
 CANCELLED = "✅ Division **Pro** cancelled."
@@ -784,7 +781,6 @@ async def test_a_discarded_calendar_repost_names_calendar_sync_while_the_season_
     assert f"\n  not notified: {CALENDAR_DISCARDED}" in line
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_round_s_cancellation_queued_first_runs_first_and_the_division_s_then_calls_off_the_rest(
     tmp_path,
 ):

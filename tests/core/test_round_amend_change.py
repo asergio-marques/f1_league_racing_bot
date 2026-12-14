@@ -73,9 +73,6 @@ from tests.support.season_league import (
 )
 from tests.support.mentions import NOBODY, notified
 
-#: Why a test asking a cancel or abort through the shared helpers fails until #830 is built.
-_ASKED_BY_A_PANEL = "#830: the command offers a panel to press, not a typed CONFIRM"
-
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
 R3, R4 = round_id(PRO, 3), round_id(PRO, 4)
@@ -680,7 +677,6 @@ async def test_a_discarded_check_in_call_take_down_is_named_and_the_call_is_stil
             f"hand (https://discord.test/{PRO_CH.checkin}/{CALL_MESSAGES[1]})") in outcome
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("meanwhile", [
     "the check-in deadline passes",
     "results entered",
@@ -835,7 +831,6 @@ async def test_a_judgement_that_stopped_and_is_retried_after_the_window_passed_i
     assert [row["state"] for row in am_4] == ["DONE"]
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("stopped", ["apply", "unarm"])
 async def test_an_amendment_stopped_after_its_judgement_and_retried_once_the_deadline_passed_is_refused_by_the_save(
     tmp_path, reposts, stopped,
@@ -1261,7 +1256,6 @@ async def test_a_module_turned_off_before_its_job_drops_it(tmp_path):
     assert NOT_DONE not in _outcome(press)
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_cancellation_queued_behind_an_amendment_runs_after_its_renumbering(tmp_path):
     """Attendance on; round 4's check-in call stands as well as round 3's; the queue is stopped.
     Pro's round 3 is moved past round 4 and confirmed, then Pro's round 4 is cancelled, each ask

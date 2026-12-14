@@ -95,9 +95,6 @@ from tests.support.season_league import (
     wizards_recovered,
 )
 
-#: Why a test asking a cancel or abort through the shared helpers fails until #830 is built.
-_ASKED_BY_A_PANEL = "#830: the command offers a panel to press, not a typed CONFIRM"
-
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
 R2, R3, R4 = round_id(PRO, 2), round_id(PRO, 3), round_id(PRO, 4)
@@ -1904,7 +1901,6 @@ _OTHER_WORK = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("work", list(_OTHER_WORK))
 @pytest.mark.parametrize("stopped", [False, True], ids=["waiting", "stopped"])
 async def test_work_in_hand_that_is_not_the_season_s_end_does_not_refuse_it(
