@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import logging
 
+from collections.abc import Callable
+
 import discord
 
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
@@ -45,7 +47,7 @@ from leaguebot.results.services.review.review_driver_choices import (
     results_drivers,
 )
 from leaguebot.framework.services.posting.one_shot_view import OneShotView
-from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.framework.utils.log_lines import record_abandoned, refuse, reply_reason
 from leaguebot.results.services.review.penalty_wizard import (
     _CID_ADD,
     _CID_APPROVE,
@@ -71,6 +73,7 @@ from leaguebot.results.services.review.review_state import (
     _appeals_review_moved_on,
     _pen_label,
     _review_moved_on,
+    _named_drivers,
     _shown,
     _staged_named,
     latest_round_reached,
@@ -83,6 +86,24 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Prompt rendering
 # ---------------------------------------------------------------------------
+
+async def _refuse_naming(
+    interaction: discord.Interaction,
+    state: PenaltyReviewState,
+    driver_user_id: int,
+    reply: Callable[[str], str],
+    *,
+    what: str,
+) -> None:
+    """Refuse a press with *reply*, given the driver as the review names one (#706): a driver test
+    mode created by its test name beside the mention, a real one by mention alone. The log line's
+    reason names the driver by the mention alone, as every log line of the review does."""
+    named = (await _named_drivers(state, [driver_user_id]))[driver_user_id]
+    await refuse(
+        interaction, reply(named), what=what,
+        reason=reply_reason(reply(f"<@{driver_user_id}>")),
+    )
+
 
 async def _sanction_warning(state: PenaltyReviewState, *, appeals: bool = False) -> list[str]:
     """Attendance's warning of the sanctions approving the review applies (#722), as lines to
@@ -155,29 +176,15 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
         ))
         test_name_map = await driver_test_names_on(db, all_uids)
 
-        import dataclasses as _dc
-        attendee_rows = [
-            type("_Row", (), {"driver_user_id": uid,
-                              "test_display_name": test_name_map.get(uid)})()  # noqa
-            for uid in all_uids
-        ]
-
-        # Bulk-fetch test display names for staged penalty/pardon drivers.
-        staged_user_ids = {current_of.get(sp.driver_user_id, sp.driver_user_id) for sp in state.staged}
-        staged_user_ids.update(
-            current_of.get(sp.driver_user_id, sp.driver_user_id) for sp in state.staged_pardons
-        )
-        test_names = await driver_test_names_on(db, sorted(staged_user_ids))
-
-    def _mention(user_id: int, name: str | None = None) -> str:
-        user_id = current_of.get(user_id, user_id)
-        display = name if name is not None else test_names.get(user_id)
-        return f"<@{user_id}>" + (f" ({display})" if display else "")
-
     attendee_mentions = [
-        _mention(r.driver_user_id, r.test_display_name)
-        for r in attendee_rows
+        f"<@{uid}>" + (f" ({name})" if (name := test_name_map.get(uid)) else "")
+        for uid in all_uids
     ]
+    # The staged lists name each driver as every list of the review does (#706).
+    named = await _named_drivers(
+        state, [sp.driver_user_id for sp in state.staged]
+        + [p.driver_user_id for p in state.staged_pardons],
+    )
     if attendee_mentions:
         lines.append(f"**Preliminary Attendees ({len(attendee_mentions)}):**\n- {'\n- '.join(attendee_mentions)}")
     else:
@@ -190,7 +197,7 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
             pl = _pen_label(sp)
             sl = session_label(sp.session_type, is_sprint=state.is_sprint)
             lines.append(
-                f"  {i}. {_mention(sp.driver_user_id)} | {sl} | **{pl}**  ← Remove #{i} below"
+                f"  {i}. {named[sp.driver_user_id]} | {sl} | **{pl}**  ← Remove #{i} below"
             )
     else:
         lines.append("**Staged Penalties:** *(none — click Add Penalty to stage one)*")
@@ -200,7 +207,7 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
         lines.append(f"**Staged Attendance Pardons ({len(state.staged_pardons)}):**")
         for i, pardon in enumerate(state.staged_pardons, 1):
             lines.append(
-                f"  • {_mention(pardon.driver_user_id)} — **{PARDON_LABELS[pardon.pardon_type]}** "
+                f"  • {named[pardon.driver_user_id]} — **{PARDON_LABELS[pardon.pardon_type]}** "
                 f"*(justification logged)*  ← Remove Pardon #{i} below"
             )
 
@@ -410,8 +417,10 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
 
         if not driver_found:
             sl = session_label(session_type, is_sprint=self.state.is_sprint)
-            await refuse(
-                interaction, f"❌ <@{shown_user_id}> was not found in the **{sl}** results.", what=describe_form(self)
+            await _refuse_naming(
+                interaction, self.state, shown_user_id,
+                lambda who: f"❌ {who} was not found in the **{sl}** results.",
+                what=describe_form(self),
             )
             return
 
@@ -453,6 +462,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
 
         pl = _pen_label(result)
         sl = session_label(session_type, is_sprint=self.state.is_sprint)
+        named = (await _named_drivers(self.state, [shown_user_id]))[shown_user_id]
         action = "Correction" if self.use_appeals_staging else "Penalty"
         review = "appeals" if self.use_appeals_staging else "penalty"
         await _ask_stage(
@@ -462,7 +472,7 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
             {"op": "penalty", "penalty": result.to_payload()},
             appeals=self.use_appeals_staging,
             doing=f"Staging a {action.lower()} in the {review} review",
-            reply=f"\u2705 Staged {action}: <@{shown_user_id}> | {sl} | **{pl}**",
+            reply=f"\u2705 Staged {action}: {named} | {sl} | **{pl}**",
             what=describe_form(self),
             log_what=describe_form(self),
             log_detail=[
@@ -604,9 +614,11 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             self.state.round_id, self.state.division_id, profile_id
         )
         if dra_row is None:
-            await refuse(
-                interaction, f"❌ No attendance row found for <@{driver_user_id}> in this round. "
-                "Ensure results have been submitted first.", what=describe_form(self)
+            await _refuse_naming(
+                interaction, self.state, driver_user_id,
+                lambda who: f"❌ No attendance row found for {who} in this round. "
+                "Ensure results have been submitted first.",
+                what=describe_form(self),
             )
             return
 
@@ -622,33 +634,43 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             else f"answered the check-in *{CHECK_IN_WORDS[rsvp_status]}*"
         )
         if pardon_type == "NO_RSVP" and rsvp_status != "NO_RSVP":
-            await refuse(
-                interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> {answered} — "
-                f"a {label} pardon is for a driver who never answered.", what=describe_form(self)
+            await _refuse_naming(
+                interaction, self.state, driver_user_id,
+                lambda who: f"❌ {label} pardon rejected: {who} {answered} — "
+                f"a {label} pardon is for a driver who never answered.",
+                what=describe_form(self),
             )
             return
         if pardon_type == "ABSENT":
             if rsvp_status not in {"NO_RSVP", "TENTATIVE", "DECLINED"}:
-                await refuse(
-                    interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> {answered} — "
-                    f"an {label} pardon needs no answer, tentative or declined.", what=describe_form(self)
+                await _refuse_naming(
+                    interaction, self.state, driver_user_id,
+                    lambda who: f"❌ {label} pardon rejected: {who} {answered} — "
+                    f"an {label} pardon needs no answer, tentative or declined.",
+                    what=describe_form(self),
                 )
                 return
             if attended_in_results:
-                await refuse(
-                    interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> is present in session results.", what=describe_form(self)
+                await _refuse_naming(
+                    interaction, self.state, driver_user_id,
+                    lambda who: f"❌ {label} pardon rejected: {who} is present in session results.",
+                    what=describe_form(self),
                 )
                 return
         if pardon_type == "NO_SHOW":
             if rsvp_status != "ACCEPTED":
-                await refuse(
-                    interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> {answered} — "
-                    f"a {label} pardon is for a driver who accepted.", what=describe_form(self)
+                await _refuse_naming(
+                    interaction, self.state, driver_user_id,
+                    lambda who: f"❌ {label} pardon rejected: {who} {answered} — "
+                    f"a {label} pardon is for a driver who accepted.",
+                    what=describe_form(self),
                 )
                 return
             if attended_in_results:
-                await refuse(
-                    interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> is present in session results.", what=describe_form(self)
+                await _refuse_naming(
+                    interaction, self.state, driver_user_id,
+                    lambda who: f"❌ {label} pardon rejected: {who} is present in session results.",
+                    what=describe_form(self),
                 )
                 return
 
@@ -658,8 +680,10 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             for p in self.state.staged_pardons
         )
         if duplicate:
-            await refuse(
-                interaction, f"❌ A {PARDON_LABELS[pardon_type]} pardon for <@{driver_user_id}> is already staged.", what=describe_form(self)
+            await _refuse_naming(
+                interaction, self.state, driver_user_id,
+                lambda who: f"❌ A {PARDON_LABELS[pardon_type]} pardon for {who} is already staged.",
+                what=describe_form(self),
             )
             return
 
@@ -672,6 +696,7 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             justification=justification,
             grantor_id=interaction.user.id,
         )
+        named = (await _named_drivers(self.state, [driver_user_id]))[driver_user_id]
         # --- Ask the round's lane to stage it (FR-010: the justification goes to the log) ---
         await _ask_stage(
             self.state.queue,
@@ -680,7 +705,7 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             {"op": "pardon", "pardon": pardon.to_payload()},
             appeals=False,
             doing="Staging an attendance pardon in the penalty review",
-            reply=f"\u2705 Pardon staged: <@{driver_user_id}> \u2014 **{PARDON_LABELS[pardon_type]}**",
+            reply=f"\u2705 Pardon staged: {named} \u2014 **{PARDON_LABELS[pardon_type]}**",
             what=describe_form(self),
             log_what="ATTENDANCE_PARDON_STAGED",
             log_detail=[
@@ -811,8 +836,12 @@ async def _show_approval_step(
     saying nothing was staged. A pardon's justification stays in the log channel, as on the
     prompt.
     """
+    named = await _named_drivers(
+        state, [sp.driver_user_id for sp in state.staged]
+        + [p.driver_user_id for p in state.staged_pardons],
+    )
     pardons = [
-        f"  • <@{await _shown(state, p.driver_user_id)}> — **{PARDON_LABELS[p.pardon_type]}**"
+        f"  • {named[p.driver_user_id]} — **{PARDON_LABELS[p.pardon_type]}**"
         for p in state.staged_pardons
     ]
     pardon_heading = f"**Staged Attendance Pardons ({len(pardons)}):**"
@@ -823,7 +852,7 @@ async def _show_approval_step(
         for i, sp in enumerate(state.staged, 1):
             pl = _pen_label(sp)
             sl = session_label(sp.session_type, is_sprint=state.is_sprint)
-            lines.append(f"{i}. <@{await _shown(state, sp.driver_user_id)}> | {sl} | **{pl}**")
+            lines.append(f"{i}. {named[sp.driver_user_id]} | {sl} | **{pl}**")
         if pardons:
             lines += ["", pardon_heading, *pardons]
         lines += after
@@ -1052,6 +1081,7 @@ class PenaltyReviewView(LeagueView):
                 removed = state.staged[idx]
                 pl = _pen_label(removed)
                 shown = await _shown(state, removed.driver_user_id)
+                named = (await _named_drivers(state, [removed.driver_user_id]))[removed.driver_user_id]
                 what = _button(f"Remove #{idx + 1}", state)
                 await _ask_stage(
                     state.queue,
@@ -1060,7 +1090,7 @@ class PenaltyReviewView(LeagueView):
                     {"op": "remove", "list": "staged", "entry": removed.to_payload()},
                     appeals=False,
                     doing="Removing a staged penalty from the penalty review",
-                    reply=f"🗑️ Removed: <@{shown}> | {pl}",
+                    reply=f"🗑️ Removed: {named} | {pl}",
                     what=what,
                     log_what=what,
                     log_detail=[f"removed: {pl} for <@{shown}>"],
@@ -1088,6 +1118,7 @@ class PenaltyReviewView(LeagueView):
             if idx < len(state.staged_pardons):
                 removed = state.staged_pardons[idx]
                 shown = await _shown(state, removed.driver_user_id)
+                named = (await _named_drivers(state, [removed.driver_user_id]))[removed.driver_user_id]
                 what = _button(f"Remove Pardon #{idx + 1}", state)
                 await _ask_stage(
                     state.queue,
@@ -1096,7 +1127,7 @@ class PenaltyReviewView(LeagueView):
                     {"op": "remove", "list": "pardons", "entry": removed.to_payload()},
                     appeals=False,
                     doing="Removing a staged pardon from the penalty review",
-                    reply=f"🗑️ Removed pardon: <@{shown}> | {PARDON_LABELS[removed.pardon_type]}",
+                    reply=f"🗑️ Removed pardon: {named} | {PARDON_LABELS[removed.pardon_type]}",
                     what=what,
                     log_what=what,
                     log_detail=[f"removed: {PARDON_LABELS[removed.pardon_type]} pardon for <@{shown}>"],
