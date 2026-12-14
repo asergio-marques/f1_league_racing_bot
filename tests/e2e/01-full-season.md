@@ -143,7 +143,7 @@ session is in.
    - **Reply** (several messages where it passes 2000 characters, cut wherever the 2000th
      character falls):
      ```
-     **Season: Season starting <date: the season's start date> — ACTIVE**
+     **Season 1 — Ongoing**
 
      **Division 1**
        Round 1 · Silverstone Circuit · <YEAR+1>-03-01  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
@@ -2648,7 +2648,7 @@ of phase 0: the notice of step 102 is the one message in `#d1-weather`.
 136. **Do:** `/test-mode review`
 
      **Expect:**
-     - **Reply:** every mark done: for Division 1's Round 3 `Notice: ✅  Cleanup: ✅`, for every other round
+     - **Reply:** headed `**Season 1 — Pending completion**`; every mark done: for Division 1's Round 3 `Notice: ✅  Cleanup: ✅`, for every other round
        `P1: ✅  P2: ✅  P3: ✅  Cleanup: ✅`;
        every round's check-in `RSVP: ✅  Last: ✅  Deadline: ✅  Cleared: ✅`;
        every round's `Results: ✅ finalized`;

@@ -690,7 +690,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
     - **Reply:** every round's line with no module's marks at all, each ending after its date and
       two spaces, and the legend beneath:
       ```
-      **Season: Season starting <date: the season's start date> — ACTIVE**
+      **Season 1 — Ongoing**
 
       **Division 1**
         Round 1 · Silverstone Circuit · <YEAR+1>-03-01
