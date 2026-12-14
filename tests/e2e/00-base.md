@@ -448,9 +448,11 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     **Expect:**
     - **Ack:** `Opening signups`
     - **Then:** `✅ Signups opened. Button posted in <#<signup id>>.`
-    - **Posts** (`#signup`): one message, an embed titled `🏁 Driver Signups Are Open!` with a
-      **Sign Up** button, its description:
+    - **Posts** (`#signup`): one plain message, no embed, with a **Sign Up** button beneath it,
+      pinging `@Members`, its text:
       ```
+      **🏁 Driver Signups Are Open!**
+
       **Available time slots:**
       • Monday 20:00 UTC
 

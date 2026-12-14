@@ -940,9 +940,11 @@ opens and closes mid-season (steps 68 to 70).
       one stage mid-season a window opens from, and test mode does not stand in the way:
       - **Ack:** `Opening signups`
       - **Then:** `✅ Signups opened. Button posted in <#<signup id>>.`
-      - **Posts** (`#signup`): one message, an embed titled `🏁 Driver Signups Are Open!` with a
-        **Sign Up** button, pinging `@Members`, its description:
+      - **Posts** (`#signup`): one plain message, no embed, with a **Sign Up** button beneath it,
+        pinging `@Members`, its text:
         ```
+        **🏁 Driver Signups Are Open!**
+
         **Available time slots:**
         • Monday 20:00 UTC
 

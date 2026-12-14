@@ -310,8 +310,8 @@ one never signed up.
     **Expect:** as `00-base.md` opening its own window:
     - **Ack:** `Opening signups`
     - **Then:** `✅ Signups opened. Button posted in <#<signup id>>.`
-    - **Posts** (`#signup`): the embed `🏁 Driver Signups Are Open!` with its **Sign Up** button,
-      pinging `@Members`, its time slot the Fixture's `• Monday 20:00 UTC`, which the cancellation
+    - **Posts** (`#signup`): a plain message headed `**🏁 Driver Signups Are Open!**` with its
+      **Sign Up** button, pinging `@Members`, its time slot the Fixture's `• Monday 20:00 UTC`, which the cancellation
       kept with the rest of the signup module's settings. The `🔒 Signups are now closed.` notice
       the base's close left in `#signup` is deleted, where an earlier spec has not already taken it
       down (`02-roster-changes.md` step 57 does); a notice already gone is passed over silently.
