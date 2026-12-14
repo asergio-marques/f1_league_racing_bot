@@ -92,7 +92,8 @@ async def stage_standing_still(
     orders it, and say how it ended.
 
     Never leaves the bot still with nothing staged: every outcome but `STAGED` and `FAILED_STILL`
-    has resumed it, and those two leave it still with its reason restated. An error nobody foresaw is raised again once undone.
+    has resumed it, and those two leave it still with its reason restated. An error nobody
+    foresaw is raised again once undone.
     """
     try:
         backup_service.check_restorable(db_path, jobstore_path)
