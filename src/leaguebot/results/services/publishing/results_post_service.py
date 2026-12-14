@@ -1308,14 +1308,12 @@ async def remove_part_posted_messages(
     message already gone is not returned.
     """
     failures: list[discord.HTTPException] = []
-    left: list[int] = []
-    for message_id in message_ids:
-        left.extend(
-            await _delete_posting(
-                channel, message_id, [message_id], label="part-posted standings",
-                kind="standing", now=now, failures=failures,
-            )
-        )
+    if not message_ids:
+        return [], failures
+    left = await _delete_posting(
+        channel, message_ids[0], message_ids, label="part-posted standings",
+        kind="standing", now=now, failures=failures,
+    )
     return left, failures
 
 
