@@ -603,10 +603,10 @@ Things change. While the season is ongoing:
 | Command | What it does |
 |---|---|
 | `/round amend` | Change a round's track, time or format — any combination of them, judged and applied as one change. The confirmation closes where it stands: Confirm, Cancel or two minutes unanswered turn it into what became of it, with no buttons left and no message beside it. Confirm is acknowledged at once and carried out on the change queue, the reply updated with the round list when it is done. Whatever fell due while it stood stopped there — a forecast, a check-in call or deadline, the clean-up a day after the round — is caught up when it goes through, as a restart does, and a round still Not run whose time has passed has its result submission opened at once, outside test mode, as a restart opens one late; except a check-in call whose deadline passed meanwhile, which is given up: the log channel says so and any answers left for the round are cleared. Changing the time renumbers the division's rounds, and the new time must still be ahead — a round is never moved into the past. Forecasts are thrown away only where the round has moved far enough that they would not have been drawn yet; the confirmation tells you which before you commit. Making a round `MYSTERY` clears its circuit, and is refused while the round's first forecast stands unless its moment moves too, as a change of circuit is; naming a track with the `MYSTERY` format is refused. Giving it the values it already holds changes nothing, and it says so; a cancelled round, or one with its results in, is refused whatever you give, and so is every amendment of any round of a division, track and format included, while a cancellation of the division or of any of its rounds is on the change queue, naming the job — chiefly because a new time renumbers the rounds — and while the season's completion, cancellation or abort is waiting, running or stopped, naming the job |
-| `/round cancel` | Call off one round. Needs `CONFIRM`. Acknowledged at once and carried out on the change queue, the reply updated when it is done. The bot announces nothing itself — tell your drivers — but each module turned on tells the round off in its own channel, mentioning nobody, at the moment its own post would have come, or at once where that post is already out, as **Who is told about a cancellation** in the README sets out; the latest standings and attendance sheet are posted again with the cancelled round veiled, and the calendar is reposted with the round struck through, the image notices of all three listed in your reply with a link to the log. Refused once the round's results have been entered — the drivers' reports and appeals depend on them — and once its submission channel has accepted results; where a result is accepted between your asking and the save, the cancellation is refused and the round's timed work is armed again as it stood. A submission channel open with nothing accepted yet is closed and deleted with the round. Refused, naming the job, while the season's completion, cancellation or abort is waiting, running or stopped |
+| `/round cancel` | Call off one round. Asks first, in a message only you can see, with **🗑️ Cancel round N** and **Keep it**. Once you press the first, it is acknowledged at once and carried out on the change queue, the reply updated when it is done. The bot announces nothing itself — tell your drivers — but each module turned on tells the round off in its own channel, mentioning nobody, at the moment its own post would have come, or at once where that post is already out, as **Who is told about a cancellation** in the README sets out; the latest standings and attendance sheet are posted again with the cancelled round veiled, and the calendar is reposted with the round struck through, the image notices of all three listed in your reply with a link to the log. Refused once the round's results have been entered — the drivers' reports and appeals depend on them — and once its submission channel has accepted results; where a result is accepted between your asking and the save, the cancellation is refused and the round's timed work is armed again as it stood. A submission channel open with nothing accepted yet is closed and deleted with the round. Refused, naming the job, while the season's completion, cancellation or abort is waiting, running or stopped |
 | `/round rearm` | Put back the timers a round has lost — after a restore from a backup, a fault, or a job a league admin discarded, a forecast, a check-in call or a results submission that never came. Name the division and the round; leave the round blank for every round of the division. It is a league manager's command, acknowledged at once ("⏳ Arming round 3 in **Pro** again …") and carried out on the change queue. A round still to be run or awaiting its results gets all its timed work back; a round already raced, awaiting verdicts or final, or called off with every session entered as not held, gets its next-day clean-ups and nothing more; any other round has nothing owed, and you are told "had no timed work left to arm. Nothing was changed." What had fallen due meanwhile is caught up as for an amended round, and nothing already done is done again. A division is answered once, naming the rounds being armed and those with nothing left, and the log channel then names each round as it is armed. It works in pending completion too, for a finished round's clean-ups, and under test mode, where submissions are left to `/test-mode advance`. Refused, naming the job, while the season's completion, cancellation or abort is waiting, running or stopped, and for a season that is not ongoing or pending completion. If its job stops the queue, a league admin may Discard it, and the round is then left as it stands: run `/round rearm` for it again once the fault is cleared |
 | `/season rearm` | The same for every round of the season at once, with no parameter. A league admin's command, since it sweeps the whole season |
-| `/division cancel` | Call off a whole division. Needs `CONFIRM`. Acknowledged at once and carried out on the change queue. Every round of it whose results have not been entered is cancelled with it, one whose submission channel is open with nothing accepted yet included (its channel is deleted); rounds whose results are in keep them. Refused while a round's submission channel has accepted results, naming the round. Told at once, as the division's and the season's notices are under **Who is told about a cancellation** in the README, and not at the moments a round's are, and its latest standings and attendance sheet are posted again. Refused, its rounds' timed work armed again as it stood, if a session is accepted between your asking and its save; refused for a division that has finished, there being nothing left to call off, and, naming the job, while the season's completion, cancellation or abort is waiting, running or stopped |
+| `/division cancel` | Call off a whole division. Asks first, in a message only you can see, with **🗑️ Cancel the division** and **Keep it**. Once you press the first, it is acknowledged at once and carried out on the change queue. Every round of it whose results have not been entered is cancelled with it, one whose submission channel is open with nothing accepted yet included (its channel is deleted); rounds whose results are in keep them. Refused while a round's submission channel has accepted results, naming the round. Told at once, as the division's and the season's notices are under **Who is told about a cancellation** in the README, and not at the moments a round's are, and its latest standings and attendance sheet are posted again. Refused, its rounds' timed work armed again as it stood, if a session is accepted between your asking and its save; refused for a division that has finished, there being nothing left to call off, and, naming the job, while the season's completion, cancellation or abort is waiting, running or stopped |
 | `/division calendar-sync` | Repost a division's calendar with your changes on it. Acknowledged at once ("⏳ Posting the calendar of **Pro** again. …") and carried out on the change queue, the reply updated when it is done. The new calendar is posted first and the old one deleted by a job after it; where it was drawn with notices, the reply lists them under **⚠️ Image notices** with a *see them in the log* link. Refused before the season's placements are confirmed, which is when a calendar is first posted, and once every division is done — there is no round left for the calendar to describe |
 
 > **The posted calendar does not update itself — except for a cancellation or a restyle.** It is the calendar the season was approved with, and it stays that way until you cancel a round, a division or the season, or a round ends cancelled because every session was entered as `CANCELLED`, which reposts it with the cancelled rounds marked, or until the pictures' time zone, clock format or date format is changed while the calendar picture output is on, or that output is switched on or off, which reposts the calendar of every division still racing (see [configuring the image module](configuring-the-image-module.md)). `/round amend` changes what the bot *does*, but the picture or the message your drivers scroll back to is untouched until you run `/division calendar-sync`. This trips up nearly everyone once.
@@ -746,8 +746,10 @@ If you need to stop a season rather than finish it, which command depends on whe
 A season in configuration or waiting for its signup window is abandoned with `/season abort`:
 
 ```
-/season abort confirm:CONFIRM
+/season abort
 ```
+
+It asks first, in a message only you can see, naming the season: press **⛔ Abort the season** to go on, or **Keep it**. Left unanswered for two minutes, nothing is changed.
 
 > ⚠️ **`/season abort` keeps nothing.** The season is deleted with its divisions, rounds and every
 > signup made for it, and it leaves no history, nor a season number: it never raced. It is
@@ -762,8 +764,10 @@ A season in configuration or waiting for its signup window is abandoned with `/s
 A season from its signup window on, in signups, placements or ongoing, is cancelled:
 
 ```
-/season cancel confirm:CONFIRM
+/season cancel
 ```
+
+It asks first, in a message only you can see, naming the season: press **🗑️ Cancel the season** to go on, or **Keep it**. Left unanswered for two minutes, nothing is changed.
 
 > ⚠️ **`/season cancel` is irreversible, and it is not `/season complete` with a different name.**
 > It is acknowledged at once and carried out on the change queue, in this order. The scheduled work of
@@ -814,10 +818,10 @@ you. The old server's channels and roles do not, so you set those again on the n
 2. **Pack, in the command channel:**
 
    ```
-   /bot pack confirm:CONFIRM
+   /bot pack
    ```
 
-   The bot writes a line to the log channel saying the pack is under way, then lets go of this server. From now until the
+   It asks first, in a message only you can see: press **📦 Pack** to go on, or **Keep it**. Left unanswered for two minutes, nothing is changed. Once you press **📦 Pack**, the bot writes a line to the log channel saying the pack is under way, then lets go of this server. From now until the
    next step, every button and form it has ever posted is refused, wherever it is pressed.
 3. **Invite the bot to the new server** and run `/bot init` there, as in step 1. It claims the
    new server and takes the four settings afresh; test mode and your module settings are as you
@@ -836,10 +840,10 @@ you. The old server's channels and roles do not, so you set those again on the n
 ### Erasing everything
 
 ```
-/bot factory-reset confirm:CONFIRM
+/bot factory-reset
 ```
 
-Only the Discord **server owner** can run this, from any channel. It takes a backup of both of
+Only the Discord **server owner** can run this, from any channel. It asks first, in a message only you can see: press **💥 Erase everything** to go on, or **Keep it**. Left unanswered for two minutes, nothing is erased. Once you press it, it takes a backup of both of
 the bot's databases on the computer running it, and erases nothing if the backup fails, saying so in the reply and in the log channel. Then it
 erases the league — seasons, drivers, every team but Reserve, settings, all of it — and deletes the channels the
 bot created and every message the bot posted on this server. Nobody else's messages are touched.
