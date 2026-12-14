@@ -283,21 +283,39 @@ async def test_a_driver_not_in_the_session_s_results_is_refused(tmp_path):
     assert state.staged == []
 
 
-@pytest.mark.parametrize("is_sprint, named", [
-    pytest.param(False, "**Race**", id="normal-round"),
-    pytest.param(True, "**Feature Race**", id="sprint-round"),
+@pytest.mark.parametrize("is_sprint, named, test_name, who", [
+    pytest.param(False, "**Race**", None, f"<@{STRANGER}>", id="normal-round"),
+    pytest.param(True, "**Feature Race**", None, f"<@{STRANGER}>", id="sprint-round"),
+    pytest.param(
+        False, "**Race**", "Test Max", f"<@{STRANGER}> (Test Max)", id="test-driver",
+    ),
 ])
-async def test_the_refusal_names_the_session_looked_in(tmp_path, is_sprint, named):
+async def test_the_refusal_names_the_session_looked_in(tmp_path, is_sprint, named, test_name, who):
     """A steward penalising the wrong session needs to know which one was searched. Alex
     chooses driver 4099, who is not in round 3's race results, and the race: the refusal names
     the session as the round names it (#720), "Race" on a normal round and "Feature Race" on a
-    sprint round."""
-    state = _state(await _make_db(tmp_path))
+    sprint round. A driver test mode created, who has no Discord account, is named by its test
+    name beside the mention, a real driver by mention alone, and the log line names either by
+    the mention alone (#706)."""
+    db_path = await _make_db(tmp_path)
+    if test_name is not None:
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "INSERT INTO driver_profiles (discord_user_id, current_state, "
+                "is_test_driver, test_display_name) VALUES (?, 'ACTIVE', 1, ?)",
+                (str(STRANGER), test_name),
+            )
+            await db.commit()
+    state = _state(db_path)
     state.is_sprint = is_sprint
 
     interaction = await _submit(state, driver=STRANGER)
 
-    assert f"was not found in the {named} results" in _replied(interaction)
+    assert f"❌ {who} was not found in the {named} results." in _replied(interaction)
+    logged = "\n".join(_lines(interaction))
+    assert f"<@{STRANGER}> was not found in the {named} results." in logged
+    if test_name is not None:
+        assert test_name not in logged
 
 
 async def test_a_qualifying_driver_is_found_in_the_qualifying_results(tmp_path):

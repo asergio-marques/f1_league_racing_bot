@@ -207,7 +207,7 @@ async def _named_drivers(
     test name beside the mention, `<@id> (Bruno Bianchi)`: such a driver has no Discord account, so
     a mention alone shows as an unknown user (#706). A real driver is named by mention alone.
     Every staged list a penalty or appeals review draws, the approval question's among them, and
-    the reply to each staging or removal name their drivers through here; the attendee list
+    the reply to each press, a refusal among them, name their drivers through here; the attendee list
     names its own the same way, and a log line keeps the mention alone. Read on one connection,
     however many.
     """

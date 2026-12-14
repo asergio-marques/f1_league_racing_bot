@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import logging
 
+from collections.abc import Callable
+
 import discord
 
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
@@ -45,7 +47,7 @@ from leaguebot.results.services.review.review_driver_choices import (
     results_drivers,
 )
 from leaguebot.framework.services.posting.one_shot_view import OneShotView
-from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.framework.utils.log_lines import record_abandoned, refuse, reply_reason
 from leaguebot.results.services.review.penalty_wizard import (
     _CID_ADD,
     _CID_APPROVE,
@@ -84,6 +86,24 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Prompt rendering
 # ---------------------------------------------------------------------------
+
+async def _refuse_naming(
+    interaction: discord.Interaction,
+    state: PenaltyReviewState,
+    driver_user_id: int,
+    reply: Callable[[str], str],
+    *,
+    what: str,
+) -> None:
+    """Refuse a press with *reply*, given the driver as the review names one (#706): a driver test
+    mode created by its test name beside the mention, a real one by mention alone. The log line's
+    reason names the driver by the mention alone, as every log line of the review does."""
+    named = (await _named_drivers(state, [driver_user_id]))[driver_user_id]
+    await refuse(
+        interaction, reply(named), what=what,
+        reason=reply_reason(reply(f"<@{driver_user_id}>")),
+    )
+
 
 async def _sanction_warning(state: PenaltyReviewState, *, appeals: bool = False) -> list[str]:
     """Attendance's warning of the sanctions approving the review applies (#722), as lines to
@@ -397,8 +417,10 @@ class AddPenaltyModal(LeagueModal, title="Add Penalty"):
 
         if not driver_found:
             sl = session_label(session_type, is_sprint=self.state.is_sprint)
-            await refuse(
-                interaction, f"❌ <@{shown_user_id}> was not found in the **{sl}** results.", what=describe_form(self)
+            await _refuse_naming(
+                interaction, self.state, shown_user_id,
+                lambda who: f"❌ {who} was not found in the **{sl}** results.",
+                what=describe_form(self),
             )
             return
 
@@ -592,9 +614,11 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             self.state.round_id, self.state.division_id, profile_id
         )
         if dra_row is None:
-            await refuse(
-                interaction, f"❌ No attendance row found for <@{driver_user_id}> in this round. "
-                "Ensure results have been submitted first.", what=describe_form(self)
+            await _refuse_naming(
+                interaction, self.state, driver_user_id,
+                lambda who: f"❌ No attendance row found for {who} in this round. "
+                "Ensure results have been submitted first.",
+                what=describe_form(self),
             )
             return
 
@@ -610,33 +634,43 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             else f"answered the check-in *{CHECK_IN_WORDS[rsvp_status]}*"
         )
         if pardon_type == "NO_RSVP" and rsvp_status != "NO_RSVP":
-            await refuse(
-                interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> {answered} — "
-                f"a {label} pardon is for a driver who never answered.", what=describe_form(self)
+            await _refuse_naming(
+                interaction, self.state, driver_user_id,
+                lambda who: f"❌ {label} pardon rejected: {who} {answered} — "
+                f"a {label} pardon is for a driver who never answered.",
+                what=describe_form(self),
             )
             return
         if pardon_type == "ABSENT":
             if rsvp_status not in {"NO_RSVP", "TENTATIVE", "DECLINED"}:
-                await refuse(
-                    interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> {answered} — "
-                    f"an {label} pardon needs no answer, tentative or declined.", what=describe_form(self)
+                await _refuse_naming(
+                    interaction, self.state, driver_user_id,
+                    lambda who: f"❌ {label} pardon rejected: {who} {answered} — "
+                    f"an {label} pardon needs no answer, tentative or declined.",
+                    what=describe_form(self),
                 )
                 return
             if attended_in_results:
-                await refuse(
-                    interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> is present in session results.", what=describe_form(self)
+                await _refuse_naming(
+                    interaction, self.state, driver_user_id,
+                    lambda who: f"❌ {label} pardon rejected: {who} is present in session results.",
+                    what=describe_form(self),
                 )
                 return
         if pardon_type == "NO_SHOW":
             if rsvp_status != "ACCEPTED":
-                await refuse(
-                    interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> {answered} — "
-                    f"a {label} pardon is for a driver who accepted.", what=describe_form(self)
+                await _refuse_naming(
+                    interaction, self.state, driver_user_id,
+                    lambda who: f"❌ {label} pardon rejected: {who} {answered} — "
+                    f"a {label} pardon is for a driver who accepted.",
+                    what=describe_form(self),
                 )
                 return
             if attended_in_results:
-                await refuse(
-                    interaction, f"❌ {label} pardon rejected: <@{driver_user_id}> is present in session results.", what=describe_form(self)
+                await _refuse_naming(
+                    interaction, self.state, driver_user_id,
+                    lambda who: f"❌ {label} pardon rejected: {who} is present in session results.",
+                    what=describe_form(self),
                 )
                 return
 
@@ -646,8 +680,10 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
             for p in self.state.staged_pardons
         )
         if duplicate:
-            await refuse(
-                interaction, f"❌ A {PARDON_LABELS[pardon_type]} pardon for <@{driver_user_id}> is already staged.", what=describe_form(self)
+            await _refuse_naming(
+                interaction, self.state, driver_user_id,
+                lambda who: f"❌ A {PARDON_LABELS[pardon_type]} pardon for {who} is already staged.",
+                what=describe_form(self),
             )
             return
 

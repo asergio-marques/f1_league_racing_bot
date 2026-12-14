@@ -744,6 +744,74 @@ async def test_the_same_pardon_twice_is_refused(tmp_path):
     assert len(state.staged_pardons) == 1
 
 
+@pytest.mark.parametrize("pardon_type, rsvp_status, in_results, row, staged, reply", [
+    pytest.param(
+        "NO_RSVP", "ACCEPTED", None, True, False,
+        "❌ No-RSVP pardon rejected: {who} answered the check-in *accepted* — "
+        "a No-RSVP pardon is for a driver who never answered.",
+        id="no-rsvp-answered",
+    ),
+    pytest.param(
+        "ABSENT", "ACCEPTED", None, True, False,
+        "❌ Absence pardon rejected: {who} answered the check-in *accepted* — "
+        "an Absence pardon needs no answer, tentative or declined.",
+        id="absence-accepted",
+    ),
+    pytest.param(
+        "ABSENT", "DECLINED", "race", True, False,
+        "❌ Absence pardon rejected: {who} is present in session results.",
+        id="absence-present",
+    ),
+    pytest.param(
+        "NO_SHOW", "TENTATIVE", None, True, False,
+        "❌ No-show pardon rejected: {who} answered the check-in *tentative* — "
+        "a No-show pardon is for a driver who accepted.",
+        id="no-show-not-accepted",
+    ),
+    pytest.param(
+        "NO_SHOW", "ACCEPTED", "race", True, False,
+        "❌ No-show pardon rejected: {who} is present in session results.",
+        id="no-show-present",
+    ),
+    pytest.param(
+        "NO_RSVP", "NO_RSVP", None, False, False,
+        "❌ No attendance row found for {who} in this round. "
+        "Ensure results have been submitted first.",
+        id="no-attendance-row",
+    ),
+    pytest.param(
+        "NO_RSVP", "NO_RSVP", None, True, True,
+        "❌ A No-RSVP pardon for {who} is already staged.",
+        id="already-staged",
+    ),
+])
+async def test_a_refusal_names_a_test_driver_beside_the_mention(
+    tmp_path, pardon_type, rsvp_status, in_results, row, staged, reply
+):
+    """A driver test mode created has no Discord account, so a mention alone shows as an unknown
+    user: every refusal of the form that names the driver names one by its test name beside the
+    mention, and the log line by the mention alone (#706)."""
+    db_path = await _make_db(
+        tmp_path, name=f"refuse_test_driver_{pardon_type}_{rsvp_status}",
+        rsvp_status=rsvp_status, in_results=in_results, attendance_row=row,
+    )
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE driver_profiles SET is_test_driver = 1, test_display_name = 'Test Lewis' "
+            "WHERE id = ?",
+            (PROFILE_ID,),
+        )
+        await db.commit()
+    state = _state(db_path, staged_pardons=[_existing("NO_RSVP")] if staged else [])
+
+    interaction, _ = await _submit(state, pardon_type=pardon_type)
+
+    assert reply.format(who=f"<@{DRIVER_USER_ID}> (Test Lewis)") in _replied(interaction)
+    logged = "\n".join(_logged(state))
+    assert reply.format(who=f"<@{DRIVER_USER_ID}>").removeprefix("❌ ") in logged
+    assert "Test Lewis" not in logged
+
+
 async def test_a_different_pardon_for_the_same_driver_is_allowed(tmp_path):
     """One round can carry more than one fault — a driver may have neither answered nor
     turned up, and the two are pardoned separately."""
