@@ -26,8 +26,8 @@ NOT_YET = "#826: restore staging does not stand the bot still yet"
 def _database(path: Path) -> None:
     db = sqlite3.connect(str(path))
     try:
-        db.execute("CREATE TABLE seasons (id INTEGER PRIMARY KEY)")
-        db.execute("INSERT INTO seasons (id) VALUES (1)")
+        db.execute("CREATE TABLE marker (id INTEGER PRIMARY KEY)")
+        db.execute("INSERT INTO marker (id) VALUES (1)")
         db.commit()
     finally:
         db.close()
