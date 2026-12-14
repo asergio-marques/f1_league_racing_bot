@@ -86,12 +86,15 @@ def _steps(league: ReviewLeague) -> dict[str, Any]:
 
 
 def _ctx(league: ReviewLeague, payload: dict[str, Any]) -> Any:
+    from datetime import datetime, timezone
+
     from leaguebot.framework.services.queue.change_types import StepContext
 
     return StepContext(
         bot=league.bot, db_path=league.db_path, change_id=1, kind="season.round.cancel",
         payload={"division_name": "Pro", "round_number": 4}, what="`/round cancel`",
         actor_id=None, actor_name=None, named="Admin", steps=(),
+        now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc),
         step_name="redraw_standings", step_payload=payload,
     )
 
@@ -229,7 +232,7 @@ async def test_the_repost_posts_anew_and_deletes_the_old_messages(tmp_path):
     [new] = league.sent_to(STANDINGS_CHANNEL)
     assert (await _standings_posted(league))[ROUND_ID] == new
     assert [(step.name, step.payload) for step in result.then] == [("delete_message", {
-        "channel_id": STANDINGS_CHANNEL, "message_id": OLD_STANDINGS,
+        "channel_id": STANDINGS_CHANNEL, "message_ids": [OLD_STANDINGS],
         "what": "round 3's standings", "kind": "standing",
         "division_name": "Pro", "deletion_target": "the old standings",
     })]
@@ -238,7 +241,7 @@ async def test_the_repost_posts_anew_and_deletes_the_old_messages(tmp_path):
 async def test_under_only_the_latest_the_repost_is_the_one_standings_post(tmp_path):
     """The league keeps only the latest round's standings. Round 4 is raced too, Lewis winning it,
     its standings standing as message 8811 beside round 3's 8801. When the repost runs it posts
-    round 4's standings, deletes both 8811 and 8801 after, each named to core as Pro's old
+    round 4's standings, deletes both 8811 and 8801 after by one job, named to core as Pro's old
     standings, and forgets round 3's, so the new post is the one standings post recorded."""
     from leaguebot.results.models.standings_kept import StandingsKept
     from leaguebot.results.services.publishing.results_post_service import (
@@ -275,15 +278,12 @@ async def test_under_only_the_latest_the_repost_is_the_one_standings_post(tmp_pa
 
     result = await _run(league)
 
-    deleted = {
-        step.payload["message_id"]: (step.payload["division_name"],
-                                     step.payload["deletion_target"])
-        for step in result.then
-    }
-    assert deleted == {
-        OLD_LATER_STANDINGS: ("Pro", "the old standings"),
-        OLD_STANDINGS: ("Pro", "the old standings"),
-    }
+    [step] = result.then
+    assert step.name == "delete_message"
+    assert set(step.payload["message_ids"]) == {OLD_LATER_STANDINGS, OLD_STANDINGS}
+    assert (step.payload["division_name"], step.payload["deletion_target"]) == (
+        "Pro", "the old standings",
+    )
     [new] = league.sent_to(STANDINGS_CHANNEL)
     assert {rid: mid for rid, mid in (await _standings_posted(league)).items() if mid} == {
         LATER_ROUND_ID: new,

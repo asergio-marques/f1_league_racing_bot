@@ -678,7 +678,8 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
     deletion of an old post is named by what it was, to delete by hand: a replaced post by the
     `what` its payload carries ("attendance sheet"; the calendar's own keeps its words), an old
     message by its own `deletion_target` (results' old standings), each with the link the job's
-    result kept. A channel's, a call's, a repost's and a deletion's discard are all named from the
+    result kept, or every link where the job left several (`links`), when the line reads "they
+    ... them". A channel's, a call's, a repost's and a deletion's discard are all named from the
     job's own payload rather than its result, so a fault that is not Discord's, one that leaves
     no partial result to keep, such as the division going missing, is still named. The reasons
     stay core's text."""
@@ -709,15 +710,26 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
         elif call_target is not None:
             if _discarded(view):
                 # A discarded job may leave no result: a forecast's deletion names its message
-                # by its payload.
-                ids = [str(each) for each in result["undeleted"]] if "undeleted" in result else (
-                    [str(view.payload["message_id"])] if "message_id" in view.payload else []
+                # by its payload, a link its result kept, and a call that left no list of
+                # messages (a fault that is not Discord's) names none.
+                if "undeleted" in result:
+                    count = len(result["undeleted"])
+                    links = [str(each) for each in result.get("links") or ()]
+                elif "message_id" in view.payload or "message_id" in result:
+                    count = 1
+                    channel = view.payload.get("channel_id") or result.get("channel_id")
+                    where = result.get("link") or (f"in <#{channel}>" if channel else None)
+                    links = [str(where)] if where else []
+                else:
+                    count, links = 0, []
+                named = (
+                    f"{count} message{'' if count == 1 else 's'}" if count else "its messages"
                 )
                 failures.append(notices.NoticeFailure(
                     name,
                     call_target,
-                    f"{len(ids)} message(s) could not be deleted and must be removed by hand "
-                    f"(ids {', '.join(ids)})",
+                    f"{named} could not be deleted and must be removed by hand"
+                    + (f" ({', '.join(links)})" if links else ""),
                 ))
         elif picture_target is not None:
             if _discarded(view):
@@ -748,7 +760,15 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                 failures.append(notices.NoticeFailure(name, picture_target, reason))
         elif deletion_target is not None or view.name == standing_posts.DELETE_REPLACED:
             if _discarded(view):
-                link = result.get("link") or f"in <#{view.payload['channel_id']}>"
+                links = [str(each) for each in result.get("links") or ()]
+                if not links and len(view.payload.get("message_ids") or ()) > 1:
+                    # A job that never ran names its messages by number in their channel.
+                    links = [
+                        f"{each} in <#{view.payload['channel_id']}>"
+                        for each in view.payload["message_ids"]
+                    ]
+                link = ", ".join(links) or result.get("link") or f"in <#{view.payload['channel_id']}>"
+                several = len(links) > 1
                 what = deletion_target or view.payload.get("what", "calendar")
                 if what == "calendar":
                     failures.append(notices.NoticeFailure(
@@ -761,8 +781,8 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
                     old = deletion_target or f"the old {what}"
                     failures.append(notices.NoticeFailure(
                         name, old,
-                        f"it could not be deleted ({link}), and a league admin discarded it; "
-                        "delete it by hand",
+                        f"{'they' if several else 'it'} could not be deleted ({link}), and a "
+                        f"league admin discarded it; delete {'them' if several else 'it'} by hand",
                     ))
         elif view.name == POST_CALENDAR:
             if _discarded(view):

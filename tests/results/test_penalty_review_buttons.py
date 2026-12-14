@@ -981,8 +981,10 @@ async def test_every_press_of_the_penalty_review_writes_one_line(kind, label, st
     state.approval_message_id = _APPROVAL_MESSAGE if kind == "approval" else None
     channel = MagicMock()
     channel.send = AsyncMock(return_value=MagicMock(id=_APPROVAL_MESSAGE))
-    # The approval question Make Changes withdraws is a message the channel can fetch and delete.
-    channel.fetch_message = AsyncMock(return_value=MagicMock(delete=AsyncMock()))
+    # The approval question Make Changes withdraws is a message the channel can delete, on its own
+    # since the bot's member is not found there.
+    channel.get_partial_message = MagicMock(return_value=MagicMock(delete=AsyncMock()))
+    channel.guild.me = None
     interaction = await _pressed_by_alex(state, channel, tmp_path)
     if kind == "clear":
         # The confirmation Alex was answered with on pressing No Penalties / Confirm (#750).

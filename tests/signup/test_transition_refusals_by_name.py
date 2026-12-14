@@ -57,7 +57,8 @@ async def _save(
         result = await step.run(db, StepContext(
             bot=MagicMock(), db_path=db_path, change_id=1, kind=kind, payload=dict(payload),
             what="the change", actor_id=77, actor_name="Admin", named="Admin (<@77>)",
-            steps=(), step_name=step.name, step_payload=dict(payload),
+            steps=(), now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc),
+            step_name=step.name, step_payload=dict(payload),
         ))
         cursor = await db.execute("SELECT discord_user_id, current_state FROM driver_profiles")
         states = {str(row["discord_user_id"]): row["current_state"] for row in await cursor.fetchall()}

@@ -849,15 +849,24 @@ async def test_a_purge_naming_no_channel_passes_over_one_it_cannot_clear_and_nam
     assert "passed over: <#701>" in line
 
 
+@pytest.mark.parametrize("both_refused", [
+    pytest.param(False, id="A refused"),
+    pytest.param(True, id="A and B refused"),
+])
 async def test_a_purge_writes_one_log_line_with_its_counts_and_names_a_discarded_delete(
-    purge_league,
+    purge_league, both_refused,
 ):
     """Channel 700 holds three stale messages of the bot's: the hub panel, which core holds a
     record of, then A and then B; Discord refuses to delete A. Admin confirms a purge of 700: B
     is deleted, the hub panel is left, and the queue stops at A's delete job, one job per
     message. Admin discards it: the purge completes with A and the hub panel standing, Admin's
-    reply names A as not deleted, and the log channel is sent one line for it naming Admin, the
-    command and its success, channel 700, one message deleted and one that could not be."""
+    reply names A as not deleted, "1 message could not be deleted and a league admin discarded the
+    job", with a link to A, and the log channel is sent one line for it naming Admin, the
+    command and its success, channel 700, one message deleted and one that could not be. Where
+    Discord refuses B as well, the queue stops at each delete job in turn and Admin discards
+    both: A, B and the hub panel stand, the reply reads "2 messages could not be deleted and a
+    league admin discarded their jobs", with a link to each, and the log line counts none
+    deleted and two that could not be."""
     from tests.support.change_queue import (
         discard_job,
         http_error,
@@ -871,31 +880,40 @@ async def test_a_purge_writes_one_log_line_with_its_counts_and_names_a_discarded
     async with get_connection(purge_league.db_path) as db:
         await db.execute("UPDATE server_configs SET hub_message_id = ?", (panel.id,))
         await db.commit()
-    a = _stale(purge_league.purged,
-               fails=http_error(discord.Forbidden, status=403, text="Missing Permissions"))
-    b = _stale(purge_league.purged)
+    def refusal() -> Exception:
+        return http_error(discord.Forbidden, status=403, text="Missing Permissions")
+
+    a = _stale(purge_league.purged, fails=refusal())
+    b = _stale(purge_league.purged, fails=refusal() if both_refused else None)
     interaction, _ = await _purge(purge_league, _payload(_PURGED))
     await run_queue(purge_league.bot)
 
-    job = await stopped_job(purge_league.db_path)
-    assert job is not None and job["name"] == "delete_message"
-    assert purge_league.purged.deleted == [b]
-
-    await discard_job(purge_league.bot)
-    await run_queue(purge_league.bot)
+    for _ in range(2 if both_refused else 1):
+        job = await stopped_job(purge_league.db_path)
+        assert job is not None and job["name"] == "delete_message"
+        await discard_job(purge_league.bot)
+        await run_queue(purge_league.bot)
 
     [change] = await _purges(purge_league)
     assert change["state"] == "DONE"
     names = [step["name"] for step in await step_rows(purge_league.db_path, change["id"])]
     assert names.count("delete_message") == 2
-    assert purge_league.purged.messages == [a, panel]
-    assert purge_league.purged.deleted == [b]
-    assert str(a.id) in updated_reply(interaction)
+    if both_refused:
+        assert purge_league.purged.messages == [b, a, panel]
+        assert purge_league.purged.deleted == []
+        told = ("⚠️ 2 messages could not be deleted and a league admin discarded their jobs: "
+                f"{b.jump_url}, {a.jump_url}")
+    else:
+        assert purge_league.purged.messages == [a, panel]
+        assert purge_league.purged.deleted == [b]
+        told = ("⚠️ 1 message could not be deleted and a league admin discarded the job: "
+                f"{a.jump_url}")
+    assert told in updated_reply(interaction)
     [line] = _purge_lines(purge_league)
     assert "Admin" in line
     assert "<#700>" in line
-    assert "deleted: 1" in line
-    assert "could not delete: 1" in line
+    assert f"deleted: {0 if both_refused else 1}" in line
+    assert f"could not delete: {2 if both_refused else 1}" in line
 
 
 async def test_a_second_purge_of_the_same_channels_is_a_repeat_but_of_another_is_not(

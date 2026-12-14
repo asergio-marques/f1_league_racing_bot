@@ -182,7 +182,7 @@ async def test_a_called_off_note_discord_refuses_to_delete_stops_the_switch_off_
     reply = updated_reply(interaction)
 
     assert discarded == 1
-    assert "1 message(s) could not be removed" in reply
+    assert "1 message could not be removed — delete it by hand" in reply
     assert re.findall(r"https://discord\.com/channels/\S+", reply) == [
         f"https://discord.com/channels/{SERVER_ID}/{PRO_RESULTS}/{note}"
     ]

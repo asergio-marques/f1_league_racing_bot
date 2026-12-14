@@ -58,7 +58,7 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.core.services.seasons import season_service
 from leaguebot.results.services.submission import result_submission_service as submissions
 from leaguebot.results.models.points_config import SessionType
-from leaguebot.results.services.review import review_open_change
+from leaguebot.results.services.review import review_open_change, review_posting
 from leaguebot.results.services.review.verdict_announcement_service import describe_penalty
 from leaguebot.results.services.review.review_posting import DELETE_MESSAGE, posting_steps
 from leaguebot.results.services.review.review_message_parts import standing_parts
@@ -146,19 +146,17 @@ def _plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
     channel_id = int(payload["channel_id"])
     steps = [PlannedStep(MARK, dict(payload))]
     # A prompt or approval question posted in several messages comes down whole (#722), the part
-    # carrying the buttons last.
-    for part in standing_parts(payload.get("prompt_message_ids") or [], payload.get("prompt_message_id")):
-        steps.append(PlannedStep(DELETE_PROMPT, {
-            "channel_id": channel_id, "message_id": part,
-            "what": "penalty review prompt", "kind": "owned",
-        }))
-    for part in standing_parts(
-        payload.get("approval_message_ids") or [], payload.get("approval_message_id")
-    ):
-        steps.append(PlannedStep(DELETE_APPROVAL, {
-            "channel_id": channel_id, "message_id": part,
-            "what": "approval message", "kind": "owned",
-        }))
+    # carrying the buttons last, each in one job.
+    steps.extend(review_posting._deletes(
+        channel_id,
+        standing_parts(payload.get("prompt_message_ids") or [], payload.get("prompt_message_id")),
+        "penalty review prompt", kind="owned", name=DELETE_PROMPT,
+    ))
+    steps.extend(review_posting._deletes(
+        channel_id,
+        standing_parts(payload.get("approval_message_ids") or [], payload.get("approval_message_id")),
+        "approval message", kind="owned", name=DELETE_APPROVAL,
+    ))
     steps.append(PlannedStep(POST_ANNOUNCEMENT, {
         "channel_id": channel_id, "text": ANNOUNCEMENT, "round_id": int(payload["round_id"]),
         "round_number": payload["round_number"], "division_name": payload["division_name"],

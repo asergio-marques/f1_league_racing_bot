@@ -53,10 +53,10 @@ PRO_NOTE = (
 CHECKIN_HEAD = "check-in, Pro, Round 3 (Silverstone):"
 
 #: The line a discarded take-down of round 3's call leaves in the log, its last notice (7002)
-#: still standing.
+#: still standing, linked.
 NOT_DONE = (
-    "  not done: the check-in call of **Pro**, round 3: 1 message(s) could not be deleted, "
-    "delete them by hand (ids 7002)"
+    "  not done: the check-in call of **Pro**, round 3: 1 message could not be deleted, "
+    f"delete it by hand (https://discord.test/{PRO_CHECKIN}/7002)"
 )
 
 #: The switch-off's reply, as it reads with nothing standing.
@@ -267,17 +267,27 @@ async def test_only_the_live_season_s_calls_are_withdrawn(tmp_path):
     assert await _calls(league) == [611]
 
 
+@pytest.mark.parametrize("refused, not_done", [
+    pytest.param((7002,), NOT_DONE, id="one left"),
+    pytest.param((7001, 7002), (
+        "  not done: the check-in call of **Pro**, round 3: 2 messages could not be deleted, "
+        f"delete them by hand (https://discord.test/{PRO_CHECKIN}/7001, "
+        f"https://discord.test/{PRO_CHECKIN}/7002)"
+    ), id="two left"),
+])
 async def test_a_call_deletion_refused_at_a_switch_off_stops_the_queue_and_a_discard_names_it(
-    tmp_path,
+    tmp_path, refused, not_done,
 ):
     """Discord refuses to delete round 3's last notice (7002). Attendance is switched off and
     the queue runs: the note is posted, then the queue stops at the call's `take_down_call` job,
     the last notice and the call's record kept. A league admin discards it: posted after the
     discard, the log reads, word for word, "  not done: the check-in call of **Pro**, round 3: 1
-    message(s) could not be deleted, delete them by hand (ids 7002)", and no line names the
-    check-in call as not notified; round 3's check-in is in the log too."""
+    message could not be deleted, delete it by hand (<link to 7002>)", and no line names the
+    check-in call as not notified; round 3's check-in is in the log too. Where Discord refuses
+    the call (7001) as well, both are kept and the line reads "2 messages could not be deleted,
+    delete them by hand (<link to 7001>, <link to 7002>)"."""
     league = await ongoing_league(tmp_path, attendance=True)
-    league.undeletable.add(7002)
+    league.undeletable.update(refused)
 
     await _switch_off(league)
 
@@ -285,7 +295,7 @@ async def test_a_call_deletion_refused_at_a_switch_off_stops_the_queue_and_a_dis
     assert stopped is not None, "the queue did not stop at the refused deletion"
     assert stopped["name"] == "take_down_call"
     assert [_text(send) for send in _sends(league, PRO_CHECKIN)] == [PRO_NOTE]
-    assert 7002 in league.channel(PRO_CHECKIN).messages
+    assert set(refused) <= set(league.channel(PRO_CHECKIN).messages)
     assert await _calls(league) == [ROUND_3]
 
     stopped_at = len(league.bot.log_channel.sent)
@@ -293,9 +303,9 @@ async def test_a_call_deletion_refused_at_a_switch_off_stops_the_queue_and_a_dis
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert 7002 in league.channel(PRO_CHECKIN).messages
+    assert set(refused) <= set(league.channel(PRO_CHECKIN).messages)
     after_discard = "\n".join(league.bot.log_channel.sent[stopped_at:]).splitlines()
-    assert NOT_DONE in after_discard, after_discard
+    assert not_done in after_discard, after_discard
     assert not [line for line in after_discard
                 if "not notified" in line and "check-in call" in line], after_discard
     assert CHECKIN_HEAD in league.log()

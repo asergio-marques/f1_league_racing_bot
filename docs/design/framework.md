@@ -32,7 +32,7 @@ service by its file, not its folder.
 |---|---|---|
 | `queue/` | `change_queue` (`ChangeQueue`), `change_types`, `queue_records`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`; `audit_entries` (`audit_service`, the record of what changed) |
 | `jobs/` | `scheduler` (`SchedulerService`), `start_up` | the job store, a file of its own |
-| `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `standing_posts`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations` | `pending_messages`; `open_confirmations` |
+| `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `standing_posts`, `bulk_delete`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations` | `pending_messages`; `open_confirmations` |
 | `switches/` | `module_service` (`ModuleService`) | nothing: each switch is read through the reader its module signs up |
 
 **What the framework asks of the league it does not decide.** `authority` declares the authority
@@ -254,7 +254,8 @@ where it chained none, never `StepFailedOnDiscord`.
 
 The queue's clock, `ChangeQueue.now`, is the bot's: the builder hands services, change types and
 the log writer `now=lambda: bot.change_queue.now()`. In the running bot it is the wall clock in UTC;
-a test hands the queue a clock of its own.
+a test hands the queue a clock of its own. A job is handed that clock as it starts
+(`StepContext.now`), and a step judges by it, such as the age of a message it deletes.
 
 ---
 
@@ -383,6 +384,15 @@ The framework posts two things of its own:
 A replaced standing post is deleted by a job after the new one, built by `standing_posts`
 (`replaced`, `delete_replaced_step`), which also removes a copy a failed `record` left
 (`remove_kept`). Its docstring holds the shape.
+
+Where a job deletes several messages of one channel, it goes through `bulk_delete.delete_several`
+(the factory reset alone batches its own, `core.md`), handed a handler's single delete and its bulk
+delete: the notice, standing-post and bot-owned channel handlers each give the pair, and the caller
+passes the one its messages need. They go in as few requests as Discord takes where they are young
+enough and the bot already holds Manage Messages there, one by one otherwise. Its docstring holds
+the trade-offs: age judged by the message's id against the queue's clock, Manage Messages used
+where held and never asked for, and a refused batch tried again one by one so that a failure names
+only what Discord refused.
 
 As `architecture.md` ("Posting to Discord", "Every post keeps three things") has it, the posts
 named here are looked for in the channel they were posted in. The calendar, the lineup and the

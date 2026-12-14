@@ -55,6 +55,7 @@ import dataclasses
 import json
 import logging
 from collections.abc import Awaitable, Callable, Iterable
+from datetime import datetime
 from functools import partial
 from typing import TYPE_CHECKING, Any, TypedDict
 
@@ -84,9 +85,7 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.services.posting.notice_handler import delete_notice, send_notice
-from leaguebot.framework.services.posting.owned_channel_handler import delete_in_owned_channel
 from leaguebot.framework.services.posting import standing_posts
-from leaguebot.framework.services.posting.standing_post_handler import delete_standing
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.log_lines import drawn_notices_section, framed_picture_lines
 from leaguebot.framework.utils.league_bot import LeagueBot
@@ -159,16 +158,20 @@ async def clear_approval_on_the_row(
     db: aiosqlite.Connection, ctx: StepContext, result: StepResult
 ) -> None:
     """The record of an approval message's withdrawal: the row no longer names the message taken
-    down (a payload of ``round_id`` and ``message_id``). Shared by the staging, which withdraws
-    the message, and a put-back of the penalty review, which deletes the one a restart left.
+    down (a payload of ``round_id`` and ``message_ids``, or one ``message_id``). Shared by the
+    staging, which withdraws the message, and a put-back of the penalty review, which deletes the
+    one a restart left.
 
-    A question posted in several messages (#722) is withdrawn by one such job a part, the parts
-    carrying no buttons first: only the job for the part the row names as its ``approval_message_id``
-    clears the row, its list of parts with it, so that the row names nothing while a part stands."""
+    A question posted in several messages (#722) is withdrawn by one such job over all its parts,
+    the one carrying the buttons last: it clears the row, its list of parts with it, where the
+    row names one of the messages as its ``approval_message_id`` (#637)."""
+    payload = ctx.step_payload
+    ids = [int(i) for i in payload.get("message_ids") or [payload["message_id"]]]
     await db.execute(
         "UPDATE round_submission_channels SET approval_message_id = NULL, "
-        "approval_message_ids = NULL WHERE round_id = ? AND approval_message_id = ?",
-        (int(ctx.step_payload["round_id"]), int(ctx.step_payload["message_id"])),
+        "approval_message_ids = NULL WHERE round_id = ? AND approval_message_id IN (%s)"
+        % ", ".join("?" * len(ids)),
+        (int(payload["round_id"]), *ids),
     )
 
 
@@ -177,9 +180,10 @@ def delete_message_step(
     *,
     record: Callable[[aiosqlite.Connection, StepContext, StepResult], Awaitable[None]] | None = None,
 ) -> Step:
-    """The shared deletion of one old message, under *name* and with *record* written in the save
-    that marks it done: the one delete a change of results plans for a message it replaces, so
-    that none copies it (a payload of ``channel_id``, ``message_id``, ``what`` and ``kind``)."""
+    """The shared deletion of old messages, under *name* and with *record* written in the save
+    that marks it done: the one delete a change of results plans for the messages of a channel it
+    replaces, so that none copies it (a payload of ``channel_id``, ``message_ids`` or one
+    ``message_id``, ``what`` and ``kind``)."""
     return Step(
         name, StepKind.DELETE, _delete_message, describe=_describe_delete, record=record,
     )
@@ -627,11 +631,22 @@ def _in_division(payload: dict[str, Any]) -> str:
     return f" in {division}" if division else ""
 
 
+def _named_by_number(payload: dict[str, Any]) -> list[str]:
+    """What a discarded `delete_message` job that never ran names where its payload carries several
+    messages: each by its number in its channel, as the job's own list gives them. Empty where it
+    carries one or none, which the caller names by its channel as before."""
+    ids = payload.get("message_ids") or ()
+    if len(ids) < 2:
+        return []
+    return [f"{each} in <#{payload['channel_id']}>" for each in ids]
+
+
 def not_done(ctx: OutcomeContext, *, reposted: bool = False) -> list[str]:
     """One line for each posting job a league admin discarded, in the order the jobs stood.
 
     What was not done: a message not deleted is linked for deletion by hand, a notice left
-    standing is linked too, a channel left standing is named. The tables not posted end with one
+    standing is linked too, a channel left standing is named. A deletion that left several messages
+    counts them and links each. The tables not posted end with one
     line naming the commands that finish them, **both sync commands** since a league reads a
     round's results and the division's standings separately and each has its own, or
     `/results rounds amend` alone while the season is pending completion, where the sync commands
@@ -673,8 +688,16 @@ def not_done(ctx: OutcomeContext, *, reposted: bool = False) -> list[str]:
                 f"{'review' if reposted else 'sync'} will post the whole table beside it."
             )
         elif view.name == DELETE_MESSAGE:
-            link = result.get("link") or f"in <#{payload['channel_id']}>"
-            lines.append(f"⚠️ An earlier message could not be deleted ({link}): delete it by hand.")
+            links = result.get("links") or _named_by_number(payload) or [
+                result.get("link") or f"in <#{payload['channel_id']}>"
+            ]
+            if len(links) == 1:
+                lines.append(f"⚠️ An earlier message could not be deleted ({links[0]}): delete it by hand.")
+            else:
+                lines.append(
+                    f"⚠️ {len(links)} earlier messages could not be deleted "
+                    f"({', '.join(links)}): delete them by hand."
+                )
         elif view.name == POST_BATCH_NOTICE:
             lines.append("⚠️ The \"one moment\" notice was not posted.")
         elif view.name == DELETE_BATCH_NOTICE:
@@ -830,7 +853,7 @@ def _channel(guild: discord.Guild, channel_id: int, setting: str) -> discord.Tex
     return channel
 
 
-async def _remove_kept(guild: discord.Guild, kept: dict[str, Any] | None) -> None:
+async def _remove_kept(guild: discord.Guild, kept: dict[str, Any] | None, *, now: datetime) -> None:
     """Take down the messages a job's last try sent and could not take down itself.
 
     They are removed before the job posts again, so a retry leaves no second copy. A channel
@@ -845,17 +868,16 @@ async def _remove_kept(guild: discord.Guild, kept: dict[str, Any] | None) -> Non
     if channel is None:
         return
     failures: list[discord.HTTPException] = []
-    left: list[int] = []
-    for message_id in ids:
-        left.extend(await _delete_posting(
-            channel, message_id, [message_id], label="part-posted message",
-            delete=delete_standing, failures=failures,
-        ))
+    left = await _delete_posting(
+        channel, ids[0], ids, label="part-posted message",
+        kind="standing", now=now, failures=failures,
+    )
     if left:
         # The earlier try's picture lines go on the stop, as a stop's result replaces what the
         # job kept: the retry that does remove the text must still hand them back.
         raise drawn_kept(kept).carried_by(StepFailedOnDiscord(
-            f"{len(left)} message(s) of the earlier try could not be removed",
+            f"{len(left)} message{'' if len(left) == 1 else 's'} of the earlier try could not be "
+            f"removed",
             result={"new": left, "channel_id": int(channel_id)},
         )) from (failures[0] if failures else None)
 
@@ -866,14 +888,44 @@ def _stranded(error: Exception, channel_id: int) -> dict[str, Any] | None:
     return {"new": list(left), "channel_id": channel_id} if left else None
 
 
-def _deletes(channel_id: int, ids: list[int], what: str) -> tuple[PlannedStep, ...]:
-    """One `delete_message` job for each of *ids*, in *channel_id*."""
-    return tuple(
-        PlannedStep(DELETE_MESSAGE, {
-            "channel_id": channel_id, "message_id": int(i), "what": what, "kind": "standing",
-        })
-        for i in ids
-    )
+def _deletes(
+    channel_id: int, ids: list[int], what: str, *, kind: str = "standing",
+    name: str = DELETE_MESSAGE, **more: Any,
+) -> tuple[PlannedStep, ...]:
+    """One job for *ids*, in *channel_id*, the ids once each and in order; none where there are
+    none. It is a `delete_message` job, or one of *name* that runs the same step (a withdrawn
+    approval question, whose payload carries *more*, its ``round_id``). The one author of the
+    job's payload (``channel_id``, ``message_ids``, ``what`` and ``kind``), so that every change
+    that takes down several messages of a channel plans them as one job (#637)."""
+    once = list(dict.fromkeys(int(i) for i in ids))
+    if not once:
+        return ()
+    return (PlannedStep(name, {
+        **more, "channel_id": channel_id, "message_ids": once, "what": what, "kind": kind,
+    }),)
+
+
+def _deletes_by_channel(
+    items: Iterable[tuple[int, int, str]], *, what: str, several: str | None = None,
+    kind: str = "standing",
+) -> tuple[PlannedStep, ...]:
+    """One `delete_message` job for each channel *items* name, in the order each is first seen,
+    carrying its messages. *items* are ``(channel_id, message_id, what)``: a job is called by its
+    items' own ``what`` where they all share one, and by *what*, which names them together,
+    otherwise. A job of several messages is called by *several*, the plural of the shared ``what``,
+    where one is given. Each reads after "the earlier" in the job's description."""
+    grouped: dict[int, list[tuple[int, str]]] = {}
+    for channel_id, message_id, named in items:
+        grouped.setdefault(int(channel_id), []).append((int(message_id), named))
+    planned: list[PlannedStep] = []
+    for channel_id, found in grouped.items():
+        names = {named for _, named in found}
+        ids = [message_id for message_id, _ in found]
+        label = names.pop() if len(names) == 1 else what
+        if several is not None and len(set(ids)) > 1 and label != what:
+            label = several
+        planned.extend(_deletes(channel_id, ids, label, kind=kind))
+    return tuple(planned)
 
 
 # ---------------------------------------------------------------------------
@@ -944,7 +996,7 @@ async def _post_session_results(
         raise LookupError(f"round {rnd['id']}'s division has no results channel")
     channel_id = int(rnd["results_channel_id"])
     channel = _channel(guild, channel_id, "results")
-    await _remove_kept(guild, ctx.kept)
+    await _remove_kept(guild, ctx.kept, now=ctx.now)
 
     session_type = SessionType(row["session_type"])
     is_sprint = str(await _round_format(ctx.db_path, row["round_id"])).upper() == "SPRINT"
@@ -1076,7 +1128,7 @@ async def _post_standings(
     guild = await _league_guild(ctx.bot)
     channel_id = int(rnd["standings_channel_id"])
     channel = _channel(guild, channel_id, "standings")
-    await _remove_kept(guild, ctx.kept)
+    await _remove_kept(guild, ctx.kept, now=ctx.now)
 
     if recompute:
         driver_snaps = await driver_standings_for_display(
@@ -1120,17 +1172,18 @@ async def _post_standings(
             )) from error
         raise
     what = f"round {rnd['round_number']}'s standings"
-    then: list[PlannedStep] = []
+    taken_down: list[tuple[int, int, str]] = []
     new: list[int] = []
     for table in tables:
-        then.extend(_deletes(
-            standing_posts.posted_in(table.old_channel_id, channel_id), table.old, what,
-        ))
+        taken_down.extend(
+            (standing_posts.posted_in(table.old_channel_id, channel_id), old, what)
+            for old in table.old
+        )
         if not table.edited:
             new.extend(table.new)
     superseded = await _superseded_standings(ctx.db_path, division_id, round_id, channel_id)
-    for channel_of, message_id, what_of in superseded.messages:
-        then.extend(_deletes(channel_of, [message_id], what_of))
+    taken_down.extend(superseded.messages)
+    then = _deletes_by_channel(taken_down, what="standings")
     result = {
         "tables": [
             {"new": t.new, "old": t.old, "edited": t.edited, "championship": t.championship}
@@ -1161,7 +1214,7 @@ async def _post_standings(
             ),
         ),)
     return StepResult(
-        result={**result, **drawn.result()}, lines=lines, linked=drawn.linked, then=tuple(then)
+        result={**result, **drawn.result()}, lines=lines, linked=drawn.linked, then=then
     )
 
 
@@ -1367,29 +1420,42 @@ async def _describe_delete(ctx: StepContext) -> str:
     return f"deleting the earlier {payload.get('what', 'message')} in <#{payload['channel_id']}>"
 
 
-#: Core's delete for each kind of message a `delete_message` job takes down, named by the job's
-#: ``kind``, which every payload carries: a table is a standing post, a prompt or a member's
-#: message in a submission or amendment channel is the bot-owned channel's.
-_DELETERS = {"standing": delete_standing, "owned": delete_in_owned_channel}
-
-
 async def _delete_message(ctx: StepContext) -> StepResult:
-    """Delete one old message: a message already gone, or its channel, completes the job."""
+    """Delete the old messages of one channel a job names, judging their age by the job's clock
+    (`ctx.now`): a message already gone, or its channel, completes the job.
+
+    The ids are the payload's ``message_ids``, or its one ``message_id`` where the planner names a
+    single message whose record reads it. They go through `_delete_posting`, in one request where
+    they are young enough and the bot may manage messages in the channel, one at a time otherwise.
+    A refusal stops the queue once, naming which are left, and their links, for the next try, which
+    deletes only those, and for a Discard to name (`not_done`). One message left keeps the words
+    of a single message ("the earlier message could not be deleted"); several are counted."""
     payload = ctx.step_payload
     guild = await _league_guild(ctx.bot)
     channel = as_text_channel(guild.get_channel(int(payload["channel_id"])))
     if channel is None:
         return StepResult(result={"gone": True})
-    message_id = int(payload["message_id"])
+    kept = ctx.kept or {}
+    if "left" in kept:
+        ids = [int(i) for i in kept["left"]]
+    elif "message_ids" in payload:
+        ids = [int(i) for i in payload["message_ids"]]
+    else:
+        ids = [int(payload["message_id"])]
     failures: list[discord.HTTPException] = []
     left = await _delete_posting(
-        channel, message_id, [message_id], label=payload.get("what", "message"),
-        delete=_DELETERS[payload["kind"]], failures=failures,
+        channel, ids[0], ids, label=payload.get("what", "message"),
+        kind=payload["kind"], now=ctx.now, failures=failures,
     )
     if left:
+        several = f"{len(left)} earlier messages could not be deleted"
         raise StepFailedOnDiscord(
-            "the earlier message could not be deleted",
-            result={"link": channel.get_partial_message(message_id).jump_url},
+            "the earlier message could not be deleted" if len(left) == 1 else several,
+            notice=None if len(left) == 1 else several,
+            result={
+                "left": left,
+                "links": [channel.get_partial_message(i).jump_url for i in left],
+            },
         ) from (failures[0] if failures else None)
     return StepResult(result={"deleted": True})
 

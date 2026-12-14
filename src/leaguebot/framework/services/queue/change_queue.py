@@ -1120,6 +1120,7 @@ class ChangeQueue:
             tries=row["tries"],
             kept=json.loads(row["result"]) if row["result"] else None,
             reply_updatable=self._held_and_updatable(change) is not None,
+            now=self.now(),
         )
 
     def forget_held(self) -> None:

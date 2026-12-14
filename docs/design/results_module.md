@@ -683,7 +683,7 @@ so the log reads of them by the panel's own name.
 
 A republication is a run of jobs planned by `review_posting` (`plan_posts`, `plan_division_posts`):
 one for each session's table and one for each round's standings, each followed by a `delete_message`
-job for each message it replaces, bracketed by the batch notice's pair of jobs. Its module
+job for the messages it replaces in each channel, bracketed by the batch notice's pair of jobs. Its module
 docstring holds the shape:
 
 - **Post the replacement, then delete what it replaces**, so the new message stands before the old
@@ -701,16 +701,17 @@ docstring holds the shape:
   `plan_posts` reads it through `final_round_on`, the reading of "the last round with results";
   `plan_division_posts` takes the last raced round of the rounds it plans, which is the same round.
   **What it supersedes is decided when the job runs**, not when it is
-  planned: `_post_standings` reads the setting and the posts then standing, and plans a
-  `delete_message` after its new post for every other round's standings of the division and for the
-  opening classification, from the channel each was posted in, never for the final classification,
-  which stands beside the last round's. A reading at planning could be stale by the time the lane
+  planned: `_post_standings` reads the setting and the posts then standing, and plans one
+  `delete_message` after its new post for each channel holding the table's old messages or any other
+  round's standings of the division or the opening classification, never for the final
+  classification, which stands beside the last round's. The job carries the ids it deletes
+  (`_deletes_by_channel`), and a retry deletes only those the stopped try left. A reading at planning could be stale by the time the lane
   reaches the job, and one reading in the job serves the sync, a correction and the apply alike
   (`_superseded_standings`'s docstring). The job's result names what it superseded, and
   `_record_standings_post` clears those ids from the result alone, with no read of its own, so that
   the switch-off never reaches for a message already gone. A refused deletion stops the queue with
-  the old message standing, and a discarded one is named for deletion by hand, as any replaced
-  message is. A withdrawn round that leaves no raced round
+  the old messages standing, and a discarded one is named for deletion by hand, as any replaced
+  message is (results specification, "Standings"). A withdrawn round that leaves no raced round
   plans none (results specification, "Standings").
 - **A cancellation plans one standings job of its own**, `REDRAW_STANDINGS` (`standings_redraw`),
   for the latest raced round of each division it tells, run by the same `_post_standings` made
@@ -720,7 +721,7 @@ docstring holds the shape:
   aspect gate on whether it runs, being the module's own posting step, `_post_standings`, which
   still asks `aspect_wanted` for the picture. What a
   discard is named by is in its payload, read by core without naming results: `picture_target`, `redo`
-  and, under a season's cancellation, the flag `earlier_post_stands` for the job, `division_name` and `deletion_target` for each old message's deletion it hands
+  and, under a season's cancellation, the flag `earlier_post_stands` for the job, `division_name` and `deletion_target` for each job deleting old messages it hands
   back. `redo` is chosen when the job is planned, by the cancellation's scope and the season's stage
   (`standings_redraw`'s docstring). A round ended as not held plans it through the same hook, and
   `end_round` drops it where the later-rounds repost it also plans already posts that round.
@@ -736,7 +737,9 @@ docstring holds the shape:
 **A table too long for one message is split** (`_split_content`, under Discord's limit, on line
 breaks) and sent through the standing-post handler one chunk after another, with nothing pacing the
 posts but the lane, one job at a time. **Every chunk's id is recorded**, the anchor first, and a
-deletion takes down exactly the messages recorded. *Rejected:* finding a posting's later chunks by
+deletion takes down exactly the messages recorded, through the shared bulk delete
+(`framework.md`, "Posting to Discord") with the delete pair of the post's kind (`DELETES`) and no
+fetch of each message first: only a refused delete leaves a message. *Rejected:* finding a posting's later chunks by
 walking forward from its anchor, which cannot tell one posting's continuation from the next posting
 down (`_send_chunked`'s and `_delete_posting`'s docstrings;
 `test_nothing_that_merely_follows_the_posting_is_deleted`). **A posting is whole or absent:** a send
@@ -820,7 +823,7 @@ held or turns itself off, it hands core's writer the hook (`cancellation_notices
 | `cancellation_refused` | `result_submission_service.cancellation_refusal` | refuses a cancellation of a round whose submission accepted results |
 | `rounds_called_off` | `result_submission_service.close_called_off_on` | closes the empty submissions of the rounds called off |
 | `cancellation_notices` (twice) | `cancellation_notice.notices_on`, then `standings_redraw.redraw_on` | plans the called-off notes: a round's two at once only where its start has passed, otherwise its kept timer's change posts them; then the latest raced round's standings posted again, after the division's other modules' jobs and before its calendar |
-| `cancellation_steps` (three times) | `review_posting.cancellation_steps`, `cancellation_notice.notify_results_steps`, `standings_redraw.redraw_steps` | defines the deletion of a submission channel, the notes' jobs (`NOTIFY_RESULTS`, `NOTIFY_STANDINGS`), and the standings' redraw (`REDRAW_STANDINGS`) with the deletion of each old message (`DELETE_MESSAGE`) |
+| `cancellation_steps` (three times) | `review_posting.cancellation_steps`, `cancellation_notice.notify_results_steps`, `standings_redraw.redraw_steps` | defines the deletion of a submission channel, the notes' jobs (`NOTIFY_RESULTS`, `NOTIFY_STANDINGS`), and the standings' redraw (`REDRAW_STANDINGS`) with the deletion of the old messages, one `DELETE_MESSAGE` for each channel |
 | `rounds_made_final` | `result_submission_service.rounds_made_final_on` | marks the drivers who raced as former drivers |
 | `season_approved` | `season_points_service.snapshot_configs_to_season_on` | copies the attached configurations onto the season |
 | `placements_confirmed`, `placements_confirmed_steps` | `season_standings_posts.placements_confirmed_on`, `opening_steps` | plans and defines the opening classification |
@@ -925,7 +928,9 @@ channel by one statement and cannot disagree about what it needs. They do not sh
 confirmation finds a channel in the cache or by a fetch (`approval_checks.channel_presence`), where
 the repost and recalculation gates read the cache alone and also refuse a channel that is not a text
 channel (`results_post_service.channel_fault`). `manage_messages` is not asked: the bot deletes only
-its own posts.
+its own posts. Where it holds the permission, which it does in a round's submission and amendment
+channels, which it creates with it, several messages go in one request (`framework.md`, "Posting to
+Discord"), and one at a time otherwise.
 
 ### The `/results` group
 

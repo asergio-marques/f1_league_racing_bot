@@ -195,9 +195,11 @@ def _outcome(ctx: OutcomeContext) -> str:
             "Passed over: " + "; ".join(tally.passed_over.values()) + "."
         )
     if tally.left:
+        several = len(tally.left) > 1
         parts.append(
-            f"⚠️ {len(tally.left)} message(s) could not be deleted and a league admin discarded "
-            f"the job: {', '.join(tally.left)}"
+            f"⚠️ {len(tally.left)} message{'s' if several else ''} could not be deleted and a "
+            f"league admin discarded {'their jobs' if several else 'the job'}: "
+            f"{', '.join(tally.left)}"
         )
     return " ".join(parts)
 

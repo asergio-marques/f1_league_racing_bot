@@ -76,8 +76,6 @@ from leaguebot.framework.models.change import (
     Verdict,
 )
 from leaguebot.core.models.round import RoundFormat, RoundStatus
-from leaguebot.framework.services.posting.notice_handler import delete_notice
-from leaguebot.framework.services.posting.owned_channel_handler import delete_in_owned_channel
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import (
@@ -588,7 +586,7 @@ def amendment_stage_changes(
         if kept:
             await _delete_posting(
                 channel, kept[-1], kept, label="amendment appeals prompt",
-                delete=delete_in_owned_channel, failures=[],
+                kind="owned", now=ctx.now, failures=[],
             )
         session_types = [SessionType(value) for value in ctx.payload["session_types"]]
         reports, corrections, _stored = await load_staged_from_records(
@@ -639,7 +637,7 @@ def amendment_stage_changes(
         if kept:
             await _delete_posting(
                 channel, kept[-1], kept, label="amendment report prompt",
-                delete=delete_in_owned_channel, failures=[],
+                kind="owned", now=ctx.now, failures=[],
             )
         async with get_connection(ctx.db_path) as db:
             _number, _division, _season, is_sprint = await _round_names(db, int(payload["round_id"]))
@@ -679,15 +677,24 @@ def amendment_stage_changes(
         if channel is None:
             return StepResult(result={"gone": True})
         anchor = int(payload["anchor"])
+        # A retry deletes only the chunks the last try left, which a Discard then names.
+        kept = ctx.kept or {}
+        chunks = (
+            [int(i) for i in kept["left"]] if "left" in kept
+            else payload.get("chunks") or [anchor]
+        )
         failures: list[Any] = []
         left = await _delete_posting(
-            channel, anchor, payload.get("chunks") or [anchor], label="verdict",
-            delete=delete_notice, failures=failures,
+            channel, chunks[0] if "left" in kept else anchor, chunks, label="verdict",
+            kind="notice", now=ctx.now, failures=failures,
         )
         if left:
             raise StepFailedOnDiscord(
                 "the superseded verdict announcement could not be deleted",
-                result={"link": payload.get("link")},
+                result={
+                    "left": left,
+                    "links": [channel.get_partial_message(i).jump_url for i in left],
+                },
             ) from (failures[0] if failures else None)
         return StepResult(result={"deleted": True})
 
@@ -709,7 +716,7 @@ def amendment_stage_changes(
         failures: list[Any] = []
         left = await _delete_posting(
             channel, message_id, [message_id], label="verdict banner",
-            delete=delete_notice, failures=failures,
+            kind="notice", now=ctx.now, failures=failures,
         )
         if left:
             raise StepFailedOnDiscord(
@@ -877,13 +884,12 @@ def _prompt_change(
                 PlannedStep(POST_AMENDMENT_REPORTS_PROMPT, dict(payload)),
                 PlannedStep(_CLOSE),
             )
+        takedowns = payload.get("takedowns", [])
         return (
-            *(
-                PlannedStep(DELETE_MESSAGE, {
-                    "channel_id": channel_id, "message_id": int(down["message_id"]),
-                    "what": down["what"], "kind": "owned",
-                })
-                for down in payload.get("takedowns", [])
+            *review_posting._deletes(
+                channel_id, [int(down["message_id"]) for down in takedowns],
+                " and ".join(dict.fromkeys(str(down["what"]) for down in takedowns)),
+                kind="owned",
             ),
             PlannedStep(POST_AMENDMENT_APPEALS_PROMPT, {
                 "round_id": int(payload["round_id"]), "division_id": int(payload["division_id"]),
@@ -959,7 +965,7 @@ def _left(ctx: OutcomeContext) -> list[str]:
         if view.name not in (TAKE_DOWN_VERDICT, TAKE_DOWN_BANNER):
             continue
         result = view.result or {}
-        link = result.get("link") or view.payload.get("link")
+        link = ", ".join(result.get("links") or []) or result.get("link") or view.payload.get("link")
         what = "banner" if view.name == TAKE_DOWN_BANNER else "announcement"
         if _discarded(result):
             standing.append(

@@ -99,6 +99,7 @@ async def test_edit_standing_takes_a_part_off_when_given_as_none_and_leaves_one_
 async def test_delete_standing_deletes_and_raises_what_discord_raises(error):
     from leaguebot.framework.services.posting.standing_post_handler import (
         delete_standing,
+        delete_standings,
         edit_standing,
         post_standing,
     )
@@ -110,6 +111,7 @@ async def test_delete_standing_deletes_and_raises_what_discord_raises(error):
 
     channel, message = _channel()
     channel.send.side_effect = error
+    channel.delete_messages = AsyncMock(side_effect=error)
     message.edit.side_effect = error
     message.delete.side_effect = error
     mentions = discord.AllowedMentions.none()
@@ -120,8 +122,26 @@ async def test_delete_standing_deletes_and_raises_what_discord_raises(error):
             await edit_standing(message, mentions=mentions, content="Round 1")
         with pytest.raises(type(error)) as deleted:
             await delete_standing(message)
+        with pytest.raises(type(error)) as deleted_together:
+            await delete_standings(channel, [4242, 4243])
 
-    assert posted.value is edited.value is deleted.value is error
+    assert posted.value is edited.value is deleted.value is deleted_together.value is error
+
+
+async def test_delete_standings_deletes_the_messages_in_one_request():
+    """Standings messages 4242, 4243 and 4244 stand in channel 800: `delete_standings` deletes
+    them with one bulk request naming the three, in the order given, and gives nothing back."""
+    from leaguebot.framework.services.posting.standing_post_handler import delete_standings
+
+    channel, _message = _channel()
+    channel.delete_messages = AsyncMock()
+    with in_a_job():
+        result = await delete_standings(channel, [4242, 4243, 4244])
+
+    assert result is None
+    channel.delete_messages.assert_awaited_once()
+    [messages] = channel.delete_messages.await_args.args
+    assert [message.id for message in messages] == [4242, 4243, 4244]
 
 
 async def test_a_standing_post_cannot_be_made_without_saying_who_it_may_notify():

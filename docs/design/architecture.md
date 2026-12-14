@@ -117,17 +117,17 @@ its name, and several files are named for neither.
 flat folder to be read. The framework's are `queue/` (the change queue, its types and records, the
 stop view, the typed turns, the setting change, the audit writers), `posting/` (the four handlers
 for each kind of post, the log writer among them, the retry queue, the standing posts, the channel
-notice), `switches/` (the module service, which holds the keyed hook the modules' switch readers
-sign up on) and `jobs/` (the scheduler's timers and the start-up sweep). Core's are `seasons/` (with
-the readers of a season's confirmation and review), `cancellations/`, `rounds/` (divisions, rounds
-and their amendments, tracks, the calendar post, and the arming of a round's timed work through the
-framework's scheduler), `drivers/` (drivers, teams, placements, the lineup and the changes to them),
-`settings/` (which answers the framework's questions of the league), `test_mode/`, `upkeep/`
-(backup, pack, factory reset and the in-memory state) and `modules/` (the hub and its
-About option, and what core asks of the modules, such as the drawing protocol and the check a
-switch-on runs on the channels its module kept, and the one an output's switch to a picture runs on the
-channels it posts to). A folder is not a kind: every check reads a file's
-kind from the first folder below its part or the framework, so
+notice, the delete of several messages of one channel), `switches/` (the module service, which holds
+the keyed hook the modules' switch readers sign up on) and `jobs/` (the scheduler's timers and the
+start-up sweep). Core's are `seasons/` (with the readers of a season's confirmation and review),
+`cancellations/`, `rounds/` (divisions, rounds and their amendments, tracks, the calendar post, and
+the arming of a round's timed work through the framework's scheduler), `drivers/` (drivers, teams,
+placements, the lineup and the changes to them), `settings/` (which answers the framework's
+questions of the league), `test_mode/`, `upkeep/` (backup, pack, factory reset and the in-memory
+state) and `modules/` (the hub and its About option, and what core asks of the modules, such as the
+drawing protocol and the check a switch-on runs on the channels its module kept, and the one an
+output's switch to a picture runs on the channels it posts to). A folder is not a kind: every check
+reads a file's kind from the first folder below its part or the framework, so
 `core/services/seasons/season_service.py` is a service of core. A module's own services stay in its
 `services/` folder unless its design file groups them. `tests/repository/test_import_contracts.py`
 holds it: no service of the framework's or of core's sits outside a topic folder.
@@ -1348,13 +1348,14 @@ file) runs off the bot's main loop, so commands and buttons keep being answered 
 
 **The time is always passed in.** A service that needs the current time takes a `now` argument, and
 every time inside the bot is in UTC. The change queue's clock (`ChangeQueue.now`) is the bot's
-clock: whatever hands a service its `now`, a cog, a change type or the start-up sweep, reads it
-there, so that a test moving it moves every reading. A stored time is written from the `now` handed
-in, never by SQLite's `datetime('now')`, and in one form, ISO 8601 with its UTC offset, a round's
-moment included, so that no reader handles a naive time and no equality test of a naive time with an
-aware one, which Python answers as unequal without an error, can arise. *Rejected:* keeping a
-round's moment without an offset and making it aware where it is read, which leaves every reader to
-remember the conversion. How tests treat `now` is CLAUDE.md's.
+clock: whatever hands a service its `now`, a cog, a change type, the start-up sweep or the queue as
+it hands each job the time it starts (`framework.md`, "The clock"), reads it there, so that a test
+moving it moves every reading. A stored time is written from the `now` handed in, never by SQLite's
+`datetime('now')`, and in one form, ISO 8601 with its UTC offset, a round's moment included, so
+that no reader handles a naive time and no equality test of a naive time with an aware one, which
+Python answers as unequal without an error, can arise. *Rejected:* keeping a round's moment without
+an offset and making it aware where it is read, which leaves every reader to remember the
+conversion. How tests treat `now` is CLAUDE.md's.
 
 ---
 
@@ -1370,33 +1371,34 @@ kind has its own rules for failures and for later changes:
 | **Notice** | a cancellation notice, a verdict, a round's check-in call (edited in place as drivers answer) | its id is kept wherever it might later be edited or deleted |
 | **Bot-owned channel** | a results submission channel, a driver's own signup channel | deleted whole with its channel; only a post the bot must find again, such as a prompt it replaces, has its id kept; some of a driver's signup channel's buttons are found by reading it back, the exception stated under "How a change is carried out" |
 
-The code that makes a post still builds its own text, pictures and buttons, and saves the message id
-it is handed back. The notice, standing-post and bot-owned channel handlers do the sending and
+The code that makes a post still builds its own text, pictures and buttons, and saves the message
+id it is handed back. The notice, standing-post and bot-owned channel handlers do the sending and
 nothing else: the caller states who the post may mention (a required argument, so that no post
 leaves it to Discord's default), and the handler hands back the message or its id and, when asked,
-edits or deletes a message or deletes a bot-owned channel whole. They **raise what Discord raises**,
-a `NotFound` included, so that the queue's own handling of a message already gone, and a caller's
-reason of its own wrapped in `StepFailedOnDiscord`, work as they would for a call made directly. A
-log line differs: the writer switches its mentions off itself, splits a long one, and contains its
-own failures rather than raising them. Every log line but two is kept until it is delivered,
-whatever keeps the log channel from taking it (the core specification's "The record of what
-changed"): a line posted on its own (`post_log`) is put on the retry queue where it cannot be
-posted, its channel gone, refused or no text channel included, and a line a change saves is on that
-queue before it is sent (see "How a change is carried out"). A waiting line is delivered to the log
-channel as it is when it is tried, so that a channel set again after the old was deleted takes the
-lines that waited for it. Two kinds of line are never queued, each going to the host's log where it
-cannot be posted: the factory reset's closing line (below), and the retry worker's own lines, so
-that a row stuck while the channel is unreachable cannot queue a warning about itself on every try.
-The stop notice is posted again its own way (below). `send_log_text`, the retry's own send, raises
-what Discord raises to the retry worker, which counts it. Retrying is the change queue's, except for
-log lines. Each handler is a service in the framework, in a file of its own:
+edits or deletes a message, deletes several of one channel in one request, or deletes a bot-owned
+channel whole. They **raise what Discord raises**, a `NotFound` included, so that the queue's own
+handling of a message already gone, and a caller's reason of its own wrapped in
+`StepFailedOnDiscord`, work as they would for a call made directly. A log line differs: the writer
+switches its mentions off itself, splits a long one, and contains its own failures rather than
+raising them. Every log line but two is kept until it is delivered, whatever keeps the log channel
+from taking it (the core specification's "The record of what changed"): a line posted on its own
+(`post_log`) is put on the retry queue where it cannot be posted, its channel gone, refused or no
+text channel included, and a line a change saves is on that queue before it is sent (see "How a
+change is carried out"). A waiting line is delivered to the log channel as it is when it is tried,
+so that a channel set again after the old was deleted takes the lines that waited for it. Two kinds
+of line are never queued, each going to the host's log where it cannot be posted: the factory
+reset's closing line (below), and the retry worker's own lines, so that a row stuck while the
+channel is unreachable cannot queue a warning about itself on every try. The stop notice is posted
+again its own way (below). `send_log_text`, the retry's own send, raises what Discord raises to the
+retry worker, which counts it. Retrying is the change queue's, except for log lines. Each handler
+is a service in the framework, in a file of its own:
 
 | Handler | File | Its functions |
 |---|---|---|
 | Log writer | `framework/services/posting/output_router.py` | the router, and `send_log_text`, which divides a line and sends it mentioning nobody, for the retry of a late one |
-| Notice handler | `framework/services/posting/notice_handler.py` | `send_notice`, `edit_notice` and `delete_notice` |
-| Standing-post handler | `framework/services/posting/standing_post_handler.py` | `post_standing`, `edit_standing` and `delete_standing` |
-| Bot-owned channel handler | `framework/services/posting/owned_channel_handler.py` | `post_in_owned_channel`, `edit_in_owned_channel`, `delete_in_owned_channel` and `delete_owned_channel` |
+| Notice handler | `framework/services/posting/notice_handler.py` | `send_notice`, `edit_notice`, `delete_notice` and `delete_notices`, which deletes several messages of one channel in one request |
+| Standing-post handler | `framework/services/posting/standing_post_handler.py` | `post_standing`, `edit_standing`, `delete_standing` and `delete_standings`, which deletes several messages of one channel in one request |
+| Bot-owned channel handler | `framework/services/posting/owned_channel_handler.py` | `post_in_owned_channel`, `edit_in_owned_channel`, `delete_in_owned_channel`, `delete_several_in_owned_channel`, which deletes several messages of one channel in one request, and `delete_owned_channel` |
 
 Every function of the notice, standing-post and bot-owned channel handlers carries
 `posts_in_a_job`: they run in the jobs of a change, and a post off the queue cannot go through one.

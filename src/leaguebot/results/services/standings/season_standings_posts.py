@@ -31,6 +31,7 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator, Iterable, Sequence
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, NoReturn
 
 import discord
@@ -162,7 +163,9 @@ async def _opening_round(db_path: str, division_id: int):
     return await division_first_round(db_path, division_id)
 
 
-async def remove_earlier_try(guild, kept: dict[str, Any] | None) -> dict[str, Any] | None:
+async def remove_earlier_try(
+    guild, kept: dict[str, Any] | None, *, now: datetime
+) -> dict[str, Any] | None:
     """Take down the standings a try before this one left posted in part, or None where it left none.
 
     The ids of an opening or final standings are recorded only once its posting is done, so a table
@@ -182,12 +185,12 @@ async def remove_earlier_try(guild, kept: dict[str, Any] | None) -> dict[str, An
     posted_in = int((kept or {}).get("channel_id") or 0)
     earlier_channel = guild.get_channel(posted_in) if posted_in else None
     if earlier_channel is not None:
-        left, failures = await remove_part_posted_messages(earlier_channel, earlier)
+        left, failures = await remove_part_posted_messages(earlier_channel, earlier, now=now)
         if left:
             # The earlier try's picture lines go on the stop, as a stop's result replaces what
             # the job kept: the retry that does remove the tables must still hand them back.
             raise drawn_kept(kept).carried_by(StepFailedOnDiscord(
-                f"{len(left)} message(s) of the earlier try could not be removed",
+                f"{len(left)} message{'' if len(left) == 1 else 's'} of the earlier try could not be removed",
                 result={"new": left, "channel_id": posted_in},
             )) from (failures[0] if failures else None)
     return {"new": [], "channel_id": posted_in, **drawn_part(kept)}
@@ -278,6 +281,7 @@ async def post_opening_standings(
     db_path: str,
     division_id: int,
     *,
+    now: datetime,
     drawing: "ImageDrawing | None" = None,
     as_text: bool = False,
     kept: dict[str, Any] | None = None,
@@ -309,7 +313,7 @@ async def post_opening_standings(
     opener = await _opening_round(db_path, division_id)
     if opener is None:
         return []
-    removed = await remove_earlier_try(guild, kept)
+    removed = await remove_earlier_try(guild, kept, now=now)
     async with keeping(removed, "opening"):
         channel_id = await standings_channel_of(db_path, division_id)
         if not channel_id:
@@ -425,6 +429,7 @@ async def post_final_standings(
     division_id: int,
     round_id: int,
     *,
+    now: datetime,
     drawing: "ImageDrawing | None" = None,
     as_text: bool = False,
     kept: dict[str, Any] | None = None,
@@ -457,7 +462,7 @@ async def post_final_standings(
     last = await _final_round(db_path, division_id, round_id)
     if last is None:
         return []
-    removed = await remove_earlier_try(guild, kept)
+    removed = await remove_earlier_try(guild, kept, now=now)
     async with keeping(removed, "final"):
         channel_id = await standings_channel_of(db_path, division_id)
         if not channel_id:
@@ -587,7 +592,7 @@ def opening_steps(
         try:
             tables = await post_opening_standings(
                 driver_names_read, guild, ctx.db_path, division_id, drawing=drawing,
-                as_text=ctx.tries > 0, kept=ctx.kept,
+                as_text=ctx.tries > 0, kept=ctx.kept, now=ctx.now,
             )
         except (StepFailedOnDiscord, discord.HTTPException) as failure:
             _raise_keeping_refused_pictures(ctx, failure, subject="opening standings")
@@ -660,7 +665,7 @@ def final_steps(
         try:
             tables = await post_final_standings(
                 driver_names_read, guild, ctx.db_path, division_id, int(each["round_id"]),
-                drawing=drawing, as_text=ctx.tries > 0, kept=ctx.kept,
+                drawing=drawing, as_text=ctx.tries > 0, kept=ctx.kept, now=ctx.now,
             )
         except (StepFailedOnDiscord, discord.HTTPException) as failure:
             _raise_keeping_refused_pictures(ctx, failure, subject="final classification")

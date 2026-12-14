@@ -1689,3 +1689,60 @@ async def test_recovery_no_longer_warns_of_penalties_already_applied(tmp_path):
     assert not any("already applied" in text.lower()
                    for text in _contents(league, SUBMISSION_CHANNEL))
     assert len(_prompts(league)) == 1
+
+
+# ---------------------------------------------------------------------------
+# A review's old parts in one channel come down by one job (#637)
+# ---------------------------------------------------------------------------
+
+
+def _restart_steps() -> list[Any]:
+    """A restart of round 3's review whose old prompt and old approval question each stand in two
+    parts in channel 600, the buttons on the second."""
+    from leaguebot.results.services.review.review_open_change import prompt_steps
+
+    return prompt_steps({
+        "round_id": 3, "old_prompt_ids": [8890, 8900], "old_prompt_id": 8900,
+        "old_approval_ids": [8891, 8901], "old_approval_id": 8901,
+    }, 600)
+
+
+def _appeals_stage_steps() -> list[Any]:
+    """Round 3's appeals stage put up, the stage-one prompt and approval question each standing
+    in two parts in channel 600."""
+    from leaguebot.results.services.review.review_open_change import appeals_stage_steps
+
+    return appeals_stage_steps({
+        "round_id": 3, "division_id": 1, "channel_id": 600, "takedowns": [
+            {"message_id": 8890, "what": "penalty review prompt"},
+            {"message_id": 8900, "what": "penalty review prompt"},
+            {"message_id": 8891, "what": "penalty approval message"},
+            {"message_id": 8901, "what": "penalty approval message"},
+        ],
+    })
+
+
+@pytest.mark.parametrize("planned, name, job", [
+    pytest.param(_restart_steps, "delete_message", {
+        "channel_id": 600, "message_ids": [8890, 8900], "what": "penalty review prompt",
+        "kind": "owned",
+    }, id="restart"),
+    pytest.param(_restart_steps, "withdraw_approval", {
+        "round_id": 3, "channel_id": 600, "message_ids": [8891, 8901],
+        "what": "penalty approval message", "kind": "owned",
+    }, id="restart-approval"),
+    pytest.param(_appeals_stage_steps, "delete_message", {
+        "channel_id": 600, "message_ids": [8890, 8900, 8891, 8901],
+        "what": "penalty review prompt and penalty approval message", "kind": "owned",
+    }, id="appeals-stage"),
+])
+def test_a_restart_and_an_appeals_stage_plan_one_delete_for_every_part(planned, name, job):
+    """A restart of round 3's review plans its old prompt's two parts in channel 600 taken down,
+    and its old approval question's two parts withdrawn; putting its appeals stage up plans the
+    stage-one prompt's and approval question's four parts taken down. Each plans one job carrying
+    every part, in order, the buttons last, in the bot-owned channel, named by the distinct things
+    it takes down joined by "and": the old prompt's and the takedowns a `delete_message`, the
+    approval question a `withdraw_approval` naming its round, whose record clears the row."""
+    jobs = [step.payload for step in planned() if step.name == name]
+
+    assert jobs == [job]

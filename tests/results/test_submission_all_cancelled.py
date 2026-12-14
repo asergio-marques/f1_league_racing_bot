@@ -920,11 +920,14 @@ async def test_a_resubmission_entering_every_session_cancelled_withdraws_the_rou
 ):
     """Round 3's provisional standings were posted in Pro's standings channel (701) when its
     review opened. Alex resubmits and types CANCELLED for its qualifying and then for its race.
-    When the queue runs, round 3 holds no driver or team standings rows any more, and each of its
-    standings posts is deleted from 701, by a job of `results.submission.all_cancelled` run after
-    both sessions' "This session was cancelled." lines are posted (owner, check 1). Where Pro's
-    standings channel was moved to 706 before Alex resubmitted, the posts are still deleted from
-    701, where they stand."""
+    When the queue runs, round 3 holds no driver or team standings rows any more, and its
+    standings posts are deleted from 701 after both sessions' "This session was cancelled." lines
+    are posted (owner, check 1), by one job of `results.submission.all_cancelled` carrying every
+    one of them; the earlier tables in the results channel (700) are deleted by one job too
+    (#637). Where Pro's standings channel was moved to 706 before Alex resubmitted, the posts are
+    still deleted from 701, where they stand."""
+    import json
+
     from leaguebot.framework.db.database import get_connection
     from tests.results.test_resubmission_changes import ROUND_ID as REVIEWED_ROUND, _changes, _type
     from tests.results.test_review_open_change import DIVISION_ID, RESULTS_CHANNEL, STANDINGS_CHANNEL
@@ -950,8 +953,11 @@ async def test_a_resubmission_entering_every_session_cancelled_withdraws_the_rou
     assert await _snapshot_rounds(league, REVIEWED_ROUND) == (0, 0)
     assert set(standings) <= set(league.deleted_in(STANDINGS_CHANNEL))
     [handed] = await _changes(league, ALL_CANCELLED_KIND)
-    names = [row["name"] for row in await step_rows(league.db_path, handed["id"])]
-    assert names.count("delete_message") >= len(standings)
+    deletes = [json.loads(row["payload"]) for row in await step_rows(league.db_path, handed["id"])
+               if row["name"] == "delete_message"]
+    [old_standings] = [job for job in deletes if job["channel_id"] == STANDINGS_CHANNEL]
+    assert set(standings) <= set(old_standings["message_ids"])
+    assert len([job for job in deletes if job["channel_id"] == RESULTS_CHANNEL]) <= 1
     # A message sent to the results channel and since deleted, the earlier provisional table
     # among them, is no note line.
     standing = league.channel(RESULTS_CHANNEL).messages

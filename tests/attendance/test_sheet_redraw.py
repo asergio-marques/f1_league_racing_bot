@@ -88,12 +88,15 @@ def _steps(league: Any) -> dict[str, Any]:
 
 
 def _ctx(league: Any, payload: dict[str, Any]) -> Any:
+    from datetime import datetime, timezone
+
     from leaguebot.framework.services.queue.change_types import StepContext
 
     return StepContext(
         bot=league.bot, db_path=league.db_path, change_id=1, kind="season.round.cancel",
         payload={"division_name": "Pro", "round_number": 3}, what="`/round cancel`",
         actor_id=None, actor_name=None, named="Admin", steps=(),
+        now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc),
         step_name="redraw_sheet", step_payload=payload,
     )
 

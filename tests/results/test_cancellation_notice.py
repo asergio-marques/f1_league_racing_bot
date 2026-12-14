@@ -95,6 +95,8 @@ async def test_the_standings_note_is_silent_and_posts_only_to_the_standings_chan
     channel, and no other, gets "📢 **Round 3 Cancelled: Pro**" then "Round 3 (Monza) has been
     cancelled. The standings do not change for it.", silently and notifying nobody; the job
     answers the message it posted, for the note to be kept and taken down later."""
+    from datetime import datetime, timezone
+
     from leaguebot.core.services.seasons.season_service import SeasonService
     from leaguebot.framework.services.queue.change_types import StepContext
     from leaguebot.framework.services.switches.module_service import ModuleService
@@ -113,6 +115,7 @@ async def test_the_standings_note_is_silent_and_posts_only_to_the_standings_chan
     ctx = StepContext(
         bot=bot, db_path=db_path, change_id=1, kind="round.cancel", payload={},
         what="cancelling round 3", actor_id=None, actor_name=None, named="Tester", steps=(),
+        now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc),
         step_name="notify_standings",
         step_payload={
             "division_id": DIVISION_ID, "division_name": "Pro", "season_id": SEASON_ID,

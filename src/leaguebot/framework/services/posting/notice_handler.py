@@ -80,3 +80,15 @@ async def delete_notice(message) -> None:
     already gone, or one that cannot be deleted, means.
     """
     await message.delete()
+
+
+@posts_in_a_job
+async def delete_notices(channel, message_ids: list[int]) -> None:
+    """Delete the notices *message_ids* of *channel* in one request, raising whatever Discord
+    raises: a refusal, or the channel gone (``discord.NotFound``).
+
+    The bulk counterpart of `delete_notice`, for `bulk_delete.delete_several` to hand a batch of
+    messages young enough to qualify (at least two, at most a hundred, the bot holding Manage
+    Messages); the choice between the two, and what a refusal leaves, is that service's.
+    """
+    await channel.delete_messages([discord.Object(message_id) for message_id in message_ids])

@@ -14,14 +14,17 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable
+from datetime import datetime
 from typing import Any
 
 import aiosqlite
 import discord
 
 from leaguebot.framework.models.change import StepFailedOnDiscord
+from leaguebot.framework.services.posting.bulk_delete import delete_several
 from leaguebot.framework.services.posting.owned_channel_handler import (
     delete_in_owned_channel,
+    delete_several_in_owned_channel,
     edit_in_owned_channel,
     post_in_owned_channel,
 )
@@ -62,24 +65,23 @@ async def post_in_parts(
 
 
 @posts_in_a_job
-async def delete_parts(channel: Any, ids: Iterable[int], *, what: str) -> None:
-    """Delete each of the messages *ids* from *channel*, a part already gone passed over, every
-    other deletion attempted. A part Discord refuses to delete raises `StepFailedOnDiscord` once
-    the rest are tried, keeping the ids still standing (``leftover``) for the next try."""
-    left: list[int] = []
-    failure: discord.HTTPException | None = None
-    for part in ids:
-        try:
-            await delete_in_owned_channel(await channel.fetch_message(part))
-        except discord.NotFound:
-            continue
-        except discord.HTTPException as refused:
-            left.append(int(part))
-            failure = refused
-    if failure is not None:
+async def delete_parts(
+    channel: Any, ids: Iterable[int], *, now: datetime, what: str
+) -> None:
+    """Delete the messages *ids* from *channel*, a part already gone passed over, every other
+    deletion attempted. Parts under fourteen days old at *now*, the job's clock, go in one request
+    where the bot may manage messages in the channel (always so in a round's submission channel),
+    and the rest one at a time (`bulk_delete.delete_several`). A part Discord refuses to delete
+    raises `StepFailedOnDiscord` once the rest are tried, keeping the ids still standing
+    (``leftover``) for the next try."""
+    left, failures = await delete_several(
+        channel, [int(part) for part in ids], now=now,
+        one=delete_in_owned_channel, together=delete_several_in_owned_channel,
+    )
+    if left:
         raise StepFailedOnDiscord(
             f"the {what} could not be taken down", result={"leftover": left}
-        ) from failure
+        ) from failures[0]
 
 
 @posts_in_a_job

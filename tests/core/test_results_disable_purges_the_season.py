@@ -78,11 +78,15 @@ VERDICTS_CHANNEL_ID = 9003
 class _FakeChannel:
     """A channel that records what was deleted from it.
 
-    `_delete_posting` fetches each message the posting recorded and deletes it. One id is
-    recorded here, which is the single-message case every posting under 2000 characters takes.
+    Each message a posting recorded is deleted, one at a time or, where several are under
+    fourteen days old, in one bulk request (`delete_messages`), each request's ids kept in
+    `bulk_calls`; the bot may manage the channel's messages. `tried` keeps the id of every message
+    a deletion of its own was tried on, in order. One id is recorded here, which is the
+    single-message case every posting under 2000 characters takes.
 
-    An id in `refuse` will not delete, as for a bot that has lost its permissions there; one in
-    `gone` cannot be fetched, as for a message a manager has already deleted by hand.
+    An id in `refuse` will not delete, as for a bot that has lost its permissions there, and a bulk
+    request naming one is refused whole; one in `gone`, or one already deleted, is not there to
+    delete, as for a message a manager has already deleted by hand.
     """
 
     def __init__(self, channel_id: int) -> None:
@@ -91,6 +95,21 @@ class _FakeChannel:
         self.deleted = False
         self.refuse: set[int] = set()
         self.gone: set[int] = set()
+        self.tried: list[int] = []
+        self.bulk_calls: list[list[int]] = []
+        self.guild = MagicMock()
+
+    def permissions_for(self, _member):
+        return MagicMock(manage_messages=True)
+
+    async def delete_messages(self, messages, *_args, **_kwargs) -> None:
+        ids = [message.id for message in messages]
+        self.bulk_calls.append(ids)
+        if self.refuse.intersection(ids):
+            raise discord.Forbidden(MagicMock(status=403), "Missing Permissions")
+        self.deleted_messages.extend(
+            i for i in ids if i not in self.gone and i not in self.deleted_messages
+        )
 
     async def fetch_message(self, message_id: int):
         if message_id in self.gone:
@@ -100,6 +119,9 @@ class _FakeChannel:
         message.author.id = BOT_USER_ID
 
         async def _delete() -> None:
+            self.tried.append(message_id)
+            if message_id in self.deleted_messages:
+                raise discord.NotFound(MagicMock(status=404), "Unknown Message")
             if message_id in self.refuse:
                 raise discord.Forbidden(MagicMock(status=403), "Missing Permissions")
             self.deleted_messages.append(message_id)
@@ -603,16 +625,57 @@ async def test_announced_verdicts_are_taken_down(tmp_path) -> None:
     assert await _count(db_path, "appeal_records") == 0
 
 
-async def test_a_verdict_goes_by_every_chunk_it_recorded(tmp_path) -> None:
-    """By the list written when it was posted, as every other posting is (#345)."""
+#: Two ids of messages posted at the queue's time, young enough for a bulk request.
+YOUNG_CHUNKS = [discord.utils.time_snowflake(NOW) + 1, discord.utils.time_snowflake(NOW) + 2]
+
+
+@pytest.mark.parametrize("chunks", [
+    pytest.param([5001, 5002], id="older-than-fourteen-days"),
+    pytest.param(YOUNG_CHUNKS, id="under-fourteen-days"),
+])
+async def test_a_verdict_goes_by_every_chunk_it_recorded(tmp_path, chunks) -> None:
+    """By the list written when it was posted, as every other posting is (#345). A verdict whose
+    two chunks were posted under fourteen days ago goes in one bulk request carrying both
+    (#637); one whose chunks are older goes one message at a time."""
     db_path, _, _ = await _seed(tmp_path, round_statuses=("FINAL",))
-    await _announce(db_path, "penalty_records", 5001, chunks=[5001, 5002])
+    await _announce(db_path, "penalty_records", chunks[0], chunks=chunks)
     cog = await _make_cog(db_path)
 
     interaction = await _disable(cog)
 
-    assert sorted(cog.bot.channels[VERDICTS_CHANNEL_ID].deleted_messages) == [5001, 5002]
+    verdicts = cog.bot.channels[VERDICTS_CHANNEL_ID]
+    assert sorted(verdicts.deleted_messages) == chunks
+    assert verdicts.bulk_calls == ([chunks] if chunks == YOUNG_CHUNKS else [])
     assert "1 verdict(s) removed" in updated_reply(interaction)
+
+
+async def test_a_retried_take_down_removes_only_what_was_left(tmp_path) -> None:
+    """A verdict announced in three chunks (5001, 5002, 5003) is taken down when results is
+    switched off, and Discord refuses to delete the middle one: the queue stops, the first and
+    last deleted. Retried once Discord takes it, the take-down tries the middle chunk alone, and
+    the switch-off ends with the verdict counted as removed and nothing named as left."""
+    from tests.support.change_queue import retry_job
+
+    db_path, _, _ = await _seed(tmp_path, round_statuses=("FINAL",))
+    await _announce(db_path, "penalty_records", 5001, chunks=[5001, 5002, 5003])
+    cog = await _make_cog(db_path)
+    verdicts = cog.bot.channels[VERDICTS_CHANNEL_ID]
+    verdicts.refuse = {5002}
+
+    interaction = await _disable(cog)
+
+    assert await stopped_job(db_path) is not None
+    assert verdicts.deleted_messages == [5001, 5003]
+
+    verdicts.refuse = set()
+    await retry_job(cog.bot)
+
+    assert await stopped_job(db_path) is None
+    assert verdicts.tried == [5001, 5002, 5003, 5002]
+    assert sorted(verdicts.deleted_messages) == [5001, 5002, 5003]
+    reply = updated_reply(interaction)
+    assert "1 verdict(s) removed" in reply
+    assert "could not be removed" not in reply
 
 
 async def test_an_unreachable_verdicts_channel_still_erases_the_rows(tmp_path) -> None:
@@ -653,7 +716,7 @@ async def test_a_verdict_left_standing_is_linked_not_counted(tmp_path) -> None:
 
     assert discarded == 1
     assert "1 verdict(s) removed" in reply
-    assert "1 message(s) could not be removed" in reply
+    assert "1 message could not be removed — delete it by hand" in reply
     assert _left_standing(reply) == [_link(VERDICTS_CHANNEL_ID, 5001)]
     assert cog.bot.channels[VERDICTS_CHANNEL_ID].deleted_messages == [6001]
 
@@ -778,7 +841,7 @@ async def test_a_guild_out_of_cache_still_erases_the_rows(tmp_path) -> None:
     assert await _count(db_path, "session_results") == 0
     assert await _count(db_path, "driver_standings_snapshots") == 0
     reply = updated_reply(interaction)
-    assert "3 message(s) could not be removed" in reply
+    assert "3 messages could not be removed — delete them by hand" in reply
     assert sorted(_left_standing(reply)) == sorted([
         _link(RESULTS_CHANNEL_ID, 1000),
         _link(STANDINGS_CHANNEL_ID, 2000),

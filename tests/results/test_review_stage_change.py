@@ -69,6 +69,9 @@ APPEALS_PROMPT = 8902
 #: The earlier part of a prompt and of an appeals prompt each posted in two, the part carrying the
 #: buttons being `PROMPT` and `APPEALS_PROMPT` (#722).
 EARLIER_PROMPT_PART, EARLIER_APPEALS_PART = 8890, 8892
+#: The earlier part of an approval question posted in two, the part carrying the buttons being
+#: `APPROVAL` (#722).
+EARLIER_APPROVAL_PART = 8891
 
 
 def _state(league: ReviewLeague, *, staged: Any = (), approval: int | None = None,
@@ -241,8 +244,9 @@ async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_co
     it is under way, and nothing is redrawn yet; the staging is a change on round 3's lane. When
     the queue runs it, the prompt is redrawn with the penalty's Remove button, notifying nobody,
     and his answer is updated with what was staged. Where the prompt stood in two parts (#722),
-    the redrawn prompt, short enough for one, stands whole: no part of the old prompt is left
-    standing beside it, the row names every part it now has, and the buttons sit on its last."""
+    the redrawn prompt, short enough for one, is posted afresh and stands whole: no part of the
+    old prompt is left standing beside it, the row names every part it now has, and the buttons
+    sit on its last. The old prompt's two parts are taken down by one job carrying both (#637)."""
     league = await review_league(tmp_path)
     state = _state(league)
     if split:
@@ -264,6 +268,9 @@ async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_co
     if split:
         parts = await _redrawn_whole(league)
         assert "Remove #1" in _labels(league, parts[-1])
+        superseded = [json.loads(row["payload"]) for row in await step_rows(league.db_path)
+                      if row["change_id"] == change["id"] and row["name"] == "delete_superseded"]
+        assert [job["message_ids"] for job in superseded] == [[EARLIER_PROMPT_PART, PROMPT]]
         return
     assert _edited(league, PROMPT)
     assert "Remove #1" in _labels(league, PROMPT)
@@ -306,6 +313,47 @@ async def test_a_staging_against_a_replaced_prompt_is_not_due(tmp_path, split):
     if split:
         assert not _edited(league, EARLIER_PROMPT_PART)
         assert EARLIER_PROMPT_PART in league.channel(SUBMISSION_CHANNEL).messages
+
+
+async def test_delete_parts_takes_young_parts_down_in_one_request_and_keeps_a_refused_one(
+    tmp_path,
+):
+    """Three parts of a prompt, posted today, stand in round 3's submission channel, which the
+    bot created and may manage messages in. Taking them down sends one bulk request carrying the
+    three, in order, and deletes none on its own. Three more parts stand when Discord refuses the
+    bulk request and then the deletion of the middle part alone: the first and last are deleted
+    one at a time, and the take-down stops keeping the middle part alone (``leftover``) for the
+    next try."""
+    from leaguebot.framework.models.change import StepFailedOnDiscord
+    from leaguebot.results.services.review.review_message_parts import delete_parts
+    from tests.support.change_queue import in_a_job
+    from tests.support.review_league import NOW
+
+    league = await review_league(tmp_path)
+    submission = league.channel(SUBMISSION_CHANNEL)
+    parts = [submission.seed(part, f"part {part}", at=NOW) for part in (1, 2, 3)]
+
+    with in_a_job():
+        await delete_parts(submission, parts, now=NOW, what="superseded part of the prompt")
+
+    assert submission.bulk_calls == [parts]
+    assert [part for part in parts if part in submission.messages] == []
+
+    submission.bulk_calls.clear()
+    submission.bulk_fails = http_error(status=500, text="Discord failed")
+    first, middle, last = [submission.seed(part, f"part {part}", at=NOW) for part in (4, 5, 6)]
+    submission.messages[middle].delete = AsyncMock(
+        side_effect=http_error(status=403, text="Missing Permissions"),
+    )
+
+    with in_a_job(), pytest.raises(StepFailedOnDiscord) as stop:
+        await delete_parts(submission, [first, middle, last], now=NOW,
+                           what="superseded part of the prompt")
+
+    assert submission.bulk_calls == [[first, middle, last]]
+    assert stop.value.result == {"leftover": [middle]}
+    assert first not in submission.messages and last not in submission.messages
+    assert middle in submission.messages
 
 
 async def test_a_refused_redraw_stops_the_queue_with_the_item_staged(tmp_path):
@@ -482,27 +530,77 @@ async def test_a_staging_is_shown_while_the_league_is_stopped(tmp_path):
     assert await stopped_job(league.db_path, LANE) is None
 
 
-async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path):
-    """Round 3's approval message 8901 stands when Alex adds a penalty for Lewis. Nothing is
-    deleted at the press; when the staging runs, a job of its own withdraws the approval message,
-    before the prompt is redrawn."""
+@pytest.mark.parametrize("split, refused", [
+    pytest.param(False, False, id="one-message"),
+    pytest.param(True, False, id="two-parts"),
+    pytest.param(True, True, id="two-parts-refused-and-discarded"),
+])
+async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path, split, refused):
+    """Round 3's approval message 8901 stands, its id on the submission's row, when Alex adds a
+    penalty for Lewis. Nothing is deleted at the press; when the staging runs, a job of its own
+    withdraws the approval message, before the prompt is redrawn, and the row no longer names it.
+    Where the question was posted just now in two parts, the buttons on the second (#722), one
+    `withdraw_approval` job carries both parts, the buttons last, deletes them in one bulk request
+    in the bot-owned submission channel, and clears the row of both (#637). Where Discord refuses
+    the bulk request and each part alike, the queue stops once at that one job; a league admin
+    discards it, both parts still stand, the prompt is redrawn all the same, and the row is
+    cleared of both all the same (#637)."""
+    from tests.support.change_queue import discard_job
+    from tests.support.review_league import NOW
+
     league = await review_league(tmp_path)
-    state = _state(league, approval=APPROVAL)
+    submission = league.channel(SUBMISSION_CHANNEL)
+    parts = [APPROVAL]
+    if split:
+        del submission.messages[APPROVAL]
+        parts = [submission.seed(EARLIER_APPROVAL_PART, "approve, part 1", at=NOW),
+                 submission.seed(APPROVAL, "approve these penalties?", at=NOW)]
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "UPDATE round_submission_channels SET approval_message_id = ?, "
+            "approval_message_ids = ? WHERE round_id = ?",
+            (parts[-1], json.dumps(parts), ROUND_ID),
+        )
+        await db.commit()
+    state = _state(league, approval=parts[-1])
+    state.approval_message_ids = list(parts)
 
     await _add_penalty(state, _alex(league))
 
-    assert APPROVAL in league.channel(SUBMISSION_CHANNEL).messages
+    assert [part for part in parts if part in submission.messages] == parts
+    if refused:
+        submission.bulk_fails = http_error(discord.Forbidden, status=403, text="Missing Access")
+        for part in parts:
+            submission.messages[part].delete = AsyncMock(
+                side_effect=http_error(discord.Forbidden, status=403, text="Missing Access")
+            )
 
     await run_queue(league.bot)
 
-    assert APPROVAL not in league.channel(SUBMISSION_CHANNEL).messages
-    deleted = league.events.index(("delete", SUBMISSION_CHANNEL, APPROVAL))
-    redrawn = league.events.index(("edit", SUBMISSION_CHANNEL, PROMPT))
-    assert deleted < redrawn
+    if refused:
+        job = await stopped_job(league.db_path, LANE)
+        assert job is not None and job["name"] == "withdraw_approval", job
+        await discard_job(league.bot, lane=LANE)
+        assert await stopped_job(league.db_path, LANE) is None
+        assert [part for part in parts if part in submission.messages] == parts
+        assert ("edit", SUBMISSION_CHANNEL, PROMPT) in league.events
+    else:
+        assert [part for part in parts if part in submission.messages] == []
+        redrawn = league.events.index(("edit", SUBMISSION_CHANNEL, PROMPT))
+        for part in parts:
+            assert league.events.index(("delete", SUBMISSION_CHANNEL, part)) < redrawn
     [change] = await changes_of(league.db_path, KIND)
-    names = [row["name"] for row in await step_rows(league.db_path)
-             if row["change_id"] == change["id"]]
-    assert "withdraw_approval" in names
+    withdrawals = [json.loads(row["payload"]) for row in await step_rows(league.db_path)
+                   if row["change_id"] == change["id"] and row["name"] == "withdraw_approval"]
+    assert len(withdrawals) == 1
+    for column in ("approval_message_id", "approval_message_ids"):
+        assert await one(
+            league.db_path,
+            f"SELECT {column} FROM round_submission_channels WHERE round_id = ?", ROUND_ID,
+        ) is None, column
+    if split:
+        assert withdrawals[0]["message_ids"] == parts
+        assert submission.bulk_calls == [parts]
 
 
 @pytest.mark.parametrize("split", [

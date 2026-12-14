@@ -28,7 +28,7 @@ from tests.support.review_league import channel
 
 CALENDAR_CHANNEL = 601
 OTHER_CHANNEL = 607
-OLD, NEW = 6001, 7001
+OLD, NEW, NEWER = 6001, 7001, 7002
 
 
 def _server(env, *, channel_standing: bool = True) -> Any:
@@ -173,31 +173,40 @@ def test_a_discarded_delete_is_named_with_its_link_for_deletion_by_hand():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("refused", [
-    pytest.param(False, id="removed"),
-    pytest.param(True, id="refused"),
+@pytest.mark.parametrize("refused, reason", [
+    pytest.param((), None, id="removed"),
+    pytest.param((NEW,), "1 message of the earlier try could not be removed", id="refused"),
+    pytest.param((NEW, NEWER), "2 messages of the earlier try could not be removed",
+                 id="two refused"),
 ])
-async def test_a_copy_a_failed_record_left_is_removed_before_the_next_try(env, refused):
+async def test_a_copy_a_failed_record_left_is_removed_before_the_next_try(env, refused, reason):
     """A post's record failed after it sent 7001: before the next try posts again, 7001 is
     deleted and the old calendar (6001) is left for the delete job; where Discord refuses, the
-    job fails again keeping 7001 to remove."""
+    job fails again keeping 7001 to remove, its reason "1 message of the earlier try could not be
+    removed". Where the try had sent 7002 as well and Discord refuses both, it keeps both, the
+    reason "2 messages of the earlier try could not be removed"."""
     from leaguebot.framework.models.change import StepFailedOnDiscord
     from leaguebot.framework.services.posting import standing_posts
 
     calendar = _server(env)
-    if refused:
-        calendar.messages[NEW].delete = AsyncMock(
+    copies = [NEW, NEWER] if len(refused) == 2 else [NEW]
+    if NEWER in copies:
+        calendar.seed(NEWER, "a second copy the failed record left")
+    for message_id in refused:
+        calendar.messages[message_id].delete = AsyncMock(
             side_effect=http_error(discord.Forbidden, status=403, text="Missing Permissions")
         )
-    kept = {"new": NEW, "old": OLD, "channel_id": CALENDAR_CHANNEL}
+    kept = {"new": NEW if copies == [NEW] else copies, "old": OLD,
+            "channel_id": CALENDAR_CHANNEL}
 
     if refused:
         with pytest.raises(StepFailedOnDiscord) as failed:
             with in_a_job():
                 await standing_posts.remove_kept(env.bot, kept)
-        assert failed.value.result["new"] in (NEW, [NEW])
+        assert failed.value.reason == reason
+        assert failed.value.result["new"] in (copies, *copies)
         assert failed.value.result["channel_id"] == CALENDAR_CHANNEL
-        assert NEW in calendar.messages
+        assert set(copies) <= set(calendar.messages)
     else:
         with in_a_job():
             await standing_posts.remove_kept(env.bot, kept)

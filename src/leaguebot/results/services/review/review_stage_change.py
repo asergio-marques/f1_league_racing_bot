@@ -190,16 +190,15 @@ async def _stage(ctx: StepContext) -> StepResult:
     if not ctx.payload.get("appeals"):
         # The appeals stage has no approval message of its own: the report stage's is not its to
         # withdraw. An amendment's is the state's alone: the row is the submission's. A question
-        # posted in several messages is withdrawn whole, the part with the buttons last.
+        # posted in several messages is withdrawn whole by one job, the part with the buttons last.
         approval = standing_parts(state.approval_message_ids, state.approval_message_id)
         state.approval_message_id, state.approval_message_ids = None, []
         if not approval and not ctx.payload.get("amendment"):
             approval = await approval_parts_on_the_row(ctx.db_path, state.round_id)
-    for part in approval:
-        then.append(PlannedStep(WITHDRAW_APPROVAL, {
-            "round_id": state.round_id, "channel_id": state.submission_channel_id,
-            "message_id": part, "what": "approval message", "kind": "owned",
-        }))
+    then.extend(review_posting._deletes(
+        state.submission_channel_id, approval, "approval message", kind="owned",
+        name=WITHDRAW_APPROVAL, round_id=state.round_id,
+    ))
     then.append(PlannedStep(REDRAW, {}))
     log = ctx.payload["log"]
     line = f"{ctx.named} | {log['what']} | Success" + "".join(
@@ -237,7 +236,7 @@ async def _redraw(ctx: StepContext) -> StepResult:
     ]
     channel = as_text_channel(state.bot.get_channel(state.submission_channel_id))
     if left and channel is not None:
-        await delete_parts(channel, left, what="part of the prompt a refused try left")
+        await delete_parts(channel, left, now=ctx.now, what="part of the prompt a refused try left")
 
     before = standing()
     if appeals:
@@ -253,12 +252,9 @@ async def _redraw(ctx: StepContext) -> StepResult:
             "drawn": True, "appeals": appeals, "persist": not state.is_amendment,
             "message_ids": list(parts), "superseded": superseded,
         },
-        then=tuple(
-            PlannedStep(DELETE_SUPERSEDED, {
-                "round_id": state.round_id, "channel_id": state.submission_channel_id,
-                "message_id": part, "what": "superseded part of the prompt", "kind": "owned",
-            })
-            for part in superseded
+        then=review_posting._deletes(
+            state.submission_channel_id, superseded, "superseded part of the prompt",
+            kind="owned", name=DELETE_SUPERSEDED, round_id=state.round_id,
         ),
     )
 
@@ -268,8 +264,19 @@ async def _record_redraw(
 ) -> None:
     """The record of a redraw: the submission row names the parts the prompt now stands in, the
     last carrying the buttons. An amendment keeps its prompt in memory alone, and a redraw that
-    found no prompt names none."""
+    found no prompt names none.
+
+    The row's approval question is cleared here too, where the staging has withdrawn it: the
+    withdrawal's own record clears it when the job ends, and this clears it where a league admin
+    discarded that job, the parts left standing to be deleted by hand, so that the row never names
+    a question the review no longer holds (#637)."""
     drawn = result.result or {}
+    if drawn.get("persist") and not drawn.get("appeals"):
+        await db.execute(
+            "UPDATE round_submission_channels SET approval_message_id = NULL, "
+            "approval_message_ids = NULL WHERE round_id = ?",
+            (int(ctx.payload["round_id"]),),
+        )
     parts = [int(part) for part in drawn.get("message_ids") or []]
     if not parts or not drawn.get("persist"):
         return

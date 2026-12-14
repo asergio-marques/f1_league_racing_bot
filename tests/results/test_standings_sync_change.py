@@ -220,8 +220,9 @@ async def test_a_standings_sync_deletes_each_old_table_after_its_new_one(tmp_pat
     assert events.index(("send", new_4)) < events.index(("delete", OLD_LATER_STANDINGS))
     assert set(league.channel(STANDINGS_CHANNEL).messages) == {new_3, new_4}
     deleted = sorted(
-        json.loads(row["payload"])["message_id"] for row in await step_rows(league.db_path)
+        message_id for row in await step_rows(league.db_path)
         if row["name"] == "delete_message" and row["done_at"] is not None
+        for message_id in json.loads(row["payload"])["message_ids"]
     )
     assert deleted == [OLD_STANDINGS, OLD_LATER_STANDINGS]
 

@@ -537,11 +537,12 @@ def check_in_failure(
             return _CALL_VANISHED
         if posted.get("earlier_left"):
             return _EARLIER_CALL_KEPT
-        ids = ", ".join(str(one) for one in result.get("undeleted", []))
+        links = [str(one) for one in result.get("links", [])]
+        left = links or [str(one) for one in result.get("undeleted", [])]
         return (
             "check-in call",
-            f"{len(result.get('undeleted', []))} message(s) could not be deleted and must be "
-            f"removed by hand (ids {ids})",
+            f"{len(left)} message{'' if len(left) == 1 else 's'} could not be deleted and must "
+            f"be removed by hand ({'' if links else 'ids '}{', '.join(left)})",
         )
     if view.name == POST_CALL:
         if (result.get("vanished") or result.get("earlier_left")) and gone(last(TAKE_DOWN_CALL)):

@@ -54,6 +54,7 @@ import json
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 import aiosqlite
@@ -63,8 +64,6 @@ from leaguebot.framework.db.database import get_connection, sole_row
 from leaguebot.framework.models.change import GuildUnavailable, StepFailedOnDiscord
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
 from leaguebot.framework.services.posting import standing_posts
-from leaguebot.framework.services.posting.notice_handler import delete_notice
-from leaguebot.framework.services.posting.standing_post_handler import delete_standing
 from leaguebot.core.services.seasons.season_service import active_season_rounds_on
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.services.settings.config_service import league_server_id_on
@@ -410,7 +409,9 @@ async def held_messages(db_path: str) -> frozenset[int]:
     return frozenset(held)
 
 
-async def take_down(bot: LeagueBot, item: dict[str, Any]) -> dict[str, Any]:
+async def take_down(
+    bot: LeagueBot, item: dict[str, Any], *, now: datetime, left: list[int] | None = None
+) -> dict[str, Any]:
     """Take one item of an erased season down in Discord, and say what became of it.
 
     Returns ``{"removed": True}``, or ``{"removed": True, "gone": True}`` where its channel is
@@ -418,6 +419,7 @@ async def take_down(bot: LeagueBot, item: dict[str, Any]) -> dict[str, Any]:
     not counted. Raises `GuildUnavailable` where the league's server is not in the cache, and
     `StepFailedOnDiscord` where anything is left standing: for a message, with ``left``, the ids
     still posted, which the change names to the league with their links; for a channel, with none.
+    A retry hands the ids a stopped try left as *left*, and only those are deleted.
 
     **Messages go through `_delete_posting`, channels through `delete_round_channel`**, the routes
     an amendment's replay and a finished submission take, so none can disagree about what a
@@ -440,13 +442,15 @@ async def take_down(bot: LeagueBot, item: dict[str, Any]) -> dict[str, Any]:
     kind = item["kind"]
     if kind in MESSAGE_KINDS:
         failures: list[discord.HTTPException] = []
-        left = await _delete_posting(
-            channel, item["anchor"], item["message_ids"], label=item["label"],
-            delete=delete_standing if kind in TABLE_KINDS else delete_notice, failures=failures,
+        ids = list(item["message_ids"]) if left is None else list(left)
+        still = await _delete_posting(
+            channel, item["anchor"] if left is None else ids[0], ids, label=item["label"],
+            kind="standing" if kind in TABLE_KINDS else "notice", now=now, failures=failures,
         )
-        if left:
+        if still:
             raise StepFailedOnDiscord(
-                f"{len(left)} message(s) could not be removed", result={"left": left}
+                f"{len(still)} message{'' if len(still) == 1 else 's'} could not be removed",
+                result={"left": still},
             ) from (failures[0] if failures else None)
         return {"removed": True}
     try:

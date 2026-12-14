@@ -292,6 +292,8 @@ class _FakeChannel:
         self.id = channel_id
         self.deleted_messages: list[int] = []
         self.refuse: set[int] = set()
+        # The bot's own member is not found here, so every message goes on its own, never in bulk.
+        self.guild = MagicMock(me=None)
         self.refuse_all = False
         self.on_delete = None
 
@@ -690,7 +692,7 @@ async def test_the_reply_links_every_message_left_standing(tmp_path):
     assert await _discard_every_stop(cog) == 2
 
     replied = updated_reply(interaction)
-    assert "2 message(s) could not be removed" in replied
+    assert "2 messages could not be removed — delete them by hand" in replied
     closing = await _line_with(cog.bot, "| Messages removed")
     for link in links:
         assert link in replied

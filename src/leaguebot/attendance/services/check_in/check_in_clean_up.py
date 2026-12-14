@@ -63,6 +63,7 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.utils.league_bot import LeagueBot
+from leaguebot.framework.utils.league_server import league_guild
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.switches.module_service import ModuleService
@@ -303,7 +304,9 @@ def check_in_deletes(
     division's check-in channel as it was when they were posted, which may not be the call's any
     more), and gives True where a call stood, False where none did. A message already gone is as
     good as deleted. Every message is tried; where any cannot be, it raises `StepFailedOnDiscord`
-    whose `result` is `{"undeleted": [ids]}`, `from` the last Discord failure (none where a
+    whose `result` is `{"undeleted": [ids], "links": [links]}` (the reason counting them with a proper
+    plural, naming the round by its number and division as the league knows it, and linking each),
+    `from` the last Discord failure (none where a
     channel is gone), and leaves the call's record for the next try, which reads the ids again.
     The record is not forgotten here but by the job's record (`forget_check_in_call_on`), in the
     save that marks the job done. The answers are not touched: a repost carries them over.
@@ -314,24 +317,42 @@ def check_in_deletes(
         if stored is None:
             return False
         left: list[str] = []
+        links: list[str] = []
         cause: discord.HTTPException | None = None
+        server_id: int | None = None
         for message_id, channel_id in earlier_messages(stored):
             channel = as_text_channel(bot.get_channel(int(channel_id)))
             if channel is None:
+                # A channel gone from the server has no partial message to link: the link is
+                # the one the server's id and the two ids make.
+                if server_id is None:
+                    guild = await league_guild(bot)
+                    server_id = None if guild is None else guild.id
                 left.append(str(message_id))
+                links.append(
+                    f"https://discord.com/channels/{server_id}/{channel_id}/{message_id}"
+                    if server_id is not None else f"{message_id} in <#{channel_id}>"
+                )
                 continue
+            message = channel.get_partial_message(int(message_id))
             try:
-                await delete_notice(channel.get_partial_message(int(message_id)))
+                await delete_notice(message)
             except discord.NotFound:
                 pass  # Already gone, which is what was asked.
             except discord.HTTPException as exc:
                 left.append(str(message_id))
+                links.append(message.jump_url)
                 cause = exc
         if left:
+            counted = f"{len(left)} message{'' if len(left) == 1 else 's'}"
+            async with get_connection(bot.db_path) as db:
+                facts = await season_service.round_facts_on(db, round_id)
+            named = ("its round" if facts is None
+                     else f"round {facts.round_number} of **{facts.division_name}**")
             raise StepFailedOnDiscord(
-                f"{len(left)} message(s) of the check-in call for round {round_id} could not be"
-                f" deleted (ids {', '.join(left)})",
-                result={"undeleted": left},
+                f"{counted} of the check-in call for {named} could not be deleted "
+                f"({', '.join(links)})",
+                result={"undeleted": left, "links": links},
             ) from cause
         return True
 
@@ -359,13 +380,14 @@ async def forget_vanished_call(
 ) -> Callable[[aiosqlite.Connection], Awaitable[None]]:
     """What a stop leaves of a check-in call nobody can see (its channel or its own message
     gone): what is left of it is deleted now, and the record it returns drops the call's record in
-    the stop's save, queueing a line naming any message that could not be deleted, for deletion
+    the stop's save, queueing a line linking each message that could not be deleted, for deletion
     by hand. Reporting never masks the stop."""
     undeleted: list[str] = []
     try:
         await check_in_deletes(ctx.bot, service)(round_id, division_id)
     except StepFailedOnDiscord as exc:
-        undeleted = [str(each) for each in (exc.result or {}).get("undeleted", [])]
+        result = exc.result or {}
+        undeleted = [str(each) for each in result.get("links") or result.get("undeleted", [])]
 
     async def forget(db: aiosqlite.Connection) -> None:
         await forget_check_in_call_on(db, round_id, division_id)
@@ -400,7 +422,7 @@ async def take_down_call(
     Returns `{"audit", "taken_down"}`: the log-channel record of the check-in (attendance's own
     `checkin_record`), read **before** the call comes down, and whether a call stood. Where a
     message cannot be deleted it raises `StepFailedOnDiscord` whose `result` is `{"audit",
-    "undeleted"}`, so the audit is kept on the job whether it goes through or is discarded, and
+    "undeleted", "links"}`, so the audit is kept on the job whether it goes through or is discarded, and
     the call's record stays for the next try, which reads the audit again. The raise is `from`
     the Discord failure that caused it, as *check_in_deletes* raises it.
     """
@@ -408,9 +430,11 @@ async def take_down_call(
     try:
         taken_down = await check_in_deletes(round_id, division.id)
     except StepFailedOnDiscord as exc:
-        undeleted = (exc.result or {}).get("undeleted", [])
+        kept = exc.result or {}
         raise StepFailedOnDiscord(
-            exc.reason, result={"audit": audit, "undeleted": undeleted}
+            exc.reason,
+            result={"audit": audit, "undeleted": kept.get("undeleted", []),
+                    "links": kept.get("links", [])},
         ) from exc.__cause__
     return {"audit": audit, "taken_down": taken_down}
 

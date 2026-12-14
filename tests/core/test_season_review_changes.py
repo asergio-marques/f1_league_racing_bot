@@ -6,11 +6,14 @@ off the queue: the pictures and the report as the command's follow-ups, the ques
 the restart's sweep each delete the review themselves. On the queue (decision 5, "Whole review on
 the queue"; decision 19):
 
-- `season.review.take_down` (C92), the bot's: one `delete_message` job per message of the review,
-  by id, a message already gone or a channel gone completing; then `post_expiry`, the notice
-  pinging the reviewer, but where the review was confirmed; then `forget`, which drops the
-  `season_review_prompts` row and, but where confirmed, records the review's lapse. A refused
-  delete stops the queue; a Discard names the message for deletion by hand. Its payload is
+- `season.review.take_down` (C92), the bot's: one `delete_messages` job for the whole review, by
+  id, deleting in one bulk request what is young enough and one message at a time what is not (or
+  where the bot may not manage messages), a message already gone or a channel gone completing
+  (#637); then `post_expiry`, the notice pinging the reviewer, but where the review was confirmed;
+  then `forget`, which drops the `season_review_prompts` row and, but where confirmed, records
+  the review's lapse. A refused delete stops the queue, saying how many of the review's messages
+  could not be deleted, and a retry deletes only those; a Discard names each as a link for
+  deletion by hand. Its payload is
   `{channel_id, question_id, report_ids, reviewer_id, review, ending}`, *ending* one of
   `confirmed`, `expired`, `restart` and `refused`.
 - `season.review.post` (C93), the reviewer's: `post_drawing_notice` where pictures are due, one
@@ -22,8 +25,9 @@ the queue"; decision 19):
   refuses it; one that will not draw is no stop: the question is withheld and the reviewer
   told why, in their reply or, once that can no longer be updated, the log channel.
 
-The factories are `season_review_take_down_change()` and `season_review_post_change(drawing=...,
-approve_view=..., scheduler=..., now=...)` in `leaguebot.core.services.seasons.season_review_changes`; the
+The factories are `season_review_take_down_change()`, whose step judges a message's age by the
+clock the queue hands its job, and `season_review_post_change(drawing=..., approve_view=...,
+scheduler=..., now=...)` in `leaguebot.core.services.seasons.season_review_changes`; the
 builder registers them with the image module's drawing, its own view factory, the scheduler service,
 which `arm_expiry` arms its timer through, and the queue's clock, which stamps the question's
 posting (no step looks a service up on the bot).
@@ -35,7 +39,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -109,9 +113,11 @@ def _server(bot: Any, *channels: Any) -> None:
     bot.get_guild = MagicMock(return_value=guild)
 
 
-def _standing_review_channel() -> Any:
+def _standing_review_channel(at: datetime | None = None) -> Any:
     """Review channel 700, holding a review the bot posted: its report R1 and R2, then its
-    question Q. Each message deleted is kept in `deleted`; what the channel is sent, in `sent`."""
+    question Q, posted *at* where given and else so long ago that Discord would delete them only
+    one at a time. Each message deleted is kept in `deleted`; what the channel is sent, in
+    `sent`."""
     channel = history_channel(REVIEW_CHANNEL)
     channel.sent = []
 
@@ -120,9 +126,9 @@ def _standing_review_channel() -> Any:
         return post_in(channel, BOT_USER)
 
     channel.send = AsyncMock(side_effect=_send)
-    channel.r1 = post_in(channel, BOT_USER)
-    channel.r2 = post_in(channel, BOT_USER)
-    channel.q = post_in(channel, BOT_USER)
+    channel.r1 = post_in(channel, BOT_USER, at=at)
+    channel.r2 = post_in(channel, BOT_USER, at=at)
+    channel.q = post_in(channel, BOT_USER, at=at)
     return channel
 
 
@@ -130,12 +136,17 @@ def _standing_review_channel() -> Any:
 async def standing(tmp_path):
     """The league's queue with every change type the builder registers, and Alex's placements
     review of season 1 standing in channel 700, recorded in `season_review_prompts`."""
+    return await _standing(tmp_path)
+
+
+async def _standing(tmp_path: Any, *, at: datetime | None = None) -> Any:
+    """`standing`'s league, Alex's review posted *at* where given (`_standing_review_channel`)."""
     db_path = str(tmp_path / "queue.db")
     await run_migrations(db_path)
     await seed_server(db_path)
     bot = league_double(db_path)
     bot.user = BOT_USER
-    channel = _standing_review_channel()
+    channel = _standing_review_channel(at)
     _server(bot, channel)
     clock = Clock(NOW)
     attach_queue(bot, db_path, now=clock)
@@ -177,19 +188,46 @@ def _log(env: Any) -> str:
     return "\n".join(env.bot.log_channel.sent)
 
 
-async def test_a_take_down_deletes_each_message_by_id_and_forgets_the_prompt(standing):
-    """Alex's review stands in channel 700: report R1 and R2, question Q. The bot asks for it to
-    be taken down, confirmed. Nothing is deleted until the queue runs; then Q, R1 and R2 are each
-    deleted, the prompt's row is gone and the change is done."""
+async def test_a_take_down_deletes_the_review_in_one_request_and_forgets_the_prompt(tmp_path):
+    """Alex's review stands in channel 700, posted just now: report R1 and R2, question Q; the bot
+    may manage messages there. The bot asks for it to be taken down, confirmed. Nothing is deleted
+    until the queue runs; then Q, R1 and R2 are deleted in one bulk request and none on its own,
+    the prompt's row is gone and the change is done."""
+    standing = await _standing(tmp_path, at=NOW)
     channel = standing.channel
+    review = (channel.q, channel.r1, channel.r2)
 
     await _take_down(standing, "confirmed")
     deleted_before = list(channel.deleted)
     await run_queue(standing.bot)
 
     assert deleted_before == []
-    assert {m.id for m in channel.deleted} == {channel.q.id, channel.r1.id, channel.r2.id}
+    assert [sorted(ids) for ids in channel.bulk_calls] == [sorted(m.id for m in review)]
+    assert not any(message.delete.await_count for message in review)
+    assert {m.id for m in channel.deleted} == {m.id for m in review}
     assert channel.messages == []
+    assert await _prompts(standing.db_path) == []
+    [change] = await _changes(standing, TAKE_DOWN)
+    assert change["state"] == "DONE"
+
+
+async def test_a_take_down_of_a_review_older_than_fourteen_days_deletes_it_message_by_message(
+    tmp_path,
+):
+    """Alex's review stands in channel 700, posted fifteen days ago, too old for Discord to delete
+    in bulk. The bot asks for it to be taken down, confirmed: Q, R1 and R2 are each deleted on
+    their own, the question first, with no bulk request; nothing stops the queue, the prompt's row
+    is gone and the change is done."""
+    standing = await _standing(tmp_path, at=NOW - timedelta(days=15))
+    channel = standing.channel
+
+    await _take_down(standing, "confirmed")
+    await run_queue(standing.bot)
+
+    assert channel.bulk_calls == []
+    assert channel.deleted[0] is channel.q
+    assert {m.id for m in channel.deleted} == {channel.q.id, channel.r1.id, channel.r2.id}
+    assert await stopped_job(standing.db_path) is None
     assert await _prompts(standing.db_path) == []
     [change] = await _changes(standing, TAKE_DOWN)
     assert change["state"] == "DONE"
@@ -225,29 +263,170 @@ async def test_a_confirmed_take_down_posts_no_notice(standing):
     assert "lapsed" not in _log(standing)
 
 
-async def test_a_refused_delete_stops_the_queue_and_a_discard_names_it(standing):
-    """Discord refuses to delete report message R1. The bot asks for the review to be taken down,
-    expired: the queue stops at R1's delete job. A league admin discards it: the change goes on,
-    Q and R2 are deleted, R1 stands, the prompt's row is gone, and the log channel names R1 for
-    deletion by hand."""
+def _not_deleted(env: Any) -> str:
+    """The log channel's NOT DELETED line for Alex's review."""
+    [line] = [line for line in env.bot.log_channel.sent if "NOT DELETED" in line]
+    return line
+
+
+@pytest.mark.parametrize(
+    ("refused", "reason"),
+    [
+        pytest.param(("r1",), "1 message of the review could not be deleted", id="R1"),
+        pytest.param(("r1", "r2"), "2 messages of the review could not be deleted",
+                     id="R1 and R2"),
+    ],
+)
+async def test_a_refused_delete_stops_the_queue_and_a_discard_names_it(standing, refused, reason):
+    """Discord refuses to delete report message R1, or R1 and R2. The bot asks for the review to
+    be taken down, expired: every other message of it is deleted, and the queue stops once, at the
+    review's one delete job, with one notice: deleting the review's messages from channel 700,
+    because 1 message (or 2 messages) of the review could not be deleted. A league admin discards
+    it: the change goes on, the refused messages stand, the expiry notice still pings Alex and
+    names the review to run again, the prompt's row is gone, and the log channel's NOT DELETED
+    line names each refused message, as a link, and no other, for deletion by hand."""
     channel = standing.channel
-    channel.r1.fails = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    review = {"q": channel.q, "r1": channel.r1, "r2": channel.r2}
+    for name in refused:
+        review[name].fails = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    left = [review[name] for name in refused]
+    gone = [message for name, message in review.items() if name not in refused]
 
     await _take_down(standing, "expired")
     await run_queue(standing.bot)
 
     job = await stopped_job(standing.db_path)
-    assert job is not None and job["name"] == "delete_message"
+    assert job is not None and job["name"] == "delete_messages"
+    assert {m.id for m in channel.deleted} == {m.id for m in gone}
+    [stop] = [line for line in standing.bot.log_channel.sent
+              if "of the review could not be deleted" in line]
+    assert reason in stop
+    assert f"deleting the review's messages from <#{REVIEW_CHANNEL}>" in stop
 
     await discard_job(standing.bot)
     await run_queue(standing.bot)
 
-    # The expiry notice is itself a message the channel holds: of the review's three, R1 stands.
-    assert [m for m in channel.messages if m in (channel.q, channel.r1, channel.r2)] == [channel.r1]
+    # The expiry notice is itself a message the channel holds: of the review's three, the refused
+    # stand, in whatever order.
+    assert sorted(m.id for m in channel.messages if m in review.values()) == sorted(
+        m.id for m in left)
+    [(notice, _)] = channel.sent
+    assert f"<@{REVIEWER}>" in notice and PLACEMENTS in notice
     assert await _prompts(standing.db_path) == []
-    assert str(channel.r1.id) in _log(standing) and "by hand" in _log(standing)
+    line = _not_deleted(standing)
+    assert "by hand" in line
+    assert all(f"/{REVIEW_CHANNEL}/{m.id}" in line for m in left)
+    assert not any(str(m.id) in line for m in gone)
     [change] = await _changes(standing, TAKE_DOWN)
     assert change["state"] == "DONE"
+
+
+async def test_a_retry_deletes_only_what_the_last_try_left(tmp_path):
+    """Alex's review stands in channel 700, posted just now. Discord refuses the bulk request,
+    then refuses to delete R1 on its own: Q and R2 are deleted one at a time and the queue stops.
+    The fault is lifted and a league manager presses Retry: R1 alone is deleted, on its own, with
+    no second bulk request; the prompt's row is gone and the change is done."""
+    standing = await _standing(tmp_path, at=NOW)
+    channel = standing.channel
+    channel.bulk_fails = http_error(status=500, text="Discord failed")
+    channel.r1.fails = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+
+    await _take_down(standing, "confirmed")
+    await run_queue(standing.bot)
+    assert {m.id for m in channel.deleted} == {channel.q.id, channel.r2.id}
+
+    channel.bulk_fails = None
+    channel.r1.fails = None
+    await retry_job(standing.bot)
+
+    assert len(channel.bulk_calls) == 1
+    assert channel.deleted[-1] is channel.r1
+    assert channel.messages == []
+    assert await stopped_job(standing.db_path) is None
+    assert await _prompts(standing.db_path) == []
+    [change] = await _changes(standing, TAKE_DOWN)
+    assert change["state"] == "DONE"
+
+
+@pytest.mark.parametrize(
+    "server_recorded",
+    [
+        pytest.param(True, id="server recorded"),
+        pytest.param(
+            False, id="no server recorded",
+        ),
+    ],
+)
+async def test_a_discard_after_a_failed_channel_lookup_names_every_message_of_the_review(
+    standing, server_recorded,
+):
+    """Channel 700 is in no cache and Discord fails to look it up (500). The bot asks for Alex's
+    review to be taken down, confirmed: the queue stops at the review's delete job, nothing
+    deleted. A league admin discards it: the change goes on and is done, the prompt's row is gone,
+    and the log channel's NOT DELETED line names Q, R1 and R2, each as a link to its message on
+    the league's server. Where the bot's record holds no league server by then, there is no log
+    channel to post the line in and no link to give: the NOT DELETED line forgetting the review
+    returns names each as its id in channel 700."""
+    channel = standing.channel
+    _server(standing.bot)
+
+    async def _fetch(channel_id: int) -> Any:
+        if channel_id == REVIEW_CHANNEL:
+            raise http_error(status=500, text="Discord failed")
+        return {LOG_CHANNEL_ID: standing.bot.log_channel,
+                INTERACTION_CHANNEL_ID: standing.bot.interaction_channel}[channel_id]
+
+    standing.bot.fetch_channel = AsyncMock(side_effect=_fetch)
+
+    await _take_down(standing, "confirmed")
+    await run_queue(standing.bot)
+    job = await stopped_job(standing.db_path)
+    assert job is not None and job["name"] == "delete_messages"
+
+    if not server_recorded:
+        async with get_connection(standing.db_path) as db:
+            await db.execute("UPDATE server_configs SET server_id = NULL")
+            await db.commit()
+    await discard_job(standing.bot)
+    await run_queue(standing.bot)
+
+    assert channel.deleted == []
+    assert await stopped_job(standing.db_path) is None
+    assert await _prompts(standing.db_path) == []
+    line = _not_deleted(standing) if server_recorded else await _forget_line(standing)
+    for message in (channel.q, channel.r1, channel.r2):
+        named = (f"https://discord.com/channels/{SERVER_ID}/{REVIEW_CHANNEL}/{message.id}"
+                 if server_recorded else f"{message.id} in <#{REVIEW_CHANNEL}>")
+        assert named in line
+    if not server_recorded:
+        assert "https://" not in line
+    [change] = await _changes(standing, TAKE_DOWN)
+    assert change["state"] == "DONE"
+
+
+async def _forget_line(env: Any) -> str:
+    """The NOT DELETED line that forgetting Alex's review returns, the take-down's `forget` run
+    again on the change's steps as the queue holds them."""
+    from leaguebot.core.services.seasons.season_review_changes import (
+        season_review_take_down_change,
+    )
+    from leaguebot.framework.services.queue.change_types import StepContext, StepView
+
+    [change] = await _changes(env, TAKE_DOWN)
+    rows = await step_rows(env.db_path, change["id"])
+    [forget] = [row for row in rows if row["name"] == "forget"]
+    ctx = StepContext(
+        bot=env.bot, db_path=env.db_path, change_id=change["id"], kind=TAKE_DOWN,
+        payload=json.loads(change["payload"]), what=change["what"], actor_id=None,
+        actor_name=None, named="", now=env.clock(), step_name="forget",
+        step_payload=json.loads(forget["payload"]),
+        steps=tuple(StepView(row["name"], json.loads(row["payload"]), row["result"],
+                             row["done_at"] is not None) for row in rows),
+    )
+    async with get_connection(env.db_path) as db:
+        result = await season_review_take_down_change().steps["forget"].run(db, ctx)
+    [line] = [line for line in result.lines if "NOT DELETED" in line]
+    return line
 
 
 CANNOT_DISCARD_FORGET = (
@@ -632,7 +811,7 @@ async def test_a_question_whose_posting_was_not_marked_arms_its_five_minutes_on_
     ctx = StepContext(
         bot=posting.bot, db_path=posting.db_path, change_id=1, kind=POST, payload=_payload(),
         what="posting the placements review", actor_id=REVIEWER, actor_name="Alex",
-        named="Alex", step_name="arm_expiry",
+        named="Alex", now=posting.clock(), step_name="arm_expiry",
         steps=(StepView("post_question", {}, {"new": 9001}, True),),
     )
 
@@ -1286,7 +1465,7 @@ async def test_a_review_whose_take_down_is_in_hand_is_not_asked_again_at_a_secon
                                           approve_view=_approve_view_for(standing.bot),
                                           queue=standing.bot.change_queue)
     await run_queue(standing.bot)
-    assert (await stopped_job(standing.db_path))["name"] == "delete_message"
+    assert (await stopped_job(standing.db_path))["name"] == "delete_messages"
 
     await recover_expired_review_prompts(standing.bot,
                                           approve_view=_approve_view_for(standing.bot),

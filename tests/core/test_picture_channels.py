@@ -126,11 +126,13 @@ def _bot() -> MagicMock:
 
 
 def _ctx(bot, db_path: str) -> StepContext:
+    from datetime import datetime, timezone
+
     return StepContext(
         bot=bot, db_path=db_path, change_id=1, kind="images.toggle",
         payload={"aspect": "lineup", "enabled": True}, what="switching the lineup to a picture",
         actor_id=None, actor_name=None, named="Tester", steps=(),
-        step_name="check_picture_channels",
+        now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc), step_name="check_picture_channels",
     )
 
 

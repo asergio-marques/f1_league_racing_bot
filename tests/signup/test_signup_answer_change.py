@@ -946,7 +946,7 @@ async def test_a_stale_press_on_a_fake_driver_s_wizard_refused_as_it_runs_names_
     result = await change.steps[JUDGE].run(StepContext(
         bot=bot, db_path=league.db_path, change_id=1, kind=ANSWER, payload=dict(payload),
         what="an answer", actor_id=ADMIN_ID, actor_name="Admin", named=f"Admin (<@{ADMIN_ID}>)",
-        steps=(), step_name=JUDGE, step_payload=dict(payload),
+        steps=(), now=league.clock.now, step_name=JUDGE, step_payload=dict(payload),
     ))
 
     [line] = result.lines

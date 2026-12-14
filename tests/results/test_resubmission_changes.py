@@ -760,21 +760,26 @@ async def test_starting_a_resubmission_takes_down_every_part_of_a_split_prompt_a
     tmp_path, monkeypatch,
 ):
     """Round 3's review prompt and its approval question were each too long for one message and
-    were posted in two parts, the buttons on the second. Alex presses Resubmit and the queue
-    runs. Every part of both is deleted, not only the parts carrying the buttons, and each before
-    the announcement is posted: a part left up would show a review the resubmission has set
-    aside."""
+    were posted in two parts, the buttons on the second, the approval question's two just now.
+    Alex presses Resubmit and the queue runs. Every part of both is deleted, not only the parts
+    carrying the buttons, and each before the announcement is posted: a part left up would show a
+    review the resubmission has set aside. The prompt's parts are taken down by one
+    `delete_prompt` job and the approval question's by one `delete_approval` job, each carrying
+    its parts, the buttons last; the approval question's two go in one bulk request in the
+    bot-owned submission channel (#637)."""
+    import json
+
     league = await _reviewing(tmp_path, monkeypatch)
     [prompt] = _prompts(league)
     sub = league.channel(SUBMISSION_CHANNEL)
     sub.seed(EARLIER_PROMPT_PART, "penalty review, part 1")
-    sub.seed(EARLIER_APPROVAL_PART, "approve these penalties?, part 1")
-    sub.seed(APPROVAL_PART, "approve these penalties?, part 2")
+    approval = [sub.seed(EARLIER_APPROVAL_PART, "approve these penalties?, part 1", at=NOW),
+                sub.seed(APPROVAL_PART, "approve these penalties?, part 2", at=NOW)]
     state = _prompt_view(league).state
     state.prompt_message_ids = [EARLIER_PROMPT_PART, prompt]
-    state.approval_message_id = APPROVAL_PART
-    state.approval_message_ids = [EARLIER_APPROVAL_PART, APPROVAL_PART]
-    parts = [EARLIER_PROMPT_PART, prompt, EARLIER_APPROVAL_PART, APPROVAL_PART]
+    state.approval_message_id = approval[-1]
+    state.approval_message_ids = list(approval)
+    parts = [EARLIER_PROMPT_PART, prompt, *approval]
 
     await _press_resubmit(league)
 
@@ -783,3 +788,12 @@ async def test_starting_a_resubmission_takes_down_every_part_of_a_split_prompt_a
     announced = league.events.index(("send", SUBMISSION_CHANNEL, _announcement(league).id))
     for part in parts:
         assert league.events.index(("delete", SUBMISSION_CHANNEL, part)) < announced
+    rows = await step_rows(league.db_path)
+    taken_down = {
+        name: [json.loads(row["payload"]).get("message_ids") for row in rows if row["name"] == name]
+        for name in ("delete_prompt", "delete_approval")
+    }
+    assert taken_down == {
+        "delete_prompt": [[EARLIER_PROMPT_PART, prompt]], "delete_approval": [approval],
+    }
+    assert sub.bulk_calls == [approval]

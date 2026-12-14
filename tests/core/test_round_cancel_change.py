@@ -35,6 +35,7 @@ from tests.support.change_queue import (
     change_rows,
     discard_job,
     http_error,
+    SERVER_ID,
     retry_job,
     run_queue,
     step_rows,
@@ -450,17 +451,25 @@ async def test_a_notice_channel_deleted_stops_the_queue_and_goes_through_once_it
     assert "not notified" not in _success_lines(league)[0]
 
 
-@pytest.mark.parametrize("cleared", ["retried", "discarded", _RENAMED])
+@pytest.mark.parametrize("cleared", [
+    "retried",
+    "discarded",
+    _RENAMED,
+    "discarded with two left",
+])
 async def test_a_call_message_discord_will_not_delete_stops_the_queue_keeping_the_call_s_record(
     tmp_path, monkeypatch, cleared,
 ):
     """Attendance on, and Discord refuses to delete round 3's check-in call (message 7002) as the
     cancellation takes it down: the queue stops at the take-down, the call's record kept.
     Retried once Discord allows it, the call comes down and nothing is named; discarded, the
-    reply's Not notified section and the success line name the message to delete by hand. Either
+    reply's Not notified section and the success line name the message to delete by hand, "1
+    message could not be deleted and must be removed by hand", with a link to 7002. Either
     way the success line carries round 3's check-in. Discarded under a name of the test's own,
     which core does not know, it is named, and the check-in written, in the same words: core
-    reads them from the job's own result, never by its name."""
+    reads them from the job's own result, never by its name. Where Discord refuses the call
+    (7001) as well, the discard names both: "2 messages could not be deleted and must be removed
+    by hand", with a link to 7001 and to 7002."""
     job = "take_down_call"
     if cleared == "discarded under another name":
         from leaguebot.attendance.services.check_in import check_in_clean_up
@@ -471,7 +480,8 @@ async def test_a_call_message_discord_will_not_delete_stops_the_queue_keeping_th
         )
         job = RENAMED_JOB
     league = await ongoing_league(tmp_path, attendance=True)
-    league.undeletable.add(CALL_MESSAGES[1])
+    refused = CALL_MESSAGES[:2] if cleared == "discarded with two left" else CALL_MESSAGES[1:2]
+    league.undeletable.update(refused)
     interaction = await _asked(league)
 
     await run_queue(league.bot)
@@ -486,8 +496,10 @@ async def test_a_call_message_discord_will_not_delete_stops_the_queue_keeping_th
         assert "Not notified" not in reply(interaction)
     else:
         await discard_job(league.bot)
-        named = ("**Pro** — check-in call: 1 message(s) could not be deleted and must be removed "
-                 "by hand (ids 7002)")
+        counted = "1 message" if len(refused) == 1 else f"{len(refused)} messages"
+        links = ", ".join(f"https://discord.test/{PRO_CH.checkin}/{each}" for each in refused)
+        named = (f"**Pro** — check-in call: {counted} could not be deleted and must be removed "
+                 f"by hand ({links})")
         assert named in _not_notified(reply(interaction))
         assert f"\n  not notified: {named}" in _success_lines(league)[0]
     assert CHECKIN_LOGGED in _success_lines(league)[0]
@@ -499,8 +511,8 @@ async def test_a_take_down_stopped_by_a_fault_not_discord_s_still_names_the_call
     """Attendance on, and round 3's take-down of its check-in call stops on a fault of the bot's
     own, not Discord's, before it deletes anything, so its job keeps no list of messages left
     standing. A league admin discards it: the call still stands, so the reply's Not notified
-    section and the success line still name the check-in call, word for word as a take-down
-    discarded with nothing recorded is named."""
+    section and the success line still name the check-in call, its messages counting none and
+    linking none: "its messages could not be deleted and must be removed by hand"."""
     from leaguebot.attendance.services.check_in import check_in_clean_up
 
     async def broken(*_args, **_kwargs):
@@ -514,13 +526,15 @@ async def test_a_take_down_stopped_by_a_fault_not_discord_s_still_names_the_call
     assert await _stopped_at(league) == "take_down_call"
     await discard_job(league.bot)
 
-    named = ("**Pro** — check-in call: 0 message(s) could not be deleted and must be removed "
-             "by hand (ids )")
+    named = "**Pro** — check-in call: its messages could not be deleted and must be removed by hand"
     assert named in _not_notified(reply(interaction))
     assert f"\n  not notified: {named}" in _success_lines(league)[0]
 
 
-@pytest.mark.parametrize("cleared", ["retried", "discarded"])
+@pytest.mark.parametrize("cleared", [
+    "retried",
+    "discarded",
+])
 async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_discarded_is_named(
     tmp_path, cleared,
 ):
@@ -528,8 +542,9 @@ async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_disca
     refuses to delete it as round 3 is cancelled: the forecast note is posted first, then the queue
     stops at the forecast's deletion, before the calendar. Retried once Discord allows it, the
     forecast comes down and nothing is named; discarded, the reply's Not notified section and the
-    success line name the forecast to delete by hand, "**Pro** — forecast: 1 message(s) could not
-    be deleted and must be removed by hand (ids 8101)", and the calendar is still posted."""
+    success line name the forecast to delete by hand, "**Pro** — forecast: 1 message could not
+    be deleted and must be removed by hand", with a link to 8101 on the league's server, and the
+    calendar is still posted."""
     league = await ongoing_league(tmp_path, weather=True)
     await posted_forecast(league, R3, 1, 8101)
     league.undeletable.add(8101)
@@ -547,8 +562,8 @@ async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_disca
         assert "Not notified" not in reply(interaction)
     else:
         await discard_job(league.bot)
-        named = ("**Pro** — forecast: 1 message(s) could not be deleted and must be removed by "
-                 "hand (ids 8101)")
+        named = ("**Pro** — forecast: 1 message could not be deleted and must be removed by "
+                 f"hand (https://discord.com/channels/{SERVER_ID}/{PRO_CH.forecast}/8101)")
         assert named in _not_notified(reply(interaction))
         assert f"\n  not notified: {named}" in _success_lines(league)[0]
     assert CANCELLED in reply(interaction)
@@ -560,8 +575,8 @@ async def test_a_discarded_deletion_of_an_earlier_forecast_part_is_named(tmp_pat
     first, then 8101, the part its record names. Discord deletes 8101 but refuses to delete 8100
     as round 3 is cancelled: the queue stops at that part's deletion, `delete_forecast_part`. A
     league admin discards it: the reply's Not notified section and the success line name the part
-    to delete by hand, "**Pro** — forecast: 1 message(s) could not be deleted and must be removed
-    by hand (ids 8100)", and the calendar is still posted."""
+    to delete by hand, "**Pro** — forecast: 1 message could not be deleted and must be removed
+    by hand", with a link to 8100, and the calendar is still posted."""
     league = await ongoing_league(tmp_path, weather=True)
     await posted_forecast(league, R3, 1, 8101)
     await league.write(
@@ -587,8 +602,8 @@ async def test_a_discarded_deletion_of_an_earlier_forecast_part_is_named(tmp_pat
 
     await discard_job(league.bot)
 
-    named = ("**Pro** — forecast: 1 message(s) could not be deleted and must be removed by "
-             "hand (ids 8100)")
+    named = ("**Pro** — forecast: 1 message could not be deleted and must be removed by "
+             f"hand (https://discord.test/{PRO_CH.forecast}/8100)")
     assert named in _not_notified(reply(interaction))
     assert f"\n  not notified: {named}" in _success_lines(league)[0]
     assert CANCELLED in reply(interaction)
@@ -635,6 +650,7 @@ async def test_a_notice_stops_where_the_league_s_server_is_not_in_the_cache(
     ctx = StepContext(
         bot=bot, db_path=db_path, change_id=1, kind="round.cancel", payload={},
         what="cancelling round 3", actor_id=None, actor_name=None, named="Tester", steps=(),
+        now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc),
         step_name=job,
         step_payload={
             "division_id": DIVISION_ID, "division_name": "Pro", "season_id": SEASON_ID,
@@ -1592,6 +1608,7 @@ async def test_a_discarded_calendar_repost_names_calendar_sync_while_the_season_
 _DISCARD = {"discarded": {"by": 77, "at": "2026-12-08T20:00:00+00:00"}}
 _SHEET_LINK = "https://discord.com/channels/1/55/9"
 _STANDINGS_LINK = "https://discord.com/channels/1/66/7"
+_SECOND_STANDINGS_LINK = "https://discord.com/channels/1/66/8"
 
 
 @pytest.mark.parametrize("name,payload,result,named", [
@@ -1698,6 +1715,24 @@ _STANDINGS_LINK = "https://discord.com/channels/1/66/7"
     ),
     pytest.param(
         "delete_message",
+        {"channel_id": 66, "message_ids": [7, 8], "what": "earlier standings", "kind": "standing",
+         "division_name": "Pro", "deletion_target": "the old standings"},
+        {**_DISCARD, "left": [7, 8], "links": [_STANDINGS_LINK, _SECOND_STANDINGS_LINK]},
+        [f"**Pro** — the old standings: they could not be deleted ({_STANDINGS_LINK}, "
+         f"{_SECOND_STANDINGS_LINK}), and a league admin discarded it; delete them by hand"],
+        id="two old standings pictures' deletion, each linked",
+    ),
+    pytest.param(
+        "delete_message",
+        {"channel_id": 66, "message_ids": [8807, 8808], "what": "earlier standings",
+         "kind": "standing", "division_name": "Pro", "deletion_target": "the old standings"},
+        _DISCARD,
+        ["**Pro** — the old standings: they could not be deleted (8807 in <#66>, 8808 in <#66>), "
+         "and a league admin discarded it; delete them by hand"],
+        id="two old standings pictures' deletion that never ran, each by number",
+    ),
+    pytest.param(
+        "delete_message",
         {"channel_id": 66, "message_id": 7, "what": "round 5's standings", "kind": "standing"},
         {**_DISCARD, "link": _STANDINGS_LINK},
         [],
@@ -1724,8 +1759,10 @@ def test_a_discarded_repost_or_old_post_deletion_is_named_by_its_payload(
     `earlier_post_stands` the module sets on the repost, never from the words of its `redo`. A discarded
     deletion of an old post is named by what it was, to delete by
     hand: a replaced attendance sheet by its `what`, an old standings message by the
-    `deletion_target` its payload carries. A message's deletion carrying no such key stays
-    unnamed, and the calendar's own deletion keeps its words."""
+    `deletion_target` its payload carries; where one job left two old standings pictures, each is
+    linked and the line reads "they ... them" (#637), or, where the job never ran and so left no
+    links, each is named by its number in its channel. A message's deletion carrying no such key
+    stays unnamed, and the calendar's own deletion keeps its words."""
     from leaguebot.core.services.cancellations.cancellation_changes import not_notified
     from leaguebot.framework.services.queue.change_types import OutcomeContext, StepView
 

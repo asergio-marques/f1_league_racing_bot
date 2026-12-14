@@ -318,7 +318,7 @@ async def test_a_delete_discord_refuses_stops_the_queue_and_a_discard_names_the_
 
     job = await stopped_job(league.db_path)
     assert job is not None and job["name"] == "delete_message", job
-    assert json.loads(job["payload"])["message_id"] == OLD_STANDINGS
+    assert OLD_STANDINGS in json.loads(job["payload"])["message_ids"]
     assert OLD_STANDINGS in _standing(league)
 
     since = len(league.bot.log_channel.sent)

@@ -453,7 +453,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `season.abort` | `/season abort`, and `/season cancel` before the season is raced (`CANCEL_BEFORE_RACED_STAGES`) | `end`: the driver pass and the season deleted | the swap of the `/driver` and `/signup` commands, signup channels, roles, portraits |
 | `season.wind_down` | a follow-on of what finished the last division | the season turned down to Pending completion | — |
 | `season.review.post` | `/season placements-review`, `config-review` | none: the question's row is its job's `record` | the review's posts and its expiry timer |
-| `season.review.take_down` | the expiry timer, start-up, a refused press, Approve | `forget`, which drops the row | — |
+| `season.review.take_down` | the expiry timer, start-up, a refused press, Approve | `forget`, which drops the row | before it: one `delete_messages` for every message of the review (`bulk_delete`), then, unless the review was confirmed, `post_expiry` |
 | `season.configuration.confirm` | ✅ Confirm configuration | the stage, signup's kept settings, the audit entry | — |
 | `season.approve` | ✅ Approve | sessions, points snapshot, placements committed, the season Ongoing | arming, roles, lineups, calendars, the modules' opening posts |
 | `season.placements.confirm` | ✅ Confirm placements, mid-season | placements, the season back to Ongoing | roles, lineups |
@@ -665,7 +665,8 @@ so both judge a start passed while the bot was down against one value.
 ### The clock
 
 Core's services and change types judge by the queue's clock, which the builder hands them
-(`framework.md`, "The clock").
+(`framework.md`, "The clock"); the season review's take-down judges a message's age by the
+time its job is handed.
 
 ---
 
@@ -1088,8 +1089,11 @@ module's column. Each channel is read back through Discord to its beginning, sin
 list of its own posts, and a bound would leave every post older than it standing for good.
 *Rejected:* one register of every post the bot makes, a second place to forget a post and blind to
 every one made before it; a bounded count or look-back, which goes against the full auditing the
-bot keeps; and an off-queue sweep as the factory reset's is, since the specification makes a
-confirmed clearing a change on the queue.
+bot keeps; an off-queue sweep as the factory reset's is, since the specification makes a
+confirmed clearing a change on the queue; and deleting the chosen messages together through
+`bulk_delete`, since the specification asks for one job for each message deleted and counts only
+the messages deleted, which one request, unable to tell a message it deleted from one already
+gone, can do neither of.
 
 **Six more test-mode commands are each a change of their own, in one shape:**
 `/test-mode set-former-driver` (`core.test_mode_former_driver`), the four roster commands of

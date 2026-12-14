@@ -276,7 +276,7 @@ async def test_a_refused_delete_stops_the_queue(league):
 
     await _restart(league)
 
-    assert (await stopped_job(league.db_path))["name"] == "delete_message"
+    assert (await stopped_job(league.db_path))["name"] == "delete_messages"
     assert question in league.channel.messages
     assert len(await _rows(league.db_path)) == 1
 

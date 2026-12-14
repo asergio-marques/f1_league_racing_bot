@@ -220,7 +220,10 @@ def results_off_change(
         return "removing the amendment sweep"
 
     async def take_down_step(ctx: StepContext) -> StepResult:
-        return StepResult(result=await take_down(ctx.bot, ctx.step_payload["item"]))
+        return StepResult(result=await take_down(
+            ctx.bot, ctx.step_payload["item"], now=ctx.now,
+            left=(ctx.kept or {}).get("left"),
+        ))
 
     async def describe_switch_off(_ctx: StepContext) -> str:
         return "turning Results & Standings off"
@@ -287,14 +290,14 @@ def results_off_change(
         left = taken["left"]
         if left:
             reply += (
-                f"\n⚠️ {len(left)} message(s) could not be removed — delete them by hand:\n"
-                + "\n".join(left)
+                f"\n⚠️ {_left_standing(len(left), 'message')} — delete {_them(len(left))} by "
+                "hand:\n" + "\n".join(left)
             )
         channels_left = taken["channels_left"]
         if channels_left:
             reply += (
-                f"\n⚠️ {len(channels_left)} channel(s) could not be removed — delete them by "
-                "hand:\n" + "\n".join(channels_left)
+                f"\n⚠️ {_left_standing(len(channels_left), 'channel')} — delete "
+                f"{_them(len(channels_left))} by hand:\n" + "\n".join(channels_left)
             )
         return reply
 
@@ -331,6 +334,16 @@ def _erased_summary(counts: dict[str, Any]) -> str:
         f"  messages to remove: {counts['messages']} results and standings, "
         f"{counts['verdicts']} verdicts"
     )
+
+
+def _left_standing(count: int, noun: str) -> str:
+    """*count* of *noun* that could not be removed, with its proper plural."""
+    return f"{count} {noun}{'' if count == 1 else 's'} could not be removed"
+
+
+def _them(count: int) -> str:
+    """The pronoun for what is left to delete by hand: it for one, them for several."""
+    return "it" if count == 1 else "them"
 
 
 def _tally(ctx: OutcomeContext) -> dict[str, Any]:

@@ -649,7 +649,8 @@ def submission_all_cancelled_change(
     the round, on the names the ``names`` job resolved first. It then plans, in this order, the
     reading of the check-in, one posting job for each session (the line, in the results channel,
     saved as the session's results message; a division with no results channel has none to post),
-    the deletion of the withdrawn standings' posts and of the old tables, the later rounds'
+    the deletion of the withdrawn standings' posts and of the old tables (one job for each channel
+    and each kind of message), the later rounds'
     standings posted again, the notices, and the round's calendar again, struck through, where one
     stands; its follow-on is the season's wind-down. Where the save finds a session not cancelled after all, or the round past
     the point it can end from, it writes and plans nothing. ``ask_close`` asks the closing of the
@@ -703,20 +704,20 @@ def submission_all_cancelled_change(
             for session in payload["sessions"]
         )
         results_channel = None if configured is None else configured["results_channel_id"]
-        deletions = tuple(
-            PlannedStep(DELETE_MESSAGE, {
-                "channel_id": int(channel), "message_id": int(message_id), "what": what,
-                "kind": "standing",
-            })
-            for what, pairs in (
-                ("standings post", standings_posts),
-                ("results table", [
-                    (standing_posts.posted_in(recorded, results_channel), message_id)
-                    for recorded, message_id in payload.get("old_tables") or []
-                ]),
-            )
-            for channel, message_id in pairs
-            if channel
+        deletions = (
+            *review_posting._deletes_by_channel(
+                ((int(channel), message_id, "standings post")
+                 for channel, message_id in standings_posts if channel),
+                what="standings posts", several="standings posts",
+            ),
+            *review_posting._deletes_by_channel(
+                ((int(channel), message_id, "results table")
+                 for channel, message_id in (
+                     (standing_posts.posted_in(recorded, results_channel), message_id)
+                     for recorded, message_id in payload.get("old_tables") or []
+                 ) if channel),
+                what="results tables", several="results tables",
+            ),
         )
         reposts = (
             await review_posting.plan_posts(db, round_id, label="", later_rounds=True)

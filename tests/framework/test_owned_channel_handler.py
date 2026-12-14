@@ -144,21 +144,48 @@ async def test_a_message_in_an_owned_channel_is_deleted():
 @pytest.mark.parametrize("error", [http_error(), http_error(discord.NotFound, status=404)],
                          ids=["refused", "gone"])
 async def test_an_owned_channel_message_edit_or_delete_raises_what_discord_raises(error):
-    """Discord refusing the edit or the delete of one message, or the message being gone (404),
-    reaches the caller as Discord raised it."""
+    """Discord refusing the edit or the delete of one message, or the delete of several in one
+    request, or the message being gone (404), reaches the caller as Discord raised it."""
     from leaguebot.framework.services.posting.owned_channel_handler import (
         delete_in_owned_channel,
+        delete_several_in_owned_channel,
         edit_in_owned_channel,
     )
 
     message = MagicMock(id=5150)
     message.edit = AsyncMock(side_effect=error)
     message.delete = AsyncMock(side_effect=error)
+    channel, _message = _channel()
+    channel.delete_messages = AsyncMock(side_effect=error)
     with in_a_job():
         with pytest.raises(type(error)) as edited:
             await edit_in_owned_channel(message, mentions=discord.AllowedMentions.none(),
                                         content="Approved")
         with pytest.raises(type(error)) as deleted:
             await delete_in_owned_channel(message)
+        with pytest.raises(type(error)) as deleted_together:
+            await delete_several_in_owned_channel(channel, [5150, 5151])
 
-    assert edited.value is deleted.value is error
+    assert edited.value is deleted.value is deleted_together.value is error
+
+
+async def test_several_messages_in_an_owned_channel_are_deleted_in_one_request():
+    """Messages 5150, 5151 and 5152 stand in a round's own channel:
+    `delete_several_in_owned_channel` deletes them with one bulk request naming the three, in the
+    order given, deletes neither the channel nor any message one by one, and gives nothing back."""
+    from leaguebot.framework.services.posting.owned_channel_handler import (
+        delete_several_in_owned_channel,
+    )
+
+    channel, message = _channel()
+    channel.delete_messages = AsyncMock()
+    message.delete = AsyncMock()
+    with in_a_job():
+        result = await delete_several_in_owned_channel(channel, [5150, 5151, 5152])
+
+    assert result is None
+    channel.delete_messages.assert_awaited_once()
+    [messages] = channel.delete_messages.await_args.args
+    assert [each.id for each in messages] == [5150, 5151, 5152]
+    channel.delete.assert_not_awaited()
+    message.delete.assert_not_awaited()
