@@ -385,13 +385,14 @@ A replaced standing post is deleted by a job after the new one, built by `standi
 (`replaced`, `delete_replaced_step`), which also removes a copy a failed `record` left
 (`remove_kept`). Its docstring holds the shape.
 
-Several messages of one channel are deleted through `bulk_delete.delete_several`, handed a
-handler's single delete and its bulk delete: the notice, standing-post and bot-owned channel
-handlers each give the pair, and the caller passes the one its messages need. They go in as few
-requests as Discord takes where they are young enough and the bot already holds Manage Messages
-there, one by one otherwise. Its docstring holds the trade-offs: age judged by the message's id
-against the queue's clock, Manage Messages used where held and never asked for, and a refused batch
-tried again one by one so that a failure names only what Discord refused.
+Where a job deletes several messages of one channel, it goes through `bulk_delete.delete_several`
+(the factory reset alone batches its own, `core.md`), handed a handler's single delete and its bulk
+delete: the notice, standing-post and bot-owned channel handlers each give the pair, and the caller
+passes the one its messages need. They go in as few requests as Discord takes where they are young
+enough and the bot already holds Manage Messages there, one by one otherwise. Its docstring holds
+the trade-offs: age judged by the message's id against the queue's clock, Manage Messages used
+where held and never asked for, and a refused batch tried again one by one so that a failure names
+only what Discord refused.
 
 As `architecture.md` ("Posting to Discord", "Every post keeps three things") has it, the posts
 named here are looked for in the channel they were posted in. The calendar, the lineup and the
