@@ -793,8 +793,6 @@ def _deliver_lines(path: Path) -> None:
         db.close()
 
 
-@pytest.mark.xfail(strict=True, reason="#826: the swap loses the live file's kept log lines and "
-                                       "brings back the backup's")
 async def test_log_lines_kept_for_retry_are_carried_across_the_swap(tmp_path):
     """A line kept for retry when the backup was saved, delivered since, and another kept since and
     still waiting: after the restore the bot keeps the second alone. The live file's kept lines

@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
+from leaguebot.framework.services.posting.retry_service import carry_pending_lines_sync
 from leaguebot.framework.services.queue.queue_records import (
     carry_job_numbering,
     empty_queue_in,
@@ -521,6 +522,11 @@ def apply_staged_restore(db_path: str | Path, jobstore_path: str | Path) -> Stag
     **A restored state carries the job numbering on.** The live database's highest job number is
     written into the staged file before the swap, so the next job is numbered above every job the
     bot has numbered and no number in the log channel names two jobs.
+
+    **A restored state keeps the log lines waiting for retry that the live database keeps.** They
+    replace the staged file's own before the swap (`carry_pending_lines_sync`): a line saved with
+    the backup may have been delivered since and would be posted twice, and a line kept since would
+    be lost.
     """
     pair = [(Path(live), staged_path(live)) for live in (db_path, jobstore_path)]
     present = [(live, staged) for live, staged in pair if staged.is_file()]
@@ -545,6 +551,7 @@ def apply_staged_restore(db_path: str | Path, jobstore_path: str | Path) -> Stag
             empty_queue_in(staged)
             if live.is_file():
                 carry_job_numbering(staged, highest_job_number(live))
+                carry_pending_lines_sync(staged, live)
         _remove_side_files(live)
         os.replace(staged, live)
         _remove_side_files(staged)

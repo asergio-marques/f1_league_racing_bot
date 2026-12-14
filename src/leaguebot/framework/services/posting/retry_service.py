@@ -32,6 +32,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import sqlite3
 import weakref
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -116,6 +118,46 @@ async def clear_pending_on(db: aiosqlite.Connection) -> int:
     commits the deletion with whatever else it clears, or rolls it back with it.
     """
     return (await db.execute("DELETE FROM pending_messages")).rowcount
+
+
+def carry_pending_lines_sync(
+    target: str | os.PathLike[str], source: str | os.PathLike[str]
+) -> int:
+    """Replace the log lines kept for retry in the database at *target* with those in *source*,
+    and give how many were carried.
+
+    For a restore: the state put in place keeps the lines the live database was keeping, not the
+    ones kept when the backup was saved, some of which have been delivered since and would be posted
+    a second time. Each line keeps its place, its count of tries and the rest. A database with no
+    such table on either side carries nothing and is left as it is. Synchronous, as the start
+    that calls it runs before any connection is open.
+    """
+    reader = sqlite3.connect(str(source))
+    try:
+        try:
+            rows = reader.execute(
+                "SELECT id, channel_id, content, failure_reason, enqueued_at, retry_count, "
+                "last_attempted_at FROM pending_messages ORDER BY id"
+            ).fetchall()
+        except sqlite3.OperationalError:
+            return 0
+    finally:
+        reader.close()
+    writer = sqlite3.connect(str(target))
+    try:
+        try:
+            writer.execute("DELETE FROM pending_messages")
+        except sqlite3.OperationalError:
+            return 0
+        writer.executemany(
+            "INSERT INTO pending_messages (id, channel_id, content, failure_reason, enqueued_at, "
+            "retry_count, last_attempted_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            rows,
+        )
+        writer.commit()
+    finally:
+        writer.close()
+    return len(rows)
 
 
 async def pending_channel_ids_on(db: aiosqlite.Connection) -> set[int]:
