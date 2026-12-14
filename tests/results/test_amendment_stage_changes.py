@@ -37,6 +37,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+import discord
+
 import pytest
 
 from leaguebot.framework.utils.hooks import AwaitedHook
@@ -762,6 +764,56 @@ async def test_a_superseded_announcement_stays_where_a_replacement_was_discarded
     assert OLD_VERDICT in league.channel(VERDICTS_CHANNEL).messages
     assert f"/{VERDICTS_CHANNEL}/{OLD_VERDICT}" in updated_reply(interaction)
     assert "RESULT_AMENDED | Incomplete" in league.log()
+
+
+#: A superseded verdict announcement in four chunks: the anchor and its first continuation
+#: posted just now, the last two posted in 2015 and so past Discord's bulk delete.
+YOUNG_VERDICT, YOUNG_VERDICT_CHUNK, OLD_VERDICT_CHUNK, LAST_VERDICT_CHUNK = 8961, 8962, 8963, 8964
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="#637: a verdict announcement's chunks are still deleted one at a time")
+async def test_a_superseded_announcement_s_chunks_are_deleted_together_and_a_discard_links_each_left(
+    tmp_path,
+):
+    """Round 3's amendment is at its appeals stage. Lewis's superseded verdict announcement stands
+    in the verdicts channel as four chunks: the first two posted just now, the last two in 2015,
+    and the bot may manage the channel's messages. Alex approves the appeals stage, and Discord
+    refuses to delete the two 2015 chunks. The two young chunks go in one bulk request; the
+    queue stops at `take_down_verdict`, the two old chunks standing. Alex presses Discard: the
+    reply names a superseded verdict announcement that could not be deleted, linking each of the
+    two chunks left and neither chunk deleted."""
+    league = await _amend_league(tmp_path, reports_approved=True)
+    verdicts = league.channel(VERDICTS_CHANNEL)
+    del verdicts.messages[OLD_VERDICT]
+    anchor = verdicts.seed(YOUNG_VERDICT, "Lewis: 5 seconds", at=NOW)
+    young = verdicts.seed(YOUNG_VERDICT_CHUNK, "Lewis: 5 seconds, continued", at=NOW)
+    old = verdicts.seed(OLD_VERDICT_CHUNK, "Lewis: 5 seconds, continued")
+    last = verdicts.seed(LAST_VERDICT_CHUNK, "Lewis: 5 seconds, continued")
+    refused = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    for i in (old, last):
+        verdicts.messages[i].delete.side_effect = refused
+    superseded = [{"anchor": anchor, "chunks": json.dumps([anchor, young, old, last]),
+                   "channel_id": VERDICTS_CHANNEL, "driver_user_id": LEWIS}]
+    async with get_connection(league.db_path) as db:
+        await db.execute("UPDATE round_amend_channels SET superseded_announcements = ?",
+                         (json.dumps(superseded),))
+        await db.commit()
+    interaction = await _approve_appeals(league)
+    await run_queue(league.bot)
+
+    assert await stopped_at(league) == "take_down_verdict"
+    assert [sorted(call) for call in verdicts.bulk_calls] == [sorted([anchor, young])]
+    assert {anchor, young}.isdisjoint(verdicts.messages) and {old, last} <= set(verdicts.messages)
+
+    await discard_job(league.bot)
+
+    assert await stopped_at(league) is None
+    [line] = [line for line in updated_reply(interaction).splitlines()
+              if "superseded verdict announcement could not be deleted" in line]
+    assert f"/{VERDICTS_CHANNEL}/{old}" in line and f"/{VERDICTS_CHANNEL}/{last}" in line
+    assert f"/{VERDICTS_CHANNEL}/{anchor}" not in line
+    assert f"/{VERDICTS_CHANNEL}/{young}" not in line
 
 
 async def test_the_last_stage_s_reposts_are_retried(tmp_path):
@@ -1660,34 +1712,42 @@ async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
 EARLIER_AMEND_PROMPT_PART, EARLIER_AMEND_APPROVAL_PART = 8948, 8949
 
 
+@pytest.mark.xfail(strict=True,
+                   reason="#637: each part taken down is still a delete_message job of its own")
 async def test_approving_an_amendment_s_report_stage_takes_its_screens_down_whole(tmp_path):
     """Round 3 is under an amendment whose report stage stands in the amendment channel, Lewis's
     5-second report staged, its prompt and its approval question each too long for one message
-    and standing in two parts, the buttons on the second (#722). Alex presses Approve on it. The
-    stage is approved, every part of both is taken down, none left standing in the channel, and
-    the appeals stage's prompt is put up. The same press with each in one message is pinned by
-    test_the_report_stage_writes_the_reports_the_manager_approved."""
+    and standing in two parts, the buttons on the second (#722), all four posted just now. Alex
+    presses Approve on it. The stage is approved, every part of both is taken down, none left
+    standing in the channel, by one `delete_message` job in one bulk request naming the four
+    (#637), and the appeals stage's prompt is put up. The same press with each in one message is
+    pinned by test_the_report_stage_writes_the_reports_the_manager_approved."""
     from leaguebot.results.models.points_config import SessionType
     from leaguebot.results.services.review.penalty_review_views import _ask_reports_approved
     from leaguebot.results.services.review.review_state import PenaltyReviewState
 
     league = await _amend_league(tmp_path)
+    amend = league.channel(AMEND_CHANNEL)
+    del amend.messages[AMEND_PROMPT], amend.messages[AMEND_APPROVAL]
+    earlier_prompt, prompt, earlier_approval, approval = (
+        amend.seed(EARLIER_AMEND_PROMPT_PART, "the amendment's reports, part 1", at=NOW),
+        amend.seed(AMEND_PROMPT, "the amendment's reports", at=NOW),
+        amend.seed(EARLIER_AMEND_APPROVAL_PART, "approve these reports?, part 1", at=NOW),
+        amend.seed(AMEND_APPROVAL, "approve these reports?", at=NOW),
+    )
     state = PenaltyReviewState(
         round_id=ROUND_ID, division_id=DIVISION_ID, submission_channel_id=AMEND_CHANNEL,
         session_types_present=[SessionType.FEATURE_RACE], db_path=league.db_path,
         bot=league.bot, queue=league.bot.change_queue,
         server_config=league.bot.config_service.get_server_config,
         router=league.bot.output_router, attendance=attendance_after_review_of(league.db_path),
-        staged=[penalty(LEWIS)], prompt_message_id=AMEND_PROMPT,
-        approval_message_id=AMEND_APPROVAL, round_number=3, division_name="Pro",
+        staged=[penalty(LEWIS)], prompt_message_id=prompt,
+        approval_message_id=approval, round_number=3, division_name="Pro",
         is_amendment=True,
     )
-    amend = league.channel(AMEND_CHANNEL)
-    amend.seed(EARLIER_AMEND_PROMPT_PART, "the amendment's reports, part 1")
-    amend.seed(EARLIER_AMEND_APPROVAL_PART, "approve these reports?, part 1")
-    state.prompt_message_ids = [EARLIER_AMEND_PROMPT_PART, AMEND_PROMPT]
-    state.approval_message_ids = [EARLIER_AMEND_APPROVAL_PART, AMEND_APPROVAL]
-    parts = [AMEND_PROMPT, AMEND_APPROVAL, EARLIER_AMEND_PROMPT_PART, EARLIER_AMEND_APPROVAL_PART]
+    state.prompt_message_ids = [earlier_prompt, prompt]
+    state.approval_message_ids = [earlier_approval, approval]
+    parts = [prompt, approval, earlier_prompt, earlier_approval]
 
     await _ask_reports_approved(
         _manager(league), state, queue=league.bot.change_queue,
@@ -1697,9 +1757,13 @@ async def test_approving_an_amendment_s_report_stage_takes_its_screens_down_whol
 
     assert await stopped_at(league) is None
     assert (await _amend_row(league))["reports_approved_at"] is not None
-    messages = league.channel(AMEND_CHANNEL).messages
-    assert [part for part in parts if part in messages] == []
+    assert [part for part in parts if part in amend.messages] == []
     assert len(_amend_appeals_prompts(league)) == 1
+    deletes = [json.loads(row["payload"]) for row in await step_rows(league.db_path)
+               if row["name"] == "delete_message"
+               and json.loads(row["payload"])["channel_id"] == AMEND_CHANNEL]
+    assert [sorted(job["message_ids"]) for job in deletes] == [sorted(parts)]
+    assert [sorted(call) for call in amend.bulk_calls] == [sorted(parts)]
 
 
 # ---------------------------------------------------------------------------
