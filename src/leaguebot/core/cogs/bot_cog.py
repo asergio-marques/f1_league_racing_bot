@@ -62,9 +62,9 @@ from leaguebot.framework.services.posting.one_shot_view import (
     ConfirmOrKeepView,
     OneShotView,
 )
-from leaguebot.framework.utils.league_bot import LeagueBot
+from leaguebot.framework.utils.league_bot import LeagueBot, bot_of
 from leaguebot.framework.utils.interaction_errors import describe, describe_fault, report_failure
-from leaguebot.framework.utils.league_server import guild_of
+from leaguebot.framework.utils.league_server import admits, guild_of
 from leaguebot.framework.utils.log_lines import (
     abandoned_line,
     lane_name,
@@ -155,6 +155,12 @@ class _ConfirmFactoryResetView(ConfirmOrKeepView):
     def __init__(self, *, cog: BotCog, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self._cog = cog
+
+    async def interaction_check(self, interaction: discord.Interaction, /) -> bool:
+        """Admit a press while no server is claimed, as the command is: a bot that was packed,
+        or never set up, can be factory-reset, so its panel must answer there. A press from a
+        server that is not the league's is refused all the same."""
+        return await admits(bot_of(interaction), interaction, while_unclaimed=True)
 
     async def _on_confirm(self, interaction: discord.Interaction) -> None:
         # No end note is asked after a reset that went through: it replaced the database the
