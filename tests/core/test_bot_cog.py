@@ -2579,12 +2579,15 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
     """The league is set up on server 4242. Its owner (admin, id 77) runs /bot factory-reset:
     no backup is taken, nothing is erased and nothing logged yet; the command answers with a
     private panel whose text says the league will be erased and ends "**This cannot be
-    undone.**", offering "💥 Erase everything" beside "Keep it", which lapses after two minutes.
+    undone.**", offering "💥 Erase everything" beside "Keep it", which lapses after two minutes;
+    its open note is asked of the queue, so a restart before it is answered records it lapsed.
     Another member (other, id 8) presses "💥 Erase everything" and then "Keep it": each press is
     told "⛔ Not your action.", seen by them alone, and one refusal line is logged for each; no
     backup is taken, nothing is erased and the panel stays open. The owner presses "💥 Erase
     everything": the panel closes reading "✅ Confirmed. The outcome follows.", a backup is taken and the
     league is erased."""
+    from leaguebot.framework.services.posting.open_confirmations import OPEN
+
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
     bot = _resetting_bot(db_path, tmp_path)
@@ -2600,6 +2603,7 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
     assert view.confirm.label == "💥 Erase everything"
     assert view.cancel.label == "Keep it"
     assert view.timeout == 120
+    assert OPEN in [call.args[0] for call in bot.change_queue.ask.await_args_list]
     assert _backups(tmp_path) == []
     assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
     assert _log_lines(bot) == []
