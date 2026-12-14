@@ -63,8 +63,6 @@ from leaguebot.framework.db.database import get_connection, sole_row
 from leaguebot.framework.models.change import GuildUnavailable, StepFailedOnDiscord
 from leaguebot.core.models.classification_occasion import ClassificationOccasion
 from leaguebot.framework.services.posting import standing_posts
-from leaguebot.framework.services.posting.notice_handler import delete_notice
-from leaguebot.framework.services.posting.standing_post_handler import delete_standing
 from leaguebot.core.services.seasons.season_service import active_season_rounds_on
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.core.services.settings.config_service import league_server_id_on
@@ -442,7 +440,7 @@ async def take_down(bot: LeagueBot, item: dict[str, Any]) -> dict[str, Any]:
         failures: list[discord.HTTPException] = []
         left = await _delete_posting(
             channel, item["anchor"], item["message_ids"], label=item["label"],
-            delete=delete_standing if kind in TABLE_KINDS else delete_notice, failures=failures,
+            kind="standing" if kind in TABLE_KINDS else "notice", failures=failures,
         )
         if left:
             raise StepFailedOnDiscord(

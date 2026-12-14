@@ -88,8 +88,7 @@ from leaguebot.framework.models.change import (
 from leaguebot.core.services.drivers import lineup_posting
 from leaguebot.framework.services.posting import standing_posts
 from leaguebot.core.services.seasons import season_service
-from leaguebot.framework.services.posting.notice_handler import delete_notice, send_notice
-from leaguebot.framework.services.posting.owned_channel_handler import delete_in_owned_channel
+from leaguebot.framework.services.posting.notice_handler import send_notice
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.change_types import OutcomeContext, Step, StepContext
@@ -538,7 +537,7 @@ async def _take_down_kept(channel: Any, ctx: StepContext) -> None:
         return
     left = await _delete_posting(
         text_channel, int(message_id), [int(message_id)], label="verdict",
-        delete=delete_notice, failures=[],
+        kind="notice", failures=[],
     )
     if left:
         raise StepFailedOnDiscord(
@@ -615,7 +614,7 @@ async def _post_appeals_prompt(
     kept = parts_of(ctx.kept)
     if kept:
         await _delete_posting(channel, kept[-1], kept, label="appeals review prompt",
-                              delete=delete_in_owned_channel, failures=[])
+                              kind="owned", failures=[])
     state = await _build_penalty_review_state(
         ctx.bot, queue, server_config, router, attendance, round_id, division_id, channel.id
     )

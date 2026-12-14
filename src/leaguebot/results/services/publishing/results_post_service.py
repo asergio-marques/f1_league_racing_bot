@@ -15,9 +15,15 @@ from leaguebot.core.models.fault_source import FaultSource, source_of
 from leaguebot.core.services.drivers.driver_names import read_driver_names
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
-from leaguebot.framework.services.posting.owned_channel_handler import delete_owned_channel
+from leaguebot.framework.services.posting.notice_handler import delete_notice, delete_notices
+from leaguebot.framework.services.posting.owned_channel_handler import (
+    delete_in_owned_channel,
+    delete_owned_channel,
+    delete_several_in_owned_channel,
+)
 from leaguebot.framework.services.posting.standing_post_handler import (
     delete_standing,
+    delete_standings,
     edit_standing,
     post_standing,
 )
@@ -281,6 +287,18 @@ async def delete_round_channel(
     await delete_owned_channel(channel, reason=reason)
 
 
+#: The delete of each kind of message results takes down, named by the ``kind`` a job or a caller
+#: gives: its single delete, and its bulk delete for several messages of one channel. A table is
+#: a standing post, a verdict, a banner or a note a notice, and a prompt or a member's message in
+#: a submission or amendment channel the bot-owned channel's. Only the caller knows the kind.
+DELETES: dict[str, tuple[Callable[[discord.Message], Awaitable[None]],
+                         Callable[[discord.TextChannel, list[int]], Awaitable[None]]]] = {
+    "standing": (delete_standing, delete_standings),
+    "notice": (delete_notice, delete_notices),
+    "owned": (delete_in_owned_channel, delete_several_in_owned_channel),
+}
+
+
 @posts_in_a_job
 async def _delete_posting(
     channel: discord.TextChannel,
@@ -288,7 +306,7 @@ async def _delete_posting(
     message_ids: list[int] | None,
     label: str = "message",
     *,
-    delete: Callable[[discord.Message], Awaitable[None]],
+    kind: str,
     failures: list[discord.HTTPException] | None = None,
 ) -> list[int]:
     """Delete a posting: exactly the messages it recorded, and nothing else.
@@ -311,9 +329,9 @@ async def _delete_posting(
     *failures*, where given, is appended with each such failure, for a caller that must say what
     kind of fault left the messages standing (the change queue's stop notice does).
 
-    *delete* is core's delete for the kind of post being taken down (``delete_standing`` for a
-    table, ``delete_notice`` for a verdict, a banner or a note, ``delete_in_owned_channel`` for a
-    prompt in a channel the bot owns), which the caller names since only it knows the kind.
+    *kind* names the kind of post being taken down (``"standing"`` for a table, ``"notice"`` for
+    a verdict, a banner or a note, ``"owned"`` for a prompt in a channel the bot owns), whose
+    delete `DELETES` gives; the caller names it since only it knows the kind.
     """
     ids = list(message_ids or [anchor_msg_id])
     # The anchor is included whether or not the stored list names it. Every list this module
@@ -334,7 +352,7 @@ async def _delete_posting(
                     failures.append(exc)
             continue
         try:
-            await delete(message)
+            await DELETES[kind][0](message)
         except discord.HTTPException as exc:  # NotFound and Forbidden both derive from it
             log.warning("_delete_posting: could not delete %s %s: %s", label, message_id, exc)
             if not isinstance(exc, discord.NotFound):
@@ -1300,7 +1318,7 @@ async def remove_part_posted_messages(
         left.extend(
             await _delete_posting(
                 channel, message_id, [message_id], label="part-posted standings",
-                delete=delete_standing, failures=failures,
+                kind="standing", failures=failures,
             )
         )
     return left, failures

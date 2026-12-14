@@ -116,7 +116,6 @@ from leaguebot.framework.models.change import (
     Verdict,
 )
 from leaguebot.core.models.round import ROUND_CANCELLABLE, RoundStatus
-from leaguebot.framework.services.posting.owned_channel_handler import delete_in_owned_channel
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import (
@@ -304,7 +303,7 @@ async def _post_review_prompt(
     kept = parts_of(ctx.kept)
     if kept:
         await _delete_posting(channel, kept[-1], kept, label="penalty review prompt",
-                              delete=delete_in_owned_channel, failures=[])
+                              kind="owned", failures=[])
     state = await _build_penalty_review_state(
         ctx.bot, queue, server_config, router, attendance, round_id, int(row["division_id"]),
         channel.id,

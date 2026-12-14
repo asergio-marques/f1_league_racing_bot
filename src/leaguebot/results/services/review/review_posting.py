@@ -84,9 +84,7 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.utils.league_server import league_guild
 from leaguebot.framework.services.posting.notice_handler import delete_notice, send_notice
-from leaguebot.framework.services.posting.owned_channel_handler import delete_in_owned_channel
 from leaguebot.framework.services.posting import standing_posts
-from leaguebot.framework.services.posting.standing_post_handler import delete_standing
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.log_lines import drawn_notices_section, framed_picture_lines
 from leaguebot.framework.utils.league_bot import LeagueBot
@@ -849,7 +847,7 @@ async def _remove_kept(guild: discord.Guild, kept: dict[str, Any] | None) -> Non
     for message_id in ids:
         left.extend(await _delete_posting(
             channel, message_id, [message_id], label="part-posted message",
-            delete=delete_standing, failures=failures,
+            kind="standing", failures=failures,
         ))
     if left:
         # The earlier try's picture lines go on the stop, as a stop's result replaces what the
@@ -1367,12 +1365,6 @@ async def _describe_delete(ctx: StepContext) -> str:
     return f"deleting the earlier {payload.get('what', 'message')} in <#{payload['channel_id']}>"
 
 
-#: Core's delete for each kind of message a `delete_message` job takes down, named by the job's
-#: ``kind``, which every payload carries: a table is a standing post, a prompt or a member's
-#: message in a submission or amendment channel is the bot-owned channel's.
-_DELETERS = {"standing": delete_standing, "owned": delete_in_owned_channel}
-
-
 async def _delete_message(ctx: StepContext) -> StepResult:
     """Delete one old message: a message already gone, or its channel, completes the job."""
     payload = ctx.step_payload
@@ -1384,7 +1376,7 @@ async def _delete_message(ctx: StepContext) -> StepResult:
     failures: list[discord.HTTPException] = []
     left = await _delete_posting(
         channel, message_id, [message_id], label=payload.get("what", "message"),
-        delete=_DELETERS[payload["kind"]], failures=failures,
+        kind=payload["kind"], failures=failures,
     )
     if left:
         raise StepFailedOnDiscord(

@@ -76,8 +76,6 @@ from leaguebot.framework.models.change import (
     Verdict,
 )
 from leaguebot.core.models.round import RoundFormat, RoundStatus
-from leaguebot.framework.services.posting.notice_handler import delete_notice
-from leaguebot.framework.services.posting.owned_channel_handler import delete_in_owned_channel
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.queue_records import (
@@ -588,7 +586,7 @@ def amendment_stage_changes(
         if kept:
             await _delete_posting(
                 channel, kept[-1], kept, label="amendment appeals prompt",
-                delete=delete_in_owned_channel, failures=[],
+                kind="owned", failures=[],
             )
         session_types = [SessionType(value) for value in ctx.payload["session_types"]]
         reports, corrections, _stored = await load_staged_from_records(
@@ -639,7 +637,7 @@ def amendment_stage_changes(
         if kept:
             await _delete_posting(
                 channel, kept[-1], kept, label="amendment report prompt",
-                delete=delete_in_owned_channel, failures=[],
+                kind="owned", failures=[],
             )
         async with get_connection(ctx.db_path) as db:
             _number, _division, _season, is_sprint = await _round_names(db, int(payload["round_id"]))
@@ -682,7 +680,7 @@ def amendment_stage_changes(
         failures: list[Any] = []
         left = await _delete_posting(
             channel, anchor, payload.get("chunks") or [anchor], label="verdict",
-            delete=delete_notice, failures=failures,
+            kind="notice", failures=failures,
         )
         if left:
             raise StepFailedOnDiscord(
@@ -709,7 +707,7 @@ def amendment_stage_changes(
         failures: list[Any] = []
         left = await _delete_posting(
             channel, message_id, [message_id], label="verdict banner",
-            delete=delete_notice, failures=failures,
+            kind="notice", failures=failures,
         )
         if left:
             raise StepFailedOnDiscord(
