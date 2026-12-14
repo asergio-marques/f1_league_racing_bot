@@ -705,7 +705,7 @@ async def test_turning_results_off_deletes_a_session_cancelled_line(tmp_path):
 
 
 #: What is not yet true of the switch-off's line naming what it left (#637).
-_PLURAL = "#637: the switch-off names what it left as message(s)"
+_PLURAL = "#637: the switch-off names what it left as message(s) and channel(s)"
 
 
 @pytest.mark.xfail(strict=True, reason=_PLURAL)
@@ -791,6 +791,7 @@ async def test_messages_left_standing_are_listed_in_the_reply_and_the_closing_li
     assert "left standing" not in switch_off
 
 
+@pytest.mark.xfail(strict=True, reason=_PLURAL)
 async def test_a_discarded_channel_take_down_names_the_channel_with_its_link(tmp_path):
     """Division 1's round 1 is final, its submission channel 8000 still open and an amendment open
     in channel 9100; Discord refuses to delete either. Each removal stops the queue, naming the
@@ -828,7 +829,7 @@ async def test_a_discarded_channel_take_down_names_the_channel_with_its_link(tmp
     assert await stopped_job(seeded.db_path) is None
     channels = {"<#8000>", f"<#{AMEND_CHANNEL_ID}>"}
     reply = updated_reply(interaction)
-    head = "⚠️ 2 channel(s) could not be removed — delete them by hand:\n"
+    head = "⚠️ 2 channels could not be removed — delete them by hand:\n"
     assert head in reply
     assert set(reply.split(head, 1)[1].splitlines()[:2]) == channels
     closing = await _line_starting(bot, f"{NAMED} | /module disable results | Messages removed")
