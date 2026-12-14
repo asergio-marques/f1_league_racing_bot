@@ -5,8 +5,9 @@ Every post signup makes as a job goes through here, so the module has one postin
 every post states who it may notify. The posting itself is core's: a line in a driver's signup
 channel, a channel the bot made for that driver, goes through the bot-owned channel handler
 (`post` and `delete_channel`), and the information message and the closed notice, which the bot
-keeps standing in the signup channel, through the standing-post handler (`post_standing_message`).
-What is signup's is the wrap: where Discord refuses a post, the job fails with the reason the
+keeps standing in the signup channel, through the standing-post handler (`post_standing_message`,
+and `post_standing_parts` and `delete_standing_parts` for the information message, which runs to as
+many messages as its text needs). What is signup's is the wrap: where Discord refuses a post, the job fails with the reason the
 caller gives.
 
 The edits signup makes to messages it did not just post are decoration, so a refusal of one is
@@ -20,7 +21,8 @@ channel holding one driver's dialogue. Each edit goes through the bot-owned chan
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from datetime import datetime
 from typing import Literal
 
 import discord
@@ -31,12 +33,18 @@ from leaguebot.framework.services.posting.owned_channel_handler import (
     edit_in_owned_channel,
     post_in_owned_channel,
 )
-from leaguebot.framework.services.posting.standing_post_handler import post_standing
+from leaguebot.framework.services.posting.bulk_delete import delete_several
+from leaguebot.framework.services.posting.standing_post_handler import (
+    delete_standing,
+    delete_standings,
+    post_standing,
+)
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
+from leaguebot.utils.messages import chunk_message
 
 __all__ = [
-    "ButtonsTaken", "delete_channel", "post", "post_standing_message", "replace_view",
-    "take_buttons_down",
+    "ButtonsTaken", "delete_channel", "delete_standing_parts", "post", "post_standing_message",
+    "post_standing_parts", "replace_view", "take_buttons_down",
 ]
 
 
@@ -66,6 +74,56 @@ async def post_standing_message(
         return await post_standing(channel, text, mentions=mentions, embed=embed, view=view)
     except discord.HTTPException as error:
         raise StepFailedOnDiscord(refused) from error
+
+
+@posts_in_a_job
+async def post_standing_parts(
+    channel: discord.TextChannel, text: str, *, mentions: discord.AllowedMentions,
+    refused: str, view: discord.ui.View,
+) -> list[int]:
+    """Send the standing post of *text* to the signup *channel* in as many messages as Discord's
+    limit makes it, divided between its blocks (`chunk_message` with *records*), notifying only
+    what *mentions* allows, and give the ids of the messages posted, in order. *view* is on the
+    last message alone, so that the text's close, the ping a driver is asked to answer, sits
+    above it.
+
+    Raises `StepFailedOnDiscord` with *refused* where Discord refuses a part. Where parts were
+    already sent, its `result` holds their ids (as `new`, with `channel_id`) for the job to keep,
+    so that its next try removes them before it posts again (`standing_posts.remove_kept`)."""
+    parts = chunk_message(text, records=True)
+    sent: list[int] = []
+    for number, part in enumerate(parts, start=1):
+        try:
+            sent.append(await post_standing(
+                channel, part, mentions=mentions,
+                view=view if number == len(parts) else None,
+            ))
+        except discord.HTTPException as error:
+            raise StepFailedOnDiscord(
+                refused, result={"new": sent, "channel_id": channel.id} if sent else None,
+            ) from error
+    return sent
+
+
+@posts_in_a_job
+async def delete_standing_parts(
+    channel: discord.TextChannel, message_ids: Iterable[int], *, now: datetime, what: str,
+) -> None:
+    """Delete the standing messages *message_ids* from the signup *channel*, a message already
+    gone passed over and every other deletion attempted. Messages under fourteen days old at
+    *now*, the job's clock, go in one request where the bot may manage messages in the channel,
+    and the rest one at a time (`bulk_delete.delete_several`).
+
+    Raises `StepFailedOnDiscord` naming *what*, once the rest are tried, where Discord refuses a
+    deletion; its `result` holds the ids still standing (``leftover``)."""
+    left, failures = await delete_several(
+        channel, [int(each) for each in message_ids], now=now,
+        one=delete_standing, together=delete_standings,
+    )
+    if left:
+        raise StepFailedOnDiscord(
+            f"the {what} could not be taken down", result={"leftover": left},
+        ) from failures[0]
 
 
 @posts_in_a_job
