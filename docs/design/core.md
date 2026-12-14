@@ -665,7 +665,8 @@ so both judge a start passed while the bot was down against one value.
 ### The clock
 
 Core's services and change types judge by the queue's clock, which the builder hands them
-(`framework.md`, "The clock").
+(`framework.md`, "The clock"). A step judges by the time its job is handed as it starts
+(`StepContext.now`), as the season review's take-down does.
 
 ---
 
