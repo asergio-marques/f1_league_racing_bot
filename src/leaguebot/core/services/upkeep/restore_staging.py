@@ -12,7 +12,9 @@ staging would miss it. So the bot stands still first, then keeps what is live, t
 2. The bot stands still, waiting at most `STANDSTILL_LIMIT_SECONDS` for the change in hand to
    finish. Past that nothing is restored and the bot carries on: a change in hand is never cut
    off to let a restore through.
-3. The live databases are copied aside and the restore staged (`backup_service.stage_restore`).
+3. The live databases are copied aside and the restore staged (`backup_service.stage_restore`),
+   in a worker thread: the copy of a large database must not freeze the bot's loop, which still
+   answers (with its refusals) while it runs.
 
 **Every way out that leaves nothing staged lets the bot carry on.** A staging that fails is undone
 (`backup_service.unstage`) and the bot resumes. Only where a staged file cannot be removed does
@@ -95,7 +97,7 @@ async def stage_standing_still(
         return RestoreOutcome(RestoreKind.NOT_STILL)
 
     try:
-        backup_service.stage_restore(db_path, jobstore_path)
+        await asyncio.to_thread(backup_service.stage_restore, db_path, jobstore_path)
     except backup_service.BackupFault as fault:
         # Staging undid its own copies; this removes what an earlier staging left, too.
         if _unstaged(db_path, jobstore_path):

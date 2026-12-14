@@ -247,7 +247,6 @@ async def test_an_unexpected_error_cleans_up_then_re_raises(saved, monkeypatch, 
         assert bs.staged_path(db).exists()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_staging_copies_off_the_main_loop(saved, monkeypatch):
     """The copies run in a worker thread, so the bot's loop goes on answering while a large
     database is copied: a coroutine on the loop releases the staging, which could not happen were
