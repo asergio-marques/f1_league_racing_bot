@@ -311,10 +311,14 @@ async def test_the_discarded_penalties_are_logged_in_full(tmp_path, monkeypatch)
                    for line in logged)
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#803: a discarded pardon is named by its code, not its label"
+)
 async def test_the_discarded_pardons_are_logged_in_full(tmp_path, monkeypatch):
     """The entry listed the penalties it threw away and not the pardons, which went with them
     unrecorded (#356). They are written as the penalties are, count and detail, a line apiece
-    naming the driver, the pardon type as a manager types it and the justification, its
+    naming the driver, the pardon by its label as the review names it everywhere else, "Absence"
+    or "No-RSVP", never its code ABSENT or NO_RSVP (#803), and the justification, its
     characters as written rather than escaped, since a manager reads the log in Discord (#703)."""
     league, _state, _interaction = await _press(
         tmp_path, monkeypatch, staged=[_penalty(5)],
@@ -324,8 +328,9 @@ async def test_the_discarded_pardons_are_logged_in_full(tmp_path, monkeypatch):
     logged = "\n".join(_lines(league)).splitlines()
     assert "  penalties discarded: 1" in logged
     assert "  pardons discarded: 2" in logged
-    assert f"    <@{DRIVER_A}> — ABSENT: “Ill”" in logged
-    assert f"    <@{DRIVER_A}> — NO_RSVP: “Doença — febre”" in logged
+    assert f"    <@{DRIVER_A}> — Absence: “Ill”" in logged
+    assert f"    <@{DRIVER_A}> — No-RSVP: “Doença — febre”" in logged
+    assert not any(code in line for line in logged for code in ("ABSENT", "NO_RSVP"))
 
 
 async def test_the_resubmission_counts_the_pardons_it_discarded(tmp_path, monkeypatch):
@@ -338,11 +343,14 @@ async def test_the_resubmission_counts_the_pardons_it_discarded(tmp_path, monkey
     assert "\n  pardons discarded: 1\n" in started
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#803: a discarded pardon is named by its code, not its label"
+)
 async def test_resubmit_writes_one_line_naming_what_it_discarded(tmp_path, monkeypatch):
-    """Alex presses Resubmit on round 3 (Pro) with a 5-second penalty and an ABSENT pardon
+    """Alex presses Resubmit on round 3 (Pro) with a 5-second penalty and an Absence pardon
     justified "Ill" staged: once the queue has run, the log channel holds one resubmission line,
     naming the button, the round by its number and division, and the discarded penalty and the
-    discarded pardon with its justification, all in words."""
+    discarded pardon, by its label "Absence", with its justification, all in words."""
     league, _state, _interaction = await _press(
         tmp_path, monkeypatch, staged=[_penalty(5)], pardons=[_pardon()]
     )
@@ -355,7 +363,7 @@ async def test_resubmit_writes_one_line_naming_what_it_discarded(tmp_path, monke
         "  penalties discarded: 1\n"
         f"    <@{DRIVER_A}> — Feature Race: 5 seconds added\n"
         "  pardons discarded: 1\n"
-        f"    <@{DRIVER_A}> — ABSENT: “Ill”"
+        f"    <@{DRIVER_A}> — Absence: “Ill”"
     ]
 
 
