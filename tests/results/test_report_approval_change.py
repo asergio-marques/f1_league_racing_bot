@@ -59,6 +59,7 @@ from tests.support.review_league import (
     LEWIS_PROFILE,
     MAX,
     MAX_PROFILE,
+    NOW,
     OLD_RESULTS,
     OTHER_DIVISION_ID,
     PROMPT,
@@ -2069,38 +2070,57 @@ EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART = 8890, 8891
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message-each"),
-    pytest.param(True, id="several-parts-each"),
+    pytest.param(True, id="several-parts-each", marks=pytest.mark.xfail(
+        strict=True, reason="#637: each part taken down is still a delete_message job of its own",
+    )),
 ])
 async def test_the_prompt_and_approval_message_are_taken_down_after_the_reposts(tmp_path, split):
     """Approving the reports takes the review's prompt and its approval question down, after the
     reposts. Where each was too long for one message and was posted in two parts, the buttons on
     the second, every part of both is taken down (#722), though the press carries only the parts
-    with the buttons."""
+    with the buttons. Those four parts, posted just now in the round's submission channel, where
+    the bot manages messages, are taken down by one `delete_message` job, in one bulk request
+    naming the four (#637)."""
+    import json
+
     league = await review_league(tmp_path)
+    submission = league.channel(SUBMISSION_CHANNEL)
+    prompt, approval = PROMPT, APPROVAL
+    if split:
+        del submission.messages[PROMPT], submission.messages[APPROVAL]
+        earlier_prompt, prompt, earlier_approval, approval = (
+            submission.seed(EARLIER_PROMPT_PART, "penalty review, part 1", at=NOW),
+            submission.seed(PROMPT, "penalty review", at=NOW),
+            submission.seed(EARLIER_APPROVAL_PART, "approve, part 1", at=NOW),
+            submission.seed(APPROVAL, "approve these penalties?", at=NOW),
+        )
     async with get_connection(league.db_path) as db:
-        await db.execute("UPDATE round_submission_channels SET approval_message_id = ?",
-                         (APPROVAL,))
+        await db.execute("UPDATE round_submission_channels SET prompt_message_id = ?, "
+                         "approval_message_id = ?", (prompt, approval))
         if split:
             await db.execute(
                 "UPDATE round_submission_channels SET prompt_message_ids = ?, "
                 "approval_message_ids = ?",
-                (f"[{EARLIER_PROMPT_PART}, {PROMPT}]", f"[{EARLIER_APPROVAL_PART}, {APPROVAL}]"),
+                (f"[{earlier_prompt}, {prompt}]", f"[{earlier_approval}, {approval}]"),
             )
         await db.commit()
-    parts = [PROMPT, APPROVAL]
+    parts = [prompt, approval]
     if split:
-        league.channel(SUBMISSION_CHANNEL).seed(EARLIER_PROMPT_PART, "penalty review, part 1")
-        league.channel(SUBMISSION_CHANNEL).seed(EARLIER_APPROVAL_PART, "approve, part 1")
-        parts += [EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART]
-    await _approve(league, approval=APPROVAL)
+        parts += [earlier_prompt, earlier_approval]
+    await _approve(league, prompt=prompt, approval=approval)
     await run_queue(league.bot)
 
-    submission = league.channel(SUBMISSION_CHANNEL).messages
-    assert not [part for part in parts if part in submission]
+    assert not [part for part in parts if part in submission.messages]
     events = league.events
     posted = events.index(("send", RESULTS_CHANNEL, league.sent_to(RESULTS_CHANNEL)[0]))
     for part in parts:
         assert events.index(("delete", SUBMISSION_CHANNEL, part)) > posted
+    if split:
+        deletes = [json.loads(row["payload"]) for row in await step_rows(league.db_path)
+                   if row["name"] == "delete_message"
+                   and json.loads(row["payload"])["channel_id"] == SUBMISSION_CHANNEL]
+        assert [sorted(job["message_ids"]) for job in deletes] == [sorted(parts)]
+        assert [sorted(call) for call in submission.bulk_calls] == [sorted(parts)]
 
 
 async def test_the_appeals_prompt_id_is_saved(tmp_path):
