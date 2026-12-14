@@ -225,8 +225,12 @@ restart the bot must do nothing (the core specification, "Saving a state and ret
 `Standstill` (`framework/services/queue/standstill.py`) is the one service that makes it so. The
 builder makes it over the scheduler and the change queue and attaches it as `bot.standstill`; it is
 handed what it drives and never reaches either through the bot. It holds a reason and nothing else:
-`stand_still(reason, limit=...)` holds the scheduler, then stands the queue still, and `resume()`
-lets the queue go, then the scheduler.
+`stand_still(reason, limit=...)` holds the scheduler, then stands the queue still, `restate(reason)`
+changes what every refusal after it says while the bot stays still as it is, and `resume()`
+lets the queue go, then the scheduler. The reason is restated because the same standstill serves
+two moments: while staging waits for the job in hand a restore is being prepared and the bot may
+carry on, and once the restore is staged, or a staged file that cannot be removed keeps the bot
+still, nothing is to be expected before a restart.
 
 - **The queue stands still on request** (`ChangeQueue.stand_still`). The dispatcher starts no lane,
   no lane takes another job, and no retry is timed, so what is in hand finishes and nothing
@@ -246,7 +250,10 @@ lets the queue go, then the scheduler.
   taken and given up during start-up releases nothing early. The scheduler's `hold` and `release`
   work alike: a scheduler not running or already paused is left as it is, and `release` resumes only
   one `hold` paused. A hold is not a `paused()` block, which it outlasts; the jobs that fell due
-  meanwhile run at the release under the usual misfire grace.
+  meanwhile run at the release under the usual misfire grace. A hold taken inside a `paused()`
+  block takes the block's pause over: the block's end then resumes nothing, and `release` does.
+  *Rejected:* letting the block's end resume, which would run jobs in the middle of the copy a
+  restore is taking.
 - **`admits` refuses while the bot is still** (`framework/utils/league_server.py`): a command, a
   press or a form from the league's server is answered with the reason and recorded as one refusal
   line through `refuse`, the one way the bot records a refusal; an autocomplete is offered nothing
@@ -259,7 +266,8 @@ lets the queue go, then the scheduler.
 
 When to ask for the standstill, how long to wait, and how to undo it where staging fails is core's
 (`core.md`, "Staging stands the bot still, in one function"); each part is pinned in
-`tests/framework/test_change_queue.py`, `test_scheduler_lifecycle.py`, `test_standstill.py` and
+`tests/framework/test_change_queue.py`, `test_scheduler_lifecycle.py` (the hand-over by
+`test_a_hold_taken_inside_a_paused_block_outlasts_it`), `test_standstill.py` and
 `tests/repository/test_one_league_server.py`.
 
 ### Settings
