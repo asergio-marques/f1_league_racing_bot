@@ -2162,7 +2162,15 @@ def test_the_write_check_counts_commits_and_scripts_but_not_a_handed_connection(
 
 @pytest.mark.parametrize(
     ("path", "function"),
-    [pytest.param(path, function, id=f"{path}:{function}") for path, function in SAVES_ALLOWED],
+    [
+        pytest.param(
+            path, function, id=f"{path}:{function}",
+            marks=pytest.mark.xfail(strict=True, reason="#826: carry_pending_lines_sync is not "
+                                                        "yet written")
+            if function == "carry_pending_lines_sync" else (),
+        )
+        for path, function in SAVES_ALLOWED
+    ],
 )
 def test_every_save_allowed_for_good_still_exists(path, function):
     """Each function named in `SAVES_ALLOWED` still saves, and each file allowed whole still holds

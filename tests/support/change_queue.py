@@ -579,7 +579,6 @@ def league_double(db_path: str, *, now: Any = None) -> Any:
 
     bot = MagicMock()
     bot.db_path = db_path
-    bot.standstill.active = False
     _stub_discord(bot)
     bot.output_router = OutputRouter(
         bot, bot.config_service, retry_db_path=db_path,
