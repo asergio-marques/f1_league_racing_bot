@@ -362,8 +362,8 @@ class SchedulerService:
         since only start-up's last act may let the jobs run. It is for the copy of
         the job store (a backup, a factory reset's, the approval's), where the pause keeps
         every job from firing while the copy is taken. It is not what keeps the copy whole:
-        a copy is synchronous on the event-loop thread, which also keeps ``add_job`` out, and
-        the copy goes through SQLite's backup API besides.
+        a copy may run in a worker thread with the loop free to call ``add_job`` (the backup
+        save's does), and what keeps it whole is SQLite's backup API.
         """
         # APScheduler 3 reports a paused scheduler as running, so the state is read besides.
         holds = self._scheduler.running and self._scheduler.state != STATE_PAUSED
