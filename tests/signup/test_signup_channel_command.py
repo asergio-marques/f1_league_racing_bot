@@ -999,18 +999,12 @@ async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign
     assert last_said(asked).startswith("✅")
 
 
-async def test_a_signup_channel_move_whose_information_message_is_refused_part_way_takes_down_the_parts_it_posted(
-    tmp_path,
-):
-    """Season 3 is in its Signups stage with the window open, its information message (900)
-    posted in the league's signup channel, 650, since deleted from the server. The league offers a
-    slot at every hour of the week, so the message runs to more than one part, and in the new
-    channel, 700, Discord accepts the earlier parts but refuses the last, the one carrying the
-    Sign Up button. An admin replaces the channel with 700 through `/signup channel`: 700 is saved,
-    every part posted in 700 is deleted again, the window's information message is left as it was
-    recorded (900, in 650), the queue goes on, and the admin is told the information message with
-    its Sign Up button could not be posted in 700."""
-    league = await _league(tmp_path, held=OLD)
+async def _a_move_whose_last_part_is_refused(league, *, deletes_refused: bool = False):
+    """Signups open in the league's old signup channel (650), since deleted from the server, and a
+    slot at every hour of the week, so the information message runs to more than one part. The
+    new channel (700) accepts every part but the last, the one carrying the Sign Up button, and
+    refuses every deletion where *deletes_refused*. Returns 700, the ids of the parts it accepted
+    (901 on) and the list of those deleted from it."""
     await _signups_open_in_the_old_channel(league)
     async with get_connection(league.db_path) as db:
         await db.execute(
@@ -1037,10 +1031,14 @@ async def test_a_signup_channel_move_whose_information_message_is_refused_part_w
 
     def _partial(message_id):
         async def _delete(*_args, **_kwargs):
+            if deletes_refused:
+                raise _forbidden()
             deleted.append(message_id)
         return MagicMock(id=message_id, delete=AsyncMock(side_effect=_delete))
 
     async def _delete_messages(messages, *_args, **_kwargs):
+        if deletes_refused:
+            raise _forbidden()
         deleted.extend(message.id for message in messages)
 
     new.send = AsyncMock(side_effect=_send)
@@ -1058,6 +1056,23 @@ async def test_a_signup_channel_move_whose_information_message_is_refused_part_w
     league.guild.fetch_channel = AsyncMock(side_effect=_fetch)
     league.bot.fetch_channel = AsyncMock(side_effect=_fetch)
 
+    return new, sent, deleted
+
+
+async def test_a_signup_channel_move_whose_information_message_is_refused_part_way_takes_down_the_parts_it_posted(
+    tmp_path,
+):
+    """Season 3 is in its Signups stage with the window open, its information message (900)
+    posted in the league's signup channel, 650, since deleted from the server. The league offers a
+    slot at every hour of the week, so the message runs to more than one part, and in the new
+    channel, 700, Discord accepts the earlier parts but refuses the last, the one carrying the
+    Sign Up button. An admin replaces the channel with 700 through `/signup channel`: 700 is saved,
+    every part posted in 700 is deleted again, the window's information message is left as it was
+    recorded (900, in 650), the queue goes on, and the admin is told the information message with
+    its Sign Up button could not be posted in 700."""
+    league = await _league(tmp_path, held=OLD)
+    new, sent, deleted = await _a_move_whose_last_part_is_refused(league)
+
     asked = await _run(league, new)
 
     assert await _stored(league.db_path) == NEW
@@ -1069,6 +1084,43 @@ async def test_a_signup_channel_move_whose_information_message_is_refused_part_w
         f"The information message with its Sign Up button could not be posted in <#{NEW}>"
         in last_said(asked)
     )
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#825: a failed step after a setting's save keeps its notice of the parts left "
+    "standing, but the admin's reply does not carry it",
+)
+async def test_a_signup_channel_move_whose_information_message_is_refused_part_way_names_the_parts_it_could_not_take_down(
+    tmp_path,
+):
+    """Season 3 is in its Signups stage with the window open, its information message (900)
+    posted in the league's signup channel, 650, since deleted from the server. The league offers a
+    slot at every hour of the week, so the message runs to more than one part. In the new channel,
+    700, Discord accepts the earlier parts, refuses the last, the one carrying the Sign Up button,
+    and then refuses every deletion of the parts it accepted. An admin replaces the channel with
+    700 through `/signup channel`: 700 is saved, the queue goes on, the window's information
+    message is left as it was recorded (900, in 650), and the admin is told the information
+    message could not be posted in 700 and that the parts left standing there, each named by its
+    message link, could not be deleted and are to be deleted by hand."""
+    league = await _league(tmp_path, held=OLD)
+    new, sent, deleted = await _a_move_whose_last_part_is_refused(league, deletes_refused=True)
+
+    asked = await _run(league, new)
+
+    assert await _stored(league.db_path) == NEW
+    assert sent and deleted == []
+    assert await _sign_up_button_kept(league.db_path) == (OLD_INFORMATION, OLD)
+    assert await stopped_job(league.db_path) is None
+    said = last_said(asked)
+    assert (
+        f"The information message with its Sign Up button could not be posted in <#{NEW}>"
+        in said
+    ), said
+    assert f"left standing in <#{NEW}> could not be deleted" in said, said
+    for message_id in sent:
+        assert f"https://discord.com/channels/{SERVER_ID}/{NEW}/{message_id}" in said, said
+    assert "by hand" in said, said
 
 
 async def test_a_signup_channel_replaced_while_a_close_s_notice_waits_posts_no_sign_up_button(
