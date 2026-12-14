@@ -174,6 +174,12 @@ class SchedulerService:
     the jobs that went. A cancel that first lists the store (`cancel_all`) does raise where that
     cannot be read, before it removes anything."""
 
+    #: Whether `hold` paused the scheduler, so `release` resumes only what it paused.
+    _held: bool = False
+    #: Whether a `paused` block that paused the scheduler is open, so a hold taken meanwhile can
+    #: take the pause over.
+    _block_paused: bool = False
+
     def __init__(
         self, db_path: str, jobstore_path: str | None = None, *, report: Report
     ) -> None:
@@ -353,21 +359,27 @@ class SchedulerService:
         A scheduler that is not running is left as it is, neither paused nor resumed: resuming
         one nobody paused would start one the bot deliberately left down. So is one that is
         paused already: the scheduler start-up holds paused while its steps run is left paused,
-        since only start-up's last act may let the jobs run. It is for the copy of
-        the job store (a backup, a factory reset's, the approval's), where the pause keeps
-        every job from firing while the copy is taken. It is not what keeps the copy whole:
-        a copy is synchronous on the event-loop thread, which also keeps ``add_job`` out, and
-        the copy goes through SQLite's backup API besides.
+        since only start-up's last act may let the jobs run. It is for the copy of the job store
+        (a backup, a factory reset's, the approval's), where the pause keeps every job from
+        firing while the copy is taken. It is not what keeps the copy whole: a copy may run in a
+        worker thread with the loop free to call ``add_job`` (the backup save's does, and so
+        does a restore's staging, under a hold rather than this block), and what keeps it whole
+        is SQLite's backup API, which reads the job store's WAL as well as its main file.
         """
         # APScheduler 3 reports a paused scheduler as running, so the state is read besides.
         holds = self._scheduler.running and self._scheduler.state != STATE_PAUSED
         if holds:
             self._scheduler.pause()
+            self._block_paused = True
         try:
             yield
         finally:
             if holds:
-                self._scheduler.resume()
+                self._block_paused = False
+                # A hold taken while the block was open owns the pause now: resuming here would
+                # let the jobs run under a staged restore.
+                if not self._held:
+                    self._scheduler.resume()
 
     def start(self, *, paused: bool = False) -> None:
         """Start the scheduler, and with *paused* start it holding every job still.
@@ -391,6 +403,40 @@ class SchedulerService:
         included."""
         self._scheduler.resume()
         log.info("APScheduler resumed")
+
+    def hold(self) -> None:
+        """Pause a running scheduler until :meth:`release`, so no job fires meanwhile (a staged
+        restore, whose swap would wipe what a job did).
+
+        A scheduler that is not running, or that is paused already, is left as it is and
+        remembered as not held by this call: the one start-up started paused is let go only by
+        start-up's last act, and :meth:`release` must not resume it. A hold is not a
+        :meth:`paused` block: it outlasts the call, and a block that opens meanwhile finds the
+        scheduler paused and leaves it so. A block already open when the hold is taken, which
+        paused the scheduler itself, hands the pause to the hold: the block's end then resumes
+        nothing, and :meth:`release` does."""
+        if self._held:
+            return
+        if self._block_paused:
+            self._held = True
+            log.info("APScheduler held")
+            return
+        # APScheduler 3 reports a paused scheduler as running, so the state is read besides.
+        if self._scheduler.running and self._scheduler.state != STATE_PAUSED:
+            self._scheduler.pause()
+            self._held = True
+            log.info("APScheduler held")
+
+    def release(self) -> None:
+        """Resume the scheduler :meth:`hold` paused, and only that one: a second release, or one
+        after a hold that paused nothing, does nothing. Jobs that fell due meanwhile run under the
+        usual misfire grace. A hold that took over a :meth:`paused` block's pause hands it back:
+        the block is still open, and its copy still needs the jobs still, so the block's end
+        resumes, not this."""
+        if self._held:
+            self._held = False
+            if not self._block_paused:
+                self.resume()
 
     def shutdown(self, wait: bool = True) -> None:
         if self._scheduler.running:

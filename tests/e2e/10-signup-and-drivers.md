@@ -128,6 +128,7 @@ names you as the one who acted, and the driver by its test name beneath.
    - **Reply:**
      ```
      ✅ The backup is staged. **Restart the bot** and it will come back on the restored database — under a service it will restart itself; from a terminal, stop it and run it again. Once it is back, reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands, which the restart may change.
+     Until it is restarted, the bot takes nothing: every command, button and form is refused, and no timed work runs.
      The database being replaced was copied to `bot.prerestore.db` first, so this can be walked back by hand if it was not what you wanted.
      ```
    - **Log:**

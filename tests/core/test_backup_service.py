@@ -13,6 +13,7 @@ import os
 import shutil
 import sqlite3
 from datetime import datetime, timezone
+import logging
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -555,7 +556,7 @@ def test_a_staging_whose_scheduler_copy_fails_stages_nothing(tmp_path, monkeypat
     assert isinstance(raised.value, bs.BackupFault)
     assert not bs.staged_path(live).exists()
     assert not bs.staged_path(jobs).exists()
-    assert bs.apply_staged_restore(live, jobs) is False
+    assert bs.apply_staged_restore(live, jobs) is bs.StagedRestore.NOTHING
     assert "live only" in _rows(live)
 
 
@@ -589,7 +590,7 @@ def test_a_staging_whose_pre_restore_copy_fails_stages_nothing(tmp_path, monkeyp
     assert isinstance(raised.value, bs.BackupFault)
     assert not bs.staged_path(live).exists()
     assert not bs.staged_path(jobs).exists()
-    assert bs.apply_staged_restore(live, jobs) is False
+    assert bs.apply_staged_restore(live, jobs) is bs.StagedRestore.NOTHING
     assert "live only" in _rows(live)
 
 
@@ -610,7 +611,7 @@ def test_a_restore_with_no_scheduler_half_stages_an_empty_scheduler(tmp_path):
     assert bs.staged_path(live).is_file()
     assert bs.is_readable_database(bs.staged_path(jobs))
     assert _rows_held(bs.staged_path(jobs)) == 0
-    assert bs.apply_staged_restore(live, jobs) is True
+    assert bs.apply_staged_restore(live, jobs) is bs.StagedRestore.APPLIED
     assert jobs.is_file()
     assert _rows_held(jobs) == 0
 
@@ -627,7 +628,7 @@ def test_the_staged_database_replaces_the_live_one(tmp_path):
     for side_file in side_files:
         side_file.write_bytes(b"")
 
-    assert bs.apply_staged_restore(live, jobs) is True
+    assert bs.apply_staged_restore(live, jobs) is bs.StagedRestore.APPLIED
 
     assert "added after the backup" not in _rows(live)
     assert not bs.staged_path(live).exists()
@@ -638,7 +639,7 @@ def test_nothing_staged_changes_nothing(tmp_path):
     live, jobs = tmp_path / "bot.db", tmp_path / "scheduler.db"
     _database(live, rows=2)
 
-    assert bs.apply_staged_restore(live, jobs) is False
+    assert bs.apply_staged_restore(live, jobs) is bs.StagedRestore.NOTHING
     assert len(_rows(live)) == 2
 
 
@@ -684,27 +685,168 @@ def test_a_stray_wal_beside_the_staged_file_is_never_replayed_into_it(tmp_path):
     assert stray_wal, "the other database's writes must still be in its -wal"
     Path(f"{staged}-wal").write_bytes(stray_wal)
 
-    assert bs.apply_staged_restore(live, jobs) is True
+    assert bs.apply_staged_restore(live, jobs) is bs.StagedRestore.APPLIED
 
     tracks = _rows(live)
     assert tracks == ["track 0"]
     assert not any(track.startswith("stray") for track in tracks)
 
 
-def test_a_staged_file_that_is_corrupt_is_discarded_not_applied(tmp_path):
-    """The last line before a corrupt file replaces a working database."""
+def _staged_pair_beside_a_live_pair(tmp_path: Path) -> tuple[Path, Path]:
+    """A league database of two rounds and a scheduler of two jobs saved, a round and a job added
+    to each since, and the saved pair staged: the live pair now holds three of each, the staged
+    pair two."""
     live, jobs = tmp_path / "bot.db", tmp_path / "scheduler.db"
     _database(live, rows=2)
+    _database(jobs, wal=False, rows=2)
+    bs.save(live, jobs)
+    _add_round(live, "live only")
+    _add_round(jobs, "live only")
+    bs.stage_restore(live, jobs)
+    return live, jobs
+
+
+def _abandoned_in(caplog) -> bool:
+    """Whether the host's log says, at warning or above, that the restore was abandoned."""
+    return any(
+        record.levelno >= logging.WARNING and "abandoned" in record.getMessage()
+        for record in caplog.records
+    )
+
+
+def test_a_staged_file_that_is_corrupt_is_discarded_not_applied(tmp_path, caplog):
+    """The last line before a corrupt file replaces a working database, and "both databases or
+    neither": a corrupt staged league file beside a good staged scheduler file discards both, so the
+    live scheduler is not swapped for one that belongs to the backup, and the start records the
+    restore abandoned in the host's log and says so, for the line the log channel gets."""
+    live, jobs = _staged_pair_beside_a_live_pair(tmp_path)
     bs.staged_path(live).write_bytes(b"not a database at all")
     side_files = [Path(f"{bs.staged_path(live)}{suffix}") for suffix in ("-wal", "-shm")]
     for side_file in side_files:
         side_file.write_bytes(b"")
 
-    assert bs.apply_staged_restore(live, jobs) is False
+    with caplog.at_level(logging.INFO, logger=bs.__name__):
+        outcome = bs.apply_staged_restore(live, jobs)
 
-    assert len(_rows(live)) == 2, "a corrupt staged file replaced the live database"
+    assert len(_rows(live)) == 3, "a corrupt staged file replaced the live database"
+    assert _rows_held(jobs) == 3, "the staged scheduler was swapped in without its league"
     assert not bs.staged_path(live).exists(), "it would be retried on every restart"
+    assert not bs.staged_path(jobs).exists(), "it would be swapped in alone at the next start"
     assert not any(side_file.exists() for side_file in side_files), "its side files go with it"
+    assert _abandoned_in(caplog)
+    assert outcome is bs.StagedRestore.ABANDONED
+
+
+@pytest.mark.parametrize("left", [pytest.param("league", id="league-only"),
+                                  pytest.param("scheduler", id="scheduler-only")])
+def test_a_lone_staged_file_is_discarded_and_the_restore_abandoned(tmp_path, caplog, left):
+    """A start finding one staged file without the other, as a stop between the two renames of a
+    start before it would leave, swaps nothing in: the lone file is discarded, both live databases
+    are left as they are, the host's log records the restore abandoned, and the start is told so,
+    for the line the log channel gets as the bot comes up."""
+    live, jobs = _staged_pair_beside_a_live_pair(tmp_path)
+    gone = jobs if left == "league" else live
+    bs.staged_path(gone).unlink()
+
+    with caplog.at_level(logging.INFO, logger=bs.__name__):
+        outcome = bs.apply_staged_restore(live, jobs)
+
+    assert _rows(live) == ["track 0", "track 1", "live only"]
+    assert _rows_held(jobs) == 3
+    assert not bs.staged_path(live).exists()
+    assert not bs.staged_path(jobs).exists()
+    assert _abandoned_in(caplog)
+    assert outcome is bs.StagedRestore.ABANDONED
+
+
+def _pending_lines(path: Path) -> list[str]:
+    """The log lines *path* keeps for retry, in the order they were kept. Closed explicitly, as
+    `_rows` is."""
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        return [r[0] for r in db.execute("SELECT content FROM pending_messages ORDER BY id")]
+    finally:
+        db.close()
+
+
+def _keep_line(path: Path, content: str) -> None:
+    """A log line kept in *path* for retry, as one that could not be posted is kept."""
+    db = sqlite3.connect(str(path))
+    try:
+        db.execute(
+            "INSERT INTO pending_messages (channel_id, content, failure_reason, enqueued_at) "
+            "VALUES (3, ?, 'Discord was unreachable', '2026-03-01T12:00:00+00:00')",
+            (content,),
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
+def _deliver_lines(path: Path) -> None:
+    """Every log line *path* keeps for retry, delivered and so no longer kept."""
+    db = sqlite3.connect(str(path))
+    try:
+        db.execute("DELETE FROM pending_messages")
+        db.commit()
+    finally:
+        db.close()
+
+
+async def test_log_lines_kept_for_retry_are_carried_across_the_swap(tmp_path):
+    """A line kept for retry when the backup was saved, delivered since, and another kept since and
+    still waiting: after the restore the bot keeps the second alone. The live file's kept lines
+    replace the staged file's, so the line waiting is not lost and the one delivered is not posted
+    twice."""
+    from leaguebot.framework.db.database import run_migrations
+
+    live, jobs = tmp_path / "bot.db", tmp_path / "scheduler.db"
+    await run_migrations(str(live))
+    _database(jobs, wal=False, rows=1)
+    _keep_line(live, "kept when the backup was saved")
+    bs.save(live, jobs)
+    _deliver_lines(live)
+    _keep_line(live, "kept after the restore was staged")
+    bs.stage_restore(live, jobs)
+
+    bs.apply_staged_restore(live, jobs)
+
+    assert _pending_lines(live) == ["kept after the restore was staged"]
+
+
+def test_unstage_removes_both_staged_files(tmp_path, monkeypatch):
+    """A staging that failed after the bot stood still is undone: both staged files and their side
+    files go, and `unstage` says nothing is left staged; asked again with nothing staged it says the
+    same. Where a staged file cannot be removed it says so rather than raising, for the bot then
+    stays still until it is restarted."""
+    live, jobs = _staged_pair_beside_a_live_pair(tmp_path)
+    side_files = [
+        Path(f"{bs.staged_path(path)}{suffix}") for path in (live, jobs) for suffix in ("-wal", "-shm")
+    ]
+    for side_file in side_files:
+        side_file.write_bytes(b"")
+
+    assert bs.unstage(live, jobs) is True
+    assert not bs.staged_path(live).exists()
+    assert not bs.staged_path(jobs).exists()
+    assert [path.name for path in side_files if path.exists()] == []
+    assert bs.unstage(live, jobs) is True
+
+    bs.stage_restore(live, jobs)
+    stuck = bs.staged_path(jobs)
+    unlink = Path.unlink
+
+    def refuse_one(self, *args, **kwargs):
+        if self == stuck:
+            raise PermissionError("the file is in use")
+        return unlink(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", refuse_one)
+
+    assert bs.unstage(live, jobs) is False
+    assert stuck.exists()
+    assert not bs.staged_path(live).exists(), "every file that can go goes"
+    assert _rows(live) == ["track 0", "track 1", "live only"], "the live database is untouched"
 
 
 # ── Status ────────────────────────────────────────────────────────────────
@@ -782,7 +924,7 @@ def test_a_real_migrated_database_survives_the_round_trip(tmp_path):
         held.close()
 
     bs.stage_restore(live, jobs)
-    assert bs.apply_staged_restore(live, jobs) is True
+    assert bs.apply_staged_restore(live, jobs) is bs.StagedRestore.APPLIED
 
     restored = sqlite3.connect(f"file:{live}?mode=ro", uri=True)
     try:
@@ -904,7 +1046,7 @@ async def test_a_restored_state_brings_back_no_queue(tmp_path):
     bs.save(live, jobs)
     bs.stage_restore(live, jobs)
 
-    assert bs.apply_staged_restore(live, jobs) is True
+    assert bs.apply_staged_restore(live, jobs) is bs.StagedRestore.APPLIED
 
     db = sqlite3.connect(str(live))
     try:

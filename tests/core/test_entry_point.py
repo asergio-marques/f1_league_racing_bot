@@ -1251,11 +1251,13 @@ class _Tree:
         return []
 
 
-async def _run_main(tmp_path, monkeypatch, calls: list[str], tree: _Tree):
+async def _run_main(tmp_path, monkeypatch, calls: list[str], tree: _Tree,
+                    restored: object = False):
     """Drive `main` with the staged restore, the migrations, the builder, the queue's hold and the
-    bot's connection each stubbed to record its call in *calls*, then report the bot ready with
-    `start_up` stubbed to record itself and say it ran. Gives the fake bot, its log channel's lines
-    in `bot.lines`, and the `start_up` stub."""
+    bot's connection each stubbed to record its call in *calls*, the staged restore saying
+    *restored* of what it did, then report the bot ready with `start_up` stubbed to record itself
+    and say it ran. Gives the fake bot, its log channel's lines in `bot.lines`, and the `start_up`
+    stub."""
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
@@ -1266,9 +1268,9 @@ async def _run_main(tmp_path, monkeypatch, calls: list[str], tree: _Tree):
     settings = bot_module.Settings(token="not-a-real-token", db_path=str(tmp_path / "bot.db"),
                                    jobstore_path=str(tmp_path / "jobs.db"))
 
-    def restore(db_path: str, jobstore_path: str) -> bool:
+    def restore(db_path: str, jobstore_path: str) -> object:
         calls.append("restore")
-        return False
+        return restored
 
     async def migrate(db_path: str) -> None:
         calls.append("migrations")
@@ -1352,8 +1354,9 @@ async def test_migrations_run_before_the_bot_connects(tmp_path, monkeypatch):
     asked its own waits, and only then connects it to Discord (architecture.md, "Start-up runs
     once, in one function", steps 2 to 4). The bot then reports itself ready: the handler `main`
     registered runs the start-up, handed the bot's starting hook, its module service, its change
-    queue, its scheduler service and its log channel's `post_log`, and only after it syncs the slash
-    commands. Takes the place of the planned `test_main_holds_the_queue_before_the_bot_connects`."""
+    queue, its scheduler service, its log channel's `post_log` and no line to post as it comes up,
+    and only after it syncs the slash commands. Takes the place of the planned
+    `test_main_holds_the_queue_before_the_bot_connects`."""
     calls: list[str] = []
 
     bot, start_up = await _run_main(tmp_path, monkeypatch, calls, _Tree(calls))
@@ -1361,9 +1364,31 @@ async def test_migrations_run_before_the_bot_connects(tmp_path, monkeypatch):
     assert calls[:5] == ["restore", "migrations", "build", "hold", "connect"]
     start_up.assert_awaited_once_with(
         starting=bot.starting, modules=bot.module_service, change_queue=bot.change_queue,
-        scheduler=bot.scheduler_service, post_log=bot.output_router.post_log)
+        scheduler=bot.scheduler_service, post_log=bot.output_router.post_log, notes=())
     assert calls[5:] == ["start-up", "commands synced"]
     assert bot.lines == []
+
+
+#: The log channel's line for a restore the start abandoned, word for word.
+RESTORE_ABANDONED = (
+    "⚠️ The restore staged before this restart was abandoned: one of its two files was missing "
+    "or could not be read, so both were discarded and nothing was restored."
+)
+
+
+async def test_a_restore_abandoned_at_the_start_is_handed_to_the_start_up_to_post(tmp_path,
+                                                                                    monkeypatch):
+    """The staged restore finds one of its two files missing or unreadable, discards both and says
+    it abandoned the restore. When the bot reports itself ready, `main` hands the start-up the log
+    channel's line saying so, word for word, to post as the bot comes up."""
+    from leaguebot.core.services.upkeep import backup_service
+
+    calls: list[str] = []
+
+    _bot, start_up = await _run_main(tmp_path, monkeypatch, calls, _Tree(calls),
+                                     restored=backup_service.StagedRestore.ABANDONED)
+
+    assert start_up.await_args.kwargs["notes"] == (RESTORE_ABANDONED,)
 
 
 async def test_a_refused_command_sync_is_reported_to_the_log_channel(tmp_path, monkeypatch,

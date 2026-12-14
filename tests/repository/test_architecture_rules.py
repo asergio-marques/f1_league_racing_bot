@@ -2071,6 +2071,9 @@ SAVES_ALLOWED = {
     ("framework/services/posting/retry_service.py", "enqueue"): "the retry queue for log lines",
     ("framework/services/posting/retry_service.py", "mark_delivered"): "the retry queue for log lines",
     ("framework/services/posting/retry_service.py", "mark_failed"): "the retry queue for log lines",
+    ("framework/services/posting/retry_service.py", "carry_pending_lines_sync"):
+        "the retry queue for log lines, carried into a restored database at the start, before any "
+        "service or queue is built",
     ("core/services/upkeep/backup_service.py", "_write_empty_database"):
         "writes the scheduler's empty file, not the league's",
     ("core/services/upkeep/pack_service.py", "pack"):

@@ -257,6 +257,13 @@ log = logging.getLogger(__name__)
 #: hold. A task started from outside the sweep keeps its own, False.
 _in_the_sweep: ContextVar[bool] = ContextVar("in_the_sweep", default=False)
 
+
+class _StoodStill(Exception):
+    """Raised under `_asking` by an ask that meets the standstill there, to leave the lock and be
+    answered as `_stood_against` answers it; caught by `ask` and `ask_after`, which never let it
+    out."""
+
+
 #: How long after the acknowledgement it may still be updated: a minute short of the fifteen
 #: Discord's token lasts.
 UPDATABLE_FOR = timedelta(minutes=14)
@@ -430,6 +437,13 @@ class ChangeQueue:
         # The channels of the typed answers whose ask waits out the hold, kept apart from `_held`,
         # which holds the kept replies: each is dropped once its ask is saved or refused.
         self._held_turns: set[int] = set()
+        # The standstill (`stand_still`): why the queue takes nothing, None while it does; whether
+        # the hold in place is the standstill's own, and so is the standstill's to lift; and an
+        # event that is set while the queue is not still, for an ask that waits for it to resume.
+        self._standstill_reason: str | None = None
+        self._still_hold = False
+        self._resumed = asyncio.Event()
+        self._resumed.set()
 
     # ------------------------------------------------------------------
     # Registering and asking
@@ -494,6 +508,82 @@ class ChangeQueue:
         the queue is not held or is released already."""
         if self._hold is not None:
             self._hold.set()
+
+    async def stand_still(self, reason: str, *, limit: float) -> bool:
+        """Take nothing more until `resume()`, and say whether the lanes have gone quiet: wait up
+        to *limit* seconds for the job each lane has in hand, which is never cut off, and False
+        where one is still running at the limit. Then the queue is still all the same, and
+        `resume()` lets it go on.
+
+        From the call: the dispatcher starts no lane and no lane takes a job; an ask is answered
+        as `_stood_against` says, with *reason* for a member's; and the queue is held (`hold`), so
+        that what waits for a hold waits for the resume, the start-up's own hold being left in
+        place. The asking lock is taken and let go once, so that an ask that was saving when the
+        queue stood still has saved and every later one meets the flag under the lock (`_ask`)."""
+        self._standstill_reason = reason
+        self._resumed.clear()
+        held_by_us = self._hold is None or self._hold.is_set()
+        self.hold()
+        self._still_hold = self._still_hold or held_by_us
+        async with self._asking:
+            pass
+        lanes = list(self._workers.values())
+        if not lanes:
+            return True
+        _done, pending = await asyncio.wait(lanes, timeout=limit)
+        return not pending
+
+    def restate(self, reason: str) -> None:
+        """Give *reason* for every refusal from now on, the queue staying still as it is. For a
+        standstill whose cause changes while it lasts (a restore being prepared, then waiting for
+        its restart). Does nothing where the queue is not still."""
+        if self._standstill_reason is not None:
+            self._standstill_reason = reason
+
+    def resume(self) -> None:
+        """Take changes again after `stand_still`: the dispatcher is woken, what waited is asked
+        and run. Lifts only the hold `stand_still` put in place: the start-up's, still in place
+        before the sweep has asked its own, is left to the sweep. Does nothing where the queue is
+        not still."""
+        if self._standstill_reason is None:
+            return
+        self._standstill_reason = None
+        self._resumed.set()
+        if self._still_hold:
+            self._still_hold = False
+            self.release()
+        self._signal.set()
+
+    async def _stood_against(
+        self,
+        kind: str,
+        payload: dict[str, Any],
+        *,
+        interaction: discord.Interaction | None,
+        what: str,
+        refusal_what: str | None,
+        origin: ChangeOrigin,
+    ) -> bool:
+        """Answer an ask made while the queue stands still, and say whether that was the end of it.
+
+        A member's request with its interaction, admitted just before the queue stood still, is
+        refused with the standstill's reason and recorded: saved, it would be lost at the restart
+        and the member left on "thinking…". A typed message is dropped, with a line on the host: it
+        is not answered, and the channel is not left waiting. Anything else (an event, the bot's
+        own bookkeeping) waits for the resume, and then goes on, its check run again. False where
+        the queue is not still, or the ask waited and may go on."""
+        reason = self._standstill_reason
+        if reason is None:
+            return False
+        if origin is ChangeOrigin.MEMBER and interaction is not None:
+            await refuse(interaction, reason, what=refusal_what or what)
+            return True
+        declares = self._type(kind).turn_channel
+        if declares is not None and declares(payload) is not None:
+            log.info("%s was dropped, as the bot stands still: %s", what, reason)
+            return True
+        await self._resumed.wait()
+        return False
 
     @asynccontextmanager
     async def sweeping(self) -> AsyncIterator[None]:
@@ -609,13 +699,24 @@ class ChangeQueue:
         meets (`_acknowledge_saved`). Pinned by
         `test_a_fault_acknowledging_a_saved_change_still_returns_its_id_and_runs_it`.
 
-        Where the queue is held (`hold`), it waits first, before its check.
+        Where the queue is held (`hold`), it waits first, before its check. Where it stands still
+        (`stand_still`), it is answered as `_stood_against` says, before the hold and again under
+        the asking lock.
         """
-        async with self._out_the_hold(kind, payload, interaction):
-            return await self._ask(
-                kind, payload, interaction=interaction, actor=actor, what=what,
-                refusal_what=refusal_what, origin=origin,
-            )
+        while True:
+            if await self._stood_against(
+                kind, payload, interaction=interaction, what=what, refusal_what=refusal_what,
+                origin=origin,
+            ):
+                return None
+            try:
+                async with self._out_the_hold(kind, payload, interaction):
+                    return await self._ask(
+                        kind, payload, interaction=interaction, actor=actor, what=what,
+                        refusal_what=refusal_what, origin=origin,
+                    )
+            except _StoodStill:
+                continue
 
     async def _ask(
         self,
@@ -654,6 +755,8 @@ class ChangeQueue:
         # The worker passes over this lock to choose its next change, so it cannot pick the
         # change up before its acknowledgement is recorded and the interaction is held.
         async with self._asking:
+            if self._standstill_reason is not None:
+                raise _StoodStill
             lane = change_type.lane(payload)
             async with self._writing, get_connection(self._db_path) as db:
                 await db.execute("BEGIN IMMEDIATE")
@@ -841,13 +944,24 @@ class ChangeQueue:
         appeals review's clear, saved ahead of the approval it is pressed with, is the member's
         own, as that approval is.
 
-        Where the queue is held (`hold`), it waits first, before its check.
+        Where the queue is held (`hold`), it waits first, before its check. Where it stands still
+        (`stand_still`), it is answered as `_stood_against` says, before the hold and again under
+        the asking lock.
         """
-        async with self._out_the_hold(kind, payload, interaction):
-            return await self._ask_after(
-                ahead, kind, payload, interaction=interaction, actor=actor, what=what,
-                refusal_what=refusal_what, origin=origin,
-            )
+        while True:
+            if await self._stood_against(
+                kind, payload, interaction=interaction, what=what, refusal_what=refusal_what,
+                origin=origin,
+            ):
+                return None
+            try:
+                async with self._out_the_hold(kind, payload, interaction):
+                    return await self._ask_after(
+                        ahead, kind, payload, interaction=interaction, actor=actor, what=what,
+                        refusal_what=refusal_what, origin=origin,
+                    )
+            except _StoodStill:
+                continue
 
     async def _ask_after(
         self,
@@ -876,6 +990,8 @@ class ChangeQueue:
         ).kind is VerdictKind.GO
 
         async with self._asking:
+            if self._standstill_reason is not None:
+                raise _StoodStill
             lane = change_type.lane(payload)
             async with self._writing, get_connection(self._db_path) as db:
                 await db.execute("BEGIN IMMEDIATE")
@@ -1177,7 +1293,9 @@ class ChangeQueue:
         """Start a task for each lane that has something to do and none: `ALWAYS_RUN_LANES`'
         always, and a conversation's while fewer than `CONVERSATION_LANES_AT_ONCE` have one, the
         oldest change first. A lane has something to do where its head can run now, or a stop
-        notice of its own is due to be posted again."""
+        notice of its own is due to be posted again. While the queue stands still, none."""
+        if self._standstill_reason is not None:
+            return
         async with get_connection(self._db_path) as db:
             heads = await self._heads(db, None)
         wanted = [change["lane"] for change, job in heads if not self._waits_for_a_try(job)]
@@ -1198,6 +1316,8 @@ class ChangeQueue:
             self._start_lane(lane)
 
     def _start_lane(self, lane: str) -> None:
+        if self._standstill_reason is not None:
+            return
         task = asyncio.create_task(self._work_lane(lane), name=f"change-queue:{lane}")
         self._workers[lane] = task
         task.add_done_callback(lambda ended: self._lane_ended(lane, ended))
@@ -1230,8 +1350,11 @@ class ChangeQueue:
 
         A job or notice on a lane that has a task already, or on a conversation's while every
         conversation slot is taken, is left out: the task ending wakes the dispatcher, so waiting
-        for a time that has passed would spin.
+        for a time that has passed would spin. None while the queue stands still: nothing is tried
+        until it resumes, which wakes the dispatcher.
         """
+        if self._standstill_reason is not None:
+            return None
         conversations = sum(1 for lane in self._workers if lane not in ALWAYS_RUN_LANES)
 
         def _counts(lane: str) -> bool:
@@ -1277,7 +1400,7 @@ class ChangeQueue:
         """
         if lane is not None:
             async with self._lock(lane):
-                if await self._drain(lane, steps):
+                if await self._drain(lane, steps) and self._standstill_reason is None:
                     await self._post_missing_notices(lane)
             return
         done = 0
@@ -1448,8 +1571,10 @@ class ChangeQueue:
         that overtakes a stop (`_heads`), which is taken instead; the stopped head stays stopped
         and nothing else on the lane runs meanwhile. Of the runnable lanes' heads the one asked
         first, the lowest id, is taken, so that one runner carrying out one change at a time is
-        deterministic.
+        deterministic. None while the queue stands still (`stand_still`).
         """
+        if self._standstill_reason is not None:
+            return None
         for change, job in await self._heads(db, lane):
             if self._waits_for_a_try(job):
                 continue

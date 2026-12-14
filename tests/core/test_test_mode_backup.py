@@ -25,7 +25,9 @@ import pytest
 from leaguebot.core.cogs.test_mode_cog import TestModeCog as Cog
 from leaguebot.core.services.upkeep import backup_service as bs
 from tests.support.change_queue import member
+from tests.support.off_the_loop import Held, answered_while
 from tests.support.scheduler import PausingScheduler
+from tests.support.standstill import STOOD, FakeStandstill
 from tests.support.undecorate import undecorate
 
 SERVER_ID = 4400
@@ -41,6 +43,25 @@ NOTHING_CHANGED = "Nothing has been changed."
 LAPSED = (
     "⏱️ This confirmation lapsed. Nothing was restored. Run `/test-mode backup restore` again "
     "to restore."
+)
+#: The staged reply's sentence saying the bot now takes nothing until it is restarted (#826).
+TAKES_NOTHING = (
+    "Until it is restarted, the bot takes nothing: every command, button and form is refused, "
+    "and no timed work runs."
+)
+#: What a failed staging that left nothing staged says became of the restore (#826).
+CARRIES_ON = "Nothing was restored, and the bot carries on as before."
+#: What a failed staging that left a staged file it could not remove says became of the restore,
+#: and what to do next (#826).
+STAYS_STILL = (
+    "Nothing was restored, but a staged file could not be removed, so the bot takes nothing "
+    "until it is restarted. Restart the bot: as it starts it discards the staged file, restores "
+    "nothing and carries on as before."
+)
+#: Why the bot could not stand still to stage the restore (#826).
+NOT_STILL = (
+    "a change in hand did not finish within a minute; nothing was restored, and the bot "
+    "carries on."
 )
 
 
@@ -80,6 +101,8 @@ def _cog(live, *, test_mode: bool = True):
     # The restore's confirmation notes itself open and ended on the queue, as the bot's
     # bookkeeping (#750).
     cog.bot.change_queue.ask = AsyncMock(return_value=1)
+    # What stands the bot still while a restore is staged (#826).
+    cog.bot.standstill = FakeStandstill()
     return cog
 
 
@@ -269,6 +292,22 @@ async def test_save_pauses_the_scheduler_and_resumes_it(live):
 
     await _body(Cog.backup_save)(cog, _interaction())
 
+    assert cog.bot.scheduler_service.events == ["pause", "resume"]
+
+
+async def test_a_save_copies_off_the_main_loop(live, monkeypatch):
+    """The copy runs in a worker thread, so the bot goes on answering while a large database is
+    copied: a coroutine on the loop releases the copy, which could not happen were the copy
+    holding the loop. The scheduler is still paused around it."""
+    cog = _cog(live)
+    held = Held(bs.save)
+    monkeypatch.setattr(bs, "save", held)
+
+    await answered_while(held, lambda: _body(Cog.backup_save)(cog, _interaction()))
+
+    assert len(held.calls) == 1
+    assert held.held_loop == 0
+    assert bs.backup_path(live.db).is_file()
     assert cog.bot.scheduler_service.events == ["pause", "resume"]
 
 
@@ -475,6 +514,7 @@ async def test_restore_without_a_backup_is_refused(live):
 
     assert "no saved backup to restore" in _reply(interaction)
     assert "/test-mode backup save" in _reply(interaction)
+    assert cog.bot.standstill.events == [], "a refused restore never stands the bot still"
 
 
 async def test_restore_of_an_unreadable_backup_is_refused(live):
@@ -486,11 +526,14 @@ async def test_restore_of_an_unreadable_backup_is_refused(live):
 
     assert "not a readable database" in _reply(interaction)
     assert not bs.staged_path(live.db).exists()
+    assert cog.bot.standstill.events == [], "a refused restore never stands the bot still"
 
 
 async def test_confirming_stages_the_restore_and_says_to_restart(live):
     """The panel says the restore is being staged, with no buttons left, and the staged reply
-    follows it (#750)."""
+    follows it (#750). The bot is stood still before anything is staged, and left still once it
+    is, every refusal from then on saying a restore is waiting; the reply says it now takes
+    nothing until it is restarted (#826)."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     view = _view(cog)
@@ -506,6 +549,9 @@ async def test_confirming_stages_the_restore_and_says_to_restart(live):
     assert "reload Discord (Ctrl+R on desktop) before using the `/driver` and `/signup` commands" in (
         _reply(interaction)
     )
+    assert TAKES_NOTHING in _reply(interaction)
+    assert [event[0] for event in cog.bot.standstill.events] == ["stand_still", "restate"]
+    assert cog.bot.standstill.reason == STOOD
 
 
 async def test_only_the_requester_may_confirm(live):
@@ -582,8 +628,9 @@ async def test_a_restore_confirmation_left_unanswered_is_recorded_as_lapsed(live
 
 async def test_a_staging_fault_says_nothing_was_restored(live, monkeypatch):
     """A staging stopped by a copy that failed removes what it staged, so it undid itself: the
-    standard failure reply states "Nothing was restored.", never the error, and a failure line is
-    written (#482, special case 10)."""
+    standard failure reply states that nothing was restored and the bot carries on as before,
+    never the error, and a failure line is written (#482, special case 10). The bot, stood still
+    for the staging, is resumed (#826)."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
@@ -599,13 +646,76 @@ async def test_a_staging_fault_says_nothing_was_restored(live, monkeypatch):
 
     reply = _reply(interaction)
     assert reply.startswith("❌ ") and "stopped on a fault in the bot" in reply
-    assert "Nothing was restored." in reply
+    assert CARRIES_ON in reply
     assert "partly done" not in reply
     assert "the disk is full" not in reply
     [line] = _log_lines(cog)
     assert line.startswith("❌ ")
     assert f"failed for Manager (<@{USER_ID}>) — the bot hit an internal fault." in line
     assert "the disk is full" not in line
+    assert [event[0] for event in cog.bot.standstill.events] == ["stand_still", "resume"]
+
+
+async def test_the_reply_when_the_bot_could_not_stand_still(live):
+    """A change in hand that does not finish within the minute: nothing is copied or staged, the
+    bot carries on, and the press is refused saying so, the refusal recorded as one line."""
+    cog = _cog(live)
+    await _body(Cog.backup_save)(cog, _interaction())
+    cog.bot.output_router.post_log = AsyncMock()
+    cog.bot.standstill = FakeStandstill(stands_still=False)
+    view = _view(cog)
+    interaction = _recorded(cog, "test-mode backup restore")
+
+    await view.confirm.callback(interaction)
+    await _settle()
+
+    assert _reply(interaction) == f"⛔ {NOT_STILL}"
+    assert not bs.staged_path(live.db).exists()
+    assert not bs.prerestore_path(live.db).exists()
+    assert [event[0] for event in cog.bot.standstill.events] == ["stand_still", "resume"]
+    [line] = _log_lines(cog)
+    assert line.startswith("⛔ ")
+    assert line.endswith(f" refused for Manager (<@{USER_ID}>) — {NOT_STILL}")
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        bs.BackupFault("scheduler.staged.db could not be written: the disk is full"),
+        RuntimeError("the disk is full"),
+    ],
+    ids=["a copy fault", "an unexpected error"],
+)
+async def test_the_reply_when_a_staged_file_could_not_be_removed(live, monkeypatch, error):
+    """A staging that stops, by a copy that failed or an error nobody foresaw, with a staged file
+    that then cannot be removed: the bot stays still, every refusal from then on saying a restore
+    is waiting, and the standard failure reply says nothing was restored, that the bot takes
+    nothing until it is restarted, and to restart it, never the error. A failure line is
+    written."""
+    cog = _cog(live)
+    await _body(Cog.backup_save)(cog, _interaction())
+    cog.bot.output_router.post_log = AsyncMock()
+
+    def fail(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(bs, "stage_restore", fail)
+    monkeypatch.setattr(bs, "unstage", lambda *_args, **_kwargs: False, raising=False)
+    view = _view(cog)
+    interaction = _recorded(cog, "test-mode backup restore")
+
+    await view.confirm.callback(interaction)
+
+    reply = _reply(interaction)
+    assert reply.startswith("❌ ") and "stopped on a fault in the bot" in reply
+    assert STAYS_STILL in reply
+    assert "partly done" not in reply
+    assert "the disk is full" not in reply
+    assert [event[0] for event in cog.bot.standstill.events] == ["stand_still", "restate"]
+    assert cog.bot.standstill.reason == STOOD
+    [line] = _log_lines(cog)
+    assert line.startswith("❌ ")
+    assert f"failed for Manager (<@{USER_ID}>) — the bot hit an internal fault." in line
 
 
 async def test_a_backup_found_unreadable_at_the_confirmation_is_refused_and_recorded(live):
@@ -639,10 +749,13 @@ async def test_a_backup_found_unreadable_at_the_confirmation_is_refused_and_reco
     assert view.is_finished()
 
 
-async def test_an_unexpected_staging_error_may_have_been_partly_done(live, monkeypatch):
-    """Any error but a copy fault may have left a file staged, so the reply keeps the default
-    "may have been partly done", never "Nothing has been changed", and a failure line is written
-    (#482, special case 10)."""
+async def test_an_unexpected_staging_error_undone_says_the_bot_carries_on(live, monkeypatch):
+    """An error nobody foresaw stops the staging, and the staging is undone: nothing is left
+    staged and the bot, stood still for it, carries on. The restore undid itself, so the reply
+    says, in place of "may have been partly done", that nothing was restored and the bot carries
+    on as before, never the error, and a failure line is written (#482, special case 10; #826).
+    Where a staged file cannot be removed, the reply is pinned in
+    `test_the_reply_when_a_staged_file_could_not_be_removed`."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
@@ -657,9 +770,13 @@ async def test_an_unexpected_staging_error_may_have_been_partly_done(live, monke
     await view.confirm.callback(interaction)
 
     reply = _reply(interaction)
-    assert reply.startswith("❌ ") and "partly done" in reply
-    assert "Nothing has been changed" not in reply
+    assert reply.startswith("❌ ")
+    assert CARRIES_ON in reply
+    assert "partly done" not in reply
     assert "boom" not in reply
+    assert not bs.staged_path(live.db).exists()
+    assert not bs.staged_path(live.jobs).exists()
+    assert not cog.bot.standstill.active
     [line] = _log_lines(cog)
     assert line.startswith("❌ ")
     assert f"failed for Manager (<@{USER_ID}>) — the bot hit an internal fault." in line

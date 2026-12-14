@@ -30,7 +30,7 @@ service by its file, not its folder.
 
 | Folder | Services | Owns |
 |---|---|---|
-| `queue/` | `change_queue` (`ChangeQueue`), `change_types`, `queue_records`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`; `audit_entries` (`audit_service`, the record of what changed) |
+| `queue/` | `change_queue` (`ChangeQueue`), `standstill` (`Standstill`), `change_types`, `queue_records`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`; `audit_entries` (`audit_service`, the record of what changed) |
 | `jobs/` | `scheduler` (`SchedulerService`), `start_up` | the job store, a file of its own |
 | `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `standing_posts`, `bulk_delete`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations` | `pending_messages`; `open_confirmations` |
 | `switches/` | `module_service` (`ModuleService`) | nothing: each switch is read through the reader its module signs up |
@@ -217,6 +217,69 @@ of a change that deleted the channel it stood in is not followed up on: where th
 neither the stop notice nor the delivery of a job's lines falls back on a follow-up to the press
 (`_answerable_in_place`), which could only fail.
 
+### The standstill
+
+A staged restore swaps the league's database in at the next start, wiping what the bot did after
+the staging, and the copy of the live state is taken at the staging, so from staging until the
+restart the bot must do nothing (the core specification, "Saving a state and returning to it").
+`Standstill` (`framework/services/queue/standstill.py`) is the one service that makes it so. The
+builder makes it over the scheduler and the change queue and attaches it as `bot.standstill`; it is
+handed what it drives and never reaches either through the bot. It holds a reason and nothing else:
+`stand_still(reason, limit=...)` holds the scheduler, then stands the queue still, `restate(reason)`
+changes what every refusal after it says while the bot stays still as it is, and `resume()`
+lets the queue go, then the scheduler. The reason is restated because the same standstill serves
+two moments: while staging waits for the job in hand and copies, a restore is being prepared and
+the bot may carry on, and once the restore is staged, or a staged file that cannot be removed keeps
+the bot still, nothing is to be expected before a restart.
+
+- **The queue stands still on request** (`ChangeQueue.stand_still`). The dispatcher starts no lane,
+  no lane takes another job, and no retry is timed, so what is in hand finishes and nothing
+  follows. The call waits up to its limit for the lanes to end and says whether they did; it never
+  cancels the job in hand, which would leave a change half done, so a caller that gives up on a
+  late finish resumes. *Rejected:* cancelling the lanes.
+- **An ask is answered by who made it.** A member's request that carries its interaction, admitted
+  just before the standstill, is refused with the standstill's reason and recorded: saved, it would
+  be lost at the restart and leave the member on "thinking...". A typed message (a kind that
+  declares a turn channel) is dropped, with a line on the host. Anything else, an event or the
+  bot's own bookkeeping, waits through the queue's hold and goes on at the resume with its check
+  run again. The flag is read once before the hold and again under the asking lock, so an ask that
+  was saving when the queue stood still has saved, and every later one meets the flag. *Rejected:*
+  saving an asked change under the flag, whose job would be wiped at the swap.
+- **A resume lifts only its own hold.** `stand_still` holds the queue as the start-up does, but
+  where the start-up's hold is in place already it is left for the sweep to lift, so a standstill
+  taken and given up during start-up releases nothing early. The scheduler's `hold` and `release`
+  work alike: a scheduler not running or already paused (by start-up, or by a hold) is left as it
+  is, and `release` resumes only one `hold` paused. A hold is not a `paused()` block, which it
+  outlasts; the jobs that fell due meanwhile run at the release under the usual misfire grace. A
+  hold taken inside a `paused()` block takes the block's pause over, so the block's end resumes
+  nothing; but a `release` that comes while the block is still open hands the pause back, and the
+  block's end resumes, because its copy still needs the jobs still. *Rejected:* letting the
+  block's end resume under a hold, which would run jobs under a staged restore, and a release that
+  resumes inside an open block, which would run them in the middle of the copy.
+- **`admits` refuses while the bot is still** (`framework/utils/league_server.py`): a command, a
+  press or a form it would otherwise let through (from the league's server, in a direct message,
+  or, while no server is claimed, a command from any) is answered with the reason and recorded as
+  one refusal line through `refuse`, the one way the bot records a refusal; an autocomplete is
+  offered nothing and recorded nowhere. Someone on another server is refused as ever, in the host's
+  log alone. The refusal names a press by `control_named` (`interaction_errors.py`), which the
+  leftover-press answer shares.
+- **The retry loop for log lines keeps running**; the lines kept for retry are carried across a
+  restore's swap by `retry_service.carry_pending_lines_sync`, so what the loop delivers meanwhile
+  is not posted twice (the core specification, "Saving a state and returning to it").
+
+When to ask for the standstill, how long to wait, and how to undo it where staging fails is core's
+(`core.md`, "Staging stands the bot still, in one function"). The service is pinned in
+`test_standstill.py`, the refusal in `tests/repository/test_one_league_server.py`, and the
+constraints a later reader might tune away here:
+
+| Constraint | Stated in | Pinned by |
+|---|---|---|
+| Standing still never cuts off the job in hand: it waits up to its limit and says whether the lanes went quiet, the queue still either way | `ChangeQueue.stand_still` | `test_standing_still_waits_for_the_job_in_hand_and_runs_no_other`, `test_standing_still_gives_up_after_its_limit` |
+| An ask that was saving as the queue stood still has saved, and every later one meets the flag under the asking lock | `ChangeQueue.stand_still` | `test_an_ask_past_the_hold_meets_the_flag_under_the_asking_lock` |
+| A resume lifts only the hold the standstill put in place, leaving the start-up's to the sweep | `ChangeQueue.resume` | `test_resuming_leaves_the_start_up_hold_in_place` |
+| The scheduler's release resumes only what its hold paused, and a `paused()` block's end resumes nothing under a hold | `SchedulerService.hold`, `release` | `test_release_resumes_only_a_scheduler_the_hold_paused`, `test_a_held_scheduler_stays_held_after_a_paused_block` |
+| A hold taken inside an open `paused()` block takes its pause over, and a release while it is still open hands the pause back to the block | `SchedulerService.hold`, `release` and `paused` | `test_a_hold_taken_inside_a_paused_block_outlasts_it`, `test_a_release_inside_a_paused_block_leaves_the_resume_to_the_block` |
+
 ### Settings
 
 Every settings command, core's and each module's, declares a `Setting`, and `setting_change`
@@ -352,6 +415,9 @@ before it, from reading the settings to connecting, is the entry point's (`core.
 - **The hold is released when the sweep has asked its own**, on leaving `sweeping()`, and again in
   an outer `finally`, so a scheduler that cannot start does not leave every request waiting for the
   rest of the run.
+- **The entry point's notes are posted first.** `start_up` takes the lines the entry point owes the
+  log channel, an abandoned restore among them, and posts each once, contained like a step, before
+  the scheduler starts (`architecture.md`, "Start-up runs once, in one function", step 2).
 - **The queue's start follows the sweep.** `ChangeQueue.start` registers the stop notice's view,
   leaves every stopped job stopped, delivers lines never tried, posts any stop notice not
   saved, and starts the dispatcher.

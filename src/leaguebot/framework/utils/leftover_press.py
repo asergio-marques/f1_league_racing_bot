@@ -54,7 +54,7 @@ import discord
 from discord.ui.view import ViewStore
 
 from leaguebot.framework.utils.background import start_background
-from leaguebot.framework.utils.interaction_errors import describe, report_failure
+from leaguebot.framework.utils.interaction_errors import control_named, describe, report_failure
 from leaguebot.framework.utils.league_bot import LeagueBot, bot_of
 from leaguebot.framework.utils.league_server import admits
 from leaguebot.framework.utils.log_lines import record_refusal, refuse
@@ -75,21 +75,6 @@ _REASON = "this is no longer in use"
 _STARTING_REASON = "the bot is starting"
 
 
-def _control_named(interaction: discord.Interaction) -> str:
-    """The control pressed as the log channel names it: a button's label, a menu's placeholder, or
-    the control's id where the message shows neither."""
-    custom_id = str(dict(interaction.data or {}).get("custom_id", ""))
-    message = interaction.message
-    for row in () if message is None else message.components:
-        for component in getattr(row, "children", ()):
-            if getattr(component, "custom_id", None) != custom_id:
-                continue
-            name = getattr(component, "label", None) or getattr(component, "placeholder", None)
-            if name:
-                return str(name)
-    return custom_id
-
-
 async def answer_leftover_press(
     interaction: discord.Interaction, *, starting: bool = False
 ) -> None:
@@ -99,7 +84,7 @@ async def answer_leftover_press(
     be live once it is over, so the member is told privately to try again, and the message and its
     buttons are left as they are.
     """
-    what = f"a press of `{_control_named(interaction)}`"
+    what = f"a press of `{control_named(interaction)}`"
     try:
         if not await admits(bot_of(interaction), interaction, while_unclaimed=False):
             return

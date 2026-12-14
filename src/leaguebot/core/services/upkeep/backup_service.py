@@ -34,7 +34,9 @@ import shutil
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from enum import Enum
 from pathlib import Path
+from leaguebot.framework.services.posting.retry_service import carry_pending_lines_sync
 from leaguebot.framework.services.queue.queue_records import (
     carry_job_numbering,
     empty_queue_in,
@@ -357,24 +359,13 @@ def discard(db_path: str | Path, jobstore_path: str | Path) -> bool:
     return removed
 
 
-def stage_restore(db_path: str | Path, jobstore_path: str | Path) -> None:
-    """Verify the backup, keep what is live, and stage the swap for the next startup.
+def check_restorable(db_path: str | Path, jobstore_path: str | Path) -> None:
+    """Raise `BackupError`, saying why, unless the saved backup can be restored.
 
-    Nothing live is replaced here — see the module docstring on why the swap belongs to
-    startup. What *is* done now is the checking, so a manager learns their backup is
-    unusable while they still have the working database, rather than after it is gone.
-
-    **Staging is all or nothing.** If a copy fails, both staged names are removed (whichever
-    call wrote them, an earlier staging awaiting a restart included) and a `BackupFault` is
-    raised, so the caller may say nothing was restored. Any other error reaches the caller as
-    it is, including a staged file that cannot be removed.
-
-    **A backup with no scheduler half stages an empty scheduler database** beside the league
-    one, so the restart replaces the live scheduler with one holding no job, and the restored
-    league runs with none it did not have when it was saved. The file is a real, non-empty
-    one: only its header page is written (`PRAGMA user_version`), the connection closed
-    explicitly so Windows can rename it, and the scheduler creates its table on it at start.
-    The live scheduler is kept in its pre-restore copy first, as ever.
+    The league backup must be there and readable, and the scheduler's too where it was saved:
+    asked first by `stage_restore`, and by whoever would stand the bot still for a restore before
+    that, so that a backup nothing can restore costs the league no standstill. Nothing is copied
+    or changed.
     """
     league_backup = backup_path(db_path)
     if not league_backup.is_file():
@@ -395,6 +386,51 @@ def stage_restore(db_path: str | Path, jobstore_path: str | Path) -> None:
             "database, so it will not be restored."
         )
 
+
+def unstage(db_path: str | Path, jobstore_path: str | Path) -> bool:
+    """Remove both staged files and their `-wal` and `-shm`, and say whether none is left.
+
+    How a staging that failed after the bot stood still is undone, so that the bot may carry on:
+    a staged file left beside a live database would be swapped in at the next start. Every file is
+    tried whatever becomes of the others, each fault logged and none raised. False means a staged
+    file could not be removed: the caller keeps the bot still until it is restarted, and the start
+    then swaps in or discards what is left (`apply_staged_restore`). Asked with nothing staged, it
+    is True.
+    """
+    left = False
+    for live in (Path(db_path), Path(jobstore_path)):
+        staged = staged_path(live)
+        for path in (staged, *_side_files(staged)):
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:  # noqa: PERF203 — one file failing must not keep the others
+                log.exception("backup: could not remove the staged file %s", path)
+                left = True
+    return not left
+
+
+def stage_restore(db_path: str | Path, jobstore_path: str | Path) -> None:
+    """Verify the backup, keep what is live, and stage the swap for the next startup.
+
+    Nothing live is replaced here — see the module docstring on why the swap belongs to
+    startup. What *is* done now is the checking, so a manager learns their backup is
+    unusable while they still have the working database, rather than after it is gone.
+
+    **Staging is all or nothing.** If a copy fails, both staged names are removed (whichever
+    call wrote them, an earlier staging awaiting a restart included) and a `BackupFault` is
+    raised, so the caller may say nothing was restored. Any other error reaches the caller as
+    it is, including a staged file that cannot be removed.
+
+    **A backup with no scheduler half stages an empty scheduler database** beside the league
+    one, so the restart replaces the live scheduler with one holding no job, and the restored
+    league runs with none it did not have when it was saved. The file is a real, non-empty
+    one: only its header page is written (`PRAGMA user_version`), the connection closed
+    explicitly so Windows can rename it, and the scheduler creates its table on it at start.
+    The live scheduler is kept in its pre-restore copy first, as ever.
+    """
+    check_restorable(db_path, jobstore_path)
+    league_backup = backup_path(db_path)
+    jobstore_backup = backup_path(jobstore_path)
     staged = (staged_path(db_path), staged_path(jobstore_path))
     try:
         # What is live now, kept before anything is staged: a restore nobody wanted is
@@ -432,14 +468,42 @@ def _write_empty_database(path: Path) -> None:
         connection.close()
 
 
-def apply_staged_restore(db_path: str | Path, jobstore_path: str | Path) -> bool:
-    """Swap any staged files into place. Returns whether anything was swapped.
+class StagedRestore(Enum):
+    """What the start's swap did: nothing was staged, the staged pair replaced the live one, or the
+    restore was abandoned and nothing was replaced."""
+
+    NOTHING = "nothing"
+    APPLIED = "applied"
+    ABANDONED = "abandoned"
+
+
+#: The log channel's line for a restore the start abandoned. The start hands it to the start-up,
+#: which posts it as the bot comes up (the framework takes plain lines and imports nothing of core).
+RESTORE_ABANDONED_LINE = (
+    "⚠️ The restore staged before this restart was abandoned: one of its two files was missing "
+    "or could not be read, so both were discarded and nothing was restored."
+)
+
+
+def apply_staged_restore(db_path: str | Path, jobstore_path: str | Path) -> StagedRestore:
+    """Swap the staged pair into place, or discard it, and say which was done.
 
     **Called at startup, before a single service is constructed.** That is the one moment
     nothing holds a connection to either database, which is what makes the swap safe. No
     connection is idle to be lent at that moment either: the pool is filled only once the bot
     uses the database, and a caller that swapped files later would first empty it with
     `close_connections`, an idle connection otherwise reading the file it opened.
+
+    **Both databases or neither.** Staging writes the pair together, so a start that finds one
+    staged file without the other, or one it cannot read, finds a restore that was not staged
+    whole. Both staged files are then discarded, neither is swapped in, and the restore is
+    abandoned: recorded in the host's log, and returned as `StagedRestore.ABANDONED` for the start
+    to have `RESTORE_ABANDONED_LINE` posted to the log channel as the bot comes up. Nothing staged
+    at all is `NOTHING`. The pair is checked before either file moves, so no restore is half made
+    by what could have been seen. **A stop in the instant between the two renames** below is the
+    one way left to a half-applied restore: the next start finds the scheduler's staged file alone
+    and discards it, leaving the new league database beside the old scheduler, which a second
+    restore puts right.
 
     The WAL and shared-memory files of the database being replaced are removed with it. A
     stale `-wal` beside a different database is not merely useless — SQLite would try to
@@ -458,31 +522,41 @@ def apply_staged_restore(db_path: str | Path, jobstore_path: str | Path) -> bool
     **A restored state carries the job numbering on.** The live database's highest job number is
     written into the staged file before the swap, so the next job is numbered above every job the
     bot has numbered and no number in the log channel names two jobs.
+
+    **A restored state keeps the log lines waiting for retry that the live database keeps.** They
+    replace the staged file's own before the swap (`carry_pending_lines_sync`): a line saved with
+    the backup may have been delivered since and would be posted twice, and a line kept since would
+    be lost.
     """
-    swapped = False
-    for live in (Path(db_path), Path(jobstore_path)):
-        staged = staged_path(live)
-        if not staged.is_file():
-            continue
+    pair = [(Path(live), staged_path(live)) for live in (db_path, jobstore_path)]
+    present = [(live, staged) for live, staged in pair if staged.is_file()]
+    if not present:
+        return StagedRestore.NOTHING
+    for _live, staged in present:
         _remove_side_files(staged)
-        if not is_readable_database(staged):
-            log.error(
-                "backup: the staged %s is not a readable database — leaving the live one "
-                "alone and discarding it",
-                staged.name,
-            )
+    unreadable = [staged.name for _live, staged in present if not is_readable_database(staged)]
+    if len(present) < len(pair) or unreadable:
+        for _live, staged in pair:
             staged.unlink(missing_ok=True)
-            continue
+            _remove_side_files(staged)
+        log.warning(
+            "backup: the staged restore was abandoned — %s — so both staged files were "
+            "discarded and the live databases left alone",
+            "one of its two files was missing" if len(present) < len(pair)
+            else f"the staged {', '.join(unreadable)} is not a readable database",
+        )
+        return StagedRestore.ABANDONED
+    for live, staged in pair:
         if live == Path(db_path):
             empty_queue_in(staged)
             if live.is_file():
                 carry_job_numbering(staged, highest_job_number(live))
+                carry_pending_lines_sync(staged, live)
         _remove_side_files(live)
         os.replace(staged, live)
         _remove_side_files(staged)
         log.info("backup: restored %s from the saved backup", live.name)
-        swapped = True
-    return swapped
+    return StagedRestore.APPLIED
 
 
 def state(db_path: str | Path) -> BackupState:

@@ -56,6 +56,7 @@ if TYPE_CHECKING:
     from leaguebot.core.services.drivers.team_service import TeamService
     from leaguebot.signup.services.wizard_service import WizardService
     from leaguebot.framework.services.queue.change_queue import ChangeQueue
+    from leaguebot.framework.services.queue.standstill import Standstill
     from leaguebot.core.services.modules.image_drawing import ImageDrawing
     from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
     from leaguebot.framework.services.posting.output_router import OutputRouter
@@ -88,6 +89,9 @@ class LeagueBot(commands.Bot):
     round_jobs: RoundJobs
     output_router: OutputRouter
     change_queue: ChangeQueue
+    #: Holds the scheduler and the change queue still while a restore waits for its restart; the
+    #: server lookup refuses what it is asked meanwhile (`admits`).
+    standstill: Standstill
     driver_service: DriverService
     team_service: TeamService
     placement_service: PlacementService

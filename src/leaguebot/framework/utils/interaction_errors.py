@@ -190,6 +190,21 @@ def describe_form(modal: Any) -> str:
     return f"the “{title}” form" if title else f"the `{type(modal).__name__}` form"
 
 
+def control_named(interaction: discord.Interaction) -> str:
+    """The control pressed as the log channel names it: a button's label, a menu's placeholder, or
+    the control's id where the message shows neither."""
+    custom_id = str(dict(interaction.data or {}).get("custom_id", ""))
+    message = interaction.message
+    for row in () if message is None else message.components:
+        for component in getattr(row, "children", ()):
+            if getattr(component, "custom_id", None) != custom_id:
+                continue
+            name = getattr(component, "label", None) or getattr(component, "placeholder", None)
+            if name:
+                return str(name)
+    return custom_id
+
+
 async def report_failure(
     interaction: discord.Interaction,
     error: BaseException,

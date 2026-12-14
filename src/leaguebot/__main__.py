@@ -1214,6 +1214,9 @@ async def build(settings: Settings) -> LeagueBot:
         settings.db_path, bot, bot.output_router, bot.league_settings, tiers=bot.config_service
     )
     hand_the_queue(bot, bot.change_queue)
+    from leaguebot.framework.services.queue.standstill import Standstill
+
+    bot.standstill = Standstill(bot.scheduler_service, bot.change_queue)
     # The moment the bot came up, by the queue's clock, recorded here once. The wiring hands that
     # one value, as a callable, to a module's handler of a timed job and to its start-up catch-up,
     # so both tell a start missed while the bot was down from one met while it is up.
@@ -1543,9 +1546,11 @@ def _sign_up_to_starting(bot: LeagueBot) -> None:
     bot.starting.subscribe(partial(image_wiring.start_up_steps, bot), module="images")
 
 
-async def _when_ready(bot: LeagueBot) -> None:
+async def _when_ready(bot: LeagueBot, *, notes: tuple[str, ...] = ()) -> None:
     """What the bot does each time discord.py reports it ready: start up, then sync its commands,
     with the `/driver` and `/signup` the test-mode flag calls for (`swap_test_mode_commands`).
+    *notes* are the lines `main` has for the log channel as the bot comes up, which the start-up
+    posts once.
 
     discord.py reports the bot ready again after a network drop it could not resume, with no
     restart. So this runs every step of the start-up through `start_up` alone, whose guard runs them
@@ -1564,6 +1569,7 @@ async def _when_ready(bot: LeagueBot) -> None:
         change_queue=bot.change_queue,
         scheduler=bot.scheduler_service,
         post_log=bot.output_router.post_log,
+        notes=notes,
     ):
         return
 
@@ -1599,10 +1605,17 @@ async def main() -> None:
     # files underneath them is safe. `/test-mode backup restore` stages and does no more,
     # precisely so that the swap can happen at this point on the next start — under a
     # service or from a terminal alike.
-    from leaguebot.core.services.upkeep.backup_service import apply_staged_restore
+    from leaguebot.core.services.upkeep import backup_service
 
-    if apply_staged_restore(settings.db_path, settings.jobstore_path):
+    restored = backup_service.apply_staged_restore(settings.db_path, settings.jobstore_path)
+    if restored is backup_service.StagedRestore.APPLIED:
         log.info("Started on a restored database.")
+    # A restore the swap abandoned is said to the log channel as the bot comes up, by the start-up
+    # (`start_up(notes=...)`), which can post it once the bot is connected.
+    notes = (
+        (backup_service.RESTORE_ABANDONED_LINE,)
+        if restored is backup_service.StagedRestore.ABANDONED else ()
+    )
 
     # Applied before the bot is built and connects, so every service meets the finished schema.
     await run_migrations(settings.db_path)
@@ -1616,7 +1629,7 @@ async def main() -> None:
 
     @bot.event
     async def on_ready() -> None:
-        await _when_ready(bot)
+        await _when_ready(bot, notes=notes)
 
     log.info("Starting bot...")
 

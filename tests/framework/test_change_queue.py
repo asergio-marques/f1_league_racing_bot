@@ -1851,7 +1851,8 @@ async def test_a_job_after_a_restored_state_is_numbered_above_every_job_before_i
 
     backup_service.stage_restore(env.db_path, jobstore)
     await close_connections()
-    assert backup_service.apply_staged_restore(env.db_path, jobstore) is True
+    applied = backup_service.apply_staged_restore(env.db_path, jobstore)
+    assert applied is backup_service.StagedRestore.APPLIED
     _queue(env, _type(steps=[_act("a", [])]))
     await _ask(env, payload={"n": 4})
 
@@ -4040,3 +4041,264 @@ async def test_a_command_answered_off_the_queue_waits_out_the_hold(env, state, w
         assert press.response.defer.await_count == 0
     assert press.response.send_message.await_count == 0
     assert press.followup.send.await_count == 0
+
+
+# ---------------------------------------------------------------------------
+# Standing still while a restore is staged (#826)
+# ---------------------------------------------------------------------------
+
+#: The reason the queue is stood still with, as restore staging gives it.
+STOOD = "⛔ A restore is waiting: the bot takes nothing until it is restarted."
+#: The reason restore staging stands the queue still with while it waits and copies, before it
+#: restates it as `STOOD` (owner, 2026-12-14).
+PREPARING = "⛔ A restore is being prepared: try again in a minute."
+
+
+def _job_in_hand(api, ran: list) -> tuple[Any, asyncio.Event, asyncio.Event]:
+    """A change type "first" whose one job says it is running, then waits to be let end, then
+    records "first" in *ran*; with the two events: running, and may end."""
+    running, may_end = asyncio.Event(), asyncio.Event()
+
+    async def _slow(_ctx):
+        running.set()
+        await may_end.wait()
+        ran.append("first")
+        return api.StepResult()
+
+    return _type("first", steps=[api.Step("f", api.StepKind.ACT, _slow)]), running, may_end
+
+
+async def test_standing_still_waits_for_the_job_in_hand_and_runs_no_other(env):
+    """A restore is being staged while the worker runs a job of one change, a second change
+    waiting behind it on the lane. Standing still does not return until that job ends, then says
+    the queue is still; the second change is never started."""
+    api = _api()
+    ran: list[str] = []
+    first, running, may_end = _job_in_hand(api, ran)
+    queue = _queue(env, first, _type(steps=[_act("a", ran)]))
+    await _ask(env, "first", origin=api.ChangeOrigin.BOT)
+    await _ask(env, origin=api.ChangeOrigin.BOT)
+
+    await maybe_await(queue.start())
+    try:
+        await asyncio.wait_for(running.wait(), 5)
+        standing = asyncio.create_task(queue.stand_still(STOOD, limit=5))
+        await _yield_to_the_loop()
+        assert not standing.done()
+
+        may_end.set()
+        assert await asyncio.wait_for(standing, 5) is True
+        await _yield_to_the_loop()
+        await asyncio.sleep(0.05)
+
+        assert ran == ["first"]
+        assert (await _states(env))[1] == "QUEUED"
+    finally:
+        may_end.set()
+        queue.resume()
+        await maybe_await(queue.stop())
+
+
+async def test_standing_still_gives_up_after_its_limit(env):
+    """The job in hand does not end within the limit: standing still gives up and says the queue
+    is not still, and the job is not cut off. Once the queue is resumed the job ends and its change
+    is done."""
+    api = _api()
+    ran: list[str] = []
+    first, running, may_end = _job_in_hand(api, ran)
+    queue = _queue(env, first)
+    await _ask(env, "first", origin=api.ChangeOrigin.BOT)
+
+    await maybe_await(queue.start())
+    try:
+        await asyncio.wait_for(running.wait(), 5)
+        assert await asyncio.wait_for(queue.stand_still(STOOD, limit=0.01), 5) is False
+        assert ran == []
+
+        queue.resume()
+        may_end.set()
+
+        async def _done() -> bool:
+            return await _states(env) == ["DONE"]
+
+        await _eventually(_done)
+    finally:
+        may_end.set()
+        await maybe_await(queue.stop())
+    assert ran == ["first"]
+
+
+async def test_an_event_s_ask_while_standing_still_is_held_and_acted_on_at_resume(env):
+    """While the queue stands still, Discord reports an event and the bot asks its change, with no
+    member's interaction. Nothing is saved and the call waits; once the queue is resumed the change
+    is saved, the call returns its id, and it runs."""
+    api = _api()
+    ran: list[str] = []
+    queue = _queue(env, _type(steps=[_act("a", ran)]))
+    assert await asyncio.wait_for(queue.stand_still(STOOD, limit=5), 5) is True
+
+    asking = asyncio.create_task(_ask(env, origin=api.ChangeOrigin.BOT))
+    await _yield_to_the_loop()
+    assert not asking.done()
+    assert await change_rows(env.db_path) == []
+
+    queue.resume()
+    asked = await asyncio.wait_for(asking, 5)
+    await run_queue(env.bot)
+
+    assert [row["id"] for row in await change_rows(env.db_path)] == [asked]
+    assert ran == ["a"]
+
+
+async def test_a_typed_message_s_ask_while_standing_still_is_dropped_and_logged_on_the_host(
+    env, caplog
+):
+    """While the queue stands still, a member's typed message (a change declaring the channel it
+    answers in) is asked for. It is dropped at once: nothing is saved, even once the queue is
+    resumed, the channel is not left waiting, the log channel says nothing, and the host log
+    names what was dropped."""
+    caplog.set_level(logging.INFO, logger="leaguebot.framework.services.queue")
+    ran: list[str] = []
+    typed = dataclasses.replace(
+        _type(steps=[_act("a", ran)]), turn_channel=lambda payload: payload["channel_id"]
+    )
+    queue = _queue(env, typed)
+    assert await asyncio.wait_for(queue.stand_still(STOOD, limit=5), 5) is True
+
+    asked = await asyncio.wait_for(
+        queue.ask("dummy", {"channel_id": 31}, actor=member(), what=WHAT), 5
+    )
+
+    assert asked is None
+    assert 31 not in queue.held_turn_channels()
+    queue.resume()
+    await run_queue(env.bot)
+    assert await change_rows(env.db_path) == []
+    assert ran == []
+    assert await _lines(env) == []
+    assert any(
+        WHAT in r.getMessage() for r in caplog.records
+        if r.name.startswith("leaguebot.framework.services.queue")
+    )
+
+
+async def test_a_member_s_ask_while_standing_still_is_refused_with_the_reason_and_recorded(env):
+    """While the queue stands still, saying a restore is being prepared, a member's request
+    admitted just before reaches the queue with its interaction. It is refused at once with that
+    reason, seen by the member alone, and one refusal line gives it in the log channel. The reason
+    is then restated as a restore waiting, and the next member's request is refused with the new
+    reason, its line giving it too. Nothing is saved, even once the queue is resumed."""
+    ran: list[str] = []
+    queue = _queue(env, _type(steps=[_act("a", ran)]))
+    assert await asyncio.wait_for(queue.stand_still(PREPARING, limit=5), 5) is True
+    interaction = member_interaction(env.bot)
+
+    asked = await asyncio.wait_for(_ask(env, interaction=interaction), 5)
+
+    assert asked is None
+    assert acknowledgement(interaction) == PREPARING
+    queue.restate(STOOD)
+    later = member_interaction(env.bot)
+    assert await asyncio.wait_for(_ask(env, interaction=later), 5) is None
+    assert acknowledgement(later) == STOOD
+    queue.resume()
+    await run_queue(env.bot)
+    assert await change_rows(env.db_path) == []
+    assert ran == []
+    first, second = await _lines(env)
+    assert first.startswith(f"⛔ {WHAT} refused for {NAMED} — ")
+    assert "restore is being prepared" in first
+    assert second.startswith(f"⛔ {WHAT} refused for {NAMED} — ")
+    assert "restore is waiting" in second
+
+
+@pytest.mark.parametrize("asked_by", ["member", "event"])
+async def test_an_ask_past_the_hold_meets_the_flag_under_the_asking_lock(env, asked_by):
+    """A request is past the hold and its check is running when the queue stands still; the check
+    then passes. A member's request is refused with the standstill's reason and nothing is saved;
+    an event's waits, is saved only once the queue is resumed, its check run again, and runs."""
+    api = _api()
+    ran: list[str] = []
+    checks: list[str] = []
+    checking, may_answer = asyncio.Event(), asyncio.Event()
+
+    async def _check(_ctx):
+        checks.append("checked")
+        checking.set()
+        await may_answer.wait()
+        return api.Verdict.go()
+
+    queue = _queue(env, _type(steps=[_act("a", ran)], check=_check))
+    interaction = member_interaction(env.bot)
+    if asked_by == "member":
+        asking = asyncio.create_task(_ask(env, interaction=interaction))
+    else:
+        asking = asyncio.create_task(_ask(env, origin=api.ChangeOrigin.BOT))
+    await asyncio.wait_for(checking.wait(), 5)
+
+    assert await asyncio.wait_for(queue.stand_still(STOOD, limit=5), 5) is True
+    may_answer.set()
+    await _yield_to_the_loop()
+    assert await change_rows(env.db_path) == []
+
+    if asked_by == "member":
+        assert await asyncio.wait_for(asking, 5) is None
+        assert acknowledgement(interaction) == STOOD
+        queue.resume()
+        await run_queue(env.bot)
+        assert await change_rows(env.db_path) == []
+        assert ran == []
+    else:
+        assert not asking.done()
+        queue.resume()
+        assert await asyncio.wait_for(asking, 5) is not None
+        assert checks == ["checked", "checked"]
+        await run_queue(env.bot)
+        assert ran == ["a"]
+
+
+async def test_a_queue_resumed_runs_what_waited(env):
+    """A change is saved, then the queue stands still before the worker starts: the worker starts
+    nothing. Once the queue is resumed the worker runs the change."""
+    api = _api()
+    ran: list[str] = []
+    queue = _queue(env, _type(steps=[_act("a", ran)]))
+    await _ask(env, origin=api.ChangeOrigin.BOT)
+    assert await asyncio.wait_for(queue.stand_still(STOOD, limit=5), 5) is True
+
+    await maybe_await(queue.start())
+    try:
+        await _yield_to_the_loop()
+        await asyncio.sleep(0.05)
+        assert ran == []
+        assert await _states(env) == ["QUEUED"]
+
+        queue.resume()
+
+        async def _done() -> bool:
+            return await _states(env) == ["DONE"]
+
+        await _eventually(_done)
+    finally:
+        await maybe_await(queue.stop())
+    assert ran == ["a"]
+
+
+async def test_resuming_leaves_the_start_up_hold_in_place(env):
+    """The queue is held for the start-up sweep, then stood still and resumed before the sweep
+    ends. An event's request still waits for the sweep, and is saved once it ends."""
+    api = _api()
+    queue = _queue(env, _type(steps=[_act("a", [])]))
+    queue.hold()
+    assert await asyncio.wait_for(queue.stand_still(STOOD, limit=5), 5) is True
+    queue.resume()
+
+    asking = asyncio.create_task(_ask(env, origin=api.ChangeOrigin.BOT))
+    await _yield_to_the_loop()
+    assert not asking.done()
+    assert await change_rows(env.db_path) == []
+
+    async with queue.sweeping():
+        pass
+    asked = await asyncio.wait_for(asking, 5)
+    assert [row["id"] for row in await change_rows(env.db_path)] == [asked]
