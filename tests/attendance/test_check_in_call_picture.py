@@ -34,6 +34,7 @@ from leaguebot.attendance.cogs.check_in_buttons import RsvpView
 from leaguebot.attendance.services.check_in import rsvp_service
 from leaguebot.image.services.aspects import image_rsvp_post
 from tests.support.change_queue import (
+    change_rows,
     discard_job,
     http_error,
     queued_log_lines,
@@ -49,6 +50,7 @@ from tests.support.season_league import (
     ongoing_league,
     round_id,
 )
+from tests.support.settings_league import last_said
 from tests.support.switches import answer_switch
 
 CHECK_IN = DIVISIONS[PRO][3].checkin
@@ -593,3 +595,35 @@ async def test_a_swap_discord_refuses_stops_the_lane_and_keeps_the_old_picture(
     written = list((after - before).elements())
     assert len(written) == 1 and "| Discard job #" in written[0], written
 
+
+@pytest.mark.parametrize("calendar", ["calendar output off", "no calendar posted"])
+async def test_a_restyle_that_redraws_only_check_in_pictures_does_not_say_calendars_are_posted_again(
+    tmp_path, monkeypatch, calendar,
+):
+    """Pro's round 3 call standing as message 7001 with its picture and the check-in picture
+    output on; either the calendar picture output off, or it on with no division's calendar
+    posted. `/images config time-zone Europe/Lisbon` is run. The reply does not say "The
+    calendars already up are being posted again."; once the queue has run, message 7001 is
+    edited with the new picture, the queue is not stopped, and the change that redrew it is the
+    one named "Drawing the standing pictures again", as the log names it."""
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch)
+    if calendar == "no calendar posted":
+        from tests.support import saves
+
+        await saves.set_aspect(league.db_path, "calendar", True)
+        await league.write("UPDATE divisions SET calendar_message_id = NULL")
+
+    asked = await _restyle(league)
+    await run_queue(league.bot)
+
+    reply = last_said(asked)
+    assert "The calendars already up are being posted again." not in reply, reply
+    assert reply.startswith("✅ Time zone set to `Europe/Lisbon`."), reply
+    drawing.assert_awaited_once()
+    call.edit.assert_awaited_once()
+    [picture] = call.edit.await_args.kwargs["attachments"]
+    assert isinstance(picture, discord.File)
+    assert [row["what"] for row in await change_rows(league.db_path)
+            if row["kind"] == "core.pictures.dates_restyled"] == [
+        "Drawing the standing pictures again"]
+    assert await stopped_job(league.db_path) is None
