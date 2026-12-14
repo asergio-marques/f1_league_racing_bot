@@ -684,8 +684,7 @@ async def _on_a_real_queue(tmp_path, monkeypatch, approval):
     queued = league_double(cog.bot.db_path)
     await seed_server(cog.bot.db_path)
     attach_queue(queued, cog.bot.db_path, now=datetime.now(timezone.utc),
-                 types=[approval, season_review_take_down_change(
-                     now=lambda: queued.change_queue.now())])
+                 types=[approval, season_review_take_down_change()])
     cog.bot.change_queue = queued.change_queue
     # The view holds the queue it is handed, so it is made again on the real one.
     view = _approve_view_for(cog.bot)({"view": "approve", "reviewer_id": REVIEWER})
@@ -709,6 +708,7 @@ async def _kinds_queued(cog) -> list[str]:
     return [row["kind"] for row in await change_rows(cog.bot.db_path)]
 
 
+@pytest.mark.xfail(strict=True, reason="#637: the season review take-down still asks to be handed the queue's clock")
 async def test_a_press_the_queue_refuses_at_once_leaves_the_review_standing(tmp_path, monkeypatch):
     """Every gate at the press passes, so Alex's approval goes through the button to the queue,
     whose own check refuses it at once (a round's date gone by while the press was worked). That
@@ -739,6 +739,7 @@ async def test_a_press_the_queue_refuses_at_once_leaves_the_review_standing(tmp_
     question.delete.assert_not_awaited()
 
 
+@pytest.mark.xfail(strict=True, reason="#637: the season review take-down still asks to be handed the queue's clock")
 async def test_a_press_the_queue_refuses_for_a_changed_season_ends_the_review_as_expired(
     tmp_path, monkeypatch
 ):

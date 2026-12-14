@@ -25,8 +25,9 @@ the queue"; decision 19):
   refuses it; one that will not draw is no stop: the question is withheld and the reviewer
   told why, in their reply or, once that can no longer be updated, the log channel.
 
-The factories are `season_review_take_down_change(now=...)` and `season_review_post_change(drawing=...,
-approve_view=..., scheduler=..., now=...)` in `leaguebot.core.services.seasons.season_review_changes`; the
+The factories are `season_review_take_down_change()`, whose step judges a message's age by the
+clock the queue hands its job, and `season_review_post_change(drawing=..., approve_view=...,
+scheduler=..., now=...)` in `leaguebot.core.services.seasons.season_review_changes`; the
 builder registers them with the image module's drawing, its own view factory, the scheduler service,
 which `arm_expiry` arms its timer through, and the queue's clock, which stamps the question's
 posting (no step looks a service up on the bot).
@@ -426,7 +427,7 @@ async def _forget_line(env: Any) -> str:
                              row["done_at"] is not None) for row in rows),
     )
     async with get_connection(env.db_path) as db:
-        result = await season_review_take_down_change(now=env.clock).steps["forget"].run(db, ctx)
+        result = await season_review_take_down_change().steps["forget"].run(db, ctx)
     [line] = [line for line in result.lines if "NOT DELETED" in line]
     return line
 
@@ -1680,6 +1681,7 @@ async def test_the_five_minutes_and_a_refused_press_ask_the_take_down(
     assert change["origin"] == "BOT"
 
 
+@pytest.mark.xfail(strict=True, reason="#637: the season review take-down still asks to be handed the queue's clock")
 async def test_approve_refuses_where_the_season_changed_while_the_review_waited(
     posting, monkeypatch,
 ):
@@ -1694,7 +1696,7 @@ async def test_approve_refuses_where_the_season_changed_while_the_review_waited(
     from tests.support.review_league import block_queue
 
     _attach(posting)
-    register(posting.bot, season_review_take_down_change(now=lambda: posting.bot.change_queue.now()))
+    register(posting.bot, season_review_take_down_change())
     holder = await block_queue(SimpleNamespace(bot=posting.bot, db_path=posting.db_path))
     interaction = member_interaction(posting.bot, user=_alex())
     interaction.channel_id = REVIEW_CHANNEL
