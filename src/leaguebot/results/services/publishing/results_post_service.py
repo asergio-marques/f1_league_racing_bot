@@ -921,8 +921,8 @@ async def produce_standings(
     championships are composed into drawings (`standings_drawing_composer`, its names read through
     core's readers and *driver_names_read*, the hook signup answers) and *drawing* (the image
     module's, which the posting jobs are handed) draws the PNGs of those wanted, which
-    this posts each under the heading and the lifecycle label and names the messages each
-    replaces. A picture that Discord refuses goes out as its text section in the same try, with
+    this posts each with no message text (the picture draws the heading and the label itself;
+    the text form keeps them) and names the messages each replaces. A picture that Discord refuses goes out as its text section in the same try, with
     the refusal on the table for the job to say so. The textual message below is then composed of
     whichever championships did *not* draw — one section, or neither, or both.
 
@@ -1037,7 +1037,7 @@ async def produce_standings(
                     try:
                         message_id = await post_standing(
                             standings_channel,
-                            f"{heading}\n{label}" if occasion.names_a_round else None,
+                            None,
                             mentions=discord.AllowedMentions.none(), file=file,
                         )
                     except UPLOAD_FAULTS as exc:

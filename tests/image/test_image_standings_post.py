@@ -1492,9 +1492,7 @@ async def _boundary(tmp_path, occasion, **previous):
 
 @pytest.mark.parametrize("occasion_name", [
     "SEASON_OPENING",
-    pytest.param("AFTER_ROUND", marks=pytest.mark.xfail(
-        strict=True, reason="#719: a round's standings pictures still carry its heading and label",
-    )),
+    "AFTER_ROUND",
     "SEASON_FINAL",
 ])
 async def test_a_standings_picture_carries_no_message_text(tmp_path, occasion_name):
