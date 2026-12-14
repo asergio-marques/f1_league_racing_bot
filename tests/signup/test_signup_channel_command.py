@@ -368,7 +368,6 @@ async def test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_befor
     await _assert_one_refusal_line(league, "/signup channel", said.removeprefix("❌ "))
 
 
-
 async def test_signup_channel_takes_a_channel_where_the_bot_lacks_only_embed_links(tmp_path):
     """Signup spec: the signups-open post is plain text (#825), so the signup channel does not
     need Embed Links. The league's signup channel is 650 and the manager moves it to 700, where
