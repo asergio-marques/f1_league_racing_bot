@@ -147,20 +147,21 @@ def _what_was_tried(interaction: discord.Interaction) -> str:
     return describe(interaction)
 
 
-async def _refused_while_still(client: LeagueBot, interaction: discord.Interaction) -> bool:
-    """Whether the bot stands still for a staged restore, and *interaction* was refused for it.
+async def _refused_while_still(reason: str | None, interaction: discord.Interaction) -> bool:
+    """Whether the bot stands still for a staged restore (*reason* is its reason, None where it
+    does not), and *interaction* was refused for it.
 
-    The member is answered with the standstill's reason, and one refusal line goes to the log
-    channel, through `refuse`. An autocomplete is refused by offering nothing, and recorded
-    nowhere: Discord accepts no message in reply to one.
+    The member is answered with *reason*, and one refusal line goes to the log channel, through
+    `refuse`. An autocomplete is refused by offering nothing, and recorded nowhere: Discord
+    accepts no message in reply to one. The caller reads the standstill off the bot, so that this
+    helper reaches nothing through it.
     """
-    standstill = getattr(client, "standstill", None)
-    if standstill is None or not standstill.active:
+    if reason is None:
         return False
     if interaction.type is not discord.InteractionType.autocomplete:
         from leaguebot.framework.utils.log_lines import refuse
 
-        await refuse(interaction, standstill.reason, what=_what_was_tried(interaction))
+        await refuse(interaction, reason, what=_what_was_tried(interaction))
     return True
 
 
@@ -187,11 +188,13 @@ async def admits(
     the body writes can find its member there if the log channel cannot take it.
     """
     league = await client.league_settings.get_league_server_id()
+    standstill = getattr(client, "standstill", None)
+    still_for = standstill.reason if standstill is not None and standstill.active else None
     if league is None:
         # A direct message is refused too, where a view asks: a press in one acts on the
         # league's data as surely as a press in a server does.
         if while_unclaimed:
-            if await _refused_while_still(client, interaction):
+            if await _refused_while_still(still_for, interaction):
                 return False
             answer_for(interaction)
             return True
@@ -203,7 +206,7 @@ async def admits(
         )
     elif interaction.guild_id is None or interaction.guild_id == league:
         # Outside a server the tier guards, or the view's own checks, decide.
-        if await _refused_while_still(client, interaction):
+        if await _refused_while_still(still_for, interaction):
             return False
         answer_for(interaction)
         return True
