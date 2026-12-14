@@ -458,6 +458,8 @@ async def test_a_notice_channel_deleted_stops_the_queue_and_goes_through_once_it
     "retried",
     pytest.param("discarded", marks=pytest.mark.xfail(strict=True, reason=_NAMED_BY_LINK)),
     pytest.param(_RENAMED, marks=pytest.mark.xfail(strict=True, reason=_NAMED_BY_LINK)),
+    pytest.param("discarded with two left",
+                 marks=pytest.mark.xfail(strict=True, reason=_NAMED_BY_LINK)),
 ])
 async def test_a_call_message_discord_will_not_delete_stops_the_queue_keeping_the_call_s_record(
     tmp_path, monkeypatch, cleared,
@@ -469,7 +471,9 @@ async def test_a_call_message_discord_will_not_delete_stops_the_queue_keeping_th
     message could not be deleted and must be removed by hand", with a link to 7002. Either
     way the success line carries round 3's check-in. Discarded under a name of the test's own,
     which core does not know, it is named, and the check-in written, in the same words: core
-    reads them from the job's own result, never by its name."""
+    reads them from the job's own result, never by its name. Where Discord refuses the call
+    (7001) as well, the discard names both: "2 messages could not be deleted and must be removed
+    by hand", with a link to 7001 and to 7002."""
     job = "take_down_call"
     if cleared == "discarded under another name":
         from leaguebot.attendance.services.check_in import check_in_clean_up
@@ -480,7 +484,8 @@ async def test_a_call_message_discord_will_not_delete_stops_the_queue_keeping_th
         )
         job = RENAMED_JOB
     league = await ongoing_league(tmp_path, attendance=True)
-    league.undeletable.add(CALL_MESSAGES[1])
+    refused = CALL_MESSAGES[:2] if cleared == "discarded with two left" else CALL_MESSAGES[1:2]
+    league.undeletable.update(refused)
     interaction = await _asked(league)
 
     await run_queue(league.bot)
@@ -495,8 +500,10 @@ async def test_a_call_message_discord_will_not_delete_stops_the_queue_keeping_th
         assert "Not notified" not in reply(interaction)
     else:
         await discard_job(league.bot)
-        named = ("**Pro** — check-in call: 1 message could not be deleted and must be removed "
-                 f"by hand (https://discord.test/{PRO_CH.checkin}/{CALL_MESSAGES[1]})")
+        counted = "1 message" if len(refused) == 1 else f"{len(refused)} messages"
+        links = ", ".join(f"https://discord.test/{PRO_CH.checkin}/{each}" for each in refused)
+        named = (f"**Pro** — check-in call: {counted} could not be deleted and must be removed "
+                 f"by hand ({links})")
         assert named in _not_notified(reply(interaction))
         assert f"\n  not notified: {named}" in _success_lines(league)[0]
     assert CHECKIN_LOGGED in _success_lines(league)[0]
