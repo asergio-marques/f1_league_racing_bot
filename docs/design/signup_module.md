@@ -705,20 +705,20 @@ therefore still judged on the channel, which is the very case of a row just take
 carrying no id for a side is not judged on that side.
 
 **The information message is plain text, divided where it is long.** Discord notifies no one for a
-mention inside an embed, so the ping the message ends with only reaches the base role's holders as
-message text, and the signup channel then needs no Embed Links (`POSTING_NEEDS` is View Channel and
-Send Messages). Plain text holds 2,000 characters a message, which a league with many slots
+mention inside an embed, so the message is text, as the signup specification's "Signup module
+configuration" has it, and the signup channel needs no Embed Links (`POSTING_NEEDS` is View Channel
+and Send Messages). Plain text holds 2,000 characters a message, which a league with many slots
 outruns, so `post_standing_parts` divides it between its blocks (`chunk_message` with `records`)
-and puts the Sign Up button and the ping on the last part, where a driver's eye ends. A part
-Discord refuses after others went up raises with their ids, which the job keeps, so the next try
-takes them down before it posts again, and a discard names them for deletion by hand. Every close
-plans one `delete_button` job, which takes every part down from the channel they were posted in
+and puts the Sign Up button on the last part, where a driver's eye ends. A part Discord refuses
+after others went up raises `StepFailedOnDiscord` with their ids in its `result`, which the job
+keeps, so the next try takes them down through `remove_kept` before it posts again; the
+specification's rule for a discard follows from the same kept result. Every close plans one
+`delete_button` job, which takes every part down from the channel they were posted in
 (`delete_standing_parts`, one bulk request where Discord allows). *Rejected:* the embed with only
 the ping moved to a line of message text above it, which holds a longer text in one message but
-keeps the Embed Links need and a post of two kinds. Whether the bot can ping the role is judged
-beside the posting needs (`ping_needs`: Mention @everyone, @here and All Roles, asked only where
-the role is not mentionable), so that `/signup open`, `/signup channel`, the
-switch-on, the review and the approval refuse a role that would be shown and not pinged.
+keeps the Embed Links need and a post of two kinds. Whether the bot can ping the role is a need of
+its own beside the posting needs (`ping_needs`, in `channel_uses`), so that the commands and checks
+the specification's "Enabling signup flow" names refuse a role that would be shown and not pinged.
 
 **The information message and the closed notice are the window's two standing posts**, and the
 channel always shows one or the other: an opening takes the notice down only once its message is up
