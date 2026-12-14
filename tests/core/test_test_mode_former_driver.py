@@ -156,9 +156,14 @@ _YES_NO = {True: "yes", False: "no"}
 
 
 def _doing(value: bool, name: str = "Racer") -> str:
-    return f"Setting **{name}**'s former-driver flag to **{value}**"
+    """The queue's acknowledgement of the change, naming the driver and the flag asked for as
+    "yes" or "no", never True or False (#803)."""
+    return f"Setting **{name}**'s former-driver flag to **{_YES_NO[value]}**"
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#803: the acknowledgement gives the flag as True/False, not yes/no"
+)
 @pytest.mark.parametrize(
     "former, value, named_by",
     [
@@ -181,12 +186,12 @@ async def test_the_flag_and_its_audit_entry_and_line_are_one_save(
     has; in the fifth Admin names Racer by his mention; in the sixth the driver is instead Ghost,
     a fake driver at Not Signed Up with no member behind it, named by its ID. Admin (77) runs
     `/test-mode set-former-driver` for the driver with *value*. They are answered at once with the
-    queue's acknowledgement, "Setting **<name>**'s former-driver flag to **<value>**", naming its
-    first job, and nothing is written until the queue runs the change, of kind
+    queue's acknowledgement, "Setting **<name>**'s former-driver flag to **<value>**", the value
+    as "yes" or "no", never True or False (#803), naming its first job, and nothing is written until the queue runs the change, of kind
     `core.test_mode_former_driver`. Once it has, the driver's flag reads *value*; one audit entry,
     `TEST_FORMER_DRIVER_FLAG_SET`, by Admin, on no division, stamped with the queue's clock, names
     the driver (Ghost by its test name) and the account the driver holds now (the one moved to, in
-    the third case) and records the flag before and after; the acknowledgement reads today's reply,
+    the third case) and records the flag before and after; the reply reads
     "✅ former-driver flag updated.", in words, never the column's name "former_driver", naming the
     driver and both values as "yes" or "no", never True or False; and the log channel holds the success line once, naming
     the driver and mentioning the account the driver holds now, and giving the flag in words,
@@ -398,13 +403,16 @@ async def test_a_fault_in_the_save_saves_neither_the_flag_nor_its_audit(league):
     assert await stopped_job(league.db_path) is None
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#803: the acknowledgement gives the flag as True/False, not yes/no"
+)
 async def test_the_same_ask_while_the_first_waits_is_refused_as_a_repeat(league):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The
     server is in test mode; Racer holds a profile whose flag is false. Admin (77) runs
-    `/test-mode set-former-driver` for Racer with true and is acknowledged; before the queue runs
-    it, they run it again, the same. The second is refused at once, seen by them alone, in the
-    queue's words ("... has already been asked for and has not started yet, so it was not asked
+    `/test-mode set-former-driver` for Racer with true and is acknowledged, the flag named "yes",
+    never True (#803); before the queue runs it, they run it again, the same. The second is
+    refused at once, seen by them alone, in the queue's words ("... has already been asked for and has not started yet, so it was not asked
     for again."), and the log channel takes that refusal as a line; only the one change is
     queued. The queue runs it: Racer's flag is true, with one audit entry, and the log channel
     holds the refusal and then the one success line."""
