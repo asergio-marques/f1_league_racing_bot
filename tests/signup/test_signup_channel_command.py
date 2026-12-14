@@ -20,6 +20,7 @@ configuration read from the database, the guild and the bot finding the channels
 """
 from __future__ import annotations
 
+import json
 import os
 from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock
@@ -838,6 +839,14 @@ async def _signups_open_in_the_old_channel(league) -> None:
         await db.commit()
 
 
+async def _information_parts_kept(db_path) -> list[int]:
+    """Every message of the window's information message, in order, as the configuration keeps
+    them (#825)."""
+    async with get_connection(db_path) as db:
+        cursor = await db.execute("SELECT signup_button_message_ids FROM signup_module_config")
+        return json.loads((await cursor.fetchone())[0])
+
+
 async def _sign_up_button_kept(db_path) -> tuple[int, int]:
     """The window's information message as the configuration keeps it: its id and the channel it
     was posted in."""
@@ -849,6 +858,7 @@ async def _sign_up_button_kept(db_path) -> tuple[int, int]:
         return tuple(await cursor.fetchone())
 
 
+@pytest.mark.xfail(strict=True, reason="#825: the information message is an embed, not text")
 @pytest.mark.parametrize("close_in", [
     pytest.param(None, id="no-close-time"),
     pytest.param(timedelta(days=7), id="close-time-ahead"),
@@ -899,9 +909,14 @@ async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign
         if isinstance(call.kwargs.get("view"), SignupButtonView)
     ]
     assert len(posted) == 1
-    shown = "Auto-closes" in posted[0].kwargs["embed"].description
+    assert "embed" not in posted[0].kwargs
+    text = posted[0].args[0] if posted[0].args else posted[0].kwargs["content"]
+    shown = "Auto-closes" in text
     assert shown == (close_in is not None and close_in > timedelta(0))
+    assert text.endswith(" — click below to sign up!")
+    assert [role.id for role in posted[0].kwargs["allowed_mentions"].roles] == [BASE_ROLE]
     assert await _sign_up_button_kept(league.db_path) == (901, NEW)
+    assert await _information_parts_kept(league.db_path) == [901]
     assert await stopped_job(league.db_path) is None
     assert last_said(asked).startswith("✅")
 

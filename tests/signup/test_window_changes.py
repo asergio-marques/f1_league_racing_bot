@@ -71,6 +71,8 @@ DRIVER_ROLE = 555002
 CLOSED_NOTICE = 8901
 #: The signup channel before `/signup channel` moved it, still on the server.
 OLD_SIGNUP_CHANNEL = 621
+#: Why the tests of the information message as text, in parts, fail until #825 is built.
+NOT_YET_TEXT = "#825: the information message is one embed, not plain text in parts"
 #: The permissions the bot needs on the signup channel to post the Sign Up button.
 NEEDED = ("**View Channel**", "**Send Messages**", "**Embed Links**")
 
@@ -215,11 +217,12 @@ def _refuse_posts(league: _League) -> None:
                                           text="Missing Permissions")
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET_TEXT)
 async def test_signup_open_is_acknowledged_and_posts_the_information_with_its_button(tmp_path):
     """Manager 77 runs `/signup open`. He is answered at once with an under-way line and nothing
     is posted yet. When the queue runs, one message is posted in the signup channel carrying the
-    Sign Up button and naming the league's time type in the words a driver reads, "Time Trial",
-    and his acknowledgement is updated with a ✅ outcome."""
+    Sign Up button, a plain message with no embed (#825) naming the league's time type in the
+    words a driver reads, "Time Trial", and his acknowledgement is updated with a ✅ outcome."""
     league = await _league(tmp_path)
 
     interaction = await _open(league)
@@ -231,9 +234,8 @@ async def test_signup_open_is_acknowledged_and_posts_the_information_with_its_bu
 
     [posted] = league.posts()
     assert type(posted.view).__name__ == "SignupButtonView"
-    [embed] = [call.kwargs["embed"] for call in league.signup.send.call_args_list
-               if "embed" in call.kwargs]
-    assert "\n\n**Time type:** Time Trial\n" in embed.description
+    assert not [call for call in league.signup.send.call_args_list if "embed" in call.kwargs]
+    assert "\n\n**Time type:** Time Trial\n" in posted.content
     assert updated_reply(interaction).startswith("✅")
     assert await stopped_job(league.db_path) is None
 
