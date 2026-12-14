@@ -305,7 +305,8 @@ def check_in_deletes(
     more), and gives True where a call stood, False where none did. A message already gone is as
     good as deleted. Every message is tried; where any cannot be, it raises `StepFailedOnDiscord`
     whose `result` is `{"undeleted": [ids], "links": [links]}` (the reason counting them with a proper
-    plural, and linking each), `from` the last Discord failure (none where a
+    plural, naming the round by its number and division as the league knows it, and linking each),
+    `from` the last Discord failure (none where a
     channel is gone), and leaves the call's record for the next try, which reads the ids again.
     The record is not forgotten here but by the job's record (`forget_check_in_call_on`), in the
     save that marks the job done. The answers are not touched: a repost carries them over.
@@ -344,8 +345,12 @@ def check_in_deletes(
                 cause = exc
         if left:
             counted = f"{len(left)} message{'' if len(left) == 1 else 's'}"
+            async with get_connection(bot.db_path) as db:
+                facts = await season_service.round_facts_on(db, round_id)
+            named = ("its round" if facts is None
+                     else f"round {facts.round_number} of **{facts.division_name}**")
             raise StepFailedOnDiscord(
-                f"{counted} of the check-in call for round {round_id} could not be deleted "
+                f"{counted} of the check-in call for {named} could not be deleted "
                 f"({', '.join(links)})",
                 result={"undeleted": left, "links": links},
             ) from cause
@@ -375,13 +380,14 @@ async def forget_vanished_call(
 ) -> Callable[[aiosqlite.Connection], Awaitable[None]]:
     """What a stop leaves of a check-in call nobody can see (its channel or its own message
     gone): what is left of it is deleted now, and the record it returns drops the call's record in
-    the stop's save, queueing a line naming any message that could not be deleted, for deletion
+    the stop's save, queueing a line linking each message that could not be deleted, for deletion
     by hand. Reporting never masks the stop."""
     undeleted: list[str] = []
     try:
         await check_in_deletes(ctx.bot, service)(round_id, division_id)
     except StepFailedOnDiscord as exc:
-        undeleted = [str(each) for each in (exc.result or {}).get("undeleted", [])]
+        result = exc.result or {}
+        undeleted = [str(each) for each in result.get("links") or result.get("undeleted", [])]
 
     async def forget(db: aiosqlite.Connection) -> None:
         await forget_check_in_call_on(db, round_id, division_id)
