@@ -112,7 +112,6 @@ STANDING = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="#759: no check of whether a round's banner stands last")
 @pytest.mark.parametrize("banners, stands_last", STANDING)
 async def test_a_round_s_banner_stands_last_only_where_no_later_banner_stands_in_its_channel(
     tmp_path, banners, stands_last,

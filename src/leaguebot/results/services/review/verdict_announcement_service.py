@@ -313,6 +313,54 @@ async def _banners_of(db_path: str, round_id: int) -> list[tuple[str, int]]:
         return await _banners_of_on(db, round_id)
 
 
+async def _round_banner_stands_last_on(db: aiosqlite.Connection, round_id: int) -> bool:
+    """Whether *round_id*'s latest banner is the last one standing in its division's verdicts
+    channel, judged from the records of the banners posted and read on *db*.
+
+    True only where the round's latest recorded banner is in the channel the division posts its
+    verdicts in now, and no banner recorded in that channel has a larger message id (a later
+    message). A sanction card posted at the foot of the channel then reads as the round's own. A
+    round with no banner, or one whose banner is in a channel the division no longer uses, is
+    False. Message ids are compared as numbers.
+
+    Nothing is asked of Discord: a banner deleted by hand still counts, and a message posted by
+    hand is not seen, which only the card's looks pay for. The division is core's to read
+    (`season_service.round_facts_on`); the channel is results' own.
+    """
+    banners = await _banners_of_on(db, round_id)
+    if not banners:
+        return False
+    facts = await season_service.round_facts_on(db, round_id)
+    if facts is None:
+        return False
+    cursor = await db.execute(
+        "SELECT penalty_channel_id FROM division_results_config WHERE division_id = ?",
+        (facts.division_id,),
+    )
+    row = await cursor.fetchone()
+    if row is None or row["penalty_channel_id"] is None:
+        return False
+    channel_id, message_id = banners[-1]
+    if str(channel_id) != str(row["penalty_channel_id"]):
+        return False
+    cursor = await db.execute(
+        "SELECT message_id FROM verdict_banner_messages WHERE channel_id = ?", (channel_id,)
+    )
+    for other in await cursor.fetchall():
+        try:
+            if int(other["message_id"]) > message_id:
+                return False
+        except (TypeError, ValueError):
+            continue
+    return True
+
+
+async def _round_banner_stands_last(db_path: str, round_id: int) -> bool:
+    """`_round_banner_stands_last_on`, on a connection of its own to *db_path*."""
+    async with get_connection(db_path) as db:
+        return await _round_banner_stands_last_on(db, round_id)
+
+
 async def _mark_banner_over_sanction_on(db: aiosqlite.Connection, banner_id: int) -> None:
     """Note that the banner *banner_id* heads a sanction card, on *db*; commits nothing."""
     await db.execute(
