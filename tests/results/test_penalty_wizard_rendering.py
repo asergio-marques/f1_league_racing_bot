@@ -320,6 +320,56 @@ async def test_a_review_names_a_test_driver_by_mention_and_test_name_and_a_real_
 
     assert named == {DRIVER_A: f"<@{DRIVER_A}> (Test Lewis)", DRIVER_B: f"<@{DRIVER_B}>"}
 
+
+def _pardon_of(driver: int) -> StagedPardon:
+    return StagedPardon(
+        driver_user_id=driver, driver_profile_id=1, attendance_id=driver,
+        pardon_type="ABSENT", justification="Power cut", grantor_id=77,
+    )
+
+
+@pytest.mark.parametrize("staged_as, render, fake_line, real_line", [
+    pytest.param(
+        "staged", _render_prompt_content,
+        f"  1. <@{DRIVER_A}> (Test Lewis) | Race | **+5s**",
+        f"  2. <@{DRIVER_B}> | Race | **+5s**",
+        id="penalty-prompt-penalty",
+    ),
+    pytest.param(
+        "staged_pardons", _render_prompt_content,
+        f"  • <@{DRIVER_A}> (Test Lewis) — **Absence**",
+        f"  • <@{DRIVER_B}> — **Absence**",
+        id="penalty-prompt-pardon",
+    ),
+    pytest.param(
+        "staged_appeals", _render_appeals_prompt_content,
+        f"  1. <@{DRIVER_A}> (Test Lewis) | Race | **+5s**",
+        f"  2. <@{DRIVER_B}> | Race | **+5s**",
+        id="appeals-prompt-correction",
+    ),
+])
+async def test_a_test_driver_is_named_beside_the_mention_on_every_staged_list(
+    tmp_path, staged_as, render, fake_line, real_line
+):
+    """A driver test mode created has no Discord account, so a mention alone shows as an unknown
+    user, and a list of them as a column of unknown users. Every staged list of both reviews —
+    the penalties, the pardons and the corrections — names one by its test name beside the
+    mention, and a real driver by mention alone (#706)."""
+    db_path = await _make_db(tmp_path, test_names={DRIVER_A: "Test Lewis"})
+    state = _state_for(db_path)
+    if staged_as == "staged_pardons":
+        state.staged_pardons = [_pardon_of(DRIVER_A), _pardon_of(DRIVER_B)]
+    else:
+        setattr(state, staged_as, [
+            StagedPenalty(DRIVER_A, SessionType.FEATURE_RACE, "TIME", 5),
+            StagedPenalty(DRIVER_B, SessionType.FEATURE_RACE, "TIME", 5),
+        ])
+
+    lines = (await render(state)).split("\n")
+
+    assert any(line.startswith(fake_line) for line in lines)
+    assert any(line.startswith(real_line) for line in lines)
+
 async def test_no_staged_penalties_says_so(tmp_path):
     db_path = await _make_db(tmp_path)
 

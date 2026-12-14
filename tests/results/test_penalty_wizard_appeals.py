@@ -76,16 +76,19 @@ def _correction(
 
 @pytest.fixture(autouse=True)
 def _no_driver_changed_account(monkeypatch):
-    """No driver here has changed account, so the prompt names each as staged (issue #243).
+    """No driver here has changed account or was created by test mode, so the prompt names each
+    by the mention of the account staged (issues #243, #706).
 
-    The state points at no real database; the account map the prompt reads is the one query
-    it makes, and naming by the current account is pinned in `test_add_penalty_modal.py`.
+    The state points at no real database; how a driver is named is the one read the prompt
+    makes. Naming by the current account is pinned in `test_add_penalty_modal.py`, and a test
+    driver by its test name in `test_penalty_wizard_rendering.py`.
     """
     import leaguebot.results.services.review.appeals_review_views as appeals_review_views
 
-    monkeypatch.setattr(
-        appeals_review_views, "current_account_map_for_division", AsyncMock(return_value={})
-    )
+    async def _by_mention(_state, driver_user_ids):
+        return {uid: f"<@{uid}>" for uid in driver_user_ids}
+
+    monkeypatch.setattr(appeals_review_views, "_named_drivers", _by_mention)
 
 
 def _state(*, appeals=(), prompt_id: int | None = PROMPT_ID, channel=...):

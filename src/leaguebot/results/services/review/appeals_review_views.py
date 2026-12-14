@@ -14,12 +14,10 @@ import discord
 
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
 from leaguebot.results.services.review.review_message_parts import redraw_in_parts, standing_parts
-from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import ChangeOrigin, StepFailedOnDiscord
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.change_types import Ahead
 from leaguebot.framework.utils.channels import as_text_channel
-from leaguebot.core.services.drivers.driver_service import current_account_map_for_division
 from leaguebot.framework.services.posting.one_shot_view import OneShotView
 from leaguebot.framework.utils.league_server import LeagueView, guild_of
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
@@ -42,6 +40,7 @@ from leaguebot.results.services.review.penalty_review_views import (
 from leaguebot.results.services.review.review_driver_choices import results_drivers
 from leaguebot.results.services.review.review_state import (
     PenaltyReviewState,
+    _named_drivers,
     _pen_label,
     _shown,
     _staged_named,
@@ -70,15 +69,13 @@ async def _render_appeals_prompt_content(state: PenaltyReviewState) -> str:
             "channels in round order."
         )
     if state.staged_appeals:
-        async with get_connection(state.db_path) as db:
-            current_of = await current_account_map_for_division(db, state.division_id)
+        named = await _named_drivers(state, (sp.driver_user_id for sp in state.staged_appeals))
         lines.append(f"**Staged Corrections ({len(state.staged_appeals)}):**")
         for i, sp in enumerate(state.staged_appeals, 1):
             pl = _pen_label(sp)
             sl = session_label(sp.session_type, is_sprint=state.is_sprint)
-            shown = current_of.get(sp.driver_user_id, sp.driver_user_id)
             lines.append(
-                f"  {i}. <@{shown}> | {sl} | **{pl}**  ← Remove #{i} below"
+                f"  {i}. {named[sp.driver_user_id]} | {sl} | **{pl}**  ← Remove #{i} below"
             )
     else:
         lines.append(
