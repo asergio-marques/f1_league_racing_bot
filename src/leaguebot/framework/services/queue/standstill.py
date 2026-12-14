@@ -39,7 +39,7 @@ class Standstill:
 
     async def stand_still(self, reason: str, *, limit: float) -> bool:
         """Stand still with *reason*: hold the scheduler, then stand the queue still, waiting up
-        to *limit* seconds for the change in hand, and say whether it finished in time.
+        to *limit* seconds for the job in hand, and say whether it finished in time.
 
         The bot stands still either way, so that a caller that gives up on a late finish calls
         :meth:`resume`; nothing is cut off."""

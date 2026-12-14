@@ -9,10 +9,10 @@ staging would miss it. So the bot stands still first, then keeps what is live, t
 
 1. The backup is checked (`backup_service.check_restorable`). One that nothing can restore is
    refused before the bot stops, so a refusal costs the league nothing.
-2. The bot stands still, waiting at most `STANDSTILL_LIMIT_SECONDS` for the change in hand to
-   finish, every refusal meanwhile saying a restore is being prepared (`PREPARING_REASON`).
-   Past that nothing is restored and the bot carries on: a change in hand is never cut off to
-   let a restore through.
+2. The bot stands still, waiting at most `STANDSTILL_LIMIT_SECONDS` for the job in hand to
+   finish, the rest of its change waiting, every refusal meanwhile saying a restore is being
+   prepared (`PREPARING_REASON`). Past that nothing is restored and the bot carries on: a job in
+   hand is never cut off to let a restore through.
 3. The live databases are copied aside and the restore staged (`backup_service.stage_restore`),
    in a worker thread: the copy of a large database must not freeze the bot's loop, which still
    answers (with its refusals) while it runs.
@@ -26,7 +26,8 @@ the bot did meanwhile: it takes nothing until it is restarted, and says to resta
 nobody foresaw is undone the same way and then raised again, for the caller's catch-all to report.
 
 **The limit is the owner's decision** (a minute), and one value both the wait and the reply
-quote: a change in hand that outlasts it is no fault, so the outcome is a refusal's, not a failure's.
+quote: a job in hand that outlasts it is no fault, so the outcome is a refusal's, not a
+failure's.
 """
 
 from __future__ import annotations
@@ -45,10 +46,10 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-#: How long staging waits for the change in hand before it gives up and the bot carries on.
+#: How long staging waits for the job in hand before it gives up and the bot carries on.
 STANDSTILL_LIMIT_SECONDS = 60
 
-#: What every refusal says while staging waits for the change in hand and copies: the bot carries
+#: What every refusal says while staging waits for the job in hand and copies: the bot carries
 #: on within a minute, or the restore is staged.
 PREPARING_REASON = "⛔ A restore is being prepared: try again in a minute."
 
@@ -63,7 +64,7 @@ class RestoreKind(enum.Enum):
     STAGED = enum.auto()
     #: The backup cannot be restored, and `reason` says why; the bot carries on.
     REFUSED = enum.auto()
-    #: A change in hand did not finish within the limit; nothing was restored, the bot carries on.
+    #: A job in hand did not finish within the limit; nothing was restored, the bot carries on.
     NOT_STILL = enum.auto()
     #: Staging failed and was undone, `fault` says how; nothing was restored, the bot carries on.
     FAILED_RESUMED = enum.auto()
@@ -114,7 +115,7 @@ async def stage_standing_still(
         standstill.restate(STANDSTILL_REASON)
         return RestoreOutcome(RestoreKind.FAILED_STILL, fault=fault)
     except backup_service.BackupError as exc:
-        # The backup went bad after it was checked, while the bot waited for the change in hand.
+        # The backup went bad after it was checked, while the bot waited for the job in hand.
         standstill.resume()
         return RestoreOutcome(RestoreKind.REFUSED, reason=str(exc))
     except BaseException:  # noqa: BLE001 — undone and raised again, even a cancellation
