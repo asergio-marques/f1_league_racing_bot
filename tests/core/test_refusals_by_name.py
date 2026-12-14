@@ -282,31 +282,16 @@ CATCHES = [
         id="driver unassign check",
     ),
     pytest.param(_team_check("team_add_change", _TEAM_ADDED), id="team add check"),
-    pytest.param(_team_save("team_add_change", _TEAM_ADDED), id="team add save",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-                 )),
+    pytest.param(_team_save("team_add_change", _TEAM_ADDED), id="team add save"),
     pytest.param(_team_check("team_remove_change", _TEAM_REMOVED), id="team remove check"),
-    pytest.param(_team_save("team_remove_change", _TEAM_REMOVED), id="team remove save",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-                 )),
+    pytest.param(_team_save("team_remove_change", _TEAM_REMOVED), id="team remove save"),
     pytest.param(_team_check("team_modify_change", _TEAM_RENAMED), id="team modify check"),
     pytest.param(_team_save("team_modify_change", _TEAM_ROLE_GARBLED),
-                 id="team modify save, a role id no number",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-                 )),
+                 id="team modify save, a role id no number"),
     pytest.param(_team_save("team_reserve_role_change", _RESERVE_ROLE_GARBLED),
-                 id="team reserve role save, a role id no number",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-                 )),
+                 id="team reserve role save, a role id no number"),
     pytest.param(_reassign_checked, id="driver reassign check"),
-    pytest.param(_reassign_merge_hook_faulted, id="driver reassign save, a merge hook's fault",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-                 )),
+    pytest.param(_reassign_merge_hook_faulted, id="driver reassign save, a merge hook's fault"),
     pytest.param(_tiers_checked, id="season approval's tier check"),
 ]
 

@@ -628,7 +628,6 @@ async def test_a_discarded_deletion_of_an_earlier_forecast_part_is_named(tmp_pat
     ],
     ids=["check-in notice", "forecast note", "results note", "standings note"],
 )
-@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_a_notice_stops_where_the_league_s_server_is_not_in_the_cache(
     module: str, steps_of: str, job: str, tmp_path: Any
 ) -> None:

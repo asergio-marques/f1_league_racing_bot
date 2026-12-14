@@ -1847,7 +1847,6 @@ async def test_each_discarded_post_is_named_under_not_everything_could_be_done(
     [("opening_standings", "Pro"), ("opening_sheet", "Am")],
     ids=["results' opening standings", "attendance's opening sheet"],
 )
-@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_an_opening_post_stops_where_the_league_s_server_is_not_in_the_cache(
     job: str, division: str, tmp_path: Any
 ) -> None:

@@ -149,22 +149,10 @@ async def _window_closed(tmp_path, monkeypatch) -> None:
 
 #: One case per catch: the save it guards, and how a bug's `ValueError` is raised inside it.
 CATCHES = [
-    pytest.param(_with_garbled_state(_correction_chosen), id="correction choice",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-                 )),
-    pytest.param(_with_garbled_state(_correction_lapsed), id="correction lapse",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-                 )),
-    pytest.param(_with_garbled_state(_member_left), id="member left",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-                 )),
-    pytest.param(_window_closed, id="window close",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-                 )),
+    pytest.param(_with_garbled_state(_correction_chosen), id="correction choice"),
+    pytest.param(_with_garbled_state(_correction_lapsed), id="correction lapse"),
+    pytest.param(_with_garbled_state(_member_left), id="member left"),
+    pytest.param(_window_closed, id="window close"),
 ]
 
 
@@ -305,22 +293,10 @@ async def _close_after_one_moved_on(tmp_path, monkeypatch) -> None:
 
 #: One case per catch: the save, where the state machine refuses the driver's move inside it.
 MOVED_ON = [
-    pytest.param(_choice_after_moving_on, id="correction choice",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-                 )),
-    pytest.param(_lapse_after_moving_on, id="correction lapse",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-                 )),
-    pytest.param(_leaving_after_moving_on, id="member left",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-                 )),
-    pytest.param(_close_after_one_moved_on, id="window close",
-                 marks=pytest.mark.xfail(
-                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-                 )),
+    pytest.param(_choice_after_moving_on, id="correction choice"),
+    pytest.param(_lapse_after_moving_on, id="correction lapse"),
+    pytest.param(_leaving_after_moving_on, id="member left"),
+    pytest.param(_close_after_one_moved_on, id="window close"),
 ]
 
 

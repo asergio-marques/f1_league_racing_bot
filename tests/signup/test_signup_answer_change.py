@@ -916,7 +916,6 @@ async def test_a_league_admin_s_press_on_a_fake_driver_s_wizard_is_saved_as_its_
     assert f"<@{MOCK}>" not in league.log().replace("`", ""), league.log()
 
 
-@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_a_stale_press_on_a_fake_driver_s_wizard_refused_as_it_runs_names_it_by_its_test_name(
     tmp_path,
 ):

@@ -2447,7 +2447,6 @@ async def test_a_stopped_job_s_next_try_reads_what_its_last_try_kept(env):
     assert await _states(env) == ["DONE"]
 
 
-@pytest.mark.xfail(strict=True, reason="#637: a job is not yet handed the queue's clock")
 async def test_a_job_is_handed_the_queue_s_clock_as_it_runs(env):
     """A step reads the time from the queue's clock as its job starts (`ctx.now`): its first try at
     NOW, and its next try, a minute on, at that minute, so that a test moving the clock moves what

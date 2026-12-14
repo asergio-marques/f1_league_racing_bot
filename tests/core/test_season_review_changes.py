@@ -796,7 +796,6 @@ async def test_the_question_s_five_minutes_start_when_it_is_posted(posting):
     assert names.index("arm_expiry") > names.index("post_question")
 
 
-@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_a_question_whose_posting_was_not_marked_arms_its_five_minutes_on_the_queue_s_clock(
         posting):
     """Alex's question 9001 is posted, but the queue holds no mark of when its job was done. The

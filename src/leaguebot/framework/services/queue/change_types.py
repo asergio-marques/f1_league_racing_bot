@@ -49,6 +49,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import aiosqlite
@@ -169,8 +170,12 @@ class StepContext(OutcomeContext):
     can still be updated, which is where it is held and under `UPDATABLE_FOR` since it was
     acknowledged: False for a bot's change, after a restart and fourteen minutes on. A job that
     tells a channel what the member can no longer be told reads it, never a flag of its own.
+    *now* is the queue's clock (`ChangeQueue.now`) as the job starts: the time a step judges by,
+    such as the age of a message it deletes, so that a test moving the clock moves what it judges.
+    It has no default: a default would read the wall clock outside the queue.
     """
 
+    now: datetime = field(kw_only=True)
     step_name: str = ""
     step_payload: dict[str, Any] = field(default_factory=dict)
     tries: int = 0

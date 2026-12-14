@@ -194,7 +194,6 @@ async def test_the_redo_named_follows_the_season_s_stage(tmp_path, stage, scope,
     pytest.param(True, True, id="results on, pictures off"),
     pytest.param(False, False, id="results off"),
 ])
-@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_the_repost_drops_itself_only_where_results_is_off(tmp_path, results_on, due):
     """Pro's repost is planned, then results is switched off, or left on with pictures off, before
     the queue reaches it. It is still due while results is on, pictures or not, and drops itself
@@ -208,7 +207,6 @@ async def test_the_repost_drops_itself_only_where_results_is_off(tmp_path, resul
     assert await step.still_due(_ctx(league, planned.payload)) is due
 
 
-@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_with_pictures_off_the_standings_are_posted_again_as_text(tmp_path):
     """Pictures are off. The repost runs: round 3's standings are posted in the standings channel
     as text, its drivers' table with Lewis (101) on 25 points, with no file attached."""
@@ -309,7 +307,6 @@ NOTHING_PUTS_IT_RIGHT = (
 @pytest.mark.parametrize("fault", [
     "the bot's fault", "the league's template", "Inkscape not installed", "Discord refused it",
 ])
-@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_under_a_season_s_cancellation_standings_posted_as_text_name_no_command(
     tmp_path, fault,
 ):
@@ -374,7 +371,6 @@ def _both_drawn() -> Any:
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(tmp_path):
     """Pictures are on and both standings pictures are drawn. Pro's standings repost runs and
     Discord refuses every send to the standings channel: the job stops on Discord, and round 3's
