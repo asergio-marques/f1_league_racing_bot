@@ -703,8 +703,14 @@ neither held to the interaction channel nor recorded in the log channel.
 The three are the image module's (`/images config`), and are what every picture writes a moment
 in: the calendar, the check-in call and the forecasts. A picture cannot carry a Discord timestamp,
 so it carries one zone for every reader and names it after the time
-(`date_formatting.format_date_and_time`). The calendar shows them without advancing the season, so
-`/division calendar-sync` is what shows each change here. They are not fixed by a running season.
+(`date_formatting.format_date_and_time`). A change of any of the three that alters the value posts
+the calendar of every division still racing again at once, as a picture, the old one deleted after
+it; a value already held posts nothing. The calendar shows them without advancing the season, so it
+is what shows each change here. They are not fixed by a running season.
+
+**The calendars posted again** are a change of the bot's own, asked after the setting is saved, so
+each restyle's reply says so beneath its own words, and each division's calendar job writes its
+image notices line to the log channel where its picture is drawn with packaged fallbacks.
 
 The clock and the date formats are chosen from a list, so no bad value can be typed for them; the
 time zone is free text, autocompleted, and checked.
@@ -724,12 +730,16 @@ time zone is free text, autocompleted, and checked.
       ```
       ✅ Time zone set to `Asia/Tokyo`.
       Times are shown in the offset that zone carries **on the date displayed**, so a season spanning a daylight-saving change stays correct.
+      The calendars already up are being posted again.
       ```
     - **Log:**
       ```
       <you> | /images config time-zone | Success
         Time zone: Asia/Tokyo (was UTC)
       ```
+      and any image notices line for each calendar.
+    - **Posts** (`#d1-calendar`, `#d2-calendar`): a new calendar, a picture with no text, then the
+      division's calendar standing before it deleted.
 
 54. **The same again.** **Do:** `/images config time-zone zone:Asia/Tokyo`
 
@@ -741,28 +751,41 @@ time zone is free text, autocompleted, and checked.
       <you> | /images config time-zone | Nothing changed
         Time zone: Asia/Tokyo
       ```
+    - **Posts:** none; each calendar step 53 posted still stands.
 
 55. **Do:** `/images config time-format clock:12-hour (2:30 PM)`
 
     **Expect:**
     - **Ack:** `Setting the clock format to **12-hour (2:30 PM)**`
-    - **Then:** `✅ Clock format set to **12-hour (2:30 PM)**.`
+    - **Then:**
+      ```
+      ✅ Clock format set to **12-hour (2:30 PM)**.
+      The calendars already up are being posted again.
+      ```
     - **Log:**
       ```
       <you> | /images config time-format | Success
         Clock format: 12-hour (2:30 PM) (was 24-hour (14:30))
       ```
+      and any image notices line for each calendar.
+    - **Posts:** as step 53, step 53's calendars deleted.
 
 56. **Do:** `/images config date-format style:2026-06-14`
 
     **Expect:**
     - **Ack:** `Setting the date format to **2026-06-14**`
-    - **Then:** `✅ Date format set to **2026-06-14**.`
+    - **Then:**
+      ```
+      ✅ Date format set to **2026-06-14**.
+      The calendars already up are being posted again.
+      ```
     - **Log:**
       ```
       <you> | /images config date-format | Success
         Date format: 2026-06-14 (was Sun 14 Jun 2026)
       ```
+      and any image notices line for each calendar.
+    - **Posts:** as step 53, step 55's calendars deleted.
 
 57. **The same again.** **Do:** `/images config date-format style:2026-06-14`
 
@@ -774,6 +797,7 @@ time zone is free text, autocompleted, and checked.
       <you> | /images config date-format | Nothing changed
         Date format: 2026-06-14
       ```
+    - **Posts:** none; each calendar step 56 posted still stands.
 
 58. **Do:** `/images config view`
 
@@ -795,9 +819,8 @@ time zone is free text, autocompleted, and checked.
       `✅ Calendar for **Division 1** reposted as image.` and any notices section, and the line
       `<you> | /division calendar-sync | Success` with `division: Division 1` and
       `posted as: image` beneath.
-    - **Posts** (`#d1-calendar`): a new calendar, a picture with no text, then the calendar
-      `00-base.md` step 37 posted deleted, where an earlier spec has not already deleted it (a
-      calendar already gone is passed over, `standing_posts`). Look at it as a PNG: each round is drawn in Tokyo time,
+    - **Posts** (`#d1-calendar`): a new calendar, a picture with no text, then the calendar step 56
+      posted deleted. Look at it as a PNG: each round is drawn in Tokyo time,
       nine hours ahead of UTC with no daylight saving, so every round falls on the next day:
       round 1 Silverstone Circuit `<YEAR+1>-03-02` at `05:00 AM JST`, round 2 Hungaroring
       `<YEAR+1>-03-09` at `05:00 AM JST`, round 3 the mystery round `<YEAR+1>-03-16` at
@@ -832,28 +855,43 @@ time zone is free text, autocompleted, and checked.
       <you> | /images config time-zone | Success
         Time zone: UTC (was Asia/Tokyo)
       ```
+      and any image notices line for each calendar.
+    - **Posts:** as step 53, step 59's calendar deleted in `#d1-calendar` and step 56's in
+      `#d2-calendar`.
 
 62. **Do:** `/images config time-format clock:24-hour (14:30)`
 
     **Expect:**
     - **Ack:** `Setting the clock format to **24-hour (14:30)**`
-    - **Then:** `✅ Clock format set to **24-hour (14:30)**.`
+    - **Then:**
+      ```
+      ✅ Clock format set to **24-hour (14:30)**.
+      The calendars already up are being posted again.
+      ```
     - **Log:**
       ```
       <you> | /images config time-format | Success
         Clock format: 24-hour (14:30) (was 12-hour (2:30 PM))
       ```
+      and any image notices line for each calendar.
+    - **Posts:** as step 53, step 61's calendars deleted.
 
 63. **Do:** `/images config date-format style:Sun 14 Jun 2026`
 
     **Expect:**
     - **Ack:** `Setting the date format to **Sun 14 Jun 2026**`
-    - **Then:** `✅ Date format set to **Sun 14 Jun 2026**.`
+    - **Then:**
+      ```
+      ✅ Date format set to **Sun 14 Jun 2026**.
+      The calendars already up are being posted again.
+      ```
     - **Log:**
       ```
       <you> | /images config date-format | Success
         Date format: Sun 14 Jun 2026 (was 2026-06-14)
       ```
+      and any image notices line for each calendar.
+    - **Posts:** as step 53, step 62's calendars deleted.
 
 64. **Do:** `/images config view`
 
@@ -863,7 +901,7 @@ time zone is free text, autocompleted, and checked.
 
     **Expect:**
     - **Ack**, **Then** and **Log:** as step 59.
-    - **Posts** (`#d1-calendar`): a new calendar, then step 59's deleted. Each round is back on its
+    - **Posts** (`#d1-calendar`): a new calendar, then step 63's deleted. Each round is back on its
       own day in UTC: `<weekday> 01 Mar <YEAR+1>` at `20:00 UTC`, `<weekday> 08 Mar <YEAR+1>` and
       `<weekday> 15 Mar <YEAR+1>`, each at `20:00 UTC`, `<weekday>` being the three-letter day the
       date falls on.
