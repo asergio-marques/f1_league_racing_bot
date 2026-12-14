@@ -141,7 +141,9 @@ async def _post_approval(ctx: StepContext) -> StepResult:
     kept = parts_left_by(ctx.kept)
     channel = as_text_channel(state.bot.get_channel(state.submission_channel_id))
     if kept and channel is not None:
-        await delete_parts(channel, kept, what="part of the approval question a refused try left")
+        await delete_parts(
+            channel, kept, now=ctx.now, what="part of the approval question a refused try left"
+        )
     if state.approval_message_id is None and not ctx.payload.get("amendment"):
         state.approval_message_ids = await approval_parts_on_the_row(ctx.db_path, state.round_id)
         state.approval_message_id = state.approval_message_ids[-1] if state.approval_message_ids else None

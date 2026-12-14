@@ -236,7 +236,7 @@ async def _redraw(ctx: StepContext) -> StepResult:
     ]
     channel = as_text_channel(state.bot.get_channel(state.submission_channel_id))
     if left and channel is not None:
-        await delete_parts(channel, left, what="part of the prompt a refused try left")
+        await delete_parts(channel, left, now=ctx.now, what="part of the prompt a refused try left")
 
     before = standing()
     if appeals:

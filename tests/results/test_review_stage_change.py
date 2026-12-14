@@ -315,7 +315,6 @@ async def test_a_staging_against_a_replaced_prompt_is_not_due(tmp_path, split):
         assert EARLIER_PROMPT_PART in league.channel(SUBMISSION_CHANNEL).messages
 
 
-@pytest.mark.xfail(strict=True, reason="#637: delete_parts deletes each part alone, with no clock")
 async def test_delete_parts_takes_young_parts_down_in_one_request_and_keeps_a_refused_one(
     tmp_path,
 ):
