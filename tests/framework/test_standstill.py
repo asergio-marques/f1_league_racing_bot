@@ -15,7 +15,6 @@ STOOD = "⛔ A restore is waiting: the bot takes nothing until it is restarted."
 
 
 @pytest.mark.parametrize("queue_still", [True, False], ids=["queue still", "queue not still"])
-@pytest.mark.xfail(strict=True, reason="#826: there is no standstill service yet")
 async def test_stand_still_holds_the_scheduler_and_the_queue_and_resume_releases_both(queue_still):
     """Standing still holds the scheduler, then stands the queue still with the reason and the
     limit, and says what the queue said; meanwhile the service is active and carries the reason.

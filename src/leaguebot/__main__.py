@@ -1214,6 +1214,9 @@ async def build(settings: Settings) -> LeagueBot:
         settings.db_path, bot, bot.output_router, bot.league_settings, tiers=bot.config_service
     )
     hand_the_queue(bot, bot.change_queue)
+    from leaguebot.framework.services.queue.standstill import Standstill
+
+    bot.standstill = Standstill(bot.scheduler_service, bot.change_queue)
     # The moment the bot came up, by the queue's clock, recorded here once. The wiring hands that
     # one value, as a callable, to a module's handler of a timed job and to its start-up catch-up,
     # so both tell a start missed while the bot was down from one met while it is up.
