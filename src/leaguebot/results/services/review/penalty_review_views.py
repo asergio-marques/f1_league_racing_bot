@@ -71,6 +71,7 @@ from leaguebot.results.services.review.review_state import (
     _appeals_review_moved_on,
     _pen_label,
     _review_moved_on,
+    _named_drivers,
     _shown,
     _staged_named,
     latest_round_reached,
@@ -811,8 +812,12 @@ async def _show_approval_step(
     saying nothing was staged. A pardon's justification stays in the log channel, as on the
     prompt.
     """
+    named = await _named_drivers(
+        state, [sp.driver_user_id for sp in state.staged]
+        + [p.driver_user_id for p in state.staged_pardons],
+    )
     pardons = [
-        f"  • <@{await _shown(state, p.driver_user_id)}> — **{PARDON_LABELS[p.pardon_type]}**"
+        f"  • {named[p.driver_user_id]} — **{PARDON_LABELS[p.pardon_type]}**"
         for p in state.staged_pardons
     ]
     pardon_heading = f"**Staged Attendance Pardons ({len(pardons)}):**"
@@ -823,7 +828,7 @@ async def _show_approval_step(
         for i, sp in enumerate(state.staged, 1):
             pl = _pen_label(sp)
             sl = session_label(sp.session_type, is_sprint=state.is_sprint)
-            lines.append(f"{i}. <@{await _shown(state, sp.driver_user_id)}> | {sl} | **{pl}**")
+            lines.append(f"{i}. {named[sp.driver_user_id]} | {sl} | **{pl}**")
         if pardons:
             lines += ["", pardon_heading, *pardons]
         lines += after

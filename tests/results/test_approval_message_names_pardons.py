@@ -226,6 +226,40 @@ async def test_the_approval_message_lists_the_staged_pardons(tmp_path):
     assert "pardons granted" in message
 
 
+
+async def _test_drivers(db_path: str, names: dict[int, str]) -> None:
+    """Profiles test mode created for *names*' accounts, each carrying its test name."""
+    async with get_connection(db_path) as db:
+        for uid, name in names.items():
+            await db.execute(
+                "INSERT INTO driver_profiles (discord_user_id, current_state, "
+                "is_test_driver, test_display_name) VALUES (?, 'ACTIVE', 1, ?)",
+                (str(uid), name),
+            )
+        await db.commit()
+
+
+@pytest.mark.parametrize("penalty", [False, True], ids=["pardons-only", "penalty-and-pardons"])
+async def test_the_approval_message_names_a_test_driver_beside_the_mention(tmp_path, penalty):
+    """A driver test mode created has no Discord account, so a mention alone shows as an unknown
+    user. The question names one by its test name beside the mention, among the penalties and
+    the pardons alike, and a real driver by mention alone (#706)."""
+    db_path = await _make_db(tmp_path)
+    await _test_drivers(db_path, {4001: "Test Lewis", 4003: "Test Max"})
+    state = _state(db_path, pardons=_pardons())
+    if penalty:
+        state.staged.append(_penalty())
+    channel = _in_channel(state)
+
+    with in_a_job():
+        await _show_approval_step(MagicMock(), state)
+
+    (message,) = channel.sent
+    lines = [line.strip() for line in message.split("\n")]
+    assert "• <@4001> (Test Lewis) — **Absence**" in lines
+    assert "• <@4002> — **No-RSVP**" in lines
+    assert ("1. <@4003> (Test Max) | Race | **+5s**" in lines) is penalty
+
 async def test_the_approval_message_withholds_a_pardons_justification(tmp_path):
     """The justification is for the log channel alone, and this message is posted in the open."""
     state = _state(await _make_db(tmp_path), pardons=_pardons())
