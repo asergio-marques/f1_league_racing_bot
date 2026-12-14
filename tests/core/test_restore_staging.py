@@ -20,8 +20,6 @@ from leaguebot.core.services.upkeep import backup_service as bs
 from tests.support.off_the_loop import Held, answered_while
 from tests.support.standstill import STOOD, FakeStandstill
 
-NOT_YET = "#826: restore staging does not stand the bot still yet"
-
 
 def _database(path: Path) -> None:
     db = sqlite3.connect(str(path))
