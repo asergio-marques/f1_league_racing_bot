@@ -706,10 +706,6 @@ async def test_turning_results_off_deletes_a_session_cancelled_line(tmp_path):
     assert 1500 in _deleted(bot, RESULTS_CHANNEL_ID)
 
 
-#: What is not yet true of the switch-off's line naming what it left (#637).
-_PLURAL = "#637: the switch-off names what it left as message(s) and channel(s)"
-
-
 async def test_a_removal_discord_refuses_stops_the_queue_and_once_discarded_is_linked_not_counted(
     tmp_path, caplog,
 ):
@@ -1308,7 +1304,6 @@ async def test_an_outcome_after_a_restart_is_left_to_the_log_channel(tmp_path):
     await _line_starting(bot, f"{NAMED} | /module disable results | Messages removed")
 
 
-@pytest.mark.xfail(strict=True, reason=_PLURAL)
 async def test_a_server_out_of_cache_erases_the_rows_and_names_every_message_left_standing(
     tmp_path,
 ):

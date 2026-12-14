@@ -48,7 +48,6 @@ from tests.support.season_league import (
 
 #: The queue's clock, as a job hands it to the opening and final standings.
 NOW = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)
-TAKES_NOW = "#637: an earlier try's leftovers are counted as message(s)"
 
 
 def _hook(db_path):
@@ -382,7 +381,6 @@ async def test_a_part_posted_final_standings_is_kept_and_removed_by_the_next_try
     assert produce.await_count == 2
 
 
-@pytest.mark.xfail(strict=True, reason=TAKES_NOW)
 async def test_the_earlier_try_s_picture_lines_stay_on_what_a_removal_returns(db_path):
     """The earlier try left message 9201 posted in part and kept the line of a picture Discord
     refused. Taking 9201 down, `remove_earlier_try` returns what the job keeps, naming nothing

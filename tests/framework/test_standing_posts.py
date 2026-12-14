@@ -175,11 +175,9 @@ def test_a_discarded_delete_is_named_with_its_link_for_deletion_by_hand():
 
 @pytest.mark.parametrize("refused, reason", [
     pytest.param((), None, id="removed"),
-    pytest.param((NEW,), "1 message of the earlier try could not be removed", id="refused",
-                 marks=pytest.mark.xfail(strict=True, reason="#637: an earlier try's leftovers are counted as message(s)")),
+    pytest.param((NEW,), "1 message of the earlier try could not be removed", id="refused"),
     pytest.param((NEW, NEWER), "2 messages of the earlier try could not be removed",
-                 id="two refused",
-                 marks=pytest.mark.xfail(strict=True, reason="#637: an earlier try's leftovers are counted as message(s)")),
+                 id="two refused"),
 ])
 async def test_a_copy_a_failed_record_left_is_removed_before_the_next_try(env, refused, reason):
     """A post's record failed after it sent 7001: before the next try posts again, 7001 is

@@ -161,7 +161,7 @@ async def remove_kept(bot: LeagueBot, kept: Mapping[str, Any] | None) -> None:
             failure = failure or exc
     if left:
         raise StepFailedOnDiscord(
-            f"{len(left)} message(s) of the earlier try could not be removed",
+            f"{len(left)} message{'' if len(left) == 1 else 's'} of the earlier try could not be removed",
             result={"new": left, "channel_id": int(channel_id)},
         ) from failure
 

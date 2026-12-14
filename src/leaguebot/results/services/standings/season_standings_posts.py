@@ -190,7 +190,7 @@ async def remove_earlier_try(
             # The earlier try's picture lines go on the stop, as a stop's result replaces what
             # the job kept: the retry that does remove the tables must still hand them back.
             raise drawn_kept(kept).carried_by(StepFailedOnDiscord(
-                f"{len(left)} message(s) of the earlier try could not be removed",
+                f"{len(left)} message{'' if len(left) == 1 else 's'} of the earlier try could not be removed",
                 result={"new": left, "channel_id": posted_in},
             )) from (failures[0] if failures else None)
     return {"new": [], "channel_id": posted_in, **drawn_part(kept)}
