@@ -570,6 +570,51 @@ async def test_an_information_message_refused_at_a_later_part_and_discarded_name
     assert await league.stage() == "WAITING"
 
 
+async def test_a_retry_refused_before_its_first_part_and_then_discarded_names_no_parts_left_standing(
+    tmp_path,
+):
+    """The league offers a slot at every hour of the week, so the information message goes in
+    parts, and Discord refuses the last part, the one carrying the Sign Up button. Manager 77
+    runs `/signup open` and the queue stops at `post_info`, the earlier parts standing in the
+    signup channel (620) and kept by the job. Discord now refuses every post, and a league manager
+    presses Retry: the earlier parts are deleted, then the retry is refused at its first part, and
+    the queue stops again. A league admin presses Discard: the queue is no longer stopped, and
+    manager 77's reply says signups were not opened but names no message and asks nothing to be
+    deleted by hand, since no part stands in 620. Signups stay closed and no part's id is kept."""
+    league = await _league(tmp_path)
+    await _every_hour_a_slot(league.db_path)
+    league.signup.fail_when = lambda _content, kwargs: "view" in kwargs
+    interaction = await _open(league)
+    await run_queue(league.bot)
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "post_info"
+    earlier = [part.id for part in league.posts()]
+    assert earlier
+
+    league.signup.fail_when = lambda _content, _kwargs: True
+    await retry_job(league.bot)
+
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "post_info"
+    assert league.posts() == []
+    assert not [mid for mid in earlier if mid in league.signup.messages]
+
+    await discard_job(league.bot)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    reply = updated_reply(interaction)
+    assert "not opened" in reply.lower(), reply
+    assert "by hand" not in reply, reply
+    for mid in earlier:
+        assert str(mid) not in reply, (mid, reply)
+    config = await league.config()
+    assert not config["signups_open"]
+    assert config["signup_button_message_id"] is None
+    assert config["signup_button_message_ids"] is None
+    assert await league.stage() == "WAITING"
+
+
 async def test_a_stopped_information_post_retried_after_the_channel_is_set_posts_in_the_new_channel(
     tmp_path,
 ):
