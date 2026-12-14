@@ -1727,9 +1727,6 @@ _SECOND_STANDINGS_LINK = "https://discord.com/channels/1/66/8"
         [f"**Pro** — the old standings: they could not be deleted ({_STANDINGS_LINK}, "
          f"{_SECOND_STANDINGS_LINK}), and a league admin discarded it; delete them by hand"],
         id="two old standings pictures' deletion, each linked",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#637: a discarded deletion names only one link, or the channel",
-        ),
     ),
     pytest.param(
         "delete_message",
