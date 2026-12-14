@@ -635,9 +635,10 @@ would make the file's write wait on a record of it.
   *Rejected:* starting a cut-off change again from the top.
 - **A restored state brings back no queue.** Restoring a saved state (the core specification's
   "Saving a state and returning to it") empties the queue that comes back with it, so a change under
-  way when the state was saved is not resumed. A restore waiting for its restart is the other side of
-  it: the swap replaces whatever the bot did after the staging, so from the staging the bot stands
-  still, the scheduler held and the queue taking nothing (`framework.md`, "The standstill").
+  way when the state was saved is not resumed. A restore waiting for its restart is the other side
+  of it: the swap replaces whatever the bot did after the staging, so the bot stands still from
+  before the staging copies anything until the restart, the scheduler held and the queue taking
+  nothing (`framework.md`, "The standstill").
 - **Posts are remembered.** A posting step sends the post, then saves its message id with the step's
   mark: a step that is not a save may carry a `record`, which the worker runs on the connection of
   the save that marks the step done, before the mark, so the id and the mark commit together or
