@@ -849,7 +849,6 @@ async def test_a_purge_naming_no_channel_passes_over_one_it_cannot_clear_and_nam
     assert "passed over: <#701>" in line
 
 
-@pytest.mark.xfail(strict=True, reason="#637: a discarded delete is counted as message(s)")
 @pytest.mark.parametrize("both_refused", [
     pytest.param(False, id="A refused"),
     pytest.param(True, id="A and B refused"),
