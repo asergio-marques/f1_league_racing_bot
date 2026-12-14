@@ -1922,7 +1922,10 @@ async def test_work_in_hand_that_is_not_the_season_s_end_does_not_refuse_it(
 
     assert acknowledgement(interaction).startswith(ACK)
     assert _refusal_lines(league) == []
-    rows = await change_rows(league.db_path)
+    # The panel's own notes (its open and its end) are queued as changes too; they are passed
+    # over here, the order of the work and the cancellation alone being what is held.
+    rows = [row for row in await change_rows(league.db_path)
+            if not row["kind"].startswith("confirmation.")]
     assert [row["kind"] for row in rows][-2:] == [kind, SEASON_CANCEL_KIND]
     assert rows[-1]["state"] == "QUEUED"
 
