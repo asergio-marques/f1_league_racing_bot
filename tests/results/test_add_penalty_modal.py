@@ -283,21 +283,39 @@ async def test_a_driver_not_in_the_session_s_results_is_refused(tmp_path):
     assert state.staged == []
 
 
-@pytest.mark.parametrize("is_sprint, named", [
-    pytest.param(False, "**Race**", id="normal-round"),
-    pytest.param(True, "**Feature Race**", id="sprint-round"),
+@pytest.mark.parametrize("is_sprint, named, test_name, who", [
+    pytest.param(False, "**Race**", None, f"<@{STRANGER}>", id="normal-round"),
+    pytest.param(True, "**Feature Race**", None, f"<@{STRANGER}>", id="sprint-round"),
+    pytest.param(
+        False, "**Race**", "Test Max", f"<@{STRANGER}> (Test Max)", id="test-driver",
+    ),
 ])
-async def test_the_refusal_names_the_session_looked_in(tmp_path, is_sprint, named):
+async def test_the_refusal_names_the_session_looked_in(tmp_path, is_sprint, named, test_name, who):
     """A steward penalising the wrong session needs to know which one was searched. Alex
     chooses driver 4099, who is not in round 3's race results, and the race: the refusal names
     the session as the round names it (#720), "Race" on a normal round and "Feature Race" on a
-    sprint round."""
-    state = _state(await _make_db(tmp_path))
+    sprint round. A driver test mode created, who has no Discord account, is named by its test
+    name beside the mention, a real driver by mention alone, and the log line names either by
+    the mention alone (#706)."""
+    db_path = await _make_db(tmp_path)
+    if test_name is not None:
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "INSERT INTO driver_profiles (discord_user_id, current_state, "
+                "is_test_driver, test_display_name) VALUES (?, 'ACTIVE', 1, ?)",
+                (str(STRANGER), test_name),
+            )
+            await db.commit()
+    state = _state(db_path)
     state.is_sprint = is_sprint
 
     interaction = await _submit(state, driver=STRANGER)
 
-    assert f"was not found in the {named} results" in _replied(interaction)
+    assert f"❌ {who} was not found in the {named} results." in _replied(interaction)
+    logged = "\n".join(_lines(interaction))
+    assert f"<@{STRANGER}> was not found in the {named} results." in logged
+    if test_name is not None:
+        assert test_name not in logged
 
 
 async def test_a_qualifying_driver_is_found_in_the_qualifying_results(tmp_path):
@@ -364,17 +382,34 @@ async def test_a_disqualification_is_staged(tmp_path):
     assert state.staged[0].penalty_type == "DSQ"
 
 
-async def test_the_reply_names_what_was_staged(tmp_path):
+@pytest.mark.parametrize("appeals, test_name, named", [
+    pytest.param(False, None, f"<@{DRIVER}>", id="penalty-real-driver"),
+    pytest.param(False, "Test Lewis", f"<@{DRIVER}> (Test Lewis)", id="penalty-test-driver"),
+    pytest.param(True, "Test Lewis", f"<@{DRIVER}> (Test Lewis)", id="correction-test-driver"),
+])
+async def test_the_reply_names_what_was_staged(tmp_path, appeals, test_name, named):
     """The prompt is refreshed too, but the steward needs an immediate answer to the form
-    they just submitted."""
-    state = _state(await _make_db(tmp_path))
+    they just submitted. A driver test mode created, who has no Discord account, is named by its
+    test name beside the mention, a real driver by mention alone; the log line keeps the
+    mention alone (#706)."""
+    db_path = await _make_db(
+        tmp_path, round_status="AWAITING_APPEAL_VERDICTS" if appeals else "AWAITING_REPORT_VERDICTS"
+    )
+    if test_name is not None:
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "INSERT INTO driver_profiles (discord_user_id, current_state, "
+                "is_test_driver, test_display_name) VALUES (?, 'ACTIVE', 1, ?)",
+                (str(DRIVER), test_name),
+            )
+            await db.commit()
+    state = _state(db_path)
 
-    interaction = await _submit(state)
+    interaction = await _submit(state, appeals=appeals)
 
-    replied = _replied(interaction)
-    assert "Staged Penalty" in replied
-    assert "| Race |" in replied
-    assert "+5s" in replied
+    action = "Correction" if appeals else "Penalty"
+    assert f"\u2705 Staged {action}: {named} | Race | **+5s**" in _replied(interaction)
+    assert any(f"staged: {action} +5s for <@{DRIVER}> in Race" in line for line in _lines(interaction))
 
 
 async def test_an_appeal_correction_is_staged_on_the_appeals_list(tmp_path):

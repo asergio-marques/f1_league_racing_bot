@@ -464,10 +464,24 @@ async def test_removing_a_correction_takes_it_off_the_list(tmp_path):
     refresh.assert_awaited_once()
 
 
-async def test_removing_a_correction_says_which_one_went(tmp_path):
+@pytest.mark.parametrize("test_name, named", [
+    pytest.param(None, "<@101>", id="real-driver"),
+    pytest.param("Test Lewis", "<@101> (Test Lewis)", id="test-driver"),
+])
+async def test_removing_a_correction_says_which_one_went(tmp_path, test_name, named):
     """Two corrections against the same driver differ only in their penalty, and a steward
-    who removed the wrong one needs to see it immediately."""
+    who removed the wrong one needs to see it immediately. A driver test mode created, who has
+    no Discord account, is named by its test name beside the mention, a real driver by mention
+    alone (#706)."""
     db_path = await _make_db(tmp_path, name="appeals_remove_says")
+    if test_name is not None:
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "INSERT INTO driver_profiles (discord_user_id, current_state, "
+                "is_test_driver, test_display_name) VALUES ('101', 'ACTIVE', 1, ?)",
+                (test_name,),
+            )
+            await db.commit()
     state = _state(db_path, appeals=[_penalty(101)])
     view = AppealsReviewView(state=state)
     interaction = _staging_press(state)
@@ -478,7 +492,7 @@ async def test_removing_a_correction_says_which_one_went(tmp_path):
         await view._make_remove_cb(0, state)(interaction)
         await run_queue(state.bot)
 
-    assert "101" in _answered(interaction)
+    assert f"\U0001f5d1\ufe0f Removed: {named} | +5s" in _answered(interaction)
 
 
 async def test_a_remove_button_past_the_end_is_answered(tmp_path):

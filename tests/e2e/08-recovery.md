@@ -482,7 +482,7 @@ review has no timer: it does not expire.
 
     **Expect:** as `01-full-season.md` steps 33 and 34:
     - **Ack:** `Staging a penalty in the penalty review`
-    - **Then:** `✅ Staged Penalty: <@9000000000000000018> | Race | **+5s**`
+    - **Then:** `✅ Staged Penalty: <@9000000000000000018> (Rafael Rossi) | Race | **+5s**`
     - **Posts:** the review edited, its last line
       `  1. <@9000000000000000018> (Rafael Rossi) | Race | **+5s**  ← Remove #1 below`
       beneath `**Staged Penalties (1):**`, a **Remove #1** button added and **✅ Approve** live.

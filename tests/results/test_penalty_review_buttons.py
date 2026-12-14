@@ -665,6 +665,47 @@ async def test_removing_a_pardon_takes_it_off_the_staged_list(amendment, tmp_pat
     assert "ABSENT" not in _answered(interaction)
 
 
+@pytest.mark.parametrize("custom_id, reply, logged", [
+    pytest.param(
+        "pw_remove_0", f"🗑️ Removed: <@{DRIVER}> (Test Lewis) | +5s",
+        f"removed: +5s for <@{DRIVER}>", id="penalty",
+    ),
+    pytest.param(
+        "pw_pardon_remove_0", f"🗑️ Removed pardon: <@{DRIVER}> (Test Lewis) | Absence",
+        f"removed: Absence pardon for <@{DRIVER}>", id="pardon",
+    ),
+])
+async def test_a_removal_names_a_test_driver_beside_the_mention(
+    tmp_path, custom_id, reply, logged
+):
+    """A driver test mode created has no Discord account, so a mention alone shows as an unknown
+    user: the answer to Remove names one by its test name beside the mention, and the log line
+    by the mention alone (#706)."""
+    state = _state(staged=[_penalty()])
+    state.staged_pardons = [_pardon(0)]
+    view = PenaltyReviewView(state)
+    button = next(c for c in view.children if c.custom_id == custom_id)
+    interaction = await _on_the_queue(state, tmp_path)
+    async with get_connection(state.db_path) as db:
+        await db.execute(
+            "INSERT INTO driver_profiles (discord_user_id, current_state, "
+            "is_test_driver, test_display_name) VALUES (?, 'ACTIVE', 1, 'Test Lewis')",
+            (str(DRIVER),),
+        )
+        await db.commit()
+
+    with patch("leaguebot.results.services.review.penalty_review_views._refresh_prompt", new=AsyncMock()), patch(
+        "leaguebot.results.services.review.penalty_review_views._review_moved_on", new=AsyncMock(return_value=None)
+    ):
+        await button.callback(interaction)
+        await run_queue(state.bot)
+
+    assert reply in _answered(interaction)
+    lines = _lines(interaction)
+    assert any(logged in line for line in lines)
+    assert not any("Test Lewis" in line for line in lines)
+
+
 async def test_the_appeals_review_draws_with_more_corrections_than_there_is_room_for():
     from leaguebot.results.services.review.appeals_review_views import AppealsReviewView
 
