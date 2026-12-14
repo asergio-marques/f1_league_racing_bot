@@ -156,29 +156,15 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
         ))
         test_name_map = await driver_test_names_on(db, all_uids)
 
-        import dataclasses as _dc
-        attendee_rows = [
-            type("_Row", (), {"driver_user_id": uid,
-                              "test_display_name": test_name_map.get(uid)})()  # noqa
-            for uid in all_uids
-        ]
-
-        # Bulk-fetch test display names for staged penalty/pardon drivers.
-        staged_user_ids = {current_of.get(sp.driver_user_id, sp.driver_user_id) for sp in state.staged}
-        staged_user_ids.update(
-            current_of.get(sp.driver_user_id, sp.driver_user_id) for sp in state.staged_pardons
-        )
-        test_names = await driver_test_names_on(db, sorted(staged_user_ids))
-
-    def _mention(user_id: int, name: str | None = None) -> str:
-        user_id = current_of.get(user_id, user_id)
-        display = name if name is not None else test_names.get(user_id)
-        return f"<@{user_id}>" + (f" ({display})" if display else "")
-
     attendee_mentions = [
-        _mention(r.driver_user_id, r.test_display_name)
-        for r in attendee_rows
+        f"<@{uid}>" + (f" ({name})" if (name := test_name_map.get(uid)) else "")
+        for uid in all_uids
     ]
+    # The staged lists name each driver as every list of the review does (#706).
+    named = await _named_drivers(
+        state, [sp.driver_user_id for sp in state.staged]
+        + [p.driver_user_id for p in state.staged_pardons],
+    )
     if attendee_mentions:
         lines.append(f"**Preliminary Attendees ({len(attendee_mentions)}):**\n- {'\n- '.join(attendee_mentions)}")
     else:
@@ -191,7 +177,7 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
             pl = _pen_label(sp)
             sl = session_label(sp.session_type, is_sprint=state.is_sprint)
             lines.append(
-                f"  {i}. {_mention(sp.driver_user_id)} | {sl} | **{pl}**  ← Remove #{i} below"
+                f"  {i}. {named[sp.driver_user_id]} | {sl} | **{pl}**  ← Remove #{i} below"
             )
     else:
         lines.append("**Staged Penalties:** *(none — click Add Penalty to stage one)*")
@@ -201,7 +187,7 @@ async def _render_prompt_content(state: PenaltyReviewState) -> str:
         lines.append(f"**Staged Attendance Pardons ({len(state.staged_pardons)}):**")
         for i, pardon in enumerate(state.staged_pardons, 1):
             lines.append(
-                f"  • {_mention(pardon.driver_user_id)} — **{PARDON_LABELS[pardon.pardon_type]}** "
+                f"  • {named[pardon.driver_user_id]} — **{PARDON_LABELS[pardon.pardon_type]}** "
                 f"*(justification logged)*  ← Remove Pardon #{i} below"
             )
 
