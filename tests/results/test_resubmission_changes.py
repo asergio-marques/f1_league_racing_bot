@@ -756,9 +756,6 @@ async def test_a_resubmission_s_picker_is_not_posted_once_cancel_has_ended_the_r
 EARLIER_PROMPT_PART, EARLIER_APPROVAL_PART, APPROVAL_PART = 8780, 8781, 8782
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "#637: each part of the prompt and of the approval question is taken down by a job of its own"
-))
 async def test_starting_a_resubmission_takes_down_every_part_of_a_split_prompt_and_approval_question(
     tmp_path, monkeypatch,
 ):
