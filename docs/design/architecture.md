@@ -487,9 +487,10 @@ which leaves every other change with the same risks. *Rejected:* each command wr
 audit record, which is how some settings came to have none.
 
 Beside the stop notice's presses and a restore's swap at start-up (both below), three changes stay
-off the queue, each a stated exception. `/bot pack` is refused while any lane holds a job (the core
-specification's "Packing the bot for another server"), so it cannot be a job itself, and it saves in
-one transaction (`pack_service`'s docstring). The factory reset's wipe puts a freshly migrated
+off the queue, each a stated exception. `/bot pack` is refused while any lane holds a job, save the
+queued note that its own confirmation panel is open (the core specification's "Packing the bot for
+another server"), so it cannot be a job itself, and it saves in one transaction, dropping that note
+in it (`pack_service`'s docstring). The factory reset's wipe puts a freshly migrated
 database in place of the one the queue lives in (`wipe` in `factory_reset_service`); its clean-up of
 Discord is an exception of its own (see "Posting to Discord", and `clean_discord`'s docstring). The
 third is the image module's portrait register (`driver_portraits`, written by `_record` and

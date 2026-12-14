@@ -200,6 +200,24 @@ by id, so the order is the same however the rows are read.
 handed the queue and the router by its maker, bound to the message it was posted in, and closes in
 place on a confirm, a cancel and a lapse.
 
+**The six destructive commands ask in a panel whose button names the act.** `/round cancel`,
+`/division cancel`, `/season cancel` and `/season abort` each send an `AskOnConfirmView`
+(`framework.md`, "Posting to Discord"), which asks the queue the same change as the command would
+have asked at once, through the press; `/bot pack` (`_ConfirmPackView`) and `/bot factory-reset`
+(`_ConfirmFactoryResetView`) are `ConfirmOrKeepView`s, since the press of each carries out the act
+itself and asks no change. Each command refuses what it would refuse before the panel is sent, so
+that no panel is offered to be pressed for nothing, and the change is judged again when the press
+is asked, as every request is, a pack's and a reset's at the press. A panel that follows the start-up hold is sent as a follow-up and
+bound to its edit, not to the original response. A pack's panel notes itself open on the queue
+like any other, which a pack would then find as a job in hand: `what_stops_a_pack` passes over that
+one note while it is queued, and the pack drops it in its transaction, so a stopped job still
+stops the pack. A factory reset may be cancelled or lapse when the bot holds no server
+configuration, so that there is no log channel to write to: its record goes to the host's log
+alone (`_record_cancel` and `_record_lapse` are the hooks a panel with no log channel replaces).
+*Rejected:* a typed word, which asks a manager to do what a button does with no more meaning, and
+which no other panel of the bot asks; a pack that ignores every confirmation note, which would let
+a stopped job of the old server run after the pack.
+
 The services core runs on, the change queue, the scheduler, posting, the record of what changed
 and the module switches, are the framework's (`framework.md`, "Services, and what each owns").
 
