@@ -29,7 +29,9 @@ to run the command again.
 
 **The overwrites follow the save, the new channel's set first and the old one's cleared last**
 (`SET_PERMISSIONS`, an `After` step carrying the line), so the new channel is tried while the
-old one still stands as it was. What Discord refuses that the check could not foresee
+old one still stands as it was. The new channel's overwrites are replaced whole, so the bot's own
+keeps Mention @everyone, @here and All Roles where the bot held it there just before
+(`signup_channel_overwrites`), the grant the check may have passed the base role's ping on. What Discord refuses that the check could not foresee
 (`discord.HTTPException`, caught by name) leaves the channel saved and is named, in the reply
 and beside the line, by `describe_fault`; the old channel is cleared all the same, since it is
 no longer the signup channel. A fault of the bot's own in the step leaves the channel saved too,
@@ -169,7 +171,11 @@ def _set_permissions(config: "ConfigService") -> After:
         )
 
         faults: list[str] = []
-        overwrites = signup_channel_overwrites(guild, await config.get_server_config())
+        # The mention permission is read before the edit replaces the grant it may stand on.
+        overwrites = signup_channel_overwrites(
+            guild, await config.get_server_config(),
+            mention=bool(channel.permissions_for(guild.me).mention_everyone),
+        )
         try:
             await channel.edit(overwrites=overwrites)
         except discord.HTTPException as error:

@@ -42,7 +42,10 @@ The channel the check named, or none kept, is skipped.
 
 **The permissions are then put back, a step before the save** (`RESTORE_PERMISSIONS`, with the
 undo `TAKE_BACK_PERMISSIONS`): the recorded prior overwrite of each target, merged with the wanted
-one, so what a league set by hand and the bot sets nothing for stands. A fault part-way takes back
+one, so what a league set by hand and the bot sets nothing for stands, and a target the bot sets
+nothing on is not touched. A Mention @everyone, @here and All Roles the league granted the bot on
+the channel therefore stands without being read, where `/signup channel`, which replaces the
+overwrites whole, reads it to keep it (`signup_channel_overwrites`). A fault part-way takes back
 what it set before it raises, and the switch-on stays off ("run it again"); where the save then
 faults, the undo takes back all of it. **A take-back runs in the reverse of the order the targets
 went on**, so @everyone's deny comes off before the bot's view and the bot can still see the

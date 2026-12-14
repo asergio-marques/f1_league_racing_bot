@@ -102,7 +102,7 @@ def _league_roles(
 
 
 def signup_channel_overwrites(
-    guild: discord.Guild, league: "ServerConfig | None"
+    guild: discord.Guild, league: "ServerConfig | None", *, mention: bool = False
 ) -> dict[discord.Role | discord.Member | discord.Object, discord.PermissionOverwrite]:
     """Who may see the signup channel, as `/signup channel` sets it.
 
@@ -113,11 +113,20 @@ def signup_channel_overwrites(
     role gets the interaction role's sight, skipped where the league has set none. The base role
     is the league's, not this module's (issue #276). *league* is None where the server is not
     configured, and the roles are then not read.
+
+    **The bot keeps Mention @everyone, @here and All Roles where it holds it** (*mention*, read by
+    the caller on the channel before its overwrites are replaced): a league may grant it on the
+    signup channel alone, as the way to let the bot ping a base role nobody may mention, and
+    replacing the channel's overwrites would otherwise take the grant away after the check that
+    asked for it passed, leaving `/signup open` to refuse. It is never granted where the bot did
+    not hold it, so the bot takes no power the league did not give it.
     """
     interaction_role, admin_role, base_role = _league_roles(guild, league)
     overwrites: dict[discord.Role | discord.Member | discord.Object, discord.PermissionOverwrite] = {
         guild.default_role: discord.PermissionOverwrite(view_channel=False),
-        guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True),
+        guild.me: discord.PermissionOverwrite(
+            view_channel=True, send_messages=True, mention_everyone=True if mention else None
+        ),
     }
     if base_role:
         overwrites[base_role] = discord.PermissionOverwrite(

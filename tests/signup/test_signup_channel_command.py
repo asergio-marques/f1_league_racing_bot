@@ -398,7 +398,9 @@ async def test_signup_channel_refuses_a_channel_where_the_bot_cannot_ping_the_ba
     closed to mentions and the bot lacks that permission, the move is refused before anything is
     edited, naming both ways out, giving the bot the permission or letting anyone mention the base
     role: 650 stays the signup channel and neither channel's permissions are touched. Otherwise
-    700 is set."""
+    700 is set, and the bot's own overwrite on 700 keeps Mention @everyone, @here and All Roles
+    where it held it there, which replacing 700's overwrites would otherwise take away, and is not
+    given it where it did not."""
     league = await _league(tmp_path, held=OLD)
     old = _channel(OLD)
     new = _channel(NEW, denied=() if mention_everyone else ("mention_everyone",))
@@ -411,6 +413,8 @@ async def test_signup_channel_refuses_a_channel_where_the_bot_cannot_ping_the_ba
     if mentionable or mention_everyone:
         assert last_said(asked) == f"✅ Signup channel set to <#{NEW}>."
         assert await _stored(league.db_path) == NEW
+        [bot_own] = [overwrites[league.guild.me] for cid, overwrites in edits if cid == NEW]
+        assert bot_own.mention_everyone is (True if mention_everyone else None)
         return
     said = last_said(asked)
     assert said.startswith("❌ ")
