@@ -1793,10 +1793,15 @@ async def test_bot_pack_is_refused_while_a_season_is_current_and_is_recorded(
     The admin runs /bot pack: refused at once, before any panel and before anything is cleared,
     the reply naming the season and its stage as the specification names it ("stage: Waiting",
     "stage: Ongoing, signups open"; a missing stage reads "no stage", #835), and the refusal
-    recorded in the log channel (#482)."""
+    recorded in the log channel (#482).
+
+    The schema fills a stage left empty on insert, so the no-stage case drops that trigger
+    first: no other way gives a current season with no stage."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
     async with get_connection(db_path) as db:
+        if stage is None:
+            await db.execute("DROP TRIGGER seasons_stage_fill_on_insert")
         await db.execute(
             "INSERT INTO seasons (start_date, status, season_number, stage) "
             "VALUES ('2026-01-01', ?, 3, ?)",
