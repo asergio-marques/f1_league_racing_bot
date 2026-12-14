@@ -146,10 +146,6 @@ def test_uniqueness_is_only_judged_against_the_scope_supplied():
 
 # ── A team's name may not be another team's other name (#744) ────────────
 
-#: Why the cross-comparison of a team's two names is expected to fail until it is built.
-NOT_YET_COMPARED = "#744: a name is not yet compared with the other teams' other names"
-
-
 def _held_as_full_name(held: str) -> str:
     return f'"{held}" is already the full name of another team, so it cannot be a shorthand.'
 
@@ -164,30 +160,24 @@ def _held_as_shorthand(held: str) -> str:
         pytest.param(
             "shorthand", "scuderia FERRARI", "Scuderia Ferrari",
             _held_as_full_name("Scuderia Ferrari"), id="shorthand-another-s-full-name",
-            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
         ),
         pytest.param(
             "shorthand", "E\u0301quipe Rouge", "\u00c9quipe Rouge",
             _held_as_full_name("\u00c9quipe Rouge"), id="shorthand-decomposed-accent",
-            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
         ),
         pytest.param(
             "full name", "FERRARI", "Ferrari", _held_as_shorthand("Ferrari"),
             id="full-name-another-s-shorthand",
-            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
         ),
         pytest.param(
             "full name", "\u00c9QUIPE", "E\u0301quipe", _held_as_shorthand("E\u0301quipe"),
             id="full-name-decomposed-accent",
-            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
         ),
         pytest.param(
             "shorthand", "Red-Bull", "Red Bull", None, id="shorthand-alike-but-not-the-same",
-            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
         ),
         pytest.param(
             "full name", "Red-Bull", "Red Bull", None, id="full-name-alike-but-not-the-same",
-            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
         ),
     ],
 )

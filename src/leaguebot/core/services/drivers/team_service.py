@@ -99,7 +99,11 @@ def _characters_refusal(trimmed: str) -> str | None:
     return _characters_reply(trimmed)
 
 
-def validate_team_name(name: str, existing_keys: dict[str, str] | None = None) -> str | None:
+def validate_team_name(
+    name: str,
+    existing_keys: dict[str, str] | None = None,
+    full_names: dict[str, str] | None = None,
+) -> str | None:
     """Why *name* cannot be a team's **shorthand**, or None where it can.
 
     The shorthand is the team's short alias: typed wherever a team is entered, and the
@@ -122,7 +126,11 @@ def validate_team_name(name: str, existing_keys: dict[str, str] | None = None) -
        as U+FE70, an Arabic isolated form, decomposes to a mark alone) gets the character rule's
        reply;
     6. not the reserved word;
-    7. not the normalised shorthand of another team in the scope.
+    7. not the normalised shorthand of another team in the scope;
+    8. not the full name of another team (*full_names*): a name read in a post would otherwise
+       name a different team than the one whose shorthand it is. Compared as two full names are,
+       by ``full_name_key``: trimmed, composed and ignoring case, so "Red-Bull" beside "Red Bull"
+       is another name.
 
     The normalised shorthand is the filename under which every graphic that draws a team
     badge seeks that team's image (Constitution XIV.13) — the lineup, both results graphics,
@@ -177,6 +185,10 @@ def validate_team_name(name: str, existing_keys: dict[str, str] | None = None) -
             f"same team image. Choose a more distinct name."
         )
 
+    held = (full_names or {}).get(full_name_key(trimmed))
+    if held is not None:
+        return f'"{held}" is already the full name of another team, so it cannot be a shorthand.'
+
     return None
 
 
@@ -186,7 +198,11 @@ def full_name_key(full_name: str) -> str:
     return unicodedata.normalize("NFC", (full_name or "").strip()).casefold()
 
 
-def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> str | None:
+def validate_full_name(
+    full_name: str,
+    taken: dict[str, str] | None = None,
+    shorthands: dict[str, str] | None = None,
+) -> str | None:
     """Why *full_name* cannot be a team's **full name**, or None where it can.
 
     The full name is what every post and graphic shows. It is never typed to name a
@@ -202,7 +218,8 @@ def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> s
        Discord shows it underlined;
     5. not ``UNSEATED_TEAM_NAME``, in any case, which is what the standings and the attendance
        sheet show for a driver holding no seat. A name merely containing that word is a name;
-    6. unique — two teams showing the same name could not be told apart in a standings table.
+    6. unique — two teams showing the same name could not be told apart in a standings table;
+    7. not the shorthand of another team (*shorthands*), compared as two full names are.
 
     *taken* maps an already-taken full name, by ``full_name_key``, to the full name that holds it, the
     Reserve team's included. Omit it to check only the properties of the name itself.
@@ -236,6 +253,10 @@ def validate_full_name(full_name: str, taken: dict[str, str] | None = None) -> s
     clash = (taken or {}).get(full_name_key(trimmed))
     if clash is not None:
         return f'"{clash}" is already the full name of a team. A full name names one team only.'
+
+    held = (shorthands or {}).get(full_name_key(trimmed))
+    if held is not None:
+        return f'"{held}" is already the shorthand of another team, so it cannot be a full name.'
 
     return None
 
