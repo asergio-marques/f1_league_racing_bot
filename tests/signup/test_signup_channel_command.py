@@ -403,8 +403,9 @@ async def test_signup_channel_refuses_a_channel_where_the_bot_cannot_ping_the_ba
     base role allows anyone to mention it or not, as *mentionable* says, and the bot holds Mention
     @everyone, @here and All Roles on 700 or not, as *mention_everyone* says. Where the role is
     closed to mentions and the bot lacks that permission, the move is refused before anything is
-    edited, naming the permission: 650 stays the signup channel and neither channel's permissions
-    are touched. Otherwise 700 is set."""
+    edited, naming both ways out, giving the bot the permission or letting anyone mention the base
+    role: 650 stays the signup channel and neither channel's permissions are touched. Otherwise
+    700 is set."""
     league = await _league(tmp_path, held=OLD)
     old = _channel(OLD)
     new = _channel(NEW, denied=() if mention_everyone else ("mention_everyone",))
@@ -420,7 +421,8 @@ async def test_signup_channel_refuses_a_channel_where_the_bot_cannot_ping_the_ba
         return
     said = last_said(asked)
     assert said.startswith("❌ ")
-    assert "Mention @everyone" in said
+    assert "Mention @everyone, @here and All Roles" in said
+    assert "let anyone mention the base role" in said.lower()
     assert edits == []
     assert await _stored(league.db_path) == OLD
 

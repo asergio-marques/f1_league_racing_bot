@@ -1122,7 +1122,7 @@ async def _gate_2b_signup_channel_cannot_ping_the_base_role(db_path, monkeypatch
     cog = await _a_signup_channel_on(db_path, server)
     return cog, (
         "missing permissions the bot needs there: Mention @everyone, @here and All Roles",
-        "give the bot them",
+        "give the bot them", "let anyone mention the base role",
     ), ("`/signup channel`",)
 
 

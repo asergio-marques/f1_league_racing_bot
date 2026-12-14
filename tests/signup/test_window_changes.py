@@ -81,7 +81,7 @@ NEEDED = ("**View Channel**", "**Send Messages**")
 NOT_YET_NEEDS = ("#825: the signup channel still needs Embed Links, and the bot's leave to ping "
                  "the base role is not checked")
 #: The permission Discord names for pinging a role that does not allow anyone to mention it.
-MENTION_ANY_ROLE = "Mention @everyone"
+MENTION_ANY_ROLE = "Mention @everyone, @here and All Roles"
 
 
 def _role(role_id: int) -> MagicMock:
@@ -421,8 +421,8 @@ async def test_signup_open_is_refused_where_the_bot_cannot_ping_the_base_role(
     Mention @everyone, @here and All Roles on the signup channel or not, as *mention_everyone*
     says. Manager 77 runs `/signup open` and the queue runs. Where the role is closed to mentions
     and the bot lacks that permission, the ping could not notify anyone: he is refused at once,
-    the reply naming the permission; no change is asked, nothing is posted and signups stay
-    closed. Otherwise signups open with the information message posted."""
+    the reply naming both ways out, giving the bot the permission or letting anyone mention the
+    base role; no change is asked, nothing is posted and signups stay closed. Otherwise signups open with the information message posted."""
     league = await _league(tmp_path, perms={"mention_everyone": mention_everyone})
     league.guild.get_role(BASE_ROLE).mentionable = mentionable
 
@@ -436,6 +436,7 @@ async def test_signup_open_is_refused_where_the_bot_cannot_ping_the_base_role(
         return
     assert reply.startswith("❌")
     assert MENTION_ANY_ROLE in reply
+    assert "let anyone mention the base role" in reply.lower()
     assert await _open_change(league) is None
     assert league.posts() == []
     assert not (await league.config())["signups_open"]

@@ -1313,7 +1313,8 @@ async def test_a_switch_on_finding_a_kept_channel_the_bot_cannot_use_leaves_the_
     are still held, Am's for the next switch-on to name. Signup's channel, the server's, lacks
     Manage Permissions, which putting the bot's permissions back on it needs; or the league's base
     role does not allow anyone to mention it and the bot lacks Mention @everyone, @here and All
-    Roles there, without which opening signups pings nobody (#825)."""
+    Roles there, without which opening signups pings nobody (#825), and the reply names the other
+    way out too, letting anyone mention the base role."""
     from tests.support.change_queue import stopped_job
     from tests.support.channel_faults import server_holding
     from tests.support.settings_league import last_said, log_lines
@@ -1338,6 +1339,8 @@ async def test_a_switch_on_finding_a_kept_channel_the_bot_cannot_use_leaves_the_
         "Give the bot them, delete the channel, or give it to another setting (the module's own "
         f"channel command is refused while it is off), then run `/module enable {module}` again."
     ) in replied
+    if denied == "mention_everyone":
+        assert "let anyone mention the base role" in replied.lower()
     assert "**Am**" not in replied
     [line] = await log_lines(league)
     assert line == _refused_line(

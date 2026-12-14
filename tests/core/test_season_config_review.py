@@ -233,7 +233,8 @@ async def test_the_signup_module_needs_its_channel_and_both_roles(channel, serve
     (#825), so a channel lacking only Embed Links is not named. Where *closed*, the base role (2)
     is set and does not allow anyone to mention it, the driver role still unset: a channel where
     the bot also lacks Mention @everyone, @here and All Roles is named with that permission, since
-    the post's ping would notify nobody."""
+    the post's ping would notify nobody, and with the other way out, letting anyone mention the
+    base role."""
     from tests.support.channel_faults import server_holding
 
     roles = (2, None) if closed else (None, None)
@@ -251,6 +252,8 @@ async def test_the_signup_module_needs_its_channel_and_both_roles(channel, serve
     else:
         assert len(channel_lines) == 1, faults
         assert named in _plain(channel_lines[0])
+        if closed:
+            assert "let anyone mention the base role" in _plain(channel_lines[0])
         assert "/signup channel" in channel_lines[0]
     assert len(faults) == (0 if closed else 1) + 1 + len(channel_lines), faults
     assert any("base role" in f and "/bot base-role" in f for f in faults) == (not closed)
