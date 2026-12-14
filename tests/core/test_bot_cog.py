@@ -2696,6 +2696,87 @@ async def test_a_factory_reset_cancel_with_no_configuration_goes_to_the_host_log
 
 
 @pytest.mark.parametrize(
+    "claimed,button",
+    [
+        pytest.param(False, "confirm", id="unclaimed-erase"),
+        pytest.param(False, "cancel", id="unclaimed-keep"),
+        pytest.param(True, "confirm", id="another-server"),
+    ],
+)
+async def test_a_factory_reset_panel_answers_a_press_while_no_server_is_claimed(
+    tmp_path, caplog, claimed, button
+):
+    """Each press goes through the panel's own `interaction_check`, as discord.py runs it, before
+    its button's callback.
+
+    No server is claimed: the bot was packed. The server's owner (admin, id 77) runs /bot
+    factory-reset and is offered its panel. A press of "💥 Erase everything" is admitted, and a
+    backup is taken and the league erased; a press of "Keep it" is admitted, nothing is erased,
+    nothing is written to any channel, and the host's log records the cancel, naming the command
+    and the owner.
+
+    Server 4242 is the league's: the same press, made from server 5555, is refused by the check,
+    told "⛔ This bot serves another server's league and takes no commands here." seen by its
+    member alone; no backup is taken, the panel stays open and the server is still the league's.
+    """
+    from leaguebot.framework.utils.league_server import REFUSAL
+
+    caplog.set_level(logging.INFO)
+    db_path = await _make_db(tmp_path)
+    if claimed:
+        await _seed_config(db_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    bot.league_settings = bot.config_service
+    if not claimed:
+        bot.output_router.log_destination = AsyncMock(return_value=None)
+    cog = BotCog(bot)
+    interaction = _owner_interaction()
+    view = await _offer_reset(cog, interaction)
+    assert view is not None
+    press = _owner_press(bot, interaction)
+    if claimed:
+        press.guild_id = 5555
+
+    admitted = await view.interaction_check(press)
+
+    if claimed:
+        assert admitted is False
+        said = press.response.send_message.await_args
+        assert said is not None and said.args[0] == REFUSAL, said
+        assert said.kwargs.get("ephemeral") is True
+        assert not view.is_finished()
+        assert _backups(tmp_path) == []
+        assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
+        return
+
+    assert admitted is True
+    await getattr(view, button).callback(press)
+    await _settle()
+    if cog._clean_up is not None:
+        await cog._clean_up
+
+    if button == "confirm":
+        assert press.response.edit_message.await_args.kwargs["content"] == (
+            "✅ Confirmed. The outcome follows."
+        ), press.response.edit_message.await_args
+        assert _backups(tmp_path) == ["test.factory-20261022T120000Z.db"]
+        bot.scheduler_service.cancel_all.assert_called_once_with()
+    else:
+        closed = press.response.edit_message.await_args
+        assert closed.kwargs["content"].startswith("↩️ Kept. Nothing was erased."), closed
+        assert _backups(tmp_path) == []
+        bot.output_router.post_log.assert_not_awaited()
+        owner = re.compile(rf"(?<!\d){OWNER_ID}(?!\d)")
+        assert any(
+            record.levelno >= logging.INFO
+            and "/bot factory-reset" in record.getMessage()
+            and "cancelled" in record.getMessage()
+            and owner.search(record.getMessage())
+            for record in caplog.records
+        ), [record.getMessage() for record in caplog.records]
+
+
+@pytest.mark.parametrize(
     "command",
     [
         "pack",
