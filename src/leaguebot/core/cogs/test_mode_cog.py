@@ -73,7 +73,7 @@ from leaguebot.core.services.test_mode.test_mode_service import (
     AdvanceStatus,
     advance_next_step,
 )
-from leaguebot.core.services.upkeep import backup_service
+from leaguebot.core.services.upkeep import backup_service, restore_staging
 from leaguebot.framework.utils.autocomplete import bounded_autocomplete
 from leaguebot.framework.utils.catch_up_gate import after_the_catch_up
 from leaguebot.core.utils.channel_guard import league_admin_only, changes_nothing
@@ -93,6 +93,30 @@ from leaguebot.core.utils.roster_import import (
 
 #: How the restore names itself in its lines.
 _BACKUP_RESTORE = "`/test-mode backup restore`"
+#: The staged reply's sentence: once staged, the bot takes nothing until it is restarted.
+_TAKES_NOTHING = (
+    "Until it is restarted, the bot takes nothing: every command, button and form is refused, "
+    "and no timed work runs."
+)
+#: Why the press is refused where the change in hand outlasted the wait.
+_NOT_STILL = (
+    "a change in hand did not finish within a minute; nothing was restored, and the bot carries on."
+)
+#: What a failed staging that left nothing staged says became of the restore.
+_CARRIES_ON = "Nothing was restored, and the bot carries on as before."
+#: What a failed staging that left a staged file it could not remove says, and what to do next.
+_STAYS_STILL = (
+    "Nothing was restored, but a staged file could not be removed, so the bot takes nothing "
+    "until it is restarted. Restart the bot: as it starts it discards the staged file, restores "
+    "nothing and carries on as before."
+)
+
+
+def _fault_of(outcome: restore_staging.RestoreOutcome) -> backup_service.BackupFault:
+    """The fault a failed staging carries, which `FAILED_RESUMED` and `FAILED_STILL` always do."""
+    if outcome.fault is None:
+        raise ValueError(f"a {outcome.kind.name} staging carries its fault")
+    return outcome.fault
 
 #: How the purge names itself in its lines.
 _PURGE = "`/test-mode purge`"
@@ -1074,31 +1098,48 @@ class _ConfirmRestoreView(OneShotView):
             return
         await self.close(interaction, "♻️ Staging the restore…")
         bot = self._cog.bot
+        what = describe(interaction, button)
         try:
-            backup_service.stage_restore(bot.db_path, bot.scheduler_service.jobstore_path)
-        except backup_service.BackupFault as exc:
-            # A copy or write that failed. Staging undoes itself, so nothing stands.
+            outcome = await restore_staging.stage_standing_still(
+                bot.standstill, bot.db_path, bot.scheduler_service.jobstore_path
+            )
+        except Exception as exc:  # noqa: BLE001 — undone and raised again, to be worded here
+            log.exception("backup restore: staging failed")
+            # Undone, the bot carries on; where a staged file could not be removed, it stays still.
             await report_failure(
                 interaction,
                 exc,
-                what=describe(interaction, button),
-                outcome="Nothing was restored.",
+                what=what,
+                outcome=_STAYS_STILL if bot.standstill.active else _CARRIES_ON,
             )
             return
-        except backup_service.BackupError as exc:
-            # Something the maintainer can act on (no backup, an unreadable one).
-            await refuse(interaction, f"⛔ {exc}", what=describe(interaction, button))
-            return
-        except Exception as exc:  # noqa: BLE001 — a file may have been staged before it stopped
-            log.exception("backup restore: staging failed")
-            await report_failure(interaction, exc, what=describe(interaction, button))
-            return
+
+        match outcome.kind:
+            case restore_staging.RestoreKind.REFUSED:
+                # Something the maintainer can act on (no backup, an unreadable one).
+                await refuse(interaction, f"⛔ {outcome.reason}", what=what)
+                return
+            case restore_staging.RestoreKind.NOT_STILL:
+                await refuse(interaction, f"⛔ {_NOT_STILL}", what=what)
+                return
+            case restore_staging.RestoreKind.FAILED_RESUMED:
+                # A copy or write that failed. Staging undid itself, so nothing stands.
+                await report_failure(
+                    interaction, _fault_of(outcome), what=what, outcome=_CARRIES_ON
+                )
+                return
+            case restore_staging.RestoreKind.FAILED_STILL:
+                await report_failure(
+                    interaction, _fault_of(outcome), what=what, outcome=_STAYS_STILL
+                )
+                return
 
         await interaction.followup.send(
             "✅ The backup is staged. **Restart the bot** and it will come back on the "
             "restored database — under a service it will restart itself; from a terminal, "
             "stop it and run it again. Once it is back, reload Discord (Ctrl+R on desktop) "
             f"before using {COMMANDS_NAMED}, which the restart may change.\n"
+            f"{_TAKES_NOTHING}\n"
             "The database being replaced was copied to `bot.prerestore.db` first, so this "
             "can be walked back by hand if it was not what you wanted.",
             ephemeral=True,

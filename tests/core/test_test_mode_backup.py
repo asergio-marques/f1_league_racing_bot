@@ -530,7 +530,6 @@ async def test_restore_of_an_unreadable_backup_is_refused(live):
     assert cog.bot.standstill.events == [], "a refused restore never stands the bot still"
 
 
-@pytest.mark.xfail(strict=True, reason="#826: confirming does not stand the bot still yet")
 async def test_confirming_stages_the_restore_and_says_to_restart(live):
     """The panel says the restore is being staged, with no buttons left, and the staged reply
     follows it (#750). The bot is stood still with the restore's reason and the minute's limit
@@ -628,7 +627,6 @@ async def test_a_restore_confirmation_left_unanswered_is_recorded_as_lapsed(live
     assert any("Nothing was restored." in text for text in beneath)
 
 
-@pytest.mark.xfail(strict=True, reason="#826: a failed staging does not say the bot carries on")
 async def test_a_staging_fault_says_nothing_was_restored(live, monkeypatch):
     """A staging stopped by a copy that failed removes what it staged, so it undid itself: the
     standard failure reply states that nothing was restored and the bot carries on as before,
@@ -659,7 +657,6 @@ async def test_a_staging_fault_says_nothing_was_restored(live, monkeypatch):
     assert cog.bot.standstill.events == [("stand_still", STOOD, 60), ("resume",)]
 
 
-@pytest.mark.xfail(strict=True, reason="#826: confirming does not stand the bot still yet")
 async def test_the_reply_when_the_bot_could_not_stand_still(live):
     """A change in hand that does not finish within the minute: nothing is copied or staged, the
     bot carries on, and the press is refused saying so, the refusal recorded as one line."""
@@ -690,7 +687,6 @@ async def test_the_reply_when_the_bot_could_not_stand_still(live):
     ],
     ids=["a copy fault", "an unexpected error"],
 )
-@pytest.mark.xfail(strict=True, reason="#826: confirming does not stand the bot still yet")
 async def test_the_reply_when_a_staged_file_could_not_be_removed(live, monkeypatch, error):
     """A staging that stops, by a copy that failed or an error nobody foresaw, with a staged file
     that then cannot be removed: the bot stays still, and the standard failure reply says nothing
@@ -753,9 +749,6 @@ async def test_a_backup_found_unreadable_at_the_confirmation_is_refused_and_reco
     assert view.is_finished()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#826: an unforeseen staging error undone still says partly done"
-)
 async def test_an_unexpected_staging_error_undone_says_the_bot_carries_on(live, monkeypatch):
     """An error nobody foresaw stops the staging, and the staging is undone: nothing is left
     staged and the bot, stood still for it, carries on. The restore undid itself, so the reply
