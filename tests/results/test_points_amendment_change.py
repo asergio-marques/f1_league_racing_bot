@@ -1360,8 +1360,8 @@ async def test_a_discarded_sanction_heading_leaves_the_round_s_old_banner_unmark
 ):
     """Max's autoreserve falls due at Pro's round 2, whose banner in 704 has a later banner of
     round 1 standing below it, so one heading over round 2 is planned ahead of his card. Where 704
-    refuses the heading and a league admin discards it, the card goes out beneath none, and
-    neither old banner is noted as heading a sanction card. Where the heading posts, the heading's
+    refuses the heading and a league admin discards it, the card is still announced, and neither
+    old banner is noted as heading a sanction card. Where the heading posts, the heading's
     own banner is noted, and neither old banner."""
     league = await _attendance_league(tmp_path, candidate(MAX_PROFILE, MAX))
     old_banners = [(LATEST, 8990), (1, 8995)]
