@@ -180,7 +180,7 @@ folder.
 | Season reviews and confirmations | `approval_checks`, `approval_window_service` (`calendar_faults`, what is already behind a season on the day it is approved), `review_sections`, `confirmation_refusals`, `season_fingerprint_service`, `season_review_changes`, `season_review_views`, `season_review_workflows` | `season_review_prompts` |
 | The hub | `hub_service`, `about_service` | `server_configs.hub_message_id` |
 | A module or an output switched on | `kept_channels` (`kept_channels_check`), `picture_channels` (`picture_channels_check`, `core_picture_channels`), `dated_pictures` (`redraw_after`, `dated_pictures_change`) | nothing: the first reads the channels a module kept through the reader its switch-on hands it, asks the registry, through the bot's `channel_uses_read` hook that every module holding channels answers, which are taken, and Discord which are gone or unusable; the second reads, through the `picture_channels_read` hook, the channels an output switched to a picture posts to, and asks Discord which are gone or lack what a picture needs; `dated_pictures` gives the image module's settings the step after their save that asks `picture_dates_restyled` for the jobs drawing the standing pictures again, and defines the change that carries them |
-| Test mode | `test_mode_service`, `test_roster_service`, `test_mode_purge`, `backup_service`, `driver_commands` (`swap_test_mode_commands`) | `server_configs.test_mode_active`; nothing for `driver_commands`, which reads the flag and is handed the (member, test-mode) group pairs of `/driver` and `/signup` |
+| Test mode | `test_mode_service`, `test_roster_service`, `test_mode_purge`, `backup_service`, `restore_staging`, `driver_commands` (`swap_test_mode_commands`) | `server_configs.test_mode_active`; nothing for `restore_staging`, which drives `backup_service` and the framework's `Standstill` and owns no data; nothing for `driver_commands`, which reads the flag and is handed the (member, test-mode) group pairs of `/driver` and `/signup` |
 | Starting over | `pack_service`, `factory_reset_service`, `in_memory_state` | — |
 
 **One judge of a shared moment.** `round_holding` in `season_service` answers whether a round of a
@@ -1192,18 +1192,20 @@ same docstring).
 
 **Staging stands the bot still, in one function.** The swap at the restart replaces whatever the
 bot did since the staging, and the copy of the live state is taken at the staging, so the bot must
-do nothing between the two; stopping it only at the restart would lose the work first and miss it
-in the copy. `restore_staging.stage_standing_still` holds the whole order (check the backup, stand
+do nothing between the two (the core specification, "Saving a state and returning to it");
+stopping it only at the restart would lose the work first and miss it in the copy. `restore_staging.stage_standing_still` holds the whole order (check the backup, stand
 still, copy and stage, undo on failure), so the cog words its replies from one outcome and the
 order is tested without Discord. The alternatives rejected: refusing from the cog alone, which
 knows nothing of events, bookkeeping and timed work; and cancelling the change in hand, which would
 leave a half-done change, so the wait is bounded and a restore past the bound is given up, the bot
-carrying on. Staging that fails leaves the bot to carry on, except where the staged file cannot be
-removed, which the next start would swap in whatever the bot did, so the bot stays still. The
+carrying on. Staging that fails leaves the bot to carry on, except where a staged file cannot be
+removed: the next start swaps in or discards what is left, whatever the bot did meanwhile, so the
+bot stays still until then. The
 standstill itself is the framework's (`framework.md`, "The standstill"), the part core owns being
 when to ask for it and when to lift it.
 
-**The swap takes both files or neither.** `apply_staged_restore` checks both staged files before
+**The swap takes both files or neither** (the core specification, "Saving a state and returning
+to it"). `apply_staged_restore` checks both staged files before
 replacing either: one missing or unreadable, and both are discarded and the restore abandoned,
 since a league database beside the live job store, or the reverse, is a state nobody saved. The
 abandonment is returned to `main()`, which hands it to the start-up as a line for the log channel,
