@@ -1594,6 +1594,7 @@ async def test_a_discarded_calendar_repost_names_calendar_sync_while_the_season_
 _DISCARD = {"discarded": {"by": 77, "at": "2026-12-08T20:00:00+00:00"}}
 _SHEET_LINK = "https://discord.com/channels/1/55/9"
 _STANDINGS_LINK = "https://discord.com/channels/1/66/7"
+_SECOND_STANDINGS_LINK = "https://discord.com/channels/1/66/8"
 
 
 @pytest.mark.parametrize("name,payload,result,named", [
@@ -1700,6 +1701,18 @@ _STANDINGS_LINK = "https://discord.com/channels/1/66/7"
     ),
     pytest.param(
         "delete_message",
+        {"channel_id": 66, "message_ids": [7, 8], "what": "earlier standings", "kind": "standing",
+         "division_name": "Pro", "deletion_target": "the old standings"},
+        {**_DISCARD, "left": [7, 8], "links": [_STANDINGS_LINK, _SECOND_STANDINGS_LINK]},
+        [f"**Pro** — the old standings: they could not be deleted ({_STANDINGS_LINK}, "
+         f"{_SECOND_STANDINGS_LINK}), and a league admin discarded it; delete them by hand"],
+        id="two old standings pictures' deletion, each linked",
+        marks=pytest.mark.xfail(
+            strict=True, reason="#637: a discarded deletion names only one link, or the channel",
+        ),
+    ),
+    pytest.param(
+        "delete_message",
         {"channel_id": 66, "message_id": 7, "what": "round 5's standings", "kind": "standing"},
         {**_DISCARD, "link": _STANDINGS_LINK},
         [],
@@ -1726,8 +1739,9 @@ def test_a_discarded_repost_or_old_post_deletion_is_named_by_its_payload(
     `earlier_post_stands` the module sets on the repost, never from the words of its `redo`. A discarded
     deletion of an old post is named by what it was, to delete by
     hand: a replaced attendance sheet by its `what`, an old standings message by the
-    `deletion_target` its payload carries. A message's deletion carrying no such key stays
-    unnamed, and the calendar's own deletion keeps its words."""
+    `deletion_target` its payload carries; where one job left two old standings pictures, each is
+    linked and the line reads "they ... them" (#637). A message's deletion carrying no such key
+    stays unnamed, and the calendar's own deletion keeps its words."""
     from leaguebot.core.services.cancellations.cancellation_changes import not_notified
     from leaguebot.framework.services.queue.change_types import OutcomeContext, StepView
 
