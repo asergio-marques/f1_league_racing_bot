@@ -572,8 +572,6 @@ async def test_each_check_in_message_s_channel_is_saved_with_it(tmp_path):
         str(sent[1]), str(MOVED))
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#637: a check-in call left standing is named as message(s), by id")
 async def test_a_call_whose_channel_is_gone_names_each_message_left_by_its_link(tmp_path):
     """Pro's check-in channel was deleted with round 3's call, last notice and announcement in
     it. Taking the call down raises `StepFailedOnDiscord` chained from no Discord failure, so the

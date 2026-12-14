@@ -63,6 +63,7 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.core.services.seasons import season_service
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.framework.utils.league_bot import LeagueBot
+from leaguebot.framework.utils.league_server import league_guild
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.switches.module_service import ModuleService
@@ -324,7 +325,8 @@ def check_in_deletes(
                 # A channel gone from the server has no partial message to link: the link is
                 # the one the server's id and the two ids make.
                 if server_id is None:
-                    server_id = await bot.config_service.get_league_server_id()
+                    guild = await league_guild(bot)
+                    server_id = None if guild is None else guild.id
                 left.append(str(message_id))
                 links.append(
                     f"https://discord.com/channels/{server_id}/{channel_id}/{message_id}"
