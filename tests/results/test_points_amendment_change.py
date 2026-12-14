@@ -985,9 +985,11 @@ async def test_a_discarded_repost_is_named_incomplete_with_its_division_and_both
 
 
 async def test_a_discarded_deletion_links_the_old_table_for_deletion_by_hand(tmp_path):
-    """Pro's old round 1 results table cannot be deleted; a league admin discards the job. Both
-    tables stand, and the reply and the `| Incomplete` line name the old one for deletion by
-    hand."""
+    """Pro's old round 1 results table cannot be deleted: the queue stops, its notice reading as
+    it always has for a single message, naming Discord's refusal and adding no count of messages
+    left (several left add "<n> earlier messages could not be deleted"). A league admin discards
+    the job. Both tables stand, and the reply and the `| Incomplete` line name the old one for
+    deletion by hand."""
     league = await points_league(tmp_path)
     old = old_results(PRO, 1)
     league.channel(PRO_RESULTS).messages[old].delete = AsyncMock(
@@ -997,6 +999,9 @@ async def test_a_discarded_deletion_links_the_old_table_for_deletion_by_hand(tmp
     press = await press_approve(league)
     await run_queue(league.bot)
     assert await stopped_at(league) == "delete_message"
+    notice = "\n".join(league.bot.log_channel.sent)
+    assert "Discord refused or failed a request from the bot" in notice
+    assert "could not be deleted" not in notice
     await discard_job(league.bot)
 
     reply = updated_reply(press)
