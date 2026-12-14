@@ -690,6 +690,9 @@ class ChangeQueue:
         For a command that offers a panel before it asks: a request the check refuses is refused
         at once, with no panel to press, and one it lets through is asked, and judged again, once
         the panel's act is pressed.
+
+        It does not wait for the start-up hold, as `ask` does: it reads and writes no lane, so it
+        cannot disturb the order the hold protects, and the press's ask still waits.
         """
         verdict = await self.check(kind, payload)
         if verdict.kind is VerdictKind.GO:
