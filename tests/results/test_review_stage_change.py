@@ -533,20 +533,28 @@ async def test_a_staging_is_shown_while_the_league_is_stopped(tmp_path):
     assert await stopped_job(league.db_path, LANE) is None
 
 
-@pytest.mark.parametrize("split", [
-    pytest.param(False, id="one-message"),
-    pytest.param(True, id="two-parts", marks=pytest.mark.xfail(
+@pytest.mark.parametrize("split, refused", [
+    pytest.param(False, False, id="one-message"),
+    pytest.param(True, False, id="two-parts", marks=pytest.mark.xfail(
+        strict=True,
+        reason="#637: each part of the approval question is withdrawn by a job of its own",
+    )),
+    pytest.param(True, True, id="two-parts-refused-and-discarded", marks=pytest.mark.xfail(
         strict=True,
         reason="#637: each part of the approval question is withdrawn by a job of its own",
     )),
 ])
-async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path, split):
+async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path, split, refused):
     """Round 3's approval message 8901 stands, its id on the submission's row, when Alex adds a
     penalty for Lewis. Nothing is deleted at the press; when the staging runs, a job of its own
     withdraws the approval message, before the prompt is redrawn, and the row no longer names it.
     Where the question was posted just now in two parts, the buttons on the second (#722), one
     `withdraw_approval` job carries both parts, the buttons last, deletes them in one bulk request
-    in the bot-owned submission channel, and clears the row of both (#637)."""
+    in the bot-owned submission channel, and clears the row of both (#637). Where Discord refuses
+    the bulk request and each part alike, the queue stops once at that one job; a league admin
+    discards it, both parts still stand, the prompt is redrawn all the same, and the row is
+    cleared of both all the same (#637)."""
+    from tests.support.change_queue import discard_job
     from tests.support.review_league import NOW
 
     league = await review_league(tmp_path)
@@ -569,13 +577,27 @@ async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path, 
     await _add_penalty(state, _alex(league))
 
     assert [part for part in parts if part in submission.messages] == parts
+    if refused:
+        submission.bulk_fails = http_error(discord.Forbidden, status=403, text="Missing Access")
+        for part in parts:
+            submission.messages[part].delete = AsyncMock(
+                side_effect=http_error(discord.Forbidden, status=403, text="Missing Access")
+            )
 
     await run_queue(league.bot)
 
-    assert [part for part in parts if part in submission.messages] == []
-    redrawn = league.events.index(("edit", SUBMISSION_CHANNEL, PROMPT))
-    for part in parts:
-        assert league.events.index(("delete", SUBMISSION_CHANNEL, part)) < redrawn
+    if refused:
+        job = await stopped_job(league.db_path, LANE)
+        assert job is not None and job["name"] == "withdraw_approval", job
+        await discard_job(league.bot, lane=LANE)
+        assert await stopped_job(league.db_path, LANE) is None
+        assert [part for part in parts if part in submission.messages] == parts
+        assert ("edit", SUBMISSION_CHANNEL, PROMPT) in league.events
+    else:
+        assert [part for part in parts if part in submission.messages] == []
+        redrawn = league.events.index(("edit", SUBMISSION_CHANNEL, PROMPT))
+        for part in parts:
+            assert league.events.index(("delete", SUBMISSION_CHANNEL, part)) < redrawn
     [change] = await changes_of(league.db_path, KIND)
     withdrawals = [json.loads(row["payload"]) for row in await step_rows(league.db_path)
                    if row["change_id"] == change["id"] and row["name"] == "withdraw_approval"]
