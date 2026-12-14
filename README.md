@@ -1060,7 +1060,7 @@ No parameters. Displays a summary of all rounds for the active season, per round
 #### `/test-mode set-former-driver` — Override the former-driver flag
 *Access: League admin · Requires test mode active*
 
-Manually sets the former-driver flag on a driver profile. Only available when test mode is enabled. The acknowledgement names the driver and the value (*"⏳ Setting **Alex**'s former-driver flag to **True**. …"*), and setting the value the flag already holds is saved and audited all the same. Once saved, the reply gives the flag's old and new value as yes or no. A save discarded leaves the flag as it was, and the reply says so.
+Manually sets the former-driver flag on a driver profile. Only available when test mode is enabled. The acknowledgement names the driver and the value (*"⏳ Setting **Alex**'s former-driver flag to **yes**. …"*), and setting the value the flag already holds is saved and audited all the same. Once saved, the reply gives the flag's old and new value as yes or no. A save discarded leaves the flag as it was, and the reply says so.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
