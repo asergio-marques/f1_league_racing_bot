@@ -5,7 +5,8 @@ panel, a weather forecast. It is one of the output handlers (`docs/design/archit
 and the handler sends and nothing else: **the caller says whom the post may notify**
 (*mentions*, required, so that no standing post leaves it to the bot's default), `post_standing`
 gives back the id of the message for the caller to keep, `edit_standing` edits it in place, and
-`delete_standing` deletes the one a new post replaced. Whatever Discord raises reaches the
+`delete_standing` deletes the one a new post replaced, `delete_standings` several of one channel
+in one request. Whatever Discord raises reaches the
 caller unchanged, a `discord.NotFound` included, so that the change queue's own handling of a
 message already gone goes on as before; a caller that wants a reason of its own wraps the
 failure in `StepFailedOnDiscord` itself.
@@ -77,3 +78,15 @@ async def delete_standing(message) -> None:
     raises, a message already gone (``discord.NotFound``) included. What a refusal means is the
     caller's to decide (`standing_posts`)."""
     await message.delete()
+
+
+@posts_in_a_job
+async def delete_standings(channel, message_ids: list[int]) -> None:
+    """Delete the standing posts *message_ids* of *channel* in one request, raising whatever
+    Discord raises: a refusal, or the channel gone (``discord.NotFound``).
+
+    The bulk counterpart of `delete_standing`, for `bulk_delete.delete_several` to hand a batch of
+    messages young enough to qualify (at least two, at most a hundred, the bot holding Manage
+    Messages); the choice between the two, and what a refusal leaves, is that service's.
+    """
+    await channel.delete_messages([discord.Object(message_id) for message_id in message_ids])

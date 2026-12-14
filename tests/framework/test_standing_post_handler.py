@@ -96,7 +96,6 @@ async def test_edit_standing_takes_a_part_off_when_given_as_none_and_leaves_one_
 
 @pytest.mark.parametrize("error", [http_error(), http_error(discord.NotFound, status=404)],
                          ids=["refused", "gone"])
-@pytest.mark.xfail(strict=True, reason="#637: the standing-post handler has no delete_standings")
 async def test_delete_standing_deletes_and_raises_what_discord_raises(error):
     from leaguebot.framework.services.posting.standing_post_handler import (
         delete_standing,
@@ -129,7 +128,6 @@ async def test_delete_standing_deletes_and_raises_what_discord_raises(error):
     assert posted.value is edited.value is deleted.value is deleted_together.value is error
 
 
-@pytest.mark.xfail(strict=True, reason="#637: the standing-post handler has no delete_standings")
 async def test_delete_standings_deletes_the_messages_in_one_request():
     """Standings messages 4242, 4243 and 4244 stand in channel 800: `delete_standings` deletes
     them with one bulk request naming the three, in the order given, and gives nothing back."""
