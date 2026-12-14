@@ -1013,9 +1013,13 @@ async def _renumbered(league: Any) -> None:
     ]
 
 
-def _outcome(interaction: Any) -> str:
-    """What the acknowledgement was last updated to say."""
-    call = interaction.edit_original_response.await_args
+def _outcome(press: Any) -> str:
+    """What the acknowledgement was last updated to say: the last edit of the follow-up the press
+    on the act's button was acknowledged with."""
+    edits = press.followup.send.return_value.edit.await_args_list
+    if not edits:
+        return ""
+    call = edits[-1]
     return str(call.args[0]) if call.args else str(call.kwargs.get("content", ""))
 
 
