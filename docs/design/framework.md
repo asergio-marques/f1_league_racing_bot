@@ -527,17 +527,16 @@ ends with `end(note=False)`, so that it asks no end note into a database the act
 replaced; and `pending_job_on` and `drop_queued_on` take the keys of the open notes a pack passes
 over and drops (`architecture.md`, the exceptions to the queue).
 
-**A panel whose decision is the act's button or "Keep it" is a `ConfirmOrKeepView`; one whose act is
-to ask the queue one change is an `AskOnConfirmView`** (`one_shot_view.py`). They hold the pair
-every such panel would otherwise write by hand (check who pressed, claim, close, ask the queue,
-record the cancel), so that a fix to the pair is made once. What the act's button and "Keep it" read
-and do is the core specification's "The record of what changed"; an `AskOnConfirmView` asks the
-change through the press, so that the queue's acknowledgement and the outcome land on the panel. The
-log lines of a cancel and of a lapse are written by `_record_cancel` and `_record_lapse`, which a
-panel with no log channel to write to replaces. A panel whose act is not one change subclasses
-`ConfirmOrKeepView` with its own `_on_confirm`, as the pack's and the reset's do, since the press of
-each carries out its act. Any other panel whose press does more than ask one change keeps its own
-pair as a `OneShotView`.
+**A panel whose buttons are the act's and "Keep it" is a `ConfirmOrKeepView`; where the press asks
+the queue one change it is an `AskOnConfirmView`** (`one_shot_view.py`). They hold the pair every
+such panel would otherwise write by hand (check who pressed, claim, close, ask the queue, record the
+cancel), so that a fix to the pair is made once. What the act's button and "Keep it" read and do is
+the core specification's "The record of what changed"; an `AskOnConfirmView` asks the change through
+the press, so that the queue's acknowledgement and the outcome land on the panel. The log lines of a
+cancel and of a lapse are written by `_record_cancel` and `_record_lapse`, which a panel with no log
+channel to write to replaces. Where the press carries out its act itself and asks no change, the
+panel subclasses `ConfirmOrKeepView` with its own `_on_confirm`, as the pack's and the reset's do.
+Every other panel keeps its own pair as a `OneShotView`.
 
 **A press no view answers is answered by the view store** (`framework/utils/leftover_press.py`). A
 one-shot panel stops once answered and every view is lost at a restart, so a button outlives its
