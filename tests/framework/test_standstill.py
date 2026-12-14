@@ -46,7 +46,6 @@ async def test_stand_still_holds_the_scheduler_and_the_queue_and_resume_releases
     assert [c[0] for c in calls.mock_calls][2:] == ["queue.resume", "scheduler.release"]
 
 
-@pytest.mark.xfail(strict=True, reason="#826: the standstill cannot yet restate why it stands still")
 async def test_restating_the_reason_keeps_the_bot_still_and_tells_the_queue():
     """The bot stands still saying a restore is being prepared; once the restore is staged the
     reason is restated as a restore waiting. The service carries the new reason and stays active,

@@ -532,6 +532,13 @@ class ChangeQueue:
         _done, pending = await asyncio.wait(lanes, timeout=limit)
         return not pending
 
+    def restate(self, reason: str) -> None:
+        """Give *reason* for every refusal from now on, the queue staying still as it is. For a
+        standstill whose cause changes while it lasts (a restore being prepared, then waiting for
+        its restart). Does nothing where the queue is not still."""
+        if self._standstill_reason is not None:
+            self._standstill_reason = reason
+
     def resume(self) -> None:
         """Take changes again after `stand_still`: the dispatcher is woken, what waited is asked
         and run. Lifts only the hold `stand_still` put in place: the start-up's, still in place

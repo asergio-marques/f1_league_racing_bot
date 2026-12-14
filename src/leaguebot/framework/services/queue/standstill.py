@@ -47,6 +47,13 @@ class Standstill:
         self._jobs.hold()
         return await self._queue.stand_still(reason, limit=limit)
 
+    def restate(self, reason: str) -> None:
+        """Say *reason* from now on, the bot staying still as it is: what every refusal meanwhile
+        gives changes, nothing is held or let go. Does nothing where the bot is not still."""
+        if self._reason is not None:
+            self._reason = reason
+            self._queue.restate(reason)
+
     def resume(self) -> None:
         """Go on as before: the queue takes changes, the scheduler's jobs run (those that fell due
         under its usual grace), and the bot is no longer still."""

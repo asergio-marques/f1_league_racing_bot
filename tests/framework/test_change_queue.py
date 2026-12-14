@@ -4182,7 +4182,6 @@ async def test_a_typed_message_s_ask_while_standing_still_is_dropped_and_logged_
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#826: the queue cannot yet restate why it stands still")
 async def test_a_member_s_ask_while_standing_still_is_refused_with_the_reason_and_recorded(env):
     """While the queue stands still, saying a restore is being prepared, a member's request
     admitted just before reaches the queue with its interaction. It is refused at once with that
