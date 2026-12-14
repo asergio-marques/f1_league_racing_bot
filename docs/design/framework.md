@@ -257,21 +257,28 @@ the bot still, nothing is to be expected before a restart.
   block's end resume under a hold, which would run jobs under a staged restore, and a release that
   resumes inside an open block, which would run them in the middle of the copy.
 - **`admits` refuses while the bot is still** (`framework/utils/league_server.py`): a command, a
-  press or a form from the league's server is answered with the reason and recorded as one refusal
-  line through `refuse`, the one way the bot records a refusal; an autocomplete is offered nothing
-  and recorded nowhere. Someone on another server is refused as ever, in the host's log alone. The
-  refusal names a press by `control_named` (`interaction_errors.py`), which the leftover-press
-  answer shares.
+  press or a form it would otherwise let through (from the league's server, in a direct message,
+  or, while no server is claimed, a command from any) is answered with the reason and recorded as
+  one refusal line through `refuse`, the one way the bot records a refusal; an autocomplete is
+  offered nothing and recorded nowhere. Someone on another server is refused as ever, in the host's
+  log alone. The refusal names a press by `control_named` (`interaction_errors.py`), which the
+  leftover-press answer shares.
 - **The retry loop for log lines keeps running**; the lines kept for retry are carried across a
   restore's swap by `retry_service.carry_pending_lines_sync`, so what the loop delivers meanwhile
   is not posted twice (the core specification, "Saving a state and returning to it").
 
 When to ask for the standstill, how long to wait, and how to undo it where staging fails is core's
-(`core.md`, "Staging stands the bot still, in one function"); each part is pinned in
-`tests/framework/test_change_queue.py`, `test_scheduler_lifecycle.py` (the hand-over by
-`test_a_hold_taken_inside_a_paused_block_outlasts_it`, the hand-back by
-`test_a_release_inside_a_paused_block_leaves_the_resume_to_the_block`), `test_standstill.py` and
-`tests/repository/test_one_league_server.py`.
+(`core.md`, "Staging stands the bot still, in one function"). The service is pinned in
+`test_standstill.py`, the refusal in `tests/repository/test_one_league_server.py`, and the
+constraints a later reader might tune away here:
+
+| Constraint | Stated in | Pinned by |
+|---|---|---|
+| Standing still never cuts off the job in hand: it waits up to its limit and says whether the lanes went quiet, the queue still either way | `ChangeQueue.stand_still` | `test_standing_still_waits_for_the_job_in_hand_and_runs_no_other`, `test_standing_still_gives_up_after_its_limit` |
+| An ask that was saving as the queue stood still has saved, and every later one meets the flag under the asking lock | `ChangeQueue.stand_still` | `test_an_ask_past_the_hold_meets_the_flag_under_the_asking_lock` |
+| A resume lifts only the hold the standstill put in place, leaving the start-up's to the sweep | `ChangeQueue.resume` | `test_resuming_leaves_the_start_up_hold_in_place` |
+| The scheduler's release resumes only what its hold paused, and a `paused()` block's end resumes nothing under a hold | `SchedulerService.hold`, `release` | `test_release_resumes_only_a_scheduler_the_hold_paused`, `test_a_held_scheduler_stays_held_after_a_paused_block` |
+| A hold taken inside an open `paused()` block takes its pause over, and a release while it is still open hands the pause back to the block | `SchedulerService.hold`, `release` and `paused` | `test_a_hold_taken_inside_a_paused_block_outlasts_it`, `test_a_release_inside_a_paused_block_leaves_the_resume_to_the_block` |
 
 ### Settings
 
