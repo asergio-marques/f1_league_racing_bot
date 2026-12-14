@@ -217,9 +217,11 @@ def _post_information(
     closing, and the notice will go to this channel when the close is retried. The result says
     so (`HELD_BACK`) for the reply.
 
-    The record saves the id and its channel in the save that marks the step done. Like every step
-    after a setting's save it ends on a fault and never stops the lane, so no later try finds an
-    earlier copy to remove; its reply says what was not done. The step is no longer due where the
+    The record saves the ids of every part (the last carries the button) and the channel in the
+    save that marks the step done. Like every step after a setting's save it ends on a fault and
+    never stops the lane, so no later try finds an earlier copy to remove: where Discord refuses a
+    part after others were posted, the step takes those down itself before it fails; its reply
+    says what was not done. The step is no longer due where the
     window has closed or the signup channel has moved on since.
     """
 
@@ -234,11 +236,17 @@ def _post_information(
         channel_id = int(ctx.payload["channel_id"])
         if await job_waiting(ctx.db_path, POST_CLOSED):
             return StepResult(result={HELD_BACK: True})
-        message_ids = await post_information(
-            ctx.bot, signup=signup, config=config, queue=queue(), channel_id=channel_id,
-            track_ids=[str(each) for each in ctx.step_payload["track_ids"]],
-            close_at=ctx.step_payload["close_at"],
-        )
+        try:
+            message_ids = await post_information(
+                ctx.bot, signup=signup, config=config, queue=queue(), channel_id=channel_id,
+                track_ids=[str(each) for each in ctx.step_payload["track_ids"]],
+                close_at=ctx.step_payload["close_at"],
+            )
+        except StepFailedOnDiscord as refused:
+            # The step ends on a fault and is never tried again, so the parts a refusal part-way
+            # left in the new channel come down here, before the refusal goes on.
+            await standing_posts.remove_kept(ctx.bot, refused.result)
+            raise
         return StepResult(result={"new": message_ids, "channel_id": channel_id})
 
     async def record(

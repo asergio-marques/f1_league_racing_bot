@@ -1005,7 +1005,6 @@ async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign
     assert last_said(asked).startswith("✅")
 
 
-@pytest.mark.xfail(strict=True, reason="#825: the information message is one embed, not parts")
 async def test_a_signup_channel_move_whose_information_message_is_refused_part_way_takes_down_the_parts_it_posted(
     tmp_path,
 ):
