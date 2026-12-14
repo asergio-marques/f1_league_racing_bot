@@ -123,9 +123,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
      channels first, since a previous run's posts remain in them;
    - give yourself `@League Admin`;
    - in `@Members`' settings, switch on **Allow anyone to @mention this role**: steps 13 and 23
-     refuse a base role the bot cannot ping (`signup/services/channel_uses.py`, `ping_needs`),
-     and the other way out, Mention @everyone, @here and All Roles granted to the bot in
-     `#signup`, would be gone after step 13 with the channel's other overwrites;
+     refuse a base role the bot cannot ping (`signup/services/channel_uses.py`, `ping_needs`);
    - drag the bot's own role **above** every role in the Fixture;
    - give the bot, in every Fixture channel, View Channel, Send Messages, Embed Links, Attach
      Files, Read Message History and Manage Messages;

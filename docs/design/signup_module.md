@@ -492,16 +492,19 @@ command, judges it, since a change ahead on the queue may have taken the channel
 asked. Where the league's server is not to hand it fails, saving nothing, rather than standing aside
 as every other channel setting does: the change sets the channel's permissions, which it cannot do
 without the server. After the save, one step (`SET_PERMISSIONS`) sets the new channel's overwrites
-first and clears the old one's last. Only a refusal the check could not foresee
-(`discord.HTTPException`, caught by name) leaves the channel saved with the fault named in the reply
-and beside the line; the old channel is cleared all the same, being no longer the signup channel. It
-is a repair setting (`repairs_the_bot`): where the stored channel is no longer on the server it is
-allowed though a confirmed season has fixed the configuration, and runs while the lane is stopped.
-Where a window is open, a second step (`POST_INFORMATION`) posts the information message with its
-Sign Up button in the new channel and keeps its ids, and the channel it was posted in, as the
-window's, so drivers can sign up there at once, unless a close's notice is still to be posted
-(`job_waiting` on `POST_CLOSED`, stopped included), when no button goes up and the step says so in
-its result (`HELD_BACK`), as the specification's "Signup module configuration" has it; the old
+first and clears the old one's last. It replaces the new channel's overwrites whole, so the bot's
+own carries Mention @everyone, @here and All Roles where the bot held it there just before
+(`signup_channel_overwrites`): the check may have passed the ping on that grant, and the switch-on,
+which merges each overwrite with what stands, needs no such reading. Only a refusal the check could
+not foresee (`discord.HTTPException`, caught by name) leaves the channel saved with the fault named
+in the reply and beside the line; the old channel is cleared all the same, being no longer the
+signup channel. It is a repair setting (`repairs_the_bot`): where the stored channel is no longer on
+the server it is allowed though a confirmed season has fixed the configuration, and runs while the
+lane is stopped. Where a window is open, a second step (`POST_INFORMATION`) posts the information
+message with its Sign Up button in the new channel and keeps its ids, and the channel it was posted
+in, as the window's, so drivers can sign up there at once, unless a close's notice is still to be
+posted (`job_waiting` on `POST_CLOSED`, stopped included), when no button goes up and the step says
+so in its result (`HELD_BACK`), as the specification's "Signup module configuration" has it; the old
 message is not taken down, since a move while a window is open is allowed only once the old channel
 is gone from the server, and the message with it; a fault in it leaves the channel saved and the
 reply says what was not posted, the parts already up taken down first (`standing_posts.remove_kept`)
