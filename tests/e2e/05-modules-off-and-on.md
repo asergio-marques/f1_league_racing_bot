@@ -247,11 +247,25 @@ the check-in timings may not, so they are read as they stand.
 11. **Do:** `/signup config view`
 
     **Expect:**
-    - **Reply:** an embed titled `Signup Module Configuration`, with the fields, in this order:
-      `Channel` <#<signup id>>; `Base Role` <@&<Members role id>>; `Driver Role`
-      <@&<Driver role id>>; `Signups Open` `No`; `Nationality Required` `ON`; `Time Type`
-      `Time Trial`; `Time Image Required` `ON`. The last three are the packaged values: the base
-      never changed them, and a running season may not.
+    - **Reply:** as text, not an embed:
+      ```
+      **Signup module configuration**
+
+      **Channel and roles**
+        Channel: <#<signup id>>
+        Base role: <@&<Members role id>>
+        Driver role: <@&<Driver role id>>
+
+      **Signups**
+        Open: **No**
+
+      **Questions**
+        Nationality required: **ON**
+        Time type: **Time Trial**
+        Time image required: **ON**
+      ```
+      The three questions are the packaged values: the base never changed them, and a running
+      season may not. The reply is private, so the two roles it names ping nobody.
     - **Log:** nothing; it is a view.
 
 12. **Do:** `/results config list scope:Server`
@@ -969,8 +983,8 @@ while it was off is then read back against Part B.
 64. **Do:** `/signup config view`
 
     **Expect:**
-    - **Reply:** as step 11, but `Nationality Required` `OFF`: the `Channel` is still
-      <#<signup id>>, and `Time Type` and `Time Image Required` as they were. The view reads the
+    - **Reply:** as step 11, but `Nationality required: **OFF**`: the `Channel` is still
+      <#<signup id>>, and `Time type` and `Time image required` as they were. The view reads the
       settings whether or not the module is on.
     - **Log:** nothing; it is a view.
 
@@ -1000,7 +1014,7 @@ while it was off is then read back against Part B.
 
 68. **Do:** `/signup config view`
 
-    **Expect:** as step 64: `Nationality Required` still `OFF`, `Channel` <#<signup id>>.
+    **Expect:** as step 64: `Nationality required` still `**OFF**`, `Channel` <#<signup id>>.
 
 ---
 
@@ -1082,7 +1096,7 @@ while a season is in configuration. A Season #2 is set up for that alone, as
 
 74. **Do:** `/signup config view`
 
-    **Expect:** as step 11: `Nationality Required` `ON` again.
+    **Expect:** as step 11: `Nationality required` `**ON**` again.
 
 Discord is not restored with the database. What this spec posted stays: the withdrawal notes in
 `#d1-weather` and `#d1-rsvp` and the text calendars in `#d1-calendar` and `#d2-calendar`. What it deleted stays
