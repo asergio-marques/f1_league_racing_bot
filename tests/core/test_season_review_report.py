@@ -593,6 +593,10 @@ async def test_the_signup_configuration_is_reviewed(db_path):
         id="lacking_manage_channel",
     ),
     pytest.param(900, {"unreadable": (900,)}, None, [], id="unreadable"),
+    pytest.param(900, {"unusable": {900: ("embed_links",)}}, None, [],
+                 id="lacking_only_embed_links",
+                 marks=pytest.mark.xfail(strict=True, reason="#825: the signup channel still "
+                                         "needs Embed Links")),
 ])
 async def test_a_signup_channel_the_approval_would_refuse_withholds_approval(
     db_path, channel, server, named, unsaid,
@@ -603,7 +607,8 @@ async def test_a_signup_channel_the_approval_would_refuse_withholds_approval(
     since the press would refuse it. An unusable channel's line says to give the bot the
     permissions and never `/signup channel`, which a confirmed season refuses unless the channel
     is gone. One the server could not be asked about (a server error) is not named, and Approve
-    is offered."""
+    is offered; nor is one lacking only Embed Links, which the plain signups-open post does not
+    need (#825)."""
     from tests.support.channel_faults import server_holding
     from tests.support.review_workflows import sign_up_signup_refusals
 

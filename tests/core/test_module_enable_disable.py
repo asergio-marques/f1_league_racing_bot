@@ -1285,6 +1285,10 @@ async def test_a_switch_on_whose_kept_channels_cannot_be_checked_leaves_the_modu
     assert await _kept(league.db_path, setting, pro) == PRO_CHANNEL
 
 
+#: Why the switch-on's test of the base role's ping fails until #825 is built.
+NOT_YET_PING = "#825: the bot's leave to ping the base role in the signup channel is not checked"
+
+
 @pytest.mark.parametrize("setting, denied, missing, pictures", [
     ("weather", "forbidden", "View Channel", ()),
     ("results", "read_message_history", "Read Message History", ()),
@@ -1293,6 +1297,9 @@ async def test_a_switch_on_whose_kept_channels_cannot_be_checked_leaves_the_modu
     ("attendance", "read_message_history", "Read Message History", ()),
     ("attendance", "send_messages", "Send Messages", ()),
     ("signup", "manage_roles", "Manage Permissions", ()),
+    pytest.param("signup", "mention_everyone", "Mention @everyone, @here and All Roles", (),
+                 id="signup-mention_everyone-base-role-closed-to-mentions",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_YET_PING)),
 ])
 async def test_a_switch_on_finding_a_kept_channel_the_bot_cannot_use_leaves_the_module_off_and_names_the_way_out(
     tmp_path, setting, denied, missing, pictures
@@ -1304,7 +1311,9 @@ async def test_a_switch_on_finding_a_kept_channel_the_bot_cannot_use_leaves_the_
     lacks, and the three ways out, and does not name Am's; the one line is a refusal naming the
     same, and no failure; nothing is audited, nothing stops the queue, and Pro's and Am's channels
     are still held, Am's for the next switch-on to name. Signup's channel, the server's, lacks
-    Manage Permissions, which putting the bot's permissions back on it needs."""
+    Manage Permissions, which putting the bot's permissions back on it needs; or the league's base
+    role does not allow anyone to mention it and the bot lacks Mention @everyone, @here and All
+    Roles there, without which opening signups pings nobody (#825)."""
     from tests.support.change_queue import stopped_job
     from tests.support.channel_faults import server_holding
     from tests.support.settings_league import last_said, log_lines
@@ -1312,6 +1321,8 @@ async def test_a_switch_on_finding_a_kept_channel_the_bot_cannot_use_leaves_the_
     module, *_rest = _KEPT[setting]
     guild = (server_holding(gone=(AM_CHANNEL,), forbidden=(PRO_CHANNEL,)) if denied == "forbidden"
              else server_holding(gone=(AM_CHANNEL,), unusable={PRO_CHANNEL: (denied,)}))
+    if denied == "mention_everyone":
+        guild.get_role.return_value.mentionable = False
     league, cog, pro = await _switched_off_league(tmp_path, setting, guild=guild, pictures=pictures)
     audits_before = await _audit(league.db_path)
 

@@ -197,29 +197,51 @@ def _plain(line: str) -> str:
     return line.replace("**", "").lower()
 
 
-@pytest.mark.parametrize("channel, server, named", [
-    pytest.param(None, None, "the signup module has no signup channel", id="unset"),
+#: Why the review's tests of the signup channel's needs fail until #825 is built.
+NOT_YET_NEEDS = ("#825: the signup channel still needs Embed Links, and the bot's leave to ping "
+                 "the base role is not checked")
+
+
+@pytest.mark.parametrize("channel, server, closed, named", [
+    pytest.param(None, None, False, "the signup module has no signup channel", id="unset"),
     pytest.param(
-        1, {"gone": (1,)}, "is no longer on the server — `/signup channel`", id="deleted",
+        1, {"gone": (1,)}, False, "is no longer on the server — `/signup channel`", id="deleted",
     ),
     pytest.param(
-        1, {"unusable": {1: ("manage_roles",)}},
+        1, {"unusable": {1: ("manage_roles",)}}, False,
         "is missing permissions the bot needs there: manage permissions",
         id="lacking_manage_permissions",
     ),
-    pytest.param(1, {"unreadable": (1,)}, None, id="unreadable"),
+    pytest.param(1, {"unreadable": (1,)}, False, None, id="unreadable"),
+    pytest.param(
+        1, {"unusable": {1: ("embed_links",)}}, False, None, id="lacking_only_embed_links",
+        marks=pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS),
+    ),
+    pytest.param(
+        1, {"unusable": {1: ("mention_everyone",)}}, True,
+        "is missing permissions the bot needs there: mention @everyone, @here and all roles",
+        id="base_role_closed_to_mentions",
+        marks=pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS),
+    ),
 ])
-async def test_the_signup_module_needs_its_channel_and_both_roles(channel, server, named):
+async def test_the_signup_module_needs_its_channel_and_both_roles(channel, server, closed, named):
     """Each fault names the command that sets it: the roles are the league's, set under
     `/bot`, not under `/signup` (issue #276). The signup channel (1) is a fault while unset,
     deleted from the server, or missing a permission the bot needs there (Manage Permissions
     here), named with what it lacks; one the server could not be asked about (a server error) is
-    not named, a check that cannot tell refusing nothing."""
+    not named, a check that cannot tell refusing nothing. The signups-open post is plain text
+    (#825), so a channel lacking only Embed Links is not named. Where *closed*, the base role (2)
+    is set and does not allow anyone to mention it, the driver role still unset: a channel where
+    the bot also lacks Mention @everyone, @here and All Roles is named with that permission, since
+    the post's ping would notify nobody."""
     from tests.support.channel_faults import server_holding
 
-    bot = _bot(signup=True, signup_config=_signup_config(channel=channel), roles=(None, None))
+    roles = (2, None) if closed else (None, None)
+    bot = _bot(signup=True, signup_config=_signup_config(channel=channel), roles=roles)
     cog = _cog(bot)
     guild = server_holding(**server) if server is not None else None
+    if closed:
+        guild.get_role.return_value.mentionable = False
 
     faults = await _faults(cog, guild)
 
@@ -230,8 +252,8 @@ async def test_the_signup_module_needs_its_channel_and_both_roles(channel, serve
         assert len(channel_lines) == 1, faults
         assert named in _plain(channel_lines[0])
         assert "/signup channel" in channel_lines[0]
-    assert len(faults) == 2 + len(channel_lines)
-    assert any("base role" in f and "/bot base-role" in f for f in faults)
+    assert len(faults) == (0 if closed else 1) + 1 + len(channel_lines), faults
+    assert any("base role" in f and "/bot base-role" in f for f in faults) == (not closed)
     assert any("driver role" in f and "/bot driver-role" in f for f in faults)
 
 
