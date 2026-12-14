@@ -2158,7 +2158,9 @@ async def test_bot_pack_offers_a_panel_and_clears_nothing_until_the_act_s_button
     await view.confirm.callback(press)
     await _settle()
 
-    assert _press_said(press)[0].startswith("✅ Confirmed. The outcome follows."), _press_said(press)
+    assert press.response.edit_message.await_args.kwargs["content"] == (
+        "✅ Confirmed. The outcome follows."
+    ), press.response.edit_message.await_args
     assert await bot.config_service.get_league_server_id() is None
 
 
@@ -2618,9 +2620,9 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
     if cog._clean_up is not None:
         await cog._clean_up
 
-    assert _press_said(press)[0].startswith("✅ Confirmed. The outcome follows."), _press_said(
-        press
-    )
+    assert press.response.edit_message.await_args.kwargs["content"] == (
+        "✅ Confirmed. The outcome follows."
+    ), press.response.edit_message.await_args
     assert _backups(tmp_path) == ["test.factory-20261022T120000Z.db"]
     assert await ConfigService(db_path).get_league_server_id() is None
 
