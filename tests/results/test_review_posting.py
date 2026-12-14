@@ -28,6 +28,7 @@ from __future__ import annotations
 import contextlib
 import itertools
 import json
+import logging
 import os
 from datetime import datetime, timezone
 from typing import Any
@@ -2819,15 +2820,21 @@ class _SendsRefused:
     __hash__ = None
 
 
+@pytest.mark.xfail(strict=True, reason="#637: an earlier try's leftovers are counted as message(s)")
 async def test_a_refused_picture_s_line_survives_a_retry_that_cannot_remove_the_part_posted_text(
-    tmp_path,
+    tmp_path, caplog,
 ):
     """Round 3's results are posted again with the results picture drawn. Discord refuses the
     picture's upload, takes the first chunk of the text it falls back to and refuses the second,
     and refuses to delete the chunk, so the queue stops with it standing. On the first Retry
     Discord still refuses to delete the chunk, and the queue stops again; on the second the chunk
     is removed and the text posted. The
-    picture's refusal, with Discord's reason, reaches the log channel once."""
+    picture's refusal, with Discord's reason, reaches the log channel once. The failure the
+    host's log records for the chunk left reads "1 message of the earlier try could not be
+    removed"."""
+    from leaguebot.framework.models.change import StepFailedOnDiscord
+
+    caplog.set_level(logging.DEBUG)
     league = await _built_league(tmp_path)
     results = league.channel(RESULTS_CHANNEL)
     results.fail_send_at = _SendsRefused(1, 3)
@@ -2841,6 +2848,11 @@ async def test_a_refused_picture_s_line_survives_a_retry_that_cannot_remove_the_
         assert league.sent_to(RESULTS_CHANNEL), "the first chunk stands, for the retry to remove"
         await retry_job(league.bot)
         assert (await stopped_job(league.db_path))["name"] == "post_session_results"
+        assert {
+            record.exc_info[1].reason for record in caplog.records
+            if record.exc_info and isinstance(record.exc_info[1], StepFailedOnDiscord)
+            and "earlier try" in record.exc_info[1].reason
+        } == {"1 message of the earlier try could not be removed"}
         results.delete_fails = None
         results.fail_send_at = None
         await retry_job(league.bot)

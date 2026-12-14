@@ -399,7 +399,8 @@ async def test_the_earlier_try_s_picture_lines_stay_on_what_a_removal_returns(db
     refused. Taking 9201 down, `remove_earlier_try` returns what the job keeps, naming nothing
     left standing and still carrying the line, since a stop's result replaces what the job kept and
     the retry that posts the text must hand it back once. Where 9201 will not delete, the stop it
-    raises names it as left and carries the line too."""
+    raises names it as left and carries the line too, its reason "1 message of the earlier
+    try could not be removed"."""
     from leaguebot.framework.models.change import DRAWN_LINES, StepFailedOnDiscord, drawn_lines_kept
     from leaguebot.results.services.standings import season_standings_posts as service
 
@@ -418,6 +419,7 @@ async def test_the_earlier_try_s_picture_lines_stay_on_what_a_removal_returns(db
         with pytest.raises(StepFailedOnDiscord) as stopped:
             await service.remove_earlier_try(guild, kept, now=NOW)
     assert stopped.value.result["new"] == [9201]
+    assert stopped.value.reason == "1 message of the earlier try could not be removed"
     assert drawn_lines_kept(stopped.value.result) == (line,)
 
 
