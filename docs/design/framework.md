@@ -30,7 +30,7 @@ service by its file, not its folder.
 
 | Folder | Services | Owns |
 |---|---|---|
-| `queue/` | `change_queue` (`ChangeQueue`), `change_types`, `queue_records`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`; `audit_entries` (`audit_service`, the record of what changed) |
+| `queue/` | `change_queue` (`ChangeQueue`), `standstill` (`Standstill`), `change_types`, `queue_records`, `setting_change`, `queue_stop_view`, `typed_turns`, `audit_service`, `authority` | `queued_changes`, `queued_change_steps`; `audit_entries` (`audit_service`, the record of what changed) |
 | `jobs/` | `scheduler` (`SchedulerService`), `start_up` | the job store, a file of its own |
 | `posting/` | `output_router` (`OutputRouter`), `notice_handler`, `standing_post_handler`, `owned_channel_handler`, `standing_posts`, `bulk_delete`, `retry_service`, `channel_tell_change`, `league_settings`, `one_shot_view` (`OneShotView`), `open_confirmations` | `pending_messages`; `open_confirmations` |
 | `switches/` | `module_service` (`ModuleService`) | nothing: each switch is read through the reader its module signs up |
@@ -216,6 +216,50 @@ channel (`ChangeType.reply_taken_down`; `architecture.md`, "How a change is carr
 of a change that deleted the channel it stood in is not followed up on: where the log channel fails,
 neither the stop notice nor the delivery of a job's lines falls back on a follow-up to the press
 (`_answerable_in_place`), which could only fail.
+
+### The standstill
+
+A staged restore swaps the league's database in at the next start, wiping what the bot did after
+the staging, and the copy of the live state is taken at the staging, so from staging until the
+restart the bot must do nothing. `Standstill` (`framework/services/queue/standstill.py`) is the one
+service that makes it so. The builder makes it over the scheduler and the change queue and attaches
+it as `bot.standstill`; it is handed what it drives and never reaches either through the bot. It holds a reason and nothing else: `stand_still(reason, limit=...)` holds the scheduler,
+then stands the queue still, and `resume()` lets both go, in that order.
+
+- **The queue stands still on request** (`ChangeQueue.stand_still`). The dispatcher starts no lane,
+  no lane takes another job, and no retry is timed, so what is in hand finishes and nothing
+  follows. The call waits up to its limit for the lanes to end and says whether they did; it never
+  cancels the job in hand, which would leave a change half done, so a caller that gives up on a
+  late finish resumes. *Rejected:* cancelling the lanes, and stopping the dispatcher, which a
+  resume would have to start again.
+- **An ask is answered by who made it.** A member's request that carries its interaction, admitted
+  just before the standstill, is refused with the standstill's reason and recorded: saved, it would
+  be lost at the restart and leave the member on "thinking...". A typed message (a kind that
+  declares a turn channel) is dropped, with a line on the host. Anything else, an event or the
+  bot's own bookkeeping, waits through the queue's hold and goes on at the resume with its check
+  run again. The flag is read once before the hold and again under the asking lock, so an ask that
+  was saving when the queue stood still has saved, and every later one meets the flag. *Rejected:*
+  saving an asked change under the flag, whose job would be wiped at the swap.
+- **A resume lifts only its own hold.** `stand_still` holds the queue as the start-up does, but
+  where the start-up's hold is in place already it is left for the sweep to lift, so a standstill
+  taken and given up during start-up releases nothing early. The scheduler's `hold` and `release`
+  work alike: a scheduler not running or already paused is left as it is, and `release` resumes only
+  one `hold` paused. A hold is not a `paused()` block, which it outlasts; the jobs that fell due
+  meanwhile run at the release under the usual misfire grace.
+- **`admits` refuses while the bot is still** (`framework/utils/league_server.py`): a command, a
+  press or a form from the league's server is answered with the reason and recorded as one refusal
+  line through `refuse`, the one way the bot records a refusal; an autocomplete is offered nothing
+  and recorded nowhere. Someone on another server is refused as ever, in the host's log alone. The
+  refusal names a press by `control_named` (`interaction_errors.py`), which the leftover-press
+  answer shares.
+- **The retry loop for log lines keeps running**, since it tries only lines already owed and asks
+  for no change; the lines kept for retry are carried across a restore's swap by
+  `retry_service.carry_pending_lines_sync`.
+
+When to ask for the standstill, how long to wait, and how to undo it where staging fails is core's
+(`core.md`, "Staging stands the bot still, in one function"); each part is pinned in
+`tests/framework/test_change_queue.py`, `test_scheduler_lifecycle.py`, `test_standstill.py` and
+`tests/repository/test_one_league_server.py`.
 
 ### Settings
 
