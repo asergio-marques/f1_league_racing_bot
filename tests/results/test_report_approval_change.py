@@ -1170,8 +1170,7 @@ async def test_a_fault_working_out_the_cards_heading_rolls_the_sanction_back(
     async def _unreadable(*_args: Any, **_kwargs: Any) -> Any:
         raise RuntimeError("database is locked")
 
-    for module, name in ((verdict_announcement_service, "_banners_of"),
-                         (verdict_announcement_service, "_banners_of_on"),
+    for module, name in ((verdict_announcement_service, "_banners_of_on"),
                          (review_verdicts, "_sanction_heading_on")):
         monkeypatch.setattr(module, name, _unreadable, raising=False)
     hook = MagicMock()

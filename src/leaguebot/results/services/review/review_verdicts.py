@@ -18,11 +18,13 @@ out beneath none, and the outcome says so. It posts the banner `ImageDrawing.dra
 words where none is drawn, and a refusal of Discord's stops the queue naming it. Its `record` saves the
 banner row, so the sanctions that follow read the heading back from its row and a stop and a restart
 between a verdict and a sanction post no second one. **The
-sanction cards' own heading is the same job** (owner, 2026-10-06, "Yes, it stops too"): where no
-penalty was applied, so no heading stands over the round's verdicts, the first `apply_sanction`
-that applies plans one ahead of its card (`_sanction_heading`), which stops the queue as the
-verdicts' does and, once discarded, leaves the cards beneath none. Nothing here posts a heading
-that cannot fail; `/attendance sync` heads its own cards in its own loop.
+sanction cards' own heading is the same job** (owner, 2026-10-06, "Yes, it stops too"): where
+the round's banner does not stand last in its verdicts channel, whether no penalty was applied or
+another round's banner was posted since, the first `apply_sanction` that applies plans one ahead
+of its card (`_sanction_heading_on`), which stops the queue as the verdicts' does and, once
+discarded, leaves the cards beneath none. A points amendment, a `/attendance sync` and a
+mid-season penalty change all head their cards so. Nothing here posts a heading that cannot
+fail.
 
 **A verdict is a job for each record** (`announce_verdict`), its `record` saving the message and
 channel it was announced in with the job's mark. A try that posted and failed to save its id left
@@ -130,8 +132,8 @@ _NO_MENTIONS = discord.AllowedMentions.none()
 #: verdict, so that its job and a Discard of it name what it heads.
 _OVER_SANCTIONS = "sanctions"
 #: The payload key, on the jobs that plan, apply and announce a sanction and on the heading over
-#: its cards, that a card is headed by a banner of its own where the rebuild posted none
-#: (`plan_attendance`).
+#: its cards, that a card is headed by a banner of its own whatever banner stands, as in a round
+#: amendment's rebuild (`plan_attendance`).
 _OWN_HEADING = "own_heading"
 #: The payload key, on the sheet's job and on the jobs of the sanctions, that the season is pending
 #: completion, where a discarded job's hint names the amendment and not `/attendance sync`.
@@ -199,11 +201,19 @@ def verdict_steps(
 
     async def record_card(db: Any, ctx: StepContext, result: StepResult) -> None:
         # The banner the card stands beneath is noted as heading a sanction card, in the save that
-        # marks the card posted: a replay of the round's verdicts then keeps it (#345).
+        # marks the card posted: a replay of the round's verdicts then keeps it (#345). Where this
+        # change's heading over the sanctions was discarded the card stands beneath no banner of
+        # the round, and none is noted.
         payload = ctx.step_payload
-        banners = await vas._banners_of_on(
-            db, int(payload.get("heading_round_id", payload["round_id"]))
-        )
+        round_id = int(payload.get("heading_round_id", payload["round_id"]))
+        if any(
+            view.name == ANNOUNCE_HEADING and _discarded(view)
+            and view.payload.get("over") == _OVER_SANCTIONS
+            and int(view.payload.get("round_id", 0)) == round_id
+            for view in ctx.steps
+        ):
+            return
+        banners = await vas._banners_of_on(db, round_id)
         if banners:
             await vas._mark_banner_over_sanction_on(db, banners[-1][1])
 
@@ -326,7 +336,8 @@ def plan_attendance(
     falling due at a round it posted none for takes a heading of its own, even where an old banner
     stands over that round, for the old one belongs to the earlier card it heads and a card
     beneath it would read as the earlier round's. Every other caller heads its cards by the
-    round's banner where one stands, and plans a heading only where the round has none."""
+    round's banner where it stands last in the division's verdicts channel, and plans a heading
+    where it does not (`_sanction_heading_on`)."""
     sanctions: dict[str, Any] = {
         "round_id": round_id, "division_id": division_id, "division": division_name,
         "heading_round_id": round_id if heading_round_id is None else heading_round_id,
@@ -647,17 +658,20 @@ async def _heading_still_due(ctx: StepContext, hook: AttendanceAfterReview) -> b
     while attendance is on and no heading stands over the round: the cards are attendance's, and
     the hook posts none once it is off, so a heading tried after attendance was turned off (on a
     Retry, the switch not being a change the queue carries) would stand over no card; and the
-    cards of `/attendance sync` go beneath the banner the round's verdicts already have, so it
-    plans a heading for any that has none and the job finds the round headed. A round
-    amendment's heading is due whatever banner stands (`plan_attendance`, *own_heading*). The
-    switch is asked of the hook, never read here."""
+    cards go beneath the round's banner where it stands last in its verdicts channel, so a
+    heading planned while another round's banner stood below it is dropped where that banner has
+    since gone and the round's stands last again. A round amendment's heading is due whatever
+    banner stands (`plan_attendance`, *own_heading*). The switch is asked of the hook, never
+    read here."""
     if ctx.step_payload.get("over") != _OVER_SANCTIONS:
         return True
     if not await hook.enabled():
         return False
     if ctx.step_payload.get(_OWN_HEADING):
         return True
-    return not await vas._banners_of(ctx.db_path, int(ctx.step_payload["round_id"]))
+    return not await vas._round_banner_stands_last(
+        ctx.db_path, int(ctx.step_payload["round_id"])
+    )
 
 
 async def _announce_heading(ctx: StepContext, drawing: ImageDrawing) -> StepResult:
@@ -1010,11 +1024,12 @@ async def _sanction_heading_on(db: Any, ctx: StepContext) -> tuple[PlannedStep, 
 
     One heading per approval: where a heading of this change over the round's verdicts has run,
     the cards go beneath it, and where it was discarded they stand beneath none, as the verdicts
-    do. A round whose verdicts already stand under a recorded banner heads its cards with that
-    banner, read back from its row, except in a round amendment's rebuild, where a banner
-    standing is an old one and a card heads itself by a new banner where the rebuild posted none
-    (`plan_attendance`, *own_heading*). Only where neither is so is a heading planned, a job like
-    the one over the verdicts, which stops the queue where it cannot be posted.
+    do. A round whose latest recorded banner stands last in its division's verdicts channel (no
+    banner of another round recorded below it) heads its cards with that banner, read back from
+    its row, except in a round amendment's rebuild, where a banner standing is an old one and a
+    card heads itself by a new banner where the rebuild posted none (`plan_attendance`,
+    *own_heading*). Only where neither is so is a heading planned, a job like the one over the
+    verdicts, which stops the queue where it cannot be posted.
     """
     round_id = int(ctx.step_payload.get("heading_round_id", ctx.step_payload["round_id"]))
     if any(
@@ -1024,7 +1039,7 @@ async def _sanction_heading_on(db: Any, ctx: StepContext) -> tuple[PlannedStep, 
     ):
         return ()
     own = bool(ctx.step_payload.get(_OWN_HEADING))
-    if not own and await vas._banners_of_on(db, round_id):
+    if not own and await vas._round_banner_stands_last_on(db, round_id):
         return ()
     facts = await season_service.round_facts_on(db, round_id)
     heading: dict[str, Any] = {"round_id": round_id, "over": _OVER_SANCTIONS}

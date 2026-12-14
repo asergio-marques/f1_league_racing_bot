@@ -49,6 +49,7 @@ from tests.attendance.test_attendance_sync_change import (
     _league,
     _lose_the_attendance_channel,
     _seated,
+    record_banners,
 )
 from tests.support.change_queue import (
     change_rows,
@@ -450,6 +451,27 @@ async def test_a_driver_the_new_penalty_takes_over_the_limit_is_sanctioned_at_th
     reply = last_said(interaction)
     assert "Sanctions applied:" in reply
     assert "• <@5101> (Full Timer) — autosack" in reply
+
+
+async def test_a_penalty_change_s_card_raises_a_heading_where_another_round_s_banner_stands_last(
+    tmp_path,
+):
+    """Division 1's rounds 1 and 2 are final; the driver accepted both and raced neither. Round
+    2's banner is recorded in the verdicts channel, and round 1's after it, so round 1's stands
+    last. The no-show penalty is 1 and auto-sack is at 3; Manager 77 runs `/attendance config
+    no-show-penalty 2` and the queue is run. The driver is sacked at round 2, and the verdicts
+    channel is sent round 2's heading and then the sack's card, so the card does not read as
+    round 1's."""
+    league = await _owed_a_sack_once_raised(tmp_path)
+    await record_banners(league.db_path, (2, 9001), (1, 9002))
+
+    await _ask_penalty(league, "no-show-penalty", 2)
+
+    assert await stopped_job(league.db_path) is None
+    assert await _seated(league.db_path) == []
+    heading, card = league.verdicts()
+    assert heading == ROUND_2_HEADING
+    assert "<@5101>" in card
 
 
 @pytest.mark.parametrize("value, sacked", [

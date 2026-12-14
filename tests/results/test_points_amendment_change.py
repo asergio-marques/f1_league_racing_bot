@@ -1299,28 +1299,99 @@ async def test_a_points_amendment_keeps_a_driver_recorded_as_attending_the_lates
     assert (row["attended"], row["points_awarded"]) == (1, 0)
 
 
-async def test_the_sanction_cards_go_beneath_the_round_s_recorded_banner(tmp_path):
-    """A banner is recorded for Pro's round 2, where Max's autoreserve falls due: his card goes
-    beneath it, no heading is planned and the banner stands."""
+#: A verdicts channel Pro used before its current one, 704.
+OLD_PRO_VERDICTS = 799
+
+#: Each case: the banners recorded, oldest first, as (round number, channel, message id), and
+#: whether round 2's sanction cards then raise a heading of their own.
+BANNERS_STANDING = [
+    pytest.param([(1, PRO_VERDICTS, 8980), (LATEST, PRO_VERDICTS, 8990)], False,
+                 id="the-round-s-banner-stands-last"),
+    pytest.param([(LATEST, PRO_VERDICTS, 8990), (1, PRO_VERDICTS, 8995)], True,
+                 id="another-round-s-banner-stands-below-it"),
+    pytest.param([(LATEST, OLD_PRO_VERDICTS, 8990)], True,
+                 id="the-round-s-banner-is-in-a-channel-no-longer-used"),
+]
+
+
+@pytest.mark.parametrize("banners, raised", BANNERS_STANDING)
+async def test_the_sanction_cards_go_beneath_the_round_s_banner_only_where_it_stands_last(
+    tmp_path, banners, raised,
+):
+    """Max's autoreserve falls due at Pro's round 2, whose verdicts channel is 704, and the
+    banners of *banners* are recorded. Where round 2's banner is the last recorded in 704, his
+    card goes beneath it and no heading is planned. Where a later banner of round 1 stands below
+    it in 704, or round 2's banner is in a channel Pro no longer uses, one heading over round 2 is
+    planned ahead of his card and posted in 704. Either way every banner in 704 stands and the
+    approval succeeds."""
     league = await _attendance_league(tmp_path, candidate(MAX_PROFILE, MAX))
-    banner = 8990
-    await write(
-        league,
-        "INSERT INTO verdict_banner_messages (round_id, channel_id, message_id, posted_at, "
-        "heads_sanctions) VALUES (?, ?, ?, ?, 0)",
-        round_id(PRO, LATEST), str(PRO_VERDICTS), str(banner), NOW.isoformat(),
-    )
-    league.channel(PRO_VERDICTS).seed(banner, "a banner")
+    for number, channel, banner in banners:
+        await write(
+            league,
+            "INSERT INTO verdict_banner_messages (round_id, channel_id, message_id, posted_at, "
+            "heads_sanctions) VALUES (?, ?, ?, ?, 0)",
+            round_id(PRO, number), str(channel), str(banner), NOW.isoformat(),
+        )
+        if channel == PRO_VERDICTS:
+            league.channel(PRO_VERDICTS).seed(banner, "a banner")
     headed = _headed_by(league)
 
     press = await press_approve(league)
     await run_queue(league.bot)
 
     assert headed == [round_id(PRO, LATEST)]
-    assert "announce_heading" not in [job["name"] for job in await _jobs(league)]
-    assert banner in league.channel(PRO_VERDICTS).messages
-    assert league.sent_to(PRO_VERDICTS) == []
+    names = [job["name"] for job in await _jobs(league)]
+    if raised:
+        assert names.count("announce_heading") == 1
+        assert names.index("announce_heading") < names.index("announce_sanction")
+        assert len(league.sent_to(PRO_VERDICTS)) == 1
+    else:
+        assert "announce_heading" not in names
+        assert league.sent_to(PRO_VERDICTS) == []
+    for _number, channel, banner in banners:
+        if channel == PRO_VERDICTS:
+            assert banner in league.channel(PRO_VERDICTS).messages
     assert updated_reply(press) == SUCCESS
+
+
+@pytest.mark.parametrize("discarded", [True, False], ids=["heading-discarded", "heading-posted"])
+async def test_a_discarded_sanction_heading_leaves_the_round_s_old_banner_unmarked(
+    tmp_path, discarded,
+):
+    """Max's autoreserve falls due at Pro's round 2, whose banner in 704 has a later banner of
+    round 1 standing below it, so one heading over round 2 is planned ahead of his card. Where 704
+    refuses the heading and a league admin discards it, the card is still announced, and neither
+    old banner is noted as heading a sanction card. Where the heading posts, the heading's
+    own banner is noted, and neither old banner."""
+    league = await _attendance_league(tmp_path, candidate(MAX_PROFILE, MAX))
+    old_banners = [(LATEST, 8990), (1, 8995)]
+    for number, banner in old_banners:
+        await write(
+            league,
+            "INSERT INTO verdict_banner_messages (round_id, channel_id, message_id, posted_at, "
+            "heads_sanctions) VALUES (?, ?, ?, ?, 0)",
+            round_id(PRO, number), str(PRO_VERDICTS), str(banner), NOW.isoformat(),
+        )
+        league.channel(PRO_VERDICTS).seed(banner, "a banner")
+    if discarded:
+        _refuse_send(league, PRO_VERDICTS, 1)
+
+    await press_approve(league)
+    await run_queue(league.bot)
+    if discarded:
+        assert await stopped_at(league) == "announce_heading"
+        await discard_job(league.bot)
+
+    assert ("announce_sanction", MAX_PROFILE) in league.attendance.calls
+    async with get_connection(league.db_path) as db:
+        cursor = await db.execute(
+            "SELECT message_id, heads_sanctions FROM verdict_banner_messages ORDER BY id"
+        )
+        marked = {int(row["message_id"]): row["heads_sanctions"] for row in await cursor.fetchall()}
+    assert {banner: marked[banner] for _number, banner in old_banners} == {8990: 0, 8995: 0}
+    raised = [heads for banner, heads in marked.items()
+              if banner not in {old for _number, old in old_banners}]
+    assert raised == ([] if discarded else [1])
 
 
 async def test_the_sanction_cards_raise_a_heading_only_where_the_round_has_none_and_it_stops_the_queue(

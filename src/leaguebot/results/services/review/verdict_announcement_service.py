@@ -307,10 +307,52 @@ async def _banners_of_on(db: aiosqlite.Connection, round_id: int) -> list[tuple[
     return found
 
 
-async def _banners_of(db_path: str, round_id: int) -> list[tuple[str, int]]:
-    """Every banner recorded for *round_id*, as (channel id, message id), oldest first."""
+async def _round_banner_stands_last_on(db: aiosqlite.Connection, round_id: int) -> bool:
+    """Whether *round_id*'s latest banner is the last one standing in its division's verdicts
+    channel, judged from the records of the banners posted and read on *db*.
+
+    True only where the round's latest recorded banner is in the channel the division posts its
+    verdicts in now, and no banner recorded in that channel has a larger message id (a later
+    message). A sanction card posted at the foot of the channel then reads as the round's own. A
+    round with no banner, or one whose banner is in a channel the division no longer uses, is
+    False. Message ids are compared as numbers.
+
+    Nothing is asked of Discord: a banner deleted by hand still counts, and a message posted by
+    hand is not seen, which only the card's looks pay for. The division is core's to read
+    (`season_service.round_facts_on`); the channel is results' own.
+    """
+    banners = await _banners_of_on(db, round_id)
+    if not banners:
+        return False
+    facts = await season_service.round_facts_on(db, round_id)
+    if facts is None:
+        return False
+    cursor = await db.execute(
+        "SELECT penalty_channel_id FROM division_results_config WHERE division_id = ?",
+        (facts.division_id,),
+    )
+    row = await cursor.fetchone()
+    if row is None or row["penalty_channel_id"] is None:
+        return False
+    channel_id, message_id = banners[-1]
+    if str(channel_id) != str(row["penalty_channel_id"]):
+        return False
+    cursor = await db.execute(
+        "SELECT message_id FROM verdict_banner_messages WHERE channel_id = ?", (channel_id,)
+    )
+    for other in await cursor.fetchall():
+        try:
+            if int(other["message_id"]) > message_id:
+                return False
+        except (TypeError, ValueError):
+            continue
+    return True
+
+
+async def _round_banner_stands_last(db_path: str, round_id: int) -> bool:
+    """`_round_banner_stands_last_on`, on a connection of its own to *db_path*."""
     async with get_connection(db_path) as db:
-        return await _banners_of_on(db, round_id)
+        return await _round_banner_stands_last_on(db, round_id)
 
 
 async def _mark_banner_over_sanction_on(db: aiosqlite.Connection, banner_id: int) -> None:
@@ -678,9 +720,10 @@ async def announce_sanction(
     What a queued sanction announcement is (#439): it raises where it cannot post, for the queue
     to stop on and try again. The card goes beneath the heading the round's verdicts already
     stand under, which the job's own record notes as heading a sanction card in the save that
-    marks the card posted (`review_verdicts`). A round whose verdicts posted no heading (no
-    penalty was applied) is headed by a job of its own, planned ahead of the first card; this
-    posts no heading, so a card whose heading was discarded stands beneath none. *as_text*
+    marks the card posted (`review_verdicts`). A round whose banner does not stand last in its
+    verdicts channel (no penalty was applied, or another round's banner was posted since) is
+    headed by a job of its own, planned ahead of the first card; this posts no heading, so a card
+    whose heading was discarded stands beneath none. *as_text*
     leaves the picture out of the card.
 
     Gives the lines the job writes to the log, as :func:`announce_verdict` does: what the card's
