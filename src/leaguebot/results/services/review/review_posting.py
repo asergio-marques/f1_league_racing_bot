@@ -906,22 +906,25 @@ def _deletes(
 
 
 def _deletes_by_channel(
-    items: Iterable[tuple[int, int, str]], *, what: str, kind: str = "standing"
+    items: Iterable[tuple[int, int, str]], *, what: str, several: str | None = None,
+    kind: str = "standing",
 ) -> tuple[PlannedStep, ...]:
     """One `delete_message` job for each channel *items* name, in the order each is first seen,
     carrying its messages. *items* are ``(channel_id, message_id, what)``: a job is called by its
     items' own ``what`` where they all share one, and by *what*, which names them together,
-    otherwise."""
+    otherwise. A job of several messages is called by *several*, the plural of the shared ``what``,
+    where one is given. Each reads after "the earlier" in the job's description."""
     grouped: dict[int, list[tuple[int, str]]] = {}
     for channel_id, message_id, named in items:
         grouped.setdefault(int(channel_id), []).append((int(message_id), named))
     planned: list[PlannedStep] = []
     for channel_id, found in grouped.items():
         names = {named for _, named in found}
-        planned.extend(_deletes(
-            channel_id, [message_id for message_id, _ in found],
-            names.pop() if len(names) == 1 else what, kind=kind,
-        ))
+        ids = [message_id for message_id, _ in found]
+        label = names.pop() if len(names) == 1 else what
+        if several is not None and len(set(ids)) > 1 and label != what:
+            label = several
+        planned.extend(_deletes(channel_id, ids, label, kind=kind))
     return tuple(planned)
 
 
@@ -1180,7 +1183,7 @@ async def _post_standings(
             new.extend(table.new)
     superseded = await _superseded_standings(ctx.db_path, division_id, round_id, channel_id)
     taken_down.extend(superseded.messages)
-    then = _deletes_by_channel(taken_down, what="earlier standings")
+    then = _deletes_by_channel(taken_down, what="standings")
     result = {
         "tables": [
             {"new": t.new, "old": t.old, "edited": t.edited, "championship": t.championship}

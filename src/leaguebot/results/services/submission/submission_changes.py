@@ -708,7 +708,7 @@ def submission_all_cancelled_change(
             *review_posting._deletes_by_channel(
                 ((int(channel), message_id, "standings post")
                  for channel, message_id in standings_posts if channel),
-                what="standings posts",
+                what="standings posts", several="standings posts",
             ),
             *review_posting._deletes_by_channel(
                 ((int(channel), message_id, "results table")
@@ -716,7 +716,7 @@ def submission_all_cancelled_change(
                      (standing_posts.posted_in(recorded, results_channel), message_id)
                      for recorded, message_id in payload.get("old_tables") or []
                  ) if channel),
-                what="results tables",
+                what="results tables", several="results tables",
             ),
         )
         reposts = (
