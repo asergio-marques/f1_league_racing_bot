@@ -22,6 +22,7 @@ the check-in graphic stood in for by a double of the image drawing's `attach_che
 from __future__ import annotations
 
 import inspect
+from collections import Counter
 from datetime import timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -32,7 +33,13 @@ import pytest
 from leaguebot.attendance.cogs.check_in_buttons import RsvpView
 from leaguebot.attendance.services.check_in import rsvp_service
 from leaguebot.image.services.aspects import image_rsvp_post
-from tests.support.change_queue import http_error, run_queue, stopped_job
+from tests.support.change_queue import (
+    discard_job,
+    http_error,
+    queued_log_lines,
+    run_queue,
+    stopped_job,
+)
 from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISIONS,
@@ -436,8 +443,6 @@ async def _answers(league: SeasonLeague) -> list[tuple[int, str]]:
 
 
 async def _logged(league: SeasonLeague) -> str:
-    from tests.support.change_queue import queued_log_lines
-
     return "\n".join([*league.bot.log_channel.sent, *await queued_log_lines(league.db_path)])
 
 
@@ -540,3 +545,51 @@ async def test_a_failed_redraw_keeps_the_old_picture_and_writes_a_log_line(tmp_p
     logged = await _logged(league)
     assert "check-in call of round 3" in logged and "Pro" in logged, logged
     assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.parametrize("refused", ["the edit", "the fetch"])
+async def test_a_swap_discord_refuses_stops_the_lane_and_keeps_the_old_picture(
+    tmp_path, monkeypatch, refused,
+):
+    """Pro's round 3 call standing as message 7001 with its picture, the check-in picture output
+    on, and Discord refusing (403 Missing Permissions) either the edit of message 7001 or the
+    fetch of it; `/images config time-zone Europe/Lisbon` is run. Once the queue has run, the
+    call still carries its old picture, its embed and its buttons, Pro's check-in channel sees
+    nothing sent or deleted, and the league's queue is stopped at the swap, its stop notice
+    naming the job "drawing the picture of the check-in call of round 3 in **Pro** again for
+    Drawing the standing pictures again". A
+    league admin presses Discard: the queue goes on, the call still carries its old picture, and
+    the discard's own line is the only line written."""
+    league, _drawing_double, call = await _restyle_league(tmp_path, monkeypatch)
+    picture, embeds, buttons = list(call.attachments), list(call.embeds), call.view
+    refusal = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    if refused == "the edit":
+        call.edit.side_effect = refusal
+    else:
+        league.channel(CHECK_IN).fetch_message.side_effect = refusal
+
+    await _restyle(league)
+    await run_queue(league.bot)
+
+    job = await stopped_job(league.db_path, "league")
+    assert job is not None and job["name"] == "swap_check_in_picture", job
+    named = ("drawing the picture of the check-in call of round 3 in **Pro** again for "
+             "Drawing the standing pictures again")
+    assert any("The queue is stopped at job #" in line and named in line
+               for line in league.bot.log_channel.sent), league.bot.log_channel.sent
+    for kept in (call, league.channel(CHECK_IN).messages[CALL_MESSAGES[0]]):
+        assert kept.attachments == picture
+        assert kept.embeds == embeds
+        assert kept.view is buttons
+    assert [event for event in league.events
+            if event[1] == CHECK_IN and event[0] in ("send", "delete")] == []
+
+    before = Counter([*league.bot.log_channel.sent, *await queued_log_lines(league.db_path)])
+    await discard_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert call.attachments == picture
+    after = Counter([*league.bot.log_channel.sent, *await queued_log_lines(league.db_path)])
+    written = list((after - before).elements())
+    assert len(written) == 1 and "| Discard job #" in written[0], written
+
