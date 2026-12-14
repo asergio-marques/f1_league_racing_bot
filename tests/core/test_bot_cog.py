@@ -2300,11 +2300,45 @@ def _resetting_bot(db_path: str, tmp_path) -> MagicMock:
     return bot
 
 
-async def _run(cog, interaction, confirm="CONFIRM"):
-    """The guard is kept: who may run this is the point of half these tests."""
-    await BotCog.handle_factory_reset.callback(cog, interaction, confirm)
+#: Why a test of `/bot factory-reset` fails until #830 is built.
+_RESET_ON_A_PANEL = "#830: /bot factory-reset offers a panel to press, not a typed CONFIRM"
+
+
+def _owner_press(bot: MagicMock, interaction: MagicMock) -> MagicMock:
+    """The press of a button on the panel *interaction* was offered, by the same member on the
+    same server, not yet answered, answered by editing the panel as a panel closes in place."""
+    press = _refusable(bot, _owner_interaction(), "bot factory-reset")
+    press.user = interaction.user
+    press.guild = interaction.guild
+    press.response.edit_message = AsyncMock(side_effect=press.response.defer.side_effect)
+    press.edit_original_response = AsyncMock()
+    return press
+
+
+async def _offer_reset(cog, interaction: MagicMock) -> Any | None:
+    """Run /bot factory-reset as *interaction*, the guard kept: who may run this is the point of
+    half these tests. Gives the view of the private panel it offered, or None where it refused at
+    once, offering none."""
+    interaction.edit_original_response = AsyncMock()
+    await BotCog.handle_factory_reset.callback(cog, interaction)
+    await _settle()
+    offered = _panel_offered(interaction)
+    return None if offered is None else offered[1]
+
+
+async def _run(cog, interaction) -> MagicMock | None:
+    """Run /bot factory-reset as *interaction*, and where it offers its panel press "💥 Erase
+    everything" as the member who ran it, then wait for the clean-up to end. Gives the press, or
+    None where the command refused at once."""
+    view = await _offer_reset(cog, interaction)
+    if view is None:
+        return None
+    press = _owner_press(cog.bot, interaction)
+    await view.confirm.callback(press)
+    await _settle()
     if cog._clean_up is not None:
         await cog._clean_up
+    return press
 
 
 def test_bot_factory_reset_is_the_server_owner_s_from_any_channel():
@@ -2328,29 +2362,19 @@ async def test_bot_factory_reset_refuses_an_administrator_who_is_not_the_owner(t
     interaction.response.is_done = MagicMock(return_value=False)
     interaction.client = cog.bot
 
-    await _run(cog, interaction)
+    assert await _run(cog, interaction) is None
 
     assert "owner" in interaction.response.send_message.call_args.args[0]
     assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
 
 
-async def test_bot_factory_reset_without_the_word_changes_nothing(tmp_path):
-    db_path = await _make_db(tmp_path)
-    await _seed_config(db_path)
-    cog = BotCog(_resetting_bot(db_path, tmp_path))
-    interaction = _owner_interaction()
-
-    await _run(cog, interaction, confirm="yes")
-
-    assert "CONFIRM" in interaction.response.send_message.call_args.args[0]
-    assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
-
-
+@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monkeypatch):
     """A backup that cannot be taken is a fault in the bot, so the reset is a failure, not a
     refusal (owner, 2026-09-29): the standard failure reply stating that nothing was erased, with
     no raw error in Discord, and a failure line in the log channel, whose configuration is still
-    there to find it (#482)."""
+    there to find it (#482). The owner runs /bot factory-reset and presses "💥 Erase everything";
+    the failure answers the press."""
     from leaguebot.core.services.upkeep import backup_service, factory_reset_service
     from leaguebot.framework.utils.interaction_errors import failure_reply
 
@@ -2364,9 +2388,9 @@ async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monke
     cog = BotCog(bot)
     interaction = _refusable(bot, _owner_interaction(), "bot factory-reset")
 
-    await _run(cog, interaction)
+    press = await _run(cog, interaction)
 
-    reply = interaction.followup.send.call_args.args[0]
+    reply = _outcome(press)
     assert reply == failure_reply(
         "`/bot factory-reset`", "Nothing was erased: the backup could not be taken."
     )
@@ -2381,22 +2405,25 @@ async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monke
     interaction.user.send.assert_not_awaited()
 
 
+@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm(tmp_path):
-    """The backup is named by the change queue's time. The wipe clears what the bot holds in
-    memory through the bot's own hook for it, called once."""
+    """The owner runs /bot factory-reset and presses "💥 Erase everything". The backup is named by
+    the change queue's time. The wipe clears what the bot holds in memory through the bot's own
+    hook for it, called once. The press is told the backup's name and that progress comes by
+    direct message."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
     bot = _resetting_bot(db_path, tmp_path)
     cog = BotCog(bot)
     interaction = _owner_interaction()
 
-    await _run(cog, interaction)
+    press = await _run(cog, interaction)
 
     backups = sorted(p.name for p in tmp_path.iterdir() if ".factory-" in p.name)
     assert backups == ["test.factory-20261022T120000Z.db"]
     assert await ConfigService(db_path).get_league_server_id() is None
     bot.scheduler_service.cancel_all.assert_called_once_with()
-    reply = interaction.followup.send.call_args.args[0]
+    reply = _outcome(press)
     assert backups[0] in reply
     assert "direct message" in reply
     progress = interaction.user.send.return_value
@@ -2404,6 +2431,7 @@ async def test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm(tmp_path
     bot.in_memory_state_cleared.call.assert_called_once_with()
 
 
+@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 @pytest.mark.parametrize(
     "test_mode",
     [
@@ -2423,14 +2451,17 @@ async def test_the_factory_reset_reply_names_the_restart_for_driver_under_test_m
     cog = BotCog(_resetting_bot(db_path, tmp_path))
     interaction = _owner_interaction()
 
-    await _run(cog, interaction)
+    press = await _run(cog, interaction)
 
-    reply = interaction.followup.send.call_args.args[0]
+    reply = _outcome(press)
     assert reply.endswith("\n" + _DRIVER_RESTART) is bool(test_mode)
     assert ("/driver" in reply) is ("/signup" in reply) is bool(test_mode)
 
 
+@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_path):
+    """The owner, whose direct messages are closed, runs /bot factory-reset and presses "💥 Erase
+    everything": the press is told progress goes to the host's log, and the league is erased."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
     cog = BotCog(_resetting_bot(db_path, tmp_path))
@@ -2439,12 +2470,13 @@ async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_pat
         side_effect=discord.Forbidden(MagicMock(status=403, reason="Forbidden"), "closed")
     )
 
-    await _run(cog, interaction)
+    press = await _run(cog, interaction)
 
-    assert "host's log" in interaction.followup.send.call_args.args[0]
+    assert "host's log" in _outcome(press)
     assert await ConfigService(db_path).get_league_server_id() is None
 
 
+@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatch):
     """The clean-up breaks on a fault in the bot while deleting #race-control: the owner's
     progress message says it stopped, at that channel, and the kind of fault in plain words,
@@ -2480,7 +2512,10 @@ async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatc
     assert "gateway lost" not in last
 
 
+@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_a_second_factory_reset_waits_for_the_first_clean_up(tmp_path):
+    """A first reset's clean-up is still running when the owner runs /bot factory-reset again:
+    refused at once, offering no panel, the reply saying it is still cleaning up."""
     import asyncio
 
     db_path = await _make_db(tmp_path)
@@ -2488,10 +2523,191 @@ async def test_a_second_factory_reset_waits_for_the_first_clean_up(tmp_path):
     cog._clean_up = asyncio.get_running_loop().create_future()
     interaction = _owner_interaction()
 
-    await BotCog.handle_factory_reset.callback(cog, interaction, "CONFIRM")
+    assert await _offer_reset(cog, interaction) is None
 
     assert "still cleaning" in interaction.response.send_message.call_args.args[0]
     cog._clean_up.cancel()
+
+
+def _backups(tmp_path) -> list[str]:
+    """The names of the factory reset's backups beside the live database."""
+    return sorted(p.name for p in tmp_path.iterdir() if ".factory-" in p.name)
+
+
+@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
+async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act_s_button(
+    tmp_path,
+):
+    """The league is set up on server 4242. Its owner (admin, id 77) runs /bot factory-reset:
+    no backup is taken, nothing is erased and nothing logged yet; the command answers with a
+    private panel whose text ends "**This cannot be undone.**", offering "💥 Erase everything"
+    beside "Keep it", which lapses after two minutes. The owner presses "💥 Erase everything":
+    the panel closes reading "✅ Confirmed. The outcome follows.", a backup is taken and the
+    league is erased."""
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    cog = BotCog(bot)
+    interaction = _owner_interaction()
+
+    view = await _offer_reset(cog, interaction)
+
+    assert view is not None
+    text, _view = _panel_offered(interaction)
+    assert text.endswith("**This cannot be undone.**"), text
+    assert view.confirm.label == "💥 Erase everything"
+    assert view.cancel.label == "Keep it"
+    assert view.timeout == 120
+    assert _backups(tmp_path) == []
+    assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
+    assert _log_lines(bot) == []
+
+    press = _owner_press(bot, interaction)
+    await view.confirm.callback(press)
+    await _settle()
+    if cog._clean_up is not None:
+        await cog._clean_up
+
+    assert _press_said(press)[0].startswith("✅ Confirmed. The outcome follows."), _press_said(
+        press
+    )
+    assert _backups(tmp_path) == ["test.factory-20261022T120000Z.db"]
+    assert await ConfigService(db_path).get_league_server_id() is None
+
+
+@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
+@pytest.mark.parametrize("ending", ["kept", "lapsed"])
+async def test_bot_factory_reset_left_unconfirmed_changes_nothing(tmp_path, ending):
+    """The owner (admin, id 77) runs /bot factory-reset and is offered its panel, then presses
+    "Keep it" or leaves it to lapse. Kept, the panel closes reading "↩️ Kept. Nothing was
+    erased." and the log channel records "↩️ `/bot factory-reset` cancelled by admin (<@77>)";
+    lapsed, it closes with "⏱️ This confirmation lapsed." and the log records "⌛ `/bot
+    factory-reset` lapsed unconfirmed (started by admin (<@77>))". Either way no backup is
+    taken, the league is still configured and no scheduled job is cancelled."""
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    cog = BotCog(bot)
+    interaction = _owner_interaction()
+    view = await _offer_reset(cog, interaction)
+    assert view is not None
+
+    if ending == "kept":
+        press = _owner_press(bot, interaction)
+        await view.cancel.callback(press)
+        closed = press.response.edit_message.await_args
+        expected = "↩️ Kept. Nothing was erased."
+        line = f"↩️ `/bot factory-reset` cancelled by admin (<@{OWNER_ID}>)"
+    else:
+        await view.on_timeout()
+        closed = interaction.edit_original_response.await_args
+        expected = "⏱️ This confirmation lapsed."
+        line = f"⌛ `/bot factory-reset` lapsed unconfirmed (started by admin (<@{OWNER_ID}>))"
+    await _settle()
+
+    assert closed.kwargs["content"].startswith(expected), closed
+    assert closed.kwargs["view"] is None
+    assert _backups(tmp_path) == []
+    assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
+    bot.scheduler_service.cancel_all.assert_not_called()
+    assert cog._clean_up is None
+    lines = _log_lines(bot)
+    assert len(lines) == 1 and lines[0].startswith(line), lines
+
+
+@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
+@pytest.mark.parametrize("ending", ["kept", "lapsed"])
+async def test_a_factory_reset_cancel_with_no_configuration_goes_to_the_host_log(
+    tmp_path, caplog, ending
+):
+    """Nothing is configured: the bot was packed, or never set up. The server's owner (admin, id
+    77) runs /bot factory-reset and is offered its panel, then presses "Keep it" or leaves it to
+    lapse. Nothing is erased and no backup is taken; with no log channel of the league's to
+    write to, nothing is written to any channel, and the host's log records the cancel or the
+    lapse, naming the command and the owner."""
+    caplog.set_level(logging.INFO)
+    db_path = await _make_db(tmp_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    bot.output_router.log_destination = AsyncMock(return_value=None)
+    cog = BotCog(bot)
+    interaction = _owner_interaction()
+    view = await _offer_reset(cog, interaction)
+    assert view is not None
+
+    if ending == "kept":
+        await view.cancel.callback(_owner_press(bot, interaction))
+    else:
+        await view.on_timeout()
+    await _settle()
+
+    assert _backups(tmp_path) == []
+    bot.output_router.post_log.assert_not_awaited()
+    owner = re.compile(rf"(?<!\d){OWNER_ID}(?!\d)")
+    word = "cancelled" if ending == "kept" else "lapsed"
+    assert any(
+        record.levelno >= logging.INFO
+        and "/bot factory-reset" in record.getMessage()
+        and word in record.getMessage()
+        and owner.search(record.getMessage())
+        for record in caplog.records
+    ), [record.getMessage() for record in caplog.records]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("pack", marks=pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)),
+        pytest.param(
+            "factory-reset", marks=pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
+        ),
+    ],
+)
+async def test_a_panel_held_for_the_start_up_catch_up_comes_as_a_follow_up_and_closes_there(
+    tmp_path, command
+):
+    """The bot has just restarted and is still catching up, so the command waits out the hold,
+    Discord showing "thinking…". The league admin (admin, id 7) runs /bot pack, or the server's
+    owner (admin, id 77) /bot factory-reset: once the hold ends, the private panel comes as a
+    follow-up to the deferred command, posted so that it can be edited later, and nothing is
+    sent through the command's own response. Left to lapse, that follow-up is the message that
+    closes, reading "⏱️ This confirmation lapsed." with its buttons gone, and the server is still
+    the league's."""
+    from tests.support.change_queue import response_in_its_slot
+
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    if command == "pack":
+        bot = _packing_bot(db_path)
+        interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
+        # The tier guard stripped, the wait for the catch-up kept.
+        callback = BotCog.handle_pack.callback.__wrapped__
+    else:
+        bot = _resetting_bot(db_path, tmp_path)
+        interaction = _refusable(bot, _owner_interaction(), "bot factory-reset")
+        callback = BotCog.handle_factory_reset.callback
+    bot.change_queue.wait_out_the_hold = AsyncMock(return_value=True)
+    panel = MagicMock(edit=AsyncMock())
+    interaction.followup.send = AsyncMock(return_value=panel)
+    interaction.edit_original_response = AsyncMock()
+    cog = BotCog(bot)
+
+    await callback(cog, response_in_its_slot(interaction))
+    await _settle()
+
+    interaction.response.send_message.assert_not_awaited()
+    sent = interaction.followup.send.await_args
+    assert sent.kwargs.get("view") is not None, sent
+    assert sent.kwargs.get("ephemeral") is True, sent
+    assert sent.kwargs.get("wait") is True, sent
+
+    await sent.kwargs["view"].on_timeout()
+    await _settle()
+
+    closed = panel.edit.await_args
+    assert closed.kwargs["content"].startswith("⏱️ This confirmation lapsed."), closed
+    assert closed.kwargs["view"] is None
+    interaction.edit_original_response.assert_not_awaited()
+    assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
 
 
 # ── /bot factory-reset's closing line (#482) ───────────────────────────────
@@ -2564,6 +2780,7 @@ async def _pending_rows(db_path: str) -> int:
         ),
     ],
 )
+@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_a_factory_reset_that_goes_ahead_posts_one_line_once_its_clean_up_ends(
     tmp_path, monkeypatch, ending
 ):
@@ -2615,6 +2832,7 @@ async def test_a_factory_reset_that_goes_ahead_posts_one_line_once_its_clean_up_
         ),
     ],
 )
+@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_a_factory_reset_line_that_cannot_be_posted_goes_to_the_host_log(
     tmp_path, monkeypatch, caplog, where
 ):
@@ -2825,9 +3043,6 @@ async def _refused_site(case: str, tmp_path) -> tuple[MagicMock, MagicMock, str,
         return bot, interaction, command, (
             f"ℹ️ <#{CONFIGURED_LOG}> is already the bot log channel. Nothing was changed."
         )
-    if case == "factory-reset without the word":
-        await _unwrap(cog.handle_factory_reset)(cog, interaction, "yes")
-        return bot, interaction, command, "CONFIRM"
     # The host-only cases.
     if case == "init channel lacks permissions before init":
         answer_attachments(bot.image_drawing)
@@ -2857,15 +3072,12 @@ async def _refused_site(case: str, tmp_path) -> tuple[MagicMock, MagicMock, str,
     if case == "hub-channel before init":
         await _unwrap(cog.handle_hub_channel)(cog, interaction, _unconfigured_channel())
         return bot, interaction, command, "not configured yet"
-    if case == "factory-reset without the word before init":
-        await _unwrap(cog.handle_factory_reset)(cog, interaction, "yes")
-        return bot, interaction, command, "CONFIRM"
     if case == "factory-reset while cleaning up before init":
         import asyncio
 
         cog._clean_up = asyncio.get_running_loop().create_future()
         try:
-            await _unwrap(cog.handle_factory_reset)(cog, interaction, "CONFIRM")
+            await _unwrap(cog.handle_factory_reset)(cog, interaction)
         finally:
             cog._clean_up.cancel()
         return bot, interaction, command, "still cleaning"
@@ -2898,7 +3110,6 @@ def _replied(interaction: MagicMock) -> str:
         pytest.param("interaction-channel lacks permissions"),
         pytest.param("interaction-channel lacks view channel"),
         "log-channel already this setting, lacking permissions",
-        "factory-reset without the word",
     ],
 )
 async def test_a_refusal_of_the_bot_cog_is_recorded_in_the_log_channel(tmp_path, case):
@@ -2932,8 +3143,10 @@ async def test_a_refusal_of_the_bot_cog_is_recorded_in_the_log_channel(tmp_path,
         "log-channel before init",
         "base-role before init",
         "hub-channel before init",
-        "factory-reset without the word before init",
-        "factory-reset while cleaning up before init",
+        pytest.param(
+            "factory-reset while cleaning up before init",
+            marks=pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL),
+        ),
     ],
 )
 async def test_a_refusal_outside_the_league_goes_to_the_host_log_alone(tmp_path, caplog, case):
