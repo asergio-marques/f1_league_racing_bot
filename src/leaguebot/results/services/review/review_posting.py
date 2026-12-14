@@ -55,6 +55,7 @@ import dataclasses
 import json
 import logging
 from collections.abc import Awaitable, Callable, Iterable
+from datetime import datetime
 from functools import partial
 from typing import TYPE_CHECKING, Any, TypedDict
 
@@ -828,7 +829,7 @@ def _channel(guild: discord.Guild, channel_id: int, setting: str) -> discord.Tex
     return channel
 
 
-async def _remove_kept(guild: discord.Guild, kept: dict[str, Any] | None) -> None:
+async def _remove_kept(guild: discord.Guild, kept: dict[str, Any] | None, *, now: datetime) -> None:
     """Take down the messages a job's last try sent and could not take down itself.
 
     They are removed before the job posts again, so a retry leaves no second copy. A channel
@@ -847,7 +848,7 @@ async def _remove_kept(guild: discord.Guild, kept: dict[str, Any] | None) -> Non
     for message_id in ids:
         left.extend(await _delete_posting(
             channel, message_id, [message_id], label="part-posted message",
-            kind="standing", failures=failures,
+            kind="standing", now=now, failures=failures,
         ))
     if left:
         # The earlier try's picture lines go on the stop, as a stop's result replaces what the
@@ -942,7 +943,7 @@ async def _post_session_results(
         raise LookupError(f"round {rnd['id']}'s division has no results channel")
     channel_id = int(rnd["results_channel_id"])
     channel = _channel(guild, channel_id, "results")
-    await _remove_kept(guild, ctx.kept)
+    await _remove_kept(guild, ctx.kept, now=ctx.now)
 
     session_type = SessionType(row["session_type"])
     is_sprint = str(await _round_format(ctx.db_path, row["round_id"])).upper() == "SPRINT"
@@ -1074,7 +1075,7 @@ async def _post_standings(
     guild = await _league_guild(ctx.bot)
     channel_id = int(rnd["standings_channel_id"])
     channel = _channel(guild, channel_id, "standings")
-    await _remove_kept(guild, ctx.kept)
+    await _remove_kept(guild, ctx.kept, now=ctx.now)
 
     if recompute:
         driver_snaps = await driver_standings_for_display(
@@ -1376,7 +1377,7 @@ async def _delete_message(ctx: StepContext) -> StepResult:
     failures: list[discord.HTTPException] = []
     left = await _delete_posting(
         channel, message_id, [message_id], label=payload.get("what", "message"),
-        kind=payload["kind"], failures=failures,
+        kind=payload["kind"], now=ctx.now, failures=failures,
     )
     if left:
         raise StepFailedOnDiscord(

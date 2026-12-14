@@ -631,9 +631,7 @@ YOUNG_CHUNKS = [discord.utils.time_snowflake(NOW) + 1, discord.utils.time_snowfl
 
 @pytest.mark.parametrize("chunks", [
     pytest.param([5001, 5002], id="older-than-fourteen-days"),
-    pytest.param(YOUNG_CHUNKS, id="under-fourteen-days", marks=pytest.mark.xfail(
-        strict=True, reason="#637: a posting's chunks are still deleted one at a time",
-    )),
+    pytest.param(YOUNG_CHUNKS, id="under-fourteen-days"),
 ])
 async def test_a_verdict_goes_by_every_chunk_it_recorded(tmp_path, chunks) -> None:
     """By the list written when it was posted, as every other posting is (#345). A verdict whose

@@ -537,7 +537,7 @@ async def _take_down_kept(channel: Any, ctx: StepContext) -> None:
         return
     left = await _delete_posting(
         text_channel, int(message_id), [int(message_id)], label="verdict",
-        kind="notice", failures=[],
+        kind="notice", now=ctx.now, failures=[],
     )
     if left:
         raise StepFailedOnDiscord(
@@ -614,7 +614,7 @@ async def _post_appeals_prompt(
     kept = parts_of(ctx.kept)
     if kept:
         await _delete_posting(channel, kept[-1], kept, label="appeals review prompt",
-                              kind="owned", failures=[])
+                              kind="owned", now=ctx.now, failures=[])
     state = await _build_penalty_review_state(
         ctx.bot, queue, server_config, router, attendance, round_id, division_id, channel.id
     )

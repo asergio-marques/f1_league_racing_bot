@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Awaitable, Callable, Sequence
+from datetime import datetime
 from typing import TYPE_CHECKING, NamedTuple
 
 import aiohttp
@@ -15,6 +16,7 @@ from leaguebot.core.models.fault_source import FaultSource, source_of
 from leaguebot.core.services.drivers.driver_names import read_driver_names
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.in_a_job import posts_in_a_job
+from leaguebot.framework.services.posting.bulk_delete import delete_several
 from leaguebot.framework.services.posting.notice_handler import delete_notice, delete_notices
 from leaguebot.framework.services.posting.owned_channel_handler import (
     delete_in_owned_channel,
@@ -307,6 +309,7 @@ async def _delete_posting(
     label: str = "message",
     *,
     kind: str,
+    now: datetime,
     failures: list[discord.HTTPException] | None = None,
 ) -> list[int]:
     """Delete a posting: exactly the messages it recorded, and nothing else.
@@ -323,15 +326,20 @@ async def _delete_posting(
     anchor alone, which is one message too few rather than four too many.
 
     **Returns the ids it could not remove**, so a caller that must tell a league what is still
-    standing can (decided 2026-09-21, #189). A message already gone — ``NotFound`` on either
-    call, most often one a manager deleted by hand — is not returned: nothing of it is left to
-    remove. Any other failure is logged and the id returned, and the rest are still attempted.
+    standing can (decided 2026-09-21, #189). A message already gone — most often one a manager
+    deleted by hand — is not returned: nothing of it is left to remove. Any other failure is
+    logged and the id returned, and the rest are still attempted.
     *failures*, where given, is appended with each such failure, for a caller that must say what
     kind of fault left the messages standing (the change queue's stop notice does).
 
     *kind* names the kind of post being taken down (``"standing"`` for a table, ``"notice"`` for
     a verdict, a banner or a note, ``"owned"`` for a prompt in a channel the bot owns), whose
     delete `DELETES` gives; the caller names it since only it knows the kind.
+
+    **Nothing is fetched first** (#637). The ids go through `bulk_delete.delete_several` with that
+    delete pair and *now*, the job's clock (`StepContext.now`): young ones in one request where the
+    bot may manage messages in the channel, the rest one at a time. A fetch Discord refuses no
+    longer leaves a message standing; only a refused delete does.
     """
     ids = list(message_ids or [anchor_msg_id])
     # The anchor is included whether or not the stored list names it. Every list this module
@@ -340,26 +348,13 @@ async def _delete_posting(
     # certain about the anchor is that it belongs to this posting.
     if anchor_msg_id not in ids:
         ids = [anchor_msg_id, *ids]
-    left_standing: list[int] = []
-    for message_id in ids:
-        try:
-            message = await channel.fetch_message(message_id)
-        except discord.HTTPException as exc:  # NotFound and Forbidden both derive from it
-            log.warning("_delete_posting: could not fetch %s %s: %s", label, message_id, exc)
-            if not isinstance(exc, discord.NotFound):
-                left_standing.append(message_id)
-                if failures is not None:
-                    failures.append(exc)
-            continue
-        try:
-            await DELETES[kind][0](message)
-        except discord.HTTPException as exc:  # NotFound and Forbidden both derive from it
-            log.warning("_delete_posting: could not delete %s %s: %s", label, message_id, exc)
-            if not isinstance(exc, discord.NotFound):
-                left_standing.append(message_id)
-                if failures is not None:
-                    failures.append(exc)
-    return left_standing
+    one, together = DELETES[kind]
+    left, refused = await delete_several(channel, ids, now=now, one=one, together=together)
+    for message_id, exc in zip(left, refused):
+        log.warning("_delete_posting: could not delete %s %s: %s", label, message_id, exc)
+    if failures is not None:
+        failures.extend(refused)
+    return left
 
 
 # ---------------------------------------------------------------------------
@@ -1304,7 +1299,7 @@ async def _produce_standings_sections(
 
 
 async def remove_part_posted_messages(
-    channel: discord.TextChannel, message_ids: list[int]
+    channel: discord.TextChannel, message_ids: list[int], *, now: datetime
 ) -> tuple[list[int], list[discord.HTTPException]]:
     """Delete the messages a failed posting left standing, and hand back what would not go.
 
@@ -1318,7 +1313,7 @@ async def remove_part_posted_messages(
         left.extend(
             await _delete_posting(
                 channel, message_id, [message_id], label="part-posted standings",
-                kind="standing", failures=failures,
+                kind="standing", now=now, failures=failures,
             )
         )
     return left, failures

@@ -54,6 +54,7 @@ import json
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 import aiosqlite
@@ -408,7 +409,7 @@ async def held_messages(db_path: str) -> frozenset[int]:
     return frozenset(held)
 
 
-async def take_down(bot: LeagueBot, item: dict[str, Any]) -> dict[str, Any]:
+async def take_down(bot: LeagueBot, item: dict[str, Any], *, now: datetime) -> dict[str, Any]:
     """Take one item of an erased season down in Discord, and say what became of it.
 
     Returns ``{"removed": True}``, or ``{"removed": True, "gone": True}`` where its channel is
@@ -440,7 +441,7 @@ async def take_down(bot: LeagueBot, item: dict[str, Any]) -> dict[str, Any]:
         failures: list[discord.HTTPException] = []
         left = await _delete_posting(
             channel, item["anchor"], item["message_ids"], label=item["label"],
-            kind="standing" if kind in TABLE_KINDS else "notice", failures=failures,
+            kind="standing" if kind in TABLE_KINDS else "notice", now=now, failures=failures,
         )
         if left:
             raise StepFailedOnDiscord(

@@ -220,7 +220,7 @@ def results_off_change(
         return "removing the amendment sweep"
 
     async def take_down_step(ctx: StepContext) -> StepResult:
-        return StepResult(result=await take_down(ctx.bot, ctx.step_payload["item"]))
+        return StepResult(result=await take_down(ctx.bot, ctx.step_payload["item"], now=ctx.now))
 
     async def describe_switch_off(_ctx: StepContext) -> str:
         return "turning Results & Standings off"

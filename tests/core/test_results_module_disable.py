@@ -292,6 +292,8 @@ class _FakeChannel:
         self.id = channel_id
         self.deleted_messages: list[int] = []
         self.refuse: set[int] = set()
+        # The bot's own member is not found here, so every message goes on its own, never in bulk.
+        self.guild = MagicMock(me=None)
         self.refuse_all = False
         self.on_delete = None
 

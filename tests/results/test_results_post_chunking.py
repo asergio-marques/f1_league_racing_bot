@@ -50,7 +50,6 @@ BOT_ID = 1
 SOMEBODY_ELSE = 2
 ANCHOR_ID = 900001
 NOW = datetime(2026, 10, 5, 12, 0, tzinfo=timezone.utc)
-NOT_YET = "#637: _delete_posting does not yet take the kind of message and the job's clock"
 
 
 async def _delete_posting(*args, **kwargs):
@@ -220,7 +219,6 @@ def _delete_channel(anchor, following: list):
     return channel
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_single_message_post_is_deleted():
     anchor = _message(ANCHOR_ID)
     channel = _delete_channel(anchor, [])
@@ -231,7 +229,6 @@ async def test_a_single_message_post_is_deleted():
     anchor.delete.assert_awaited_once()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_recorded_continuations_go_with_the_anchor():
     """Deleting by the anchor alone left the league reading half a standings table with no
     heading, which is why every chunk's id is recorded."""
@@ -246,7 +243,6 @@ async def test_the_recorded_continuations_go_with_the_anchor():
     assert channel._deleted == [ANCHOR_ID, ANCHOR_ID + 1, ANCHOR_ID + 2]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_posting_s_young_chunks_go_in_one_request():
     """A standings posting of three chunks, posted an hour ago in a channel where the bot may
     manage messages, is taken down: one bulk request carries all three, anchor first, and none
@@ -266,7 +262,6 @@ async def test_a_posting_s_young_chunks_go_in_one_request():
         chunk.delete.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_nothing_that_merely_follows_the_posting_is_deleted():
     """**The regression the whole change exists to prevent** (#345).
 
@@ -287,7 +282,6 @@ async def test_nothing_that_merely_follows_the_posting_is_deleted():
     channel.history.assert_not_called()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_chunk_that_will_not_delete_does_not_stop_the_rest(caplog):
     anchor = _message(ANCHOR_ID)
     stubborn = _message(ANCHOR_ID + 1)
@@ -301,7 +295,6 @@ async def test_a_chunk_that_will_not_delete_does_not_stop_the_rest(caplog):
     assert channel._deleted == [ANCHOR_ID]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_an_anchor_that_will_not_delete_is_logged_not_raised(caplog):
     """Raising here would abandon the repost half done."""
     anchor = _message(ANCHOR_ID)
@@ -315,7 +308,6 @@ async def test_an_anchor_that_will_not_delete_is_logged_not_raised(caplog):
     assert "could not delete" in caplog.text
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_label_names_what_failed_in_the_log(caplog):
     """The same helper takes down results, standings and verdicts alike, so the log has to say
     which — otherwise a maintainer reading it cannot tell what is missing from the channel.
@@ -331,7 +323,6 @@ async def test_the_label_names_what_failed_in_the_log(caplog):
     assert "results" in caplog.text
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_it_returns_what_it_could_not_remove():
     """**A caller that must tell a league what is still standing can** (#189).
 
@@ -350,7 +341,6 @@ async def test_it_returns_what_it_could_not_remove():
     assert left == [ANCHOR_ID + 1]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_message_already_gone_is_not_returned():
     """Deleted by hand, most often. Nothing of it is left to remove, so naming it to the league
     as still standing would send a manager looking for a message that is not there. Its delete
@@ -416,7 +406,6 @@ def test_a_malformed_chunk_list_reads_as_nothing_recorded():
     assert _parse_ids('[1, "two"]') is None
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_recorded_messages_are_the_ones_deleted():
     """Exactly those, and in the order recorded."""
     messages = [_message(11), _message(12), _message(13)]
@@ -428,7 +417,6 @@ async def test_the_recorded_messages_are_the_ones_deleted():
     assert channel._deleted == [11, 12, 13]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_posting_below_the_recorded_one_is_untouched():
     """**The regression this whole change exists to prevent** (#345).
 
@@ -448,7 +436,6 @@ async def test_a_posting_below_the_recorded_one_is_untouched():
     assert 13 not in channel._deleted and 14 not in channel._deleted
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_message_already_gone_does_not_stop_the_rest():
     """A posting half-deleted by hand must not leave the other half standing for ever."""
     messages = [_message(11), _message(13)]
@@ -460,7 +447,6 @@ async def test_a_message_already_gone_does_not_stop_the_rest():
     assert channel._deleted == [11, 13]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_posting_with_nothing_recorded_loses_its_anchor_and_nothing_else():
     """**No guessing where nothing was recorded** (#345).
 
@@ -480,7 +466,6 @@ async def test_a_posting_with_nothing_recorded_loses_its_anchor_and_nothing_else
     channel.history.assert_not_called()
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_anchor_is_deleted_even_if_the_stored_list_omits_it():
     """Belt and braces on a leak that would be permanent (#345).
 
@@ -498,7 +483,6 @@ async def test_the_anchor_is_deleted_even_if_the_stored_list_omits_it():
     assert sorted(channel._deleted) == [11, 12]
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_anchor_is_not_deleted_twice_when_the_list_names_it():
     """The ordinary case, so the safeguard cannot become a double delete."""
     messages = [_message(11), _message(12)]

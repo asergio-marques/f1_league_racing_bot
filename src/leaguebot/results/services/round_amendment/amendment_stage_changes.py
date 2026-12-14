@@ -586,7 +586,7 @@ def amendment_stage_changes(
         if kept:
             await _delete_posting(
                 channel, kept[-1], kept, label="amendment appeals prompt",
-                kind="owned", failures=[],
+                kind="owned", now=ctx.now, failures=[],
             )
         session_types = [SessionType(value) for value in ctx.payload["session_types"]]
         reports, corrections, _stored = await load_staged_from_records(
@@ -637,7 +637,7 @@ def amendment_stage_changes(
         if kept:
             await _delete_posting(
                 channel, kept[-1], kept, label="amendment report prompt",
-                kind="owned", failures=[],
+                kind="owned", now=ctx.now, failures=[],
             )
         async with get_connection(ctx.db_path) as db:
             _number, _division, _season, is_sprint = await _round_names(db, int(payload["round_id"]))
@@ -680,7 +680,7 @@ def amendment_stage_changes(
         failures: list[Any] = []
         left = await _delete_posting(
             channel, anchor, payload.get("chunks") or [anchor], label="verdict",
-            kind="notice", failures=failures,
+            kind="notice", now=ctx.now, failures=failures,
         )
         if left:
             raise StepFailedOnDiscord(
@@ -707,7 +707,7 @@ def amendment_stage_changes(
         failures: list[Any] = []
         left = await _delete_posting(
             channel, message_id, [message_id], label="verdict banner",
-            kind="notice", failures=failures,
+            kind="notice", now=ctx.now, failures=failures,
         )
         if left:
             raise StepFailedOnDiscord(

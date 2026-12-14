@@ -303,7 +303,7 @@ async def _post_review_prompt(
     kept = parts_of(ctx.kept)
     if kept:
         await _delete_posting(channel, kept[-1], kept, label="penalty review prompt",
-                              kind="owned", failures=[])
+                              kind="owned", now=ctx.now, failures=[])
     state = await _build_penalty_review_state(
         ctx.bot, queue, server_config, router, attendance, round_id, int(row["division_id"]),
         channel.id,
