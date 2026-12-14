@@ -222,7 +222,7 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
 10. **Do:** `/test-mode set-former-driver user:9000000000000000101 value:True`
 
     **Expect:**
-    - **Ack:** `Setting **Zoe Zimmer**'s former-driver flag to **True**`
+    - **Ack:** `Setting **Zoe Zimmer**'s former-driver flag to **yes**`
     - **Then:**
       ```
       ✅ former-driver flag updated.
