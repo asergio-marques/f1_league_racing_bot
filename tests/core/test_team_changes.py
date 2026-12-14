@@ -180,6 +180,9 @@ _STANDING = {
     "Reserve": ("Reserve", None),
 }
 
+#: Why a name another team holds as its other name is expected to pass until the rule is built.
+NOT_YET_COMPARED = "#744: a name is not yet compared with the other teams' other names"
+
 
 async def _no_live_season(league):
     """Season 3 completed: the server holds no live season, as between seasons."""
@@ -294,6 +297,19 @@ def _unmanaged(league):
             id="a-full-name-taken",
         ),
         pytest.param(
+            None, "scuderia ferrari", "Alpine Racing", ALPINE_ROLE,
+            '⛔ "Scuderia Ferrari" is already the full name of another team, so it cannot be a '
+            "shorthand.",
+            id="a-shorthand-another-team-s-full-name",
+            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
+        ),
+        pytest.param(
+            None, "Alpine", "MCLAREN", ALPINE_ROLE,
+            '⛔ "McLaren" is already the shorthand of another team, so it cannot be a full name.',
+            id="a-full-name-another-team-s-shorthand",
+            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
+        ),
+        pytest.param(
             None, "A,B", "Alpha Bravo", ALPINE_ROLE,
             '⛔ "A,B" may hold only letters, digits, spaces, _ and -, and at least one letter or '
             "digit.",
@@ -307,9 +323,10 @@ async def test_a_team_add_is_refused_at_the_ask(tmp_path, setup, shorthand, full
     done: once the season's configuration is confirmed, the form having been opened before (the
     season Waiting, in Signups, in Placements or Ongoing); with a role managed
     by an integration; with Ferrari's role, 811; under the Reserve team's name; under Ferrari's
-    shorthand; under Ferrari's full name; or under the shorthand "A,B", which holds a character a
-    team's name may not (#741). They are refused at once, in today's words, and the
-    log channel takes the refusal, naming the form, as its one line. Nothing is asked of the queue,
+    shorthand; under Ferrari's full name; under the shorthand "scuderia ferrari", Ferrari's full
+    name, or with the full name "MCLAREN", McLaren's shorthand (#744); or under the shorthand "A,B",
+    which holds a character a team's name may not (#741). They are refused at once, in today's
+    words, and the log channel takes the refusal, naming the form, as its one line. Nothing is asked of the queue,
     the server's list and its role mappings stand, and no audit entry is written. Takes the place
     of `test_team_cog.py`'s mocked "refused once the configuration is confirmed", "duplicate name"
     and "not added under a role another team holds" tests, `test_team_modals.py`'s "submitted after
@@ -1041,6 +1058,19 @@ async def test_a_team_modify_its_row_mapping_audit_entries_and_line_are_one_save
             _STANDING, id="a-full-name-taken",
         ),
         pytest.param(
+            None, {"shorthand": "Scuderia Ferrari"},
+            '⛔ "Scuderia Ferrari" is already the full name of another team, so it cannot be a '
+            "shorthand.",
+            _STANDING, id="a-shorthand-another-team-s-full-name",
+            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
+        ),
+        pytest.param(
+            None, {"full_name": "FERRARI"},
+            '⛔ "Ferrari" is already the shorthand of another team, so it cannot be a full name.',
+            _STANDING, id="a-full-name-another-team-s-shorthand",
+            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
+        ),
+        pytest.param(
             None, {"full_name": "McLaren, Woking"},
             '⛔ "McLaren, Woking" may hold only letters, digits, spaces, _ and -, and at least one '
             "letter or digit.",
@@ -1062,7 +1092,9 @@ async def test_a_team_modify_is_refused_at_the_ask(tmp_path, meanwhile, fields, 
     form is submitted where it cannot be done: McLaren taken off the list while the form stood open;
     a full name changed, with Alpine's role, once the season's configuration was confirmed while it
     stood open, which writes not even the role; Alpine's role, which an integration manages;
-    Ferrari's role, 811; Ferrari's shorthand; Ferrari's full name; the full name "McLaren, Woking",
+    Ferrari's role, 811; Ferrari's shorthand; Ferrari's full name; the shorthand "Scuderia
+    Ferrari", Ferrari's full name, or the full name "FERRARI", Ferrari's shorthand (#744); the full
+    name "McLaren, Woking",
     which holds a character a team's name may not (#741); Ferrari's shorthand together with
     Alpine's role, which #490 saw save the role though the names were refused; or Alpine's role once
     every division is done (the season Pending completion while the form stood open). They are
@@ -1198,6 +1230,13 @@ async def test_a_failed_team_modify_changes_nothing(tmp_path):
             {**_STANDING, "Mac": ("McLaren Racing", None)}, id="the-full-name-taken",
         ),
         pytest.param(
+            {"full_name": "Mac"}, _mac_added_meanwhile,
+            '⛔ "Mac" is already the shorthand of another team, so it cannot be a full name.',
+            {**_STANDING, "Mac": ("McLaren Racing", None)},
+            id="the-full-name-taken-as-another-team-s-shorthand",
+            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
+        ),
+        pytest.param(
             {"role_id": ALPINE_ROLE}, _pending_completion, _SEASON_DONE.format(command="modify"),
             _STANDING, id="the-season-pending-completion",
         ),
@@ -1206,12 +1245,14 @@ async def test_a_failed_team_modify_changes_nothing(tmp_path):
 async def test_a_team_modify_is_judged_again_as_it_starts(tmp_path, fields, meanwhile, reply,
                                                          standing):
     """The season is in Configuration. Admin submits the "Modify a team" form of McLaren, changing
-    its full name to "McLaren Racing", its shorthand to MCL, or its role to Alpine's, 813, and is
-    acknowledged; before the queue runs it, the season's configuration is confirmed, McLaren is
-    taken off the list by other means, Ferrari is given 813, an integration takes over 813, 813 is
-    deleted from the server, another team takes the shorthand MCL or the full name "McLaren Racing", or every division is
-    done (the season Pending completion). The queue runs. The change is refused as it starts, in
-    the words it would meet at the ask, its acknowledgement updated to them. The server's list
+    its full name to "McLaren Racing" or "Mac", its shorthand to MCL, or its role to Alpine's, 813,
+    and is acknowledged; before the queue runs it, the season's configuration is confirmed, McLaren
+    is taken off the list by other means, Ferrari is given 813, an integration takes over 813, 813
+    is deleted from the server, another team takes the shorthand MCL or the full name "McLaren
+    Racing", another team, Mac, takes as its shorthand the full name "Mac" McLaren was to take
+    (#744), or every division is done (the season Pending completion). The queue runs. The change
+    is refused as it starts, in the words it would meet at the ask, its acknowledgement updated to
+    them. The server's list
     stands as the meanwhile left it, no audit entry is written, no role is given or taken, the log
     channel holds the refusal, naming the form, alone, and the queue is not stopped."""
     from tests.support.change_queue import run_queue, stopped_job
