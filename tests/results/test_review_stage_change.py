@@ -533,14 +533,8 @@ async def test_a_staging_is_shown_while_the_league_is_stopped(tmp_path):
 
 @pytest.mark.parametrize("split, refused", [
     pytest.param(False, False, id="one-message"),
-    pytest.param(True, False, id="two-parts", marks=pytest.mark.xfail(
-        strict=True,
-        reason="#637: each part of the approval question is withdrawn by a job of its own",
-    )),
-    pytest.param(True, True, id="two-parts-refused-and-discarded", marks=pytest.mark.xfail(
-        strict=True,
-        reason="#637: each part of the approval question is withdrawn by a job of its own",
-    )),
+    pytest.param(True, False, id="two-parts"),
+    pytest.param(True, True, id="two-parts-refused-and-discarded"),
 ])
 async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path, split, refused):
     """Round 3's approval message 8901 stands, its id on the submission's row, when Alex adds a
