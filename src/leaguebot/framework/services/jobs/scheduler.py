@@ -429,10 +429,13 @@ class SchedulerService:
     def release(self) -> None:
         """Resume the scheduler :meth:`hold` paused, and only that one: a second release, or one
         after a hold that paused nothing, does nothing. Jobs that fell due meanwhile run under the
-        usual misfire grace."""
+        usual misfire grace. A hold that took over a :meth:`paused` block's pause hands it back:
+        the block is still open, and its copy still needs the jobs still, so the block's end
+        resumes, not this."""
         if self._held:
             self._held = False
-            self.resume()
+            if not self._block_paused:
+                self.resume()
 
     def shutdown(self, wait: bool = True) -> None:
         if self._scheduler.running:
