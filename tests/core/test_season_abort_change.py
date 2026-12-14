@@ -44,6 +44,7 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.season_league import (
+    offered_a_panel,
     CHARLES,
     DRIVER_ROLE,
     LEWIS,
@@ -698,6 +699,7 @@ async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
 
     interaction = await _asked(league, "abort")
 
+    assert not offered_a_panel(interaction)
     assert reply(interaction) == text
     assert len(_refusal_lines(league)) == 1
     assert _refusal_lines(league)[0].startswith(ABORT_REFUSAL)

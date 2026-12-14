@@ -81,6 +81,7 @@ from __future__ import annotations
 
 import json
 import os
+import weakref
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -1172,6 +1173,11 @@ def _admin_interaction(league: SeasonLeague, command: str) -> Any:
     return interaction
 
 
+#: Every press `press_the_act` made, so that `offered_a_panel` can tell a press from a command's
+#: own interaction refused at once.
+_PRESSES: weakref.WeakSet[Any] = weakref.WeakSet()
+
+
 async def press_the_act(league: SeasonLeague, asking: Any, command: str) -> Any:
     """Press, as admin 77, the act's button on the private panel the command *asking* offered,
     and give the press; give *asking* itself where it offered none (the command refused at once).
@@ -1181,8 +1187,15 @@ async def press_the_act(league: SeasonLeague, asking: Any, command: str) -> Any:
     if not views:
         return asking
     press = _admin_interaction(league, command)
+    _PRESSES.add(press)
     await views[-1].confirm.callback(press)
     return press
+
+
+def offered_a_panel(interaction: Any) -> bool:
+    """Whether *interaction*, as a cancel or abort helper gave it, is the press on a panel the
+    command offered, rather than the command's own interaction, refused at once with no panel."""
+    return interaction in _PRESSES
 
 
 async def cancel_round(league: SeasonLeague, division: str, number: int) -> Any:
