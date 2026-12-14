@@ -570,7 +570,7 @@ def channel_setting(
         text = f"✅ Signup channel set to <#{channel_id}>."
         for fault in (results.get(SET_PERMISSIONS) or {}).get("faults", ()):
             text += f"\n⚠️ {fault}"
-        for name in (CARRY_CLOSED, DELETE_CARRIED_CLOSED):
+        for name in (POST_INFORMATION, CARRY_CLOSED, DELETE_CARRIED_CLOSED):
             if notice := (results.get(name) or {}).get(LEFT):
                 text += f"\n⚠️ {notice}"
         if (results.get(POST_INFORMATION) or {}).get(HELD_BACK):

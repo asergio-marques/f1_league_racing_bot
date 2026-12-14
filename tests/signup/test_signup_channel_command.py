@@ -1086,11 +1086,6 @@ async def test_a_signup_channel_move_whose_information_message_is_refused_part_w
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#825: a failed step after a setting's save keeps its notice of the parts left "
-    "standing, but the admin's reply does not carry it",
-)
 async def test_a_signup_channel_move_whose_information_message_is_refused_part_way_names_the_parts_it_could_not_take_down(
     tmp_path,
 ):
