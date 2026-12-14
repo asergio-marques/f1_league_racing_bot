@@ -177,11 +177,12 @@ async def admits(
     A refused interaction is answered with `REFUSAL` or `UNCLAIMED_REFUSAL`, seen by its
     member alone — save an autocomplete, to which Discord accepts no message.
 
-    **While the bot stands still for a staged restore**, one from the league's server is refused
-    too: answered with the standstill's reason, and recorded in the log channel as one refusal
-    line, naming the member and what they tried. An autocomplete is offered nothing and recorded
-    nowhere. One from another server is refused as ever, in the host's log alone, whether or not
-    the bot stands still: it is no member of the league.
+    **While the bot stands still for a staged restore**, every one this would otherwise admit
+    (from the league's server, in a direct message, or, while no server is claimed, a command
+    from any) is refused too: answered with the standstill's reason, and recorded in the log
+    channel as one refusal line, naming the member and what they tried. An autocomplete is
+    offered nothing and recorded nowhere. One from another server is refused as ever, in the
+    host's log alone, whether or not the bot stands still: it is no member of the league.
 
     An admitted one is recorded, through `leaguebot.framework.utils.answering`, as the interaction
     this task answers: discord.py runs the check and the body in one task, so every log line
