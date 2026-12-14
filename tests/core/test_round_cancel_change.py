@@ -764,7 +764,6 @@ async def test_a_second_cancel_of_the_round_is_refused_at_once_naming_the_job(tm
     assert len(await change_rows(league.db_path)) == asked
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_round_cancel_while_its_division_s_cancellation_is_in_hand_is_refused_naming_the_job(
     tmp_path,
 ):
@@ -974,7 +973,6 @@ async def test_a_refusal_found_when_the_cancel_runs_updates_the_reply_and_the_qu
     assert set(states.values()) == {"DONE"}
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_cancel_waiting_behind_its_division_s_cancellation_is_refused_as_already_cancelled_when_it_runs(
     tmp_path, monkeypatch,
 ):

@@ -98,7 +98,6 @@ async def test_a_division_still_running_holds_the_season_ongoing(tmp_path):
     assert await _stage(path) is SeasonStage.ONGOING
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_cancelling_the_last_running_division_leaves_the_season_pending_completion(tmp_path):
     """The ongoing season of `ongoing_league`: Am finished, every round of it final, and Pro its
     last running division. `/division cancel Pro`, the queue run: the season is Pending

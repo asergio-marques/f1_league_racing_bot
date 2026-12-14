@@ -243,7 +243,6 @@ async def _asked(league: Any, name: str = "Pro") -> Any:
 # ── The defects ─────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_stop_after_the_division_is_cancelled_tells_it_and_reposts_its_calendar_on_restart(
     tmp_path,
 ):
@@ -266,7 +265,6 @@ async def test_a_stop_after_the_division_is_cancelled_tells_it_and_reposts_its_c
     assert len(lines) == 1 and CHECKIN_R3 in lines[0]
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_stop_after_the_timed_work_is_removed_cancels_the_division_on_restart(tmp_path):
     league = await ongoing_league(tmp_path)
     await _asked(league)
@@ -281,7 +279,6 @@ async def test_a_stop_after_the_timed_work_is_removed_cancels_the_division_on_re
     assert (await _statuses(league))[R4] == "CANCELLED"
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_cancelling_the_last_division_moves_the_season_on_in_the_same_save(tmp_path):
     league = await ongoing_league(tmp_path)
     await _am_finished(league)
@@ -301,7 +298,6 @@ async def test_cancelling_the_last_division_moves_the_season_on_in_the_same_save
     assert (await league.season())["stage"] == "PENDING_COMPLETION"
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_each_round_called_off_is_audited_with_the_status_it_was_cancelled_from(tmp_path):
     league = await ongoing_league(tmp_path)
     await _awaiting_results(league, R4)
@@ -312,7 +308,6 @@ async def test_each_round_called_off_is_audited_with_the_status_it_was_cancelled
     assert sorted(await _round_audits(league)) == ['"AWAITING_RESULTS"', '"NOT_RUN"']
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_call_message_discord_will_not_delete_stops_the_queue(tmp_path):
     league = await ongoing_league(tmp_path, attendance=True)
     league.undeletable.add(CALL_MESSAGES[1])
@@ -333,7 +328,6 @@ async def test_a_call_message_discord_will_not_delete_stops_the_queue(tmp_path):
     assert CANCELLED in reply(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_the_admin_is_told_at_once_naming_the_job_and_the_reply_is_updated_with_the_outcome(
     tmp_path,
 ):
@@ -349,7 +343,6 @@ async def test_the_admin_is_told_at_once_naming_the_job_and_the_reply_is_updated
     assert CANCELLED in reply(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_second_cancel_of_the_division_is_refused_at_once_naming_the_job(tmp_path):
     league = await ongoing_league(tmp_path)
     await _asked(league)
@@ -365,7 +358,6 @@ async def test_a_second_cancel_of_the_division_is_refused_at_once_naming_the_job
     assert len(await cancellation_changes(league)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize(("kind", "stage"), [
     pytest.param(SEASON_COMPLETE_KIND, "PENDING_COMPLETION",
                  id="its completion, the season pending completion"),
@@ -436,7 +428,6 @@ _PRESS_REFUSALS = {
 }
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("case", sorted(_PRESS_REFUSALS))
 async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
     setup, name, text = _PRESS_REFUSALS[case]
@@ -460,7 +451,6 @@ async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
 # ── What it does ────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_raced_round_keeps_its_results_and_its_status(tmp_path):
     league = await ongoing_league(tmp_path)
     await _asked(league)
@@ -474,7 +464,6 @@ async def test_a_raced_round_keeps_its_results_and_its_status(tmp_path):
     assert await _division(league) == "CANCELLED"
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_each_round_called_off_has_its_call_taken_down_and_its_check_in_written(tmp_path):
     league = await ongoing_league(tmp_path, attendance=True)
     await _second_call(league)
@@ -490,7 +479,6 @@ async def test_each_round_called_off_has_its_call_taken_down_and_its_check_in_wr
     assert CHECKIN_R3 + CHECKIN_R4 in line
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_round_whose_call_was_never_posted_is_neither_taken_down_nor_written(tmp_path):
     """Pro's round 3 has its check-in call standing and round 4 has none. Cancelling Pro takes
     round 3's call down and writes its check-in beneath the line; round 4 gets no take-down job
@@ -506,7 +494,6 @@ async def test_a_round_whose_call_was_never_posted_is_neither_taken_down_nor_wri
     assert "check-in, Pro, Round 4" not in line
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_the_division_is_told_in_the_division_s_words(tmp_path):
     league = await ongoing_league(tmp_path, weather=True, results=True, attendance=True)
     await _asked(league)
@@ -526,7 +513,6 @@ async def test_the_division_is_told_in_the_division_s_words(tmp_path):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_the_jobs_run_in_today_s_order(tmp_path):
     league = await ongoing_league(tmp_path, weather=True, results=True, attendance=True)
     await _second_call(league)
@@ -545,7 +531,6 @@ async def test_the_jobs_run_in_today_s_order(tmp_path):
     assert sent == [PRO_CH.checkin, PRO_CH.forecast, PRO_CH.results, PRO_CH.calendar]
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_division_cancelled_reposts_in_order(tmp_path):
     """Every module is on, pictures off. Pro's round 1 is raced: its standings stand in the
     standings channel and Pro's attendance sheet in its attendance channel; round 3's check-in call
@@ -578,7 +563,6 @@ async def test_a_division_cancelled_reposts_in_order(tmp_path):
 _ITS_CHANNEL = 4242
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_subscriber_s_planned_steps_are_planned_in_the_save_in_order(tmp_path):
     """A module of the test's own signs up to the rounds called off, after results and
     attendance, and plans a channel deleted ahead of every notice and, for Pro, round 4's call
@@ -631,7 +615,6 @@ async def test_a_subscriber_s_planned_steps_are_planned_in_the_save_in_order(tmp
     assert [json.loads(job["payload"])["round_id"] for job in jobs[4:6]] == [R3, R4]
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_the_save_hands_the_division_to_the_notices_hook(tmp_path):
     """Pro is cancelled. Inside the save, on the save's own connection, the hook the modules'
     notices are planned through is called once, handed the division scope and Pro: its id, name
@@ -647,7 +630,6 @@ async def test_the_save_hands_the_division_to_the_notices_hook(tmp_path):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_every_round_of_the_division_loses_its_timed_work(tmp_path):
     league = await ongoing_league(tmp_path)
     await _asked(league)
@@ -658,7 +640,6 @@ async def test_every_round_of_the_division_loses_its_timed_work(tmp_path):
     assert (await _jobs(league))[0]["name"] == "unarm"
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_the_unarming_removes_the_division_s_rounds_in_one_pass(tmp_path):
     """Pro's four rounds lose their timed work in one call to the scheduler, handed every round
     of the division, read before anything is removed; no round is removed on its own and the
@@ -681,7 +662,6 @@ async def test_the_unarming_removes_the_division_s_rounds_in_one_pass(tmp_path):
 UNARM_CALLED_OFF = "unarm_called_off"
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("not_held", [
     pytest.param(False, id="called_off"),
     pytest.param(True, id="not_held"),
@@ -723,7 +703,6 @@ async def test_a_division_cancelled_after_one_of_its_rounds_leaves_that_round_s_
         assert league.unarmed_with == [(R4, {"only": KEPT_WHEN_CALLED_OFF})]
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_the_wind_down_follows_as_a_change_of_its_own(tmp_path):
     league = await ongoing_league(tmp_path)
     await league.write("UPDATE seasons SET stage = 'ONGOING_PLACEMENTS' WHERE id = ?", SEASON_ID)
@@ -738,7 +717,6 @@ async def test_the_wind_down_follows_as_a_change_of_its_own(tmp_path):
     assert (await league.season())["stage"] == "PENDING_COMPLETION"
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_discarded_save_cancels_nothing(tmp_path):
     """The save stops on a fault after Pro's timed work came off. A league admin's Discard is
     refused, saying Pro's rounds would be left with no timed work; the queue stays stopped at the
@@ -766,7 +744,6 @@ async def test_a_discarded_save_cancels_nothing(tmp_path):
     assert len(_success_lines(league)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_discarded_unarming_cancels_nothing(tmp_path):
     league = await ongoing_league(tmp_path, attendance=True)
     league.bot.round_jobs.cancel_rounds = MagicMock(
@@ -788,7 +765,6 @@ async def test_a_discarded_unarming_cancels_nothing(tmp_path):
     assert [league.texts(cid) for cid in _PRO_POSTS] == [[], [], [], []]
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_discarded_calendar_repost_names_calendar_sync_while_the_season_is_raced(tmp_path):
     """Discord refuses Pro's calendar repost after the division is cancelled, and a league admin
     discards it. The reply and the success line name it with the fix that works: run
@@ -847,7 +823,6 @@ async def test_a_round_s_cancellation_queued_first_runs_first_and_the_division_s
             assert (row["kind"], row["state"]) in ((WIND_DOWN, "DONE"), (WIND_DOWN, "DROPPED"))
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_round_with_a_submission_open_is_cancelled_with_its_division_and_nothing_is_refused(
     tmp_path,
 ):
@@ -881,7 +856,6 @@ async def _pro_finished(league: Any) -> None:
     await league.write("UPDATE divisions SET status = 'FINISHED' WHERE id = ?", PRO)
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_finished_division_is_refused_at_once(tmp_path):
     """Every round of Pro has its results and Pro has finished, while Am still races. Asking to
     cancel Pro is refused at once: nothing is queued, one refusal line is written, and Pro and its
@@ -902,7 +876,6 @@ async def test_a_finished_division_is_refused_at_once(tmp_path):
     assert await _statuses(league) == before
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_division_that_finishes_while_its_cancellation_waits_is_refused_when_it_runs(
     tmp_path,
 ):
@@ -979,7 +952,6 @@ async def _amendment_in_hand(league: Any, how: str) -> int | None:
     return next(step["id"] for step in steps if step["done_at"] is None)
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("how", [
     pytest.param("waiting", id="waiting behind a stopped job"),
     pytest.param("stopped", id="stopped at its own job"),
@@ -1009,7 +981,6 @@ async def test_a_division_cancel_asked_while_a_round_of_it_is_being_amended_is_r
     assert await _statuses(league) == before
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_division_that_finishes_after_its_check_is_refused_by_the_save_on_a_retry(
     tmp_path,
 ):
@@ -1052,7 +1023,6 @@ async def _rearmings(league: Any) -> list[dict[str, Any]]:
     return [row for row in await change_rows(league.db_path) if row["kind"] == REARM_KIND]
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_session_accepted_after_the_check_refuses_the_save_and_arms_again_only_the_rounds_still_to_be_run(
     tmp_path,
 ):
@@ -1108,7 +1078,6 @@ async def test_a_session_accepted_after_the_check_refuses_the_save_and_arms_agai
     assert run_at_once(round_jobs) == [(R4, "results")]
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_session_accepted_after_the_check_refuses_the_save_and_arms_the_clean_ups_of_a_round_that_ended_cancelled_as_not_held(
     tmp_path,
 ):
@@ -1169,7 +1138,6 @@ async def _closed(league: Any) -> dict[int, int]:
     return {row["round_id"]: row["closed"] for row in rows}
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("when", ["at ask", pytest.param("at run")])
 async def test_a_division_with_a_round_whose_submission_has_accepted_results_is_refused_naming_the_round(
     tmp_path, when,
@@ -1214,7 +1182,6 @@ async def test_a_division_with_a_round_whose_submission_has_accepted_results_is_
     assert await _closed(league) == {R3: 0}
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_division_with_a_round_in_its_review_is_refused(tmp_path):
     """Pro's round 2 is in its penalty review: its results accepted, its submission channel
     (690) still open for the review. `/division cancel Pro` is refused until the review is
@@ -1241,7 +1208,6 @@ async def test_a_division_with_a_round_in_its_review_is_refused(tmp_path):
     assert await _closed(league) == {r2: 0}
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_division_with_two_rounds_whose_submissions_have_accepted_results_is_refused_naming_the_lowest(
     tmp_path,
 ):
@@ -1277,7 +1243,6 @@ async def test_a_division_with_two_rounds_whose_submissions_have_accepted_result
     assert await _closed(league) == {R3: 0, R4: 0}
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_each_closed_submission_s_channel_is_deleted_in_round_order_first_after_the_save(
     tmp_path,
 ):
@@ -1308,7 +1273,6 @@ async def test_each_closed_submission_s_channel_is_deleted_in_round_order_first_
     assert CANCELLED in reply(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_submission_channel_discord_will_not_delete_stops_the_queue_and_once_discarded_is_named(
     tmp_path,
 ):

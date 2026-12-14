@@ -27,6 +27,7 @@ from leaguebot.core.services.rounds.division_edit_changes import DIVISION_AMEND,
 from leaguebot.core.services.seasons.season_end_changes import season_end_in_hand, season_end_refusal
 from leaguebot.core.services.seasons.season_service import SeasonImmutableError
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
+from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.interaction_errors import describe
 from leaguebot.framework.utils.log_lines import refuse
@@ -185,23 +186,13 @@ class DivisionCog(commands.Cog):
     )
     @app_commands.describe(
         name="Name of the division to cancel",
-        confirm='Type "CONFIRM" to proceed.',
     )
     @league_admin_only
     async def division_cancel(
         self,
         interaction: discord.Interaction,
         name: str,
-        confirm: str,
     ) -> None:
-        if confirm != "CONFIRM":
-            await refuse(
-                interaction,
-                "\u274c Type exactly `CONFIRM` in the `confirm` field to proceed.",
-                what=describe(interaction),
-            )
-            return
-
         season = await self.bot.season_service.get_confirmed_season()
         from leaguebot.core.models.season import ONGOING_STAGES
 
@@ -246,19 +237,39 @@ class DivisionCog(commands.Cog):
             )
             return
 
-        # Whether the division is already cancelled is the change type's check, made now and again
-        # as the cancellation comes up to run. The queue's acknowledgement is this command's
-        # response, so nothing is deferred.
-        await self.bot.change_queue.ask(
-            DIVISION_CANCEL,
-            {
-                "division_id": div.id,
-                "division_name": div.name,
-                "season_number": season.season_number,
-            },
-            interaction=interaction,
-            what=describe(interaction),
+        # Whether the division is already cancelled is the change type's check, made now, so that a
+        # refusal comes at once with no panel to press, and again when the admin presses the act's
+        # button and as the cancellation comes up to run. The panel is the command's response; the
+        # queue's acknowledgement is the press's.
+        what = describe(interaction)
+        payload = {
+            "division_id": div.id,
+            "division_name": div.name,
+            "season_number": season.season_number,
+        }
+        if await self.bot.change_queue.refused_now(
+            DIVISION_CANCEL, payload, interaction=interaction, what=what
+        ):
+            return
+        view = AskOnConfirmView(
+            change_queue=self.bot.change_queue,
+            output_router=self.bot.output_router,
+            member=interaction.user,
+            what=what,
+            question_kind=DIVISION_CANCEL,
+            payload=payload,
+            confirm_label="\U0001f5d1\ufe0f Cancel the division",
+            kept_text=f"\u21a9\ufe0f Kept. **{div.name}** still stands.",
+            not_done_detail="Nothing was cancelled. Run `/division cancel` again to start over.",
         )
+        await interaction.response.send_message(
+            f"\u26a0\ufe0f Cancel the division **{div.name}**? Its rounds are unscheduled, every "
+            "round without results is cancelled, and the cancellation is announced. "
+            "**This cannot be undone.**",
+            view=view,
+            ephemeral=True,
+        )
+        view.bind(interaction.edit_original_response)
 
     # ------------------------------------------------------------------
     # Division channel assignment

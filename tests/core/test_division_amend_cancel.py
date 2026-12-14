@@ -135,6 +135,7 @@ def _make_cog(
     bot.change_queue = MagicMock()
     # The change's id, as the queue gives it once the change is asked for.
     bot.change_queue.ask = AsyncMock(return_value=1)
+    bot.change_queue.refused_now = AsyncMock(return_value=False)
     bot.output_router = MagicMock()
     bot.output_router.post_log = AsyncMock(return_value=None)
 
@@ -1389,7 +1390,6 @@ async def test_every_division_delete_refusal_is_recorded(tmp_path, arranged, nam
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_cancelling_asks_the_queue_with_the_division(tmp_path):
     """A season being raced (season 4) holds division Pro. The manager runs /division cancel on
     it, and is offered a private panel whose text ends "**This cannot be undone.**", with
@@ -1438,7 +1438,6 @@ async def test_cancelling_asks_the_queue_with_the_division(tmp_path):
     cog.bot.season_service.cancel_division.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_an_archived_season_cannot_be_cancelled_into(tmp_path):
     """A COMPLETED season is the league's record of what happened, and cancelling a division
     inside one would rewrite a result already published."""
@@ -1452,7 +1451,6 @@ async def test_an_archived_season_cannot_be_cancelled_into(tmp_path):
     cog.bot.change_queue.ask.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_the_cancellation_is_never_deferred(tmp_path):
     """The manager (Manager, id 77) runs /division cancel on Pro twice. The first time they press
     "Keep it" on the panel: it closes reading "↩️ Kept. **Pro** still stands.", the log channel
@@ -1488,7 +1486,6 @@ async def test_the_cancellation_is_never_deferred(tmp_path):
     assert len(_changes_asked(cog)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_division_cancel_left_to_lapse_asks_nothing(tmp_path):
     """The manager (Manager, id 77) runs /division cancel on Pro, is offered its panel, and leaves
     it to lapse. The panel closes reading "⏱️ This confirmation lapsed.", the log channel records
@@ -1519,7 +1516,6 @@ async def test_a_division_cancel_left_to_lapse_asks_nothing(tmp_path):
     cog.bot.season_service.cancel_division.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("stage_name", ["PLACEMENTS", "PENDING_COMPLETION"])
 async def test_a_division_is_cancelled_only_while_the_season_is_ongoing(tmp_path, stage_name):
     """Issue #220: in Pending completion every division is already done."""
@@ -1553,7 +1549,6 @@ async def _cancel_elite(cog, interaction):
     return await _cancel(cog, interaction, name="Elite")
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize(
     "run, arranged, reply",
     [
@@ -1618,7 +1613,6 @@ async def test_every_division_cancel_refusal_is_recorded(tmp_path, run, arranged
 # line name the division as it stands, never as the manager typed it, as rename and amend do.
 
 
-@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize(
     "arranged",
     [
