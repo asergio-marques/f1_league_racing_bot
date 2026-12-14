@@ -69,6 +69,9 @@ APPEALS_PROMPT = 8902
 #: The earlier part of a prompt and of an appeals prompt each posted in two, the part carrying the
 #: buttons being `PROMPT` and `APPEALS_PROMPT` (#722).
 EARLIER_PROMPT_PART, EARLIER_APPEALS_PART = 8890, 8892
+#: The earlier part of an approval question posted in two, the part carrying the buttons being
+#: `APPROVAL` (#722).
+EARLIER_APPROVAL_PART = 8891
 
 
 def _state(league: ReviewLeague, *, staged: Any = (), approval: int | None = None,
@@ -530,27 +533,61 @@ async def test_a_staging_is_shown_while_the_league_is_stopped(tmp_path):
     assert await stopped_job(league.db_path, LANE) is None
 
 
-async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path):
-    """Round 3's approval message 8901 stands when Alex adds a penalty for Lewis. Nothing is
-    deleted at the press; when the staging runs, a job of its own withdraws the approval message,
-    before the prompt is redrawn."""
+@pytest.mark.parametrize("split", [
+    pytest.param(False, id="one-message"),
+    pytest.param(True, id="two-parts", marks=pytest.mark.xfail(
+        strict=True,
+        reason="#637: each part of the approval question is withdrawn by a job of its own",
+    )),
+])
+async def test_staging_withdraws_a_standing_approval_message_as_a_job(tmp_path, split):
+    """Round 3's approval message 8901 stands, its id on the submission's row, when Alex adds a
+    penalty for Lewis. Nothing is deleted at the press; when the staging runs, a job of its own
+    withdraws the approval message, before the prompt is redrawn, and the row no longer names it.
+    Where the question was posted just now in two parts, the buttons on the second (#722), one
+    `withdraw_approval` job carries both parts, the buttons last, deletes them in one bulk request
+    in the bot-owned submission channel, and clears the row of both (#637)."""
+    from tests.support.review_league import NOW
+
     league = await review_league(tmp_path)
-    state = _state(league, approval=APPROVAL)
+    submission = league.channel(SUBMISSION_CHANNEL)
+    parts = [APPROVAL]
+    if split:
+        del submission.messages[APPROVAL]
+        parts = [submission.seed(EARLIER_APPROVAL_PART, "approve, part 1", at=NOW),
+                 submission.seed(APPROVAL, "approve these penalties?", at=NOW)]
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "UPDATE round_submission_channels SET approval_message_id = ?, "
+            "approval_message_ids = ? WHERE round_id = ?",
+            (parts[-1], json.dumps(parts), ROUND_ID),
+        )
+        await db.commit()
+    state = _state(league, approval=parts[-1])
+    state.approval_message_ids = list(parts)
 
     await _add_penalty(state, _alex(league))
 
-    assert APPROVAL in league.channel(SUBMISSION_CHANNEL).messages
+    assert [part for part in parts if part in submission.messages] == parts
 
     await run_queue(league.bot)
 
-    assert APPROVAL not in league.channel(SUBMISSION_CHANNEL).messages
-    deleted = league.events.index(("delete", SUBMISSION_CHANNEL, APPROVAL))
+    assert [part for part in parts if part in submission.messages] == []
     redrawn = league.events.index(("edit", SUBMISSION_CHANNEL, PROMPT))
-    assert deleted < redrawn
+    for part in parts:
+        assert league.events.index(("delete", SUBMISSION_CHANNEL, part)) < redrawn
     [change] = await changes_of(league.db_path, KIND)
-    names = [row["name"] for row in await step_rows(league.db_path)
-             if row["change_id"] == change["id"]]
-    assert "withdraw_approval" in names
+    withdrawals = [json.loads(row["payload"]) for row in await step_rows(league.db_path)
+                   if row["change_id"] == change["id"] and row["name"] == "withdraw_approval"]
+    assert len(withdrawals) == 1
+    for column in ("approval_message_id", "approval_message_ids"):
+        assert await one(
+            league.db_path,
+            f"SELECT {column} FROM round_submission_channels WHERE round_id = ?", ROUND_ID,
+        ) is None, column
+    if split:
+        assert withdrawals[0]["message_ids"] == parts
+        assert submission.bulk_calls == [parts]
 
 
 @pytest.mark.parametrize("split", [

@@ -1697,12 +1697,14 @@ async def test_recovery_no_longer_warns_of_penalties_already_applied(tmp_path):
 
 
 def _restart_steps() -> list[Any]:
-    """A restart of round 3's review whose old prompt stands in two parts in channel 600."""
+    """A restart of round 3's review whose old prompt and old approval question each stand in two
+    parts in channel 600, the buttons on the second."""
     from leaguebot.results.services.review.review_open_change import prompt_steps
 
-    return prompt_steps(
-        {"round_id": 3, "old_prompt_ids": [8890, 8900], "old_prompt_id": 8900}, 600,
-    )
+    return prompt_steps({
+        "round_id": 3, "old_prompt_ids": [8890, 8900], "old_prompt_id": 8900,
+        "old_approval_ids": [8891, 8901], "old_approval_id": 8901,
+    }, 600)
 
 
 def _appeals_stage_steps() -> list[Any]:
@@ -1721,19 +1723,28 @@ def _appeals_stage_steps() -> list[Any]:
 
 
 @pytest.mark.xfail(strict=True,
-                   reason="#637: each old part is still a delete_message job of its own")
-@pytest.mark.parametrize("planned, ids, what", [
-    pytest.param(_restart_steps, [8890, 8900], "penalty review prompt", id="restart"),
-    pytest.param(
-        _appeals_stage_steps, [8890, 8900, 8891, 8901],
-        "penalty review prompt and penalty approval message", id="appeals-stage",
-    ),
+                   reason="#637: each old part is still a job of its own")
+@pytest.mark.parametrize("planned, name, job", [
+    pytest.param(_restart_steps, "delete_message", {
+        "channel_id": 600, "message_ids": [8890, 8900], "what": "penalty review prompt",
+        "kind": "owned",
+    }, id="restart"),
+    pytest.param(_restart_steps, "withdraw_approval", {
+        "round_id": 3, "channel_id": 600, "message_ids": [8891, 8901],
+        "what": "penalty approval message", "kind": "owned",
+    }, id="restart-approval"),
+    pytest.param(_appeals_stage_steps, "delete_message", {
+        "channel_id": 600, "message_ids": [8890, 8900, 8891, 8901],
+        "what": "penalty review prompt and penalty approval message", "kind": "owned",
+    }, id="appeals-stage"),
 ])
-def test_a_restart_and_an_appeals_stage_plan_one_delete_for_every_part(planned, ids, what):
-    """A restart of round 3's review plans its old prompt's two parts in channel 600 taken down;
-    putting its appeals stage up plans the stage-one prompt's and approval question's four parts
-    taken down. Each plans one `delete_message` job carrying every part, in order, in the
-    bot-owned channel, named by the distinct things it takes down joined by "and"."""
-    deletes = [step.payload for step in planned() if step.name == "delete_message"]
+def test_a_restart_and_an_appeals_stage_plan_one_delete_for_every_part(planned, name, job):
+    """A restart of round 3's review plans its old prompt's two parts in channel 600 taken down,
+    and its old approval question's two parts withdrawn; putting its appeals stage up plans the
+    stage-one prompt's and approval question's four parts taken down. Each plans one job carrying
+    every part, in order, the buttons last, in the bot-owned channel, named by the distinct things
+    it takes down joined by "and": the old prompt's and the takedowns a `delete_message`, the
+    approval question a `withdraw_approval` naming its round, whose record clears the row."""
+    jobs = [step.payload for step in planned() if step.name == name]
 
-    assert deletes == [{"channel_id": 600, "message_ids": ids, "what": what, "kind": "owned"}]
+    assert jobs == [job]
