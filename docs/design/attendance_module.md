@@ -179,7 +179,7 @@ topic. The table names a service by its file.
 
 | Folder | Services | Chiefly writes |
 |---|---|---|
-| `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided and written with its history row, the call's rows, and `rsvp_lock`, `lock_moment` and `derive_checkin_deadline`, the rules of the lock, of the moment it is judged against and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed, the last notice's text, the call's graphic), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_answer_history` (every press of a round's call, read on its own connection and written to nothing, for `/attendance answers`), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), the check-in's four changes, below, and the withdrawal a switch-off asks (`check_in_withdrawn`) | `driver_round_attendance`, `check_in_answers`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
+| `check_in/` | `attendance_config_service` (`AttendanceService`: the settings read, a round's rows, an answer decided and written with its history row, the call's rows, and `rsvp_lock`, `lock_moment` and `derive_checkin_deadline`, the rules of the lock, of the moment it is judged against and of the deadline), `check_in_answer_changes` (an answer asked as a change, and the form's paste), `rsvp_service` (the embed built, the roster, the reserves distributed, the last notice's text, the call's graphic), `check_in_restyled` (the call's picture drawn again after a restyle of the dates), `check_in_record` (the audit of a round's check-in, read before a call comes down), `check_in_answer_history` (every press of a round's call, read on its own connection and written to nothing, for `/attendance answers`), `check_in_leads` (the check-in's leads, and `check_in_moments`, the moments they and the recovery and amendment rules all read), `check_in_recovery` (start-up: it asks the queue), the check-in's four changes, below, and the withdrawal a switch-off asks (`check_in_withdrawn`) | `driver_round_attendance`, `check_in_answers`, `rsvp_embed_messages`, `rounds.checkin_cleared` |
 | `scoring/` | `attendance_scoring` (who attended and the points a round confers), `attendance_recompute` (the one recompute of the stored copies, and what stands in the way of a recalculation), `attendance_pardons` | `driver_round_attendance`, `attendance_pardons` |
 | `sanctions/` | `attendance_sanctions` (who is owed one, at which round, and its save), `sanction_warnings` (the read-only projection of the sanctions a change would apply, and its lines), `attendance_sync_change` (`/attendance sync`, its cards among its jobs) | `driver_round_attendance` (the kind of sanction applied, `sanction`); the placement itself is core's, written on the handed connection |
 | `sheet/` | `attendance_sheet` (the rows, the graphic and its posting), `sheet_posting` (the `post_sheet` job, and the opening and final sheets), `sheet_redraw` (the live sheet posted again on a cancellation of any scope) | `attendance_division_config` (the sheet's id and its channel) |
@@ -294,6 +294,10 @@ cancelled round is veiled on it. The sheet's job is filed by a second subscriber
 (`after_with_division`), and the entry point signs attendance up before weather and results: so
 the sheet comes after the check-in notice and the calls taken down, and first of what follows,
 then weather's note, results' note and standings, and core's calendar last.
+
+It also contributes the `swap_check_in_picture` jobs to core's change
+`core.pictures.dates_restyled`, through the hooks of a restyle of the pictures' dates
+(`check_in_restyled`).
 
 **A round called off keeps the call's timer, and it carries the notice.** Attendance marks
 `rsvp_notice` as kept at its wiring, so core's cancellation of a round leaves it and removes the
@@ -582,6 +586,7 @@ a job of a change, and goes through the framework's handler for its kind of post
 |---|---|---|---|---|
 | the check-in call, its last notice and the distribution's announcement | notice | the division's check-in channel, read as it then stands | `send_notice`, naming who it may mention | the job's record, on `rsvp_embed_messages` |
 | the call's redraw as answers come in | notice | the call's own | `edit_notice` | the call's own |
+| the call's picture drawn again after a restyle | notice | the call's own | `edit_notice`, the new picture as the only attachment; a refusal stops the lane, as every edit's does here (the old picture standing), a drawing that fails keeping it with a log line | the call's own |
 | the call's take-down | notice | the call's own | the one delete step every standing post shares (`delete_standing`) when a call is replaced or cleaned up; `delete_notice` when a cancellation, an amendment or a switch-off takes it down | the row, forgotten as it goes |
 | the switch-off's note that the calls are withdrawn | notice | the division's check-in channel | `send_notice`, silent, mentioning nobody | not kept |
 | the attendance sheet | standing post | the division's attendance channel | `post_standing`: the new one is up before the old is deleted | `attendance_division_config.attendance_message_id`, with `attendance_message_channel_id`, the channel it was posted in |
@@ -699,6 +704,7 @@ Attendance declares no hook of its own. Core declares them and attendance subscr
 | `division_lines_read`, `division_channel_faults_read`, `channel_uses_read`, `setting_channels_read` | `attendance_hooks`, `division_channels` | its channels, read for the reviews, the channel registry (answering nothing while attendance is off) and the factory reset and the test-mode purge |
 | `held_messages_read` | `attendance_hooks.held_messages` | the ids of the check-in posts and sheets it holds, in any season and whatever the switch, which the test-mode purge leaves |
 | `picture_channels_read` | `division_channels.picture_channels` | its channels for the RSVP and attendance outputs asked, counted as pictures (needing Attach Files), answering nothing while attendance is off |
+| `picture_dates_restyled`, `picture_dates_restyled_steps` | `check_in_restyled.check_in_restyled`, `check_in_restyled_steps` | plans one `swap_check_in_picture` job for each call standing while the restyle's cause is a change of the dates, attendance is on and the check-in output is wanted; the job edits the call's message with a freshly drawn picture as its only attachment, the call's second drawing site (the image specification, "When a graphic is drawn again"), leaving the old picture with a log line where the drawing fails |
 | `fingerprint_areas_read` | `fingerprint_areas.fingerprint_areas` | its channels and its configuration in the season's fingerprint, whatever its switch |
 | `pending_steps_read`, `review_marks_read` | `test_mode_steps.pending_steps`, `review_marks` | a round's check-in for `/test-mode advance` and its review |
 | `placements_confirmed`, `placements_confirmed_steps`, `season_completed`, `season_completed_steps` | `sheet_posting` | plans and defines the opening and the final sheet |
@@ -812,7 +818,9 @@ Attendance needs results (`NEEDS`, `core.md`, "The dependency table"): the sanct
 recalculation both stand on a round's results, and the sheet's order is results' `order_drivers`
 (see "The sheet"). It may ask the image module to draw its posts, and uses no other module (the
 `attendance-uses-no-other-module-but-results-and-image` contract). The image module draws the call
-(`ImageDrawing.attach_check_in_call`) and the sheet (`ImageDrawing.attendance_wanted` and
+(`ImageDrawing.attach_check_in_call`, reached through `_checkin_attachment` both when the call is
+posted and when a restyle swaps its picture, the swap asking first whether the check-in picture
+output is on, `ImageDrawing.check_in_wanted`) and the sheet (`ImageDrawing.attendance_wanted` and
 `draw_attendance_sheet`), both on the drawing the wiring hands the post jobs, from what attendance
 hands it, the call's deadline included: attendance works it out (`derive_checkin_deadline`) and
 hands it in. The recalculation's check that the attendance channel can use what it is sent reads the

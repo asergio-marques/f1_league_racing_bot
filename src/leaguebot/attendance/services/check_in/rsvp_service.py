@@ -265,6 +265,7 @@ async def _checkin_attachment(
     race_name,
     country_name,
     faults: list[str] | None = None,
+    then: str = "the next check-in call is posted with its picture",
 ) -> tuple[discord.File | None, tuple[str, ...]]:
     """The check-in graphic to attach, or None to post the call without one, and the lines the
     image module's drawing handed back, for the call's job to write.
@@ -276,7 +277,8 @@ async def _checkin_attachment(
     The full error of each fault goes to the host's log, and a clause saying what was left out is
     added to *faults*, if given, for the call's job to write as a line (architecture.md, "Errors
     and failures", place 6). The deadline the graphic draws is worked out here, from the division's
-    configured hours, and handed to the drawing.
+    configured hours, and handed to the drawing. *then* says what posts the picture next, for the
+    line of a picture not drawn for want of Inkscape.
     """
     try:
         deadline_hours = None
@@ -310,7 +312,7 @@ async def _checkin_attachment(
             deadline_at=deadline_at,
         )
         return attachment, tuple(
-            with_host_remedy(line, then="the next check-in call is posted with its picture")
+            with_host_remedy(line, then=then)
             for line in drawn
         )
     except SwitchNotSignedUp:

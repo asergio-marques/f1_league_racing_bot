@@ -9,6 +9,11 @@ message edited in place, simply goes quietly wrong and reports nothing. What *ca
 is that no code path reachable from a button press can redraw it — so a future session adding a
 redraw must add an import to a module that has none, which review will see.
 
+The one redraw the rule allows (#829, slice 2) is a restyle: a change of the pictures' time zone,
+clock format or date format swaps the picture of each standing call that carries one, on the same
+message, its embed, its buttons and its answers kept. It is the graphic's second call site, and it
+is reached from the image settings, never from a button or the deadline.
+
 Since #439 (slice 6b) the call is posted by its own job on the change queue
 (`attendance.check_in.call`), so the call's own cases drive it there: Pro's round 4 of
 `ongoing_league`, three days off with no call posted, asked of the queue as its timer asks it,
@@ -17,6 +22,7 @@ the check-in graphic stood in for by a double of the image drawing's `attach_che
 from __future__ import annotations
 
 import inspect
+from collections import Counter
 from datetime import timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -27,7 +33,14 @@ import pytest
 from leaguebot.attendance.cogs.check_in_buttons import RsvpView
 from leaguebot.attendance.services.check_in import rsvp_service
 from leaguebot.image.services.aspects import image_rsvp_post
-from tests.support.change_queue import http_error, run_queue, stopped_job
+from tests.support.change_queue import (
+    change_rows,
+    discard_job,
+    http_error,
+    queued_log_lines,
+    run_queue,
+    stopped_job,
+)
 from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISIONS,
@@ -37,6 +50,7 @@ from tests.support.season_league import (
     ongoing_league,
     round_id,
 )
+from tests.support.settings_league import last_said
 from tests.support.switches import answer_switch
 
 CHECK_IN = DIVISIONS[PRO][3].checkin
@@ -215,17 +229,29 @@ async def _rows_opened(league: SeasonLeague) -> int:
         "SELECT 1 FROM driver_round_attendance WHERE round_id = ?", ROUND_4))
 
 
-async def test_the_generation_has_exactly_one_call_site_in_the_whole_module(
+async def test_the_generation_has_exactly_two_call_sites_the_post_and_a_restyle(
     tmp_path, monkeypatch,
 ):
-    """The call's job draws the check-in graphic once, and the call it posts carries it."""
+    """Pro's round 4 three days off with no call posted, the check-in picture output on, and
+    round 3's call (7001) standing with no picture. The call's job draws the check-in graphic
+    once, and the call it posts carries it; `/images config time-zone Europe/Lisbon` then draws
+    it once more, for round 4's call, and nothing else draws it."""
     league = await _call_league(tmp_path)
+    await _images_from_the_database(league, monkeypatch)
     drawing = _drawing(league, tmp_path, monkeypatch)
+    _carries_a_picture(league, CALL_MESSAGES[0], False)
 
-    [_posted] = await _post_the_call(league)
+    [posted] = await _post_the_call(league)
 
     assert drawing.await_count == 1
     assert league.channel(CHECK_IN).files[-1] is not None
+
+    _carries_a_picture(league, posted)
+    await _restyle(league)
+    await run_queue(league.bot)
+
+    assert drawing.await_count == 2
+    assert [each.kwargs["round_number"] for each in drawing.await_args_list] == [4, 4]
 
 
 async def test_the_one_call_site_is_the_initial_post(tmp_path, monkeypatch):
@@ -369,3 +395,235 @@ async def test_the_notices_that_stay_text_carry_no_graphic(tmp_path, monkeypatch
     assert len(sent) == 1
     assert league.channel(CHECK_IN).files[-1] is None
     assert drawing.await_count == 0
+
+
+# ── A restyle swaps the picture in place (#829, slice 2) ──────────────────
+
+
+async def _images_from_the_database(league: SeasonLeague, monkeypatch: Any, *,
+                                    check_in_on: bool = True) -> None:
+    """The image module configured as `/module enable images` leaves it, every output off but
+    the check-in call's, which is *check_in_on*, and read from the database as the bot reads it,
+    the rasteriser taken as present."""
+    import leaguebot.image.services.render.image_render_service as render
+    from tests.support import saves
+
+    monkeypatch.setattr(render, "converter_available", lambda *, use_cache=True: True)
+    await saves.create_image_defaults(league.db_path)
+    await saves.set_aspect(league.db_path, "rsvp", check_in_on)
+    for stubbed in ("get_config", "get_toggles"):
+        delattr(league.bot.image_config_service, stubbed)
+
+
+def _carries_a_picture(league: SeasonLeague, message_id: int, carries: bool = True) -> Any:
+    """The call *message_id* in Pro's check-in channel, carrying the picture it was posted with
+    where *carries*, and none otherwise; its embed and its buttons as posted."""
+    call = league.channel(CHECK_IN).messages[message_id]
+    attachment = MagicMock(spec=discord.Attachment)
+    attachment.filename = "checkin.png"
+    call.attachments = [attachment] if carries else []
+    call.embeds = [discord.Embed(title="Round 3 check-in")]
+    call.view = MagicMock(name="the call's buttons")
+    return call
+
+
+async def _restyle(league: SeasonLeague) -> Any:
+    """`/images config time-zone Europe/Lisbon` run by the admin; the queue is not run."""
+    from leaguebot.image.cogs.image_cog import ImageCog
+    from tests.support.settings_league import interaction
+    from tests.support.undecorate import undecorate
+
+    asked = interaction(league.bot, "images config time-zone")
+    await undecorate(ImageCog.config_time_zone)(ImageCog(league.bot), asked, zone="Europe/Lisbon")
+    return asked
+
+
+async def _answers(league: SeasonLeague) -> list[tuple[int, str]]:
+    return [(row["driver_profile_id"], row["rsvp_status"]) for row in await league.rows(
+        "SELECT driver_profile_id, rsvp_status FROM driver_round_attendance "
+        "WHERE round_id = ? ORDER BY driver_profile_id", ROUND_3)]
+
+
+async def _logged(league: SeasonLeague) -> str:
+    return "\n".join([*league.bot.log_channel.sent, *await queued_log_lines(league.db_path)])
+
+
+async def _restyle_league(tmp_path: Any, monkeypatch: Any, *, check_in_on: bool = True,
+                          deadline_run: bool = False) -> tuple[SeasonLeague, AsyncMock, Any]:
+    """`ongoing_league` with attendance: Pro's round 3 call standing as message 7001 in Pro's
+    check-in channel, Lewis having accepted and Max not yet answered, its deadline run where
+    *deadline_run*; the check-in picture output *check_in_on*, every other output off; the
+    check-in graphic stood in for by a double that records each draw. Gives the league, the
+    double and the call."""
+    league = await ongoing_league(tmp_path, attendance=True, images=True)
+    attendance_from_the_database(league)
+    await _images_from_the_database(league, monkeypatch, check_in_on=check_in_on)
+    if deadline_run:
+        await league.write("UPDATE rsvp_embed_messages SET deadline_run_at = ? WHERE round_id = ?",
+                           league.clock.now.isoformat(), ROUND_3)
+    return league, _drawing(league, tmp_path, monkeypatch), _carries_a_picture(
+        league, CALL_MESSAGES[0])
+
+
+@pytest.mark.parametrize("deadline_run", [False, True],
+                         ids=["before its deadline", "after its deadline"])
+async def test_a_restyle_swaps_the_picture_in_place_keeping_message_embed_and_view(
+    tmp_path, monkeypatch, deadline_run,
+):
+    """Pro's round 3 call standing as message 7001 with its picture, before or after its
+    deadline has run, Lewis having accepted and Max not answered, the check-in picture output
+    on, and `/images config time-zone Europe/Lisbon` run. Once the queue has run, the graphic is
+    drawn once, for Pro's round 3, and message 7001 is edited once with the new picture as its
+    only attachment and nothing else: its embed and its buttons are not touched. Nothing is
+    sent or deleted in Pro's check-in channel, the call is still recorded as message 7001, the
+    answers are as they were, and the queue is not stopped."""
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch,
+                                                  deadline_run=deadline_run)
+    buttons = call.view
+    answers = await _answers(league)
+
+    await _restyle(league)
+    await run_queue(league.bot)
+
+    drawing.assert_awaited_once()
+    assert drawing.await_args.kwargs["division_name"] == "Pro"
+    assert drawing.await_args.kwargs["round_number"] == 3
+    call.edit.assert_awaited_once()
+    edited = call.edit.await_args.kwargs
+    [picture] = edited["attachments"]
+    assert isinstance(picture, discord.File)
+    assert picture.filename == "checkin.png"
+    for kept in ("content", "embed", "embeds", "view", "file", "files"):
+        assert kept not in edited, kept
+    assert call.view is buttons
+    assert [event for event in league.events
+            if event[1] == CHECK_IN and event[0] in ("send", "delete")] == []
+    assert CALL_MESSAGES[0] in league.channel(CHECK_IN).messages
+    [row] = await league.rows("SELECT message_id FROM rsvp_embed_messages WHERE round_id = ?",
+                              ROUND_3)
+    assert row["message_id"] == str(CALL_MESSAGES[0])
+    assert await _answers(league) == answers
+    assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.parametrize("case", ["no picture", "check-in output off"])
+async def test_a_call_without_a_picture_is_left_alone(tmp_path, monkeypatch, case):
+    """Pro's round 3 call standing as message 7001, either posted without a picture while the
+    check-in picture output is on, or with its picture while that output is off, and
+    `/images config time-zone Europe/Lisbon` run. Once the queue has run, nothing is drawn, the
+    call is not edited, Pro's check-in channel sees nothing, no line names the call in the log,
+    and the queue is not stopped."""
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch,
+                                                  check_in_on=case == "no picture")
+    if case == "no picture":
+        call.attachments = []
+
+    await _restyle(league)
+    await run_queue(league.bot)
+
+    assert drawing.await_count == 0
+    call.edit.assert_not_awaited()
+    assert [event for event in league.events if event[1] == CHECK_IN] == []
+    assert "round 3" not in await _logged(league)
+    assert await stopped_job(league.db_path) is None
+
+
+async def test_a_failed_redraw_keeps_the_old_picture_and_writes_a_log_line(tmp_path, monkeypatch):
+    """Pro's round 3 call standing as message 7001 with its picture, the check-in picture output
+    on, the drawing giving no picture, and `/images config time-zone Europe/Lisbon` run. Once
+    the queue has run, the call is not edited, so its old picture stands; Pro's check-in channel
+    sees nothing sent or deleted; a line in the log names the call, Pro's round 3; and the queue
+    is not stopped."""
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch)
+    drawing.side_effect = None
+    drawing.return_value = (None, ())
+
+    await _restyle(league)
+    await run_queue(league.bot)
+
+    drawing.assert_awaited_once()
+    call.edit.assert_not_awaited()
+    assert [event for event in league.events if event[1] == CHECK_IN] == []
+    logged = await _logged(league)
+    assert "check-in call of round 3" in logged and "Pro" in logged, logged
+    assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.parametrize("refused", ["the edit", "the fetch"])
+async def test_a_swap_discord_refuses_stops_the_lane_and_keeps_the_old_picture(
+    tmp_path, monkeypatch, refused,
+):
+    """Pro's round 3 call standing as message 7001 with its picture, the check-in picture output
+    on, and Discord refusing (403 Missing Permissions) either the edit of message 7001 or the
+    fetch of it; `/images config time-zone Europe/Lisbon` is run. Once the queue has run, the
+    call still carries its old picture, its embed and its buttons, Pro's check-in channel sees
+    nothing sent or deleted, and the league's queue is stopped at the swap, its stop notice
+    naming the job "drawing the picture of the check-in call of round 3 in **Pro** again for
+    Drawing the standing pictures again". A
+    league admin presses Discard: the queue goes on, the call still carries its old picture, and
+    the discard's own line is the only line written."""
+    league, _drawing_double, call = await _restyle_league(tmp_path, monkeypatch)
+    picture, embeds, buttons = list(call.attachments), list(call.embeds), call.view
+    refusal = http_error(discord.Forbidden, status=403, text="Missing Permissions")
+    if refused == "the edit":
+        call.edit.side_effect = refusal
+    else:
+        league.channel(CHECK_IN).fetch_message.side_effect = refusal
+
+    await _restyle(league)
+    await run_queue(league.bot)
+
+    job = await stopped_job(league.db_path, "league")
+    assert job is not None and job["name"] == "swap_check_in_picture", job
+    named = ("drawing the picture of the check-in call of round 3 in **Pro** again for "
+             "Drawing the standing pictures again")
+    assert any("The queue is stopped at job #" in line and named in line
+               for line in league.bot.log_channel.sent), league.bot.log_channel.sent
+    for kept in (call, league.channel(CHECK_IN).messages[CALL_MESSAGES[0]]):
+        assert kept.attachments == picture
+        assert kept.embeds == embeds
+        assert kept.view is buttons
+    assert [event for event in league.events
+            if event[1] == CHECK_IN and event[0] in ("send", "delete")] == []
+
+    before = Counter([*league.bot.log_channel.sent, *await queued_log_lines(league.db_path)])
+    await discard_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert call.attachments == picture
+    after = Counter([*league.bot.log_channel.sent, *await queued_log_lines(league.db_path)])
+    written = list((after - before).elements())
+    assert len(written) == 1 and "| Discard job #" in written[0], written
+
+
+@pytest.mark.parametrize("calendar", ["calendar output off", "no calendar posted"])
+async def test_a_restyle_that_redraws_only_check_in_pictures_does_not_say_calendars_are_posted_again(
+    tmp_path, monkeypatch, calendar,
+):
+    """Pro's round 3 call standing as message 7001 with its picture and the check-in picture
+    output on; either the calendar picture output off, or it on with no division's calendar
+    posted. `/images config time-zone Europe/Lisbon` is run. The reply does not say "The
+    calendars already up are being posted again."; once the queue has run, message 7001 is
+    edited with the new picture, the queue is not stopped, and the change that redrew it is the
+    one named "Drawing the standing pictures again", as the log names it."""
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch)
+    if calendar == "no calendar posted":
+        from tests.support import saves
+
+        await saves.set_aspect(league.db_path, "calendar", True)
+        await league.write("UPDATE divisions SET calendar_message_id = NULL")
+
+    asked = await _restyle(league)
+    await run_queue(league.bot)
+
+    reply = last_said(asked)
+    assert "The calendars already up are being posted again." not in reply, reply
+    assert reply.startswith("✅ Time zone set to `Europe/Lisbon`."), reply
+    drawing.assert_awaited_once()
+    call.edit.assert_awaited_once()
+    [picture] = call.edit.await_args.kwargs["attachments"]
+    assert isinstance(picture, discord.File)
+    assert [row["what"] for row in await change_rows(league.db_path)
+            if row["kind"] == "core.pictures.dates_restyled"] == [
+        "Drawing the standing pictures again"]
+    assert await stopped_job(league.db_path) is None

@@ -93,6 +93,7 @@ def register_change_types(bot: "LeagueBot") -> None:
         seasons=bot.season_service,
         scheduler=bot.scheduler_service,
         picture_channels_read=bot.picture_channels_read,
+        picture_dates_restyled=bot.picture_dates_restyled,
     ):
         bot.change_queue.register(setting_change(setting))
 

@@ -228,6 +228,12 @@ its lane"), set by each setting's declaration; a step that carries the save's li
 once it has succeeded (`carries_line`). Core's settings are listed in `core.md`, "A league's
 settings".
 
+A step after a setting's save ends on a fault rather than stopping its lane, so work that must stop
+the lane on a refusal is not a step of it: the setting's step after the save asks a change of the
+bot's own as a follow-on, which carries the posts (`dated_pictures.redraw_after`, the standing
+pictures drawn again after a restyle of their dates), as the hub's refresh and the carry of a moved
+channel's posts are asked.
+
 A setting may run steps before its save (`Setting.before`, each a `Before`), for work the save waits
 on, such as a module's kept channels checked before it is switched on. Each is a step of the
 change, so a restart resumes at it. A fault in one ends the setting as a fault in its save does,

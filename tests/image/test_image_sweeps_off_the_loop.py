@@ -77,6 +77,7 @@ def _setting(kind: str, config: Any, proposed: Any) -> Any:
         each for each in image_settings(
             modules=modules, config=config, validity=MagicMock(), render=MagicMock(),
             seasons=MagicMock(), scheduler=MagicMock(), picture_channels_read=AwaitedHook(),
+            picture_dates_restyled=AwaitedHook(),
         )
         if each.kind == kind
     )

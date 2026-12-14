@@ -437,6 +437,23 @@ def _sign_up_to_picture_channels_read(bot: LeagueBot) -> None:
     attendance_wiring.sign_up_to_picture_channels_read(bot)
 
 
+def _sign_up_to_picture_dates_restyled(bot: LeagueBot) -> None:
+    """Make the hooks a restyle of the pictures' dates is answered through, and sign each part up
+    to them, core's first: the jobs that post again the calendars of the divisions still racing
+    (handed the season service and the image module's drawing), then attendance's, which draw the
+    check-in calls' pictures again. The builder hands the hook to the image module's settings,
+    which ask the jobs it gathers as a change of core's own after the save, and the steps hook to
+    that change as it is registered."""
+    from leaguebot.core.services.rounds import calendar_restyled
+
+    bot.picture_dates_restyled = AwaitedHook()
+    bot.picture_dates_restyled_steps = Hook()
+    bot.picture_dates_restyled.subscribe(
+        partial(calendar_restyled.calendars_restyled, bot.season_service, bot.image_drawing)
+    )
+    attendance_wiring.sign_up_to_picture_dates_restyled(bot)
+
+
 def _sign_up_to_fingerprint_areas_read(bot: LeagueBot) -> None:
     """Make the hook a season's fingerprint is taken through, and sign each module's part up to
     it: the rows of that module's own configuration, by area, handed the fingerprint's connection
@@ -692,6 +709,7 @@ def register_change_types(bot: LeagueBot) -> None:
     from leaguebot.core.services.test_mode.test_mode_toggle_change import test_mode_toggle_change
     from leaguebot.core.services.test_mode.driver_commands import swap_test_mode_commands_step
     from leaguebot.core.services.modules.hub_service import hub_refresh_change
+    from leaguebot.core.services.modules.dated_pictures import dated_pictures_change
     from leaguebot.core.services.drivers.lineup_posting import lineup_post_change
     from leaguebot.core.services.rounds.round_amend_change import (
         amendment_in_hand,
@@ -721,6 +739,9 @@ def register_change_types(bot: LeagueBot) -> None:
         bot.change_queue, bot.config_service, hub_options=bot.hub_options
     ))
     bot.change_queue.register(calendar_sync_change(bot.season_service, bot.image_drawing))
+    bot.change_queue.register(dated_pictures_change(
+        bot.season_service, bot.image_drawing, bot.picture_dates_restyled_steps
+    ))
     bot.change_queue.register(
         lineup_post_change(bot.lineup_poster, now=lambda: bot.change_queue.now())
     )
@@ -1297,6 +1318,7 @@ async def build(settings: Settings) -> LeagueBot:
     _sign_up_to_cancellations(bot)
     _sign_up_to_division_channel_faults_read(bot)
     _sign_up_to_picture_channels_read(bot)
+    _sign_up_to_picture_dates_restyled(bot)
     _sign_up_to_division_lines_read(bot)
     _sign_up_to_channel_uses_read(bot)
     _sign_up_to_setting_channels_read(bot)

@@ -117,7 +117,8 @@ async def test_the_builder_hands_every_change_that_posts_a_calendar_the_image_mo
     """Every change that posts a division's calendar (a season's approval, the three
     cancellations, results' round ended not held, and `/division calendar-sync`) carries a
     `post_calendar` job that draws through the image module's drawing the builder made, the one on
-    the bot, and no other change carries one."""
+    the bot, and no other change carries one. The change that posts the standing calendars again
+    after a restyle (#829) is one of them."""
     bot = await built_bot(tmp_path, now=_NOW)
 
     handed = {}
@@ -134,6 +135,7 @@ async def test_the_builder_hands_every_change_that_posts_a_calendar_the_image_mo
         "season.cancel": True,
         "results.submission.all_cancelled": True,
         "calendar.sync": True,
+        "core.pictures.dates_restyled": True,
     }
 
 

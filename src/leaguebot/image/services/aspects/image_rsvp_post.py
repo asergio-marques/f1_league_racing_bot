@@ -1,13 +1,14 @@
 """Attach the check-in call graphic (041, US3).
 
-**This module has exactly one caller**, and that is the whole of its design. The image drawing's
+**The graphic is drawn from two call sites, and from nowhere else.** The image drawing's
 ``attach_check_in_call`` is reached from the initial post in the check-in call's ``post_call`` job
-(``check_in_call``) and from nowhere else: not
-from the button callbacks, not from the reserve distribution, not from the deadline handler,
-not from the embed rebuild. Each of those edits the embed in place, and the attachment rides
-through untouched.
+(``check_in_call``) and from the swap of a restyle (``check_in_restyled``), which draws the picture
+of a call standing again, on its own message, when the zone or a format the pictures draw their
+dates in changes (#829). Not from the button callbacks, not from the reserve distribution, not from
+the deadline handler, not from the embed rebuild. Each of those edits the embed in place, and the
+attachment rides through untouched.
 
-That single call site is the strongest guard available on Constitution XIV.17. The rule places
+Those two call sites are the strongest guard available on Constitution XIV.17. The rule places
 the static obligation on the author and states plainly that the module cannot detect a breach —
 a stale picture under a current message reports nothing and looks correct. What the design *can*
 do is make the mistake structurally hard: a future session adding a redraw has to add an import

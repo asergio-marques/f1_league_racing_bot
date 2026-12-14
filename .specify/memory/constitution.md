@@ -1,6 +1,34 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-14 — v14.25.0 → v14.26.0: MINOR — a change of date styling redraws the standing calendars and check-in pictures (issue #829)]
+  Version change    : 14.25.0 → 14.26.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decisions of 2026-12-14 on
+                      #829 add an occasion on which standing graphics are drawn again: a change of
+                      the time zone, clock or date format, and a switch of the calendar output. No
+                      rule is withdrawn.
+
+  Modified sections :
+    - Principle XIV, Rule 8: a new paragraph after "No posting, no graphic" — a change to how a
+      graphic is drawn reposts what already stands (the calendars of divisions still racing, while
+      the calendar output is on; the calendars again on a switch of that output) and creates nothing
+      new; a refused repost stops the queue for Retry or Discard; forecasts are untouched.
+    - Principle XIV, Rule 8, "An attachment cannot be introduced …": a message already carrying an
+      attachment MAY have it replaced by an edit, the one case named by Rule 17.
+    - Principle XIV, Rule 17: a new paragraph after the check-in graphic's — a change of style is not
+      a change of value; the check-in picture is swapped in place on a restyle, a refused swap stops
+      the queue, a failed drawing keeps the old picture with a log line.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Deliberately NOT changed:
+    - The static obligation itself ("A static type MUST NOT draw a value that changes while its
+      message stands") and the verdict's ground for staticity.
+  Templates checked : .specify/templates/*.md cite principles by number only — no change needed.
+  Documents to follow: the image and core specifications, the README and the guides already say so
+                      on this branch.
+  Deferred / TODO   : none.
+
 [2026-12-14 — v14.24.0 → v14.25.0: MINOR — a results, standings or attendance picture posts with no message text (issue #719)]
   Version change    : 14.24.0 → 14.25.0
   Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-12-14 on
@@ -7711,8 +7739,20 @@ would post nothing — no channel configured for the division, the channel inacc
 recorded as cancelled distributing nothing — nothing is generated and nothing is posted, whatever
 the image type's toggle says. The toggle decides how a posting is dressed, never whether it happens.
 
+**A change to how a graphic is drawn reposts what already stands, and creates nothing new.** Where a
+league changes the time zone, the clock format or the date format its graphics draw in, and the value
+changes, every standing posting whose graphic draws a date or time is drawn again in the new style:
+the calendar of each division still racing, while the calendar's picture output is on, is posted
+again under the ordering below; and the check-in call's picture is swapped in place under Rule 17.
+Switching the calendar's picture output on or off posts the standing calendars again in their new
+form. Only a posting that already stands is touched, and one the source module would no longer post
+is left as it is. A repost Discord refuses stops the change queue for Retry or Discard, the old
+posting standing meanwhile, as every post does. A graphic that draws no date or time, a weather
+forecast among them, is not touched.
+
 **An attachment cannot be introduced into a message already posted.** This is a fact of the
-service, and the lifecycle every image type inherits follows from it. Where the text flow **edits**
+service, and the lifecycle every image type inherits follows from it. A message that already carries
+an attachment MAY have it replaced by an edit; Rule 17 names the one case that uses this. Where the text flow **edits**
 its message in place and the graphic must change with it, the image flow MUST instead delete that
 message and post a new one, persisting the id of the new message in the place of the old, so that at
 most one such message stands at any moment — a property of the text flow the image flow inherits and
@@ -8394,6 +8434,16 @@ and the moment its check-in locks, and draws deliberately no driver, no team, no
 attendance point and no roster: everything the presses of its three buttons alter lives in the embed,
 which is edited, and stays off the picture, which is not. An image type that finds it needs such a
 value is simply not static, and takes Rule 8's delete-and-repost like every other.
+
+**A change of style is not a change of value.** The date and the deadline the check-in graphic draws
+do not change while its message stands, but the way a league has chosen to write them may. Where the
+league changes the time zone, the clock format or the date format (Rule 8), the picture of every
+standing check-in call that carries one MUST be drawn again and swapped onto the same message by an
+edit, before its deadline or after it, while the check-in picture output is on; the embed, the
+buttons, every answer and the message's place in its channel are left untouched. A swap Discord
+refuses stops the change queue for Retry or Discard, the old picture standing meanwhile; a drawing
+that fails leaves the old picture standing and is recorded in the logging channel. This is the only
+redraw a static type admits, and it is not a licence to draw a mutable value.
 
 **A type MAY instead be static because it draws a record rather than a state.** The obligation admits
 two ways of being satisfied. The check-in graphic satisfies it by **drawing nothing mutable**. A
@@ -9376,4 +9426,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.25.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-14
+**Version**: 14.26.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-14

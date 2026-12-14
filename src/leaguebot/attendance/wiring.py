@@ -276,6 +276,22 @@ def sign_up_to_picture_channels_read(bot: "LeagueBot") -> None:
     )
 
 
+def sign_up_to_picture_dates_restyled(bot: "LeagueBot") -> None:
+    """Sign attendance up to the hooks a restyle of the pictures' dates is answered through: the
+    jobs that draw the pictures of the check-in calls standing again (handed the module service
+    and the image module's drawing) and the definition of that job (handed attendance's service
+    and the drawing)."""
+    from leaguebot.attendance.services.check_in import check_in_restyled
+
+    drawing = as_image_drawing(bot.image_drawing)
+    bot.picture_dates_restyled.subscribe(
+        check_in_restyled.check_in_restyled(bot.module_service, drawing)
+    )
+    bot.picture_dates_restyled_steps.subscribe(
+        check_in_restyled.check_in_restyled_steps(bot.attendance_service, drawing)
+    )
+
+
 def sign_up_to_division_channel_faults_read(bot: "LeagueBot") -> None:
     """Sign attendance's lines naming its own channels not set, not on the server or missing a
     permission they need up to the hook a division's channel faults are read through, handed its

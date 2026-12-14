@@ -126,7 +126,8 @@ placements, the lineup and the changes to them), `settings/` (which answers the 
 questions of the league), `test_mode/`, `upkeep/` (backup, pack, factory reset and the in-memory
 state) and `modules/` (the hub and its About option, and what core asks of the modules, such as the
 drawing protocol and the check a switch-on runs on the channels its module kept, and the one an
-output's switch to a picture runs on the channels it posts to). A folder is not a kind: every check
+output's switch to a picture runs on the channels it posts to, and the redraw of the pictures already
+standing that a restyle of their dates asks, `dated_pictures.py`). A folder is not a kind: every check
 reads a file's kind from the first folder below its part or the framework, so
 `core/services/seasons/season_service.py` is a service of core. A module's own services stay in its
 `services/` folder unless its design file groups them. `tests/repository/test_import_contracts.py`
@@ -292,7 +293,10 @@ review gathering each division's lines, a division's channel faults read, a chan
 command sets it or as a module is switched on (weather, results, attendance and signup answer it
 only while the module is on), the channels a picture posts to read as an output is switched to one
 or the image module is switched on (core answers it for the lineup and the calendar, and weather,
-results and attendance each for their own outputs, only while on), the factory reset and the
+results and attendance each for their own outputs, only while on), the pictures' time zone, clock
+format or date format changed or the calendar output switched (each part answers with the jobs
+that draw again what it owns: core with the calendars of the divisions still racing, attendance,
+only while on, with the standing check-in calls' pictures), the factory reset and the
 test-mode purge gathering the channels each module holds, the purge asking each part for the
 messages it holds, a round's drawn phases read, a driver's signup name, username and nationality
 read for a season, with whether a nationality is collected, which the modules that draw
@@ -700,10 +704,15 @@ cleared last); see "The record is the queue's"), after any step before the save,
 it that the setting does not need (checking it against the templates, arming or removing a timed
 job, granting a role to every driver, asking the hub's panel to be posted again as the bot's own
 change, asking the posts of a moved results or standings channel to be carried as the bot's own
-change, asking each division's standings channel to be put right as the bot's own change once the
-league's standings setting is switched, posting the signup information in the new signup channel
-where a window is open, or carrying the closed notice to it where signups are closed) is work nothing later depends on. Work the save
-waits on may come before it (a module's kept channels checked before it is switched on, the channels
+change, asking the standing posts that draw a date to be posted or drawn again as core's own change
+once the pictures' dates are restyled or the calendar output is switched, asking each division's
+standings channel to be put right as the bot's own change once the league's standings setting is
+switched, posting the signup information in the new signup channel where a window is open, or
+carrying the closed notice to it where signups are closed) is work nothing later depends on. The
+redraw is core's change and the image module posts nothing in it; its jobs are posts made in a job,
+and stop the lane as those do. Which posts it touches, and when, is constitution XIV.8 and XIV.17
+and the image specification's. Work the save waits
+on may come before it (a module's kept channels checked before it is switched on, the channels
 an output switched to a picture posts to, and what it put back on Discord): it saves nothing, and a
 fault in it, or a refusal by it, ends the setting with nothing saved and no audit record, what a
 step before the save changed on Discord being undone so that nothing is half-set (framework.md,
@@ -1368,7 +1377,7 @@ kind has its own rules for failures and for later changes:
 |---|---|---|
 | **Log line** | configuration changes, outcomes, failures | sent to the log channel and retried by its own handler, not by the change queue; what a log line may hold is the core specification's "The record of what changed". The queue's stop notice is a log line with buttons, which the router posts without putting it on that retry |
 | **Standing post** | calendar, lineup, standings, results table, attendance sheet, forecast | each new one replaces the last, and the old message is deleted after the new one is up |
-| **Notice** | a cancellation notice, a verdict, a round's check-in call (edited in place as drivers answer) | its id is kept wherever it might later be edited or deleted |
+| **Notice** | a cancellation notice, a verdict, a round's check-in call (edited in place as drivers answer, and its picture swapped in place when the dates are restyled) | its id is kept wherever it might later be edited or deleted |
 | **Bot-owned channel** | a results submission channel, a driver's own signup channel | deleted whole with its channel; only a post the bot must find again, such as a prompt it replaces, has its id kept; some of a driver's signup channel's buttons are found by reading it back, the exception stated under "How a change is carried out" |
 
 The code that makes a post still builds its own text, pictures and buttons, and saves the message

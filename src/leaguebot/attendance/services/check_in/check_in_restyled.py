@@ -1,0 +1,169 @@
+"""The check-in calls standing, their pictures drawn again when the pictures' dates are restyled (#829).
+
+Attendance's part of the hook `picture_dates_restyled`: where the time zone, the clock format or
+the date format the pictures draw their dates in has changed, each check-in call standing in a
+division's check-in channel that carries a picture has the picture drawn again, on the same
+message. The check-in graphic draws the round's date and its deadline, so it is the one static
+graphic a restyle makes stale (Constitution XIV.17, and the image specification, "When a graphic is
+drawn again"). **A switch of the calendar output is no restyle of it**, so the hook's other cause
+plans nothing.
+
+**The swap is the graphic's second call site**, reached from the image settings and from no button,
+no answer and no deadline: the message is edited with the new picture as its only attachment and
+nothing else, so its embed, its buttons and every answer stay as they are, and the call keeps its
+place in the channel. It is done before the call's deadline and after it alike, a call standing
+until its clean-up. It is asked of the calls with a picture alone, judged when the job runs from
+the message itself, and only while the check-in picture output is on (`check_in_wanted`): a call
+posted as text has no picture to be stale, and one posted while the output was on is left alone
+once it is off, as every static graphic is left standing.
+
+**A picture that cannot be drawn again leaves the old one, and the log says so**, naming the call
+as the image notices do (the call's round, season and division). Where Discord
+refuses to hand over the message or to take the edit is no such failure: it is a post like any
+other, **the job stops the league's lane for a Retry or a Discard** (architecture.md, "Posting to
+Discord"), and the old picture stands meanwhile. A call whose message is gone is passed over (an
+`EDIT` step completes where the message is not found).
+
+The jobs are `swap_check_in_picture`, asked by core's change (`dated_pictures`) on the league's
+lane; this module plans them, and defines the step handed back through
+`picture_dates_restyled_steps`.
+"""
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from typing import TYPE_CHECKING, Any
+
+import discord
+
+from leaguebot.attendance.models.switch import SWITCH_KEY
+from leaguebot.attendance.services.check_in import rsvp_service
+from leaguebot.attendance.services.check_in.check_in_changes import call_row, scheduled_at_of
+from leaguebot.core.models.round import RoundFormat
+from leaguebot.core.services.modules.dated_pictures import RESTYLED
+from leaguebot.framework.db.database import get_connection
+from leaguebot.framework.models.change import PlannedStep, StepKind, StepResult
+from leaguebot.framework.services.posting.notice_handler import edit_notice
+from leaguebot.framework.services.queue.change_types import Step, StepContext
+from leaguebot.framework.utils.channels import as_text_channel
+from leaguebot.framework.utils.log_lines import job_notice_lines
+
+if TYPE_CHECKING:
+    from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
+    from leaguebot.framework.services.switches.module_service import ModuleService
+    from leaguebot.image.services.render.image_drawing import ImageDrawing
+
+#: The job that draws one standing call's picture again.
+SWAP_CHECK_IN_PICTURE = "swap_check_in_picture"
+
+
+def _named(season_number: Any, division_name: str, round_number: Any) -> str:
+    """The call as the image notices name it: "check-in call of round 3 in Season 3 **Pro**", the
+    season left out where its number is unknown."""
+    season = f"Season {season_number} " if season_number is not None else ""
+    return f"check-in call of round {round_number} in {season}**{division_name}**"
+
+
+def check_in_restyled(
+    modules: "ModuleService", drawing: "ImageDrawing"
+) -> Callable[[str, str], Awaitable[list[PlannedStep]]]:
+    """The subscriber of `picture_dates_restyled`, handed the module service and the image module's
+    drawing: one `swap_check_in_picture` job for each check-in call standing, none where the
+    cause is not a restyle, attendance is off or the league draws no check-in picture."""
+
+    async def plan(db_path: str, cause: str) -> list[PlannedStep]:
+        if cause != RESTYLED or not await modules.is_enabled(SWITCH_KEY):
+            return []
+        if not await drawing.check_in_wanted():
+            return []
+        planned: list[PlannedStep] = []
+        async with get_connection(db_path) as db:
+            cursor = await db.execute(
+                "SELECT round_id, division_id, message_id, channel_id FROM rsvp_embed_messages "
+                "WHERE message_id IS NOT NULL AND channel_id IS NOT NULL "
+                "ORDER BY round_id, division_id"
+            )
+            for row in await cursor.fetchall():
+                call = await call_row(db, row["round_id"])
+                if call is None:
+                    continue
+                planned.append(PlannedStep(SWAP_CHECK_IN_PICTURE, {
+                    "round_id": row["round_id"], "division_id": row["division_id"],
+                    "message_id": row["message_id"], "channel_id": row["channel_id"],
+                    "round_number": call["round_number"], "division_name": call["division_name"],
+                }))
+        return planned
+
+    return plan
+
+
+def check_in_restyled_steps(
+    service: "AttendanceService", drawing: "ImageDrawing"
+) -> Callable[[], dict[str, Step]]:
+    """The subscriber of `picture_dates_restyled_steps`: the definition of the job above, handed
+    attendance's service and the image module's drawing."""
+
+    async def swap(ctx: StepContext) -> StepResult:
+        payload = ctx.step_payload
+        round_id = int(payload["round_id"])
+        async with get_connection(ctx.db_path) as db:
+            row = await call_row(db, round_id)
+        channel = as_text_channel(ctx.bot.get_channel(int(payload["channel_id"])))
+        if row is None or channel is None:
+            return StepResult(result={"gone": True})
+        message = await channel.fetch_message(int(payload["message_id"]))
+        if not message.attachments:
+            return StepResult(result={"no_picture": True})
+        what = _named(row["season_number"], row["division_name"], row["round_number"])
+        attachment, drawn = await rsvp_service._checkin_attachment(
+            drawing,
+            service,
+            division_id=row["division_id"],
+            division_name=row["division_name"],
+            division_tier=row["division_tier"],
+            season_number=row["season_number"],
+            round_number=row["round_number"],
+            round_format=RoundFormat(row["format"]),
+            scheduled_at=scheduled_at_of(row),
+            track_name=row["track_name"],
+            race_name=row["track_gp_name"],
+            country_name=row["track_country"],
+            then="the picture is drawn again with the next restyle of the dates",
+        )
+        try:
+            if attachment is None:
+                return StepResult(result={"kept": True}, lines=_kept(ctx, what, drawn))
+            await edit_notice(
+                message, mentions=discord.AllowedMentions.none(), attachments=[attachment]
+            )
+        finally:
+            drawing.discard_attachment(attachment)
+        return StepResult(result={"swapped": True}, lines=_notices(ctx, drawn))
+
+    async def describe(ctx: StepContext) -> str:
+        payload = ctx.step_payload
+        return (
+            f"drawing the picture of the check-in call of round {payload.get('round_number', '?')} "
+            f"in **{payload.get('division_name', '?')}** again"
+        )
+
+    step = Step(SWAP_CHECK_IN_PICTURE, StepKind.EDIT, swap, describe=describe)
+    return lambda: {SWAP_CHECK_IN_PICTURE: step}
+
+
+def _notices(ctx: StepContext, drawn: tuple[str, ...]) -> tuple[str, ...]:
+    """What the drawing noticed, opened as every line of the log is."""
+    return job_notice_lines(ctx.named, ctx.what, drawn)
+
+
+def _kept(ctx: StepContext, what: str, drawn: tuple[str, ...]) -> tuple[str, ...]:
+    """The line saying the picture of *what* could not be drawn again and the old one stands, and
+    what the drawing noticed."""
+    return job_notice_lines(ctx.named, ctx.what, (
+        f"⚠️ Check-in call image — {what}: the picture could not be drawn. The old picture stands.",
+        *drawn,
+    ))
+
+
+__all__ = [
+    "SWAP_CHECK_IN_PICTURE", "check_in_restyled", "check_in_restyled_steps",
+]

@@ -698,6 +698,13 @@ class ImageDrawing:
 
     # ── The attendance sheet ─────────────────────────────────────────────────
 
+    async def check_in_wanted(self) -> bool:
+        """Whether this league conveys the check-in call as a picture: the module and the `rsvp`
+        aspect must be on, and a valid template configured (`aspect_wanted`). Asked by the part of
+        attendance that redraws the pictures of the calls standing, which draws nothing where the
+        league draws none."""
+        return await self.aspect_wanted(RSVP_ASPECT, RSVP_TEMPLATE_KEY)
+
     async def attendance_wanted(self) -> bool:
         """Whether this league conveys a division's attendance sheet as a picture: the module and
         the `attendance` aspect must be on, and a valid template configured (`aspect_wanted`).

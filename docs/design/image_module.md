@@ -203,6 +203,16 @@ the save, planned only where the save changed something, so that a fault in it l
 saved and the reply says it could not be checked. `image_settings`'s module docstring holds each
 part.
 
+The presentation settings (`time-zone`, `time-format`, `date-format`) and the calendar's toggle end in a
+step after the save, `redraw_after` (core's, `core/services/modules/dated_pictures.py`), handed the
+`picture_dates_restyled` hook and the cause. Image posts nothing and reaches no other module, so the
+step asks the hook for the jobs that post the standing pictures again and asks them as a change of
+core's own, rather than carrying them as steps of the setting, whose steps after the save end on a
+fault rather than stopping the lane (`framework.md`, "Settings"). Where a calendar is posted again
+the reply gains the line `dated_pictures.POSTED_AGAIN`, "The calendars already up are being posted
+again.", as the calendar's "Generation and posting" in the image specification gives it; a redraw
+of check-in pictures alone adds nothing. Only a value that changes is planned.
+
 A toggle has a step before the save, `picture_channels_check` (core's,
 `core/services/modules/picture_channels.py`), handed the aspect as the change names it only where the
 toggle switches on (`_switched_on`); the rule it enforces is in `image_module_specification.md`,
