@@ -429,10 +429,12 @@ async def team_name_problems(team_service: TeamService, season_id: int | None) -
     Checks the server's team configuration and every division of the season under
     setup, naming **every** offending team rather than stopping at the first — a
     manager fixing them one review at a time is a manager the check is failing. Each
-    team's shorthand is held to ``validate_team_name`` against the shorthands of its scope
-    and its full name to ``validate_full_name`` against the full names of its scope, the
-    Reserve team left out of both; a full name's line names its team by its shorthand,
-    so that where two full names are alike the league knows which team to rename.
+    team's shorthand is held to ``validate_team_name`` against the shorthands and the full names
+    of the teams before it in its scope, and its full name to ``validate_full_name`` against
+    their full names and shorthands, the Reserve team left out of both. The later team of a
+    clashing pair is the one named, and a team's own two names are never compared with each
+    other. Every line names its team by its full name, quoted as it stands, as every review
+    names a team.
 
     **Not gated on the image module.** The normalised shorthand is the filename under
     which every graphic that draws a badge seeks that team's image, and Principle IX
@@ -463,17 +465,21 @@ async def team_name_problems(team_service: TeamService, season_id: int | None) -
             )
         for label, teams in scopes:
             seen: dict[str, str] = {}
+            seen_short: dict[str, str] = {}
             seen_full: dict[str, str] = {}
             for name, full_name in teams:
-                fault = validate_team_name(name, seen)
+                # A team's own two names are judged before either is recorded, so they are
+                # never compared with each other.
+                fault = validate_team_name(name, seen, seen_full)
                 if fault is not None:
-                    problems.append(f"{label}: {fault}")
+                    problems.append(f"{label}: the shorthand of team {full_name}: {fault}")
+                fault = validate_full_name(full_name, seen_full, seen_short)
+                if fault is not None:
+                    problems.append(f"{label}: the full name of team {full_name}: {fault}")
                 key = normalise(name or "")
                 if key:
                     seen.setdefault(key, name)
-                fault = validate_full_name(full_name, seen_full)
-                if fault is not None:
-                    problems.append(f"{label}: the full name of team {name}: {fault}")
+                seen_short.setdefault(full_name_key(name), name)
                 seen_full.setdefault(full_name_key(full_name), full_name)
     except Exception as exc:  # noqa: BLE001 — a stated exception, see the docstring
         log.error("season: team name check failed: %s", exc, exc_info=True)

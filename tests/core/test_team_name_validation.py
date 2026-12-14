@@ -388,7 +388,6 @@ async def test_season_review_reports_the_scope_a_fault_was_found_in(tmp_path):
     assert any("Elite" in p for p in problems)
 
 
-@pytest.mark.xfail(strict=True, reason="#744: a shorthand's review line does not name its team")
 @pytest.mark.asyncio
 async def test_season_review_catches_two_teams_normalising_alike(tmp_path):
     """No longer fatal at render (047), so the review is where it must be caught. "Red Bull" sorts
@@ -401,11 +400,6 @@ async def test_season_review_catches_two_teams_normalising_alike(tmp_path):
     ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#744: a review line names its team by its shorthand, and a name is not yet compared "
-    "with the other teams' other names",
-)
 @pytest.mark.asyncio
 async def test_season_review_names_every_full_name_breaking_the_rules(tmp_path):
     """Constitution IX: the review fails a season any team of which breaks the naming rules,
