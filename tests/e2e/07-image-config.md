@@ -788,6 +788,13 @@ format every picture writes a moment in, and the colour the fastest lap is marke
 cannot show each reader their own time as Discord's text does, so it shows one zone, named.
 The calendar is the preview that shows the first three: every round's date and time.
 
+A change of any of the three that alters the value also posts again, at once, the calendar standing
+in `#d1-calendar` and `#d2-calendar`, as a picture drawn in the new style, the old one deleted after
+it; a value already held posts nothing. The calendars posted again are a change of the bot's own,
+asked after the setting is saved, so each such reply says so beneath its own words, and each
+division's calendar job writes its image notices line to `#bot-log` where its picture is drawn with
+packaged fallbacks.
+
 ### The time zone, the clock and the date
 
 48. **A refusal: a zone that does not exist.** **Do:** `/images config time-zone zone:Mars/Olympus`
@@ -806,12 +813,16 @@ The calendar is the preview that shows the first three: every round's date and t
       ```
       ✅ Time zone set to `Asia/Tokyo`.
       Times are shown in the offset that zone carries **on the date displayed**, so a season spanning a daylight-saving change stays correct.
+      The calendars already up are being posted again.
       ```
     - **Log:**
       ```
       <you> | /images config time-zone | Success
         Time zone: Asia/Tokyo (was UTC)
       ```
+      and any image notices line for each calendar.
+    - **Posts** (`#d1-calendar`, `#d2-calendar`): a new calendar, a picture with no text, each
+      round drawn as step 50 shows, then the division's calendar standing before it deleted.
 
 50. **Do:** `/images test calendar division:Division 1`
 
@@ -823,12 +834,18 @@ The calendar is the preview that shows the first three: every round's date and t
 
     **Expect:**
     - **Ack:** `Setting the clock format to **12-hour (2:30 PM)**`
-    - **Then:** `✅ Clock format set to **12-hour (2:30 PM)**.`
+    - **Then:**
+      ```
+      ✅ Clock format set to **12-hour (2:30 PM)**.
+      The calendars already up are being posted again.
+      ```
     - **Log:**
       ```
       <you> | /images config time-format | Success
         Clock format: 12-hour (2:30 PM) (was 24-hour (14:30))
       ```
+      and any image notices line for each calendar.
+    - **Posts:** as step 49, each time drawn as step 52 shows, step 49's calendars deleted.
 
 52. **Do:** `/images test calendar division:Division 1`
 
@@ -838,12 +855,18 @@ The calendar is the preview that shows the first three: every round's date and t
 
     **Expect:**
     - **Ack:** `Setting the date format to **2026-06-14**`
-    - **Then:** `✅ Date format set to **2026-06-14**.`
+    - **Then:**
+      ```
+      ✅ Date format set to **2026-06-14**.
+      The calendars already up are being posted again.
+      ```
     - **Log:**
       ```
       <you> | /images config date-format | Success
         Date format: 2026-06-14 (was Sun 14 Jun 2026)
       ```
+      and any image notices line for each calendar.
+    - **Posts:** as step 49, each date drawn as step 54 shows, step 51's calendars deleted.
 
 54. **Do:** `/images test calendar division:Division 1`, then
     `/images test rsvp division:Division 1 round:1`
@@ -871,11 +894,16 @@ The calendar is the preview that shows the first three: every round's date and t
     - the time zone: **Ack** ``Setting the time zone to `UTC` ``; **Then** step 49's reply with
       `UTC`; **Log** `Time zone: UTC (was Asia/Tokyo)` beneath the success line;
     - the clock: **Ack** `Setting the clock format to **24-hour (14:30)**`; **Then**
-      `✅ Clock format set to **24-hour (14:30)**.`; **Log**
+      `✅ Clock format set to **24-hour (14:30)**.` and, beneath it,
+      `The calendars already up are being posted again.`; **Log**
       `Clock format: 24-hour (14:30) (was 12-hour (2:30 PM))`;
     - the date: **Ack** `Setting the date format to **Sun 14 Jun 2026**`; **Then**
-      `✅ Date format set to **Sun 14 Jun 2026**.`; **Log**
-      `Date format: Sun 14 Jun 2026 (was 2026-06-14)`.
+      `✅ Date format set to **Sun 14 Jun 2026**.` and, beneath it,
+      `The calendars already up are being posted again.`; **Log**
+      `Date format: Sun 14 Jun 2026 (was 2026-06-14)`;
+    - after each, any image notices line for each calendar in `#bot-log`, and in `#d1-calendar`
+      and `#d2-calendar` a new calendar, a picture with no text, the one posted before it deleted.
+      The last pair draws round 1 as step 5 does: `<weekday> 01 Mar <YEAR+1>` at `20:00 UTC`.
 
 57. **The same values again.** **Do:** `/images config time-zone zone:UTC`, then
     `/images config date-format style:Sun 14 Jun 2026`
@@ -893,6 +921,7 @@ The calendar is the preview that shows the first three: every round's date and t
       <you> | /images config date-format | Nothing changed
         Date format: Sun 14 Jun 2026
       ```
+    - **Posts:** none; each calendar step 56 posted still stands.
 
 58. **Do:** `/images test calendar division:Division 1`
 
@@ -1054,13 +1083,18 @@ per-tier colours are off and no template marks the slot. The next spec's restore
 
     **Expect:**
     - **Ack:** `Switching **Calendar** image output off`
-    - **Then:** `❌ **Calendar** image output **disabled**. Posting stays as text.`
+    - **Then:**
+      ```
+      ❌ **Calendar** image output **disabled**. Posting stays as text.
+      The calendars already up are being posted again.
+      ```
     - **Log:**
       ```
       <you> | /images config toggle | Success
         Calendar image output: disabled (was enabled)
       ```
-    - **Posts:** none.
+    - **Posts** (`#d1-calendar`, `#d2-calendar`): a new calendar, as text, then the picture step 56
+      posted deleted.
 
 73. **A refusal: switching it back on with the colours wanting.** **Do:**
     `/images config toggle aspect:Calendar`
@@ -1148,12 +1182,19 @@ per-tier colours are off and no template marks the slot. The next spec's restore
 
     **Expect:**
     - **Ack:** `Switching **Calendar** image output on`
-    - **Then:** `✅ **Calendar** image output **enabled**.`
+    - **Then:**
+      ```
+      ✅ **Calendar** image output **enabled**.
+      The calendars already up are being posted again.
+      ```
     - **Log:**
       ```
       <you> | /images config toggle | Success
         Calendar image output: enabled (was disabled)
       ```
+      and any image notices line for each calendar.
+    - **Posts** (`#d1-calendar`, `#d2-calendar`): a new calendar, a picture with no text, drawn as
+      step 78 shows, then the text calendar step 72 posted deleted.
 
 78. **Do:** `/images test calendar division:Division 1`, then
     `/images test calendar division:Division 2`
