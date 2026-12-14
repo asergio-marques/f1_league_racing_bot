@@ -26,12 +26,14 @@ starts, the division judged by the id it had at the ask, so that a name or a tie
 or a driver placed meanwhile, is refused in the ask's words rather than reaching the schema's
 rule.
 
-**Cancel asks for `CONFIRM` typed exactly.** It is irreversible and it stands down a division's
-whole calendar; a click-through would make it an accident rather than a decision.
+**Cancel asks first, in a private panel (#830).** It is irreversible and it stands down a
+division's whole calendar, so the command offers "🗑️ Cancel the division" beside "Keep it", and
+nothing is asked until the act's button is pressed.
 
 **Cancel is carried out on the change queue (#439).** The command keeps only the gates it needs
-to find the division — the word `CONFIRM`, a season being raced and not archived, the division by
-name — and then asks the queue for the change, which is its response. The gate after the lookup
+to find the division — a season being raced and not archived, the division by name — and then
+offers its panel; the act's button asks the queue for the change, whose acknowledgement is the
+press's response. The gate after the lookup
 (already cancelled) is the change type's check, made when the change is asked for and again when
 it runs; it, and what the change does, are tested in `test_division_cancel_change.py`.
 """
@@ -185,18 +187,70 @@ def _role(role_id: int = 999, name: str = "Am drivers"):
     return role
 
 
-async def _cancel(cog, interaction, *, name="Pro", confirm="CONFIRM"):
+async def _cancel(cog, interaction, *, name="Pro"):
     """Run the command. What the change does once asked is the change queue's, and is tested in
-    `test_division_cancel_change.py`; here the command is held to asking it, once, for the right
-    division."""
-    await undecorate(DivisionCog.division_cancel)(cog, interaction, name, confirm)
+    `test_division_cancel_change.py`; here the command is held to offering its panel and, once the
+    act's button is pressed, asking the change, once, for the right division."""
+    await undecorate(DivisionCog.division_cancel)(cog, interaction, name)
+
+
+#: Why a test of `/division cancel` fails until #830 is built.
+_ASKED_BY_A_PANEL = "#830: /division cancel offers a panel to press, not a typed CONFIRM"
+
+
+def _offered(interaction) -> tuple[str, object]:
+    """The text and the view of the one private panel the command offered."""
+    interaction.response.send_message.assert_awaited_once()
+    call = interaction.response.send_message.await_args
+    assert call.kwargs.get("ephemeral") is True
+    content = call.args[0] if call.args else call.kwargs["content"]
+    return str(content), call.kwargs["view"]
+
+
+def _pressed_by_the_manager(cog):
+    """The manager's press of a button on the panel, not yet answered: answered by editing the
+    panel, as a panel closes in place."""
+    press = _as_discord(_run_by_the_manager(cog, "division cancel"))
+    press.response.edit_message = AsyncMock(side_effect=press.response.defer.side_effect)
+    return press
+
+
+async def _settle() -> None:
+    """Let the work the panel started in the background (its open and end notes) run out."""
+    import asyncio
+
+    from leaguebot.framework.utils import background
+
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if background._running:
+            await asyncio.gather(*list(background._running))
+
+
+async def _cancel_pressed(cog, interaction, *, name="Pro"):
+    """Run the command and press the act's button on the panel it offered, as the manager."""
+    await _cancel(cog, interaction, name=name)
+    await _settle()
+    _text, view = _offered(interaction)
+    press = _pressed_by_the_manager(cog)
+    await view.confirm.callback(press)
+    await _settle()
+    return press
+
+
+def _changes_asked(cog) -> list:
+    """The changes asked of the queue, the panel's own open and end notes left out."""
+    calls = cog.bot.change_queue.ask.await_args_list
+    return [call for call in calls
+            if not str(call.args[0] if call.args else call.kwargs["kind"]).startswith(
+                "confirmation.")]
 
 
 def _asked(cog) -> tuple[str, dict]:
-    """The kind and the payload of the one change the command asked the queue for."""
-    ask = cog.bot.change_queue.ask
-    ask.assert_awaited_once()
-    call = ask.await_args
+    """The kind and the payload of the one change asked of the queue."""
+    asked = _changes_asked(cog)
+    assert len(asked) == 1, asked
+    call = asked[0]
     kind = call.args[0] if call.args else call.kwargs["kind"]
     payload = call.args[1] if len(call.args) > 1 else call.kwargs["payload"]
     return kind, payload
@@ -1335,43 +1389,45 @@ async def test_every_division_delete_refusal_is_recorded(tmp_path, arranged, nam
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("confirm", ["", "confirm", "CONFIRM ", "yes"])
-async def test_cancelling_without_the_exact_word_is_refused(tmp_path, confirm):
-    """Irreversible, and it stands down a whole calendar. Accepting anything close would
-    make it an accident rather than a decision."""
-    db_path = await _make_db(tmp_path, status="ACTIVE", name="cancel_confirm")
-    cog = _make_cog(db_path)
-    interaction = _interaction()
-
-    await _cancel(cog, interaction, confirm=confirm)
-
-    assert "CONFIRM" in _replied(interaction)
-    cog.bot.change_queue.ask.assert_not_awaited()
-
-
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_cancelling_asks_the_queue_with_the_division(tmp_path):
     """A season being raced (season 4) holds division Pro. The manager runs /division cancel on
-    it with CONFIRM. The command asks the change queue, once, for a division's cancellation
+    it, and is offered a private panel whose text ends "**This cannot be undone.**", with
+    "🗑️ Cancel the division" beside "Keep it"; nothing is asked yet. The manager presses
+    "🗑️ Cancel the division": the change queue is asked, once, for a division's cancellation
     (`season.division.cancel`) naming the division by id and name with the season's number, as
-    the manager's `/division cancel`. The command itself neither removes the rounds' timed work
-    nor records the division cancelled: the change does both when it runs."""
+    the manager's `/division cancel`, through the press. Neither the command nor the press removes
+    the rounds' timed work or records the division cancelled: the change does both when it
+    runs."""
     db_path = await _make_db(tmp_path, status="ACTIVE", name="cancel_ok")
     cog = _make_cog(db_path)
-    interaction = _run_by_the_manager(cog, "division cancel")
+    interaction = _as_discord(_run_by_the_manager(cog, "division cancel"))
 
     await _cancel(cog, interaction)
+    await _settle()
+
+    text, view = _offered(interaction)
+    assert text.endswith("**This cannot be undone.**"), text
+    assert view.confirm.label == "🗑️ Cancel the division"
+    assert view.cancel.label == "Keep it"
+    assert _changes_asked(cog) == []
+
+    press = _pressed_by_the_manager(cog)
+    await view.confirm.callback(press)
+    await _settle()
 
     kind, payload = _asked(cog)
     assert kind == "season.division.cancel"
     assert payload == {"division_id": DIVISION_ID, "division_name": "Pro", "season_number": 4}
-    call = cog.bot.change_queue.ask.await_args
-    assert call.kwargs["interaction"] is interaction
+    call = _changes_asked(cog)[0]
+    assert call.kwargs["interaction"] is press
     assert call.kwargs["what"] == "`/division cancel`"
     cog.bot.round_jobs.cancel_round.assert_not_called()
     cog.bot.round_jobs.cancel_rounds.assert_not_called()
     cog.bot.season_service.cancel_division.assert_not_awaited()
 
 
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_an_archived_season_cannot_be_cancelled_into(tmp_path):
     """A COMPLETED season is the league's record of what happened, and cancelling a division
     inside one would rewrite a result already published."""
@@ -1385,25 +1441,43 @@ async def test_an_archived_season_cannot_be_cancelled_into(tmp_path):
     cog.bot.change_queue.ask.assert_not_awaited()
 
 
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_the_cancellation_is_never_deferred(tmp_path):
-    """The manager runs /division cancel on Pro twice: once typing 'no' in place of CONFIRM,
-    which is refused, and once with CONFIRM, which is asked of the change queue. Neither is
-    deferred: a refusal answers through `response.send_message`, and the queue's
-    acknowledgement, naming the change's first job, is the response to the one asked."""
+    """The manager (Manager, id 77) runs /division cancel on Pro twice. The first time they press
+    "Keep it" on the panel: it closes reading "↩️ Kept. **Pro** still stands.", the log channel
+    records "↩️ `/division cancel` cancelled by Manager (<@77>)", and nothing is asked of the
+    change queue. The second time they press "🗑️ Cancel the division", and the cancellation is
+    asked of the queue, once. Nothing is deferred, neither command nor press: the panel answers
+    the command, closes in place on the press, and the queue's acknowledgement, naming the
+    change's first job, is the response to the press."""
     db_path = await _make_db(tmp_path, status="ACTIVE", name="cancel_defer")
     cog = _make_cog(db_path)
-    refused = _interaction()
-    allowed_cog = _make_cog(db_path)
-    allowed = _run_by_the_manager(allowed_cog, "division cancel")
+    kept = _as_discord(_run_by_the_manager(cog, "division cancel"))
 
-    await _cancel(cog, refused, confirm="no")
-    await _cancel(allowed_cog, allowed)
+    await _cancel(cog, kept)
+    await _settle()
+    _text, view = _offered(kept)
+    keeping = _pressed_by_the_manager(cog)
+    await view.cancel.callback(keeping)
+    await _settle()
 
-    refused.response.defer.assert_not_awaited()
-    allowed.response.defer.assert_not_awaited()
-    allowed_cog.bot.change_queue.ask.assert_awaited_once()
+    closed = keeping.response.edit_message.await_args
+    assert closed.kwargs["content"] == "↩️ Kept. **Pro** still stands."
+    assert closed.kwargs["view"] is None
+    assert _changes_asked(cog) == []
+    logged = _logged(cog)
+    assert len(logged) == 1
+    assert logged[0].startswith(f"↩️ `/division cancel` cancelled by Manager (<@{ACTOR_ID}>)")
+
+    allowed = _as_discord(_run_by_the_manager(cog, "division cancel"))
+    press = await _cancel_pressed(cog, allowed)
+
+    for interaction in (kept, keeping, allowed, press):
+        interaction.response.defer.assert_not_awaited()
+    assert len(_changes_asked(cog)) == 1
 
 
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("stage_name", ["PLACEMENTS", "PENDING_COMPLETION"])
 async def test_a_division_is_cancelled_only_while_the_season_is_ongoing(tmp_path, stage_name):
     """Issue #220: in Pending completion every division is already done."""
@@ -1433,22 +1507,14 @@ def _as_discord(interaction):
     return interaction
 
 
-async def _cancel_as_typed_lower(cog, interaction):
-    return await _cancel(cog, interaction, confirm="confirm")
-
-
 async def _cancel_elite(cog, interaction):
     return await _cancel(cog, interaction, name="Elite")
 
 
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize(
     "run, arranged, reply",
     [
-        pytest.param(
-            _cancel_as_typed_lower, {},
-            "❌ Type exactly `CONFIRM` in the `confirm` field to proceed.",
-            id="without_the_exact_word",
-        ),
         pytest.param(
             _cancel, {"season": None},
             "❌ `/division cancel` is available only while the season is ongoing.",
@@ -1478,7 +1544,7 @@ async def _cancel_elite(cog, interaction):
 async def test_every_division_cancel_refusal_is_recorded(tmp_path, run, arranged, reply):
     """A season being raced holds division Pro, unless the case says otherwise. The admin (the
     manager here, id 77) runs /division cancel on Pro and is refused before the change queue is
-    asked, in five cases: typing 'confirm' rather than CONFIRM; with no season being raced (there
+    asked and before any panel is offered, in four cases: with no season being raced (there
     is no running division to stand down; in setup `/division delete` is the one that applies); on a
     season whose divisions are all done (pending completion); on a season archived as completed;
     and naming division Elite, which does not exist. The member gets today's reply word for word
@@ -1510,6 +1576,7 @@ async def test_every_division_cancel_refusal_is_recorded(tmp_path, run, arranged
 # line name the division as it stands, never as the manager typed it, as rename and amend do.
 
 
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize(
     "arranged",
     [
@@ -1519,8 +1586,9 @@ async def test_every_division_cancel_refusal_is_recorded(tmp_path, run, arranged
 async def test_a_division_cancelled_as_typed_in_another_case_is_named_as_it_is_named(
     tmp_path, arranged
 ):
-    """A season being raced holds division Pro. The manager (id 77) runs /division cancel with
-    CONFIRM, typing the division's name as 'pro'. The change asked of the queue names the
+    """A season being raced holds division Pro. The manager (id 77) runs /division cancel,
+    typing the division's name as 'pro', and presses the act's button on the panel it offers.
+    The change asked of the queue names the
     division as it is named, Pro, and nowhere 'pro', so the acknowledgement, the reply and the
     log line the change writes from it do too. The refusal of Pro already cancelled, typed so, is
     the change's check's, and is tested in `test_division_cancel_change.py`."""
@@ -1528,7 +1596,7 @@ async def test_a_division_cancelled_as_typed_in_another_case_is_named_as_it_is_n
     cog = _make_cog(db_path, **arranged)
     interaction = _as_discord(_run_by_the_manager(cog, "division cancel"))
 
-    await _cancel(cog, interaction, name="pro")
+    await _cancel_pressed(cog, interaction, name="pro")
 
     _kind, payload = _asked(cog)
     assert payload["division_name"] == "Pro", payload
