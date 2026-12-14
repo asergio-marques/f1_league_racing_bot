@@ -235,9 +235,7 @@ async def _redrawn_whole(league: ReviewLeague, *, appeals: bool = False) -> list
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
-    pytest.param(True, id="two-parts", marks=pytest.mark.xfail(
-        strict=True, reason="#637: each superseded part of the prompt is still a job of its own",
-    )),
+    pytest.param(True, id="two-parts"),
 ])
 async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_comes(
     tmp_path, split,

@@ -253,12 +253,9 @@ async def _redraw(ctx: StepContext) -> StepResult:
             "drawn": True, "appeals": appeals, "persist": not state.is_amendment,
             "message_ids": list(parts), "superseded": superseded,
         },
-        then=tuple(
-            PlannedStep(DELETE_SUPERSEDED, {
-                "round_id": state.round_id, "channel_id": state.submission_channel_id,
-                "message_id": part, "what": "superseded part of the prompt", "kind": "owned",
-            })
-            for part in superseded
+        then=review_posting._deletes(
+            state.submission_channel_id, superseded, "superseded part of the prompt",
+            kind="owned", name=DELETE_SUPERSEDED, round_id=state.round_id,
         ),
     )
 
