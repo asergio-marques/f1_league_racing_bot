@@ -115,20 +115,20 @@ its name, and several files are named for neither.
 **The framework's and core's services are grouped by topic into packages**
 (`framework/services/queue/`, `core/services/seasons/` and so on), because each holds too many for a
 flat folder to be read. The framework's are `queue/` (the change queue, its types and records, the
-stop view, the typed turns, the setting change, the audit writers, the standstill), `posting/` (the four handlers
-for each kind of post, the log writer among them, the retry queue, the standing posts, the channel
-notice, the delete of several messages of one channel), `switches/` (the module service, which holds
-the keyed hook the modules' switch readers sign up on) and `jobs/` (the scheduler's timers and the
-start-up sweep). Core's are `seasons/` (with the readers of a season's confirmation and review),
-`cancellations/`, `rounds/` (divisions, rounds and their amendments, tracks, the calendar post, and
-the arming of a round's timed work through the framework's scheduler), `drivers/` (drivers, teams,
-placements, the lineup and the changes to them), `settings/` (which answers the framework's
-questions of the league), `test_mode/`, `upkeep/` (backup, pack, factory reset and the in-memory
-state) and `modules/` (the hub and its About option, and what core asks of the modules, such as the
-drawing protocol and the check a switch-on runs on the channels its module kept, and the one an
-output's switch to a picture runs on the channels it posts to, and the redraw of the pictures already
-standing that a restyle of their dates asks, `dated_pictures.py`). A folder is not a kind: every check
-reads a file's kind from the first folder below its part or the framework, so
+stop view, the typed turns, the setting change, the audit writers, the standstill), `posting/` (the
+four handlers for each kind of post, the log writer among them, the retry queue, the standing posts,
+the channel notice, the delete of several messages of one channel), `switches/` (the module service,
+which holds the keyed hook the modules' switch readers sign up on) and `jobs/` (the scheduler's
+timers and the start-up sweep). Core's are `seasons/` (with the readers of a season's confirmation
+and review), `cancellations/`, `rounds/` (divisions, rounds and their amendments, tracks, the
+calendar post, and the arming of a round's timed work through the framework's scheduler), `drivers/`
+(drivers, teams, placements, the lineup and the changes to them), `settings/` (which answers the
+framework's questions of the league), `test_mode/`, `upkeep/` (backup, pack, factory reset and the
+in-memory state) and `modules/` (the hub and its About option, and what core asks of the modules,
+such as the drawing protocol and the check a switch-on runs on the channels its module kept, and the
+one an output's switch to a picture runs on the channels it posts to, and the redraw of the pictures
+already standing that a restyle of their dates asks, `dated_pictures.py`). A folder is not a kind:
+every check reads a file's kind from the first folder below its part or the framework, so
 `core/services/seasons/season_service.py` is a service of core. A module's own services stay in its
 `services/` folder unless its design file groups them. `tests/repository/test_import_contracts.py`
 holds it: no service of the framework's or of core's sits outside a topic folder.
