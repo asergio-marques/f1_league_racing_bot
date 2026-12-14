@@ -224,8 +224,8 @@ restores what stood before the first attempt, not what the stop left. The permis
 with what the league set by hand, which stands, and a take-back restores the exact recorded
 overwrite. The check is `kept_channels_check`'s own and `channel_needs` states what it holds the
 channel to, once, as the signup specification's "Enabling signup flow" gives it, and
-`/signup channel`'s check holds its new channel to all of it: `/signup open` reads the posting part
-(`POSTING_NEEDS`), and `OVERWRITE_NEEDS` holds the rest, which setting who may see the channel
+`/signup channel`'s check holds its new channel to all of it: `/signup open` reads the posting part and
+the ping (`POSTING_NEEDS`, `ping_needs`), and `OVERWRITE_NEEDS` holds the rest, which setting who may see the channel
 needs. *Rejected:* an `After` step, which would leave the module on while they are unset, where
 nothing may be half-set (Constitution X, rule 2; `Before.undo` in `setting_change`). Tests:
 `test_signup_switched_off_and_on_again_comes_back_on_with_the_bot_still_seeing_its_channel`,
@@ -654,8 +654,10 @@ button it takes off a message it posted in a driver's signup channel, and every 
 deletes, goes through `signup_posting.py`, the one place it does so, which hands it to the
 framework's handler for its kind and turns Discord's refusal of a post or a deletion into
 `StepFailedOnDiscord` with the reason its caller gives; a refusal to read the channel or take
-buttons down is handed back to the job (below). A message taken down (the Sign Up button, the closed
-notice, a manager's reason) is taken down by the framework's `standing_posts.delete_replaced_step`;
+buttons down is handed back to the job (below). A message taken down is taken down by the framework's
+`standing_posts.delete_replaced_step` (the closed notice, a manager's reason) or, for the
+information message and its Sign Up button, by signup's own `delete_button` step, which calls
+`delete_standing_parts`;
 a driver's channel is created by `WizardService._create_wizard_channel`, in the `create_channel`
 job.
 
@@ -902,7 +904,7 @@ Each is stated where it lives and pinned by the test named.
 | The switch-on creates a configuration row only where none stands | `module_switch_settings`' docstring | `test_re_enabling_signup_keeps_a_standing_row` |
 | A slot is removed by its identity, not its rank | `signup_settings`' docstring | `test_removing_slot_n_twice_removes_one_slot` |
 | A driver's availability is stored by slot identity, never by ordinal | `AvailabilitySlot`'s docstring | `test_no_display_ordinal_is_ever_stored` |
-| `/signup channel` judges the new channel against all five needs and the old one for the Manage pair before the save, and fails where the server is not to hand | `channel_setting`'s docstring | `test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_before_anything_is_edited`, `test_a_signup_channel_change_is_refused_as_it_starts_where_its_channel_can_no_longer_be_used`, `test_a_fault_saves_no_channel_and_says_to_run_it_again` |
+| `/signup channel` judges the new channel against all its needs (`channel_needs`: posting, the ping where the role cannot be mentioned, and the Manage pair) and the old one for the Manage pair before the save, and fails where the server is not to hand | `channel_setting`'s docstring | `test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_before_anything_is_edited`, `test_a_signup_channel_change_is_refused_as_it_starts_where_its_channel_can_no_longer_be_used`, `test_a_fault_saves_no_channel_and_says_to_run_it_again` |
 | The new channel's overwrites are set before the old one's are cleared | `channel_setting`'s docstring | `test_moving_the_signup_channel_sets_the_new_before_clearing_the_old` |
 | A signup channel gone is replaced though the configuration is fixed | `channel_setting`'s docstring | `test_a_signup_channel_deleted_mid_season_is_replaced` |
 | A channel replaced while signups are open carries the Sign Up button | `channel_setting`'s docstring | `test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign_up_button` |
