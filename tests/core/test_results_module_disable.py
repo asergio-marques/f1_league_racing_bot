@@ -675,11 +675,6 @@ async def test_the_reply_counts_the_verdicts_removed(tmp_path):
     assert "verdicts removed: 20" in closing
 
 
-#: What is not yet true of the switch-off's line naming what it left (#637).
-_PLURAL = "#637: the switch-off names what it left as message(s)"
-
-
-@pytest.mark.xfail(strict=True, reason=_PLURAL)
 async def test_the_reply_links_every_message_left_standing(tmp_path):
     """**What the bot could not remove is named, with a link** (decided 2026-09-21, #189).
 

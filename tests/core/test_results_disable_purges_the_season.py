@@ -649,7 +649,6 @@ async def test_a_verdict_goes_by_every_chunk_it_recorded(tmp_path, chunks) -> No
     assert "1 verdict(s) removed" in updated_reply(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason="#637: a retried take-down deletes every chunk again")
 async def test_a_retried_take_down_removes_only_what_was_left(tmp_path) -> None:
     """A verdict announced in three chunks (5001, 5002, 5003) is taken down when results is
     switched off, and Discord refuses to delete the middle one: the queue stops, the first and
@@ -700,11 +699,6 @@ def _link(channel_id: int, message_id: int) -> str:
     return f"https://discord.com/channels/{SERVER_ID}/{channel_id}/{message_id}"
 
 
-#: What is not yet true of the switch-off's line naming what it left (#637).
-_PLURAL = "#637: the switch-off names what it left as message(s)"
-
-
-@pytest.mark.xfail(strict=True, reason=_PLURAL)
 async def test_a_verdict_left_standing_is_linked_not_counted(tmp_path) -> None:
     """**What the bot could not remove is named, with a link** (decided 2026-09-21, #189).
 
@@ -831,7 +825,6 @@ async def test_an_open_submission_channel_is_closed(tmp_path) -> None:
     assert submission_channel.deleted is True
 
 
-@pytest.mark.xfail(strict=True, reason=_PLURAL)
 async def test_a_guild_out_of_cache_still_erases_the_rows(tmp_path) -> None:
     """A bot that cannot reach the messages is not a reason to half-erase the season.
 

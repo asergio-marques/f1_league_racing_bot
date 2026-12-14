@@ -154,11 +154,6 @@ async def test_turning_results_off_takes_down_the_called_off_note(
         assert each not in league.channel(PRO_STANDINGS).messages
 
 
-#: What is not yet true of the switch-off's line naming what it left (#637).
-_PLURAL = "#637: the switch-off names what it left as message(s)"
-
-
-@pytest.mark.xfail(strict=True, reason=_PLURAL)
 async def test_a_called_off_note_discord_refuses_to_delete_stops_the_switch_off_and_is_linked(
     tmp_path,
 ):

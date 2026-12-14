@@ -409,7 +409,9 @@ async def held_messages(db_path: str) -> frozenset[int]:
     return frozenset(held)
 
 
-async def take_down(bot: LeagueBot, item: dict[str, Any], *, now: datetime) -> dict[str, Any]:
+async def take_down(
+    bot: LeagueBot, item: dict[str, Any], *, now: datetime, left: list[int] | None = None
+) -> dict[str, Any]:
     """Take one item of an erased season down in Discord, and say what became of it.
 
     Returns ``{"removed": True}``, or ``{"removed": True, "gone": True}`` where its channel is
@@ -417,6 +419,7 @@ async def take_down(bot: LeagueBot, item: dict[str, Any], *, now: datetime) -> d
     not counted. Raises `GuildUnavailable` where the league's server is not in the cache, and
     `StepFailedOnDiscord` where anything is left standing: for a message, with ``left``, the ids
     still posted, which the change names to the league with their links; for a channel, with none.
+    A retry hands the ids a stopped try left as *left*, and only those are deleted.
 
     **Messages go through `_delete_posting`, channels through `delete_round_channel`**, the routes
     an amendment's replay and a finished submission take, so none can disagree about what a
@@ -439,13 +442,15 @@ async def take_down(bot: LeagueBot, item: dict[str, Any], *, now: datetime) -> d
     kind = item["kind"]
     if kind in MESSAGE_KINDS:
         failures: list[discord.HTTPException] = []
-        left = await _delete_posting(
-            channel, item["anchor"], item["message_ids"], label=item["label"],
+        ids = list(item["message_ids"]) if left is None else list(left)
+        still = await _delete_posting(
+            channel, item["anchor"] if left is None else ids[0], ids, label=item["label"],
             kind="standing" if kind in TABLE_KINDS else "notice", now=now, failures=failures,
         )
-        if left:
+        if still:
             raise StepFailedOnDiscord(
-                f"{len(left)} message(s) could not be removed", result={"left": left}
+                f"{len(still)} message{'' if len(still) == 1 else 's'} could not be removed",
+                result={"left": still},
             ) from (failures[0] if failures else None)
         return {"removed": True}
     try:
