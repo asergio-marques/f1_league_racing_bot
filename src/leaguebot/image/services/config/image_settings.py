@@ -82,7 +82,7 @@ from leaguebot.image.services.portraits.driver_portrait_service import (
     cancel_portrait_refresh,
     schedule_portrait_refresh,
 )
-from leaguebot.image.utils.date_formatting import DATE_FORMATS, TIME_FORMAT_NAMES
+from leaguebot.image.utils.date_formatting import format_name
 from leaguebot.image.utils.svg_document import off_the_loop
 from leaguebot.image.utils.svg_palette import normalise_slot
 
@@ -193,15 +193,6 @@ def _enabled_words(value: Any) -> str:
 
 def _on_words(value: Any) -> str:
     return "on" if value else "off"
-
-
-def _format_name(column: str, code: Any) -> str:
-    """A clock or date format by the name the manager chooses it by, never its stored code; a
-    code the tables do not know is given as stored."""
-    code = str(code)
-    if column == "time_format":
-        return TIME_FORMAT_NAMES.get(code, code)
-    return DATE_FORMATS[code][1] if code in DATE_FORMATS else code
 
 
 def _colours_replaced(saved: Saved) -> dict[tuple[str, str], Any]:
@@ -633,7 +624,7 @@ def _presentation(modules: "ModuleService") -> Setting:
         value = str(payload["value"])
         saved = await set_field_on(db, column, value)
         name = _PRESENTATION[column][1]
-        words = str if column == "time_zone" else (lambda old: _format_name(column, old))
+        words = str if column == "time_zone" else (lambda old: format_name(column, old))
         line = f"{name}: {value if column == 'time_zone' else shown(payload)}"
         return _with(saved, _given(line, saved, column, words))
 

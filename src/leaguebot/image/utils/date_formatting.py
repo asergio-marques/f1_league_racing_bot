@@ -70,6 +70,17 @@ DEFAULT_DATE_FORMAT = "DDD_DD_MON_YYYY"
 DEFAULT_TIME_FORMAT = "24H"
 
 
+def format_name(column: str, code: object) -> str:
+    """A clock or date format by the name the manager chooses it by, never its stored code;
+    ``column`` is ``time_format`` or ``date_format``, and a code the tables do not know is given
+    as stored. The settings' log lines and the configuration view both name a format through it,
+    so that they cannot differ."""
+    code = str(code)
+    if column == "time_format":
+        return TIME_FORMAT_NAMES.get(code, code)
+    return DATE_FORMATS[code][1] if code in DATE_FORMATS else code
+
+
 def ordinal(day: int) -> str:
     """``1`` → ``"1st"``. The English suffix, including the 11th–13th exceptions."""
     if 11 <= (day % 100) <= 13:
