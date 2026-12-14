@@ -1000,12 +1000,6 @@ KNOWN_DIRECT_POSTS: dict[tuple[str, str], tuple[int, str]] = {
 }
 
 
-#: Why the rules that read `POSTS_OFF_THE_QUEUE` fail until #830 is built: the factory reset's
-#: progress report is named where its body runs once the panel's button is pressed.
-_RESET_REPORT_MOVED = "#830: the factory reset's report is not yet run from BotCog._factory_reset"
-
-
-@pytest.mark.xfail(strict=True, reason=_RESET_REPORT_MOVED)
 def test_posts_go_through_the_output_handlers():
     """A post to a channel goes through the handler for its kind: log line, standing post, notice
     or bot-owned channel (architecture.md, "Posting to Discord"). A post is a message sent, deleted
@@ -1132,7 +1126,6 @@ def _posts_outside_a_job_among(nodes) -> Counter[tuple[str, str]]:
     return found
 
 
-@pytest.mark.xfail(strict=True, reason=_RESET_REPORT_MOVED)
 def test_no_post_is_made_outside_a_job_but_those_named_off_the_queue():
     """The job check, absolute (slice 6b, C102): every message the bot posts, edits or deletes,
     and every channel it makes or deletes, is a job of a change on the change queue, but a log
@@ -1237,7 +1230,6 @@ def test_a_not_a_post_entry_is_not_counted_by_the_job_check():
     assert _posts_outside_a_job_among(nodes) == Counter({(path, "ChangeQueue._elsewhere"): 1})
 
 
-@pytest.mark.xfail(strict=True, reason=_RESET_REPORT_MOVED)
 def test_every_post_off_the_queue_names_its_reason():
     """Each post off the queue says why it is one, and names a function the source holds, so an
     entry outliving its function, or added without a reason, fails."""

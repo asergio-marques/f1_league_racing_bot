@@ -65,7 +65,12 @@ from leaguebot.framework.services.posting.one_shot_view import (
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.interaction_errors import describe, describe_fault, report_failure
 from leaguebot.framework.utils.league_server import guild_of
-from leaguebot.framework.utils.log_lines import lane_name, refuse, reply_reasons
+from leaguebot.framework.utils.log_lines import (
+    abandoned_line,
+    lane_name,
+    refuse,
+    reply_reasons,
+)
 
 #: Waits for the catch-up after a restart before a command answered off the change queue acts.
 _after_the_catch_up = after_the_catch_up(lambda cog: cog.bot.change_queue)
@@ -73,8 +78,8 @@ _after_the_catch_up = after_the_catch_up(lambda cog: cog.bot.change_queue)
 
 log = logging.getLogger(__name__)
 
-#: The word `/bot factory-reset` asks to be typed.
-_CONFIRM_WORD = "CONFIRM"
+#: The command as the log and the queue's notes name it, which a press of its panel does not carry.
+_FACTORY_RESET = "`/bot factory-reset`"
 
 
 async def _refuse_on_host(interaction: discord.Interaction, reply: str) -> None:
@@ -137,6 +142,49 @@ class _ConfirmPackView(ConfirmOrKeepView):
             await report_failure(interaction, exc, what=self._what)
         finally:
             self.end(note=not packed)
+
+
+class _ConfirmFactoryResetView(ConfirmOrKeepView):
+    """The panel of `/bot factory-reset`: "💥 Erase everything" carries the reset out, "Keep it"
+    erases nothing.
+
+    Where no server configuration exists (the bot was packed, or never set up) there is no log
+    channel of the league's to record a cancel or a lapse in: the host's log alone does.
+    """
+
+    def __init__(self, *, cog: BotCog, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self._cog = cog
+
+    async def _on_confirm(self, interaction: discord.Interaction) -> None:
+        # No end note is asked after a reset that went through: it replaced the database the
+        # note would be written in, and nothing of the old league is noted after it. A refusal or
+        # a fault leaves the league as it was, and the panel ends as any does.
+        erased = False
+        try:
+            await self.show(interaction, CONFIRMED)
+            await self.open_note_asked()
+            erased = await self._cog._factory_reset(interaction, what=self._what)
+        except Exception as exc:  # noqa: BLE001 — reported here, naming the command
+            await report_failure(interaction, exc, what=self._what)
+        finally:
+            self.end(note=not erased)
+
+    async def _record_cancel(self, interaction: discord.Interaction) -> None:
+        if await self._cog.bot.config_service.get_server_config() is None:
+            self._on_the_host(abandoned_line(self._named, self._what, lapsed=False))
+            return
+        await super()._record_cancel(interaction)
+
+    async def _record_lapse(self) -> None:
+        if await self._cog.bot.config_service.get_server_config() is None:
+            self._on_the_host(abandoned_line(self._named, self._what, lapsed=True))
+            return
+        await super()._record_lapse()
+
+    @staticmethod
+    def _on_the_host(line: str) -> None:
+        log.info("%s", line)
 
 
 class BotCog(commands.Cog):
@@ -638,7 +686,9 @@ class BotCog(commands.Cog):
     # /bot factory-reset — return the bot to a fresh install
     # ------------------------------------------------------------------
 
-    async def _refuse_factory_reset(self, interaction: discord.Interaction, reply: str) -> None:
+    async def _refuse_factory_reset(
+        self, interaction: discord.Interaction, reply: str, *, what: str
+    ) -> None:
         """Refuse a factory reset: recorded in the log channel where a server configuration
         exists, in the host's log alone where none does (a clean-up still running after a reset
         has wiped it, or a bot never set up). Decided from the configuration, never from
@@ -647,22 +697,59 @@ class BotCog(commands.Cog):
         if await self.bot.config_service.get_server_config() is None:
             await _refuse_on_host(interaction, reply)
         else:
-            await refuse(interaction, reply, what=describe(interaction))
+            await refuse(interaction, reply, what=what)
 
     @group.command(
         name="factory-reset",
         description="Server owner only: back up, then erase the league and the bot's posts.",
     )
-    @app_commands.describe(
-        confirm=f'Type "{_CONFIRM_WORD}" (case-sensitive) to erase the league entire.'
-    )
     @server_owner_only
     @_after_the_catch_up
-    async def handle_factory_reset(
-        self, interaction: discord.Interaction, confirm: str
-    ) -> None:
+    async def handle_factory_reset(self, interaction: discord.Interaction) -> None:
+        """Offer the owner a private panel to erase the league, and erase nothing until its button.
+
+        The refusal for a clean-up still under way comes at once, with no panel to press.
+        Otherwise the panel names what the reset erases, ends "**This cannot be undone.**", and
+        offers "💥 Erase everything" beside "Keep it", lapsing after two minutes; its own open
+        note is asked of the queue as it is posted. The press carries the reset out
+        (`_factory_reset`).
+        """
+        what = _FACTORY_RESET
+        if self._clean_up is not None and not self._clean_up.done():
+            await self._refuse_factory_reset(
+                interaction,
+                "⛔ A factory reset is still cleaning up Discord. Wait for it to finish.",
+                what=what,
+            )
+            return
+
+        view = _ConfirmFactoryResetView(
+            cog=self,
+            change_queue=self.bot.change_queue,
+            output_router=self.bot.output_router,
+            member=interaction.user,
+            what=what,
+            confirm_label="💥 Erase everything",
+            kept_text="↩️ Kept. Nothing was erased.",
+            not_done_detail="Nothing was erased. Run `/bot factory-reset` again to start over.",
+        )
+        await _offer_panel(
+            interaction,
+            view,
+            "⚠️ **Erase the league entire?** A backup of the bot's databases is taken on the "
+            "host first. Then the league is erased: every season, driver and team, every "
+            "setting and every scheduled job, and the bot serves no server; the channels and "
+            "messages it made on this server are deleted. **This cannot be undone.**",
+        )
+
+    async def _factory_reset(self, press: discord.Interaction, *, what: str) -> bool:
         """Back up, wipe, and clean Discord — in that order, and never the second without the
-        first. See `leaguebot.core.services.upkeep.factory_reset_service`.
+        first — and say whether the league was erased. See
+        `leaguebot.core.services.upkeep.factory_reset_service`.
+
+        *press* is the press of the panel's button, already answered, and *what* the command as
+        the log names it, which a press does not carry. A clean-up begun since the panel was
+        offered refuses it, as it refused the command.
 
         Only the server the command is given in is cleaned. A bot that was packed and not
         yet claimed may still hold the ids of another server's channels, and the owner of
@@ -671,21 +758,17 @@ class BotCog(commands.Cog):
         No `/driver` swap follows: where test mode is on, the reply says the commands show
         correctly once the bot is restarted.
         """
-        if confirm != _CONFIRM_WORD:
-            await self._refuse_factory_reset(
-                interaction,
-                f"❌ Nothing was changed. Pass `confirm:{_CONFIRM_WORD}` (case-sensitive) "
-                f"to erase the league.",
-            )
-            return
         if self._clean_up is not None and not self._clean_up.done():
             await self._refuse_factory_reset(
-                interaction,
+                press,
                 "⛔ A factory reset is still cleaning up Discord. Wait for it to finish.",
+                what=what,
             )
-            return
+            return False
 
-        await interaction.response.defer(ephemeral=True)
+        # The press was answered as the panel closed; where Discord refused that edit it was not.
+        if not press.response.is_done():
+            await press.response.defer(ephemeral=True)
         db_path = self.bot.db_path
         scheduler = self.bot.scheduler_service
 
@@ -698,12 +781,12 @@ class BotCog(commands.Cog):
             # A copy, a write or a check that failed is a fault in the bot, not a refusal, and
             # nothing has been erased: the reply says so without naming the error.
             await report_failure(
-                interaction,
+                press,
                 exc,
-                what=describe(interaction),
+                what=what,
                 outcome="Nothing was erased: the backup could not be taken.",
             )
-            return
+            return False
 
         # Read before the wipe takes the configuration: the reply names the restart `/driver` needs
         # where test mode is on, no swap following a reset.
@@ -720,12 +803,12 @@ class BotCog(commands.Cog):
         )
         log.warning(
             "/bot factory-reset by %s (id=%s): the league was erased; backup at %s",
-            interaction.user, interaction.user.id, backup.database,
+            press.user, press.user.id, backup.database,
         )
 
-        progress = await _open_progress(interaction.user)
+        progress = await _open_progress(press.user)
         where = "in a direct message to you" if progress is not None else "in the host's log"
-        await interaction.followup.send(
+        await press.followup.send(
             "✅ The bot is back to a fresh install, and serves no server.\n"
             f"A backup was taken first, as `{backup.database.name}`"
             + (f" and `{backup.jobstore.name}`" if backup.jobstore is not None else "")
@@ -747,7 +830,7 @@ class BotCog(commands.Cog):
         # A command runs on a bot that has logged in, which is when it has a user.
         assert self.bot.user is not None
         bot_user_id = self.bot.user.id
-        who = f"{interaction.user.display_name} (<@{interaction.user.id}>)"
+        who = f"{press.user.display_name} (<@{press.user.id}>)"
 
         async def close(ending: str, detail: str) -> None:
             await self._post_closing_line(log_channel, who, ending, detail)
@@ -756,7 +839,7 @@ class BotCog(commands.Cog):
         # line is the one line it leaves, so a fault it does not catch goes to the host's log.
         self._clean_up = start_background(
             _clean_up(
-                interaction.guild,
+                press.guild,
                 bot_user_id,
                 targets,
                 report,
@@ -765,6 +848,7 @@ class BotCog(commands.Cog):
             ),
             name="factory reset clean-up",
         )
+        return True
 
     async def _post_closing_line(
         self, log_channel: int | None, who: str, ending: str, detail: str

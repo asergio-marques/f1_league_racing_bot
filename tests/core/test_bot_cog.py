@@ -2394,7 +2394,6 @@ async def test_bot_factory_reset_refuses_an_administrator_who_is_not_the_owner(t
     assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
 
 
-@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monkeypatch):
     """A backup that cannot be taken is a fault in the bot, so the reset is a failure, not a
     refusal (owner, 2026-09-29): the standard failure reply stating that nothing was erased, with
@@ -2431,7 +2430,6 @@ async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monke
     interaction.user.send.assert_not_awaited()
 
 
-@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm(tmp_path):
     """The owner runs /bot factory-reset and presses "💥 Erase everything". The backup is named by
     the change queue's time. The wipe clears what the bot holds in memory through the bot's own
@@ -2457,7 +2455,6 @@ async def test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm(tmp_path
     bot.in_memory_state_cleared.call.assert_called_once_with()
 
 
-@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 @pytest.mark.parametrize(
     "test_mode",
     [
@@ -2484,7 +2481,6 @@ async def test_the_factory_reset_reply_names_the_restart_for_driver_under_test_m
     assert ("/driver" in reply) is ("/signup" in reply) is bool(test_mode)
 
 
-@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_path):
     """The owner, whose direct messages are closed, runs /bot factory-reset and presses "💥 Erase
     everything": the press is told progress goes to the host's log, and the league is erased."""
@@ -2502,7 +2498,6 @@ async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_pat
     assert await ConfigService(db_path).get_league_server_id() is None
 
 
-@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatch):
     """The clean-up breaks on a fault in the bot while deleting #race-control: the owner's
     progress message says it stopped, at that channel, and the kind of fault in plain words,
@@ -2538,7 +2533,6 @@ async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatc
     assert "gateway lost" not in last
 
 
-@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_a_second_factory_reset_waits_for_the_first_clean_up(tmp_path):
     """A first reset's clean-up is still running when the owner runs /bot factory-reset again:
     refused at once, offering no panel, the reply saying it is still cleaning up."""
@@ -2626,7 +2620,6 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
     assert await ConfigService(db_path).get_league_server_id() is None
 
 
-@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
 async def test_bot_factory_reset_left_unconfirmed_changes_nothing(tmp_path, ending):
     """The owner (admin, id 77) runs /bot factory-reset and is offered its panel, then presses
@@ -2666,7 +2659,6 @@ async def test_bot_factory_reset_left_unconfirmed_changes_nothing(tmp_path, endi
     assert len(lines) == 1 and lines[0].startswith(line), lines
 
 
-@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
 async def test_a_factory_reset_cancel_with_no_configuration_goes_to_the_host_log(
     tmp_path, caplog, ending
@@ -2708,9 +2700,7 @@ async def test_a_factory_reset_cancel_with_no_configuration_goes_to_the_host_log
     "command",
     [
         "pack",
-        pytest.param(
-            "factory-reset", marks=pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
-        ),
+        "factory-reset",
     ],
 )
 async def test_a_panel_held_for_the_start_up_catch_up_comes_as_a_follow_up_and_closes_there(
@@ -2831,7 +2821,6 @@ async def _pending_rows(db_path: str) -> int:
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_a_factory_reset_that_goes_ahead_posts_one_line_once_its_clean_up_ends(
     tmp_path, monkeypatch, ending
 ):
@@ -2883,7 +2872,6 @@ async def test_a_factory_reset_that_goes_ahead_posts_one_line_once_its_clean_up_
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
 async def test_a_factory_reset_line_that_cannot_be_posted_goes_to_the_host_log(
     tmp_path, monkeypatch, caplog, where
 ):
@@ -3194,10 +3182,7 @@ async def test_a_refusal_of_the_bot_cog_is_recorded_in_the_log_channel(tmp_path,
         "log-channel before init",
         "base-role before init",
         "hub-channel before init",
-        pytest.param(
-            "factory-reset while cleaning up before init",
-            marks=pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL),
-        ),
+        "factory-reset while cleaning up before init",
     ],
 )
 async def test_a_refusal_outside_the_league_goes_to_the_host_log_alone(tmp_path, caplog, case):
