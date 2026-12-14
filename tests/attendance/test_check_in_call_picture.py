@@ -9,6 +9,11 @@ message edited in place, simply goes quietly wrong and reports nothing. What *ca
 is that no code path reachable from a button press can redraw it — so a future session adding a
 redraw must add an import to a module that has none, which review will see.
 
+The one redraw the rule allows (#829, slice 2) is a restyle: a change of the pictures' time zone,
+clock format or date format swaps the picture of each standing call that carries one, on the same
+message, its embed, its buttons and its answers kept. It is the graphic's second call site, and it
+is reached from the image settings, never from a button or the deadline.
+
 Since #439 (slice 6b) the call is posted by its own job on the change queue
 (`attendance.check_in.call`), so the call's own cases drive it there: Pro's round 4 of
 `ongoing_league`, three days off with no call posted, asked of the queue as its timer asks it,
@@ -40,6 +45,8 @@ from tests.support.season_league import (
 from tests.support.switches import answer_switch
 
 CHECK_IN = DIVISIONS[PRO][3].checkin
+#: Why a test of the restyle's redraw fails until slice 2 of #829 is built.
+NOT_YET = "#829: a restyle does not yet redraw a standing check-in call's picture"
 ROUND_4 = round_id(PRO, 4)
 ROUND_3 = round_id(PRO, 3)
 
@@ -215,17 +222,30 @@ async def _rows_opened(league: SeasonLeague) -> int:
         "SELECT 1 FROM driver_round_attendance WHERE round_id = ?", ROUND_4))
 
 
-async def test_the_generation_has_exactly_one_call_site_in_the_whole_module(
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
+async def test_the_generation_has_exactly_two_call_sites_the_post_and_a_restyle(
     tmp_path, monkeypatch,
 ):
-    """The call's job draws the check-in graphic once, and the call it posts carries it."""
+    """Pro's round 4 three days off with no call posted, the check-in picture output on, and
+    round 3's call (7001) standing with no picture. The call's job draws the check-in graphic
+    once, and the call it posts carries it; `/images config time-zone Europe/Lisbon` then draws
+    it once more, for round 4's call, and nothing else draws it."""
     league = await _call_league(tmp_path)
+    await _images_from_the_database(league, monkeypatch)
     drawing = _drawing(league, tmp_path, monkeypatch)
+    _carries_a_picture(league, CALL_MESSAGES[0], False)
 
-    [_posted] = await _post_the_call(league)
+    [posted] = await _post_the_call(league)
 
     assert drawing.await_count == 1
     assert league.channel(CHECK_IN).files[-1] is not None
+
+    _carries_a_picture(league, posted)
+    await _restyle(league)
+    await run_queue(league.bot)
+
+    assert drawing.await_count == 2
+    assert [each.kwargs["round_number"] for each in drawing.await_args_list] == [4, 4]
 
 
 async def test_the_one_call_site_is_the_initial_post(tmp_path, monkeypatch):
@@ -369,3 +389,159 @@ async def test_the_notices_that_stay_text_carry_no_graphic(tmp_path, monkeypatch
     assert len(sent) == 1
     assert league.channel(CHECK_IN).files[-1] is None
     assert drawing.await_count == 0
+
+
+# ── A restyle swaps the picture in place (#829, slice 2) ──────────────────
+
+
+async def _images_from_the_database(league: SeasonLeague, monkeypatch: Any, *,
+                                    check_in_on: bool = True) -> None:
+    """The image module configured as `/module enable images` leaves it, every output off but
+    the check-in call's, which is *check_in_on*, and read from the database as the bot reads it,
+    the rasteriser taken as present."""
+    import leaguebot.image.services.render.image_render_service as render
+    from tests.support import saves
+
+    monkeypatch.setattr(render, "converter_available", lambda *, use_cache=True: True)
+    await saves.create_image_defaults(league.db_path)
+    await saves.set_aspect(league.db_path, "rsvp", check_in_on)
+    for stubbed in ("get_config", "get_toggles"):
+        delattr(league.bot.image_config_service, stubbed)
+
+
+def _carries_a_picture(league: SeasonLeague, message_id: int, carries: bool = True) -> Any:
+    """The call *message_id* in Pro's check-in channel, carrying the picture it was posted with
+    where *carries*, and none otherwise; its embed and its buttons as posted."""
+    call = league.channel(CHECK_IN).messages[message_id]
+    attachment = MagicMock(spec=discord.Attachment)
+    attachment.filename = "checkin.png"
+    call.attachments = [attachment] if carries else []
+    call.embeds = [discord.Embed(title="Round 3 check-in")]
+    call.view = MagicMock(name="the call's buttons")
+    return call
+
+
+async def _restyle(league: SeasonLeague) -> Any:
+    """`/images config time-zone Europe/Lisbon` run by the admin; the queue is not run."""
+    from leaguebot.image.cogs.image_cog import ImageCog
+    from tests.support.settings_league import interaction
+    from tests.support.undecorate import undecorate
+
+    asked = interaction(league.bot, "images config time-zone")
+    await undecorate(ImageCog.config_time_zone)(ImageCog(league.bot), asked, zone="Europe/Lisbon")
+    return asked
+
+
+async def _answers(league: SeasonLeague) -> list[tuple[int, str]]:
+    return [(row["driver_profile_id"], row["rsvp_status"]) for row in await league.rows(
+        "SELECT driver_profile_id, rsvp_status FROM driver_round_attendance "
+        "WHERE round_id = ? ORDER BY driver_profile_id", ROUND_3)]
+
+
+async def _logged(league: SeasonLeague) -> str:
+    from tests.support.change_queue import queued_log_lines
+
+    return "\n".join([*league.bot.log_channel.sent, *await queued_log_lines(league.db_path)])
+
+
+async def _restyle_league(tmp_path: Any, monkeypatch: Any, *, check_in_on: bool = True,
+                          deadline_run: bool = False) -> tuple[SeasonLeague, AsyncMock, Any]:
+    """`ongoing_league` with attendance: Pro's round 3 call standing as message 7001 in Pro's
+    check-in channel, Lewis having accepted and Max not yet answered, its deadline run where
+    *deadline_run*; the check-in picture output *check_in_on*, every other output off; the
+    check-in graphic stood in for by a double that records each draw. Gives the league, the
+    double and the call."""
+    league = await ongoing_league(tmp_path, attendance=True, images=True)
+    attendance_from_the_database(league)
+    await _images_from_the_database(league, monkeypatch, check_in_on=check_in_on)
+    if deadline_run:
+        await league.write("UPDATE rsvp_embed_messages SET deadline_run_at = ? WHERE round_id = ?",
+                           league.clock.now.isoformat(), ROUND_3)
+    return league, _drawing(league, tmp_path, monkeypatch), _carries_a_picture(
+        league, CALL_MESSAGES[0])
+
+
+@pytest.mark.parametrize("deadline_run", [False, True],
+                         ids=["before its deadline", "after its deadline"])
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
+async def test_a_restyle_swaps_the_picture_in_place_keeping_message_embed_and_view(
+    tmp_path, monkeypatch, deadline_run,
+):
+    """Pro's round 3 call standing as message 7001 with its picture, before or after its
+    deadline has run, Lewis having accepted and Max not answered, the check-in picture output
+    on, and `/images config time-zone Europe/Lisbon` run. Once the queue has run, the graphic is
+    drawn once, for Pro's round 3, and message 7001 is edited once with the new picture as its
+    only attachment and nothing else: its embed and its buttons are not touched. Nothing is
+    sent or deleted in Pro's check-in channel, the call is still recorded as message 7001, the
+    answers are as they were, and the queue is not stopped."""
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch,
+                                                  deadline_run=deadline_run)
+    buttons = call.view
+    answers = await _answers(league)
+
+    await _restyle(league)
+    await run_queue(league.bot)
+
+    drawing.assert_awaited_once()
+    assert drawing.await_args.kwargs["division_name"] == "Pro"
+    assert drawing.await_args.kwargs["round_number"] == 3
+    call.edit.assert_awaited_once()
+    edited = call.edit.await_args.kwargs
+    [picture] = edited["attachments"]
+    assert isinstance(picture, discord.File)
+    assert picture.filename == "checkin.png"
+    for kept in ("content", "embed", "embeds", "view", "file", "files"):
+        assert kept not in edited, kept
+    assert call.view is buttons
+    assert [event for event in league.events
+            if event[1] == CHECK_IN and event[0] in ("send", "delete")] == []
+    assert CALL_MESSAGES[0] in league.channel(CHECK_IN).messages
+    [row] = await league.rows("SELECT message_id FROM rsvp_embed_messages WHERE round_id = ?",
+                              ROUND_3)
+    assert row["message_id"] == str(CALL_MESSAGES[0])
+    assert await _answers(league) == answers
+    assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.parametrize("case", ["no picture", "check-in output off"])
+async def test_a_call_without_a_picture_is_left_alone(tmp_path, monkeypatch, case):
+    """Pro's round 3 call standing as message 7001, either posted without a picture while the
+    check-in picture output is on, or with its picture while that output is off, and
+    `/images config time-zone Europe/Lisbon` run. Once the queue has run, nothing is drawn, the
+    call is not edited, Pro's check-in channel sees nothing, no line names the call in the log,
+    and the queue is not stopped."""
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch,
+                                                  check_in_on=case == "no picture")
+    if case == "no picture":
+        call.attachments = []
+
+    await _restyle(league)
+    await run_queue(league.bot)
+
+    assert drawing.await_count == 0
+    call.edit.assert_not_awaited()
+    assert [event for event in league.events if event[1] == CHECK_IN] == []
+    assert "round 3" not in await _logged(league)
+    assert await stopped_job(league.db_path) is None
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
+async def test_a_failed_redraw_keeps_the_old_picture_and_writes_a_log_line(tmp_path, monkeypatch):
+    """Pro's round 3 call standing as message 7001 with its picture, the check-in picture output
+    on, the drawing giving no picture, and `/images config time-zone Europe/Lisbon` run. Once
+    the queue has run, the call is not edited, so its old picture stands; Pro's check-in channel
+    sees nothing sent or deleted; a line in the log names the call, Pro's round 3; and the queue
+    is not stopped."""
+    league, drawing, call = await _restyle_league(tmp_path, monkeypatch)
+    drawing.side_effect = None
+    drawing.return_value = (None, ())
+
+    await _restyle(league)
+    await run_queue(league.bot)
+
+    drawing.assert_awaited_once()
+    call.edit.assert_not_awaited()
+    assert [event for event in league.events if event[1] == CHECK_IN] == []
+    logged = await _logged(league)
+    assert "check-in call of round 3" in logged and "Pro" in logged, logged
+    assert await stopped_job(league.db_path) is None
