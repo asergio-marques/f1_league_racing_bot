@@ -70,6 +70,11 @@ DISCARD_MAY_LAPSE = "Discarding it may make the next start record this confirmat
 START_UP_WHAT = "the start-up"
 
 
+def open_key(token: str) -> str:
+    """The key under which the open note of the confirmation *token* is asked of the queue."""
+    return f"{OPEN}:{token}"
+
+
 async def note_open_on(db: aiosqlite.Connection, payload: dict[str, Any]) -> None:
     """Write the row of the confirmation *payload* describes. Commits nothing."""
     await db.execute(
@@ -189,7 +194,7 @@ def open_confirmation_types() -> tuple[ChangeType, ChangeType, ChangeType]:
             OPEN,
             Step("note_open", StepKind.SAVE, note_open, describe=describe_open),
             "Recording that a confirmation opened",
-            keyed(OPEN),
+            lambda payload: open_key(str(payload.get("token", ""))),
         ),
         _change(
             END,

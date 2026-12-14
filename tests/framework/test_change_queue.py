@@ -2821,7 +2821,6 @@ async def test_pending_job_on_gives_the_stopped_job_first_else_the_next_not_done
         await db.rollback()
 
 
-@pytest.mark.xfail(strict=True, reason="#830: pending_job_on passes over no change it is told to")
 async def test_pending_job_on_passes_over_only_a_queued_change_it_is_told_to(tmp_path):
     """`pending_job_on(db, passing_over=…)` passes over a change still queued whose key it is
     given, as a pack passes over its own panel's open note, and over nothing else. A panel's open

@@ -28,7 +28,13 @@ finished, queued, running or stopped on a failed job, would go on changing Disco
 bot no longer serves. A pack does not drop it: it is refused, naming the job it would wait on, so
 that the admin lets the queue empty, or presses Retry or Discard on a stopped job's notice, and
 packs again. A pack therefore finds only finished changes, which are history and stay with their
-jobs, and has none to delete.
+jobs, and has none to delete. **One change is passed over: the open note of the pack's own
+confirmation panel** (`passing_over`, the key it was asked under), while it is still queued. The
+panel is posted before the press, so its note is in the queue by then, and a pack that refused it
+would refuse itself. The pack drops that note in its transaction (`queue_records.drop_queued_on`),
+and the panel asks no end note after a pack: nothing of the old server can run once the pack has
+gone through. A note that has started, or stopped on a failure, holds the lane as any job does,
+and so does the note of any other panel.
 
 **One transaction.** The checks and every write share one `BEGIN IMMEDIATE`, so a season or a
 change set up between the checks and the release cannot be stranded on a server the bot has
@@ -50,6 +56,7 @@ refuse from then on (see `leaguebot.framework.utils.league_server.LeagueView`). 
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -61,7 +68,7 @@ from leaguebot.framework.services.posting.open_confirmations import clear_open_c
 from leaguebot.framework.services.posting.retry_service import clear_pending_on
 from leaguebot.framework.services.queue.audit_service import record_change_on
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
-from leaguebot.framework.services.queue.queue_records import pending_job_on
+from leaguebot.framework.services.queue.queue_records import drop_queued_on, pending_job_on
 from leaguebot.core.services.settings.config_service import RELEASE_CLAIM_SQL
 from leaguebot.core.services.upkeep.in_memory_state import clear_in_memory_state
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
@@ -139,17 +146,18 @@ async def current_season(db) -> tuple[int, str | None] | None:
 
 
 async def what_stops_a_pack(
-    db_path: str,
+    db_path: str, *, passing_over: Collection[str] = ()
 ) -> tuple[tuple[int, str | None] | None, tuple[int, bool, str] | None]:
     """The refusals a pack would meet, read-only, on a connection of its own: the current
     season as (number, stage) and the job it would wait on as (number, stopped, lane), each
     None where nothing stops it.
 
     `/bot pack` asks these before it writes its log line, which the pack would clear. The pack
-    asks again inside its own transaction.
+    asks again inside its own transaction. *passing_over* is the key its own panel's open note
+    was asked under, which holds nothing while still queued (`pending_job_on`).
     """
     async with get_connection(db_path) as db:
-        return await current_season(db), await pending_job_on(db)
+        return await current_season(db), await pending_job_on(db, passing_over=passing_over)
 
 
 #: The settings a league set that pack clears from `server_configs`, as the audit names them.
@@ -197,6 +205,7 @@ async def pack(
     actor_id: int,
     actor_name: str,
     now: datetime,
+    passing_over: Collection[str] = (),
 ) -> PackResult:
     """Clear everything tied to this server and free the claim. Raises `PackRefused`.
 
@@ -213,7 +222,8 @@ async def pack(
     the clear, and a test of the database alone need not. The two travel together: given one
     without the other, the memory is left alone. *actor_id* and *actor_name* are the member
     who packed, and have no default: nothing but a member's command packs the bot. *now* stamps
-    the audit entry.
+    the audit entry. *passing_over* is the key the pack's own panel's open note was asked under:
+    where still queued it is dropped with the pack, and a refusal rolls the drop back.
     """
     async with get_connection(db_path) as db:
         await db.execute("BEGIN IMMEDIATE")
@@ -221,9 +231,10 @@ async def pack(
             season = await current_season(db)
             if season is not None:
                 raise PackRefused(*season)
-            job = await pending_job_on(db)
+            job = await pending_job_on(db, passing_over=passing_over)
             if job is not None:
                 raise PackRefused(job_id=job[0], stopped=job[1], lane=job[2])
+            await drop_queued_on(db, passing_over)
 
             # Each module clears its own rows, on this connection, in this transaction.
             handed_back: dict[str, Any] = {}
@@ -240,7 +251,8 @@ async def pack(
             queued = await clear_pending_on(db)
             await clear_open_confirmations_on(db)
             await db.execute("DELETE FROM season_review_prompts")
-            # No change is open (refused above), so the queue holds only history, which stays.
+            # No change is open (refused above, the panel's own note dropped), so the queue holds only
+            # history, which stays.
 
             # The league's two roles are core's, but a role belongs to its server: the next server's
             # `/bot init` finds none, as it finds no team role.
