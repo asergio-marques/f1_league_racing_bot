@@ -873,14 +873,39 @@ def _stranded(error: Exception, channel_id: int) -> dict[str, Any] | None:
     return {"new": list(left), "channel_id": channel_id} if left else None
 
 
-def _deletes(channel_id: int, ids: list[int], what: str) -> tuple[PlannedStep, ...]:
-    """One `delete_message` job for each of *ids*, in *channel_id*."""
-    return tuple(
-        PlannedStep(DELETE_MESSAGE, {
-            "channel_id": channel_id, "message_id": int(i), "what": what, "kind": "standing",
-        })
-        for i in ids
-    )
+def _deletes(
+    channel_id: int, ids: list[int], what: str, *, kind: str = "standing"
+) -> tuple[PlannedStep, ...]:
+    """One `delete_message` job for *ids*, in *channel_id*, the ids once each and in order; none
+    where there are none. The one author of the job's payload (``channel_id``, ``message_ids``,
+    ``what`` and ``kind``), so that every change that takes down several messages of a channel
+    plans them as one job (#637)."""
+    once = list(dict.fromkeys(int(i) for i in ids))
+    if not once:
+        return ()
+    return (PlannedStep(DELETE_MESSAGE, {
+        "channel_id": channel_id, "message_ids": once, "what": what, "kind": kind,
+    }),)
+
+
+def _deletes_by_channel(
+    items: Iterable[tuple[int, int, str]], *, what: str, kind: str = "standing"
+) -> tuple[PlannedStep, ...]:
+    """One `delete_message` job for each channel *items* name, in the order each is first seen,
+    carrying its messages. *items* are ``(channel_id, message_id, what)``: a job is called by its
+    items' own ``what`` where they all share one, and by *what*, which names them together,
+    otherwise."""
+    grouped: dict[int, list[tuple[int, str]]] = {}
+    for channel_id, message_id, named in items:
+        grouped.setdefault(int(channel_id), []).append((int(message_id), named))
+    planned: list[PlannedStep] = []
+    for channel_id, found in grouped.items():
+        names = {named for _, named in found}
+        planned.extend(_deletes(
+            channel_id, [message_id for message_id, _ in found],
+            names.pop() if len(names) == 1 else what, kind=kind,
+        ))
+    return tuple(planned)
 
 
 # ---------------------------------------------------------------------------
@@ -1127,17 +1152,18 @@ async def _post_standings(
             )) from error
         raise
     what = f"round {rnd['round_number']}'s standings"
-    then: list[PlannedStep] = []
+    taken_down: list[tuple[int, int, str]] = []
     new: list[int] = []
     for table in tables:
-        then.extend(_deletes(
-            standing_posts.posted_in(table.old_channel_id, channel_id), table.old, what,
-        ))
+        taken_down.extend(
+            (standing_posts.posted_in(table.old_channel_id, channel_id), old, what)
+            for old in table.old
+        )
         if not table.edited:
             new.extend(table.new)
     superseded = await _superseded_standings(ctx.db_path, division_id, round_id, channel_id)
-    for channel_of, message_id, what_of in superseded.messages:
-        then.extend(_deletes(channel_of, [message_id], what_of))
+    taken_down.extend(superseded.messages)
+    then = _deletes_by_channel(taken_down, what="earlier standings")
     result = {
         "tables": [
             {"new": t.new, "old": t.old, "edited": t.edited, "championship": t.championship}
@@ -1168,7 +1194,7 @@ async def _post_standings(
             ),
         ),)
     return StepResult(
-        result={**result, **drawn.result()}, lines=lines, linked=drawn.linked, then=tuple(then)
+        result={**result, **drawn.result()}, lines=lines, linked=drawn.linked, then=then
     )
 
 

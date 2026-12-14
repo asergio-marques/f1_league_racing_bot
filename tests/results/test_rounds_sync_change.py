@@ -196,7 +196,6 @@ async def test_a_rounds_sync_is_acknowledged_and_updated_with_synced(tmp_path):
     assert set(league.channel(RESULTS_CHANNEL).messages) == {new}
 
 
-@pytest.mark.xfail(strict=True, reason="#637: a delete_message job still names its message as message_id")
 async def test_every_session_is_posted_in_round_order_each_before_its_old_message_is_deleted(
     tmp_path,
 ):

@@ -299,7 +299,6 @@ async def test_a_division_with_nothing_raced_is_left_as_it_stands(tmp_path):
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#637: a results delete job still carries one message_id")
 async def test_a_delete_discord_refuses_stops_the_queue_and_a_discard_names_the_message_for_deletion_by_hand(
     tmp_path,
 ):

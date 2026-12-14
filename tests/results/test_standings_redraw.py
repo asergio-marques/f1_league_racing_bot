@@ -37,10 +37,6 @@ from tests.support.switches import answer_switch
 OLD_LATER_STANDINGS = 8811
 #: Where the image module's drawing of the standings pictures is reached.
 DRAW_STANDINGS = "leaguebot.image.services.render.image_drawing.ImageDrawing.draw_standings"
-CLOCK_AND_IDS = (
-    "#637: StepContext does not yet carry the queue's clock, and a delete_message job still "
-    "names its message as message_id"
-)
 
 
 async def _league(tmp_path: Any) -> ReviewLeague:
@@ -224,7 +220,6 @@ async def test_with_pictures_off_the_standings_are_posted_again_as_text(tmp_path
         assert not call.kwargs.get("file") and not call.kwargs.get("files")
 
 
-@pytest.mark.xfail(strict=True, reason=CLOCK_AND_IDS)
 async def test_the_repost_posts_anew_and_deletes_the_old_messages(tmp_path):
     """The repost runs. Round 3's old standings (8801) are not edited: the standings are posted as
     a new message, recorded as round 3's, and 8801 is deleted after by a job of its own whose
@@ -243,7 +238,6 @@ async def test_the_repost_posts_anew_and_deletes_the_old_messages(tmp_path):
     })]
 
 
-@pytest.mark.xfail(strict=True, reason=CLOCK_AND_IDS)
 async def test_under_only_the_latest_the_repost_is_the_one_standings_post(tmp_path):
     """The league keeps only the latest round's standings. Round 4 is raced too, Lewis winning it,
     its standings standing as message 8811 beside round 3's 8801. When the repost runs it posts

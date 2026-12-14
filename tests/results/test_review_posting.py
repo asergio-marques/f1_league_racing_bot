@@ -83,8 +83,6 @@ OLD_STANDINGS = 8801
 OLD_LATER_STANDINGS = 8802
 LABEL = "Final Results"
 KIND = "test.review_posting"
-ONE_DELETE_JOB = "#637: each old message is still a delete_message job of its own"
-MESSAGE_IDS = "#637: a delete_message job still names its message as message_id"
 
 _ids = itertools.count(9000)
 
@@ -1430,7 +1428,6 @@ def _first_touched(league: _League, message_id: int | None) -> int:
     )
 
 
-@pytest.mark.xfail(strict=True, reason=ONE_DELETE_JOB)
 async def test_with_only_the_latest_kept_a_round_s_standings_replace_the_previous_round_s(
     tmp_path
 ):
@@ -2020,7 +2017,6 @@ async def _drawn(league: _League, tmp_path: Any, picture: str, *,
     return patch.object(ImageRenderService, "render", new=_render)
 
 
-@pytest.mark.xfail(strict=True, reason=MESSAGE_IDS)
 async def test_a_drawn_table_s_id_is_saved_with_its_post_and_the_old_table_deleted_by_a_job(
     tmp_path,
 ):
@@ -2111,7 +2107,6 @@ async def test_standings_whose_channel_moved_are_posted_afresh_and_the_old_delet
     assert await _standings_posted_in(league.db_path) == NEW_STANDINGS_CHANNEL
 
 
-@pytest.mark.xfail(strict=True, reason=MESSAGE_IDS)
 @pytest.mark.parametrize("present, posted_in", [
     pytest.param(STANDINGS_CHANNEL, None, id="kept"),
     pytest.param(NEW_STANDINGS_CHANNEL, STANDINGS_CHANNEL, id="moved"),
@@ -2151,7 +2146,6 @@ async def test_a_standings_picture_s_old_message_is_deleted_by_a_job_of_its_own(
     )
 
 
-@pytest.mark.xfail(strict=True, reason=ONE_DELETE_JOB)
 async def test_a_refused_delete_of_an_old_standings_picture_stops_the_queue_keeping_both(
     tmp_path,
 ):
@@ -2225,7 +2219,6 @@ async def _results_as_young_chunks(league: _League) -> tuple[int, ...]:
     return chunks
 
 
-@pytest.mark.xfail(strict=True, reason=ONE_DELETE_JOB)
 async def test_an_old_table_s_young_chunks_are_deleted_in_one_job_and_one_request(tmp_path):
     """Round 3's Feature Race table stands in channel 700 as three chunks posted just now, and the
     bot may manage the channel's messages. It is posted again: the new table goes out first, then
@@ -2251,7 +2244,6 @@ async def test_an_old_table_s_young_chunks_are_deleted_in_one_job_and_one_reques
         ("delete", RESULTS_CHANNEL, chunks[0]))
 
 
-@pytest.mark.xfail(strict=True, reason=ONE_DELETE_JOB)
 async def test_a_retried_delete_deletes_only_what_the_last_try_left(tmp_path):
     """Round 3's Feature Race table stands in channel 700 as three chunks posted just now. It is
     posted again, and Discord refuses the bulk request for the old chunks, then refuses to delete
