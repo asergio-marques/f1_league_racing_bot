@@ -359,11 +359,12 @@ class SchedulerService:
         A scheduler that is not running is left as it is, neither paused nor resumed: resuming
         one nobody paused would start one the bot deliberately left down. So is one that is
         paused already: the scheduler start-up holds paused while its steps run is left paused,
-        since only start-up's last act may let the jobs run. It is for the copy of
-        the job store (a backup, a factory reset's, the approval's), where the pause keeps
-        every job from firing while the copy is taken. It is not what keeps the copy whole:
-        a copy may run in a worker thread with the loop free to call ``add_job`` (the backup
-        save's does), and what keeps it whole is SQLite's backup API.
+        since only start-up's last act may let the jobs run. It is for the copy of the job store
+        (a backup, a factory reset's, the approval's), where the pause keeps every job from
+        firing while the copy is taken. It is not what keeps the copy whole: a copy may run in a
+        worker thread with the loop free to call ``add_job`` (the backup save's does, and so
+        does a restore's staging, under a hold rather than this block), and what keeps it whole
+        is SQLite's backup API, which reads the job store's WAL as well as its main file.
         """
         # APScheduler 3 reports a paused scheduler as running, so the state is read besides.
         holds = self._scheduler.running and self._scheduler.state != STATE_PAUSED
