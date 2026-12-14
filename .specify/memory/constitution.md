@@ -1,6 +1,32 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-14 — v14.24.0 → v14.25.0: MINOR — a results, standings or attendance picture posts with no message text (issue #719)]
+  Version change    : 14.24.0 → 14.25.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-12-14 on
+                      #719 changes what a results, standings or attendance-sheet post carries beside
+                      its picture, from a heading and a lifecycle label to nothing. Nothing is added
+                      to or removed from the principle; the label is still drawn on the graphic, so a
+                      forwarded picture still says its phase.
+
+  Modified sections :
+    - Principle XIV, Rule 16, first paragraph: a results post keeps its heading and its lifecycle
+      label as text only in the text form, where no picture is drawn.
+    - Principle XIV, Rule 16, "The split is not exclusive": a value MAY be drawn on the graphic with
+      no message text beside it; a results, standings or attendance post draws its label (or
+      heading) on the picture and posts it bare, in place of keeping the label as message text and
+      drawing it both.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Deliberately NOT changed:
+    - What a picture gives up (mentions, links, buttons, live timestamps) and the fixed renderings
+      of an entity's name are as they were.
+  Templates checked : .specify/templates/*.md cite principles by number only — no change needed.
+  Documents to follow: the image and results specifications, the README and the guides already say
+                      so on this branch.
+  Deferred / TODO   : none.
+
 [2026-12-08 — v14.23.1 → v14.24.0: MINOR — the pardon form's driver is chosen, not typed (issue #720)]
   Version change    : 14.23.1 → 14.24.0
   Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-12-08 on
@@ -8285,15 +8311,16 @@ picture cannot honour.
 A mention, a link, a button and a live timestamp are interactive or per-reader elements of the text
 path. A picture carries none of them. Each MUST be either resolved to a **fixed rendering** the
 graphic draws, or left to the message text the image rides on — and the message keeps whatever it
-must: a results post keeps its heading and its lifecycle label as text and gives the table to the
-graphic.
+must: a results post keeps its heading and its lifecycle label as text only in the text form, where
+no picture is drawn, and gives the table to the graphic.
 
 **The split is not exclusive.** This rule governs elements a picture *cannot carry*. A plain text
-label is not one of them, and a value MAY be drawn both in the message text and on the graphic where
-the image type says so: a results or standings post keeps its lifecycle label as message text *and*
-draws it on the graphic, so that a picture saved or forwarded away from the message it rode on still
-says which phase it stands after. Nothing is resolved away here and nothing is lost; the rule is
-about what the graphic must give up, not about what the message must keep to itself.
+label is not one of them, and a value MAY be drawn on the graphic with no message text beside it
+where the image type says so: a results, standings or attendance post draws its heading and its
+lifecycle label on the graphic and posts the picture with no message text, so that a picture saved or
+forwarded away from the message it rode on still says which phase it stands after. Nothing is
+resolved away here and nothing is lost; the rule is about what the graphic must give up, not about
+what the message must keep to itself.
 
 Where the element names an **entity of the server** — a person, or a team — the fixed rendering is
 that entity's **name on the server at the moment of generation**. For a person that is their display
@@ -9349,4 +9376,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.24.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-08
+**Version**: 14.25.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-14
