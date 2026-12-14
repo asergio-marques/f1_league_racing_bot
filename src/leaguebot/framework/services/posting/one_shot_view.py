@@ -227,8 +227,15 @@ class OneShotView(LeagueView):
             return
         self._claimed = True
         await self.close(None, self._lapse_text)
-        # `post_log` keeps a line it cannot post for retry, and raises nothing the panel need
-        # answer: the lapse has already closed it.
+        await self._record_lapse()
+
+    async def _record_lapse(self) -> None:
+        """Record the lapse in the log channel; a panel whose league may have no log channel
+        records it elsewhere.
+
+        `post_log` keeps a line it cannot post for retry, and raises nothing the panel need
+        answer: the lapse has already closed it.
+        """
         await self._output_router.post_log(
             abandoned_line(self._named, self._what, lapsed=True, detail=self._lapse_detail)
         )
@@ -299,6 +306,11 @@ class ConfirmOrKeepView(OneShotView):
         # Closed first, which stops the view, so that a reply that cannot be sent is not followed
         # by a lapse too.
         await self.close(interaction, self._kept_text)
+        await self._record_cancel(interaction)
+
+    async def _record_cancel(self, interaction: discord.Interaction) -> None:
+        """Record the cancel in the log channel; a panel whose league may have no log channel
+        records it elsewhere."""
         await record_abandoned(
             bot_of(interaction),
             interaction.user,
