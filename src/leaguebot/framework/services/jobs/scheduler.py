@@ -174,6 +174,9 @@ class SchedulerService:
     the jobs that went. A cancel that first lists the store (`cancel_all`) does raise where that
     cannot be read, before it removes anything."""
 
+    #: Whether `hold` paused the scheduler, so `release` resumes only what it paused.
+    _held: bool = False
+
     def __init__(
         self, db_path: str, jobstore_path: str | None = None, *, report: Report
     ) -> None:
@@ -391,6 +394,31 @@ class SchedulerService:
         included."""
         self._scheduler.resume()
         log.info("APScheduler resumed")
+
+    def hold(self) -> None:
+        """Pause a running scheduler until :meth:`release`, so no job fires meanwhile (a staged
+        restore, whose swap would wipe what a job did).
+
+        A scheduler that is not running, or that is paused already, is left as it is and
+        remembered as not held by this call: the one start-up started paused is let go only by
+        start-up's last act, and :meth:`release` must not resume it. A hold is not a
+        :meth:`paused` block: it outlasts the call, and a block that opens meanwhile finds the
+        scheduler paused and leaves it so."""
+        if self._held:
+            return
+        # APScheduler 3 reports a paused scheduler as running, so the state is read besides.
+        if self._scheduler.running and self._scheduler.state != STATE_PAUSED:
+            self._scheduler.pause()
+            self._held = True
+            log.info("APScheduler held")
+
+    def release(self) -> None:
+        """Resume the scheduler :meth:`hold` paused, and only that one: a second release, or one
+        after a hold that paused nothing, does nothing. Jobs that fell due meanwhile run under the
+        usual misfire grace."""
+        if self._held:
+            self._held = False
+            self.resume()
 
     def shutdown(self, wait: bool = True) -> None:
         if self._scheduler.running:

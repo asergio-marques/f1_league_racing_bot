@@ -114,7 +114,6 @@ def _running(state=None):
     return service
 
 
-@pytest.mark.xfail(strict=True, reason="#826: the scheduler cannot be held yet")
 def test_a_held_scheduler_stays_held_after_a_paused_block():
     """A restore is staged, so the scheduler is held; a backup copy then pauses it for its block.
     Leaving the block does not resume it: it stays held until released."""
@@ -132,7 +131,6 @@ def test_a_held_scheduler_stays_held_after_a_paused_block():
     "state", ["running", "started paused", "not running"],
     ids=["running", "held by the start-up", "not running"],
 )
-@pytest.mark.xfail(strict=True, reason="#826: the scheduler cannot be held yet")
 def test_release_resumes_only_a_scheduler_the_hold_paused(state):
     """A running scheduler is paused by the hold and resumed by the release, once: a second
     release does nothing. One the start-up started paused is left paused by both, since only the
