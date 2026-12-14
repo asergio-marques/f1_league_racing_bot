@@ -1724,6 +1724,15 @@ _SECOND_STANDINGS_LINK = "https://discord.com/channels/1/66/8"
     ),
     pytest.param(
         "delete_message",
+        {"channel_id": 66, "message_ids": [8807, 8808], "what": "earlier standings",
+         "kind": "standing", "division_name": "Pro", "deletion_target": "the old standings"},
+        _DISCARD,
+        ["**Pro** — the old standings: they could not be deleted (8807 in <#66>, 8808 in <#66>), "
+         "and a league admin discarded it; delete them by hand"],
+        id="two old standings pictures' deletion that never ran, each by number",
+    ),
+    pytest.param(
+        "delete_message",
         {"channel_id": 66, "message_id": 7, "what": "round 5's standings", "kind": "standing"},
         {**_DISCARD, "link": _STANDINGS_LINK},
         [],
@@ -1751,7 +1760,8 @@ def test_a_discarded_repost_or_old_post_deletion_is_named_by_its_payload(
     deletion of an old post is named by what it was, to delete by
     hand: a replaced attendance sheet by its `what`, an old standings message by the
     `deletion_target` its payload carries; where one job left two old standings pictures, each is
-    linked and the line reads "they ... them" (#637). A message's deletion carrying no such key
+    linked and the line reads "they ... them" (#637), or, where the job never ran and so left no
+    links, each is named by its number in its channel. A message's deletion carrying no such key
     stays unnamed, and the calendar's own deletion keeps its words."""
     from leaguebot.core.services.cancellations.cancellation_changes import not_notified
     from leaguebot.framework.services.queue.change_types import OutcomeContext, StepView
