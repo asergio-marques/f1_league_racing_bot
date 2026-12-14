@@ -498,7 +498,6 @@ async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(strict=True, reason="#719: the sheet's picture is still posted under its heading")
 async def test_with_a_graphic_the_message_carries_no_text(sheet_db, monkeypatch):
     """FR-043 / XIV.16: the graphic replaces the table, it does not decorate it.
 
