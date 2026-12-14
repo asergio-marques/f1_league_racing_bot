@@ -1198,9 +1198,10 @@ still, copy and stage, undo on failure), so the cog words its replies from one o
 order is tested without Discord. The alternatives rejected: refusing from the cog alone, which
 knows nothing of events, bookkeeping and timed work; and cancelling the change in hand, which would
 leave a half-done change, so the wait is bounded and a restore past the bound is given up, the bot
-carrying on. The bot stands still under the reason of a restore being prepared, a minute at most
-and the bot perhaps carrying on, and restates it as a restore waiting once the restore is staged,
-since no one is then to expect the bot back before a restart. Staging that fails leaves the bot to
+carrying on. The bot stands still under the reason of a restore being prepared, while staging waits
+for the job in hand (a minute at most) and copies, the bot perhaps carrying on, and restates it as
+a restore waiting once the restore is staged or a staged file that cannot be removed keeps the bot
+still, since no one is then to expect the bot back before a restart. Staging that fails leaves the bot to
 carry on, except where a staged file cannot be removed: the next start swaps in or discards what is left, whatever the bot did meanwhile, so the
 bot stays still until then. The
 standstill itself is the framework's (`framework.md`, "The standstill"), the part core owns being
