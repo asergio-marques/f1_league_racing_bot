@@ -476,11 +476,11 @@ async def test_the_configuration_is_reported(tmp_path):
             sections[heading] = []
         elif line.strip():
             sections[heading].append(line.strip().split(": ", 1)[0])
-    assert sections == {
-        "**Channel and roles**": ["Channel", "Base role", "Driver role"],
-        "**Signups**": ["Open"],
-        "**Questions**": ["Nationality required", "Time type", "Time image required"],
-    }
+    assert list(sections.items()) == [
+        ("**Channel and roles**", ["Channel", "Base role", "Driver role"]),
+        ("**Signups**", ["Open"]),
+        ("**Questions**", ["Nationality required", "Time type", "Time image required"]),
+    ]
     assert "  Channel: #signups" in lines
     assert "  Open: **No**" in lines
     assert interaction.response.send_message.await_args.kwargs["ephemeral"] is True
