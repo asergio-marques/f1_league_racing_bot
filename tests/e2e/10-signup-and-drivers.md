@@ -149,11 +149,26 @@ names you as the one who acted, and the driver by its test name beneath.
 5. **Do:** `/signup config view`, then `/signup time-slot list`
 
    **Expect:**
-   - **Reply** to the first, an embed titled `Signup Module Configuration` with the fields
-     **Channel** `<#<signup id>>`, **Base Role** `<@&<Members role id>>`, **Driver Role**
-     `<@&<Driver role id>>`, **Signups Open** `No`, **Nationality Required** `ON`, **Time Type**
-     `Time Trial` and **Time Image Required** `ON`. (**Nationality Required** is the league's own
-     setting; under test mode the wizard follows `/test-mode nationality` instead.)
+   - **Reply** to the first, as text, not an embed:
+     ```
+     **Signup module configuration**
+
+     **Channel and roles**
+       Channel: <#<signup id>>
+       Base role: <@&<Members role id>>
+       Driver role: <@&<Driver role id>>
+
+     **Signups**
+       Open: **No**
+
+     **Questions**
+       Nationality required: **ON**
+       Time type: **Time Trial**
+       Time image required: **ON**
+     ```
+     (`Nationality required` is the league's own setting; under test mode the wizard follows
+     `/test-mode nationality` instead.) The reply is private, so the two roles it names ping
+     nobody.
    - **Reply** to the second:
      ```
      **Availability Time Slots**
@@ -996,7 +1011,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
 53. **Do:** `/signup config view`
 
-    **Expect:** as step 5: **Signups Open** `No`. The window, the five fake drivers and their
+    **Expect:** as step 5: `Open: **No**`. The window, the five fake drivers and their
     signups, and every placement of Parts I and J are gone from the bot.
 
 Discord is not restored with the database. Left behind by this spec, for you to delete by hand if
