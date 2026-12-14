@@ -10,11 +10,14 @@ staging would miss it. So the bot stands still first, then keeps what is live, t
 1. The backup is checked (`backup_service.check_restorable`). One that nothing can restore is
    refused before the bot stops, so a refusal costs the league nothing.
 2. The bot stands still, waiting at most `STANDSTILL_LIMIT_SECONDS` for the change in hand to
-   finish. Past that nothing is restored and the bot carries on: a change in hand is never cut
-   off to let a restore through.
+   finish, every refusal meanwhile saying a restore is being prepared (`PREPARING_REASON`).
+   Past that nothing is restored and the bot carries on: a change in hand is never cut off to
+   let a restore through.
 3. The live databases are copied aside and the restore staged (`backup_service.stage_restore`),
    in a worker thread: the copy of a large database must not freeze the bot's loop, which still
    answers (with its refusals) while it runs.
+4. Once the restore is staged, or a staged file that cannot be removed keeps the bot still, the
+   reason is restated (`STANDSTILL_REASON`): no one is to expect the bot back before a restart.
 
 **Every way out that leaves nothing staged lets the bot carry on.** A staging that fails is undone
 (`backup_service.unstage`) and the bot resumes. Only where a staged file cannot be removed does
@@ -45,7 +48,11 @@ log = logging.getLogger(__name__)
 #: How long staging waits for the change in hand before it gives up and the bot carries on.
 STANDSTILL_LIMIT_SECONDS = 60
 
-#: What every refusal says while a restore waits.
+#: What every refusal says while staging waits for the change in hand and copies: the bot carries
+#: on within a minute, or the restore is staged.
+PREPARING_REASON = "⛔ A restore is being prepared: try again in a minute."
+
+#: What every refusal says once the restore is staged, or a staged file left keeps the bot still.
 STANDSTILL_REASON = "⛔ A restore is waiting: the bot takes nothing until it is restarted."
 
 
@@ -85,14 +92,14 @@ async def stage_standing_still(
     orders it, and say how it ended.
 
     Never leaves the bot still with nothing staged: every outcome but `STAGED` and `FAILED_STILL`
-    has resumed it. An error nobody foresaw is raised again once undone.
+    has resumed it, and those two leave it still with its reason restated. An error nobody foresaw is raised again once undone.
     """
     try:
         backup_service.check_restorable(db_path, jobstore_path)
     except backup_service.BackupError as exc:
         return RestoreOutcome(RestoreKind.REFUSED, reason=str(exc))
 
-    if not await standstill.stand_still(STANDSTILL_REASON, limit=limit):
+    if not await standstill.stand_still(PREPARING_REASON, limit=limit):
         standstill.resume()
         return RestoreOutcome(RestoreKind.NOT_STILL)
 
@@ -103,6 +110,7 @@ async def stage_standing_still(
         if _unstaged(db_path, jobstore_path):
             standstill.resume()
             return RestoreOutcome(RestoreKind.FAILED_RESUMED, fault=fault)
+        standstill.restate(STANDSTILL_REASON)
         return RestoreOutcome(RestoreKind.FAILED_STILL, fault=fault)
     except backup_service.BackupError as exc:
         # The backup went bad after it was checked, while the bot waited for the change in hand.
@@ -111,7 +119,10 @@ async def stage_standing_still(
     except BaseException:  # noqa: BLE001 — undone and raised again, even a cancellation
         if _unstaged(db_path, jobstore_path):
             standstill.resume()
+        else:
+            standstill.restate(STANDSTILL_REASON)
         raise
+    standstill.restate(STANDSTILL_REASON)
     return RestoreOutcome(RestoreKind.STAGED)
 
 

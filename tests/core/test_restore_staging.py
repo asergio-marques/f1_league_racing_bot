@@ -20,12 +20,6 @@ from leaguebot.core.services.upkeep import backup_service as bs
 from tests.support.off_the_loop import Held, answered_while
 from tests.support.standstill import PREPARING, STOOD, FakeStandstill
 
-#: Why the tests pinning the standstill's reasons fail until #826's build gives them.
-PREPARING_FIRST = (
-    "#826: staging does not yet stand the bot still saying a restore is being prepared, and "
-    "restate the reason once the bot is left still"
-)
-
 
 def _database(path: Path) -> None:
     db = sqlite3.connect(str(path))
@@ -79,7 +73,6 @@ def _cannot_remove(monkeypatch, stuck: Path) -> None:
     monkeypatch.setattr(Path, "unlink", refuse)
 
 
-@pytest.mark.xfail(strict=True, reason=PREPARING_FIRST)
 async def test_staging_stands_the_bot_still_before_the_pre_restore_copy(saved, monkeypatch):
     """The bot is stood still, with the 60-second limit and the reason that a restore is being
     prepared, before the live databases are copied aside, so the copy holds everything the restart
@@ -156,7 +149,6 @@ async def test_a_refused_check_never_stands_still(saved, spoil, reason):
     assert _nothing_staged(db, jobs)
 
 
-@pytest.mark.xfail(strict=True, reason=PREPARING_FIRST)
 async def test_a_lapsed_wait_resumes_and_stages_nothing(saved):
     """A change in hand that does not finish within the limit, the bot meanwhile refusing because
     a restore is being prepared: the bot carries on, and nothing is copied or staged."""
@@ -174,7 +166,6 @@ async def test_a_lapsed_wait_resumes_and_stages_nothing(saved):
     assert _nothing_staged(db, jobs)
 
 
-@pytest.mark.xfail(strict=True, reason=PREPARING_FIRST)
 async def test_a_backup_error_from_staging_resumes(saved):
     """The backup is deleted by hand while the bot waits for the change in hand: staging refuses
     with its own reason, nothing is staged, and the bot carries on."""
@@ -201,7 +192,6 @@ async def test_a_backup_error_from_staging_resumes(saved):
     assert _nothing_staged(db, jobs)
 
 
-@pytest.mark.xfail(strict=True, reason=PREPARING_FIRST)
 async def test_a_fault_unstages_and_resumes(saved, monkeypatch):
     """A copy that fails after one staged file was written: the staged file is removed, nothing is
     restored, the bot carries on, and the outcome carries the fault for the failure reply."""
@@ -220,7 +210,6 @@ async def test_a_fault_unstages_and_resumes(saved, monkeypatch):
     assert _nothing_staged(db, jobs)
 
 
-@pytest.mark.xfail(strict=True, reason=PREPARING_FIRST)
 async def test_a_fault_leaving_a_staged_file_stays_still(saved, monkeypatch):
     """A copy that fails, and a staged file that then cannot be removed: the bot stays still until
     it is restarted, every refusal from then on saying a restore is waiting, and the outcome
@@ -242,7 +231,6 @@ async def test_a_fault_leaving_a_staged_file_stays_still(saved, monkeypatch):
     assert bs.staged_path(db).exists()
 
 
-@pytest.mark.xfail(strict=True, reason=PREPARING_FIRST)
 @pytest.mark.parametrize("removable", [True, False], ids=["file removed", "file stuck"])
 async def test_an_unexpected_error_cleans_up_then_re_raises(saved, monkeypatch, removable):
     """An error nobody foresaw, after one staged file was written: the staged file is removed and

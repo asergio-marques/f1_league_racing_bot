@@ -63,8 +63,6 @@ NOT_STILL = (
     "a change in hand did not finish within a minute; nothing was restored, and the bot "
     "carries on."
 )
-#: Why the tests of a bot left still fail until #826's build restates the standstill's reason.
-RESTATED = "#826: a bot left still is not yet told that every refusal now says a restore is waiting"
 
 
 def _database(path) -> None:
@@ -531,7 +529,6 @@ async def test_restore_of_an_unreadable_backup_is_refused(live):
     assert cog.bot.standstill.events == [], "a refused restore never stands the bot still"
 
 
-@pytest.mark.xfail(strict=True, reason=RESTATED)
 async def test_confirming_stages_the_restore_and_says_to_restart(live):
     """The panel says the restore is being staged, with no buttons left, and the staged reply
     follows it (#750). The bot is stood still before anything is staged, and left still once it
@@ -681,7 +678,6 @@ async def test_the_reply_when_the_bot_could_not_stand_still(live):
     assert line.endswith(f" refused for Manager (<@{USER_ID}>) — {NOT_STILL}")
 
 
-@pytest.mark.xfail(strict=True, reason=RESTATED)
 @pytest.mark.parametrize(
     "error",
     [
