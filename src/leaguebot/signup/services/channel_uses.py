@@ -20,9 +20,9 @@ import discord
 from leaguebot.core.models.channel_needs import (
     MANAGE_CHANNEL,
     MANAGE_PERMISSIONS,
-    MENTION_ROLES,
     SEND,
     VIEW,
+    Need,
     Needs,
 )
 from leaguebot.framework.db.database import get_connection
@@ -46,6 +46,13 @@ COMMAND = "/signup channel"
 #: button is plain text (`window_changes`, so that its ping notifies), so View Channel and Send
 #: Messages, and no Embed Links.
 POSTING_NEEDS: Needs = (VIEW, SEND)
+#: What the bot needs to ping a role that does not allow anyone to mention it, and the way out
+#: beside giving the bot it, which every refusal for it offers (`Need.alternative`): signup's rule,
+#: stated here, so that core words only what it is handed.
+MENTION_ROLES = Need(
+    "mention_everyone", "Mention @everyone, @here and All Roles",
+    alternative="let anyone mention the base role",
+)
 #: What the bot needs on the signup channel to set who may see it (`channel_setting`): Manage
 #: Channel and Manage Permissions.
 OVERWRITE_NEEDS: Needs = (MANAGE_CHANNEL, MANAGE_PERMISSIONS)

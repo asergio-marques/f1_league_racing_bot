@@ -28,8 +28,10 @@ from leaguebot.core.models.channel_needs import (
     SEND,
     VIEW,
     Needs,
+    WayOut,
     attaching,
     other_ways_out,
+    ways_out_of,
 )
 from leaguebot.core.models.division import Division
 from leaguebot.core.models.round import Round, RoundLead, RoundStatus
@@ -134,10 +136,12 @@ class PresenceState(Enum):
 @dataclass(frozen=True)
 class Presence:
     """The answer of `channel_presence`: *missing* names, in Discord's own words, the permissions
-    an unusable channel lacks, and is empty otherwise."""
+    an unusable channel lacks, and is empty otherwise; *ways_out* holds the way out beside each,
+    where the module that asked for it gave one (`channel_needs.ways_out_of`)."""
 
     state: PresenceState
     missing: tuple[str, ...] = ()
+    ways_out: tuple[WayOut, ...] = ()
 
 
 async def channel_presence(guild: discord.Guild, channel_id: int, needs: Needs) -> Presence:
@@ -167,7 +171,7 @@ async def channel_presence(guild: discord.Guild, channel_id: int, needs: Needs) 
     permissions = channel.permissions_for(member)
     missing = tuple(name for attribute, name in needs if not getattr(permissions, attribute, False))
     if missing:
-        return Presence(PresenceState.UNUSABLE, missing)
+        return Presence(PresenceState.UNUSABLE, missing, ways_out_of(needs, missing))
     return Presence(PresenceState.PRESENT)
 
 
@@ -226,7 +230,7 @@ async def channel_fault(
     if presence.state is PresenceState.UNUSABLE:
         return (
             f"{owner} is missing permissions the bot needs there: "
-            f"{', '.join(presence.missing)} — give the bot them{other_ways_out(presence.missing)}, "
+            f"{', '.join(presence.missing)} — give the bot them{other_ways_out(presence.ways_out)}, "
             f"or `{command}`."
         )
     return None

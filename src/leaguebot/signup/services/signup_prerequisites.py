@@ -103,11 +103,11 @@ async def confirmation_refusals(
             return [Refusal(
                 f"⛔ **The signup channel <#{channel_id}> is missing permissions the bot needs "
                 f"there: {missing}.** {_WITHHELD} give the bot them"
-                f"{other_ways_out(presence.missing, only=True)}, then {_RUN_AGAIN}"
+                f"{other_ways_out(presence.ways_out, only=True)}, then {_RUN_AGAIN}"
             )]
         return [_channel_refusal(
             f"<#{channel_id}> is missing permissions the bot needs there: {missing} — "
-            f"give the bot them{other_ways_out(presence.missing, only=True)}."
+            f"give the bot them{other_ways_out(presence.ways_out, only=True)}."
         )]
     return []
 

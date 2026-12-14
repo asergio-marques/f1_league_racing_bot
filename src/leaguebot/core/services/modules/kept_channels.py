@@ -39,7 +39,7 @@ from typing import Any
 import aiosqlite
 import discord
 
-from leaguebot.core.models.channel_needs import MENTION_ROLES, Needs
+from leaguebot.core.models.channel_needs import Needs, WayOut
 from leaguebot.core.services.seasons.approval_checks import PresenceState, channel_presence
 from leaguebot.core.services.settings.channel_registry_service import (
     find_channel_use,
@@ -115,11 +115,14 @@ def _whose(kept: KeptChannel) -> str:
     return f"**{kept.division_name}**'s {kept.label}"
 
 
-def _halt(unusable: list[tuple[KeptChannel, tuple[str, ...]]], command: str) -> dict[str, str]:
+def _halt(
+    unusable: list[tuple[KeptChannel, tuple[str, ...], tuple[WayOut, ...]]], command: str
+) -> dict[str, str]:
     """The halt for the unusable channels: the reply the member reads, closing on *command* to run
     again, and the reason the ⛔ line states."""
     bullets = "\n".join(
-        f"• {_whose(kept)} <#{kept.channel_id}>: {', '.join(missing)}" for kept, missing in unusable
+        f"• {_whose(kept)} <#{kept.channel_id}>: {', '.join(missing)}"
+        for kept, missing, _ways in unusable
     )
     reply = (
         "⛔ The module is still off: kept channels are missing permissions the bot needs there:\n"
@@ -127,13 +130,10 @@ def _halt(unusable: list[tuple[KeptChannel, tuple[str, ...]]], command: str) -> 
         "Give the bot them, delete the channel, or give it to another setting (the module's own "
         f"channel command is refused while it is off), then run `{command}` again."
     )
-    if any(MENTION_ROLES[1] in missing for _kept, missing in unusable):
-        reply += (
-            f"\nWhere {MENTION_ROLES[1]} is what is missing, you can also let anyone mention the "
-            "base role instead of giving the bot it."
-        )
+    for name, way in dict.fromkeys(way for _kept, _missing, ways in unusable for way in ways):
+        reply += f"\nWhere {name} is what is missing, you can also {way} instead of giving the bot it."
     reason = "kept channels are missing permissions the bot needs there: " + "; ".join(
-        f"{_whose(kept)} ({', '.join(missing)})" for kept, missing in unusable
+        f"{_whose(kept)} ({', '.join(missing)})" for kept, missing, _ways in unusable
     )
     return {"reply": reply, "reason": reason}
 
@@ -163,7 +163,7 @@ def kept_channels_check(
         named: list[str] = []
         details: list[str] = []
         taken: list[dict[str, Any]] = []
-        unusable: list[tuple[KeptChannel, tuple[str, ...]]] = []
+        unusable: list[tuple[KeptChannel, tuple[str, ...], tuple[WayOut, ...]]] = []
         for each in kept:
             use = await find_channel_use(
                 ctx.db_path, each.channel_id, channel_uses_read=channel_uses_read
@@ -178,7 +178,7 @@ def kept_channels_check(
                 needs = each.needs(guild) if callable(each.needs) else each.needs
                 presence = await channel_presence(guild, each.channel_id, needs)
                 if presence.state is PresenceState.UNUSABLE:
-                    unusable.append((each, presence.missing))
+                    unusable.append((each, presence.missing, presence.ways_out))
                     continue
                 if presence.state is not PresenceState.GONE:
                     continue

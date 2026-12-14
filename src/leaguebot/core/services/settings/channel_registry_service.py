@@ -344,7 +344,7 @@ async def unusable_refusal(
         return (
             f"❌ The bot is missing permissions it needs in {mention} as the {use.describe()}: "
             f"{', '.join(presence.missing)}. Give the bot them there"
-            f"{other_ways_out(presence.missing)}, or pick another channel. Nothing was changed."
+            f"{other_ways_out(presence.ways_out)}, or pick another channel. Nothing was changed."
         )
     return None
 
