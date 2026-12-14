@@ -51,10 +51,12 @@ TAKES_NOTHING = (
 )
 #: What a failed staging that left nothing staged says became of the restore (#826).
 CARRIES_ON = "Nothing was restored, and the bot carries on as before."
-#: What a failed staging that left a staged file it could not remove says (#826).
+#: What a failed staging that left a staged file it could not remove says became of the restore,
+#: and what to do next (#826).
 STAYS_STILL = (
     "Nothing was restored, but a staged file could not be removed, so the bot takes nothing "
-    "until it is restarted."
+    "until it is restarted. Restart the bot: as it starts it discards the staged file, restores "
+    "nothing and carries on as before."
 )
 #: Why the bot could not stand still to stage the restore (#826).
 NOT_STILL = (
@@ -692,8 +694,8 @@ async def test_the_reply_when_the_bot_could_not_stand_still(live):
 async def test_the_reply_when_a_staged_file_could_not_be_removed(live, monkeypatch, error):
     """A staging that stops, by a copy that failed or an error nobody foresaw, with a staged file
     that then cannot be removed: the bot stays still, and the standard failure reply says nothing
-    was restored and the bot takes nothing until it is restarted, never the error. A failure line
-    is written."""
+    was restored, that the bot takes nothing until it is restarted, and to restart it, never the
+    error. A failure line is written."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
