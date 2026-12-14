@@ -87,9 +87,12 @@ async def post_standing_parts(
     last message alone, so that the text's close, the ping a driver is asked to answer, sits
     above it.
 
-    Raises `StepFailedOnDiscord` with *refused* where Discord refuses a part. Where parts were
-    already sent, its `result` holds their ids (as `new`, with `channel_id`) for the job to keep,
-    so that its next try removes them before it posts again (`standing_posts.remove_kept`)."""
+    Raises `StepFailedOnDiscord` with *refused* where Discord refuses a part. Its `result` holds
+    the ids of the parts sent (as `new`, with `channel_id`), none where the first is refused, for
+    the job to keep, so that its next try removes them before it posts again
+    (`standing_posts.remove_kept`). It is given even when empty: a try that fails replaces what
+    the job kept, so that the parts an earlier try posted and this one removed are not named as
+    still standing."""
     parts = chunk_message(text, records=True)
     sent: list[int] = []
     for number, part in enumerate(parts, start=1):
@@ -100,7 +103,7 @@ async def post_standing_parts(
             ))
         except discord.HTTPException as error:
             raise StepFailedOnDiscord(
-                refused, result={"new": sent, "channel_id": channel.id} if sent else None,
+                refused, result={"new": sent, "channel_id": channel.id},
             ) from error
     return sent
 

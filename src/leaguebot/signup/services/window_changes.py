@@ -273,18 +273,30 @@ def window_open_change(
         return tuple(planned)
 
     async def post_info(ctx: StepContext) -> StepResult:
-        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         payload = ctx.step_payload
         close_at = payload["close_at"]
         track_ids = [str(each) for each in payload["track_ids"]]
         cfg = await signup.get_config()
         if cfg is None or cfg.signup_channel_id is None:
+            # Before the earlier try's parts come down, so that the ids the job keeps are still
+            # the parts standing.
             raise StepFailedOnDiscord("the signup channel could not be found to post in")
+        await standing_posts.remove_kept(ctx.bot, ctx.kept)
         channel_id = int(cfg.signup_channel_id)
-        message_ids = await post_information(
-            ctx.bot, signup=signup, config=config, queue=queue(),
-            channel_id=channel_id, track_ids=track_ids, close_at=close_at,
-        )
+        try:
+            message_ids = await post_information(
+                ctx.bot, signup=signup, config=config, queue=queue(),
+                channel_id=channel_id, track_ids=track_ids, close_at=close_at,
+            )
+        except StepFailedOnDiscord as refused:
+            if refused.result is not None:
+                raise
+            # Nothing was posted this try, and the earlier try's parts are down: the job keeps
+            # none, so a Discard does not name them as standing.
+            raise StepFailedOnDiscord(
+                refused.reason, result={"new": [], "channel_id": channel_id},
+                notice=refused.notice,
+            ) from refused.__cause__
         audited: dict[str, Any] = {"track_ids": track_ids}
         if close_at:
             audited["close_at"] = close_at
