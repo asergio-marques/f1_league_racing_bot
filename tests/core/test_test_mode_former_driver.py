@@ -161,9 +161,6 @@ def _doing(value: bool, name: str = "Racer") -> str:
     return f"Setting **{name}**'s former-driver flag to **{_YES_NO[value]}**"
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#803: the acknowledgement gives the flag as True/False, not yes/no"
-)
 @pytest.mark.parametrize(
     "former, value, named_by",
     [
@@ -403,9 +400,6 @@ async def test_a_fault_in_the_save_saves_neither_the_flag_nor_its_audit(league):
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#803: the acknowledgement gives the flag as True/False, not yes/no"
-)
 async def test_the_same_ask_while_the_first_waits_is_refused_as_a_repeat(league):
     """The core specification's "How a change is carried out": a request repeating a change that
     has not started, with nothing else asked for since on its lane, is refused, saying so. The

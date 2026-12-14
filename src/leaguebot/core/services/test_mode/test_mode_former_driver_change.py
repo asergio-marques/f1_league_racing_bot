@@ -144,7 +144,7 @@ async def _save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
 
 
 def _doing(payload: dict[str, Any]) -> str:
-    return f"Setting **{payload['name']}**'s former-driver flag to **{bool(payload['value'])}**"
+    return f"Setting **{payload['name']}**'s former-driver flag to **{_words(bool(payload['value']))}**"
 
 
 def _outcome(ctx: OutcomeContext) -> str:
