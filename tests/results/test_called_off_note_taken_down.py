@@ -49,6 +49,9 @@ from tests.support.season_league import (
     round_id,
 )
 
+#: Why a test asking a cancel or abort through the shared helpers fails until #830 is built.
+_ASKED_BY_A_PANEL = "#830: the command offers a panel to press, not a typed CONFIRM"
+
 PRO_RESULTS = DIVISIONS[PRO][3].results
 PRO_STANDINGS = DIVISIONS[PRO][3].standings
 ROUND_3 = round_id(PRO, 3)
@@ -126,8 +129,12 @@ async def _switch_results_off(league: SeasonLeague) -> Any:
 @pytest.mark.parametrize(
     "call_off, standings_notes",
     [
-        pytest.param(_round_called_off, 1, id="round called off"),
-        pytest.param(_division_called_off, 0, id="division called off"),
+        pytest.param(_round_called_off, 1,
+                     marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL),
+                     id="round called off"),
+        pytest.param(_division_called_off, 0,
+                     marks=pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL),
+                     id="division called off"),
         pytest.param(_round_ended_not_held, 1, id="round ended not held"),
     ],
 )
@@ -154,6 +161,7 @@ async def test_turning_results_off_takes_down_the_called_off_note(
         assert each not in league.channel(PRO_STANDINGS).messages
 
 
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_called_off_note_discord_refuses_to_delete_stops_the_switch_off_and_is_linked(
     tmp_path,
 ):

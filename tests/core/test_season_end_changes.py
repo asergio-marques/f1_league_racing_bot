@@ -42,6 +42,9 @@ from tests.support.season_league import (
 )
 from tests.support.review_league import channel
 
+#: Why a test asking a cancel or abort through the shared helpers fails until #830 is built.
+_ASKED_BY_A_PANEL = "#830: the command offers a panel to press, not a typed CONFIRM"
+
 
 PRO_CH = DIVISIONS[PRO][3]
 
@@ -114,6 +117,7 @@ def _closed_notices(league) -> list:
             if message.content == CLOSED_NOTICE]
 
 
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 @pytest.mark.parametrize("posted_in", [
     pytest.param(SIGNUP_CHANNEL, id="in the signup channel"),
     pytest.param(OLD_SIGNUP_CHANNEL, id="in a channel since replaced"),
@@ -154,6 +158,7 @@ async def test_a_season_end_s_close_deletes_the_sign_up_button_as_a_job(tmp_path
     assert (await league.season())["status"] == "CANCELLED"
 
 
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_a_season_end_s_refused_closed_notice_stops_the_queue(tmp_path):
     """The season is ongoing with its signup window open, and Discord refuses every post in the
     signup channel. Admin 77 cancels the season: the queue stops at the `post_closed` job, with no
@@ -178,6 +183,7 @@ async def test_a_season_end_s_refused_closed_notice_stops_the_queue(tmp_path):
     assert (await league.season())["status"] == "CANCELLED"
 
 
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_the_closed_notice_s_id_is_saved_with_its_mark(tmp_path):
     """The season is ongoing with its signup window open. Admin 77 cancels the season and the
     queue runs: the closed notice is posted by a `post_closed` job, done, and the notice's id is

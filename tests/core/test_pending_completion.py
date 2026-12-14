@@ -13,6 +13,9 @@ from leaguebot.core.models.season import SeasonStage, status_of_stage
 from leaguebot.core.services.seasons import season_lifecycle_service as lifecycle
 from leaguebot.core.services.seasons.season_service import SeasonService, refresh_division_status_on
 
+#: Why a test asking a cancel or abort through the shared helpers fails until #830 is built.
+_ASKED_BY_A_PANEL = "#830: the command offers a panel to press, not a typed CONFIRM"
+
 SERVER_ID = 22110
 SEASON_ID = 1
 
@@ -95,6 +98,7 @@ async def test_a_division_still_running_holds_the_season_ongoing(tmp_path):
     assert await _stage(path) is SeasonStage.ONGOING
 
 
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
 async def test_cancelling_the_last_running_division_leaves_the_season_pending_completion(tmp_path):
     """The ongoing season of `ongoing_league`: Am finished, every round of it final, and Pro its
     last running division. `/division cancel Pro`, the queue run: the season is Pending
