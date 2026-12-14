@@ -1492,7 +1492,7 @@ async def _boundary(tmp_path, occasion, **previous):
 
 @pytest.mark.parametrize("occasion_name", [
     "SEASON_OPENING",
-    "AFTER_ROUND",
+    pytest.param("AFTER_ROUND"),
     "SEASON_FINAL",
 ])
 async def test_a_standings_picture_carries_no_message_text(tmp_path, occasion_name):
