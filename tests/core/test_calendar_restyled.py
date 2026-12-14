@@ -242,6 +242,32 @@ async def test_a_restyle_that_changes_no_picture_reposts_nothing(tmp_path, monke
     assert await _calendar_id(league) == str(CALENDAR_MESSAGE)
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
+async def test_a_calendar_that_cannot_be_drawn_is_posted_again_as_text(tmp_path, monkeypatch):
+    """The time zone set to Europe/Lisbon, the calendar output on, Pro's calendar standing as
+    message 6001, and drawing Pro's calendar raising "KeyError: 7". No member asked for this
+    posting, so once run Pro's calendar is posted again as text, 6001 deleted after it and the
+    new one's id saved; one log line says the calendar was posted as text, naming Pro, the
+    problem ("the bot hit an internal fault") and `/division calendar-sync`; and the queue is not
+    stopped."""
+    league, stub = await _league(tmp_path, monkeypatch)
+    stub.fault = RuntimeError("KeyError: 7")
+
+    await _restyle(league)
+    await run_queue(league.bot)
+
+    assert stub.drawn == ["Pro"]
+    assert await stopped_job(league.db_path) is None
+    new = _reposted(league)
+    assert _as_picture(league, PRO_CALENDAR) == [False]
+    assert await _calendar_id(league) == str(new)
+    logged = await _logged(league)
+    named = [line for line in logged
+             if "Calendar posted as text" in line and "division: Pro" in line
+             and "problem: the bot hit an internal fault" in line and SYNC in line]
+    assert len(named) == 1, logged
+
+
 # ---------------------------------------------------------------------------
 # A repost Discord refuses, or one that cannot be planned
 # ---------------------------------------------------------------------------
