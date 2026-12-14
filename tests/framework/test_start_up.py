@@ -191,6 +191,28 @@ async def test_the_sweep_runs_core_s_steps_then_each_enabled_module_s_in_turn():
     assert record.calls.index("queue started") > record.calls.index("RSVP views and deadlines")
 
 
+@pytest.mark.xfail(strict=True, reason="#826: start_up takes no lines to post as the bot comes up")
+async def test_the_lines_handed_to_the_start_up_are_posted_before_the_sweep_and_once():
+    """`main` hands the start-up a line for the log channel, as it does for a restore the start
+    abandoned. The bot is reported ready twice, as after a network drop: the line is posted once,
+    before the sweep's first step, and the second ready posts nothing."""
+    module = _fresh_start_up()
+    record = _Recorder()
+    starting = _starting()
+    starting.subscribe(record.step("hub")[1], name="hub")
+
+    async def post_log(content: str, **_: Any) -> None:
+        record.calls.append(f"posted {content}")
+        record.lines.append(content)
+
+    for _ready in range(2):
+        await module.start_up(starting=starting, modules=record.modules, change_queue=record.queue,
+                              scheduler=record.scheduler, post_log=post_log, notes=("a line",))
+
+    assert record.lines == ["a line"]
+    assert record.calls.index("posted a line") < record.calls.index("hub began")
+
+
 async def test_a_disabled_module_s_steps_are_passed_over(caplog):
     """Results is off and attendance on, each with two steps signed up. None of results' steps runs,
     attendance's both do, the host's log has a line naming results as passed over, and nothing is
