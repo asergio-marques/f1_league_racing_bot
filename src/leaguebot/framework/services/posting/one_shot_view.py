@@ -38,6 +38,7 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 import discord
 
@@ -233,7 +234,7 @@ class AskOnConfirmView(OneShotView):
         member: discord.abc.User,
         what: str,
         question_kind: str,
-        payload: dict[str, object],
+        payload: dict[str, Any],
         confirm_label: str,
         kept_text: str,
         not_done_detail: str,
