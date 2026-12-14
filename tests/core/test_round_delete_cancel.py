@@ -227,7 +227,9 @@ async def test_cancelling_asks_the_queue_with_the_round(tmp_path):
     """A season being raced (season 3) holds round 5 of Division 1, at Monza, not yet run. The
     admin runs /round cancel on it. The command asks nothing yet: it answers with a private panel
     whose text ends "**This cannot be undone.**", offering "🗑️ Cancel round 5" beside "Keep it",
-    which lapses after two minutes. The admin presses "🗑️ Cancel round 5": the change queue is
+    which lapses after two minutes; the text names round 5 and Division 1, and the panel is the
+    bot's shared confirm-or-keep panel (`AskOnConfirmView`). The admin presses "🗑️ Cancel round
+    5": the panel closes reading "✅ Confirmed. The outcome follows." and the change queue is
     then asked, once, for a round's cancellation (`season.round.cancel`) naming the round, its
     number and track, and its division by id and name with the season's number, and no season
     id; it is asked as the admin's `/round cancel`, through the press, so that the queue's
@@ -242,8 +244,12 @@ async def test_cancelling_asks_the_queue_with_the_round(tmp_path):
     await _cancel(cog, interaction)
     await _settle()
 
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+
     text, view = _offered(interaction)
     assert text.endswith("**This cannot be undone.**"), text
+    assert "round 5" in text.lower() and "Division 1" in text, text
+    assert isinstance(view, AskOnConfirmView)
     assert view.confirm.label == "🗑️ Cancel round 5"
     assert view.cancel.label == "Keep it"
     assert view.timeout == 120
@@ -252,6 +258,10 @@ async def test_cancelling_asks_the_queue_with_the_round(tmp_path):
     press = _pressed_by_the_admin(cog)
     await view.confirm.callback(press)
     await _settle()
+
+    closed = press.response.edit_message.await_args
+    assert closed.kwargs["content"] == "✅ Confirmed. The outcome follows.", closed
+    assert closed.kwargs["view"] is None
 
     kind, payload = _asked(cog)
     assert kind == "season.round.cancel"

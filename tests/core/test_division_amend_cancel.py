@@ -1393,8 +1393,10 @@ async def test_every_division_delete_refusal_is_recorded(tmp_path, arranged, nam
 async def test_cancelling_asks_the_queue_with_the_division(tmp_path):
     """A season being raced (season 4) holds division Pro. The manager runs /division cancel on
     it, and is offered a private panel whose text ends "**This cannot be undone.**", with
-    "🗑️ Cancel the division" beside "Keep it"; nothing is asked yet. The manager presses
-    "🗑️ Cancel the division": the change queue is asked, once, for a division's cancellation
+    "🗑️ Cancel the division" beside "Keep it", which lapses after two minutes; the text names
+    **Pro**, and the panel is the bot's shared confirm-or-keep panel (`AskOnConfirmView`); nothing
+    is asked yet. The manager presses "🗑️ Cancel the division": the panel closes reading
+    "✅ Confirmed. The outcome follows." and the change queue is asked, once, for a division's cancellation
     (`season.division.cancel`) naming the division by id and name with the season's number, as
     the manager's `/division cancel`, through the press. Neither the command nor the press removes
     the rounds' timed work or records the division cancelled: the change does both when it
@@ -1406,15 +1408,24 @@ async def test_cancelling_asks_the_queue_with_the_division(tmp_path):
     await _cancel(cog, interaction)
     await _settle()
 
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+
     text, view = _offered(interaction)
     assert text.endswith("**This cannot be undone.**"), text
+    assert "**Pro**" in text, text
+    assert isinstance(view, AskOnConfirmView)
     assert view.confirm.label == "🗑️ Cancel the division"
     assert view.cancel.label == "Keep it"
+    assert view.timeout == 120
     assert _changes_asked(cog) == []
 
     press = _pressed_by_the_manager(cog)
     await view.confirm.callback(press)
     await _settle()
+
+    closed = press.response.edit_message.await_args
+    assert closed.kwargs["content"] == "✅ Confirmed. The outcome follows.", closed
+    assert closed.kwargs["view"] is None
 
     kind, payload = _asked(cog)
     assert kind == "season.division.cancel"
@@ -1475,6 +1486,37 @@ async def test_the_cancellation_is_never_deferred(tmp_path):
     for interaction in (kept, keeping, allowed, press):
         interaction.response.defer.assert_not_awaited()
     assert len(_changes_asked(cog)) == 1
+
+
+@pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
+async def test_a_division_cancel_left_to_lapse_asks_nothing(tmp_path):
+    """The manager (Manager, id 77) runs /division cancel on Pro, is offered its panel, and leaves
+    it to lapse. The panel closes reading "⏱️ This confirmation lapsed.", the log channel records
+    "⌛ `/division cancel` lapsed unconfirmed (started by Manager (<@77>))", and nothing is asked
+    of the change queue: the division's rounds keep their timed work and the division is not
+    recorded cancelled."""
+    db_path = await _make_db(tmp_path, status="ACTIVE", name="cancel_lapse")
+    cog = _make_cog(db_path)
+    interaction = _as_discord(_run_by_the_manager(cog, "division cancel"))
+    interaction.edit_original_response = AsyncMock()
+
+    await _cancel(cog, interaction)
+    await _settle()
+    _text, view = _offered(interaction)
+    await view.on_timeout()
+    await _settle()
+
+    closed = interaction.edit_original_response.await_args
+    assert closed.kwargs["content"].startswith("⏱️ This confirmation lapsed."), closed
+    assert closed.kwargs["view"] is None
+    assert _changes_asked(cog) == []
+    logged = _logged(cog)
+    assert len(logged) == 1, logged
+    assert logged[0].startswith(
+        f"⌛ `/division cancel` lapsed unconfirmed (started by Manager (<@{ACTOR_ID}>))"), logged
+    cog.bot.round_jobs.cancel_round.assert_not_called()
+    cog.bot.round_jobs.cancel_rounds.assert_not_called()
+    cog.bot.season_service.cancel_division.assert_not_awaited()
 
 
 @pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)

@@ -153,12 +153,18 @@ async def test_a_season_abort_offers_a_panel_and_asks_on_the_act_s_button(tmp_pa
     """Season 2 is in Configuration. The admin (Admin, id 42) runs /season abort. Nothing is
     asked of the change queue yet: the command answers with a private panel whose text ends
     "**This cannot be undone.**", offering "⛔ Abort the season" beside "Keep it", which lapses
-    after two minutes. The admin presses "⛔ Abort the season": the queue is asked, once, through
+    after two minutes; the text names season 2, and the panel is the bot's shared confirm-or-keep
+    panel (`AskOnConfirmView`). The admin presses "⛔ Abort the season": the panel closes reading
+    "✅ Confirmed. The outcome follows." and the queue is asked, once, through
     the press, as the admin's `/season abort`, for the season's end as one never raced, by
     `/season abort` — as the command asked at once until now."""
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+
     cog, interaction, text, view = await _offered(tmp_path)
 
     assert text.endswith("**This cannot be undone.**"), text
+    assert "season 2" in text.lower(), text
+    assert isinstance(view, AskOnConfirmView)
     assert view.confirm.label == "⛔ Abort the season"
     assert view.cancel.label == "Keep it"
     assert view.timeout == 120
@@ -168,6 +174,9 @@ async def test_a_season_abort_offers_a_panel_and_asks_on_the_act_s_button(tmp_pa
     await view.confirm.callback(press)
     await _settle()
 
+    closed = press.response.edit_message.await_args
+    assert closed.kwargs["content"] == "✅ Confirmed. The outcome follows.", closed
+    assert closed.kwargs["view"] is None
     [asked] = _changes_asked(cog)
     assert asked.args[0] == "season.abort"
     assert asked.args[1] == {"season_id": 7, "command": "abort"}
@@ -177,21 +186,32 @@ async def test_a_season_abort_offers_a_panel_and_asks_on_the_act_s_button(tmp_pa
 
 
 @pytest.mark.xfail(strict=True, reason=_ASKED_BY_A_PANEL)
-async def test_a_season_abort_kept_asks_nothing(tmp_path):
+@pytest.mark.parametrize("ending", ["kept", "lapsed"])
+async def test_a_season_abort_left_unconfirmed_asks_nothing(tmp_path, ending):
     """Season 2 is in Configuration. The admin (Admin, id 42) runs /season abort, is offered its
-    panel, and presses "Keep it": the panel closes reading "↩️ Kept. Season 2 still stands.", the
-    log channel records "↩️ `/season abort` cancelled by Admin (<@42>)", and nothing is asked of
-    the change queue."""
-    cog, _interaction_, _text, view = await _offered(tmp_path)
+    panel, and either presses "Keep it" or leaves the panel to lapse. Kept, the panel closes
+    reading "↩️ Kept. Season 2 still stands." and the log channel records "↩️ `/season abort`
+    cancelled by Admin (<@42>)"; lapsed, it closes with "⏱️ This confirmation lapsed." and the
+    log records "⌛ `/season abort` lapsed unconfirmed (started by Admin (<@42>))". Either way
+    nothing is asked of the change queue."""
+    cog, interaction, _text, view = await _offered(tmp_path)
 
-    press = _answered_as_discord_does(cog, _interaction())
-    await view.cancel.callback(press)
+    if ending == "kept":
+        press = _answered_as_discord_does(cog, _interaction())
+        await view.cancel.callback(press)
+        closed = press.response.edit_message.await_args
+        expected, line = "↩️ Kept. Season 2 still stands.", (
+            "↩️ `/season abort` cancelled by Admin (<@42>)")
+    else:
+        await view.on_timeout()
+        closed = interaction.edit_original_response.await_args
+        expected, line = "⏱️ This confirmation lapsed.", (
+            "⌛ `/season abort` lapsed unconfirmed (started by Admin (<@42>))")
     await _settle()
 
-    closed = press.response.edit_message.await_args
-    assert closed.kwargs["content"].startswith("↩️ Kept. Season 2 still stands."), closed
+    assert closed.kwargs["content"].startswith(expected), closed
     assert closed.kwargs["view"] is None
     assert _changes_asked(cog) == []
     logged = _logged(cog)
     assert len(logged) == 1, logged
-    assert logged[0].startswith("↩️ `/season abort` cancelled by Admin (<@42>)"), logged
+    assert logged[0].startswith(line), logged

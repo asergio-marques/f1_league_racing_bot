@@ -234,14 +234,19 @@ async def test_a_season_cancel_offers_a_panel_and_asks_on_the_act_s_button(
     """Season 3 is being raced, or is in its signup window, never raced. The admin (Admin, id 77)
     runs /season cancel. Nothing is asked of the change queue yet: the command answers with a
     private panel whose text ends "**This cannot be undone.**", offering "🗑️ Cancel the season"
-    beside "Keep it", which lapses after two minutes. The admin presses "🗑️ Cancel the season":
-    the queue is asked, once, through the press, as the admin's `/season cancel`, for the
+    beside "Keep it", which lapses after two minutes; the text names season 3, and the panel is
+    the bot's shared confirm-or-keep panel (`AskOnConfirmView`). The admin presses "🗑️ Cancel the
+    season": the panel closes reading "✅ Confirmed. The outcome follows." and the queue is asked, once, through the press, as the admin's `/season cancel`, for the
     season's cancellation where it is being raced, and for its end as one never raced, by
     `/season cancel`, where it is in its signup window — as the command asked at once until
     now."""
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+
     cog, interaction, text, view = await _offered_by_a_season(tmp_path, stage)
 
     assert text.endswith("**This cannot be undone.**"), text
+    assert "season 3" in text.lower(), text
+    assert isinstance(view, AskOnConfirmView)
     assert view.confirm.label == "🗑️ Cancel the season"
     assert view.cancel.label == "Keep it"
     assert view.timeout == 120
@@ -250,6 +255,10 @@ async def test_a_season_cancel_offers_a_panel_and_asks_on_the_act_s_button(
     press = _pressed_by_the_admin(cog)
     await view.confirm.callback(press)
     await _settle()
+
+    closed = press.response.edit_message.await_args
+    assert closed.kwargs["content"] == "✅ Confirmed. The outcome follows.", closed
+    assert closed.kwargs["view"] is None
 
     [asked] = _changes_asked(cog)
     assert asked.args[0] == kind
