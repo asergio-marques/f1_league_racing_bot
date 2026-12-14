@@ -354,9 +354,6 @@ async def test_a_retry_deletes_only_what_the_last_try_left(tmp_path):
         pytest.param(True, id="server recorded"),
         pytest.param(
             False, id="no server recorded",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#637: StepContext does not yet carry the queue's clock"
-            ),
         ),
     ],
 )
@@ -1680,7 +1677,6 @@ async def test_the_five_minutes_and_a_refused_press_ask_the_take_down(
     assert change["origin"] == "BOT"
 
 
-@pytest.mark.xfail(strict=True, reason="#637: the review take-down still asks to be handed a clock")
 async def test_approve_refuses_where_the_season_changed_while_the_review_waited(
     posting, monkeypatch,
 ):

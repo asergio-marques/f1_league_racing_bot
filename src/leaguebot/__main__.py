@@ -934,9 +934,7 @@ def register_change_types(bot: LeagueBot) -> None:
             now=lambda: bot.change_queue.now(),
         )
     )
-    bot.change_queue.register(
-        season_review_take_down_change(now=lambda: bot.change_queue.now())
-    )
+    bot.change_queue.register(season_review_take_down_change())
     # The review's expiry timer asks the queue when it fires, by the helper's getter.
     bot.scheduler_service.register_timer(
         season_review_changes.TIMER,

@@ -257,10 +257,9 @@ async def _review_channel(bot: Any, channel_id: int) -> discord.TextChannel | No
         raise StepFailedOnDiscord("the review's channel could not be looked up") from exc
 
 
-def _delete_review_messages(
-    now: Callable[[], datetime],
-) -> Callable[[StepContext], Awaitable[StepResult]]:
-    """The step that deletes the review's messages, judging their age by *now*.
+async def _delete_review_messages(ctx: StepContext) -> StepResult:
+    """The step that deletes the review's messages, judging their age by the job's clock
+    (`ctx.now`).
 
     The messages go through `bulk_delete.delete_several`, in one request where they are young
     enough and the bot may manage messages in the channel, and one at a time otherwise, the
@@ -273,39 +272,34 @@ def _delete_review_messages(
     take-down also runs at a restart, when the channel is in no cache, so the channel is fetched
     from Discord (`_review_channel`) before it is taken to be gone, where the shared step asks the
     league's server and counts a missing channel as gone."""
-
-    async def delete_review_messages(ctx: StepContext) -> StepResult:
-        payload = ctx.step_payload
-        channel = await _review_channel(ctx.bot, int(payload["channel_id"]))
-        if channel is None:
-            return StepResult(result={"gone": True})
-        kept = ctx.kept or {}
-        ids = [int(i) for i in (kept["left"] if "left" in kept else payload["message_ids"])]
-        left, failures = await delete_several(
-            channel, ids, now=now(), one=delete_notice, together=delete_notices,
+    payload = ctx.step_payload
+    channel = await _review_channel(ctx.bot, int(payload["channel_id"]))
+    if channel is None:
+        return StepResult(result={"gone": True})
+    kept = ctx.kept or {}
+    ids = [int(i) for i in (kept["left"] if "left" in kept else payload["message_ids"])]
+    left, failures = await delete_several(
+        channel, ids, now=ctx.now, one=delete_notice, together=delete_notices,
+    )
+    if left:
+        reason = (
+            "1 message of the review could not be deleted" if len(left) == 1
+            else f"{len(left)} messages of the review could not be deleted"
         )
-        if left:
-            reason = (
-                "1 message of the review could not be deleted" if len(left) == 1
-                else f"{len(left)} messages of the review could not be deleted"
-            )
-            # Raised from the refusal, so the stop names that kind of fault; the count is its notice.
-            raise StepFailedOnDiscord(
-                reason,
-                notice=reason,
-                result={
-                    "left": left,
-                    "links": [channel.get_partial_message(i).jump_url for i in left],
-                },
-            ) from failures[0]
-        return StepResult(result={"deleted": True})
-
-    return delete_review_messages
+        # Raised from the refusal, so the stop names that kind of fault; the count is its notice.
+        raise StepFailedOnDiscord(
+            reason,
+            notice=reason,
+            result={
+                "left": left,
+                "links": [channel.get_partial_message(i).jump_url for i in left],
+            },
+        ) from failures[0]
+    return StepResult(result={"deleted": True})
 
 
-def season_review_take_down_change(*, now: Callable[[], datetime]) -> ChangeType:
-    """The `season.review.take_down` change type, for the builder to register. *now* is the change
-    queue's clock, which the take-down judges a message's age by."""
+def season_review_take_down_change() -> ChangeType:
+    """The `season.review.take_down` change type, for the builder to register."""
 
     async def check(_ctx: CheckContext) -> Verdict:
         return Verdict.go()
@@ -440,7 +434,7 @@ def season_review_take_down_change(*, now: Callable[[], datetime]) -> ChangeType
         plan=plan,
         steps={
             DELETE_MESSAGES: Step(
-                DELETE_MESSAGES, StepKind.DELETE, _delete_review_messages(now),
+                DELETE_MESSAGES, StepKind.DELETE, _delete_review_messages,
                 describe=describe_delete,
             ),
             POST_EXPIRY: Step(
