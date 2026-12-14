@@ -915,13 +915,14 @@ async def _sign_up_button_kept(db_path) -> tuple[int, int]:
 
 
 @pytest.mark.xfail(strict=True, reason="#825: the information message is an embed, not text")
-@pytest.mark.parametrize("close_in", [
-    pytest.param(None, id="no-close-time"),
-    pytest.param(timedelta(days=7), id="close-time-ahead"),
-    pytest.param(timedelta(minutes=-1), id="close-time-passed"),
+@pytest.mark.parametrize("close_in, every_hour", [
+    pytest.param(None, False, id="no-close-time"),
+    pytest.param(timedelta(days=7), False, id="close-time-ahead"),
+    pytest.param(timedelta(minutes=-1), False, id="close-time-passed"),
+    pytest.param(None, True, id="in-parts"),
 ])
 async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign_up_button(
-    tmp_path, close_in,
+    tmp_path, close_in, every_hour,
 ):
     """Season 3 is in its Signups stage with the window open, its information message (900)
     posted in the league's signup channel, 650, which has since been deleted from the server. The
@@ -932,7 +933,11 @@ async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign
     posted in, so drivers can sign up again without the window being closed and reopened. The
     message carries an "Auto-closes" line for the close time a week on alone: never for one
     already passed. The old message went with its channel, so nothing is left to delete by hand:
-    the queue goes on and the admin is told the move succeeded."""
+    the queue goes on and the admin is told the move succeeded. Where the league offers a slot at
+    every hour of the week, the message runs to more than one part, all posted in 700 (901, 902,
+    and on): every part's id is kept, in order, and the last one's, carrying the button and the
+    base role's ping, as the Sign Up button's, posted in 700, so a later close takes every part
+    down (#825)."""
     from leaguebot.signup.services.signup_views import SignupButtonView
 
     league = await _league(tmp_path, held=OLD)
@@ -943,9 +948,24 @@ async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign
             "UPDATE signup_module_config SET signup_button_message_channel_id = ?, close_at = ?",
             (OLD, close_at),
         )
+        if every_hour:
+            await db.executemany(
+                "INSERT OR IGNORE INTO signup_availability_slots (day_of_week, time_hhmm) "
+                "VALUES (?, ?)",
+                [(day, f"{hour:02d}:00") for day in range(1, 8) for hour in range(24)],
+            )
         await db.commit()
     new = _channel(NEW)
-    new.send = AsyncMock(return_value=MagicMock(id=901))
+    sent: list[int] = []
+
+    async def _send(*args, **kwargs):
+        # The league's log lines land in 700 too here; each ends with a rule, and is no part.
+        if args and str(args[0]).endswith("―"):
+            return MagicMock(id=800)
+        sent.append(901 + len(sent))
+        return MagicMock(id=sent[-1])
+
+    new.send = AsyncMock(side_effect=_send)
     _discord(league, new)
     gone = discord.NotFound(MagicMock(status=404, reason="Not Found"), "Unknown Channel")
 
@@ -960,19 +980,26 @@ async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign
     asked = await _run(league, new)
 
     assert await _stored(league.db_path) == NEW
-    posted = [
+    parts = [
         call for call in new.send.await_args_list
-        if isinstance(call.kwargs.get("view"), SignupButtonView)
+        if not (call.args and str(call.args[0]).endswith("―"))
     ]
-    assert len(posted) == 1
-    assert "embed" not in posted[0].kwargs
-    text = posted[0].args[0] if posted[0].args else posted[0].kwargs["content"]
-    shown = "Auto-closes" in text
+    assert len(parts) == len(sent)
+    if every_hour:
+        assert len(sent) > 1
+    else:
+        assert sent == [901]
+    assert [isinstance(call.kwargs.get("view"), SignupButtonView) for call in parts] == (
+        [False] * (len(parts) - 1) + [True]
+    )
+    assert not [call for call in parts if "embed" in call.kwargs]
+    texts = [call.args[0] if call.args else call.kwargs["content"] for call in parts]
+    shown = "Auto-closes" in "\n".join(texts)
     assert shown == (close_in is not None and close_in > timedelta(0))
-    assert text.endswith(" — click below to sign up!")
-    assert [role.id for role in posted[0].kwargs["allowed_mentions"].roles] == [BASE_ROLE]
-    assert await _sign_up_button_kept(league.db_path) == (901, NEW)
-    assert await _information_parts_kept(league.db_path) == [901]
+    assert texts[-1].endswith(" — click below to sign up!")
+    assert [role.id for role in parts[-1].kwargs["allowed_mentions"].roles] == [BASE_ROLE]
+    assert await _sign_up_button_kept(league.db_path) == (sent[-1], NEW)
+    assert await _information_parts_kept(league.db_path) == sent
     assert await stopped_job(league.db_path) is None
     assert last_said(asked).startswith("✅")
 
