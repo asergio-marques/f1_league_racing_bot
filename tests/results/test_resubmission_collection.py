@@ -66,7 +66,6 @@ from tests.support.change_queue import (
 from tests.support.review_league import ReviewLeague, block_queue
 from tests.support.teams import seed_team_instances
 
-AMENDED = "Provisional Results (amended)"
 AMENDED_ROUND = 20
 AMEND_CHANNEL = 8200
 QUALI_PASTE = "1, <@102>, FER, Soft, 1:19.000, N/A\n2, <@101>, FER, Soft, 1:19.500, +0.500"
@@ -144,10 +143,10 @@ async def test_a_sprint_round_asks_for_all_four_sessions(tmp_path, monkeypatch):
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="#719: a resubmission is still labelled \"Provisional Results (amended)\"")
 async def test_the_round_goes_back_to_penalty_review_as_a_resubmission(tmp_path, monkeypatch):
     """Once the last session is in, the round's review is asked again, publishing the new
-    results as "Provisional Results (amended)", so the tables it posts say they replace the
-    earlier ones."""
+    results as "Provisional Results", as any first submission is: nothing marks them amended."""
     league = await _reviewing(tmp_path, monkeypatch)
     await _press_resubmit(league)
 
@@ -156,7 +155,7 @@ async def test_the_round_goes_back_to_penalty_review_as_a_resubmission(tmp_path,
 
     back = await _review_asked(league)
     assert back["round_id"] == ROUND_ID
-    assert back["label"] == AMENDED
+    assert back["label"] == "Provisional Results"
     assert back["publish"] is True
     assert not back.get("returning")
 
@@ -435,7 +434,6 @@ async def test_cancelling_the_resubmission_returns_the_round_to_penalty_review(
     assert back["cancel_message_id"] == announcement.id
     assert back["origin"] == "MEMBER"
     assert int(back["actor_id"]) == MEMBER_ID
-    assert back.get("label") != AMENDED
     assert len(_prompts(league)) == 1
 
 

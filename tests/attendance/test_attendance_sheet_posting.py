@@ -498,12 +498,14 @@ async def test_the_text_and_the_picture_mark_a_sanction_in_the_same_words(
 
 
 @pytest.mark.asyncio
-async def test_with_a_graphic_the_message_carries_the_heading_alone(sheet_db, monkeypatch):
+@pytest.mark.xfail(strict=True, reason="#719: the sheet's picture is still posted under its heading")
+async def test_with_a_graphic_the_message_carries_no_text(sheet_db, monkeypatch):
     """FR-043 / XIV.16: the graphic replaces the table, it does not decorate it.
 
-    Posting the full textual body beside the attachment would tell a league everything twice
-    and ping every driver from a message whose point is the picture — and the graphic draws
-    names precisely so that it carries no mention.
+    Division 7's sheet after round 3, drawn as a picture, is posted with no message text: not
+    the "Attendance Standings" heading, and not the textual body, which would tell a league
+    everything twice and ping every driver from a message whose point is the picture — the
+    graphic draws names precisely so that it carries no mention.
     """
     monkeypatch.setattr(
         attendance_sheet, "_sheet_attachment", _fake_attachment(object())
@@ -515,10 +517,8 @@ async def test_with_a_graphic_the_message_carries_the_heading_alone(sheet_db, mo
     with in_a_job():
         await post_attendance_sheet(None, guild, sheet_db, round_id=3, division_id=7)
 
-    assert channel.sent_content == "**Attendance Standings**"
+    assert channel.sent_content is None
     assert channel.sent_file is not None
-    assert "<@111>" not in channel.sent_content
-    assert "attendance point" not in channel.sent_content
 
 
 @pytest.mark.asyncio

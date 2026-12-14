@@ -362,7 +362,7 @@ async def test_a_round_past_review_is_not_dragged_backwards(tmp_path, status):
     league = await _league(tmp_path, name=f"open_keep_{status}", round_status=status,
                            in_review=True, results_posted=True, prompt=PROMPT)
 
-    await _open(league, label="Provisional Results (amended)")
+    await _open(league, label="Provisional Results")
 
     assert await _round_status(league.db_path) == status
     assert _prompts(league) == []
@@ -492,19 +492,6 @@ async def test_with_only_the_latest_kept_an_earlier_round_s_review_recomputes_th
     assert "Pro Round 4 " in content
     assert "**43 pts**" in content and "**40 pts**" in content
     assert await get_standings_message_id(league.db_path, DIVISION_ID, ROUND_ID) is None
-
-
-async def test_a_resubmission_says_so_on_both_posts(tmp_path):
-    """A division seeing a second provisional table needs to know it replaces the first
-    rather than adds to it."""
-    league = await _league(tmp_path, name="open_amended")
-
-    await _open(league, label="Provisional Results (amended)")
-
-    for channel_id in (RESULTS_CHANNEL, STANDINGS_CHANNEL):
-        posted = _contents(league, channel_id)
-        assert posted
-        assert all("Provisional Results (amended)" in content for content in posted)
 
 
 async def test_a_first_submission_is_labelled_plainly(tmp_path):
@@ -958,19 +945,19 @@ async def test_an_opening_whose_table_and_prompt_were_both_discarded_names_no_sy
 # ---------------------------------------------------------------------------
 
 
-async def test_a_resubmission_is_published_as_amended(tmp_path):
+async def test_a_resubmission_is_published_as_provisional_results(tmp_path):
     """Once a resubmission has replaced the results, the review opens again with the new
-    results posted as "Provisional Results (amended)", the new message standing before the
-    earlier provisional one is deleted."""
+    results posted as "Provisional Results", the new message standing before the earlier
+    provisional one is deleted."""
     league = await _league(tmp_path, name="open_resubmitted", in_review=True,
                            results_posted=True,
                            round_status=RoundStatus.AWAITING_REPORT_VERDICTS.value)
 
-    await _open(league, label="Provisional Results (amended)")
+    await _open(league, label="Provisional Results")
 
     new = league.sent_to(RESULTS_CHANNEL)
     assert len(new) == 1
-    assert "Provisional Results (amended)" in league.channel(RESULTS_CHANNEL).messages[new[0]].content
+    assert "Provisional Results" in league.channel(RESULTS_CHANNEL).messages[new[0]].content
     assert OLD_RESULTS not in league.channel(RESULTS_CHANNEL).messages
     assert _at(league, "send", RESULTS_CHANNEL, new[0]) < _at(
         league, "delete", RESULTS_CHANNEL, OLD_RESULTS

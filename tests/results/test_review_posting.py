@@ -899,25 +899,18 @@ async def _qualifying_ids(db_path: str) -> tuple[int | None, list[int] | None]:
     return row["results_message_id"], ids
 
 
-@pytest.mark.parametrize(
-    "label", [LABEL, "Provisional Results (amended)"], ids=["first-posting", "resubmission"]
-)
 async def test_a_cancelled_session_s_line_is_posted_in_its_place_among_the_provisional_results_and_recorded(
-    tmp_path, label,
+    tmp_path,
 ):
     """Round 3's Feature Qualifying was cancelled and its Feature Race submitted. When the
     round's tables are posted, the results channel gets the qualifying's line, "Round 3 —
     Qualifying: This session was cancelled.", in the qualifying's place, before the race's table;
     the line's message is recorded as the qualifying's results message, so a later posting
-    replaces it.
-
-    A resubmission of round 3 entering its Feature Qualifying as cancelled and its Feature Race
-    again leaves the qualifying's row cancelled with no message recorded, and its tables are
-    posted as "Provisional Results (amended)"; the line is posted and recorded the same way."""
+    replaces it."""
     league = await _league(tmp_path)
     session_label = await _cancel_round_3_s_qualifying(league)
 
-    await _ask(league, label=label)
+    await _ask(league, label=LABEL)
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
