@@ -34,12 +34,18 @@ MANAGE_PERMISSIONS: tuple[str, str] = ("manage_roles", "Manage Permissions")
 MENTION_ROLES: tuple[str, str] = ("mention_everyone", "Mention @everyone, @here and All Roles")
 
 
-def other_ways_out(missing: Iterable[str]) -> str:
+def other_ways_out(missing: Iterable[str], *, only: bool = False) -> str:
     """The clause a refusal adds, after the bot's missing permissions, where *missing* (the names
     Discord gives them) holds Mention @everyone, @here and All Roles: the base role can be let be
     mentioned by anyone instead, which needs no permission of the bot. Empty otherwise, so that a
-    line can carry it unconditionally: ``give the bot them{other_ways_out(missing)}, or ...``."""
-    return ", let anyone mention the base role" if MENTION_ROLES[1] in missing else ""
+    line can carry it unconditionally: ``give the bot them{other_ways_out(missing)}, or ...``.
+
+    A line that offers no way out beside it (*only*) gets the clause as the alternative, with no
+    comma, so that the two ways read as either one and not as two steps: ``give the bot them or
+    let anyone mention the base role``."""
+    if MENTION_ROLES[1] not in missing:
+        return ""
+    return " or let anyone mention the base role" if only else ", let anyone mention the base role"
 
 
 def attaching(needs: Needs, attaches: bool) -> Needs:
