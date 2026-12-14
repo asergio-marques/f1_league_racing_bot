@@ -1296,7 +1296,7 @@ Steps 1 to 4 run in the entry point, before the bot connects; steps 5 to 7 are o
    supplies it;
 2. swaps in a saved state waiting to be restored, before anything opens the database or the job
    store (the core specification's "Saving a state and returning to it"). Where the swap abandons a
-   restore, whose two files were not both there to be swapped, the entry point hands the start-up a
+   restore, whose two files were not both there and readable, the entry point hands the start-up a
    line saying so, which `start_up` posts to the log channel once, before its first step, the
    wording being core's and the framework importing nothing of it;
 3. applies the migrations, before connecting to Discord;
