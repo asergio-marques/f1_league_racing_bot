@@ -569,3 +569,27 @@ async def test_each_check_in_message_s_channel_is_saved_with_it(tmp_path):
     assert (row["last_notice_msg_id"], row["last_notice_channel_id"]) == (str(sent[0]), str(MOVED))
     assert (row["distribution_msg_id"], row["distribution_channel_id"]) == (
         str(sent[1]), str(MOVED))
+
+
+@pytest.mark.xfail(strict=True,
+                   reason="#637: a check-in call left standing is named as message(s), by id")
+async def test_a_call_whose_channel_is_gone_names_each_message_left_by_its_link(tmp_path):
+    """Pro's check-in channel was deleted with round 3's call, last notice and announcement in
+    it. Taking the call down raises `StepFailedOnDiscord` chained from no Discord failure, so the
+    stop notice reads its reason: "3 messages of the check-in call for round … could not be
+    deleted", with a link to each of the three, never "message(s)" or bare ids."""
+    from leaguebot.attendance.services.check_in.check_in_clean_up import check_in_deletes
+    from leaguebot.framework.models.change import StepFailedOnDiscord
+
+    league = await ongoing_league(tmp_path, attendance=True)
+    league.remove_channel(CHECK_IN)
+
+    with pytest.raises(StepFailedOnDiscord) as raised:
+        await check_in_deletes(league.bot, league.bot.attendance_service)(ROUND_3, PRO)
+
+    reason = raised.value.reason
+    assert raised.value.__cause__ is None
+    assert reason.startswith("3 messages of the check-in call for round "), reason
+    assert "message(s)" not in reason and "ids" not in reason, reason
+    links = [f"https://discord.test/{CHECK_IN}/{each}" for each in CALL_MESSAGES]
+    assert all(link in reason for link in links), reason
