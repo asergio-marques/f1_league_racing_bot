@@ -263,6 +263,7 @@ class _StoodStill(Exception):
     answered as `_stood_against` answers it; caught by `ask` and `ask_after`, which never let it
     out."""
 
+
 #: How long after the acknowledgement it may still be updated: a minute short of the fifteen
 #: Discord's token lasts.
 UPDATABLE_FOR = timedelta(minutes=14)

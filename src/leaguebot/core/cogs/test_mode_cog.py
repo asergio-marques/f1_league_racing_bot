@@ -119,6 +119,7 @@ def _fault_of(outcome: restore_staging.RestoreOutcome) -> backup_service.BackupF
         raise ValueError(f"a {outcome.kind.name} staging carries its fault")
     return outcome.fault
 
+
 #: How the purge names itself in its lines.
 _PURGE = "`/test-mode purge`"
 
