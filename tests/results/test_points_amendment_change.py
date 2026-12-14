@@ -1354,6 +1354,46 @@ async def test_the_sanction_cards_go_beneath_the_round_s_banner_only_where_it_st
     assert updated_reply(press) == SUCCESS
 
 
+@pytest.mark.parametrize("discarded", [True, False], ids=["heading-discarded", "heading-posted"])
+async def test_a_discarded_sanction_heading_leaves_the_round_s_old_banner_unmarked(
+    tmp_path, discarded,
+):
+    """Max's autoreserve falls due at Pro's round 2, whose banner in 704 has a later banner of
+    round 1 standing below it, so one heading over round 2 is planned ahead of his card. Where 704
+    refuses the heading and a league admin discards it, the card goes out beneath none, and
+    neither old banner is noted as heading a sanction card. Where the heading posts, the heading's
+    own banner is noted, and neither old banner."""
+    league = await _attendance_league(tmp_path, candidate(MAX_PROFILE, MAX))
+    old_banners = [(LATEST, 8990), (1, 8995)]
+    for number, banner in old_banners:
+        await write(
+            league,
+            "INSERT INTO verdict_banner_messages (round_id, channel_id, message_id, posted_at, "
+            "heads_sanctions) VALUES (?, ?, ?, ?, 0)",
+            round_id(PRO, number), str(PRO_VERDICTS), str(banner), NOW.isoformat(),
+        )
+        league.channel(PRO_VERDICTS).seed(banner, "a banner")
+    if discarded:
+        _refuse_send(league, PRO_VERDICTS, 1)
+
+    await press_approve(league)
+    await run_queue(league.bot)
+    if discarded:
+        assert await stopped_at(league) == "announce_heading"
+        await discard_job(league.bot)
+
+    assert ("announce_sanction", MAX_PROFILE) in league.attendance.calls
+    async with get_connection(league.db_path) as db:
+        cursor = await db.execute(
+            "SELECT message_id, heads_sanctions FROM verdict_banner_messages ORDER BY id"
+        )
+        marked = {int(row["message_id"]): row["heads_sanctions"] for row in await cursor.fetchall()}
+    assert {banner: marked[banner] for _number, banner in old_banners} == {8990: 0, 8995: 0}
+    raised = [heads for banner, heads in marked.items()
+              if banner not in {old for _number, old in old_banners}]
+    assert raised == ([] if discarded else [1])
+
+
 async def test_the_sanction_cards_raise_a_heading_only_where_the_round_has_none_and_it_stops_the_queue(
     tmp_path,
 ):
