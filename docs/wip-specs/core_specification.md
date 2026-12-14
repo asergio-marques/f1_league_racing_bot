@@ -739,6 +739,7 @@ section states the rules it holds to.
 - Test mode shall provide a command reporting, for every round, which of its scheduled work has run and which remains.
     - A step of a module that is switched off, or one the league has switched off in its configuration, shall not be reported. Decided 2026-09-24 (#426).
     - A forecast or a mystery round's notice never posted for a round whose race has been run shall be reported as passed over. Decided 2026-10-12.
+    - The report shall be headed by the season's number and its stage, the stage named as everywhere else a league reads it ("Season 1 — Pending completion"). Decided 2026-12-14 (#714).
 - Test mode shall provide synthetic drivers, so that a division may be filled and raced without real Discord accounts.
 - While test mode is enabled, a switch of its own shall stand in for the signup module's nationality setting, so that both may be seen without altering what a league's real signups ask. The switch decides whether the signup wizard asks a driver created by test mode its nationality; a driver created by test mode has no nationality but the one its signup gave. Decided 2026-11-23 (#600).
 - While test mode is enabled, a league admin shall be able to set a driver's former-driver flag by hand, to true or to false. This shall be possible in no other circumstance.

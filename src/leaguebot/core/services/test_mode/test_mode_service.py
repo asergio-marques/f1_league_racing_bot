@@ -30,6 +30,8 @@ import aiosqlite
 
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.round import read_scheduled_at
+from leaguebot.core.models.season import SeasonStage
+from leaguebot.core.utils.season_gate import stage_label
 from leaguebot.framework.utils.hooks import AwaitedHook
 
 if TYPE_CHECKING:
@@ -572,9 +574,10 @@ async def build_review_summary(
 ) -> str:
     """Return a formatted multi-line string summarising all rounds and phase status.
 
-    Core lays out the season, its divisions (in the order they were made) and each division's
-    rounds (by race time), each a line of its number, track and date; every cancelled round and
-    every round of a cancelled division is left out. The marks after a round's date are the
+    Core heads the review with the season's number and its stage in the words a league knows it
+    by (``**Season 1 — Pending completion**``), and lays out its divisions (in the order they
+    were made) and each division's rounds (by race time), each a line of its number, track and
+    date; every cancelled round and every round of a cancelled division is left out. The marks after a round's date are the
     modules': each is asked, through *review_marks_read* and in the order it signed up, for its
     own marks of the rounds, from its own state, so the review reflects actual progress whether
     or not scheduler jobs have fired or been evicted, and shows nothing of a module that is off.
@@ -592,18 +595,21 @@ async def build_review_summary(
     """
     async with get_connection(db_path) as db:
         season_cursor = await db.execute(
-            "SELECT start_date FROM seasons WHERE status = 'ACTIVE'",
+            "SELECT season_number, stage FROM seasons WHERE status = 'ACTIVE'",
         )
         season_row = await season_cursor.fetchone()
 
     if season_row is None:
         return "ℹ️ No active season found. Configure a season first."
 
-    season_name = f"Season starting {season_row['start_date']}"
+    header = (
+        f"**Season {season_row['season_number']} — "
+        f"{stage_label(SeasonStage(season_row['stage']))}**"
+    )
 
     rounds = await _read_rounds(db_path, "r.status != 'CANCELLED'", "d.id ASC, r.scheduled_at ASC")
     if not rounds:
-        return f"**Season: {season_name} — ACTIVE**\n\nNo rounds have been configured yet."
+        return f"{header}\n\nNo rounds have been configured yet."
 
     # The jobs the scheduler holds, as (round_id, event_type) — when one is available.
     queued: set[tuple[int, str]] | None = (
@@ -615,7 +621,7 @@ async def build_review_summary(
         db_path, rounds, now=now, queued=queued
     )
 
-    lines: list[str] = [f"**Season: {season_name} — ACTIVE**\n"]
+    lines: list[str] = [f"{header}\n"]
     division_id: int | None = None
     for rnd in rounds:
         if rnd.division_id != division_id:
