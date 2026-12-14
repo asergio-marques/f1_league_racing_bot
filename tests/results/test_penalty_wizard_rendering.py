@@ -38,7 +38,9 @@ from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.services.review.penalty_wizard import _is_league_manager, _require_lm
 from leaguebot.results.services.review.penalty_review_views import _render_prompt_content
 from leaguebot.results.services.review.appeals_review_views import _render_appeals_prompt_content
-from leaguebot.results.services.review.review_state import PenaltyReviewState, StagedPardon, _pen_label
+from leaguebot.results.services.review.review_state import (
+    PenaltyReviewState, StagedPardon, _named_drivers, _pen_label,
+)
 from leaguebot.results.services.review.review_prompts import send_appeals_prompt, send_review_prompt
 from leaguebot.utils.messages import DISCORD_MESSAGE_LIMIT
 from tests.support.change_queue import in_a_job
@@ -303,6 +305,20 @@ async def test_a_test_driver_s_display_name_is_carried_into_the_mention(tmp_path
 
     assert "Test Lewis" in content
 
+
+
+async def test_a_review_names_a_test_driver_by_mention_and_test_name_and_a_real_one_by_mention(
+    tmp_path,
+):
+    """A driver test mode created has no Discord account, so a mention alone shows as an unknown
+    user: the review names one by its test name beside the mention, and a real driver, whose
+    profile carries no test name, by mention alone (#706). Each account given is named once,
+    keyed as given."""
+    db_path = await _make_db(tmp_path, test_names={DRIVER_A: "Test Lewis"})
+
+    named = await _named_drivers(_state_for(db_path), [DRIVER_A, DRIVER_B, DRIVER_A])
+
+    assert named == {DRIVER_A: f"<@{DRIVER_A}> (Test Lewis)", DRIVER_B: f"<@{DRIVER_B}>"}
 
 async def test_no_staged_penalties_says_so(tmp_path):
     db_path = await _make_db(tmp_path)
