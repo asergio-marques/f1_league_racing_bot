@@ -1950,6 +1950,30 @@ async def test_a_post_planned_with_its_division_names_it_when_discarded(tmp_path
     ]
 
 
+@pytest.mark.parametrize(("message_ids", "line"), [
+    pytest.param([8807, 8808], "⚠️ 2 earlier messages could not be deleted "
+                 "(8807 in <#66>, 8808 in <#66>): delete them by hand.", id="two"),
+    pytest.param([8807], "⚠️ An earlier message could not be deleted (in <#66>): delete it by "
+                 "hand.", id="one"),
+])
+async def test_a_discarded_delete_that_never_ran_names_each_of_its_messages_by_number(
+    message_ids, line,
+):
+    """A `delete_message` job over old messages in channel 66 stops before any try (the league's
+    server out of the cache), so it keeps no links, and a league admin discards it. Carrying two
+    ids, its line counts them and names each by its number in its channel, from the job's own
+    list; carrying one, it keeps today's words, naming the channel alone."""
+    from leaguebot.framework.services.queue.change_types import StepView
+    from leaguebot.results.services.review import review_posting
+
+    ctx = _outcome_context(StepView(
+        review_posting.DELETE_MESSAGE, {"channel_id": 66, "message_ids": message_ids},
+        {"discarded": {"by": 77, "at": NOW.isoformat()}}, True,
+    ))
+
+    assert review_posting.not_done(ctx) == [line]
+
+
 # ---------------------------------------------------------------------------
 # A table drawn as a picture is saved and replaced by the jobs, as a text table is
 # ---------------------------------------------------------------------------
