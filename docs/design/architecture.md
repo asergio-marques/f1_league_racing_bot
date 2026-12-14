@@ -115,7 +115,7 @@ its name, and several files are named for neither.
 **The framework's and core's services are grouped by topic into packages**
 (`framework/services/queue/`, `core/services/seasons/` and so on), because each holds too many for a
 flat folder to be read. The framework's are `queue/` (the change queue, its types and records, the
-stop view, the typed turns, the setting change, the audit writers), `posting/` (the four handlers
+stop view, the typed turns, the setting change, the audit writers, the standstill), `posting/` (the four handlers
 for each kind of post, the log writer among them, the retry queue, the standing posts, the channel
 notice, the delete of several messages of one channel), `switches/` (the module service, which holds
 the keyed hook the modules' switch readers sign up on) and `jobs/` (the scheduler's timers and the
@@ -635,7 +635,9 @@ would make the file's write wait on a record of it.
   *Rejected:* starting a cut-off change again from the top.
 - **A restored state brings back no queue.** Restoring a saved state (the core specification's
   "Saving a state and returning to it") empties the queue that comes back with it, so a change under
-  way when the state was saved is not resumed.
+  way when the state was saved is not resumed. A restore waiting for its restart is the other side of
+  it: the swap replaces whatever the bot did after the staging, so from the staging the bot stands
+  still, the scheduler held and the queue taking nothing (`framework.md`, "The standstill").
 - **Posts are remembered.** A posting step sends the post, then saves its message id with the step's
   mark: a step that is not a save may carry a `record`, which the worker runs on the connection of
   the save that marks the step done, before the mark, so the id and the mark commit together or
@@ -1293,7 +1295,10 @@ Steps 1 to 4 run in the entry point, before the bot connects; steps 5 to 7 are o
    module's, read when it is used and never on import; the entry point's `.env` load is what
    supplies it;
 2. swaps in a saved state waiting to be restored, before anything opens the database or the job
-   store (the core specification's "Saving a state and returning to it");
+   store (the core specification's "Saving a state and returning to it"). Where the swap abandons a
+   restore, whose two files were not both there to be swapped, the entry point hands the start-up a
+   line saying so, which `start_up` posts to the log channel once, before its first step, the
+   wording being core's and the framework importing nothing of it;
 3. applies the migrations, before connecting to Discord;
 4. runs the builder: the services, the cogs, the hooks and the kinds of timed job;
 5. runs the start-up sweep once, when Discord first connects. The queue has been held since before the
