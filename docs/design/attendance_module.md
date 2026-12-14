@@ -289,11 +289,15 @@ cancellation and a season approved or completed: the reopening of a round's chec
 amendment's save and the call posted again, or posted where none stands and it has fallen due, when the round is armed, the take-down of a call and the
 reading of its record before a cancellation, attendance's own notice of the cancellation
 (`NOTIFY_CHECKIN`), and the division's live sheet posted again (`REDRAW_SHEET`), because a
-cancelled round is veiled on it. It also contributes the `swap_check_in_picture` jobs to core's change `core.pictures.dates_restyled`, through the hooks of a restyle of the pictures' dates. The sheet's job is filed by a second subscriber to
+cancelled round is veiled on it. The sheet's job is filed by a second subscriber to
 `cancellation_notices` with the jobs that run after the division's check-in steps
 (`after_with_division`), and the entry point signs attendance up before weather and results: so
 the sheet comes after the check-in notice and the calls taken down, and first of what follows,
 then weather's note, results' note and standings, and core's calendar last.
+
+It also contributes the `swap_check_in_picture` jobs to core's change
+`core.pictures.dates_restyled`, through the hooks of a restyle of the pictures' dates
+(`check_in_restyled`).
 
 **A round called off keeps the call's timer, and it carries the notice.** Attendance marks
 `rsvp_notice` as kept at its wiring, so core's cancellation of a round leaves it and removes the
@@ -814,7 +818,9 @@ Attendance needs results (`NEEDS`, `core.md`, "The dependency table"): the sanct
 recalculation both stand on a round's results, and the sheet's order is results' `order_drivers`
 (see "The sheet"). It may ask the image module to draw its posts, and uses no other module (the
 `attendance-uses-no-other-module-but-results-and-image` contract). The image module draws the call
-(`ImageDrawing.attach_check_in_call`) and the sheet (`ImageDrawing.attendance_wanted` and
+(`ImageDrawing.attach_check_in_call`, reached through `_checkin_attachment` both when the call is
+posted and when a restyle swaps its picture, the swap asking first whether the check-in picture
+output is on, `ImageDrawing.check_in_wanted`) and the sheet (`ImageDrawing.attendance_wanted` and
 `draw_attendance_sheet`), both on the drawing the wiring hands the post jobs, from what attendance
 hands it, the call's deadline included: attendance works it out (`derive_checkin_deadline`) and
 hands it in. The recalculation's check that the attendance channel can use what it is sent reads the
