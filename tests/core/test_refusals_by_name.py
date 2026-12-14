@@ -153,7 +153,8 @@ def _team_save(factory: str, payload: dict) -> Callable[..., Awaitable[None]]:
             await change.steps[SAVE].run(db, StepContext(
                 bot=_team_bot(), db_path=db_path, change_id=1, kind=change.kind,
                 payload=dict(payload), what="the change", actor_id=77, actor_name="Admin",
-                named="Admin (<@77>)", steps=(), step_name=SAVE,
+                named="Admin (<@77>)", steps=(),
+                now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc), step_name=SAVE,
             ))
 
     return run
@@ -229,7 +230,7 @@ async def _reassign_merge_hook_faulted(tmp_path, monkeypatch) -> None:
             bot=MagicMock(), db_path=db_path, change_id=1, kind=change.kind,
             payload={"old_user_id": A, "new_user_id": B, "new_name": "Lewis"},
             what="the change", actor_id=77, actor_name="Admin", named="Admin (<@77>)",
-            steps=(), step_name=SAVE,
+            steps=(), now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc), step_name=SAVE,
         ))
 
 
@@ -281,16 +282,31 @@ CATCHES = [
         id="driver unassign check",
     ),
     pytest.param(_team_check("team_add_change", _TEAM_ADDED), id="team add check"),
-    pytest.param(_team_save("team_add_change", _TEAM_ADDED), id="team add save"),
+    pytest.param(_team_save("team_add_change", _TEAM_ADDED), id="team add save",
+                 marks=pytest.mark.xfail(
+                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
+                 )),
     pytest.param(_team_check("team_remove_change", _TEAM_REMOVED), id="team remove check"),
-    pytest.param(_team_save("team_remove_change", _TEAM_REMOVED), id="team remove save"),
+    pytest.param(_team_save("team_remove_change", _TEAM_REMOVED), id="team remove save",
+                 marks=pytest.mark.xfail(
+                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
+                 )),
     pytest.param(_team_check("team_modify_change", _TEAM_RENAMED), id="team modify check"),
     pytest.param(_team_save("team_modify_change", _TEAM_ROLE_GARBLED),
-                 id="team modify save, a role id no number"),
+                 id="team modify save, a role id no number",
+                 marks=pytest.mark.xfail(
+                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
+                 )),
     pytest.param(_team_save("team_reserve_role_change", _RESERVE_ROLE_GARBLED),
-                 id="team reserve role save, a role id no number"),
+                 id="team reserve role save, a role id no number",
+                 marks=pytest.mark.xfail(
+                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
+                 )),
     pytest.param(_reassign_checked, id="driver reassign check"),
-    pytest.param(_reassign_merge_hook_faulted, id="driver reassign save, a merge hook's fault"),
+    pytest.param(_reassign_merge_hook_faulted, id="driver reassign save, a merge hook's fault",
+                 marks=pytest.mark.xfail(
+                     strict=True, reason="#637: StepContext does not yet carry the queue's clock"
+                 )),
     pytest.param(_tiers_checked, id="season approval's tier check"),
 ]
 

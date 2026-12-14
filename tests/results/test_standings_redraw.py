@@ -86,12 +86,15 @@ def _steps(league: ReviewLeague) -> dict[str, Any]:
 
 
 def _ctx(league: ReviewLeague, payload: dict[str, Any]) -> Any:
+    from datetime import datetime, timezone
+
     from leaguebot.framework.services.queue.change_types import StepContext
 
     return StepContext(
         bot=league.bot, db_path=league.db_path, change_id=1, kind="season.round.cancel",
         payload={"division_name": "Pro", "round_number": 4}, what="`/round cancel`",
         actor_id=None, actor_name=None, named="Admin", steps=(),
+        now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc),
         step_name="redraw_standings", step_payload=payload,
     )
 
@@ -187,6 +190,7 @@ async def test_the_redo_named_follows_the_season_s_stage(tmp_path, stage, scope,
     pytest.param(True, True, id="results on, pictures off"),
     pytest.param(False, False, id="results off"),
 ])
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_the_repost_drops_itself_only_where_results_is_off(tmp_path, results_on, due):
     """Pro's repost is planned, then results is switched off, or left on with pictures off, before
     the queue reaches it. It is still due while results is on, pictures or not, and drops itself
@@ -200,6 +204,7 @@ async def test_the_repost_drops_itself_only_where_results_is_off(tmp_path, resul
     assert await step.still_due(_ctx(league, planned.payload)) is due
 
 
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_with_pictures_off_the_standings_are_posted_again_as_text(tmp_path):
     """Pictures are off. The repost runs: round 3's standings are posted in the standings channel
     as text, its drivers' table with Lewis (101) on 25 points, with no file attached."""
@@ -217,6 +222,7 @@ async def test_with_pictures_off_the_standings_are_posted_again_as_text(tmp_path
         assert not call.kwargs.get("file") and not call.kwargs.get("files")
 
 
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_the_repost_posts_anew_and_deletes_the_old_messages(tmp_path):
     """The repost runs. Round 3's old standings (8801) are not edited: the standings are posted as
     a new message, recorded as round 3's, and 8801 is deleted after by a job of its own whose
@@ -235,6 +241,7 @@ async def test_the_repost_posts_anew_and_deletes_the_old_messages(tmp_path):
     })]
 
 
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_under_only_the_latest_the_repost_is_the_one_standings_post(tmp_path):
     """The league keeps only the latest round's standings. Round 4 is raced too, Lewis winning it,
     its standings standing as message 8811 beside round 3's 8801. When the repost runs it posts
@@ -301,6 +308,7 @@ NOTHING_PUTS_IT_RIGHT = (
 @pytest.mark.parametrize("fault", [
     "the bot's fault", "the league's template", "Inkscape not installed", "Discord refused it",
 ])
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_under_a_season_s_cancellation_standings_posted_as_text_name_no_command(
     tmp_path, fault,
 ):
@@ -365,6 +373,7 @@ def _both_drawn() -> Any:
     )
 
 
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(tmp_path):
     """Pictures are on and both standings pictures are drawn. Pro's standings repost runs and
     Discord refuses every send to the standings channel: the job stops on Discord, and round 3's

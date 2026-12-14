@@ -2447,6 +2447,30 @@ async def test_a_stopped_job_s_next_try_reads_what_its_last_try_kept(env):
     assert await _states(env) == ["DONE"]
 
 
+@pytest.mark.xfail(strict=True, reason="#637: a job is not yet handed the queue's clock")
+async def test_a_job_is_handed_the_queue_s_clock_as_it_runs(env):
+    """A step reads the time from the queue's clock as its job starts (`ctx.now`): its first try at
+    NOW, and its next try, a minute on, at that minute, so that a test moving the clock moves what
+    the step judges by (the age of a message it deletes)."""
+    api = _api()
+    seen: list = []
+
+    async def _post(ctx):
+        seen.append(ctx.now)
+        if len(seen) == 1:
+            raise api.StepFailedOnDiscord("Discord refused")
+        return api.StepResult()
+
+    _queue(env, _type(steps=[api.Step("post", api.StepKind.ACT, _post)]))
+
+    await _ask(env)
+    await run_queue(env.bot)
+    await _try_at(env, 1)
+
+    assert seen == [NOW, NOW + timedelta(minutes=1)]
+    assert await _states(env) == ["DONE"]
+
+
 async def test_a_record_is_not_run_for_a_job_not_due_or_discarded(env):
     """A job found no longer due, and a job a league admin discards, sent nothing, so neither's
     record runs and nothing is written for them."""

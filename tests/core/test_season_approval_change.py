@@ -1847,6 +1847,7 @@ async def test_each_discarded_post_is_named_under_not_everything_could_be_done(
     [("opening_standings", "Pro"), ("opening_sheet", "Am")],
     ids=["results' opening standings", "attendance's opening sheet"],
 )
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_an_opening_post_stops_where_the_league_s_server_is_not_in_the_cache(
     job: str, division: str, tmp_path: Any
 ) -> None:
@@ -1854,6 +1855,8 @@ async def test_an_opening_post_stops_where_the_league_s_server_is_not_in_the_cac
     attendance's sheet), runs while the league's server is set up but not in the bot's cache. It
     raises GuildUnavailable, a failure on Discord's side the queue stops on, rather than ending
     as done with nothing posted."""
+    from datetime import datetime
+
     from leaguebot.__main__ import _sign_up_to_placements_confirmed
     from leaguebot.framework.models.change import GuildUnavailable
     from leaguebot.framework.services.queue.change_types import StepContext
@@ -1873,7 +1876,8 @@ async def test_an_opening_post_stops_where_the_league_s_server_is_not_in_the_cac
     ctx = StepContext(
         bot=bot, db_path=str(tmp_path / "bot.db"), change_id=1, kind="season.approve", payload={},
         what="approving the season", actor_id=None, actor_name=None, named="Tester",
-        steps=(), step_name=job, step_payload={"division_id": 7, "division_name": division},
+        steps=(), now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc), step_name=job,
+        step_payload={"division_id": 7, "division_name": division},
     )
 
     with pytest.raises(GuildUnavailable):

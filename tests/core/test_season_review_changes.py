@@ -351,7 +351,12 @@ async def test_a_retry_deletes_only_what_the_last_try_left(tmp_path):
     "server_recorded",
     [
         pytest.param(True, id="server recorded"),
-        pytest.param(False, id="no server recorded"),
+        pytest.param(
+            False, id="no server recorded",
+            marks=pytest.mark.xfail(
+                strict=True, reason="#637: StepContext does not yet carry the queue's clock"
+            ),
+        ),
     ],
 )
 async def test_a_discard_after_a_failed_channel_lookup_names_every_message_of_the_review(
@@ -415,7 +420,8 @@ async def _forget_line(env: Any) -> str:
     ctx = StepContext(
         bot=env.bot, db_path=env.db_path, change_id=change["id"], kind=TAKE_DOWN,
         payload=json.loads(change["payload"]), what=change["what"], actor_id=None,
-        actor_name=None, named="", step_name="forget", step_payload=json.loads(forget["payload"]),
+        actor_name=None, named="", now=env.clock(), step_name="forget",
+        step_payload=json.loads(forget["payload"]),
         steps=tuple(StepView(row["name"], json.loads(row["payload"]), row["result"],
                              row["done_at"] is not None) for row in rows),
     )
@@ -789,6 +795,7 @@ async def test_the_question_s_five_minutes_start_when_it_is_posted(posting):
     assert names.index("arm_expiry") > names.index("post_question")
 
 
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_a_question_whose_posting_was_not_marked_arms_its_five_minutes_on_the_queue_s_clock(
         posting):
     """Alex's question 9001 is posted, but the queue holds no mark of when its job was done. The
@@ -807,7 +814,7 @@ async def test_a_question_whose_posting_was_not_marked_arms_its_five_minutes_on_
     ctx = StepContext(
         bot=posting.bot, db_path=posting.db_path, change_id=1, kind=POST, payload=_payload(),
         what="posting the placements review", actor_id=REVIEWER, actor_name="Alex",
-        named="Alex", step_name="arm_expiry",
+        named="Alex", now=posting.clock(), step_name="arm_expiry",
         steps=(StepView("post_question", {}, {"new": 9001}, True),),
     )
 

@@ -126,11 +126,13 @@ def _bot() -> MagicMock:
 
 
 def _ctx(bot, db_path: str) -> StepContext:
+    from datetime import datetime, timezone
+
     return StepContext(
         bot=bot, db_path=db_path, change_id=1, kind="images.toggle",
         payload={"aspect": "lineup", "enabled": True}, what="switching the lineup to a picture",
         actor_id=None, actor_name=None, named="Tester", steps=(),
-        step_name="check_picture_channels",
+        now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc), step_name="check_picture_channels",
     )
 
 
@@ -170,6 +172,7 @@ def _answered(channel_id: int, setting: str, division: str | None, command: str,
     )
 
 
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_the_check_refuses_naming_what_each_channel_lacks_and_each_channel_gone(tmp_path):
     """Lineup switched on, Pro's lineup channel 11 lacking Embed Links, the bot command channel
     90 lacking Attach Files, Pro's calendar channel 12 deleted and Am's lineup channel 21 fine:
@@ -211,6 +214,7 @@ async def test_the_check_refuses_naming_what_each_channel_lacks_and_each_channel
 
 
 @pytest.mark.parametrize("status", ["SETUP", "ACTIVE"])
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_cancelled_divisions_and_finished_seasons_are_passed_over(tmp_path, status):
     """The live season in setup or running holds Pro, Am and Dropped, cancelled; a completed
     season holds Old. The check hands the owners of the channels Pro and Am alone, with the
@@ -237,6 +241,7 @@ async def test_cancelled_divisions_and_finished_seasons_are_passed_over(tmp_path
         pytest.param({"lineup"}, [], id="no channel answered"),
     ],
 )
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_nothing_of_discord_is_read_where_no_output_is_switched_on_or_no_channel_answers(
     tmp_path, aspects, answers
 ):
@@ -255,6 +260,7 @@ async def test_nothing_of_discord_is_read_where_no_output_is_switched_on_or_no_c
 
 
 @pytest.mark.parametrize("cause", ["no server to ask", "the server answers with an error"])
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_a_check_that_cannot_be_made_ends_on_a_fault(tmp_path, cause):
     """Lineup switched on, Pro's lineup channel 11 answered: where the league's server is out of
     the bot's reach, the check ends on a fault saying so; where Discord answers the fetch of 11

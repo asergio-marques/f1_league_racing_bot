@@ -88,12 +88,15 @@ def _steps(league: Any) -> dict[str, Any]:
 
 
 def _ctx(league: Any, payload: dict[str, Any]) -> Any:
+    from datetime import datetime, timezone
+
     from leaguebot.framework.services.queue.change_types import StepContext
 
     return StepContext(
         bot=league.bot, db_path=league.db_path, change_id=1, kind="season.round.cancel",
         payload={"division_name": "Pro", "round_number": 3}, what="`/round cancel`",
         actor_id=None, actor_name=None, named="Admin", steps=(),
+        now=datetime(2026, 10, 1, 12, tzinfo=timezone.utc),
         step_name="redraw_sheet", step_payload=payload,
     )
 
@@ -160,6 +163,7 @@ async def test_nothing_is_reposted_where_no_sheet_is_live(tmp_path, missing):
     pytest.param(True, True, id="attendance on, pictures off"),
     pytest.param(False, False, id="attendance off"),
 ])
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_the_repost_drops_itself_only_where_attendance_is_off(tmp_path, attendance_on, due):
     """Pro's sheet repost is planned, then attendance is switched off, or left on with pictures
     off, before the queue reaches it. It is still due while attendance is on, pictures or not, and
@@ -173,6 +177,7 @@ async def test_the_repost_drops_itself_only_where_attendance_is_off(tmp_path, at
     assert await step.still_due(_ctx(league, planned.payload)) is due
 
 
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_the_repost_stops_where_no_attendance_channel_is_set_naming_the_command(tmp_path):
     """Pro's sheet repost is planned, then Pro's attendance channel is unset before the queue
     reaches it. The job stops the queue, as every sheet job does, saying "**Pro** has no
@@ -198,6 +203,7 @@ async def test_the_repost_stops_where_no_attendance_channel_is_set_naming_the_co
     assert _sheet_events(league) == []
 
 
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_with_pictures_off_the_sheet_is_posted_again_as_text(tmp_path):
     """Pictures are off. The repost runs: Pro's sheet is posted in its attendance channel as text,
     Lewis (101) on 3 attendance points and Max (102) on 0, with no file attached."""
@@ -215,6 +221,7 @@ async def test_with_pictures_off_the_sheet_is_posted_again_as_text(tmp_path):
         assert not call.kwargs.get("file") and not call.kwargs.get("files")
 
 
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_the_repost_replaces_the_live_sheet(tmp_path):
     """The repost runs. A new sheet is posted while 6200 still stands, and is recorded as Pro's
     live sheet; 6200 is deleted after by a job of its own, which names it to core as Pro's old
@@ -244,6 +251,7 @@ async def test_the_steps_register_no_delete_replaced_of_their_own(tmp_path):
 
 @pytest.mark.parametrize("kind", ["TEMPLATE_INVALID", "CONVERTER_ABSENT", "DRAWING_FAULT"],
                          ids=["template fault", "converter absent", "the bot's fault"])
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_command(
     tmp_path, kind,
 ):
@@ -278,6 +286,7 @@ async def test_under_a_season_s_cancellation_a_sheet_posted_as_text_names_no_com
     ), line
 
 
+@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
 async def test_a_repost_discord_refuses_stops_and_is_posted_as_text_on_retry(tmp_path):
     """Pictures are on and the sheet's picture is drawn. Pro's sheet repost runs and Discord
     refuses every send to the attendance channel (Missing Access): the job stops on Discord, and
