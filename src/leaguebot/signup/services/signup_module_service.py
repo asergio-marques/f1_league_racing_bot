@@ -1087,13 +1087,19 @@ async def config_on(db: aiosqlite.Connection) -> SignupModuleConfig | None:
         close_at=row["close_at"],
         signup_button_message_channel_id=row["signup_button_message_channel_id"],
         signup_closed_message_channel_id=row["signup_closed_message_channel_id"],
-        signup_button_message_ids=(
-            [int(each) for each in json.loads(row["signup_button_message_ids"])]
-            if row["signup_button_message_ids"] is not None
-            else [] if row["signup_button_message_id"] is None
-            else [int(row["signup_button_message_id"])]
+        signup_button_message_ids=button_message_ids_of(
+            row["signup_button_message_ids"], row["signup_button_message_id"]
         ),
     )
+
+
+def button_message_ids_of(raw_ids: str | None, button_id: int | None) -> list[int]:
+    """Every part of the information message, in order, from the column that lists them
+    (*raw_ids*, a JSON list) and the id of the one that carries the Sign Up button (*button_id*):
+    the button's alone where no list was kept, and none where no message stands."""
+    if raw_ids is not None:
+        return [int(each) for each in json.loads(raw_ids)]
+    return [] if button_id is None else [int(button_id)]
 
 
 async def window_state_on(db: aiosqlite.Connection) -> bool:

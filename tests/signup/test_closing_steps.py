@@ -348,7 +348,6 @@ SIGNUP_CHANNEL, BUTTON_POSTED_IN = 620, 621
 BUTTON = 6201
 
 
-@pytest.mark.xfail(strict=True, reason="#825: the close deletes the Sign Up button's message alone")
 @pytest.mark.parametrize(("recorded", "deleted_from"), [
     pytest.param(BUTTON_POSTED_IN, BUTTON_POSTED_IN, id="moved since"),
     pytest.param(None, SIGNUP_CHANNEL, id="no channel recorded"),
