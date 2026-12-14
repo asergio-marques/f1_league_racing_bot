@@ -26,7 +26,7 @@ is still in the old style.
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from leaguebot.core.services.rounds.calendar_post_service import POST_CALENDAR, calendar_steps
@@ -74,24 +74,16 @@ NOT_POSTED_AGAIN = (
 _WHAT = "Posting the standing calendars again"
 
 
-def redraw_after(
-    picture_dates_restyled: "AwaitedHook",
-    cause: str,
-    *,
-    applies: Callable[[StepContext], Awaitable[bool]] | None = None,
-) -> After:
+def redraw_after(picture_dates_restyled: "AwaitedHook", cause: str) -> After:
     """The `After` step of a setting that restyles the pictures: it asks *picture_dates_restyled*
     for the jobs that post the pictures standing again, for *cause*, and asks the change that
-    carries them as a follow-on, where there are any. Where *applies* is given and answers no,
-    the step does nothing (a switch of an output that is not the calendar's).
+    carries them as a follow-on, where there are any.
 
     Its result says whether pictures are being posted again (`posting`), for the setting's reply to
     read through `redrawing`. A fault in the hook ends the step and leaves the setting saved, the
     reply saying what was not done."""
 
     async def run(ctx: StepContext) -> StepResult:
-        if applies is not None and not await applies(ctx):
-            return StepResult(result={"posting": False})
         planned = [
             job
             for jobs in await picture_dates_restyled.call(ctx.db_path, cause)

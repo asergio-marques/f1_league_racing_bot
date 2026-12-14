@@ -39,6 +39,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from leaguebot.core.services.modules.dated_pictures import (
+    CALENDAR_SWITCHED,
     PLAN_REDRAWS,
     RESTYLED,
     redraw_after,
@@ -113,6 +114,9 @@ TEMPLATE_DIRECTORY = "image.setting.template_directory"
 TEMPLATE = "image.setting.template"
 TIER_COLOURS = "image.setting.tier_colours"
 TIER_IMPORT = "image.setting.tier_import"
+
+#: The aspect whose switch posts the calendars already up again.
+CALENDAR_ASPECT = "calendar"
 
 #: The name of the step that advises on a saved setting.
 ADVISE = "advise"
@@ -516,6 +520,7 @@ def _aspect(
     config: "ImageConfigService",
     validity: "ImageValidityService",
     picture_channels_read: AwaitedHook,
+    picture_dates_restyled: AwaitedHook,
 ) -> Setting:
     """`/images config toggle`: `{"aspect", "enabled"}`, the flip resolved when it was asked.
 
@@ -531,6 +536,11 @@ def _aspect(
     before the save), as an output counted as a picture: one lacking a permission its use needs,
     or gone, refuses the switch with each named and the output left off. Where the bot cannot
     tell, nothing is changed and the reply says to run the command again (*not_saved*).
+
+    **Switching the calendar output, either way, posts the calendars already up again** in the
+    form it now gives them (`redraw_after`): a step after the save asks core's hook for the jobs,
+    which core's change posts, as a restyle of the dates does. No other output draws a standing
+    picture a switch could change.
     """
 
     def label(payload: dict[str, Any]) -> str:
@@ -562,14 +572,18 @@ def _aspect(
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         saved = await set_aspect_on(db, str(payload["aspect"]), bool(payload["enabled"]))
         line = f"{label(payload)} image output: {_enabled_words(payload['enabled'])}"
-        return _with(saved, _given(line, saved, "enabled", _enabled_words))
+        then = (PlannedStep(PLAN_REDRAWS),) if payload["aspect"] == CALENDAR_ASPECT else ()
+        return dataclasses.replace(_with(saved, _given(line, saved, "enabled", _enabled_words)),
+                                   then=then)
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         if not results["save"]["changed"]:
             return _held(label(payload), state(payload))
         if not payload["enabled"]:
-            return f"❌ **{label(payload)}** image output **disabled**. Posting stays as text."
-        return "\n".join(toggle_enabled_lines(str(payload["aspect"]), label(payload), []))
+            said = f"❌ **{label(payload)}** image output **disabled**. Posting stays as text."
+        else:
+            said = "\n".join(toggle_enabled_lines(str(payload["aspect"]), label(payload), []))
+        return "\n".join([said, *filter(None, [redrawing(results)])])
 
     return Setting(
         kind=ASPECT,
@@ -589,6 +603,7 @@ def _aspect(
                 _switched_on, picture_channels_read=picture_channels_read, refusal=_toggle_refusal
             ),
         ),
+        after={PLAN_REDRAWS: redraw_after(picture_dates_restyled, CALENDAR_SWITCHED)},
     )
 
 
@@ -1141,7 +1156,7 @@ def image_settings(
         _directory(modules),
         _template_directory(modules, config),
         _template(modules, config),
-        _aspect(modules, config, validity, picture_channels_read),
+        _aspect(modules, config, validity, picture_channels_read, picture_dates_restyled),
         _presentation(modules, picture_dates_restyled),
         _fastest_lap_colour(modules, config, validity, render, seasons),
         _per_tier(modules, validity),

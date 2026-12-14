@@ -64,8 +64,6 @@ TOGGLED = {
     False: "❌ **Calendar** image output **disabled**. Posting stays as text.",
 }
 
-NOT_YET = "#829: a restyle or a switch of the calendar output posts no calendar again yet"
-
 
 # ---------------------------------------------------------------------------
 # The league
@@ -358,7 +356,6 @@ async def test_a_fault_finding_the_calendars_leaves_the_setting_saved_and_says_s
     pytest.param(False, True, id="switched on: posted again as a picture"),
     pytest.param(True, False, id="switched off: posted again as text"),
 ])
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_switching_the_calendar_output_reposts_the_standing_calendars_in_their_new_form(
     tmp_path, monkeypatch, on_before, as_picture
 ):
