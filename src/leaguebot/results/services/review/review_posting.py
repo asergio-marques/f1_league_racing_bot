@@ -176,9 +176,10 @@ def delete_message_step(
     *,
     record: Callable[[aiosqlite.Connection, StepContext, StepResult], Awaitable[None]] | None = None,
 ) -> Step:
-    """The shared deletion of one old message, under *name* and with *record* written in the save
-    that marks it done: the one delete a change of results plans for a message it replaces, so
-    that none copies it (a payload of ``channel_id``, ``message_id``, ``what`` and ``kind``)."""
+    """The shared deletion of old messages, under *name* and with *record* written in the save
+    that marks it done: the one delete a change of results plans for the messages of a channel it
+    replaces, so that none copies it (a payload of ``channel_id``, ``message_ids`` or one
+    ``message_id``, ``what`` and ``kind``)."""
     return Step(
         name, StepKind.DELETE, _delete_message, describe=_describe_delete, record=record,
     )
@@ -1374,22 +1375,41 @@ async def _describe_delete(ctx: StepContext) -> str:
 
 
 async def _delete_message(ctx: StepContext) -> StepResult:
-    """Delete one old message: a message already gone, or its channel, completes the job."""
+    """Delete the old messages of one channel a job names, judging their age by the job's clock
+    (`ctx.now`): a message already gone, or its channel, completes the job.
+
+    The ids are the payload's ``message_ids``, or its one ``message_id`` where the planner names a
+    single message whose record reads it. They go through `_delete_posting`, in one request where
+    they are young enough and the bot may manage messages in the channel, one at a time otherwise.
+    A refusal stops the queue once, naming which are left, and their links, for the next try, which
+    deletes only those, and for a Discard to name (`not_done`). One message left keeps the words
+    of a single message ("the earlier message could not be deleted"); several are counted."""
     payload = ctx.step_payload
     guild = await _league_guild(ctx.bot)
     channel = as_text_channel(guild.get_channel(int(payload["channel_id"])))
     if channel is None:
         return StepResult(result={"gone": True})
-    message_id = int(payload["message_id"])
+    kept = ctx.kept or {}
+    if "left" in kept:
+        ids = [int(i) for i in kept["left"]]
+    elif "message_ids" in payload:
+        ids = [int(i) for i in payload["message_ids"]]
+    else:
+        ids = [int(payload["message_id"])]
     failures: list[discord.HTTPException] = []
     left = await _delete_posting(
-        channel, message_id, [message_id], label=payload.get("what", "message"),
+        channel, ids[0], ids, label=payload.get("what", "message"),
         kind=payload["kind"], now=ctx.now, failures=failures,
     )
     if left:
+        several = f"{len(left)} earlier messages could not be deleted"
         raise StepFailedOnDiscord(
-            "the earlier message could not be deleted",
-            result={"link": channel.get_partial_message(message_id).jump_url},
+            "the earlier message could not be deleted" if len(left) == 1 else several,
+            notice=None if len(left) == 1 else several,
+            result={
+                "left": left,
+                "links": [channel.get_partial_message(i).jump_url for i in left],
+            },
         ) from (failures[0] if failures else None)
     return StepResult(result={"deleted": True})
 
