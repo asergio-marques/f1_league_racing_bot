@@ -1308,17 +1308,9 @@ BANNERS_STANDING = [
     pytest.param([(1, PRO_VERDICTS, 8980), (LATEST, PRO_VERDICTS, 8990)], False,
                  id="the-round-s-banner-stands-last"),
     pytest.param([(LATEST, PRO_VERDICTS, 8990), (1, PRO_VERDICTS, 8995)], True,
-                 id="another-round-s-banner-stands-below-it",
-                 marks=pytest.mark.xfail(
-                     strict=True,
-                     reason="#759: a card goes beneath any banner of its round, standing last or "
-                            "not")),
+                 id="another-round-s-banner-stands-below-it"),
     pytest.param([(LATEST, OLD_PRO_VERDICTS, 8990)], True,
-                 id="the-round-s-banner-is-in-a-channel-no-longer-used",
-                 marks=pytest.mark.xfail(
-                     strict=True,
-                     reason="#759: a card goes beneath any banner of its round, in whatever "
-                            "channel")),
+                 id="the-round-s-banner-is-in-a-channel-no-longer-used"),
 ]
 
 

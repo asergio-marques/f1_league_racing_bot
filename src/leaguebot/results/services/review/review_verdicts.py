@@ -657,7 +657,9 @@ async def _heading_still_due(ctx: StepContext, hook: AttendanceAfterReview) -> b
         return False
     if ctx.step_payload.get(_OWN_HEADING):
         return True
-    return not await vas._banners_of(ctx.db_path, int(ctx.step_payload["round_id"]))
+    return not await vas._round_banner_stands_last(
+        ctx.db_path, int(ctx.step_payload["round_id"])
+    )
 
 
 async def _announce_heading(ctx: StepContext, drawing: ImageDrawing) -> StepResult:

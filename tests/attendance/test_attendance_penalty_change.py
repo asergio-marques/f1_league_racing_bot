@@ -453,9 +453,6 @@ async def test_a_driver_the_new_penalty_takes_over_the_limit_is_sanctioned_at_th
     assert "• <@5101> (Full Timer) — autosack" in reply
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#759: a penalty change's card goes beneath any banner of its round, "
-                          "standing last or not")
 async def test_a_penalty_change_s_card_raises_a_heading_where_another_round_s_banner_stands_last(
     tmp_path,
 ):

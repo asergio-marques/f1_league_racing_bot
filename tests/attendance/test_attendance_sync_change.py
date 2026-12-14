@@ -483,11 +483,7 @@ async def record_banners(db_path: str, *banners: tuple[int, int]) -> None:
 #: and whether round 2's sanction cards then raise a heading of their own.
 SYNC_BANNERS = [
     pytest.param([(1, 9001), (2, 9002)], False, id="round-2-s-banner-stands-last"),
-    pytest.param([(2, 9001), (1, 9002)], True, id="round-1-s-banner-stands-below-it",
-                 marks=pytest.mark.xfail(
-                     strict=True,
-                     reason="#759: a sync's card goes beneath any banner of its round, standing "
-                            "last or not")),
+    pytest.param([(2, 9001), (1, 9002)], True, id="round-1-s-banner-stands-below-it"),
 ]
 
 
