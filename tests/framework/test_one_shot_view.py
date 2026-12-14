@@ -324,7 +324,6 @@ async def test_an_ask_that_fails_leaves_the_panel_working():
 # `AskOnConfirmView`: a panel whose one decision is to ask the queue one change (#830)
 # ---------------------------------------------------------------------------
 
-_ASK_ON_CONFIRM_NOT_BUILT = "#830: AskOnConfirmView is not yet built"
 QUESTION_KIND = "thing.do"
 QUESTION_PAYLOAD = {"thing_id": 7}
 ACT_LABEL = "🗑️ Do the thing"
@@ -351,7 +350,6 @@ def _ask_on_confirm(*, queue: Any, router: Any) -> Any:
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_ASK_ON_CONFIRM_NOT_BUILT)
 async def test_an_ask_on_confirm_press_asks_its_change_once_through_the_press():
     """The panel offers the act's button, labelled as it was given, beside "Keep it", and lapses
     after two minutes. The opener pressing the act closes the panel with "✅ Confirmed. The outcome
@@ -385,7 +383,6 @@ async def test_an_ask_on_confirm_press_asks_its_change_once_through_the_press():
     assert not router.post_log.await_args_list
 
 
-@pytest.mark.xfail(strict=True, reason=_ASK_ON_CONFIRM_NOT_BUILT)
 async def test_an_ask_on_confirm_cancel_asks_nothing_and_records_the_cancel():
     """The opener pressing "Keep it" closes the panel with the text naming what still stands, asks
     the queue no change, and records the cancel in the log with what was not done beneath it."""
@@ -407,7 +404,6 @@ async def test_an_ask_on_confirm_cancel_asks_nothing_and_records_the_cancel():
     assert view.is_finished()
 
 
-@pytest.mark.xfail(strict=True, reason=_ASK_ON_CONFIRM_NOT_BUILT)
 async def test_an_ask_on_confirm_press_by_another_member_is_refused_and_leaves_the_panel():
     """A member other than the opener pressing either button is told "⛔ Not your action.", seen
     by them alone, and the refusal is recorded; the panel stays open with its buttons and asks

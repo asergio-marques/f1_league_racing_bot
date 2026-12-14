@@ -26,6 +26,10 @@ at the next start. Both are asked in the background, as the bot's own change and
 interaction, so that no acknowledgement lands on the panel; an ask that fails costs the panel
 nothing. The end is asked only after the open's ask has returned, and only after the panel has been
 closed, which answers the press: a note never delays the answer, and never overtakes its open.
+
+**A panel whose one decision is to ask the queue one change is an `AskOnConfirmView`**: it holds
+the pair every such panel wrote by hand (check who pressed, claim, close, ask the queue, record
+the cancel), so that a fix to the pair is made once.
 """
 
 from __future__ import annotations
@@ -42,13 +46,22 @@ from leaguebot.framework.services.posting.open_confirmations import END, OPEN
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.background import start_background
+from leaguebot.framework.utils.interaction_errors import report_failure
+from leaguebot.framework.utils.league_bot import bot_of
 from leaguebot.framework.utils.league_server import LeagueView
-from leaguebot.framework.utils.log_lines import abandoned_line, buttons_not_removed_line, refuse
+from leaguebot.framework.utils.log_lines import (
+    abandoned_line,
+    buttons_not_removed_line,
+    record_abandoned,
+    refuse,
+)
 from leaguebot.framework.utils.member_names import member_named
 
 log = logging.getLogger(__name__)
 
 ALREADY_ANSWERED = "ℹ️ This confirmation has already been answered."
+NOT_YOUR_ACTION = "⛔ Not your action."
+CONFIRMED = "✅ Confirmed. The outcome follows."
 
 #: Replaces the panel's text and takes its buttons away, as `discord.Message.edit` takes them.
 PanelEdit = Callable[..., Awaitable[object]]
@@ -197,3 +210,92 @@ class OneShotView(LeagueView):
         await self._output_router.post_log(
             abandoned_line(self._named, self._what, lapsed=True, detail=self._lapse_detail)
         )
+
+
+class AskOnConfirmView(OneShotView):
+    """A private panel whose one decision is to ask the change queue one change, or to keep things.
+
+    The act's button (*confirm_label*, danger) closes the panel with "✅ Confirmed. The outcome
+    follows." and asks the queue *question_kind* with *payload*, **through the press**, so that the
+    queue's acknowledgement and the outcome land on it and the change is judged again as it comes
+    up to run. "Keep it" closes the panel with *kept_text*, which names what still stands, asks
+    nothing and records the cancel in the log with *not_done_detail* beneath it. A press by anyone
+    but the member who opened the panel is refused, and the panel is left as it was.
+
+    The change is named by *what*, as the log and the queue's notes call it.
+    """
+
+    def __init__(
+        self,
+        *,
+        change_queue: ChangeQueue,
+        output_router: OutputRouter,
+        member: discord.abc.User,
+        what: str,
+        question_kind: str,
+        payload: dict[str, object],
+        confirm_label: str,
+        kept_text: str,
+        not_done_detail: str,
+        timeout: float = 120,
+    ) -> None:
+        super().__init__(
+            change_queue=change_queue,
+            output_router=output_router,
+            member=member,
+            what=what,
+            lapse_detail=not_done_detail,
+            timeout=timeout,
+        )
+        self._question_kind = question_kind
+        self._payload = payload
+        self._kept_text = kept_text
+        self._not_done_detail = not_done_detail
+        self.confirm.label = confirm_label
+
+    @discord.ui.button(label="Confirm", style=discord.ButtonStyle.danger)
+    async def confirm(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        if not await self._is_the_opener(interaction):
+            return
+        if not await self.claim(interaction):
+            return
+        # A fault anywhere in the press is reported naming the change, and the view ends whichever
+        # way the press goes: left running, it would lapse two minutes later and record that
+        # nothing was changed beside the failure already recorded for the same press.
+        try:
+            await self.close(interaction, CONFIRMED)
+            await self._change_queue.ask(
+                self._question_kind, self._payload, interaction=interaction, what=self._what
+            )
+        except Exception as exc:  # noqa: BLE001 — reported here, naming the change
+            await report_failure(interaction, exc, what=self._what)
+        finally:
+            self.end()
+
+    @discord.ui.button(label="Keep it", style=discord.ButtonStyle.secondary)
+    async def cancel(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        if not await self._is_the_opener(interaction):
+            return
+        if not await self.claim(interaction):
+            return
+        # Closed first, which stops the view, so that a reply that cannot be sent is not followed
+        # by a lapse too.
+        await self.close(interaction, self._kept_text)
+        await record_abandoned(
+            bot_of(interaction),
+            interaction.user,
+            what=self._what,
+            lapsed=False,
+            detail=self._not_done_detail,
+        )
+
+    async def _is_the_opener(self, interaction: discord.Interaction) -> bool:
+        """Whether *interaction*'s member opened the panel; a refusal is sent and recorded if not."""
+        if interaction.user.id == self._member.id:
+            return True
+        await refuse(interaction, NOT_YOUR_ACTION, what=self._what)
+        return False
