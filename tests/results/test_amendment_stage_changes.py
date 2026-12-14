@@ -1712,8 +1712,6 @@ async def test_a_stage_approval_is_refused_while_a_staging_is_in_hand(tmp_path):
 EARLIER_AMEND_PROMPT_PART, EARLIER_AMEND_APPROVAL_PART = 8948, 8949
 
 
-@pytest.mark.xfail(strict=True,
-                   reason="#637: each part taken down is still a delete_message job of its own")
 async def test_approving_an_amendment_s_report_stage_takes_its_screens_down_whole(tmp_path):
     """Round 3 is under an amendment whose report stage stands in the amendment channel, Lewis's
     5-second report staged, its prompt and its approval question each too long for one message

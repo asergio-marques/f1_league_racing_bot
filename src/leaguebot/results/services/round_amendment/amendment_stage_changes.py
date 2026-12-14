@@ -875,13 +875,12 @@ def _prompt_change(
                 PlannedStep(POST_AMENDMENT_REPORTS_PROMPT, dict(payload)),
                 PlannedStep(_CLOSE),
             )
+        takedowns = payload.get("takedowns", [])
         return (
-            *(
-                PlannedStep(DELETE_MESSAGE, {
-                    "channel_id": channel_id, "message_id": int(down["message_id"]),
-                    "what": down["what"], "kind": "owned",
-                })
-                for down in payload.get("takedowns", [])
+            *review_posting._deletes(
+                channel_id, [int(down["message_id"]) for down in takedowns],
+                " and ".join(dict.fromkeys(str(down["what"]) for down in takedowns)),
+                kind="owned",
             ),
             PlannedStep(POST_AMENDMENT_APPEALS_PROMPT, {
                 "round_id": int(payload["round_id"]), "division_id": int(payload["division_id"]),
