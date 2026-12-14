@@ -753,10 +753,16 @@ async def test_a_backup_found_unreadable_at_the_confirmation_is_refused_and_reco
     assert view.is_finished()
 
 
-async def test_an_unexpected_staging_error_may_have_been_partly_done(live, monkeypatch):
-    """Any error but a copy fault may have left a file staged, so the reply keeps the default
-    "may have been partly done", never "Nothing has been changed", and a failure line is written
-    (#482, special case 10)."""
+@pytest.mark.xfail(
+    strict=True, reason="#826: an unforeseen staging error undone still says partly done"
+)
+async def test_an_unexpected_staging_error_undone_says_the_bot_carries_on(live, monkeypatch):
+    """An error nobody foresaw stops the staging, and the staging is undone: nothing is left
+    staged and the bot, stood still for it, carries on. The restore undid itself, so the reply
+    says, in place of "may have been partly done", that nothing was restored and the bot carries
+    on as before, never the error, and a failure line is written (#482, special case 10; #826).
+    Where a staged file cannot be removed, the reply is pinned in
+    `test_the_reply_when_a_staged_file_could_not_be_removed`."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
@@ -771,9 +777,13 @@ async def test_an_unexpected_staging_error_may_have_been_partly_done(live, monke
     await view.confirm.callback(interaction)
 
     reply = _reply(interaction)
-    assert reply.startswith("❌ ") and "partly done" in reply
-    assert "Nothing has been changed" not in reply
+    assert reply.startswith("❌ ")
+    assert CARRIES_ON in reply
+    assert "partly done" not in reply
     assert "boom" not in reply
+    assert not bs.staged_path(live.db).exists()
+    assert not bs.staged_path(live.jobs).exists()
+    assert not cog.bot.standstill.active
     [line] = _log_lines(cog)
     assert line.startswith("❌ ")
     assert f"failed for Manager (<@{USER_ID}>) — the bot hit an internal fault." in line
