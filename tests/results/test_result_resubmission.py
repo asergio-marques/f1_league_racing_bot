@@ -311,9 +311,6 @@ async def test_the_discarded_penalties_are_logged_in_full(tmp_path, monkeypatch)
                    for line in logged)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#803: a discarded pardon is named by its code, not its label"
-)
 async def test_the_discarded_pardons_are_logged_in_full(tmp_path, monkeypatch):
     """The entry listed the penalties it threw away and not the pardons, which went with them
     unrecorded (#356). They are written as the penalties are, count and detail, a line apiece
@@ -343,9 +340,6 @@ async def test_the_resubmission_counts_the_pardons_it_discarded(tmp_path, monkey
     assert "\n  pardons discarded: 1\n" in started
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#803: a discarded pardon is named by its code, not its label"
-)
 async def test_resubmit_writes_one_line_naming_what_it_discarded(tmp_path, monkeypatch):
     """Alex presses Resubmit on round 3 (Pro) with a 5-second penalty and an Absence pardon
     justified "Ill" staged: once the queue has run, the log channel holds one resubmission line,

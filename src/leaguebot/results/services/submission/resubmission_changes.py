@@ -62,7 +62,7 @@ from leaguebot.results.services.review import review_open_change
 from leaguebot.results.services.review.verdict_announcement_service import describe_penalty
 from leaguebot.results.services.review.review_posting import DELETE_MESSAGE, posting_steps
 from leaguebot.results.services.review.review_message_parts import standing_parts
-from leaguebot.results.services.review.review_state import ReadServerConfig
+from leaguebot.results.services.review.review_state import PARDON_LABELS, ReadServerConfig
 from leaguebot.results.services.submission.submission_changes import ALL_CANCELLED_KIND
 from leaguebot.results.services.submission.submission_turn_change import SWAP_KIND
 from leaguebot.results.services.submission.submission_steps import (
@@ -176,7 +176,7 @@ _BUTTON = "the \u201cResubmit Initial Results\u201d button"
 def _started_line(named: str, payload: dict[str, Any]) -> str:
     """The resubmission's log line: the button, the round by its number and division, and what
     the press discards, a line apiece in the words a verdict uses (the driver, the session and
-    the sanction; the driver, the pardon type as a manager types it and the justification). A
+    the sanction; the driver, the pardon's label as the review names it and the justification). A
     justification is shown as it was written, an accent or an emoji included, between quotation
     marks, since a manager reads it in Discord."""
     penalties = [
@@ -185,7 +185,7 @@ def _started_line(named: str, payload: dict[str, Any]) -> str:
         for penalty in payload["discarded"]
     ]
     pardons = [
-        f"    <@{pardon['driver_user_id']}> \u2014 {pardon['pardon_type']}: "
+        f"    <@{pardon['driver_user_id']}> \u2014 {PARDON_LABELS[pardon['pardon_type']]}: "
         f"\u201c{pardon['justification']}\u201d"
         for pardon in payload["discarded_pardons"]
     ]
