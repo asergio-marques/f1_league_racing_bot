@@ -533,11 +533,6 @@ async def test_an_unconfigured_channel_is_reported_as_not_configured(tmp_path):
     assert "/bot base-role" in fields["Base role"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#831: /signup config view answers as an embed, and reads a channel never set as "
-    "\"Not set\" where a cleared one reads not configured",
-)
 async def test_a_server_that_has_configured_nothing_reports_the_channel_not_configured(tmp_path):
     """No configuration row at all — the state a league is in before `/signup channel`. The
     channel reads as a cleared one does, not configured and naming `/signup channel` (#831)."""

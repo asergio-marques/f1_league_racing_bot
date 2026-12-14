@@ -394,15 +394,13 @@ async def config_view(bot: LeagueBot, interaction: discord.Interaction) -> None:
         role = guild.get_role(role_id)
         return role.mention if role else "*(not found)*"
 
-    if cfg:
-        channel_id = cfg.signup_channel_id
-        ch = guild.get_channel(channel_id) if channel_id else None
-        if ch:
-            ch_val = ch.mention
-        else:
-            ch_val = _not_configured("/signup channel") if channel_id is None else "*(not found)*"
+    # A channel never set (no configuration row) and a cleared one read alike.
+    channel_id = cfg.signup_channel_id if cfg else None
+    ch = guild.get_channel(channel_id) if channel_id else None
+    if ch:
+        ch_val = ch.mention
     else:
-        ch_val = "Not set"
+        ch_val = _not_configured("/signup channel") if channel_id is None else "*(not found)*"
 
     lines = [
         "**Signup module configuration**",
