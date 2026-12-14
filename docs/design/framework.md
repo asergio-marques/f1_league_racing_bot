@@ -228,9 +228,9 @@ handed what it drives and never reaches either through the bot. It holds a reaso
 `stand_still(reason, limit=...)` holds the scheduler, then stands the queue still, `restate(reason)`
 changes what every refusal after it says while the bot stays still as it is, and `resume()`
 lets the queue go, then the scheduler. The reason is restated because the same standstill serves
-two moments: while staging waits for the job in hand a restore is being prepared and the bot may
-carry on, and once the restore is staged, or a staged file that cannot be removed keeps the bot
-still, nothing is to be expected before a restart.
+two moments: while staging waits for the job in hand and copies, a restore is being prepared and
+the bot may carry on, and once the restore is staged, or a staged file that cannot be removed keeps
+the bot still, nothing is to be expected before a restart.
 
 - **The queue stands still on request** (`ChangeQueue.stand_still`). The dispatcher starts no lane,
   no lane takes another job, and no retry is timed, so what is in hand finishes and nothing
@@ -248,12 +248,14 @@ still, nothing is to be expected before a restart.
 - **A resume lifts only its own hold.** `stand_still` holds the queue as the start-up does, but
   where the start-up's hold is in place already it is left for the sweep to lift, so a standstill
   taken and given up during start-up releases nothing early. The scheduler's `hold` and `release`
-  work alike: a scheduler not running or already paused is left as it is, and `release` resumes only
-  one `hold` paused. A hold is not a `paused()` block, which it outlasts; the jobs that fell due
-  meanwhile run at the release under the usual misfire grace. A hold taken inside a `paused()`
-  block takes the block's pause over: the block's end then resumes nothing, and `release` does.
-  *Rejected:* letting the block's end resume, which would run jobs in the middle of the copy a
-  restore is taking.
+  work alike: a scheduler not running or already paused (by start-up, or by a hold) is left as it
+  is, and `release` resumes only one `hold` paused. A hold is not a `paused()` block, which it
+  outlasts; the jobs that fell due meanwhile run at the release under the usual misfire grace. A
+  hold taken inside a `paused()` block takes the block's pause over, so the block's end resumes
+  nothing; but a `release` that comes while the block is still open hands the pause back, and the
+  block's end resumes, because its copy still needs the jobs still. *Rejected:* letting the
+  block's end resume under a hold, which would run jobs under a staged restore, and a release that
+  resumes inside an open block, which would run them in the middle of the copy.
 - **`admits` refuses while the bot is still** (`framework/utils/league_server.py`): a command, a
   press or a form from the league's server is answered with the reason and recorded as one refusal
   line through `refuse`, the one way the bot records a refusal; an autocomplete is offered nothing
@@ -267,7 +269,8 @@ still, nothing is to be expected before a restart.
 When to ask for the standstill, how long to wait, and how to undo it where staging fails is core's
 (`core.md`, "Staging stands the bot still, in one function"); each part is pinned in
 `tests/framework/test_change_queue.py`, `test_scheduler_lifecycle.py` (the hand-over by
-`test_a_hold_taken_inside_a_paused_block_outlasts_it`), `test_standstill.py` and
+`test_a_hold_taken_inside_a_paused_block_outlasts_it`, the hand-back by
+`test_a_release_inside_a_paused_block_leaves_the_resume_to_the_block`), `test_standstill.py` and
 `tests/repository/test_one_league_server.py`.
 
 ### Settings
