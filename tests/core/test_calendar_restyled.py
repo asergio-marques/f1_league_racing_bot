@@ -47,10 +47,22 @@ PRO_CALENDAR = DIVISIONS[PRO][3].calendar
 AM_CALENDAR = DIVISIONS[AM][3].calendar
 #: Am's calendar, where a test has one standing in its channel.
 AM_CALENDAR_MESSAGE = 6002
-#: What the reply adds where calendars are being posted again in the new style.
+#: The words of the line the reply adds where calendars are being posted again in the new style.
 POSTED_AGAIN = "being posted again"
-#: What the reply adds where the calendars to post again could not be found.
+#: The line the reply adds, beneath today's words, where calendars are being posted again.
+POSTED_AGAIN_LINE = "The calendars already up are being posted again."
 SYNC = "`/division calendar-sync`"
+#: The line the reply adds, beneath today's words, where the calendars to post again could not
+#: be found.
+NOT_POSTED_AGAIN = (
+    "⚠️ The setting is saved, but the calendars already up were not posted again: run "
+    f"{SYNC} for each division still racing."
+)
+#: What `/images config toggle Calendar` says today, switching the output on, and off.
+TOGGLED = {
+    True: "✅ **Calendar** image output **enabled**.",
+    False: "❌ **Calendar** image output **disabled**. Posting stays as text.",
+}
 
 NOT_YET = "#829: a restyle or a switch of the calendar output posts no calendar again yet"
 
@@ -182,8 +194,8 @@ async def test_a_restyled_date_reposts_only_calendars_already_posted_as_pictures
     """The time zone set to Europe/Lisbon, the clock to 12-hour, or the date format to "14 Jun
     2026", the calendar output on, Pro's calendar standing as message 6001, and Am either racing
     with no calendar posted, or cancelled or finished with its calendar standing as message 6002.
-    Once run, the setting is saved and the reply says so in today's words and adds that the
-    calendars are being posted again; Pro's calendar is posted again as a picture, the old one
+    Once run, the setting is saved and the reply gives today's words and, beneath them, "The
+    calendars already up are being posted again."; Pro's calendar is posted again as a picture, the old one
     deleted after it and the new one's id saved; Am's channel sees nothing, its calendar, where
     it has one, left standing; and the queue is not stopped."""
     league, stub = await _league(tmp_path, monkeypatch)
@@ -196,9 +208,7 @@ async def test_a_restyled_date_reposts_only_calendars_already_posted_as_pictures
     await run_queue(league.bot)
 
     assert await _saved(league, route) == RESTYLES[route][4]
-    reply = last_said(asked)
-    assert reply.startswith(TODAY[route]), reply
-    assert POSTED_AGAIN in reply, reply
+    assert last_said(asked) == f"{TODAY[route]}\n{POSTED_AGAIN_LINE}"
     new = _reposted(league)
     assert _as_picture(league, PRO_CALENDAR) == [True]
     assert await _calendar_id(league) == str(new)
@@ -248,7 +258,7 @@ def _pictures_refused(league: Any) -> None:
 async def test_a_refused_repost_stops_the_lane_and_retries_as_text(tmp_path, monkeypatch):
     """The time zone set to Europe/Lisbon, the calendar output on, Pro's calendar standing as
     message 6001, and Discord refusing the picture in Pro's calendar channel. Once run, the
-    setting is saved and its reply given, and the queue stops at the calendar's post with 6001
+    setting is saved, the reply saying the calendars are being posted again, and the queue stops at the calendar's post with 6001
     still standing; Retry posts Pro's calendar as text, and 6001 is deleted after it."""
     league, _stub = await _league(tmp_path, monkeypatch)
     _pictures_refused(league)
@@ -257,7 +267,7 @@ async def test_a_refused_repost_stops_the_lane_and_retries_as_text(tmp_path, mon
     await run_queue(league.bot)
 
     assert await _saved(league, "time-zone") == "Europe/Lisbon"
-    assert last_said(asked).startswith(TODAY["time-zone"])
+    assert last_said(asked) == f"{TODAY['time-zone']}\n{POSTED_AGAIN_LINE}"
     job = await stopped_job(league.db_path)
     assert job is not None and job["name"] == "post_calendar"
     assert CALENDAR_MESSAGE in league.channel(PRO_CALENDAR).messages
@@ -301,18 +311,16 @@ async def test_a_fault_finding_the_calendars_leaves_the_setting_saved_and_says_s
     """The time zone set to Europe/Lisbon, Pro's calendar standing as message 6001, and asking
     whether the league draws its calendar failing with "disk I/O error" as the calendars to post
     again are found. Once run, the time zone is saved, its audit entry and Success line written;
-    the reply gives today's words and says the calendars were not posted again, naming
-    `/division calendar-sync`; nothing is posted or deleted, and the queue is not stopped."""
+    the reply gives today's words and, beneath them, that the setting is saved but the calendars
+    already up were not posted again, to run `/division calendar-sync` for each division still
+    racing; nothing is posted or deleted, and the queue is not stopped."""
     league, stub = await _league(tmp_path, monkeypatch, wanted=RuntimeError("disk I/O error"))
 
     asked = await _restyle(league)
     await run_queue(league.bot)
 
     assert await _saved(league, "time-zone") == "Europe/Lisbon"
-    reply = last_said(asked)
-    assert reply.startswith(TODAY["time-zone"]), reply
-    assert SYNC in reply, reply
-    assert POSTED_AGAIN not in reply, reply
+    assert last_said(asked) == f"{TODAY['time-zone']}\n{NOT_POSTED_AGAIN}"
     assert stub.wanted_asked >= 1
     assert stub.drawn == []
     assert _events(league, PRO_CALENDAR) == []
@@ -335,7 +343,8 @@ async def test_switching_the_calendar_output_reposts_the_standing_calendars_in_t
 ):
     """Pro's calendar standing as message 6001, Am racing with no calendar posted, and
     `/images config toggle Calendar` switching the calendar output on from off, or off from on.
-    Once run, the switch is saved and the reply says the calendars are being posted again; Pro's
+    Once run, the switch is saved and the reply gives today's words and, beneath them, "The
+    calendars already up are being posted again."; Pro's
     calendar is posted again, as a picture where the output is now on and as text where it is
     now off, the old one deleted after it; Am's channel sees nothing."""
     league, _stub = await _league(tmp_path, monkeypatch, calendar_on=on_before)
@@ -347,7 +356,7 @@ async def test_switching_the_calendar_output_reposts_the_standing_calendars_in_t
         "SELECT enabled FROM image_aspect_toggles WHERE aspect = 'calendar'"
     )
     assert bool(row["enabled"]) is not on_before
-    assert POSTED_AGAIN in last_said(asked), said(asked)
+    assert last_said(asked) == f"{TOGGLED[not on_before]}\n{POSTED_AGAIN_LINE}", said(asked)
     _reposted(league)
     assert _as_picture(league, PRO_CALENDAR) == [as_picture]
     assert _events(league, AM_CALENDAR) == []
