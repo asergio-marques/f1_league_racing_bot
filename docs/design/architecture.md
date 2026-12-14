@@ -1348,13 +1348,14 @@ file) runs off the bot's main loop, so commands and buttons keep being answered 
 
 **The time is always passed in.** A service that needs the current time takes a `now` argument, and
 every time inside the bot is in UTC. The change queue's clock (`ChangeQueue.now`) is the bot's
-clock: whatever hands a service its `now`, a cog, a change type or the start-up sweep, reads it
-there, so that a test moving it moves every reading. A stored time is written from the `now` handed
-in, never by SQLite's `datetime('now')`, and in one form, ISO 8601 with its UTC offset, a round's
-moment included, so that no reader handles a naive time and no equality test of a naive time with an
-aware one, which Python answers as unequal without an error, can arise. *Rejected:* keeping a
-round's moment without an offset and making it aware where it is read, which leaves every reader to
-remember the conversion. How tests treat `now` is CLAUDE.md's.
+clock: whatever hands a service its `now`, a cog, a change type, the start-up sweep or the queue
+itself, which hands each job the time it starts (`StepContext.now`) for the step to judge by, reads
+it there, so that a test moving it moves every reading. A stored time is written from the `now`
+handed in, never by SQLite's `datetime('now')`, and in one form, ISO 8601 with its UTC offset, a
+round's moment included, so that no reader handles a naive time and no equality test of a naive
+time with an aware one, which Python answers as unequal without an error, can arise. *Rejected:*
+keeping a round's moment without an offset and making it aware where it is read, which leaves every
+reader to remember the conversion. How tests treat `now` is CLAUDE.md's.
 
 ---
 
@@ -1395,8 +1396,8 @@ log lines. Each handler is a service in the framework, in a file of its own:
 |---|---|---|
 | Log writer | `framework/services/posting/output_router.py` | the router, and `send_log_text`, which divides a line and sends it mentioning nobody, for the retry of a late one |
 | Notice handler | `framework/services/posting/notice_handler.py` | `send_notice`, `edit_notice`, `delete_notice` and `delete_notices`, which deletes several messages of one channel in one request |
-| Standing-post handler | `framework/services/posting/standing_post_handler.py` | `post_standing`, `edit_standing` and `delete_standing` |
-| Bot-owned channel handler | `framework/services/posting/owned_channel_handler.py` | `post_in_owned_channel`, `edit_in_owned_channel`, `delete_in_owned_channel` and `delete_owned_channel` |
+| Standing-post handler | `framework/services/posting/standing_post_handler.py` | `post_standing`, `edit_standing`, `delete_standing` and `delete_standings`, which deletes several messages of one channel in one request |
+| Bot-owned channel handler | `framework/services/posting/owned_channel_handler.py` | `post_in_owned_channel`, `edit_in_owned_channel`, `delete_in_owned_channel`, `delete_several_in_owned_channel`, which deletes several messages of one channel in one request, and `delete_owned_channel` |
 
 Every function of the notice, standing-post and bot-owned channel handlers carries
 `posts_in_a_job`: they run in the jobs of a change, and a post off the queue cannot go through one.
