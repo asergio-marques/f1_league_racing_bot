@@ -22,15 +22,20 @@ than four too many, and never a message belonging to somebody else.
 **Every Discord failure along the way is logged and swallowed.** These helpers run inside the
 results posting path, and a message that cannot be deleted must not stop the new one being
 posted — a league would then have neither.
+
+**A deletion fetches nothing first** (#637). `_delete_posting` deletes the recorded ids through
+the shared bulk delete, with the delete pair of the kind of message it is handed and the job's
+clock: young chunks in a channel the bot may manage go in one request, the rest one at a time.
+Only a refused delete leaves a message standing.
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import pytest
 
-from leaguebot.framework.services.posting.standing_post_handler import delete_standing
 from leaguebot.results.services.publishing.results_post_service import (
     _MSG_MAX,
     _delete_posting as _delete_posting_with,
@@ -39,16 +44,18 @@ from leaguebot.results.services.publishing.results_post_service import (
     _send_chunked,
     _split_content,
 )
-from tests.support.change_queue import in_a_job
+from tests.support.change_queue import history_channel, in_a_job, post_in
 
 BOT_ID = 1
 SOMEBODY_ELSE = 2
 ANCHOR_ID = 900001
+NOW = datetime(2026, 10, 5, 12, 0, tzinfo=timezone.utc)
+NOT_YET = "#637: _delete_posting does not yet take the kind of message and the job's clock"
 
 
 async def _delete_posting(*args, **kwargs):
-    """`_delete_posting` as a table's take-down calls it, with core's standing-post delete."""
-    return await _delete_posting_with(*args, delete=delete_standing, **kwargs)
+    """`_delete_posting` as a table's take-down calls it: a standing post, judged at NOW."""
+    return await _delete_posting_with(*args, kind="standing", now=NOW, **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -197,9 +204,10 @@ def _message(message_id: int, author_id: int = BOT_ID):
 
 
 def _delete_channel(anchor, following: list):
-    """A channel whose history after *anchor* yields *following*."""
+    """A channel serving *anchor* as the message of its id, whose history after it yields
+    *following*."""
     channel = MagicMock(spec=discord.TextChannel)
-    channel.fetch_message = AsyncMock(return_value=anchor)
+    channel.get_partial_message = MagicMock(return_value=anchor)
 
     def _history(*args, **kwargs):
         async def _gen():
@@ -212,6 +220,7 @@ def _delete_channel(anchor, following: list):
     return channel
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_single_message_post_is_deleted():
     anchor = _message(ANCHOR_ID)
     channel = _delete_channel(anchor, [])
@@ -222,6 +231,7 @@ async def test_a_single_message_post_is_deleted():
     anchor.delete.assert_awaited_once()
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_recorded_continuations_go_with_the_anchor():
     """Deleting by the anchor alone left the league reading half a standings table with no
     heading, which is why every chunk's id is recorded."""
@@ -236,6 +246,27 @@ async def test_the_recorded_continuations_go_with_the_anchor():
     assert channel._deleted == [ANCHOR_ID, ANCHOR_ID + 1, ANCHOR_ID + 2]
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
+async def test_a_posting_s_young_chunks_go_in_one_request():
+    """A standings posting of three chunks, posted an hour ago in a channel where the bot may
+    manage messages, is taken down: one bulk request carries all three, anchor first, and none
+    is deleted on its own."""
+    channel = history_channel(500)
+    chunks = [post_in(channel, MagicMock(id=BOT_ID), at=NOW - timedelta(hours=1))
+              for _ in range(3)]
+    ids = [chunk.id for chunk in chunks]
+
+    with in_a_job():
+        left = await _delete_posting(channel, ids[0], ids, "standings")
+
+    assert left == []
+    assert channel.bulk_calls == [ids]
+    assert channel.messages == []
+    for chunk in chunks:
+        chunk.delete.assert_not_awaited()
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_nothing_that_merely_follows_the_posting_is_deleted():
     """**The regression the whole change exists to prevent** (#345).
 
@@ -256,28 +287,7 @@ async def test_nothing_that_merely_follows_the_posting_is_deleted():
     channel.history.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    "error",
-    [
-        discord.NotFound(MagicMock(), "gone"),
-        discord.Forbidden(MagicMock(), "no perms"),
-        discord.HTTPException(MagicMock(), "boom"),
-    ],
-    ids=["not-found", "forbidden", "http-error"],
-)
-async def test_an_anchor_that_cannot_be_fetched_is_survived(error, caplog):
-    """The stored id may point at a message deleted by hand. A new post must still follow,
-    or the league has neither the old one nor the new."""
-    channel = MagicMock(spec=discord.TextChannel)
-    channel.fetch_message = AsyncMock(side_effect=error)
-
-    with caplog.at_level("WARNING"):
-        with in_a_job():
-            await _delete_posting(channel, ANCHOR_ID, [ANCHOR_ID], "standings")
-
-    assert "could not fetch" in caplog.text
-
-
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_chunk_that_will_not_delete_does_not_stop_the_rest(caplog):
     anchor = _message(ANCHOR_ID)
     stubborn = _message(ANCHOR_ID + 1)
@@ -291,6 +301,7 @@ async def test_a_chunk_that_will_not_delete_does_not_stop_the_rest(caplog):
     assert channel._deleted == [ANCHOR_ID]
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_an_anchor_that_will_not_delete_is_logged_not_raised(caplog):
     """Raising here would abandon the repost half done."""
     anchor = _message(ANCHOR_ID)
@@ -304,13 +315,14 @@ async def test_an_anchor_that_will_not_delete_is_logged_not_raised(caplog):
     assert "could not delete" in caplog.text
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_label_names_what_failed_in_the_log(caplog):
     """The same helper takes down results, standings and verdicts alike, so the log has to say
-    which — otherwise a maintainer reading it cannot tell what is missing from the channel."""
-    channel = MagicMock(spec=discord.TextChannel)
-    channel.fetch_message = AsyncMock(
-        side_effect=discord.NotFound(MagicMock(), "gone")
-    )
+    which — otherwise a maintainer reading it cannot tell what is missing from the channel.
+    The anchor's delete is refused (Forbidden), and the warning names the "results" posting."""
+    anchor = _message(ANCHOR_ID)
+    anchor.delete = AsyncMock(side_effect=discord.Forbidden(MagicMock(), "no perms"))
+    channel = _delete_channel(anchor, [])
 
     with caplog.at_level("WARNING"):
         with in_a_job():
@@ -319,6 +331,7 @@ async def test_the_label_names_what_failed_in_the_log(caplog):
     assert "results" in caplog.text
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_it_returns_what_it_could_not_remove():
     """**A caller that must tell a league what is still standing can** (#189).
 
@@ -337,23 +350,17 @@ async def test_it_returns_what_it_could_not_remove():
     assert left == [ANCHOR_ID + 1]
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_message_already_gone_is_not_returned():
     """Deleted by hand, most often. Nothing of it is left to remove, so naming it to the league
-    as still standing would send a manager looking for a message that is not there."""
-    channel = MagicMock(spec=discord.TextChannel)
-    channel.fetch_message = AsyncMock(side_effect=discord.NotFound(MagicMock(), "gone"))
+    as still standing would send a manager looking for a message that is not there. Its delete
+    answers Unknown Message (NotFound)."""
+    anchor = _message(ANCHOR_ID)
+    anchor.delete = AsyncMock(side_effect=discord.NotFound(MagicMock(), "gone"))
+    channel = _delete_channel(anchor, [])
 
     with in_a_job():
         assert await _delete_posting(channel, ANCHOR_ID, [ANCHOR_ID], "verdict") == []
-
-
-async def test_a_message_it_cannot_fetch_is_returned():
-    """Forbidden on the fetch is the bot unable to read the channel, not the message gone."""
-    channel = MagicMock(spec=discord.TextChannel)
-    channel.fetch_message = AsyncMock(side_effect=discord.Forbidden(MagicMock(), "no perms"))
-
-    with in_a_job():
-        assert await _delete_posting(channel, ANCHOR_ID, [ANCHOR_ID], "verdict") == [ANCHOR_ID]
 
 
 # ---------------------------------------------------------------------------
@@ -362,20 +369,23 @@ async def test_a_message_it_cannot_fetch_is_returned():
 
 
 def _deletable_channel(messages: list):
-    """A channel whose `fetch_message` serves *messages* and records what was deleted."""
+    """A channel whose `get_partial_message` serves *messages* and records what was deleted; an
+    id it does not hold gives a message whose delete answers Unknown Message."""
     channel = MagicMock(spec=discord.TextChannel)
     by_id = {m.id: m for m in messages}
     deleted: list = []
 
-    async def _fetch(message_id):
-        if message_id not in by_id:
-            raise discord.NotFound(MagicMock(status=404), "unknown message")
-        return by_id[message_id]
+    def _partial(message_id):
+        if message_id in by_id:
+            return by_id[message_id]
+        gone = _message(message_id)
+        gone.delete = AsyncMock(side_effect=discord.NotFound(MagicMock(status=404), "unknown"))
+        return gone
 
     for message in messages:
         message.delete = AsyncMock(side_effect=lambda m=message: deleted.append(m.id))
 
-    channel.fetch_message = AsyncMock(side_effect=_fetch)
+    channel.get_partial_message = MagicMock(side_effect=_partial)
     channel._deleted = deleted
     return channel
 
@@ -406,6 +416,7 @@ def test_a_malformed_chunk_list_reads_as_nothing_recorded():
     assert _parse_ids('[1, "two"]') is None
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_recorded_messages_are_the_ones_deleted():
     """Exactly those, and in the order recorded."""
     messages = [_message(11), _message(12), _message(13)]
@@ -417,6 +428,7 @@ async def test_the_recorded_messages_are_the_ones_deleted():
     assert channel._deleted == [11, 12, 13]
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_posting_below_the_recorded_one_is_untouched():
     """**The regression this whole change exists to prevent** (#345).
 
@@ -436,6 +448,7 @@ async def test_a_posting_below_the_recorded_one_is_untouched():
     assert 13 not in channel._deleted and 14 not in channel._deleted
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_message_already_gone_does_not_stop_the_rest():
     """A posting half-deleted by hand must not leave the other half standing for ever."""
     messages = [_message(11), _message(13)]
@@ -447,6 +460,7 @@ async def test_a_message_already_gone_does_not_stop_the_rest():
     assert channel._deleted == [11, 13]
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_posting_with_nothing_recorded_loses_its_anchor_and_nothing_else():
     """**No guessing where nothing was recorded** (#345).
 
@@ -466,6 +480,7 @@ async def test_a_posting_with_nothing_recorded_loses_its_anchor_and_nothing_else
     channel.history.assert_not_called()
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_anchor_is_deleted_even_if_the_stored_list_omits_it():
     """Belt and braces on a leak that would be permanent (#345).
 
@@ -483,6 +498,7 @@ async def test_the_anchor_is_deleted_even_if_the_stored_list_omits_it():
     assert sorted(channel._deleted) == [11, 12]
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_anchor_is_not_deleted_twice_when_the_list_names_it():
     """The ordinary case, so the safeguard cannot become a double delete."""
     messages = [_message(11), _message(12)]
