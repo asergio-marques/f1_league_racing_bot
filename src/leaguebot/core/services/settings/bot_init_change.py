@@ -133,14 +133,14 @@ DRIVER_RESTART = (
     "Discord (Ctrl+R on desktop) before using them."
 )
 
-#: The four settings `/bot init` claims: the column, the reply's label, and the line's own key
+#: The four settings `/bot init` claims: the column, the reply's label, and the line's own name
 #: for it. The reply names each by its mention alone; the line adds a role's name beside its
 #: mention, a channel's mention being clickable and so self-naming.
 _SETTINGS = (
-    ("league_admin_role_id", "League admin role", "league_admin_role"),
-    ("interaction_role_id", "Interaction role", "interaction_role"),
-    ("interaction_channel_id", "Interaction channel", "interaction_channel"),
-    ("log_channel_id", "Log channel", "log_channel"),
+    ("league_admin_role_id", "League admin role", "league admin role"),
+    ("interaction_role_id", "Interaction role", "interaction role"),
+    ("interaction_channel_id", "Interaction channel", "interaction channel"),
+    ("log_channel_id", "Log channel", "log channel"),
 )
 
 #: The payload key holding a role's name, by column, for the line alone.

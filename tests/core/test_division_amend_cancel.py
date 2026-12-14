@@ -219,7 +219,6 @@ _HELD = (("Pro", 1, 555, ()), ("Am", 2, 556, ()))
 
 #: Pro and Am as `_divisions` reads them, before anything is changed.
 _STANDING = [("Pro", 1, 555), ("Am", 2, 556)]
-
 #: Each command as the log channel names it in a refusal.
 _RENAME = "`/division rename`"
 _AMEND = "`/division amend`"
@@ -295,13 +294,14 @@ def _amended(name: str, rows: list[tuple[str, int, int]]) -> str:
 
 
 def _rename_line(old: str, new: str) -> str:
-    """`/division rename`'s line in the log channel, word for word."""
-    return f"{NAMED} | /division rename | Success\n  old_name: {old}\n  new_name: {new}"
+    """`/division rename`'s line in the log channel, word for word: the name it now bears, with
+    the name it replaced (#803)."""
+    return f"{NAMED} | /division rename | Success\n  name: {new} (was {old})"
 
 
 def _amend_line(name: str, *given: str) -> str:
     """`/division amend`'s line in the log channel, word for word: *given* is each field asked
-    for, as the line states it."""
+    for, as the line states it, with the value it replaced (#803)."""
     return f"{NAMED} | /division amend | Success\n  division: {name}" + "".join(
         f"\n  {field}" for field in given
     )
@@ -358,7 +358,8 @@ async def test_a_division_rename_its_audit_entry_and_line_are_one_save(tmp_path)
     alone. Once it has, the season holds Elite (tier 1, role 555) and Am; one audit entry,
     `DIVISION_RENAMED`, by Admin, on the division, stamped with the queue's clock, records it as it
     stood (Pro, tier 1, role 555) and as it stands (Elite, tier 1, role 555); the log channel holds
-    today's success line alone, naming both names; and the acknowledgement is updated to today's
+    the success line alone, giving the name it bears, with the name it replaced,
+    "name: Elite (was Pro)" (#803); and the acknowledgement is updated to today's
     reply, word for word, the divisions listed by tier."""
     from tests.support.change_queue import run_queue, step_rows
     from tests.support.settings_league import audit_rows, last_said, log_lines, said
@@ -398,9 +399,10 @@ async def test_a_division_amendment_its_audit_entry_and_line_are_one_save(tmp_pa
     untouched; one audit entry, `DIVISION_AMENDED`, by Admin, on Pro, stamped with the queue's
     clock, records the division whole as it stood (Pro, tier 1, role 555) and as it stands (Pro,
     tier 3, role 555), the fields not amended included, so that it reads as the division's state
-    either side rather than as a difference; the log channel holds today's success line alone,
-    naming the tier and nothing else; and the acknowledgement is updated to today's reply, word for
-    word, the divisions listed by tier."""
+    either side rather than as a difference; the log channel holds the success line alone,
+    naming the tier and nothing else, with the tier it replaced, "tier: 3 (was 1)" (#803); and
+    the acknowledgement is updated to today's reply, word for word, the divisions listed by
+    tier."""
     from tests.support.change_queue import run_queue, step_rows
     from tests.support.settings_league import audit_rows, last_said, log_lines, said
 
@@ -423,7 +425,7 @@ async def test_a_division_amendment_its_audit_entry_and_line_are_one_save(tmp_pa
     assert entry["old_value"] == {"name": "Pro", "tier": 1, "mention_role_id": 555}
     assert entry["new_value"] == {"name": "Pro", "tier": 3, "mention_role_id": 555}
     assert entry["timestamp"] == NOW.isoformat()
-    assert await log_lines(league) == [_amend_line("Pro", "tier: 3")]
+    assert await log_lines(league) == [_amend_line("Pro", "tier: 3 (was 1)")]
     assert last_said(asked) == _amended("Pro", after)
 
 
@@ -431,18 +433,19 @@ async def test_a_division_amendment_its_audit_entry_and_line_are_one_save(tmp_pa
     "asked, after, given",
     [
         pytest.param(
-            {"new_name": "Elite"}, [("Elite", 1, 555), ("Am", 2, 556)], ("new_name: Elite",),
+            {"new_name": "Elite"}, [("Elite", 1, 555), ("Am", 2, 556)],
+            ("name: Elite (was Pro)",),
             id="a-new-name",
         ),
         pytest.param(
             {"role": (888, "Elite drivers")}, [("Pro", 1, 888), ("Am", 2, 556)],
-            ("role: Elite drivers",),
+            ("role: Elite drivers (was `<@&555>`)",),
             id="a-new-role-logged-by-name",
         ),
         pytest.param(
             {"new_name": "Elite", "tier": 3, "role": (888, "Elite drivers")},
             [("Am", 2, 556), ("Elite", 3, 888)],
-            ("new_name: Elite", "tier: 3", "role: Elite drivers"),
+            ("name: Elite (was Pro)", "tier: 3 (was 1)", "role: Elite drivers (was `<@&555>`)"),
             id="all-three-at-once",
         ),
     ],
@@ -453,8 +456,10 @@ async def test_each_field_of_a_division_is_amended_as_asked(tmp_path, asked, aft
     role, 888, named Elite drivers; or all three at once, Elite at tier 3 with role 888. The queue
     runs it. Pro holds what was given and every field not given as it was, so that no field slips
     into the save with a default; Am is untouched; one audit entry is written; the success line
-    names each field given and no other, the role by its name rather than its id; and the reply is
-    today's, word for word, naming the division by the name it had."""
+    names each field given and no other, the role by its name rather than its id, each with the
+    value it replaced, the role it replaced by its mention as the log channel writes it,
+    "`<@&555>`" (#803); and the reply is today's, word for word, naming the division by the name
+    it had."""
     from tests.support.change_queue import run_queue
     from tests.support.settings_league import audit_rows, last_said, log_lines
 
@@ -561,13 +566,13 @@ async def _approve_the_season(db) -> None:
         pytest.param(
             "amend", {"new_name": "elite"}, _amend_am_to_elite, None,
             "❌ A division named **elite** already exists.",
-            [("Pro", 1, 555), ("Elite", 2, 556)], [_amend_line("Am", "new_name: Elite")],
+            [("Pro", 1, 555), ("Elite", 2, 556)], [_amend_line("Am", "name: Elite (was Am)")],
             id="amend-a-second-amendment-onto-the-same-name",
         ),
         pytest.param(
             "amend", {"tier": 3}, _amend_am_to_tier_3, None,
             "⛔ A division with tier **3** already exists in this setup.",
-            [("Pro", 1, 555), ("Am", 3, 556)], [_amend_line("Am", "tier: 3")],
+            [("Pro", 1, 555), ("Am", 3, 556)], [_amend_line("Am", "tier: 3 (was 2)")],
             id="amend-a-second-amendment-onto-the-same-tier",
         ),
         pytest.param(
@@ -630,7 +635,13 @@ async def test_a_division_rename_or_amendment_is_judged_again_as_it_starts(
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.parametrize("command", ["rename", "amend"])
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("rename"),
+        pytest.param("amend"),
+    ],
+)
 async def test_a_division_rename_or_amendment_asked_again_while_it_waits_is_refused_as_a_repeat(
     tmp_path, command
 ):
@@ -652,7 +663,7 @@ async def test_a_division_rename_or_amendment_asked_again_while_it_waits_is_refu
         first, repeat = await ask(league), await ask(league)
     else:
         doing, what = _amending("Pro"), _AMEND
-        after, line = [("Am", 2, 556), ("Pro", 3, 555)], _amend_line("Pro", "tier: 3")
+        after, line = [("Am", 2, 556), ("Pro", 3, 555)], _amend_line("Pro", "tier: 3 (was 1)")
         first, repeat = await _ask_amend(league, tier=3), await _ask_amend(league, tier=3)
 
     assert said(first)[0].startswith(acknowledged(doing))

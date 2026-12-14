@@ -1488,7 +1488,7 @@ async def test_the_signup_window_is_closed_as_the_season_ends_before_the_driver_
     [line] = await _closed_lines(league)
     assert "<@" not in line, line
     assert [text for text in line.splitlines()[1:] if "returned" in text] == [
-        "  drivers_returned_to_not_signed_up: 1"
+        "  drivers returned to Not Signed Up: 1"
     ], line
     assert not await window_open(league)
     assert await _history(league) == []

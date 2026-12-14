@@ -28,6 +28,7 @@ import pytest
 from leaguebot.image.utils.date_formatting import (
     DATE_FORMATS,
     DEFAULT_DATE_FORMAT,
+    TIME_FORMAT_NAMES,
     TIME_FORMATS,
     format_date,
     format_date_and_time,
@@ -131,6 +132,15 @@ def test_the_clock(token, expected):
 
 def test_an_unknown_clock_falls_back_to_24_hour():
     assert format_time(SUNDAY, "37H") == SUNDAY.strftime(TIME_FORMATS["24H"])
+
+
+def test_every_clock_has_a_name_a_manager_reads():
+    """A clock format is shown, in the log and the choice list, by its name, never its code."""
+    assert TIME_FORMAT_NAMES == {
+        "24H": "24-hour (14:30)",
+        "12H": "12-hour (2:30 PM)",
+    }
+    assert sorted(TIME_FORMAT_NAMES) == sorted(TIME_FORMATS)
 
 
 def test_the_pair_names_the_zone_it_is_drawn_in():

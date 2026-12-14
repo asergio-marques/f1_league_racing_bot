@@ -1,9 +1,10 @@
 """Rendering a date and a time for a graphic, in the league's chosen format.
 
-One reader for ``DATE_FORMATS`` and ``TIME_FORMATS``. The calendar and the check-in call
-each carried a byte-identical copy of this, which is one more place for the two to drift
-apart than is useful — a format added to the table would otherwise have to be correct in
-two functions to be correct at all.
+Pure: it imports only ``datetime`` and ``zoneinfo``, and reads no database and touches no
+Discord object. It renders from ``DATE_FORMATS`` and ``TIME_FORMATS``. The calendar and the
+check-in call each carried a byte-identical copy of this, which is one more place for the
+two to drift apart than is useful — a format added to the table would otherwise have to be
+correct in two functions to be correct at all.
 
 Two tokens the pattern may carry are substituted before ``strftime`` is applied, because
 ``strftime`` cannot produce either portably:
@@ -56,11 +57,28 @@ TIME_FORMATS: dict[str, str] = {
     "24H": "%H:%M",
 }
 
+#: Time-format token -> the name the manager is shown for it, in the choice list and the log.
+TIME_FORMAT_NAMES: dict[str, str] = {
+    "24H": "24-hour (14:30)",
+    "12H": "12-hour (2:30 PM)",
+}
+
 #: What an unset or unrecognised setting falls back to. The weekday-carrying format is the
 #: default because a season run on the same weekday every second week makes the weekday
 #: the part of a date a driver reads for (FR-023).
 DEFAULT_DATE_FORMAT = "DDD_DD_MON_YYYY"
 DEFAULT_TIME_FORMAT = "24H"
+
+
+def format_name(column: str, code: object) -> str:
+    """A clock or date format by the name the manager chooses it by, never its stored code;
+    ``column`` is ``time_format`` or ``date_format``, and a code the tables do not know is given
+    as stored. The settings' log lines and the configuration view both name a format through it,
+    so that they cannot differ."""
+    code = str(code)
+    if column == "time_format":
+        return TIME_FORMAT_NAMES.get(code, code)
+    return DATE_FORMATS[code][1] if code in DATE_FORMATS else code
 
 
 def ordinal(day: int) -> str:

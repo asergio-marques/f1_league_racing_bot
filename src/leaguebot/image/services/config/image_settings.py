@@ -59,6 +59,7 @@ from leaguebot.image.models.image_constants import (
     TEMPLATE_LABELS,
 )
 from leaguebot.framework.utils.interaction_errors import failure_reply
+from leaguebot.framework.utils.log_lines import NOT_SET, replaced
 from leaguebot.image.services.config.image_config_service import (
     pfp_change_refusal,
     read_config_on,
@@ -81,7 +82,9 @@ from leaguebot.image.services.portraits.driver_portrait_service import (
     cancel_portrait_refresh,
     schedule_portrait_refresh,
 )
+from leaguebot.image.utils.date_formatting import format_name
 from leaguebot.image.utils.svg_document import off_the_loop
+from leaguebot.image.utils.svg_palette import normalise_slot
 
 if TYPE_CHECKING:
     import aiosqlite
@@ -165,6 +168,51 @@ def _with(saved: Saved, *details: str, advised: bool = False, **result: Any) -> 
     advice step planned after it (the queue plans it only where the save changed something)."""
     then = (PlannedStep(ADVISE),) if advised else ()
     return dataclasses.replace(saved, details=details, result=result, then=then)
+
+
+def _was_of(saved: Saved, key: str) -> Any:
+    """What the save's one audit entry records *key* as holding before it: None where it held
+    nothing. The entry says it from what to what, so no service hands the old value back."""
+    return saved.audits[0].old_value.get(key) if saved.audits else None
+
+
+def _given(
+    value: str, saved: Saved, key: str, words: Callable[[Any], str] = str
+) -> str:
+    """*value*, the line of a setting, with the value it replaced where the save changed it, given
+    by *words* ("not set" for a value never held); alone where it held it already."""
+    if not saved.changed:
+        return value
+    old = _was_of(saved, key)
+    return replaced(value, NOT_SET if old is None else words(old))
+
+
+def _enabled_words(value: Any) -> str:
+    return "enabled" if value else "disabled"
+
+
+def _on_words(value: Any) -> str:
+    return "on" if value else "off"
+
+
+def _colours_replaced(saved: Saved) -> dict[tuple[str, str], Any]:
+    """The colour each tier slot a save changed held before it, by division and slot; None is a
+    slot that held none. A slot found already holding its colour has no entry."""
+    return {
+        (str(audit.old_value["division"]), str(audit.old_value["slot"])): audit.old_value["colour"]
+        for audit in saved.audits
+    }
+
+
+def _colour_given(
+    division: str, slot: str, colour: str, was: Mapping[tuple[str, str], Any]
+) -> str:
+    """`slot = colour` with the colour it replaced, or alone where the slot held it already."""
+    line = f"{slot} = {colour}"
+    key = (division, normalise_slot(slot))
+    if key not in was:
+        return line
+    return replaced(line, NOT_SET if was[key] is None else str(was[key]))
 
 
 def _advice_after(run: Callable[[StepContext], Awaitable[StepResult]]) -> Mapping[str, After]:
@@ -276,7 +324,10 @@ def _directory(modules: "ModuleService") -> Setting:
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         value = str(payload["value"])
         saved = await set_field_on(db, str(payload["column"]), value)
-        return _with(saved, f"{label(payload)}: {value}", advised=True)
+        return _with(
+            saved, _given(f"{label(payload)}: {value}", saved, str(payload["column"])),
+            advised=True,
+        )
 
     async def advise(ctx: StepContext) -> StepResult:
         resolved = resolve_within_project_root(str(ctx.payload["value"]))
@@ -353,7 +404,9 @@ def _template_directory(modules: "ModuleService", config: "ImageConfigService") 
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         value = str(payload["value"])
         saved = await set_field_on(db, "template_directory", value)
-        return _with(saved, f"{TEMPLATE_DIRECTORY_LABEL}: {value}")
+        return _with(
+            saved, _given(f"{TEMPLATE_DIRECTORY_LABEL}: {value}", saved, "template_directory")
+        )
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         value = str(payload["value"])
@@ -404,7 +457,9 @@ def _template(modules: "ModuleService", config: "ImageConfigService") -> Setting
         value = str(payload["value"])
         label = TEMPLATE_LABELS[str(payload["column"])]
         saved = await set_field_on(db, str(payload["column"]), value)
-        return _with(saved, f"{label} template: {value}")
+        return _with(
+            saved, _given(f"{label} template: {value}", saved, str(payload["column"]))
+        )
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         value = str(payload["value"])
@@ -500,8 +555,8 @@ def _aspect(
 
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         saved = await set_aspect_on(db, str(payload["aspect"]), bool(payload["enabled"]))
-        shown = "enabled" if payload["enabled"] else "disabled"
-        return _with(saved, f"{label(payload)} image output: {shown}")
+        line = f"{label(payload)} image output: {_enabled_words(payload['enabled'])}"
+        return _with(saved, _given(line, saved, "enabled", _enabled_words))
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         if not results["save"]["changed"]:
@@ -569,9 +624,9 @@ def _presentation(modules: "ModuleService") -> Setting:
         value = str(payload["value"])
         saved = await set_field_on(db, column, value)
         name = _PRESENTATION[column][1]
-        if column == "time_zone":
-            return _with(saved, f"{name}: {value}")
-        return _with(saved, f"{name}: {shown(payload)} ({value})")
+        words = str if column == "time_zone" else (lambda old: format_name(column, old))
+        line = f"{name}: {value if column == 'time_zone' else shown(payload)}"
+        return _with(saved, _given(line, saved, column, words))
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         column = str(payload["column"])
@@ -624,7 +679,10 @@ def _fastest_lap_colour(
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         value = str(payload["value"])
         saved = await set_field_on(db, "fastest_lap_colour", value)
-        return _with(saved, f"Fastest-lap colour: {value}", advised=True)
+        return _with(
+            saved, _given(f"Fastest-lap colour: {value}", saved, "fastest_lap_colour"),
+            advised=True,
+        )
 
     async def advise(ctx: StepContext) -> StepResult:
         reading = await measure_fastest_lap_contrast(
@@ -669,7 +727,10 @@ def _per_tier(modules: "ModuleService", validity: "ImageValidityService") -> Set
 
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         saved = await set_flag_on(db, "per_tier_colour_enabled", bool(payload["enabled"]))
-        return _with(saved, f"Per-tier colours: {state(payload)}", advised=True)
+        line = f"Per-tier colours: {state(payload)}"
+        return _with(
+            saved, _given(line, saved, "per_tier_colour_enabled", _on_words), advised=True
+        )
 
     async def advise(ctx: StepContext) -> StepResult:
         lines = await colour_shortfall_lines(validity, bool(ctx.payload["enabled"]))
@@ -721,14 +782,15 @@ def _tier_colours(
         division = str(payload["division"])
         named = colours(payload)
         saved = await set_tier_colours_on(db, division, named)
+        was = _colours_replaced(saved)
         if payload["form"]:
             details = (
                 f"Tier colours: {division}",
-                *(f"{slot} = {colour}" for slot, colour in named.items()),
+                *(_colour_given(division, slot, colour, was) for slot, colour in named.items()),
             )
         else:
             ((slot, colour),) = named.items()
-            details = (f"Tier colour: {division} / {slot} = {colour}",)
+            details = (f"Tier colour: {division} / {_colour_given(division, slot, colour, was)}",)
         return _with(saved, *details, advised=True, written=len(saved.audits))
 
     async def advise(ctx: StepContext) -> StepResult:
@@ -813,11 +875,18 @@ def _tier_import(modules: "ModuleService") -> Setting:
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         blocks = list(payload["blocks"])
         audits: list[AuditRecord] = []
+        details: list[str] = []
         for block in blocks:
-            written = await set_tier_colours_on(db, str(block["division"]), block["colours"])
+            division = str(block["division"])
+            written = await set_tier_colours_on(db, division, block["colours"])
             audits.extend(written.audits)
+            was = _colours_replaced(written)
+            details.append(f"{division}:")
+            details += [
+                f"  {_colour_given(division, slot, colour, was)}"
+                for slot, colour in block["colours"].items()
+            ]
         passed_over = list(payload["passed_over"])
-        details = [f"{block['division']}: {len(block['colours'])} colour(s)" for block in blocks]
         if passed_over:
             details.append("passed over:")
             details += [f"  {problem}" for problem in passed_over]
@@ -952,7 +1021,7 @@ def _portraits(
         column = str(payload["column"])
         enabled = bool(payload["enabled"])
         saved = await set_flag_on(db, column, enabled)
-        shown = "enabled" if enabled else "disabled"
+        line = _given(f"{label(payload)}: {_enabled_words(enabled)}", saved, column, _enabled_words)
         stored = await read_config_on(db)
         daily_time = None if stored is None else stored.pfp_daily_time
         then: tuple[PlannedStep, ...] = ()
@@ -961,7 +1030,7 @@ def _portraits(
         elif enabled and column == "use_pfp" and stored is not None and stored.pfp_daily:
             then = (PlannedStep(ARM_DAILY),)
         return dataclasses.replace(
-            _with(saved, f"{label(payload)}: {shown}", daily_time=daily_time), then=then
+            _with(saved, line, daily_time=daily_time), then=then
         )
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
@@ -1000,9 +1069,16 @@ def _daily_portraits(
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
         time_of_day = str(payload["time"])
         saved = await set_daily_portraits_on(db, time_of_day)
-        return dataclasses.replace(
-            _with(saved, f"Time of day: {time_of_day} UTC"), then=(PlannedStep(ARM_DAILY),)
-        )
+        line = f"Time of day: {time_of_day} UTC"
+        if saved.changed:
+            # Updates found on already are refused before this runs, so the time replaced is
+            # the one stored while they were off, which never ran: they were off.
+            before = saved.audits[0].old_value
+            line = replaced(
+                line,
+                f"{before['pfp_daily_time']} UTC" if before["pfp_daily"] else "off",
+            )
+        return dataclasses.replace(_with(saved, line), then=(PlannedStep(ARM_DAILY),))
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         if not results["save"]["changed"]:

@@ -58,6 +58,20 @@ XML_30_20 = (
     '<position id="1">30</position><position id="2">20</position>'
     "</session></config>"
 )
+#: P1 30, P2 20 and a fastest-lap bonus of 2 with a limit of P8, for Standard's Feature Race.
+XML_30_20_FL = (
+    "<config><session><type>Feature Race</type>"
+    '<position id="1">30</position><position id="2">20</position>'
+    '<fastest-lap limit="8">2</fastest-lap>'
+    "</session></config>"
+)
+#: P1 30, P2 20 and a fastest-lap bonus of 2 naming no limit, for Standard's Feature Race.
+XML_30_20_FL_NO_LIMIT = (
+    "<config><session><type>Feature Race</type>"
+    '<position id="1">30</position><position id="2">20</position>'
+    "<fastest-lap>2</fastest-lap>"
+    "</session></config>"
+)
 XML_HELD = (
     "<config><session><type>Feature Race</type>"
     '<position id="1">25</position><position id="2">18</position>'
@@ -77,11 +91,14 @@ SEASONS = {
 
 
 async def _league(tmp_path: Any, *, season: str | None = None, attached: bool = True,
-                  amend: bool = False, staged: bool = False, others: tuple[str, ...] = ()) -> Any:
+                  amend: bool = False, staged: bool = False, others: tuple[str, ...] = (),
+                  fastest_lap: bool = True, fastest_lap_points: int = 1) -> Any:
     """The league of the module docstring, results alone on. *season* is None, "setup",
     "active" or "pending"; *attached* links `Standard` to it (an active one holding its points);
     *amend* turns amendment mode on, its store a copy of the season's points, and *staged* stages
-    P1 at 26 in it. *others* are further configurations, each holding no points."""
+    P1 at 26 in it. *others* are further configurations, each holding no points. Without
+    *fastest_lap*, `Standard`'s Feature Race holds no fastest-lap row at all; with it, a bonus of
+    *fastest_lap_points* limited to P10."""
     league = await settings_league(tmp_path, modules=("results",))
     async with get_connection(league.db_path) as db:
         await db.execute("INSERT INTO points_config_store (id, config_name) VALUES (1, ?)", (CONFIG,))
@@ -93,10 +110,12 @@ async def _league(tmp_path: Any, *, season: str | None = None, attached: bool = 
                 "VALUES (1, 'FEATURE_RACE', ?, ?)",
                 (position, points),
             )
-        await db.execute(
-            "INSERT INTO points_config_fl (config_id, session_type, fl_points, fl_position_limit) "
-            "VALUES (1, 'FEATURE_RACE', 1, 10)"
-        )
+        if fastest_lap:
+            await db.execute(
+                "INSERT INTO points_config_fl (config_id, session_type, fl_points, "
+                "fl_position_limit) VALUES (1, 'FEATURE_RACE', ?, 10)",
+                (fastest_lap_points,),
+            )
         if season is not None:
             status, stage = SEASONS[season]
             await db.execute(
@@ -287,7 +306,7 @@ CASES: dict[str, Case] = {
         f"Setting **Feature Race** position 1 to 26 pts in config **{CONFIG}**",
         f"✅ Set **Feature Race** position 1 → 26 pts in config **{CONFIG}**.",
         f"/results config session | Success\n  config: {CONFIG}\n"
-        "  session: Feature Race, position: 1, points: 26",
+        "  session: Feature Race, position: 1, points: 26 (was 25)",
         (("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 1, 25), _position(CONFIG, 1, 26)),),
         POINTS, [(1, 26), (2, 18)],
     ),
@@ -295,7 +314,8 @@ CASES: dict[str, Case] = {
         _slash("config_fl", "results config fl", name=CONFIG, session=FEATURE_RACE, points=2),
         f"Setting the fastest-lap bonus for **Feature Race** to 2 pts in config **{CONFIG}**",
         f"✅ Set fastest-lap bonus for **Feature Race** → 2 pts in config **{CONFIG}**.",
-        f"/results config fl | Success\n  config: {CONFIG}\n  session: Feature Race, fl_bonus: 2",
+        f"/results config fl | Success\n  config: {CONFIG}\n"
+        "  session: Feature Race, fastest-lap bonus: 2 point(s) (was 1 point(s))",
         (("POINTS_CONFIG_FL_SET", _fastest_lap(1, 10), _fastest_lap(2, 10)),),
         FL, [(2, 10)],
     ),
@@ -305,25 +325,58 @@ CASES: dict[str, Case] = {
         f"Setting the fastest-lap position limit for **Feature Race** to top 8 in config **{CONFIG}**",
         f"✅ Set fastest-lap position limit for **Feature Race** → top 8 eligible in config **{CONFIG}**.",
         f"/results config fl-plimit | Success\n  config: {CONFIG}\n"
-        "  session: Feature Race, fl_position_limit: 8",
+        "  session: Feature Race, fastest-lap position limit: top 8 (was top 10)",
         (("POINTS_CONFIG_FL_SET", _fastest_lap(1, 10), _fastest_lap(1, 8)),),
         FL, [(1, 8)],
+    ),
+    "config-fl-no-row": Case(
+        _slash("config_fl", "results config fl", name=CONFIG, session=FEATURE_RACE, points=2),
+        f"Setting the fastest-lap bonus for **Feature Race** to 2 pts in config **{CONFIG}**",
+        f"✅ Set fastest-lap bonus for **Feature Race** → 2 pts in config **{CONFIG}**.",
+        f"/results config fl | Success\n  config: {CONFIG}\n"
+        "  session: Feature Race, fastest-lap bonus: 2 point(s) (was 0 point(s))",
+        (("POINTS_CONFIG_FL_SET", _holds(fl_points=None, fl_position_limit=None),
+          _holds(fl_points=2, fl_position_limit=None)),),
+        FL, [(2, None)],
+        {"fastest_lap": False},
+    ),
+    "config-fl-plimit-no-row": Case(
+        _slash("config_fl_plimit", "results config fl-plimit", name=CONFIG, session=FEATURE_RACE,
+               limit=8),
+        f"Setting the fastest-lap position limit for **Feature Race** to top 8 in config **{CONFIG}**",
+        f"✅ Set fastest-lap position limit for **Feature Race** → top 8 eligible in config **{CONFIG}**.",
+        f"/results config fl-plimit | Success\n  config: {CONFIG}\n"
+        "  session: Feature Race, fastest-lap position limit: top 8 (was no limit)",
+        (("POINTS_CONFIG_FL_SET", _holds(fl_points=None, fl_position_limit=None),
+          _holds(fl_points=0, fl_position_limit=8)),),
+        FL, [(0, 8)],
+        {"fastest_lap": False},
     ),
     "config-bulk-session": Case(
         _form("config", "1, 30\n2, 20"),
         f"Setting 2 position(s) of **Feature Race** in config **{CONFIG}**",
         f"✅ Applied to config **{CONFIG}** (Feature Race):\n  P1 → 30 pts\n  P2 → 20 pts",
         f"/results config bulk-session | 2 change(s)\n  config: {CONFIG}, session: Feature Race\n"
-        "  P1 → 30 pts\n  P2 → 20 pts",
+        "  P1 → 30 pts (was 25 pts)\n  P2 → 20 pts (was 18 pts)",
         (("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 1, 25), _position(CONFIG, 1, 30)),
          ("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 2, 18), _position(CONFIG, 2, 20))),
         POINTS, [(1, 30), (2, 20)],
+    ),
+    "config-bulk-session-one-held": Case(
+        _form("config", "1, 30\n2, 18"),
+        f"Setting 2 position(s) of **Feature Race** in config **{CONFIG}**",
+        f"✅ Applied to config **{CONFIG}** (Feature Race):\n  P1 → 30 pts\n  P2 → 18 pts",
+        f"/results config bulk-session | 2 change(s)\n  config: {CONFIG}, session: Feature Race\n"
+        "  P1 → 30 pts (was 25 pts)\n  P2 → 18 pts",
+        (("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 1, 25), _position(CONFIG, 1, 30)),),
+        POINTS, [(1, 30), (2, 18)],
     ),
     "config-xml-import-form": Case(
         _form("xml", XML_30_20),
         f"Importing into config **{CONFIG}**",
         f"✅ Config **{CONFIG}** updated:\n  **Feature Race**: 2 position(s) updated",
-        f"/results config xml-import | Success\n  config: {CONFIG}\n  Feature Race: P1 30, P2 20",
+        f"/results config xml-import | Success\n  config: {CONFIG}\n"
+        "  Feature Race: P1 30 (was 25), P2 20 (was 18)",
         (("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 1, 25), _position(CONFIG, 1, 30)),
          ("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 2, 18), _position(CONFIG, 2, 20))),
         POINTS, [(1, 30), (2, 20)],
@@ -332,10 +385,50 @@ CASES: dict[str, Case] = {
         _file(XML_30_20),
         f"Importing into config **{CONFIG}**",
         f"✅ Config **{CONFIG}** updated:\n  **Feature Race**: 2 position(s) updated",
-        f"/results config xml-import | Success\n  config: {CONFIG}\n  Feature Race: P1 30, P2 20",
+        f"/results config xml-import | Success\n  config: {CONFIG}\n"
+        "  Feature Race: P1 30 (was 25), P2 20 (was 18)",
         (("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 1, 25), _position(CONFIG, 1, 30)),
          ("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 2, 18), _position(CONFIG, 2, 20))),
         POINTS, [(1, 30), (2, 20)],
+    ),
+    "config-xml-import-fastest-lap": Case(
+        _form("xml", XML_30_20_FL),
+        f"Importing into config **{CONFIG}**",
+        f"✅ Config **{CONFIG}** updated:\n  **Feature Race**: 2 position(s) updated\n"
+        "  **Feature Race** FL: 2 pts, limit P8",
+        f"/results config xml-import | Success\n  config: {CONFIG}\n"
+        "  Feature Race: P1 30 (was 25), P2 20 (was 18)\n"
+        "  Feature Race fastest lap: 2 pts, limit P8 (was 1 pts, limit P10)",
+        (("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 1, 25), _position(CONFIG, 1, 30)),
+         ("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 2, 18), _position(CONFIG, 2, 20)),
+         ("POINTS_CONFIG_FL_SET", _fastest_lap(1, 10), _fastest_lap(2, 8))),
+        FL, [(2, 8)],
+    ),
+    "config-xml-import-fastest-lap-no-limit": Case(
+        _form("xml", XML_30_20_FL_NO_LIMIT),
+        f"Importing into config **{CONFIG}**",
+        f"✅ Config **{CONFIG}** updated:\n  **Feature Race**: 2 position(s) updated\n"
+        "  **Feature Race** FL: 2 pts, limit P10",
+        f"/results config xml-import | Success\n  config: {CONFIG}\n"
+        "  Feature Race: P1 30 (was 25), P2 20 (was 18)\n"
+        "  Feature Race fastest lap: 2 pts, limit P10 (was 1 pts, limit P10)",
+        (("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 1, 25), _position(CONFIG, 1, 30)),
+         ("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 2, 18), _position(CONFIG, 2, 20)),
+         ("POINTS_CONFIG_FL_SET", _fastest_lap(1, 10), _fastest_lap(2, 10))),
+        FL, [(2, 10)],
+    ),
+    "config-xml-import-fastest-lap-held-no-limit": Case(
+        _form("xml", XML_30_20_FL_NO_LIMIT),
+        f"Importing into config **{CONFIG}**",
+        f"✅ Config **{CONFIG}** updated:\n  **Feature Race**: 2 position(s) updated\n"
+        "  **Feature Race** FL: 2 pts, limit P10",
+        f"/results config xml-import | Success\n  config: {CONFIG}\n"
+        "  Feature Race: P1 30 (was 25), P2 20 (was 18)\n"
+        "  Feature Race fastest lap: 2 pts, limit P10",
+        (("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 1, 25), _position(CONFIG, 1, 30)),
+         ("POINTS_CONFIG_SESSION_SET", _position(CONFIG, 2, 18), _position(CONFIG, 2, 20))),
+        FL, [(2, 10)],
+        {"fastest_lap_points": 2},
     ),
     "config-append": Case(
         _slash("config_append", "results config append", name=CONFIG),
@@ -363,7 +456,7 @@ CASES: dict[str, Case] = {
         _slash("amend_toggle", "results amend toggle"),
         "Turning amendment mode on",
         "✅ Amendment mode enabled. Modification store initialised.",
-        "/results amend toggle | Success\n  amendment_mode: enabled",
+        "/results amend toggle | Success\n  amendment mode: enabled (was disabled)",
         (("POINTS_AMENDMENT_MODE_SET",
           {"season_id": SEASON_ID, "amendment_active": False},
           {"season_id": SEASON_ID, "amendment_active": True}),),
@@ -374,7 +467,7 @@ CASES: dict[str, Case] = {
         _slash("amend_toggle", "results amend toggle"),
         "Turning amendment mode off",
         "✅ Amendment mode disabled.",
-        "/results amend toggle | Success\n  amendment_mode: disabled",
+        "/results amend toggle | Success\n  amendment mode: disabled (was enabled)",
         (("POINTS_AMENDMENT_MODE_SET",
           {"season_id": SEASON_ID, "amendment_active": True},
           {"season_id": SEASON_ID, "amendment_active": False}),),
@@ -398,7 +491,7 @@ CASES: dict[str, Case] = {
         f"Staging **{CONFIG}** Feature Race P1 → 27 pts",
         f"✅ Updated in modification store: **{CONFIG}** Feature Race P1 → 27 pts.",
         f"/results amend session | Success\n  config: {CONFIG}\n"
-        "  session: Feature Race, position: 1, points: 27",
+        "  session: Feature Race, position: 1, points: 27 (was 25)",
         (("POINTS_AMENDMENT_STAGED", _position(CONFIG, 1, 25, season_id=SEASON_ID),
           _position(CONFIG, 1, 27, season_id=SEASON_ID)),),
         STAGED, [(1, 27), (2, 18)],
@@ -408,7 +501,8 @@ CASES: dict[str, Case] = {
         _slash("amend_fl", "results amend fl", name=CONFIG, session=FEATURE_RACE, points=2),
         f"Staging **{CONFIG}** Feature Race FL bonus → 2 pts",
         f"✅ Updated in modification store: **{CONFIG}** Feature Race FL bonus → 2 pts.",
-        f"/results amend fl | Success\n  config: {CONFIG}\n  session: Feature Race, fl_bonus: 2",
+        f"/results amend fl | Success\n  config: {CONFIG}\n"
+        "  session: Feature Race, fastest-lap bonus: 2 point(s) (was 1 point(s))",
         (("POINTS_AMENDMENT_FL_STAGED",
           _holds(season_id=SEASON_ID, config=CONFIG, session_type="FEATURE_RACE", fl_points=1),
           _holds(season_id=SEASON_ID, config=CONFIG, session_type="FEATURE_RACE", fl_points=2)),),
@@ -421,7 +515,7 @@ CASES: dict[str, Case] = {
         f"Staging **{CONFIG}** Feature Race FL position limit → top 8",
         f"✅ Updated in modification store: **{CONFIG}** Feature Race FL position limit → top 8.",
         f"/results amend fl-plimit | Success\n  config: {CONFIG}\n"
-        "  session: Feature Race, fl_position_limit: 8",
+        "  session: Feature Race, fastest-lap position limit: top 8 (was top 10)",
         (("POINTS_AMENDMENT_FL_STAGED",
           _holds(season_id=SEASON_ID, config=CONFIG, fl_position_limit=10),
           _holds(season_id=SEASON_ID, config=CONFIG, fl_position_limit=8)),),
@@ -434,7 +528,7 @@ CASES: dict[str, Case] = {
         f"✅ Amended in modification store for config **{CONFIG}** (Feature Race):\n"
         "  P1 → 30 pts\n  P2 → 20 pts",
         f"/results amend bulk-session | 2 change(s)\n  config: {CONFIG}, session: Feature Race\n"
-        "  P1 → 30 pts\n  P2 → 20 pts",
+        "  P1 → 30 pts (was 25 pts)\n  P2 → 20 pts (was 18 pts)",
         (("POINTS_AMENDMENT_STAGED", _position(CONFIG, 1, 25, season_id=SEASON_ID),
           _position(CONFIG, 1, 30, season_id=SEASON_ID)),
          ("POINTS_AMENDMENT_STAGED", _position(CONFIG, 2, 18, season_id=SEASON_ID),
@@ -446,7 +540,8 @@ CASES: dict[str, Case] = {
         _slash("reserves_toggle", "results reserves toggle", division="Pro"),
         "Setting reserve visibility for **Pro** to **hidden**",
         "✅ Reserve visibility for **Pro** set to **hidden**.",
-        "/results reserves toggle | Success\n  division: Pro\n  reserves_in_standings: hidden",
+        "/results reserves toggle | Success\n  division: Pro\n"
+        "  reserves in standings: hidden (was visible)",
         (("RESERVES_IN_STANDINGS_SET", lambda old: old not in (None, ""),
           lambda new: new not in (None, "")),),
         RESERVES, [(0,)],
@@ -456,7 +551,8 @@ CASES: dict[str, Case] = {
         _slash("standings_keep", "results standings keep", rounds=ONLY_THE_LATEST),
         "Setting the standings channels to keep **only the latest** standings",
         "✅ The standings channels now keep **only the latest** standings.",
-        "/results standings keep | Success\n  standings_kept: only the latest",
+        "/results standings keep | Success\n"
+        "  standings kept: only the latest (was every round)",
         (("STANDINGS_KEPT_SET", {"standings_kept": "EVERY_ROUND"},
           {"standings_kept": "LATEST"}),),
         STANDINGS_KEPT, [("LATEST",)],
@@ -557,16 +653,50 @@ async def test_setting_a_fastest_lap_limit_saves_it_with_its_audit_entry_and_lin
     await _saves_with_record(tmp_path, CASES["config-fl-plimit"])
 
 
+@pytest.mark.parametrize("route", ["config-fl-no-row", "config-fl-plimit-no-row"])
+async def test_a_fastest_lap_set_where_the_session_held_none_gives_0_points_or_no_limit_replaced(
+    tmp_path, route
+):
+    """`/results config fl Standard Feature Race 2`, or `fl-plimit … 8`, where Standard's
+    Feature Race holds no fastest-lap row at all: the row is written (a bonus of 2 with no limit,
+    or no bonus with a limit of 8), one `POINTS_CONFIG_FL_SET` entry from nothing, and the Success
+    line gives what the setting replaced as "(was 0 point(s))" or "(was no limit)"."""
+    await _saves_with_record(tmp_path, CASES[route])
+
+
 async def test_a_bulk_paste_saves_its_positions_audit_entries_and_line_together(tmp_path):
-    """The bulk form pasting P1 30 and P2 20 into Standard's Feature Race: both saved, one
-    `POINTS_CONFIG_SESSION_SET` entry per position, and one "2 change(s)" line with both values."""
+    """The bulk form pasting P1 30 and P2 20 into Standard's Feature Race, which holds P1 25 and
+    P2 18: both saved, one `POINTS_CONFIG_SESSION_SET` entry per position, and one "2 change(s)"
+    line giving each value with the one it replaced. Pasting P1 30 and P2 18 instead: one entry,
+    for P1, and the line lists P2, already held, alone, as "P2 → 18 pts" (#803)."""
     await _saves_with_record(tmp_path, CASES["config-bulk-session"])
+    (tmp_path / "held").mkdir()
+    await _saves_with_record(tmp_path / "held", CASES["config-bulk-session-one-held"])
 
 
-@pytest.mark.parametrize("route", ["config-xml-import-form", "config-xml-import-file"])
+@pytest.mark.parametrize(
+    "route",
+    [
+        "config-xml-import-form",
+        "config-xml-import-file",
+        "config-xml-import-fastest-lap",
+        pytest.param("config-xml-import-fastest-lap-no-limit"),
+        "config-xml-import-fastest-lap-held-no-limit",
+    ],
+)
 async def test_an_xml_import_saves_its_values_audit_entries_and_line_together(tmp_path, route):
-    """An XML import of P1 30 and P2 20 into Standard's Feature Race, through the form and as an
-    attached file: both saved, an entry per position, and one Success line with the values."""
+    """An XML import of P1 30 and P2 20 into Standard's Feature Race, which holds P1 25, P2 18 and
+    a fastest-lap bonus of 1 limited to P10, through the form and as an attached file, and through
+    the form with a fastest-lap bonus of 2 limited to P8 as well: all saved, an entry per position,
+    one for the fastest lap only where the import names one, and one Success line giving each
+    value with the one it replaced, "Feature Race: P1 30 (was 25), P2 20 (was 18)" and "Feature
+    Race fastest lap: 2 pts, limit P8 (was 1 pts, limit P10)"; and with a fastest-lap bonus of 2
+    naming no limit, which keeps the row's P10, the reply giving "**Feature Race** FL: 2 pts, limit
+    P10", the limit kept, never an unlimited bonus, the line giving "Feature Race fastest lap: 2
+    pts, limit P10 (was 1 pts, limit P10)" and the entry the limit of 10 on both sides; and where
+    the Feature Race already holds a bonus of 2 limited to P10 and the import names 2 with no
+    limit, no fastest-lap entry, the same reply, and the line giving "Feature Race fastest lap: 2
+    pts, limit P10" alone, with no "(was …)" (#803)."""
     await _saves_with_record(tmp_path, CASES[route])
 
 

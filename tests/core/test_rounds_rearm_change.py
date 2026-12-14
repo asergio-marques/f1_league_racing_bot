@@ -112,7 +112,6 @@ async def _called_off(league: Any, *round_ids: int) -> None:
 
 # ── A division's rounds, and the season's ───────────────────────────────────────────
 
-
 async def test_re_arming_a_division_asks_one_re_arming_for_each_round_that_owes_work(tmp_path):
     """Results on. Pro's rounds 1 and 2 are called off; its rounds 3 and 4 are Not run. A league
     manager's `/round rearm` for Pro runs: it asks one re-arming of round 3 and one of round 4,
@@ -120,8 +119,9 @@ async def test_re_arming_a_division_asks_one_re_arming_for_each_round_that_owes_
     rounds of **Pro** again: round 3, round 4. Nothing was left to arm for round 1, round 2.",
     with no further reply for each round. The log channel gets one line for the request, "Manager
     | /round rearm | Success" naming both lists, then one line for each round as it is armed,
-    naming the round and "armed: timed work". Both re-armings run to their end, rounds 3 and 4
-    alone are armed, and nothing stops the queue."""
+    naming the round by its number and division, "round 3 in **Pro**", and "armed: timed work";
+    no line names a round's database id ("round_id"). Both re-armings run to their end, rounds 3
+    and 4 alone are armed, and nothing stops the queue."""
     league = await ongoing_league(tmp_path)
     await _called_off(league, R1, R2)
 
@@ -139,10 +139,11 @@ async def test_re_arming_a_division_asks_one_re_arming_for_each_round_that_owes_
     [summary] = [line for line in _lines(league, f"{MANAGER_NAMED} | /round rearm | Success")
                  if "round 3, round 4" in line]
     assert "round 1, round 2" in summary
-    for rid in (R3, R4):
+    for number in (3, 4):
         armed = [line for line in league.bot.log_channel.sent
-                 if f"round_id: {rid}" in line and "armed: timed work" in line]
+                 if f"\n  round {number} in **Pro**\n" in line and "armed: timed work" in line]
         assert len(armed) == 1, league.bot.log_channel.sent
+    assert not [line for line in league.bot.log_channel.sent if "round_id" in line]
 
 
 async def test_re_arming_the_season_arms_every_division_s_rounds(tmp_path):
@@ -150,9 +151,10 @@ async def test_re_arming_the_season_arms_every_division_s_rounds(tmp_path):
     Not run. A league admin's `/season rearm` runs: it asks one re-arming of each of the six
     rounds still to be run, across both divisions, and replies once, beginning "✅ Arming the
     timed work of 6 rounds of season 3 again". The log channel gets one line for the request,
-    "Admin | /season rearm | Success" naming no round_id, then one line for each of the six rounds
-    as it is armed, also "Admin | /season rearm | Success", naming the round's round_id and
-    "armed: timed work"; no line says "/round rearm | Success". All six rounds are armed, none of
+    "Admin | /season rearm | Success" naming the season's rounds, then one line for each of the six
+    rounds as it is armed, also "Admin | /season rearm | Success", naming the round by its number
+    and division, "round 3 in **Pro**" or "round 1 in **Am**", and "armed: timed work"; no line
+    names a round's database id ("round_id"), and none says "/round rearm | Success". All six rounds are armed, none of
     the called-off ones, and nothing stops the queue."""
     league = await ongoing_league(tmp_path)
     await _called_off(league, R1, R2)
@@ -166,11 +168,13 @@ async def test_re_arming_the_season_arms_every_division_s_rounds(tmp_path):
     assert _armed_rounds(league) == {R3, R4, *AM_ROUNDS}
     sent = league.bot.log_channel.sent
     season_lines = _lines(league, f"{ADMIN_NAMED} | /season rearm | Success")
-    assert len([line for line in season_lines if "round_id:" not in line]) == 1, sent
-    for rid in (R3, R4, *AM_ROUNDS):
+    assert len([line for line in season_lines if "\n  rounds of " in line]) == 1, sent
+    for number, division in ((3, "Pro"), (4, "Pro"), *((n, "Am") for n in range(1, 5))):
         armed = [line for line in season_lines
-                 if f"round_id: {rid}" in line and "armed: timed work" in line]
+                 if f"\n  round {number} in **{division}**\n" in line
+                 and "armed: timed work" in line]
         assert len(armed) == 1, sent
+    assert not [line for line in sent if "round_id" in line], sent
     assert len(season_lines) == 7, sent
     assert not [line for line in sent if "/round rearm | Success" in line], sent
 

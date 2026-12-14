@@ -20,6 +20,7 @@ from leaguebot.framework.models.change import StepFailedOnDiscord
 from leaguebot.core.services.rounds import track_service
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import league_guild
+from leaguebot.signup.models.signup_module import time_type_label
 from leaguebot.signup.services.signup_posting import post_standing_message
 from leaguebot.signup.services.signup_views import SignupButtonView
 from leaguebot.signup.services.window_close import close_time_ahead
@@ -75,7 +76,7 @@ async def post_information(
         parsed = datetime.fromisoformat(ahead)
         close_line = f"\n**Auto-closes:** {stamp(parsed)} ({stamp(parsed, 'R')})"
     role_line = f"\n\n{base_role.mention} — click below to sign up!" if base_role else ""
-    time_type = "Time Trial" if settings.time_type == "TIME_TRIAL" else "Short Qualification"
+    time_type = time_type_label(settings.time_type)
     embed = discord.Embed(
         title="🏁 Driver Signups Are Open!",
         description=(

@@ -202,8 +202,10 @@ async def test_detaching_is_refused_while_the_module_is_off(tmp_path):
 @pytest.mark.parametrize(
     "command,value,stored,phrase,logged",
     [
-        ("amend_fl", 2, (2, 10), "FL bonus → 2 pts", "fl_bonus: 2"),
-        ("amend_fl_plimit", 8, (1, 8), "FL position limit → top 8", "fl_position_limit: 8"),
+        ("amend_fl", 2, (2, 10), "FL bonus → 2 pts",
+         "session: Feature Race, fastest-lap bonus: 2 point(s) (was 1 point(s))"),
+        ("amend_fl_plimit", 8, (1, 8), "FL position limit → top 8",
+         "session: Feature Race, fastest-lap position limit: top 8 (was top 10)"),
     ],
 )
 async def test_the_modification_store_is_written(tmp_path, command, value, stored, phrase,

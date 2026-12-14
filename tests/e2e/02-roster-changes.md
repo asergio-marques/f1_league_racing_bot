@@ -192,7 +192,7 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
    - **Log:**
      ```
      <you> | /test-mode roster add-bulk | Success
-       drivers_added: 1
+       drivers added: 1
      ```
 
 7. **A driver in a confirmed seat.** **Do:** `/test-mode roster remove user_id:9000000000000000001`
@@ -222,19 +222,19 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
 10. **Do:** `/test-mode set-former-driver user:9000000000000000101 value:True`
 
     **Expect:**
-    - **Ack:** `Setting **Zoe Zimmer**'s former-driver flag to **True**`
+    - **Ack:** `Setting **Zoe Zimmer**'s former-driver flag to **yes**`
     - **Then:**
       ```
-      ✅ former_driver flag updated.
+      ✅ former-driver flag updated.
          User     : Zoe Zimmer
-         Old value: False
-         New value: True
+         Old value: no
+         New value: yes
       ```
     - **Log:**
       ```
       <you> | /test-mode set-former-driver | Success
         user: Zoe Zimmer (<@9000000000000000101>)
-        former_driver: False -> True
+        former driver: yes (was no)
       ```
 
 11. **A driver who carries the former-driver flag.** The flag counts as racing, but no result is
@@ -254,8 +254,7 @@ driver who holds a confirmed seat. The team list is fixed, but a team's role is 
     - **Log:**
       ```
       <you> | /test-mode roster remove | Success
-        driver: Yann Young
-        user_id: 9000000000000000046
+        driver: Yann Young (<@9000000000000000046>)
       ```
 
 13. **Signing up, with the window closed.** **Do:** `/test-mode roster sign-up-bulk`, paste the
@@ -739,7 +738,7 @@ cancelled, so this is Season #2.
     - **Log:**
       ```
       <you> | /test-mode toggle | Success
-        test_mode: enabled
+        test mode: enabled (was disabled)
       ```
 
 50. **The backup survived the cancellation.** **Do:** `/test-mode backup status`
@@ -911,7 +910,7 @@ would show the old one's nationality and answers.
     - **Log:**
       ```
       <you> | /test-mode roster add-bulk | Success
-        drivers_added: 3
+        drivers added: 3
       ```
     - **Posts:** nothing. The three are at Not Signed Up, like Emil Engel.
 
@@ -966,7 +965,7 @@ would show the old one's nationality and answers.
     - **Log:**
       ```
       <you> | /test-mode nationality | Success
-        test_mode_nationality: disabled
+        test-mode nationality: off (was on)
       ```
 
 66. **A nationality the switch does not collect, and a driver already made.** **Do:**
@@ -1002,7 +1001,7 @@ would show the old one's nationality and answers.
     - **Log:**
       ```
       <you> | /test-mode nationality | Success
-        test_mode_nationality: enabled
+        test-mode nationality: on (was off)
       ```
 
 68. **Do:** `/test-mode roster sign-up-bulk`, paste the following, and submit. Felix Fournier's
@@ -1022,7 +1021,7 @@ would show the old one's nationality and answers.
     - **Log:**
       ```
       <you> | /test-mode roster sign-up-bulk | Success
-        drivers_signed_up: 4
+        drivers signed up: 4
       ```
     - **Posts:** nothing. No signup channel, review panel or role: the helper records each
       signup with the default answers and approves it, leaving the driver Unassigned.
@@ -1104,7 +1103,7 @@ would show the old one's nationality and answers.
     - **Log:**
       ```
       <you> | /signup close | Success
-        drivers_returned_to_not_signed_up: 0
+        drivers returned to Not Signed Up: 0
       ```
     - Season #2 is now in placements.
 
@@ -1238,8 +1237,7 @@ by `roster add` or `add-bulk`, is removed.
     - **Log:**
       ```
       <you> | /test-mode roster remove | Success
-        driver: Dirk Dekker
-        user_id: 9000000000000000049
+        driver: Dirk Dekker (<@9000000000000000049>)
       ```
 
 ### Clearing a division

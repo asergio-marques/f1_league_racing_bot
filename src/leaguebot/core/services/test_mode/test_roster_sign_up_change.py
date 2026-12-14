@@ -179,7 +179,7 @@ def test_roster_sign_up_bulk_change(
             audits.extend(handed)
         line = (
             f"{ctx.named} | {SIGN_UP_BULK_COMMAND} | Success\n"
-            f"  drivers_signed_up: {len(judged.drivers)}"
+            f"  drivers signed up: {len(judged.drivers)}"
         )
         return StepResult(
             result={"saved": True, "signed_up": len(judged.drivers)},

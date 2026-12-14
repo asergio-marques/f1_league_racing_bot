@@ -97,6 +97,7 @@ from leaguebot.core.services.modules.hub_service import (
 )
 from leaguebot.framework.services.queue.setting_change import After, RENAMED_OUTCOME, Saved, Setting
 from leaguebot.framework.utils.league_server import league_guild
+from leaguebot.framework.utils.log_lines import NOT_SET, replaced
 
 if TYPE_CHECKING:
     from leaguebot.framework.utils.hooks import AwaitedHook
@@ -249,15 +250,17 @@ def _bot_setting(
         row = await cursor.fetchone()
         old_value = None if row is None else row[column]
         key = "role_id" if is_role else "channel_id"
+        line = f"{label.lower()}: {_mention(column, value)}"
         if is_role and old_value == value:
-            return Saved(changed=False, details=(f"{column}: {_mention(column, value)}",))
+            return Saved(changed=False, details=(line,))
         if not await config.set_core_setting_on(db, column, value):
             return Saved(changed=False)
         then = (PlannedStep(REAPPLY_HUB),) if is_role else ()
+        was = NOT_SET if old_value is None else _mention(column, int(old_value))
         return Saved(
             changed=True,
             audits=(AuditRecord(change_type, {key: old_value}, {key: value}),),
-            details=(f"{column}: {_mention(column, value)}",),
+            details=(replaced(line, was),),
             then=then,
         )
 
@@ -531,7 +534,8 @@ def _league_role_setting(
             return Saved(changed=False, details=(role_detail,))
         if not await config.set_core_setting_on(db, column, value):
             return Saved(changed=False)
-        details = [role_detail]
+        was = NOT_SET if current is None else f"<@&{current}>"
+        details = [replaced(role_detail, was)]
         then: list[PlannedStep] = []
         if is_base_role:
             then.append(PlannedStep(BASE_ROLE_CHANGED))
@@ -814,7 +818,12 @@ def hub_channel_setting(*, config: "ConfigService", channel_uses_read: "AwaitedH
         return Saved(
             changed=True,
             audits=(AuditRecord("HUB_CHANNEL_SET", {"channel_id": old_channel_id}, {"channel_id": value}),),
-            details=(f"channel: <#{value}>",),
+            details=(
+                replaced(
+                    f"channel: <#{value}>",
+                    NOT_SET if old_channel_id is None else f"<#{old_channel_id}>",
+                ),
+            ),
             result={"old_channel_id": old_channel_id, "old_message_id": old_message_id},
             then=(PlannedStep(RESTYLE_HUB), PlannedStep(REFRESH_HUB_PANEL)),
         )

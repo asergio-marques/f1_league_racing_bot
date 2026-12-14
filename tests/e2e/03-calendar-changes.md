@@ -377,7 +377,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Reply**, with **✅ Confirm** and **❌ Cancel**:
       ```
       **Amend Round 1** in division **Division 1**:
-        • `scheduled_at` → `<the moment given, as YYYY-MM-DD HH:MM:SS>`
+        • `time` → <t:<unix time: the moment given>:F>
       ⚠️ The check-in call for that moment is already due, so it will be posted at once.
       ```
       No call has been posted for this round, so confirmed, the amendment would post one at
@@ -401,7 +401,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Reply**, with **✅ Confirm** and **❌ Cancel**:
       ```
       **Amend Round 2** in division **Division 1**:
-        • `scheduled_at` → `<YEAR+1>-03-22 20:00:00`
+        • `time` → <t:<unix time: <YEAR+1>-03-22 20:00 UTC>:F>
       ```
       Nothing beneath it: no forecast is drawn, so weather notes nothing, and every check-in
       window falls in the future, so attendance warns of nothing.
@@ -438,8 +438,8 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Log:**
       ```
       <you> | /round amend | Success
-        round 2 (round_id: <id: Division 1's Hungaroring round>)
-        scheduled_at: <YEAR+1>-03-08T20:00:00 → <YEAR+1>-03-22T20:00:00
+        round 2 in **Division 1**
+        time: <t:<unix time: <YEAR+1>-03-22 20:00 UTC>:F> (was <t:<unix time: <YEAR+1>-03-08 20:00 UTC>:F>)
       ```
       The line names the round by the number it bore when the amendment was asked.
     - **Posts:** none. No forecast was drawn and no call posted, so nothing is withdrawn or
@@ -489,8 +489,8 @@ ways out, then the amendments: two go through, and one is refused for the moment
     - **Log:**
       ```
       <you> | /round amend | Success
-        round 1 (round_id: <id: Division 2's Monza round>)
-        format: Normal → Sprint
+        round 1 in **Division 2**
+        format: Sprint (was Normal)
       ```
     - **Posts:** none.
 
@@ -563,7 +563,7 @@ channel. This part needs one channel the Fixture does not hold.
       ```
       <you> | /division calendar-channel | Success
         division: Division 1
-        channel: #d1-calendar-new
+        channel: #d1-calendar-new (was <#<d1-calendar id>>)
       ```
     - **Posts:** none, in either channel.
 
@@ -673,7 +673,7 @@ round has started cannot be reached with a round dated a year ahead.
       ```
       <you> | /attendance test rsvp | Success
         division: Division 1
-        round_id: <id: Division 1's round 1>
+        round: 1
         updates: 3
         changes: `9000000000000000001` → accepted, `9000000000000000002` → declined, `9000000000000000003` → tentative
       ```
@@ -684,7 +684,7 @@ round has started cannot be reached with a round dated a year ahead.
     - **Reply**, with **✅ Confirm** and **❌ Cancel**:
       ```
       **Amend Round 1** in division **Division 1**:
-        • `track_name` → `Suzuka International Racing Course`
+        • `track` → `Suzuka International Racing Course`
 
       ⚠️ This will withdraw and redraw Phase 1 for this round.
       ```
@@ -725,8 +725,8 @@ round has started cannot be reached with a round dated a year ahead.
     - **Log:**
       ```
       <you> | /round amend | Success
-        round 1 (round_id: <id: Division 1's round 1>)
-        track: Silverstone Circuit → Suzuka International Racing Course
+        round 1 in **Division 1**
+        track: Suzuka International Racing Course (was Silverstone Circuit)
       ```
       and no further line: the call's take-down, the forecast's deletion and the notice write none.
 

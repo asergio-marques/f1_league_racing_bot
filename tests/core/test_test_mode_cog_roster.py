@@ -216,6 +216,7 @@ async def _signed_up(cog, driver, nationality) -> None:
 
 #: The switch the command flips, as its audit entry names it, and that entry's change type.
 _FLAG = "test_mode_nationality_required"
+
 _AUDIT_TYPE = "TEST_MODE_NATIONALITY_SET"
 
 #: The league admin who runs the command, as a log line names them, the mention wrapped so it
@@ -301,7 +302,8 @@ class TestTheNationalityCommand:
         once the queue has run it the switch is on again, a second audit entry recording
         off → on; the replies read "OFF", saying the signup wizard does not ask it and graphics
         draw no flag at all, and then "ON", saying the signup wizard asks a fake driver's
-        nationality, and the lines "disabled" and then "enabled", word for word."""
+        nationality, and the lines "off (was on)" and then "on (was off)", word for word
+        (#803)."""
         first, repeat, again = _asks(league), _asks(league), _asks(league)
 
         await _ask_nationality(league, first)
@@ -342,8 +344,8 @@ class TestTheNationalityCommand:
             f"⛔ `/test-mode nationality` refused for {_NAMED} — Turning test-mode nationality "
             "off has already been asked for and has not started yet, so it was not asked for "
             "again.",
-            f"{_NAMED} | /test-mode nationality | Success\n  test_mode_nationality: disabled",
-            f"{_NAMED} | /test-mode nationality | Success\n  test_mode_nationality: enabled",
+            f"{_NAMED} | /test-mode nationality | Success\n  test-mode nationality: off (was on)",
+            f"{_NAMED} | /test-mode nationality | Success\n  test-mode nationality: on (was off)",
         ]
 
     async def test_a_switch_already_where_it_was_asked_to_go_is_answered_nothing_changed(
@@ -353,7 +355,8 @@ class TestTheNationalityCommand:
         acknowledged as turning it off; before the queue runs it, the switch is already turned
         off, as a change of the same asked earlier would leave it. When the queue runs it, nothing
         is saved and nothing audited: Admin's reply becomes "Nothing changed", word for word, and
-        the log channel takes a "Nothing changed" line in the place of a success line."""
+        the log channel takes a "Nothing changed" line in the place of a success line, naming
+        the switch in words and its value alone, with no value replaced (#803)."""
         interaction = _asks(league)
 
         await _ask_nationality(league, interaction)
@@ -370,7 +373,7 @@ class TestTheNationalityCommand:
         assert await audit_rows(league.db_path) == []
         assert _lines(league) == [
             f"{_NAMED} | /test-mode nationality | Nothing changed\n"
-            "  test_mode_nationality: disabled"
+            "  test-mode nationality: off"
         ]
         assert await stopped_job(league.db_path) is None
 
@@ -395,7 +398,8 @@ class TestTheNationalityCommand:
         answered at once with the queue's acknowledgement, naming the change's first job, and
         nothing is written until the queue runs it. Once it has, the acknowledgement reads the
         reply, "OFF", saying the signup wizard does not ask it and graphics draw no flag at all,
-        word for word, and the log channel takes the one line, word for word."""
+        word for word, and the log channel takes the one line, naming the switch in words with
+        the value it replaced (#803)."""
         interaction = _asks(league)
 
         await _ask_nationality(league, interaction)
@@ -416,7 +420,7 @@ class TestTheNationalityCommand:
             "The signup wizard does not ask it, and graphics draw no flag at all."
         )
         assert _lines(league) == [
-            f"{_NAMED} | /test-mode nationality | Success\n  test_mode_nationality: disabled"
+            f"{_NAMED} | /test-mode nationality | Success\n  test-mode nationality: off (was on)"
         ]
 
     @pytest.mark.parametrize("configured", [True, False], ids=["test_mode_off", "unconfigured"])

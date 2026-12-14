@@ -554,7 +554,8 @@ async def test_the_audit_records_the_channel_being_replaced(tmp_path):
 
 async def test_the_weather_channel_is_logged_as_weather_channel(tmp_path):
     """A log line names the member, the command and its outcome, and the command is the one a
-    league now types: `/weather channel`. It is the log channel's only line, word for word."""
+    league now types: `/weather channel`. It is the log channel's only line, word for word, giving
+    the channel set and, Division 1 holding none before, "(was not set)" (#803)."""
     db_path = await _make_db(tmp_path)
     cog = await _make_cog(db_path)
 
@@ -563,7 +564,7 @@ async def test_the_weather_channel_is_logged_as_weather_channel(tmp_path):
     assert _lines(cog) == [
         f"{NAMED} | /weather channel | Success\n"
         "  division: Division 1\n"
-        "  channel: #forecasts"
+        "  channel: #forecasts (was not set)"
     ]
 
 
@@ -663,7 +664,9 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
     #forecasts, then, before the queue runs, for #weather, and is acknowledged for each. Each
     change reads the channel it replaces as it saves: the first is told its channel was set and
     records none replaced, the second is told its channel was updated and records #forecasts
-    replaced, and Division 1 is left with #weather."""
+    replaced, and Division 1 is left with #weather. The log channel holds a line for each: the
+    first's giving "(was not set)", the second's the channel it replaced by its mention,
+    "(was <#770001>)" (#803)."""
     db_path = await _make_db(tmp_path)
     cog = await _make_cog(db_path)
     first, second = _interaction(cog), _interaction(cog)
@@ -690,6 +693,12 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
          {"channel_type": "weather", "channel_id": OTHER_CHANNEL_ID}),
     ]
     assert await _forecast_channel(db_path) == OTHER_CHANNEL_ID
+    assert _lines(cog) == [
+        f"{NAMED} | /weather channel | Success\n"
+        "  division: Division 1\n"
+        f"  channel: {channel}"
+        for channel in ("#forecasts (was not set)", f"#weather (was <#{CHANNEL_ID}>)")
+    ]
 
 
 async def test_the_same_change_asked_again_while_it_waits_is_refused_as_a_repeat(tmp_path):
@@ -724,7 +733,7 @@ async def test_the_same_change_asked_again_while_it_waits_is_refused_as_a_repeat
         _refusal_line(repeated),
         f"{NAMED} | /weather channel | Success\n"
         "  division: Division 1\n"
-        "  channel: #forecasts",
+        "  channel: #forecasts (was not set)",
     ]
 
 

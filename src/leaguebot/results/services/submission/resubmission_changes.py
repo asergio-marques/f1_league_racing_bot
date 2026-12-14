@@ -35,7 +35,6 @@ penalties, pardons and approval message in memory once the queue has accepted th
 from __future__ import annotations
 
 import dataclasses
-import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -58,10 +57,12 @@ from leaguebot.framework.services.queue.change_types import (
 )
 from leaguebot.core.services.seasons import season_service
 from leaguebot.results.services.submission import result_submission_service as submissions
+from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.review import review_open_change
+from leaguebot.results.services.review.verdict_announcement_service import describe_penalty
 from leaguebot.results.services.review.review_posting import DELETE_MESSAGE, posting_steps
 from leaguebot.results.services.review.review_message_parts import standing_parts
-from leaguebot.results.services.review.review_state import ReadServerConfig
+from leaguebot.results.services.review.review_state import PARDON_LABELS, ReadServerConfig
 from leaguebot.results.services.submission.submission_changes import ALL_CANCELLED_KIND
 from leaguebot.results.services.submission.submission_turn_change import SWAP_KIND
 from leaguebot.results.services.submission.submission_steps import (
@@ -168,18 +169,34 @@ def _plan(payload: dict[str, Any]) -> tuple[PlannedStep, ...]:
     return tuple(steps)
 
 
+#: How the resubmission is named in the log channel, as the review's other lines name the button.
+_BUTTON = "the \u201cResubmit Initial Results\u201d button"
+
+
 def _started_line(named: str, payload: dict[str, Any]) -> str:
-    """The resubmission's log line. Its JSON shows a justification's characters as written, an
-    accent or an emoji included, since a manager reads it in Discord, where an escape shows as
-    its code."""
-    return (
-        f"{named} | RESULTS_RESUBMISSION | Started\n"
-        f"  round_id: {payload['round_id']} ({payload['division_name']})\n"
-        f"  discarded_count: {len(payload['discarded'])}\n"
-        f"  discarded: {json.dumps(payload['discarded'], ensure_ascii=False)}\n"
-        f"  discarded_pardons_count: {len(payload['discarded_pardons'])}\n"
-        f"  discarded_pardons: {json.dumps(payload['discarded_pardons'], ensure_ascii=False)}"
-    )
+    """The resubmission's log line: the button, the round by its number and division, and what
+    the press discards, a line apiece in the words a verdict uses (the driver, the session and
+    the sanction; the driver, the pardon's label as the review names it and the justification). A
+    justification is shown as it was written, an accent or an emoji included, between quotation
+    marks, since a manager reads it in Discord."""
+    penalties = [
+        f"    <@{penalty['driver_user_id']}> \u2014 {SessionType(penalty['session_type']).label()}: "
+        f"{describe_penalty(penalty['penalty_type'], penalty['penalty_seconds'])}"
+        for penalty in payload["discarded"]
+    ]
+    pardons = [
+        f"    <@{pardon['driver_user_id']}> \u2014 {PARDON_LABELS[pardon['pardon_type']]}: "
+        f"\u201c{pardon['justification']}\u201d"
+        for pardon in payload["discarded_pardons"]
+    ]
+    return "\n".join([
+        f"{named} | {_BUTTON} | Started",
+        f"  round: {payload['round_number']} ({payload['division_name']})",
+        f"  penalties discarded: {len(penalties)}",
+        *penalties,
+        f"  pardons discarded: {len(pardons)}",
+        *pardons,
+    ])
 
 
 def resubmission_start_change(*, queue: ChangeQueue, server_config: ReadServerConfig) -> ChangeType:

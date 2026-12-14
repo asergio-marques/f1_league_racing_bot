@@ -37,7 +37,7 @@ from leaguebot.framework.models.change import Verdict
 from leaguebot.framework.services.queue.change_types import CheckContext
 from leaguebot.core.models.season import SeasonStatus
 from leaguebot.framework.services.queue.setting_change import NOTHING_SAVED, SAVE, Saved, Setting
-from leaguebot.framework.utils.log_lines import refuse
+from leaguebot.framework.utils.log_lines import NOT_SET, refuse, replaced
 from leaguebot.core.utils.season_gate import stage_refusal
 from leaguebot.results.models.points_config import SessionType
 from leaguebot.results.services.publishing import results_post_service
@@ -166,6 +166,67 @@ def _session(payload: dict[str, Any]) -> SessionType:
     return SessionType(str(payload["session"]))
 
 
+def points_replaced(saved: Saved) -> dict[tuple[str, int], int | None]:
+    """What each position a save changed paid before it, by session value and position.
+
+    Read from the save's own audit entries, which record each position from what to what, so no
+    service has to hand the old value back: `None` is a position that held no points. A position
+    the save found already paying what was asked has no entry here and is logged alone. Shared by
+    the configuration's save and the amendment store's, whose entries have the one shape.
+    """
+    return {
+        (str(audit.old_value["session_type"]), int(audit.old_value["position"])):
+            audit.old_value["points"]
+        for audit in saved.audits
+        if "position" in audit.old_value
+    }
+
+
+def fastest_lap_replaced(saved: Saved) -> dict[str, tuple[int | None, int | None]]:
+    """The bonus and limit each session's fastest-lap row held before a save changed it, by
+    session value; `(None, None)` is a session with no row. Read from the audit entries, as
+    :func:`points_replaced` is."""
+    return {
+        str(audit.old_value["session_type"]):
+            (audit.old_value["fl_points"], audit.old_value["fl_position_limit"])
+        for audit in saved.audits
+        if "fl_points" in audit.old_value
+    }
+
+
+def points_given(
+    value: str, was: Mapping[tuple[str, int], int | None], key: tuple[str, int], unit: str = ""
+) -> str:
+    """*value* for the position *key*, with the points it replaced where the save changed it
+    ("not set" for a position that held none), or alone where it held them already."""
+    if key not in was:
+        return value
+    old = was[key]
+    return replaced(value, NOT_SET if old is None else f"{old}{unit}")
+
+
+def fastest_lap_detail(
+    session: SessionType,
+    saved: Saved,
+    *,
+    fl_points: int | None = None,
+    fl_position_limit: int | None = None,
+) -> str:
+    """The line of a fastest-lap setting, the bonus or the limit it set, with the one it replaced
+    where the save changed it: a session with no row held a bonus of 0 and no limit."""
+    before = fastest_lap_replaced(saved).get(session.value)
+    if fl_points is not None:
+        value = f"fastest-lap bonus: {fl_points} point(s)"
+        was = None if before is None else f"{before[0] or 0} point(s)"
+    else:
+        value = f"fastest-lap position limit: top {fl_position_limit}"
+        was = None if before is None else (
+            "no limit" if before[1] is None else f"top {before[1]}"
+        )
+    line = f"session: {session.label()}, {value}"
+    return line if was is None else replaced(line, was)
+
+
 def _nothing_changed(reply: str) -> str:
     return f"\u2139\ufe0f {reply}"
 
@@ -200,8 +261,14 @@ def _config_points(modules: "ModuleService") -> Setting:
         name = str(payload["config"])
         pairs = [(int(position), int(points)) for position, points in payload["pairs"]]
         saved = await points_config_service.config_points_on(db, name, session, pairs)
+        was = points_replaced(saved)
         if payload.get("bulk"):
-            values = tuple(f"P{position} \u2192 {points} pts" for position, points in pairs)
+            values = tuple(
+                points_given(
+                    f"P{position} \u2192 {points} pts", was, (session.value, position), " pts"
+                )
+                for position, points in pairs
+            )
             return dataclasses.replace(
                 saved,
                 # A paste of values all held writes nothing, and is recorded as that.
@@ -213,7 +280,10 @@ def _config_points(modules: "ModuleService") -> Setting:
             saved,
             details=(
                 f"config: {name}",
-                f"session: {session.label()}, position: {position}, points: {points}",
+                points_given(
+                    f"session: {session.label()}, position: {position}, points: {points}",
+                    was, (session.value, position),
+                ),
             ),
         )
 
@@ -313,15 +383,15 @@ def _config_fastest_lap(modules: "ModuleService") -> Setting:
             saved = await points_config_service.config_fastest_lap_on(
                 db, name, session, fl_points=int(payload["fl_points"])
             )
-            value = f"fl_bonus: {payload['fl_points']}"
+            detail = fastest_lap_detail(session, saved, fl_points=int(payload["fl_points"]))
         else:
             saved = await points_config_service.config_fastest_lap_on(
                 db, name, session, fl_position_limit=int(payload["fl_position_limit"])
             )
-            value = f"fl_position_limit: {payload['fl_position_limit']}"
-        return dataclasses.replace(
-            saved, details=(f"config: {name}", f"session: {session.label()}, {value}")
-        )
+            detail = fastest_lap_detail(
+                session, saved, fl_position_limit=int(payload["fl_position_limit"])
+            )
+        return dataclasses.replace(saved, details=(f"config: {name}", detail))
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
         label = _session(payload).label()
@@ -390,17 +460,30 @@ def _config_import(modules: "ModuleService") -> Setting:
             return Verdict.refuse(_not_found(name))
         return Verdict.go()
 
-    def value_lines(payload: dict[str, Any]) -> list[str]:
-        """The values set, beneath the line, as "The record of what changed" asks."""
+    def fastest_lap_words(points: int | None, limit: int | None) -> str:
+        return f"{points or 0} pts" + (f", limit P{limit}" if limit is not None else "")
+
+    def value_lines(payload: dict[str, Any], saved: Saved) -> list[str]:
+        """The values set, beneath the line, as "The record of what changed" asks, each with the
+        one it replaced where the import changed it."""
+        was = points_replaced(saved)
+        was_fl = fastest_lap_replaced(saved)
+        held_fl = saved.result["fastest_laps"]
         lines = []
         for session, pairs in payload["positions"].items():
             lines.append(
                 f"{SessionType(session).label()}: "
-                + ", ".join(f"P{position} {points}" for position, points in sorted(pairs))
+                + ", ".join(
+                    points_given(f"P{position} {points}", was, (session, int(position)))
+                    for position, points in sorted(pairs)
+                )
             )
         for session, (points, limit) in payload["fastest_laps"].items():
-            limit_text = f", limit P{limit}" if limit is not None else ""
-            lines.append(f"{SessionType(session).label()} fastest lap: {points} pts{limit_text}")
+            points, limit = held_fl[session]
+            line = f"{SessionType(session).label()} fastest lap: {fastest_lap_words(points, limit)}"
+            if session in was_fl:
+                line = replaced(line, fastest_lap_words(*was_fl[session]))
+            lines.append(line)
         return lines
 
     async def save(db: "aiosqlite.Connection", payload: dict[str, Any]) -> Saved:
@@ -426,7 +509,7 @@ def _config_import(modules: "ModuleService") -> Setting:
         return dataclasses.replace(
             saved,
             outcome="Success" if saved.changed else None,
-            details=(f"config: {name}", *value_lines(payload)),
+            details=(f"config: {name}", *value_lines(payload, saved)),
         )
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:
@@ -438,7 +521,11 @@ def _config_import(modules: "ModuleService") -> Setting:
         lines: list[str] = []
         for session, pairs in payload["positions"].items():
             lines.append(f"  **{SessionType(session).label()}**: {len(pairs)} position(s) updated")
+        # An import naming no limit keeps the row's: the reply gives the limit the row holds.
+        kept = results[SAVE].get("fastest_laps", {})
         for session, (points, limit) in payload["fastest_laps"].items():
+            if session in kept:
+                points, limit = kept[session]
             limit_text = f", limit P{limit}" if limit is not None else ""
             lines.append(f"  **{SessionType(session).label()}** FL: {points} pts{limit_text}")
         if payload["warnings"]:
@@ -606,12 +693,12 @@ def _reserves(modules: "ModuleService", seasons: "SeasonService") -> Setting:
         saved = await results_post_service.set_reserves_in_standings_on(
             db, int(payload["division_id"]), shown
         )
+        # A division's flag is binary, so a change is a change from the other state.
+        line = f"reserves in standings: {'visible' if shown else 'hidden'}"
+        if saved.changed:
+            line = replaced(line, "hidden" if shown else "visible")
         return dataclasses.replace(
-            saved,
-            details=(
-                f"division: {payload['division']}",
-                f"reserves_in_standings: {'visible' if shown else 'hidden'}",
-            ),
+            saved, details=(f"division: {payload['division']}", line)
         )
 
     def reply(payload: dict[str, Any], results: Mapping[str, dict[str, Any]]) -> str:

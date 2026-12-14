@@ -367,7 +367,8 @@ async def test_a_role_asked_ahead_of_the_confirmation_is_saved_before_the_season
     as an ordinary change of a season still in configuration, with no "replaced" detail and given
     to nobody; then the confirmation, judged as it starts, finds the league's roles changed since
     the review and is refused in the press's words, the season left in configuration with nothing
-    kept or audited. Nothing lands between the role's check and its save (S13b's gap)."""
+    kept or audited. Nothing lands between the role's check and its save (S13b's gap). The role's
+    line gives the role 820 it replaced (#803)."""
     from leaguebot.core.cogs.bot_cog import BotCog
     from leaguebot.core.services.seasons.season_review_changes import TAKE_DOWN
     from tests.support.change_queue import tier_member
@@ -399,7 +400,10 @@ async def test_a_role_asked_ahead_of_the_confirmation_is_saved_before_the_season
         "SELECT * FROM audit_entries WHERE change_type = 'DRIVER_ROLE_SET'")) == 1
     [role_line] = [unruled(line) for line in league.bot.log_channel.sent
                    if "| /bot driver-role | Success" in line]
-    assert role_line == "Admin (`<@77>`) | /bot driver-role | Success\n  role: Stewards (`<@&821>`)"
+    assert role_line == (
+        "Admin (`<@77>`) | /bot driver-role | Success\n"
+        "  role: Stewards (`<@&821>`) (was `<@&820>`)"
+    )
     assert league.granted == {}
     assert last_said(asked) == "✅ **Driver role** set to <@&821>."
     assert await _stage(league) == "CONFIGURATION"

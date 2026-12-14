@@ -13,7 +13,7 @@ Commands:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import discord
@@ -28,7 +28,11 @@ from leaguebot.core.services.cancellations.cancellation_changes import (
     ROUND_REARM,
     cancellation_holding_amendment,
 )
-from leaguebot.core.services.rounds.round_amend_change import ROUND_AMEND, payload_changes
+from leaguebot.core.services.rounds.round_amend_change import (
+    ROUND_AMEND,
+    field_name,
+    payload_changes,
+)
 from leaguebot.core.services.rounds.round_add_changes import (
     ADD as ROUND_ADD,
     IMPORT as ROUND_IMPORT,
@@ -61,6 +65,7 @@ from leaguebot.framework.utils.interaction_errors import describe, describe_form
 from leaguebot.framework.services.posting.one_shot_view import OneShotView
 from leaguebot.framework.utils.league_server import LeagueModal
 from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.utils.messages import discord_ts
 from leaguebot.core.utils.round_import import (
     ParsedDivisionRounds,
     format_import_errors as _format_import_errors,
@@ -468,13 +473,16 @@ class RoundCog(commands.Cog):
 
         summary_lines = [f"**Amend Round {rnd.round_number}** in division **{div.name}**:"]
         for f_name, f_val in amendments:
-            # A moment is shown in UTC without its offset, a format by its label.
-            shown: object = f_val
+            # Each field named in words (`field_name`, as the log names it), a moment as a
+            # Discord timestamp and a format by its label.
+            name = field_name(f_name)
             if isinstance(f_val, datetime):
-                shown = f_val.astimezone(timezone.utc).replace(tzinfo=None)
-            elif isinstance(f_val, RoundFormat):
+                summary_lines.append(f"  \u2022 `{name}` \u2192 {discord_ts(f_val)}")
+                continue
+            shown: object = f_val
+            if isinstance(f_val, RoundFormat):
                 shown = f_val.label
-            summary_lines.append(f"  \u2022 `{f_name}` \u2192 `{shown}`")
+            summary_lines.append(f"  \u2022 `{name}` \u2192 `{shown}`")
 
         # What the save adds to what was asked (`as_saved`): a round made a mystery round loses
         # its track, and the confirmation says so rather than leave it silent.

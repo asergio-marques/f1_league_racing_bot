@@ -286,7 +286,7 @@ without a restart.
       ```
       <you> | /attendance test rsvp | Success
         division: Division 1
-        round_id: <id: Division 1's round 1>
+        round: 1
         updates: 1
         changes: `9000000000000000001` → accepted
       ```
@@ -672,7 +672,7 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
     - **Log:**
       ```
       <you> | /results amend toggle | Success
-        amendment_mode: enabled
+        amendment mode: enabled (was disabled)
       ```
 
 36. **Do:** `/results amend session name:Standard session:Feature Race position:1 points:35`
@@ -684,7 +684,7 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
       ```
       <you> | /results amend session | Success
         config: Standard
-        session: Feature Race, position: 1, points: 35
+        session: Feature Race, position: 1, points: 35 (was 30)
       ```
 
 37. **Do:** **restart the bot**.
@@ -901,7 +901,7 @@ nothing fired twice. Every round is a year ahead under test mode, so nothing has
     - **Log:**
       ```
       <you> | /round rearm | Success
-        round 1 in **Division 1** (round_id: <id: Division 1's round 1>)
+        round 1 in **Division 1**
         armed: timed work
       ```
     - Nothing posted anywhere else on Discord: no forecast, no check-in call, no submission

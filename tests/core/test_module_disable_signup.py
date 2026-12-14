@@ -780,7 +780,7 @@ async def test_a_permissions_failure_does_not_fail_the_disable(tmp_path, open_wi
     ]
     assert len(notices) == 1 and len(successes) == 1
     assert not any("Incomplete" in line for line in lines)
-    assert not any("failed_step" in line for line in lines)
+    assert not any("\n  not done: " in line for line in lines)
     assert (notices[0] < successes[0]) == open_window
 
 
@@ -1245,8 +1245,9 @@ async def _season_stage(league: SeasonLeague) -> str:
 
 
 def _failed_steps(lines: list[str]) -> list[str]:
-    [line] = {each for each in lines if "drivers_returned_to_not_signed_up" in each}
-    return [step.split("\n")[0] for step in line.split("\n  failed_step: ")[1:]]
+    """The steps the switch-off's one line names as not done, each from its `not done:` key."""
+    [line] = {each for each in lines if "drivers returned to Not Signed Up" in each}
+    return [step.split("\n")[0] for step in line.split("\n  not done: ")[1:]]
 
 
 async def test_a_discarded_closed_notice_is_named_and_the_season_stays_in_configuration(tmp_path):
@@ -1330,6 +1331,7 @@ async def test_a_switch_off_discarded_after_the_close_says_what_the_close_did(tm
     assert "Nothing was changed" not in reply
     assert "Signups were closed first, returning 1 driver(s)" in reply
     [line] = {each for each in await _log_lines(league)
-              if "drivers_returned_to_not_signed_up" in each}
-    assert "Incomplete" in line and "drivers_returned_to_not_signed_up: 1" in line
+              if "drivers returned to Not Signed Up" in each}
+    assert "Incomplete" in line and "drivers returned to Not Signed Up: 1" in line
+    assert "drivers_returned_to_not_signed_up" not in line
     assert "could not be turned off" in line

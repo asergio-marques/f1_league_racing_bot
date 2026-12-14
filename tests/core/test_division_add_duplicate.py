@@ -439,11 +439,12 @@ def _duplicated(new: str, tier: int, source: str, offset: str,
 
 
 def _duplicate_line(source: str, new: str, tier: int, offset: str) -> str:
-    """`/division duplicate`'s line in the log channel, word for word."""
+    """`/division duplicate`'s line in the log channel, word for word, the new division named in
+    words (#803)."""
     return (
         f"{NAMED} | /division duplicate | Success\n"
         f"  source: {source}\n"
-        f"  new_division: {new}, tier: {tier}\n"
+        f"  new division: {new}, tier: {tier}\n"
         f"  offset: {offset}"
     )
 
@@ -471,7 +472,8 @@ async def test_a_duplicate_its_rounds_teams_audit_entry_and_line_are_one_save(tm
     Silverstone, on 2 November, and round 2, a sprint at Monza, on 9 November, both at 19:30 UTC; Am
     has the teams Alpha (Alpha Racing, two empty seats) and Reserve, with no seats; one audit entry,
     `DIVISION_DUPLICATED`, by Admin, on Am, stamped with the queue's clock, records it as replacing
-    nothing, with the source's id and the offset; the log channel holds the success line alone; and
+    nothing, with the source's id and the offset; the log channel holds the success line alone,
+    naming the copy in words, "new division: Am, tier: 2" (#803); and
     the acknowledgement is updated to today's reply, word for word, with no warning, the rounds
     lying after the queue's clock."""
     from tests.support.change_queue import run_queue, step_rows

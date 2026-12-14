@@ -201,7 +201,7 @@ async def test_enabling_is_logged_as_enabled(tmp_path):
 
     await _toggle(league)
 
-    assert "amendment_mode: enabled" in await _logged(league)
+    assert "amendment mode: enabled (was disabled)" in await _logged(league)
 
 
 # ---------------------------------------------------------------------------
@@ -223,7 +223,7 @@ async def test_disabling_is_logged_as_disabled(tmp_path):
 
     await _toggle(league)
 
-    assert "amendment_mode: disabled" in await _logged(league)
+    assert "amendment mode: disabled (was enabled)" in await _logged(league)
 
 
 async def test_disabling_is_refused_while_changes_are_pending(tmp_path):

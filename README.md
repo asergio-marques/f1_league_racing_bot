@@ -300,22 +300,23 @@ way: the job stops the queue, as set out below, and your reply says so. If it ke
 that log-channel line to whoever hosts the bot. The full detail is in the host's log.
 
 **The log channel records everything that acts, whoever uses it.** Every command, button and
-form that changes something, or tries to, writes its outcome there: a success with the values
-it set, a refusal as *"⛔ `/signup open` refused for Alex (@Alex) — Signups are already
-open."*, a failure, and a confirmation cancelled (*"↩️ … cancelled by …"*) or left to lapse
-(*"⌛ … lapsed unconfirmed (started by …)"*). A refusal, a cancel or a lapse names the member
-by their display name on the server and their mention, which notifies nobody. Views, lists,
-previews and the hub's About change nothing and record nothing. A refusal to someone on
-another server, to a command used in a direct message, or made before `/bot init` or after
-`/bot pack` is answered as ever but written to the host's log alone: there is no log channel to
-write it in, or no way to tell whether the person belongs to the league. A results paste into a
-submission channel is a message, not a command, and is not covered; so is an answer typed into the
-signup wizard, which records only its refusal. Where the bot's handling of something Discord
-tells it — a message posted, a member leaving, the connection made — fails, one line says so:
-*"❌ The bot's handling of the Discord event `on_message` failed — the bot hit an internal fault. The details are in
-the host's log."* It is kept and delivered later like any line. A timed job or the bot's own
-background work that fails, with no member to answer, is reported the same way: *"❌ The bot's
-timed job `rsvp_notice` (key 12) failed — the bot hit an internal fault. The details are in the host's log."* A job that
+form that changes something, or tries to, writes its outcome there: a success with the values it
+set, in words (and, for a setting, the value each replaced), a refusal as *"⛔ `/signup open`
+refused for Alex (@Alex) — Signups are already open."*, a failure, and a confirmation cancelled
+(*"↩️ … cancelled by …"*) or left to lapse (*"⌛ … lapsed unconfirmed (started by …)"*). A
+refusal, a cancel or a lapse names the member by their display name on the server and their
+mention, which notifies nobody. Views, lists, previews and the hub's About change nothing and
+record nothing. A refusal to someone on another server, to a command used in a direct message,
+or made before `/bot init` or after `/bot pack` is answered as ever but written to the host's
+log alone: there is no log channel to write it in, or no way to tell whether the person belongs
+to the league. A results paste into a submission channel is a message, not a command, and is not
+covered; so is an answer typed into the signup wizard, which records only its refusal. Where the
+bot's handling of something Discord tells it — a message posted, a member leaving, the
+connection made — fails, one line says so: *"❌ The bot's handling of the Discord event
+`on_message` failed — the bot hit an internal fault. The details are in the host's log."* It is
+kept and delivered later like any line. A timed job or the bot's own background work that fails,
+with no member to answer, is reported the same way: *"❌ The bot's timed job `rsvp_notice` (key
+12) failed — the bot hit an internal fault. The details are in the host's log."* A job that
 repeats runs again at its next time. A round of retrying the lines the log channel refused that
 fails, whole or for some of the lines, is reported by one such line; if the log channel refuses
 that line it is not kept, and the host's log alone records it. One line failing never stops the
@@ -442,7 +443,7 @@ The team list always holds the **Reserve** team, which has unlimited seats and c
 | `/bot interaction-role` | `role` | The role permitted to use bot commands |
 | `/bot admin-role` | `role` | The role that governs the bot and may undo a league entire |
 
-Each changes **one** setting and leaves everything else exactly as it stands — the other three settings, your module switches, and test mode. Each change is recorded in the log channel and audited with the value it replaced, as `/bot init` is with the four settings it takes. The command answers at once that the change is under way, then updates that reply once it has run.
+Each changes **one** setting and leaves everything else exactly as it stands — the other three settings, your module switches, and test mode. Each change is recorded in the log channel, giving the new value and the one it replaced, and audited, as `/bot init`'s four settings are. The command answers at once that the change is under way, then updates that reply once it has run.
 
 > **These are deliberately usable from any channel, and by a server administrator as well as by a league admin.** They exist for when one of the four settings is wrong — a log channel deleted, an interaction channel archived, either role removed by mistake. Requiring the interaction channel or a league role to run them would lock you out of the very failure they repair, and requiring the league admin role would leave a server that has lost it with no way to set one. These five commands are the only place Discord's Administrator permission reaches the bot at all. For the same reason, each of the four may overtake a stopped job at the head of the league's lane — the stopped job stays stopped, but a repair asked behind it need not wait with everything else.
 
@@ -470,7 +471,7 @@ Setting either role to the role it already holds changes nothing: you're told so
 
 > **Both roles are fixed once a season's configuration is confirmed — unless one is deleted.** From then until the season ends, both commands refuse. A role deleted from the server can be replaced all the same: nobody holds it any more, and without it no signup window could open. The bot gives the replacement to every driver — everyone Unassigned or Assigned, test drivers aside — and names anyone it could not give it to, for you to give by hand. With the signup module off, a replaced driver role goes only to drivers whose placement is confirmed, the others being given it as theirs is. That holds for the base role too, the one time the bot grants it: it knows its drivers but not the rest of your members, so the reply reminds you to give it to them yourself. Where the grant itself cannot be carried out, the role is still saved: you're told it's saved but could not be given to the drivers, to give it to them by hand, and the base role's reply still reminds you to give it to your other members yourself.
 
-**Both are fixed once a season's configuration is confirmed**, until that season ends. A driver role changed mid-season would leave every current driver holding the old one. Each change is recorded in the log channel and audited with the role it replaced. Unlike the four settings above, these are ordinary commands, given in the interaction channel. The command answers at once that the change is under way, then updates that reply once it has run.
+**Both are fixed once a season's configuration is confirmed**, until that season ends. A driver role changed mid-season would leave every current driver holding the old one. Each change is recorded in the log channel and audited, each giving the new value and the one it replaced. Unlike the four settings above, these are ordinary commands, given in the interaction channel. The command answers at once that the change is under way, then updates that reply once it has run.
 
 ---
 
@@ -1056,15 +1057,15 @@ A weather step — a phase, a mystery round's notice or the deletion of whicheve
 
 No parameters. Displays a summary of all rounds for the active season, per round and division, the tidy-ups a day after each round included: ✅ for a step that has run, ⏳ for one still to come whose job is queued and will fire on its own, ⚠️ for one still to come with no job queued — run it with `/test-mode advance` — and ⏭️ for a forecast or mystery round notice never posted for a round whose race has been run, which `advance` passes over. A cancelled round is left out, its notices still to come being `advance`'s alone. Result submission reads instead as finalized, or as pending review once results are in. A module that is switched off shows no steps: the forecasts and a mystery round's notice while the weather module is off, as result submission and the check-in while theirs are. Nor does a last notice set to 0.
 
-#### `/test-mode set-former-driver` — Override the former_driver flag
+#### `/test-mode set-former-driver` — Override the former-driver flag
 *Access: League admin · Requires test mode active*
 
-Manually sets the `former_driver` flag on a driver profile. Only available when test mode is enabled. The acknowledgement names the driver and the value (*"⏳ Setting **Alex**'s former-driver flag to **True**. …"*), and setting the value the flag already holds is saved and audited all the same. A save discarded leaves the flag as it was, and the reply says so.
+Manually sets the former-driver flag on a driver profile. Only available when test mode is enabled. The acknowledgement names the driver and the value (*"⏳ Setting **Alex**'s former-driver flag to **yes**. …"*), and setting the value the flag already holds is saved and audited all the same. Once saved, the reply gives the flag's old and new value as yes or no. A save discarded leaves the flag as it was, and the reply says so.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `user` | String | ✅ | The driver whose flag is being updated: a mention or the driver's ID, a fake driver included, offered by name as you type. Text that names no driver is refused, naming what was typed |
-| `value` | Boolean | ✅ | The new value for the `former_driver` flag (`True` / `False`) |
+| `value` | Boolean | ✅ | The new value for the former-driver flag (`True` / `False`) |
 
 > **The roster changes in any stage of the season, `sign-up-bulk` apart.** `/test-mode roster add`, `add-bulk`, `remove` and `clear` run whatever the season's stage, while test mode is on. A fake driver is created at Not Signed Up, with no seat: it signs up through [`/signup start`](#signup-start--start-a-fake-drivers-signup), or with others through [`sign-up-bulk`](#test-mode-roster-sign-up-bulk--create-sign-up-and-approve-a-list-at-once), and `/driver assign` (or `/driver assign-bulk` for many) seats it once approved, or, with the signup module off, straight from Not Signed Up.
 
@@ -2121,7 +2122,7 @@ After all sessions of a round are submitted, the submission channel enters **pen
   - **`NFA` — no further action — clears a driver.** Enter it, in any case, where the incident was investigated and no penalty follows. It changes nothing in the results, and its verdict names the driver and the incident and reads **No further action** where a sanction would stand. It is the way to announce a cleared driver: a zero-second penalty would be published as a sanction, which is why one is refused.
 - **No Penalties / Confirm** — moves to the approval step with no penalty applied. When penalties are staged, it first asks for confirmation that they are to be discarded. The question closes where it stands: *"🗑️ Clearing the staged penalties. The outcome follows."* on Yes, *"↩️ Cancelled. The staged penalties are kept."* on No, and, left unanswered, that nothing was cleared and the staged list stands, with the button to press again; a cancel and a lapse are each recorded in the log channel. Staged attendance pardons are kept.
 - **✅ Approve** — applies the staged penalties immediately (see below). It is greyed out while no penalty is staged, pardons or not: to finish with no penalty applied, use **No Penalties / Confirm**.
-- **🔄 Resubmit Initial Results** — discards the staged penalties and attendance pardons, takes the prompt and any approval message down, and asks for every session again in the same channel, from the first. The results already submitted **stand, published and counted, until the last session is in**, and are then replaced all at once, each amended table taking the place of the one it amends and the earlier posted table coming down once the new one stands. The resubmission's announcement carries a **Cancel** button: pressing it stops the resubmission, keeps the earlier results, and brings the penalty prompt back — without the staged penalties and pardons, which stay discarded. The press is written to the log channel as one `RESULTS_RESUBMISSION | Started` entry, naming who pressed it and listing every penalty and pardon it discarded. Cancel works at every step, including while a points configuration is being chosen, and is recorded as a cancel with the earlier results standing. Once the penalty prompt is back, and not before, the bot posts *"↩️ **Resubmission cancelled.** The earlier results stand."* in the channel and records the cancel in the log channel.
+- **🔄 Resubmit Initial Results** — discards the staged penalties and attendance pardons, takes the prompt and any approval message down, and asks for every session again in the same channel, from the first. The results already submitted **stand, published and counted, until the last session is in**, and are then replaced all at once, each amended table taking the place of the one it amends and the earlier posted table coming down once the new one stands. The resubmission's announcement carries a **Cancel** button: pressing it stops the resubmission, keeps the earlier results, and brings the penalty prompt back — without the staged penalties and pardons, which stay discarded. The press is written to the log channel as one entry, `<you> | the “Resubmit Initial Results” button | Started`, naming the round and listing every penalty and pardon it discarded. Cancel works at every step, including while a points configuration is being chosen, and is recorded as a cancel with the earlier results standing. Once the penalty prompt is back, and not before, the bot posts *"↩️ **Resubmission cancelled.** The earlier results stand."* in the channel and records the cancel in the log channel.
 - **🏳️ Attendance Pardon** — stages an attendance pardon; see [Attendance Module](#attendance-module). Present regardless of whether that module is enabled. It opens a form at once, taking the driver, chosen from the drivers the round's check-in holds a record for (typed by account name, test name or user ID where there are more than 25), the charge to lift, chosen from *No-RSVP*, *Absence* and *No-show*, and a justification, which is logged and never shown. A round the check-in holds no record for refuses the press, saying so, and opens no form. The review, the approval question and every reply name the pardon by its charge, and a refusal by the check-in answer in words (*accepted*, *tentative*, *declined*, *no answer*).
 - **Remove #N** — a per-entry button appears for each staged penalty, allowing individual removals.
 - **Remove Pardon #N** — the same for each staged attendance pardon. Once the post-race penalties are approved the round's pardons stand and the button is refused; a granted pardon is changed with [`/results rounds amend`](#results-rounds-amend--re-submit-results-for-a-completed-session).

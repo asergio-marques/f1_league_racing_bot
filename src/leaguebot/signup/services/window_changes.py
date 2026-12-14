@@ -54,6 +54,8 @@ import aiosqlite
 import discord
 
 from leaguebot.signup.models.switch import SWITCH_KEY
+from leaguebot.framework.db.database import get_connection
+from leaguebot.core.services.rounds import track_service
 from leaguebot.core.models.driver_profile import DriverState, InvalidDriverTransition
 from leaguebot.framework.models.change import (
     AuditRecord,
@@ -104,6 +106,7 @@ from leaguebot.signup.services.closing_steps import (
     window_close_jobs,
     window_close_steps,
 )
+from leaguebot.signup.services.close_time_settings import logged_close_time
 from leaguebot.signup.services.information_post import post_information
 from leaguebot.signup.services.information_post import stamp as _stamp
 from leaguebot.signup.services.window_close import (
@@ -276,9 +279,11 @@ def window_open_change(
             audited["close_at"] = close_at
         line = f"{ctx.named} | /signup open | Success"
         if track_ids:
-            line += f"\n  track_ids: {', '.join(track_ids)}"
+            async with get_connection(ctx.bot.db_path) as db:
+                names = await track_service.get_track_name_map(db)
+            line += f"\n  tracks: {', '.join(names[each] for each in track_ids)}"
         if close_at:
-            line += f"\n  close_time: {close_at}"
+            line += f"\n  close time: {logged_close_time(close_at)}"
         result: dict[str, Any] = {"new": message_id, "channel_id": channel_id}
         if cfg.signup_closed_message_id is not None:
             result["held"] = {
@@ -804,8 +809,8 @@ def window_close_change(
         if not closed and not any(step == NOT_RETURNED for step in failed):
             failed.append(WINDOW_NOT_CLOSED)
         line = (
-            f"{head}\n  drivers_returned_to_not_signed_up: {drivers_returned(ctx.steps)}"
-            + "".join(f"\n  failed_step: {step}" for step in failed)
+            f"{head}\n  drivers returned to Not Signed Up: {drivers_returned(ctx.steps)}"
+            + "".join(f"\n  not done: {step}" for step in failed)
         )
         return StepResult(result={}, lines=(line,))
 

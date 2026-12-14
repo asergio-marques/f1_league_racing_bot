@@ -229,6 +229,30 @@ async def test_a_report_whose_outputs_alone_pass_the_limit_keeps_each_output_wit
     assert logged(league.bot) == []
 
 
+@pytest.mark.parametrize(("time_format", "date_format", "clock", "date"), [
+    pytest.param("24H", "DDD_DD_MON_YYYY", "24-hour (14:30)", "Sun 14 Jun 2026", id="defaults"),
+    pytest.param("12H", "YYYY_MM_DD", "12-hour (2:30 PM)", "2026-06-14", id="changed"),
+])
+async def test_the_view_names_the_clock_and_date_formats_never_their_codes(
+    tmp_path, time_format, date_format, clock, date
+):
+    """A league with images on holds the clock format *time_format* and the date format
+    *date_format*: the image configuration's defaults (24-hour, Sun 14 Jun 2026) or 12-hour and
+    2026-06-14. `/images config view`'s Presentation section names each by the name a manager
+    picks it by, `Clock: 24-hour (14:30)` and `Date format: Sun 14 Jun 2026`, and never by the
+    code the bot stores (`24H`, `DDD_DD_MON_YYYY`). The rasteriser is taken as present, as
+    everywhere in this file, so the report reads the same on a host with Inkscape or without."""
+    league = await _league(tmp_path, time_format=time_format, date_format=date_format)
+
+    asked = await _run_with(league, "images config view")
+
+    reply = said(asked)
+    presentation = reply[reply.index("**Presentation**"):].split("\n\n")[0].splitlines()
+    assert f"  Clock: {clock}" in presentation, presentation
+    assert f"  Date format: {date}" in presentation, presentation
+    assert time_format not in reply and date_format not in reply
+
+
 # ── A22: a refused folder's reply arrives whole ───────────────────────────
 
 #: The folder the bot ships its templates in, inside the project root. The reply spells it as

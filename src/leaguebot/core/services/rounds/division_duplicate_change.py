@@ -174,7 +174,7 @@ def _save(
         line = (
             f"{ctx.named} | {COMMAND} | Success\n"
             f"  source: {source.name}\n"
-            f"  new_division: {division.name}, tier: {division.tier}\n"
+            f"  new division: {division.name}, tier: {division.tier}\n"
             f"  offset: {offset}"
         )
         return StepResult(

@@ -148,7 +148,7 @@ async def test_a_roster_and_its_audit_entries_and_line_are_one_save(league):
     division; one `TEST_DRIVER_ADDED` audit entry for each, in the file's order, by Admin, on no
     division, stamped with the queue's clock, records the driver and its id, each unset before;
     the reply reads "Added **2** test driver(s).", naming no division; and the log channel holds
-    one success line counting the two drivers added."""
+    one success line counting the two drivers added, in words (#803)."""
     interaction = _asks(league)
 
     await _submit(league, interaction)
@@ -177,7 +177,7 @@ async def test_a_roster_and_its_audit_entries_and_line_are_one_save(league):
     assert last_said(interaction) == _ADDED
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster add-bulk | Success\n"
-        "  drivers_added: 2"
+        "  drivers added: 2"
     ]
 
 
@@ -209,8 +209,8 @@ async def _held(league, *uids: str) -> None:
             "✅ Added **1** test driver(s). **1** was already on this server and is left as it "
             f"is.\n{_SEE_THEM}",
             f"{_NAMED} | /test-mode roster add-bulk | Success\n"
-            "  drivers_added: 1\n"
-            "  drivers_already_held: 1",
+            "  drivers added: 1\n"
+            "  drivers already on the server: 1",
             id="one of two held",
         ),
         pytest.param(
@@ -218,8 +218,8 @@ async def _held(league, *uids: str) -> None:
             "✅ Added **1** test driver(s). **2** were already on this server and are left as "
             f"they are.\n{_SEE_THEM}",
             f"{_NAMED} | /test-mode roster add-bulk | Success\n"
-            "  drivers_added: 1\n"
-            "  drivers_already_held: 2",
+            "  drivers added: 1\n"
+            "  drivers already on the server: 2",
             id="two of three held",
         ),
         pytest.param(
@@ -243,8 +243,8 @@ async def test_a_roster_naming_drivers_already_held_creates_only_the_rest(
     driver at Not Signed Up, and only the others are created, at Not Signed Up with no seat and no
     division, each with one `TEST_DRIVER_ADDED` audit entry, the held ones with none. The reply
     counts the drivers created and adds how many were already on the server and are left as they
-    are ("**1** was ... as it is." for one); the log line counts both, `drivers_added` and
-    `drivers_already_held`. Where every driver is held nothing is created and nothing audited: the
+    are ("**1** was ... as it is." for one); the log line counts both, as "drivers added" and
+    "drivers already on the server" (#803). Where every driver is held nothing is created and nothing audited: the
     reply reads "ℹ️ Nothing changed: every driver of the roster is already on this server." and
     the log channel takes a "Nothing changed" line."""
     await _held(league, *held)

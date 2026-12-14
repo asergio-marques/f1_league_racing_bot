@@ -506,12 +506,16 @@ async def test_opening_is_audited_with_the_tracks_chosen(tmp_path):
 
 
 async def test_opening_with_a_close_time_states_it_in_the_line_and_the_audit_row(tmp_path):
-    """A manager opens signups with a close time a week out: the close timer is armed, and the
-    Success line and the SIGNUP_OPEN audit row both carry the close time armed."""
+    """A manager opens signups with track 1 and a close time a week out: the close timer is
+    armed, the SIGNUP_OPEN audit row carries the close time armed, and the Success line names
+    the track by its name and gives the close time as a Discord timestamp, never `track_ids:`
+    or `close_time:` (#803)."""
     db_path = await _seed(tmp_path)
     cog = await _cog(db_path)
+    async with get_connection(db_path) as db:
+        [track] = await (await db.execute("SELECT name FROM tracks WHERE id = 1")).fetchall()
 
-    await _open(cog, _interaction(), close_time=_future(7))
+    await _open(cog, _interaction(), track_ids="1", close_time=_future(7))
 
     assert [c.args[0] for c in cog.bot.scheduler_service.arm_once.call_args_list
             ].count("signup.close_timer") == 1
@@ -519,7 +523,10 @@ async def test_opening_with_a_close_time_states_it_in_the_line_and_the_audit_row
     assert armed is not None
     [line] = _lines(cog)
     assert line.startswith("Manager (`<@42>`) | /signup open | Success")
-    assert armed in line
+    stamp = f"<t:{int(datetime.fromisoformat(armed).timestamp())}:F>"
+    assert f"\n  tracks: {track['name']}" in line, line
+    assert f"\n  close time: {stamp}" in line, line
+    assert "track_ids" not in line and "close_time" not in line, line
     async with get_connection(db_path) as db:
         cursor = await db.execute(
             "SELECT new_value FROM audit_entries WHERE change_type = 'SIGNUP_OPEN'",
@@ -966,7 +973,8 @@ CLOSE_LAPSED = (
 async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     """The reply and the log say what the close did, not what the confirmation feared. The log
     used to record `in_progress_drivers_discarded: true` whoever was waiting (issue #128).
-    The number is the close's own, since a driver may have moved on while the buttons stood. The
+    The number is the close's own, since a driver may have moved on while the buttons stood, and
+    the log names it in words, "drivers returned to Not Signed Up" (#803). The
     line is headed "/signup close (force)", as a close confirmed over drivers still signing up
     always was.
 
@@ -989,7 +997,7 @@ async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     assert "2 driver(s) still signing up were returned to Not Signed Up" in updated_reply(press)
     [log] = [line for line in league.bot.log_channel.sent if "| /signup close (force) |" in line]
     assert "| /signup close (force) | Success" in log
-    assert "drivers_returned_to_not_signed_up: 2" in log
+    assert "drivers returned to Not Signed Up: 2" in log
     assert "discarded" not in log
 
 

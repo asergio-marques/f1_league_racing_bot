@@ -283,8 +283,8 @@ def signup_off_change(
             failed.append(NOT_TURNED_OFF)
         line = (
             f"{ctx.named} | /module disable signup | {'Incomplete' if refused else 'Success'}"
-            f"\n  drivers_returned_to_not_signed_up: {drivers_returned(ctx.steps)}"
-            + "".join(f"\n  failed_step: {step}" for step in failed)
+            f"\n  drivers returned to Not Signed Up: {drivers_returned(ctx.steps)}"
+            + "".join(f"\n  not done: {step}" for step in failed)
         )
         return StepResult(result={}, lines=(line,))
 

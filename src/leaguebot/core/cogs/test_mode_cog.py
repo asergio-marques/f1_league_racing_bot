@@ -338,11 +338,11 @@ class TestModeCog(commands.Cog):
 
     @test_mode.command(
         name="set-former-driver",
-        description="Manually set the former_driver flag on a driver profile (test mode only).",
+        description="Manually set the former-driver flag on a driver profile (test mode only).",
     )
     @app_commands.describe(
         user="The driver whose flag is being updated: a mention or an ID, a fake driver's too.",
-        value="The new value for the former_driver flag.",
+        value="The new value for the former-driver flag.",
     )
     @league_admin_only
     async def set_former_driver(
@@ -564,7 +564,7 @@ class TestModeCog(commands.Cog):
         )
         await self.bot.output_router.post_log(
             f"{interaction.user.display_name} (<@{interaction.user.id}>) | /test-mode backup save | Success\n"
-            f"  size_kb: {state.size_bytes // 1024}",
+            f"  size: {state.size_bytes // 1024} KB",
         )
         log.info(
             "backup save: by %s", interaction.user

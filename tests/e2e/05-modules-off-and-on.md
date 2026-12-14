@@ -944,7 +944,7 @@ while it was off is then read back against Part B.
     - **Log:**
       ```
       <you> | /signup nationality | Success
-        nationality_required: False
+        nationality requirement: off (was on)
       ```
       No season is live, so the signup settings are free to change.
 
@@ -1042,7 +1042,7 @@ while a season is in configuration. A Season #2 is set up for that alone, as
     - **Log:**
       ```
       <you> | /test-mode toggle | Success
-        test_mode: enabled
+        test mode: enabled (was disabled)
       ```
 
 71. **Do:** steps 1 to 4 again: `/test-mode backup status`, `/test-mode backup restore`, press

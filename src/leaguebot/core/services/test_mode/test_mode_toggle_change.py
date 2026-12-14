@@ -98,6 +98,7 @@ from leaguebot.core.services.test_mode.test_mode_service import (
     switch_test_mode_off_on,
 )
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
+from leaguebot.framework.utils.log_lines import replaced
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.jobs.scheduler import SchedulerService
@@ -217,13 +218,15 @@ def _finished_lines(ctx: OutcomeContext) -> tuple[str, ...]:
     if found == ON:
         seeded = saved["seeded"]
         return (
-            f"{ctx.named} | {COMMAND} | Success\n  test_mode: enabled"
-            + (f"\n  seeded_configs: {', '.join(seeded)}" if seeded else "")
+            f"{ctx.named} | {COMMAND} | Success\n  "
+            + replaced("test mode: enabled", "disabled")
+            + (f"\n  points configurations seeded: {', '.join(seeded)}" if seeded else "")
             + swap_not_done_line(ctx.steps),
         )
     if found == OFF:
         return (
-            f"{ctx.named} | {COMMAND} | Success\n  test_mode: disabled"
+            f"{ctx.named} | {COMMAND} | Success\n  "
+            + replaced("test mode: disabled", "enabled")
             + ("\n  backup: deleted" if _backup_deleted(ctx) else "")
             + swap_not_done_line(ctx.steps),
         )

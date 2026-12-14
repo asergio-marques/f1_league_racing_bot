@@ -86,7 +86,12 @@ from leaguebot.framework.utils.log_lines import abandoned_line, refusal_line
 from leaguebot.utils.messages import chunk_message
 from leaguebot.framework.utils.member_names import member_named
 from leaguebot.signup.services.driver_naming import mention_or_name, name_of_driver
-from leaguebot.signup.models.signup_module import SignupRecord, SignupWizardRecord, WizardState
+from leaguebot.signup.models.signup_module import (
+    SignupRecord,
+    SignupWizardRecord,
+    WizardState,
+    time_type_label,
+)
 from leaguebot.signup.services.closing_steps import CHANNEL_GONE, END, INACTIVITY_TIMER
 from leaguebot.signup.services.signup_posting import (
     ButtonsTaken,
@@ -329,7 +334,7 @@ def judge_answer(wizard: SignupWizardRecord, message: Any) -> Accepted | Refused
             ))
         normalised = WizardService._normalise_lap_time(content)
         if normalised is None:
-            label = "Time Trial" if snapshot.time_type == "TIME_TRIAL" else "Short Qualification"
+            label = time_type_label(snapshot.time_type)
             return _refused(step, f"❌ Invalid {label} time. Use format `M:ss.mmm` (e.g. `1:23.456`).")
         lap_times = dict(wizard.draft_answers.get("lap_times", {}))
         lap_times[snapshot.selected_track_ids[index]] = normalised

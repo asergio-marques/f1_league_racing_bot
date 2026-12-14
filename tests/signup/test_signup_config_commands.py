@@ -154,6 +154,21 @@ TOGGLES = [
     ("time_image", "time_image_required"),
 ]
 
+#: Each toggle's detail in the log once run from the defaults, then once run again back to them:
+#: the setting in words, the value it became and the value it replaced (#803).
+_LOGGED = {
+    "nationality": (
+        "  nationality requirement: off (was on)", "  nationality requirement: on (was off)",
+    ),
+    "time_type": (
+        "  time type: Short Qualification (was Time Trial)",
+        "  time type: Time Trial (was Short Qualification)",
+    ),
+    "time_image": (
+        "  time image requirement: off (was on)", "  time image requirement: on (was off)",
+    ),
+}
+
 #: Each toggle's reply once run from the defaults, as the manager reads it.
 _TOGGLED = {
     "nationality": "✅ Nationality requirement: **OFF**.",
@@ -278,17 +293,26 @@ async def test_the_time_type_command_records_both_values(tmp_path):
     "command", ["nationality", "time_type", "time_image"],
 )
 async def test_every_toggle_tells_the_manager_and_the_log(tmp_path, command):
-    """The toggle is acknowledged at once as under way, and once run the manager reads what it
-    became; one Success line names the member and the command."""
+    """The signup settings stand at their defaults: nationality and time image required, time
+    type Time Trial. The manager runs the toggle, and then runs it again. The first is
+    acknowledged at once as under way, and once run the manager reads what it became; each run
+    writes one Success line naming the member and the command, and beneath it the setting in
+    words with the value it became and the value it replaced, never a column's name or a stored
+    code: the first from the default ("off (was on)", "Short Qualification (was Time Trial)"),
+    the second back to it ("on (was off)", "Time Trial (was Short Qualification)") (#803)."""
     league = await _league(tmp_path)
 
     asked = await _run(league, command)
 
     assert said(asked)[0].startswith("⏳ ")
     assert last_said(asked) == _TOGGLED[command]
-    [line] = await log_lines(league)
-    assert line.startswith(f"{NAMED} (")
-    assert f" | /signup {command.replace('_', '-')} | Success" in line.splitlines()[0]
+    await _run(league, command)
+    lines = await log_lines(league)
+    assert len(lines) == 2
+    for line in lines:
+        assert line.startswith(f"{NAMED} (")
+        assert f" | /signup {command.replace('_', '-')} | Success" in line.splitlines()[0]
+    assert [line.splitlines()[1:] for line in lines] == [[logged] for logged in _LOGGED[command]]
 
 
 @pytest.mark.parametrize(
@@ -391,6 +415,19 @@ async def test_removing_slot_n_twice_removes_one_slot(tmp_path):
 
     assert await _rows(league.db_path, _SLOTS) == [(3, "20:00"), (5, "21:00")]
     assert [e["change_type"] for e in await _audit(league.db_path)] == ["SIGNUP_SLOT_REMOVE"]
+
+
+async def test_a_removed_slot_is_logged_as_the_slot_and_its_place(tmp_path):
+    """Monday 19:00 (#1), Wednesday 20:00 (#2) and Friday 21:00 (#3) saved;
+    `/signup time-slot remove 2`: one Success line, and beneath it the slot removed named in
+    words with its place in the list, never as a `slot_id` (#803)."""
+    league = await _league(tmp_path, slots=((1, "19:00"), (3, "20:00"), (5, "21:00")))
+
+    await _run(league, "time_slot_remove", 2)
+
+    [line] = await log_lines(league)
+    assert " | /signup time-slot remove | Success" in line.splitlines()[0]
+    assert line.splitlines()[1:] == ["  slot: Wednesday 20:00 UTC (#2 in the list)"]
 
 
 # ---------------------------------------------------------------------------

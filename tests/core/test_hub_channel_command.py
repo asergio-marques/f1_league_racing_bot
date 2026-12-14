@@ -174,10 +174,13 @@ async def _run(cog, interaction, channel):
     await run_queue(cog.bot)
 
 
+
 def _with_faults(*faults: str) -> str:
-    """The setting's line where a step after its save reported *faults*."""
+    """The setting's line where a step after its save reported *faults*, the hub moved from
+    7921 (#803)."""
     return (
-        f"{NAMED} | /bot hub-channel | Success, with faults\n  channel: <#{HUB}>"
+        f"{NAMED} | /bot hub-channel | Success, with faults\n"
+        f"  channel: <#{HUB}> (was <#{OLD_HUB}>)"
         + "".join(f"\n  {fault}" for fault in faults)
     )
 
@@ -226,8 +229,8 @@ async def test_the_reply_says_the_hub_was_set_and_its_panel_follows_on_the_queue
 
 async def test_the_change_is_audited_and_logged(db_path):
     """The hub moves from 7921 to 7920. One audit entry names the old hub and the new, the
-    manager who ran it, and the queue's clock, never the host's; the log channel takes today's
-    line, word for word, and nothing else."""
+    manager who ran it, and the queue's clock, never the host's; the log channel takes one line
+    and nothing else, naming the new hub and the hub it replaced (#803)."""
     await _configure(db_path, hub_channel_id=OLD_HUB)
     old, new = _channel(OLD_HUB), _channel(HUB)
     cog, interaction = await _setup(db_path, old, new)
@@ -240,7 +243,9 @@ async def test_the_change_is_audited_and_logged(db_path):
     assert json.loads(row["new_value"]) == {"channel_id": HUB}
     assert row["actor_id"] == 77
     assert row["timestamp"] == NOW.isoformat()
-    assert _lines(cog) == [f"{NAMED} | /bot hub-channel | Success\n  channel: <#{HUB}>"]
+    assert _lines(cog) == [
+        f"{NAMED} | /bot hub-channel | Success\n  channel: <#{HUB}> (was <#{OLD_HUB}>)"
+    ]
 
 
 async def test_the_hub_and_its_audit_entry_are_one_save_before_any_step_after_it(db_path):
@@ -370,7 +375,8 @@ async def test_a_fault_after_the_save_leaves_the_hub_saved_and_is_reported_in_to
     which keeps the hub closed (*base-role-gone*). The hub stays set to 7920 with its audit entry,
     the panel is still posted there and the old one taken down, and the queue is not stopped. The
     reply adds each fault beneath today's, marked ⚠️, and the log channel takes the one line,
-    "Success, with faults", with the channel and each fault beneath it, in order."""
+    "Success, with faults", with the channel, the hub it replaced (#803), and each fault beneath
+    it, in order."""
     await _configure(db_path, hub_channel_id=OLD_HUB, hub_message_id=OLD_PANEL)
     if base_role_gone:
         await _configure(db_path, base_role_id=GONE_ROLE)

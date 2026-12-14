@@ -249,7 +249,8 @@ async def test_a_clear_and_its_audit_entries_and_line_are_one_save(league, meanw
     delete hook, which each module signs up to so that it deletes its own rows of the drivers, is
     called once, with Mock Alpha's and Mock Beta's profiles; the acknowledgement reads today's
     reply, "Removed **2** fake driver(s) from **Am**."; and the
-    log channel holds today's success line once, naming Am and the two removed."""
+    log channel holds the success line once, naming Am and counting the two removed in words
+    (#803)."""
     if meanwhile is not None:
         await meanwhile(league)
     handed = _watch_deletions(league)
@@ -284,7 +285,7 @@ async def test_a_clear_and_its_audit_entries_and_line_are_one_save(league, meanw
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster clear | Success\n"
         "  division: Am\n"
-        "  removed_drivers: 2"
+        "  drivers removed: 2"
     ]
 
 

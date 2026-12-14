@@ -19,6 +19,7 @@ from leaguebot.framework.models.change import AuditRecord
 from leaguebot.core.models.round import RoundLead
 from leaguebot.core.services.seasons.review_sections import Review, ReviewSection
 from leaguebot.framework.services.queue.setting_change import Saved
+from leaguebot.framework.utils.log_lines import replaced
 from leaguebot.weather.models.weather_config import WeatherPipelineConfig, WeatherWindows
 from leaguebot.weather.services.forecast_leads import forecast_leads
 
@@ -146,13 +147,26 @@ def validate_ordering(
     return None
 
 
-def deadline_details(config: WeatherPipelineConfig) -> tuple[str, str, str]:
-    """The three deadlines in force, one detail apiece, as a success line lists them."""
-    return (
+def deadline_details(
+    config: WeatherPipelineConfig, replaced_deadline: tuple[str, int] | None = None
+) -> tuple[str, str, str]:
+    """The three deadlines in force, one detail apiece, as a success line lists them. Where
+    *replaced_deadline* is given, the column changed and the value it held, that deadline's detail
+    gives the value it replaced."""
+    phase_1, phase_2, phase_3 = (
         f"Phase 1: {config.phase_1_days} day(s)",
         f"Phase 2: {config.phase_2_days} day(s)",
         f"Phase 3: {config.phase_3_hours} hour(s)",
     )
+    if replaced_deadline is not None:
+        column, was = replaced_deadline
+        if column == "phase_1_days":
+            phase_1 = replaced(phase_1, f"{was} day(s)")
+        elif column == "phase_2_days":
+            phase_2 = replaced(phase_2, f"{was} day(s)")
+        else:
+            phase_3 = replaced(phase_3, f"{was} hour(s)")
+    return phase_1, phase_2, phase_3
 
 
 def deadline_refusal(config: WeatherPipelineConfig, column: str, value: int) -> str | None:
@@ -171,7 +185,7 @@ async def set_deadline_on(db: aiosqlite.Connection, column: str, value: int) -> 
     A value the league already holds (the packaged default counts as held) writes nothing and
     comes back unchanged, with the one deadline beneath its line; otherwise the one column is
     upserted, one `WEATHER_CONFIG_SET` entry records it from the old value to the new, and the
-    three deadlines now in force are the details. The new configuration is in the result, by
+    three deadlines now in force are the details, the one set giving the value it replaced. The new configuration is in the result, by
     column. The ordering is the check's to judge, not this write's.
     """
     if column not in DEADLINE_COLUMNS:
@@ -199,6 +213,6 @@ async def set_deadline_on(db: aiosqlite.Connection, column: str, value: int) -> 
     return Saved(
         changed=True,
         audits=(AuditRecord("WEATHER_CONFIG_SET", {column: old}, {column: value}),),
-        details=deadline_details(WeatherPipelineConfig(**updated)),
+        details=deadline_details(WeatherPipelineConfig(**updated), (column, old)),
         result=updated,
     )

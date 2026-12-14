@@ -16,6 +16,7 @@ from leaguebot.image.models.image_constants import (
 from leaguebot.image.models.image_module import STATE_DISABLED, STATE_ENABLED
 from leaguebot.image.services.config.image_config_service import ImageConfigService
 from leaguebot.image.services.render import image_render_service
+from leaguebot.image.utils.date_formatting import format_name
 from leaguebot.image.services.validity.image_validity_service import (
     ImageValidityService,
     plain_directory_reason,
@@ -97,8 +98,8 @@ async def build_configuration_report(
         "",
         "**Presentation**",
         f"  Time zone: `{config.time_zone}`",
-        f"  Clock: `{config.time_format}`",
-        f"  Date format: `{config.date_format}`",
+        f"  Clock: {format_name('time_format', config.time_format)}",
+        f"  Date format: {format_name('date_format', config.date_format)}",
         f"  Fastest-lap colour: `{config.fastest_lap_colour}`",
         "",
     ]

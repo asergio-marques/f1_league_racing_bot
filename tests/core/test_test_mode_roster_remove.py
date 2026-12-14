@@ -169,9 +169,9 @@ async def test_a_removal_and_its_audit_entry_and_line_are_one_save(league):
     nationality, a fake driver's being its signup's alone;
     the bot's own delete hook, which each module signs up to so that it deletes its own rows of
     the driver, is called once, with Mock Alpha's profile; the acknowledgement reads today's
-    reply, naming the driver and the team's full name; and the log channel holds today's success
-    line once, naming the driver, the team and the ID, the ID being what a maintainer would need
-    to add the driver back."""
+    reply, naming the driver and the team's full name; and the log channel holds the success
+    line once, naming the driver with their mention, which carries the ID a maintainer would need
+    to add the driver back, and the team, with no `user_id` line (#803)."""
     handed = _watch_deletions(league)
     profile_id = await _profile_id(league)
     interaction = _asks(league)
@@ -209,9 +209,8 @@ async def test_a_removal_and_its_audit_entry_and_line_are_one_save(league):
     )
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster remove | Success\n"
-        "  driver: Mock Alpha\n"
-        "  team: McLaren F1 Team\n"
-        f"  user_id: {MOCK_ID}"
+        f"  driver: Mock Alpha (`<@{MOCK_ID}>`)\n"
+        "  team: McLaren F1 Team"
     ]
 
 
@@ -468,8 +467,8 @@ async def test_a_fake_driver_holding_no_confirmed_seat_now_is_removed(league, un
     handed Mock Alpha's profile. Holding no seat, Mock Alpha has no team, and nothing names one:
     one `TEST_DRIVER_REMOVED` audit entry by Admin, on no division, records the driver and the ID
     with team and division unset, each unset after; the reply reads "✅ Removed fake driver
-    **Mock Alpha**."; and the log channel holds the one success line, naming Mock Alpha and the
-    ID, with no team line."""
+    **Mock Alpha**."; and the log channel holds the one success line, naming Mock Alpha with
+    their mention and no `user_id` line (#803), with no team line."""
     await unplaced(league)
 
     async def raced_nowhere(db, accounts):
@@ -494,8 +493,7 @@ async def test_a_fake_driver_holding_no_confirmed_seat_now_is_removed(league, un
     assert last_said(interaction) == "✅ Removed fake driver **Mock Alpha**."
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster remove | Success\n"
-        "  driver: Mock Alpha\n"
-        f"  user_id: {MOCK_ID}"
+        f"  driver: Mock Alpha (`<@{MOCK_ID}>`)"
     ]
 
 

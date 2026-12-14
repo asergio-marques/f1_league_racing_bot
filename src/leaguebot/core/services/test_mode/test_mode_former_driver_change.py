@@ -49,7 +49,7 @@ from leaguebot.core.services.drivers.driver_reference import NO_DRIVER
 from leaguebot.core.services.drivers.driver_service import current_account_of
 from leaguebot.core.services.rounds.round_add_changes import saved_result
 from leaguebot.core.services.test_mode.test_mode_settings import NOT_IN_TEST_MODE
-from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
+from leaguebot.framework.utils.log_lines import refusal_line, replaced, reply_reason
 
 TEST_MODE_FORMER_DRIVER = "core.test_mode_former_driver"
 
@@ -103,6 +103,11 @@ async def _check(ctx: CheckContext) -> Verdict:
     return Verdict.refuse(found) if isinstance(found, str) else Verdict.go()
 
 
+def _words(flag: bool) -> str:
+    """The flag as the log line gives it."""
+    return "yes" if flag else "no"
+
+
 async def _save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
     """Set the flag, and write the audit entry and the line."""
     user_id, name = str(ctx.payload["user_id"]), str(ctx.payload["name"])
@@ -119,10 +124,11 @@ async def _save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         (int(value), profile["id"]),
     )
     held = str(profile["discord_user_id"])
+    shown = _words(value)
     line = (
         f"{ctx.named} | {COMMAND} | Success\n"
         f"  user: {name} (<@{user_id}>)\n"
-        f"  former_driver: {old_value} -> {value}"
+        f"  former driver: {shown if old_value == value else replaced(shown, _words(old_value))}"
     )
     return StepResult(
         result={"saved": True, "old": old_value, "new": value},
@@ -138,7 +144,7 @@ async def _save(db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
 
 
 def _doing(payload: dict[str, Any]) -> str:
-    return f"Setting **{payload['name']}**'s former-driver flag to **{bool(payload['value'])}**"
+    return f"Setting **{payload['name']}**'s former-driver flag to **{_words(bool(payload['value']))}**"
 
 
 def _outcome(ctx: OutcomeContext) -> str:
@@ -146,12 +152,12 @@ def _outcome(ctx: OutcomeContext) -> str:
     if saved.get("refused"):
         return str(saved["refused"])
     if not saved.get("saved"):
-        return NOT_CHANGED.format(name=ctx.payload["name"], was=ctx.payload.get("was"))
+        return NOT_CHANGED.format(name=ctx.payload["name"], was=_words(bool(ctx.payload.get("was"))))
     return (
-        f"✅ former_driver flag updated.\n"
+        f"✅ former-driver flag updated.\n"
         f"   User     : {ctx.payload['name']}\n"
-        f"   Old value: {saved['old']}\n"
-        f"   New value: {saved['new']}"
+        f"   Old value: {_words(bool(saved['old']))}\n"
+        f"   New value: {_words(bool(saved['new']))}"
     )
 
 

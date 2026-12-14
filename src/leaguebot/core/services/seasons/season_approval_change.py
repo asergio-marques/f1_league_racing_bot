@@ -646,8 +646,7 @@ def season_approval_change(
         applied = (_view(ctx, APPLY) or _EMPTY).result or {}
         line = (
             f"{ctx.named} | /season placements-review | Placements confirmed\n"
-            f"  season: {applied.get('season_number', ctx.payload['season_number'])}\n"
-            f"  season_id: {applied.get('season_id', ctx.payload['season_id'])}"
+            f"  season: {applied.get('season_number', ctx.payload['season_number'])}"
             + "".join(f"\n  not done: {line}" for line in _left(ctx, steps))
         )
         return StepResult(result={"closed": True}, lines=(line,))

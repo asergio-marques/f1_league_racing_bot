@@ -222,7 +222,8 @@ class TestEnabling:
         of the seeding: for each configuration its creation, each position's points, its
         fastest-lap bonus and its attachment to season 3; every entry names Admin and is stamped
         with the queue's clock. Admin's reply and the one line name both configurations, word for
-        word, and the queue is not stopped."""
+        word, the line in words with the value test mode replaced (#803), and the queue is not
+        stopped."""
         interaction = await _ask(cog)
         assert acknowledgement(interaction).startswith("⏳ Turning test mode on. ")
         assert len(await change_rows(db_path)) == 1
@@ -235,8 +236,8 @@ class TestEnabling:
         )
         assert _success_lines(cog) == [
             f"{NAMED} | /test-mode toggle | Success\n"
-            "  test_mode: enabled\n"
-            "  seeded_configs: Standard, Half Points"
+            "  test mode: enabled (was disabled)\n"
+            "  points configurations seeded: Standard, Half Points"
         ]
         assert await _flag(db_path) is True
         assert await _seeded(db_path) == ["Standard", "Half Points"]
@@ -268,7 +269,8 @@ class TestEnabling:
         25 to the winner of a feature race and attached to no season. Admin runs the command and
         the queue runs it: test mode is on, and nothing is created or attached, "League Ladder"
         still paying what it did; Admin's reply is the enabled message alone, word for word, the
-        one line says test mode enabled and names no seeded configuration, and the only audit
+        one line says test mode enabled (was disabled) and names no seeded configuration (#803),
+        and the only audit
         entry is TEST_MODE_SET, naming Admin."""
         async with get_connection(db_path) as db:
             cursor = await db.execute(
@@ -285,7 +287,7 @@ class TestEnabling:
 
         assert last_said(interaction) == f"{ENABLED}\n\n{RELOAD}"
         assert _success_lines(cog) == [
-            f"{NAMED} | /test-mode toggle | Success\n  test_mode: enabled"
+            f"{NAMED} | /test-mode toggle | Success\n  test mode: enabled (was disabled)"
         ]
         assert await _flag(db_path) is True
         assert await _seeded(db_path) == ["League Ladder"]
@@ -395,7 +397,8 @@ async def test_switching_test_mode_on_names_what_the_modules_handed_back(cog, db
     it created nothing and recorded nothing, the last that it created "Wet Ladder", with the audit
     entry of its creation. Switching test mode on hands each part the save's own connection,
     already reading test mode on, and season 3's id; it names "Sprint Ladder, Wet Ladder", in the
-    order the parts signed up, in the reply and in the log line, and nothing else is seeded. The
+    order the parts signed up, in the reply and in the log line, under "points configurations
+    seeded" (#803), and nothing else is seeded. The
     audit trail holds TEST_MODE_SET, then the creation of "Sprint Ladder", then that of "Wet
     Ladder", each naming Admin."""
     from leaguebot.core.models.test_mode import TestModePart
@@ -438,7 +441,7 @@ async def test_switching_test_mode_on_names_what_the_modules_handed_back(cog, db
         f"\n📌 Added default point configs: **Sprint Ladder, Wet Ladder**\n\n{RELOAD}"
     )
     [line] = _success_lines(cog)
-    assert line.endswith("\n  seeded_configs: Sprint Ladder, Wet Ladder")
+    assert line.endswith("\n  points configurations seeded: Sprint Ladder, Wet Ladder")
     assert await _flag(db_path) is True
     assert await _seeded(db_path) == [], "the toggle seeded beside the hook's parts"
     assert [
@@ -459,7 +462,8 @@ async def test_turning_test_mode_off_is_one_save_with_its_audit_entry_and_line(c
     acknowledgement, turning test mode off, and one change is asked. Once the queue has run it,
     test mode is off and the fake driver kept; one TEST_MODE_SET entry names Admin, test mode
     going from on to off, stamped with the queue's clock; Admin's reply and the one line say test
-    mode is disabled, word for word, naming no driver removed, and the queue is not stopped."""
+    mode is disabled, word for word, the line giving the value it replaced (#803), naming no driver
+    removed, and the queue is not stopped."""
     await _in_test_mode(db_path)
     await _add_driver(db_path, FAKE_DRIVER, "UNASSIGNED", test=True)
 
@@ -473,7 +477,7 @@ async def test_turning_test_mode_off_is_one_save_with_its_audit_entry_and_line(c
     assert last_said(interaction) == f"{DISABLED}\n\n{RELOAD}"
     assert _success_lines(cog) == [
         f"{NAMED} | /test-mode toggle | Success\n"
-        "  test_mode: disabled"
+        "  test mode: disabled (was enabled)"
     ]
     assert await _flag(db_path) is False
     assert await _fake_drivers(db_path) == 1
@@ -525,7 +529,8 @@ async def test_a_backup_that_cannot_be_deleted_stops_the_queue_after_test_mode_i
     remaining pending phases.", then, after a blank line, "⚠️ **Not everything could be done**"
     and "• The saved test-mode state could not be deleted. It is deleted with the next
     `/test-mode toggle` that switches test mode off.", as the season end words it; the log channel
-    holds the toggle's one success line, naming Admin and test mode disabled, with no driver
+    holds the toggle's one success line, naming Admin and test mode disabled (was enabled), with no
+    driver
     removed and no backup deleted; the backup stays, test mode stays off, and the queue is no
     longer stopped."""
     from leaguebot.core.services.upkeep import backup_service
@@ -560,7 +565,7 @@ async def test_a_backup_that_cannot_be_deleted_stops_the_queue_after_test_mode_i
     )
     assert _success_lines(cog) == [
         f"{NAMED} | /test-mode toggle | Success\n"
-        "  test_mode: disabled"
+        "  test mode: disabled (was enabled)"
     ]
     assert saved.exists()
     assert await _flag(db_path) is False

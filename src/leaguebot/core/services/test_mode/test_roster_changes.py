@@ -73,6 +73,7 @@ from leaguebot.core.services.test_mode.test_roster_service import (
 from leaguebot.framework.services.switches.module_service import ModuleService
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
+from leaguebot.framework.utils.member_names import member_named
 from leaguebot.core.utils.roster_import import ParsedDriver, format_roster_errors
 
 TEST_ROSTER_ADD = "core.test_roster_add"
@@ -363,8 +364,8 @@ def test_roster_add_bulk_change(
             audits.append(AuditRecord("TEST_DRIVER_ADDED", dict.fromkeys(new), new))
         line = (
             f"{ctx.named} | {ADD_BULK_COMMAND} | Success\n"
-            f"  drivers_added: {created}"
-            + (f"\n  drivers_already_held: {held}" if held else "")
+            f"  drivers added: {created}"
+            + (f"\n  drivers already on the server: {held}" if held else "")
         )
         return StepResult(
             result={"saved": True, "added": created, "held": held},
@@ -484,12 +485,11 @@ def test_roster_remove_change(
             )
         await delete_test_drivers_on(db, [found.profile_id], profiles_deleted=profiles_deleted)
         old = _removed_entry(found)
-        team_line = f"  team: {found.team_name}\n" if found.team_name else ""
+        team_line = f"\n  team: {found.team_name}" if found.team_name else ""
         line = (
             f"{ctx.named} | {REMOVE_COMMAND} | Success\n"
-            f"  driver: {found.display_name}\n"
+            f"  driver: {member_named(found.display_name, int(found.discord_user_id))}"
             f"{team_line}"
-            f"  user_id: {found.discord_user_id}"
         )
         return StepResult(
             result={"saved": True, "driver": found.display_name, "team": found.team_name},
@@ -639,7 +639,7 @@ def test_roster_clear_change(
         line = (
             f"{ctx.named} | {CLEAR_COMMAND} | Success\n"
             f"  division: {division}\n"
-            f"  removed_drivers: {removed}"
+            f"  drivers removed: {removed}"
         )
         return StepResult(
             result={"saved": True, "removed": removed}, audits=tuple(audits), lines=(line,)

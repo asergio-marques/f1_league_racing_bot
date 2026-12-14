@@ -306,7 +306,8 @@ async def test_the_division_is_matched_regardless_of_case(tmp_path, which):
 async def test_the_assignment_is_logged(tmp_path, which):
     """The log is where a league sees a manager's actions; a channel move that reaches only
     the audit table is invisible to everyone but a maintainer with a SQL prompt. The line is
-    the log channel's only one, word for word as before the queue."""
+    the log channel's only one, word for word, giving the channel set and, Division 1 holding
+    none before, "(was not set)" (#803)."""
     db_path = await _make_db(tmp_path)
     cog = await _make_cog(db_path)
 
@@ -315,7 +316,7 @@ async def test_the_assignment_is_logged(tmp_path, which):
     assert _lines(cog) == [
         f"{NAMED} | /{COMMAND_NAMES[which]} | Success\n"
         f"  division: Division 1\n"
-        f"  channel: #notices"
+        f"  channel: #notices (was not set)"
     ]
 
 
@@ -553,7 +554,8 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
     #notices, then, before the queue runs, for #schedule. Each change reads the channel it
     replaces as it saves: the first is told its channel was set and records none replaced, the
     second is told its channel was updated and records #notices replaced, and Division 1 is left
-    with #schedule."""
+    with #schedule. The log channel holds a line for each: the first's giving "(was not set)", the
+    second's the channel it replaced by its mention, "(was <#780001>)" (#803)."""
     db_path = await _make_db(tmp_path)
     cog = await _make_cog(db_path)
     first, second = _interaction(cog, which), _interaction(cog, which)
@@ -574,6 +576,12 @@ async def test_two_changes_waiting_for_one_division_each_record_the_channel_they
         ({"channel_id": CHANNEL_ID}, {"channel_id": OTHER_CHANNEL_ID}),
     ]
     assert await _channel_column(db_path, CORE_COLUMNS[which]) == OTHER_CHANNEL_ID
+    assert _lines(cog) == [
+        f"{NAMED} | /{COMMAND_NAMES[which]} | Success\n"
+        f"  division: Division 1\n"
+        f"  channel: {channel}"
+        for channel in ("#notices (was not set)", f"#schedule (was <#{CHANNEL_ID}>)")
+    ]
 
 
 # ---------------------------------------------------------------------------

@@ -51,6 +51,15 @@ _HELD = (("Pro", 1, 10, (_PRO_14, _PRO_21, _PRO_28)), ("Am", 2, 20, (_AM_21,)))
 _JULY_5 = datetime(2026, 7, 5, 18, 0)
 
 
+def _moment(at: datetime) -> str:
+    """*at*, a moment in UTC, as the log channel gives it: a Discord timestamp."""
+    return discord_ts(at.replace(tzinfo=timezone.utc))
+
+
+#: Pro's round 1 moved from 14 June to 5 July, as the success line gives it.
+_MOVED_14_TO_JULY_5 = f"time: {_moment(_JULY_5)} (was {_moment(_PRO_14[2])})"
+
+
 async def _ask(league, division_name: str = "Pro", round_number: int = 1, track: str = "",
                scheduled_at: str = "", format: str = ""):
     """`/round amend` as the league manager Admin (4242) runs it: the interaction."""
@@ -88,7 +97,7 @@ def _updated(number: int, division: str, rows: list[tuple[int, str, str | None, 
 
 def _success_line(number: int, division: str, *changed: str) -> str:
     """The line in the log channel, word for word: *number* is the round's number after
-    renumbering, and *changed* each field changed, from what to what."""
+    renumbering, and *changed* each field changed, in words, with the value it replaced."""
     return (
         f"{NAMED} | /round amend (pending) | Success\n"
         f"  division: {division}\n"
@@ -122,8 +131,9 @@ async def test_a_setup_round_amendment_its_renumbering_audit_entry_and_line_are_
     change. Once it has, Pro's rounds are numbered by their moment, 21 June's now round 1, 28
     June's round 2 and the amended round round 3; Am's round is untouched; one audit entry,
     `ROUND_AMENDED`, by Admin, on Pro, stamped with the queue's clock, records the round as it
-    stood and as it stands; the log channel holds the success line alone, naming round 3 and the
-    moment from what to what; and the acknowledgement is updated to today's reply, word for word,
+    stood and as it stands; the log channel holds the success line alone, naming round 3 and its
+    time with the time it replaced, each as a Discord timestamp, `time: <t:…:F> (was <t:…:F>)`,
+    never the column's name `scheduled_at`; and the acknowledgement is updated to today's reply, word for word,
     naming round 3 — the number the round bears once renumbered, where it used to name round 1 —
     with Pro's rounds listed. The change queued is of a kind the builder registers as one whose
     save may write the rounds alone, besides the queue's own tables, the audit entries among them,
@@ -179,7 +189,7 @@ async def test_a_setup_round_amendment_its_renumbering_audit_entry_and_line_are_
     }
     assert entry["timestamp"] == NOW.isoformat()
     assert await log_lines(league) == [
-        _success_line(3, "Pro", "scheduled_at: 2026-06-14 18:00:00 → 2026-07-05 18:00:00")
+        _success_line(3, "Pro", _MOVED_14_TO_JULY_5)
     ]
     assert last_said(asked) == _updated(3, "Pro", rows)
 
@@ -190,32 +200,32 @@ async def test_a_setup_round_amendment_its_renumbering_audit_entry_and_line_are_
         pytest.param(
             2, {"track": "Silverstone Circuit"},
             (2, "NORMAL", "Silverstone Circuit", "2026-06-21T18:00:00+00:00"),
-            ("track: Hungaroring → Silverstone Circuit",),
+            ("track: Silverstone Circuit (was Hungaroring)",),
             id="a-new-track",
         ),
         pytest.param(
             2, {"format": "MYSTERY"},
             (2, "MYSTERY", None, "2026-06-21T18:00:00+00:00"),
-            ("format: Normal → Mystery", "track: Hungaroring → none"),
+            ("format: Mystery (was Normal)", "track: not set (was Hungaroring)"),
             id="a-mystery-round-loses-its-track",
         ),
         pytest.param(
             3, {"format": "NORMAL"},
             (3, "NORMAL", "Hungaroring", "2026-06-28T18:00:00+00:00"),
-            ("format: Mystery → Normal",),
+            ("format: Normal (was Mystery)",),
             id="a-round-leaving-mystery-keeps-the-track-it-holds",
         ),
         pytest.param(
             2, {"track": "Silverstone Circuit", "scheduled_at": "2026-06-21T18:00:00"},
             (2, "NORMAL", "Silverstone Circuit", "2026-06-21T18:00:00+00:00"),
-            ("track: Hungaroring → Silverstone Circuit",),
+            ("track: Silverstone Circuit (was Hungaroring)",),
             id="its-own-moment-restated-which-am-also-holds",
         ),
         pytest.param(
             3, {"scheduled_at": "2026-07-05T18:00:00"},
             (3, "MYSTERY", None, "2026-07-05T18:00:00+00:00"),
-            ("scheduled_at: 2026-06-28 18:00:00 → 2026-07-05 18:00:00",
-             "track: Hungaroring → none"),
+            (f"time: {_moment(_JULY_5)} (was {_moment(_PRO_28[2])})",
+             "track: not set (was Hungaroring)"),
             id="a-moved-mystery-round-loses-the-track-it-holds",
         ),
     ],
@@ -233,8 +243,10 @@ async def test_each_field_of_a_setup_round_is_amended_as_asked(
     mystery round, moved to 5 July at 18:00 and nothing else asked, which clears the track it
     holds, as the core specification's "A mystery round shall name no track". The round holds
     what was asked, and nothing else of Pro changes; one audit entry is written; the
-    success line names the round and each field changed, from what to what, and the reply is
-    today's, word for word."""
+    success line names the round and each field changed in words, with the value it replaced:
+    `track: Silverstone Circuit (was Hungaroring)`, `format: Mystery (was Normal)`, a cleared track
+    as `track: not set (was Hungaroring)`, and a moved round's time as Discord timestamps,
+    `time: <t:…:F> (was <t:…:F>)`; and the reply is today's, word for word."""
     from tests.support.change_queue import run_queue
     from tests.support.settings_league import audit_rows, last_said, log_lines
 
@@ -404,7 +416,8 @@ async def test_a_setup_round_amendment_asked_again_while_it_waits_is_refused_as_
     queue runs it, they run the same command again. The second is refused at once, in the queue's
     words, as a change already asked for and not yet started, and the log channel takes that
     refusal as a line; only the one change is queued. The queue runs it: the round is amended once,
-    with its one audit entry, and the log channel holds the refusal and then the success line."""
+    with its one audit entry, and the log channel holds the refusal and then the success line,
+    giving the round's time in words, with the time it replaced."""
     from tests.support.change_queue import change_rows, run_queue
     from tests.support.settings_league import audit_rows, log_lines, said
 
@@ -423,7 +436,7 @@ async def test_a_setup_round_amendment_asked_again_while_it_waits_is_refused_as_
     assert len(await audit_rows(league.db_path)) == 1
     assert await log_lines(league) == [
         refusal_line(WHAT, repeated(_doing(1, "Pro"))),
-        _success_line(3, "Pro", "scheduled_at: 2026-06-14 18:00:00 → 2026-07-05 18:00:00"),
+        _success_line(3, "Pro", _MOVED_14_TO_JULY_5),
     ]
 
 

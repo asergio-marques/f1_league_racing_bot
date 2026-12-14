@@ -204,7 +204,7 @@ async def test_a_pasted_list_signs_up_and_approves_every_driver_in_one_save(leag
     and its approval (Pending Admin Approval to Unassigned). The reply reads "✅ Signed up and
     approved **2** fake driver(s). Close signups with `/signup close`, then seat each with
     `/driver assign`.", and the log channel holds one
-    line, counting the two drivers signed up. Afterwards they read as any approved driver: Admin's
+    line, counting the two drivers signed up in words (#803). Afterwards they read as any approved driver: Admin's
     `/signup unassigned list` names Mock Alpha and Mock Beta by their test names."""
     from leaguebot.core.utils.input_validator import parse_nationality
     from leaguebot.signup.services.signup_module_service import slots_on
@@ -269,7 +269,7 @@ async def test_a_pasted_list_signs_up_and_approves_every_driver_in_one_save(leag
     assert last_said(interaction) == _SIGNED_UP
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster sign-up-bulk | Success\n"
-        "  drivers_signed_up: 2"
+        "  drivers signed up: 2"
     ]
     listing = _asks(league)
     await _unassigned_list(league, listing)
@@ -594,7 +594,7 @@ async def test_a_driver_already_on_the_server_is_signed_up_where_it_stands(leagu
     Mock Alpha's audit entries are its signup's start and approval alone, with no
     `TEST_DRIVER_ADDED`; Mock Beta's are its addition, its signup's start and its approval. The
     reply counts both drivers signed up ("✅ Signed up and approved **2** fake driver(s). ..."), and
-    so does the log line (`drivers_signed_up: 2`)."""
+    so does the log line ("drivers signed up: 2", in words, #803)."""
     from leaguebot.core.utils.input_validator import parse_nationality
 
     profile = await _alpha_kept(league)
@@ -641,7 +641,7 @@ async def test_a_driver_already_on_the_server_is_signed_up_where_it_stands(leagu
     assert last_said(interaction) == _SIGNED_UP
     assert _lines(league) == [
         f"{_NAMED} | /test-mode roster sign-up-bulk | Success\n"
-        "  drivers_signed_up: 2"
+        "  drivers signed up: 2"
     ]
 
 

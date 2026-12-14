@@ -722,7 +722,7 @@ def window_close_steps(
         lines: tuple[str, ...] = ()
         if "head" in payload:
             lines = (
-                f"{payload['head']}\n  drivers_returned_to_not_signed_up: {payload['returned']}",
+                f"{payload['head']}\n  drivers returned to Not Signed Up: {payload['returned']}",
             )
         return StepResult(result={"new": message_id, "channel_id": found.id}, lines=lines)
 

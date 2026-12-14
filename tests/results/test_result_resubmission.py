@@ -35,7 +35,6 @@ resubmission's pastes are `test_resubmission_changes.py`'s and `test_resubmissio
 """
 from __future__ import annotations
 
-import json
 import os
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -70,6 +69,9 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.review_league import APPROVAL
+
+#: The button the resubmission's line names, as the review's other lines name it.
+BUTTON = "the “Resubmit Initial Results” button"
 
 SERVER_ID = 9908
 SEASON_ID = 1
@@ -237,8 +239,9 @@ async def _flags_of(league) -> tuple[int, int, int]:
 
 
 def _lines(league) -> list[str]:
+    """The resubmission's lines in the log channel, as written."""
     return [_plain(line) for line in league.bot.log_channel.sent
-            if "RESULTS_RESUBMISSION" in line]
+            if f" | {BUTTON} | " in line]
 
 
 # ---------------------------------------------------------------------------
@@ -292,54 +295,39 @@ async def test_the_staged_pardons_are_discarded(tmp_path, monkeypatch):
 async def test_the_discarded_penalties_are_logged_in_full(tmp_path, monkeypatch):
     """Once they are gone there is no other record they were ever staged, so a manager who
     pressed the button by mistake could not reconstruct what they had been reviewing. With a
-    5-second penalty and a disqualification staged, the log channel's line counts and names
-    both."""
+    5-second penalty and a disqualification staged, the log channel's line counts both and
+    names each, a line apiece, in the words a verdict uses: the driver, the session and the
+    sanction. Nothing in it is JSON."""
     league, _state, _interaction = await _press(
         tmp_path, monkeypatch, staged=[_penalty(5), _penalty(None, "DSQ")]
     )
 
-    logged = "\n".join(_lines(league))
-    assert "RESULTS_RESUBMISSION | Started" in logged
-    assert "discarded_count: 2" in logged
-    assert str(DRIVER_A) in logged
-    assert "DSQ" in logged
-
-
-async def test_the_discard_log_is_machine_readable(tmp_path, monkeypatch):
-    """It is JSON so the detail survives being read back, rather than being a sentence
-    somebody has to parse by eye."""
-    league, _state, _interaction = await _press(tmp_path, monkeypatch, staged=[_penalty(5)])
-
-    line = next(
-        l for l in "\n".join(_lines(league)).splitlines() if l.strip().startswith("discarded:")
-    )
-    payload = json.loads(line.split("discarded:", 1)[1].strip())
-    assert payload[0]["driver_user_id"] == DRIVER_A
-    assert payload[0]["penalty_seconds"] == 5
+    logged = "\n".join(_lines(league)).splitlines()
+    assert f"{BUTTON} | Started" in logged[0]
+    assert "  penalties discarded: 2" in logged
+    assert f"    <@{DRIVER_A}> — Feature Race: 5 seconds added" in logged
+    assert f"    <@{DRIVER_A}> — Feature Race: Disqualified" in logged
+    assert not any(line.strip().startswith(("discarded:", "discarded_pardons:"))
+                   for line in logged)
 
 
 async def test_the_discarded_pardons_are_logged_in_full(tmp_path, monkeypatch):
     """The entry listed the penalties it threw away and not the pardons, which went with them
-    unrecorded (#356). They are written as the penalties are, count and detail, and a
-    justification's characters as written rather than escaped, since a manager reads the log in
-    Discord (#703)."""
+    unrecorded (#356). They are written as the penalties are, count and detail, a line apiece
+    naming the driver, the pardon by its label as the review names it everywhere else, "Absence"
+    or "No-RSVP", never its code ABSENT or NO_RSVP (#803), and the justification, its
+    characters as written rather than escaped, since a manager reads the log in Discord (#703)."""
     league, _state, _interaction = await _press(
         tmp_path, monkeypatch, staged=[_penalty(5)],
         pardons=[_pardon("ABSENT", "Ill"), _pardon("NO_RSVP", "Doença — febre")],
     )
 
-    logged = "\n".join(_lines(league))
-    assert '"justification": "Doença — febre"' in logged
-    assert "discarded_count: 1" in logged
-    assert "discarded_pardons_count: 2" in logged
-    line = next(
-        l for l in logged.splitlines() if l.strip().startswith("discarded_pardons:")
-    )
-    payload = json.loads(line.split("discarded_pardons:", 1)[1].strip())
-    assert payload == [
-        {"driver_user_id": DRIVER_A, "pardon_type": "ABSENT", "justification": "Ill"},
-        {"driver_user_id": DRIVER_A, "pardon_type": "NO_RSVP", "justification": "Doença — febre"},
-    ]
+    logged = "\n".join(_lines(league)).splitlines()
+    assert "  penalties discarded: 1" in logged
+    assert "  pardons discarded: 2" in logged
+    assert f"    <@{DRIVER_A}> — Absence: “Ill”" in logged
+    assert f"    <@{DRIVER_A}> — No-RSVP: “Doença — febre”" in logged
+    assert not any(code in line for line in logged for code in ("ABSENT", "NO_RSVP"))
 
 
 async def test_the_resubmission_counts_the_pardons_it_discarded(tmp_path, monkeypatch):
@@ -347,34 +335,30 @@ async def test_the_resubmission_counts_the_pardons_it_discarded(tmp_path, monkey
     counts no penalty and one pardon discarded."""
     league, _state, _interaction = await _press(tmp_path, monkeypatch, pardons=[_pardon()])
 
-    started = next(line for line in _lines(league) if "RESULTS_RESUBMISSION | Started" in line)
-    assert "discarded_count: 0" in started
-    assert "discarded_pardons_count: 1" in started
+    [started] = [line for line in _lines(league) if f"{BUTTON} | Started" in line]
+    assert "\n  penalties discarded: 0\n" in started
+    assert "\n  pardons discarded: 1\n" in started
 
 
 async def test_resubmit_writes_one_line_naming_what_it_discarded(tmp_path, monkeypatch):
-    """Alex presses Resubmit on round 3 (Pro) with a 5-second penalty and an ABSENT pardon
+    """Alex presses Resubmit on round 3 (Pro) with a 5-second penalty and an Absence pardon
     justified "Ill" staged: once the queue has run, the log channel holds one resubmission line,
-    "Alex (<@…>) | RESULTS_RESUBMISSION | Started", which names the discarded penalty and the
-    discarded pardon with its justification."""
+    naming the button, the round by its number and division, and the discarded penalty and the
+    discarded pardon, by its label "Absence", with its justification, all in words."""
     league, _state, _interaction = await _press(
         tmp_path, monkeypatch, staged=[_penalty(5)], pardons=[_pardon()]
     )
 
     lines = _lines(league)
     assert len(lines) == 1, lines
-    [line] = lines
-    assert line.startswith(f"Alex (<@{MEMBER_ID}>) | RESULTS_RESUBMISSION | Started")
-    discarded = json.loads(
-        next(l for l in line.splitlines() if l.strip().startswith("discarded:"))
-        .split("discarded:", 1)[1]
-    )
-    assert [(d["driver_user_id"], d["penalty_seconds"]) for d in discarded] == [(DRIVER_A, 5)]
-    pardons = json.loads(
-        next(l for l in line.splitlines() if l.strip().startswith("discarded_pardons:"))
-        .split("discarded_pardons:", 1)[1]
-    )
-    assert pardons == [{"driver_user_id": DRIVER_A, "pardon_type": "ABSENT", "justification": "Ill"}]
+    assert lines == [
+        f"Alex (<@{MEMBER_ID}>) | {BUTTON} | Started\n"
+        "  round: 3 (Pro)\n"
+        "  penalties discarded: 1\n"
+        f"    <@{DRIVER_A}> — Feature Race: 5 seconds added\n"
+        "  pardons discarded: 1\n"
+        f"    <@{DRIVER_A}> — Absence: “Ill”"
+    ]
 
 
 async def test_a_resubmission_with_nothing_staged_still_logs(tmp_path, monkeypatch):
@@ -382,8 +366,8 @@ async def test_a_resubmission_with_nothing_staged_still_logs(tmp_path, monkeypat
     was — the round still changed and the log still has to say so."""
     league, _state, _interaction = await _press(tmp_path, monkeypatch)
 
-    assert "discarded_count: 0" in "\n".join(_lines(league))
-    assert "RESULTS_RESUBMISSION | Started" in "\n".join(_lines(league))
+    assert "penalties discarded: 0" in "\n".join(_lines(league))
+    assert f"{BUTTON} | Started" in "\n".join(_lines(league))
 
 
 async def test_a_failing_log_does_not_block_the_resubmission(tmp_path, monkeypatch):

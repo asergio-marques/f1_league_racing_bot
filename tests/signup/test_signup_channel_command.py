@@ -195,7 +195,9 @@ async def _assert_one_refusal_line(league, command: str, said: str) -> None:
 
 
 async def test_setting_a_free_channel_stores_it(tmp_path):
-    """The regression: this raised `NameError` before reaching the store."""
+    """The regression: this raised `NameError` before reaching the store. The league held no
+    signup channel, so the Success line gives the new one and that it replaced none:
+    `channel: #signups-700 (was not set)`."""
     league = await _league(tmp_path)
     channel = _channel()
     _discord(league, channel)
@@ -203,6 +205,8 @@ async def test_setting_a_free_channel_stores_it(tmp_path):
     await _run(league, channel)
 
     assert await _stored(league.db_path) == NEW
+    [line] = await log_lines(league)
+    assert f"\n  channel: #signups-{NEW} (was not set)" in line
 
 
 async def test_the_interaction_role_is_read_for_the_overwrites(tmp_path):
@@ -425,7 +429,8 @@ async def test_an_unforeseen_refusal_keeps_the_channel_and_names_the_fault(tmp_p
 async def test_moving_the_signup_channel_sets_the_new_before_clearing_the_old(tmp_path):
     """#481: the league's signup channel is 650 and the manager moves it to 700. Discord is
     asked to set 700's overwrites first and only then to clear 650's, so a refusal on 700 can
-    never leave 650 already stripped; 700 is saved."""
+    never leave 650 already stripped; 700 is saved, and the Success line gives the channel it
+    replaced: `channel: #signups-700 (was <#650>)`."""
     league = await _league(tmp_path, held=OLD)
     old, new = _channel(OLD), _channel(NEW)
     edits = _discord(league, old, new)
@@ -436,6 +441,8 @@ async def test_moving_the_signup_channel_sets_the_new_before_clearing_the_old(tm
     assert edits[0][1] != {}
     assert edits[1][1] == {}
     assert await _stored(league.db_path) == NEW
+    [line] = await log_lines(league)
+    assert f"\n  channel: #signups-{NEW} (was <#{OLD}>)" in line
 
 
 #: The "signups are closed" notice the last close posted, standing in the old signup channel, and

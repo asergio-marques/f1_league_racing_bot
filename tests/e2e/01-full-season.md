@@ -406,7 +406,7 @@ Stefan Sommer for `CHL` in Division 2.
       ```
       <you> | /attendance test rsvp | Success
         division: Division 1
-        round_id: <id: Division 1's round 1>
+        round: 1
         updates: 23
         changes: `9000000000000000001` → tentative, `9000000000000000002` → accepted, … , `9000000000000000024` → declined
       ```
@@ -1939,12 +1939,10 @@ same two pastes.
       posted stand.
     - **Log:**
       ```
-      <you> | RESULTS_RESUBMISSION | Started
-        round_id: <id: Division 2's round 2> (Division 2)
-        discarded_count: 0
-        discarded: []
-        discarded_pardons_count: 0
-        discarded_pardons: []
+      <you> | the “Resubmit Initial Results” button | Started
+        round: 2 (Division 2)
+        penalties discarded: 0
+        pardons discarded: 0
       ```
 
 94. **Do:** enter the four sessions again, each followed by **Standard**: step

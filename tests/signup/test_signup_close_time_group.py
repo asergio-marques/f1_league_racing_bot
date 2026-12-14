@@ -45,6 +45,21 @@ def _future(days: int) -> str:
 ARMED = _future(7)
 LATER = _future(14)
 
+
+def _stamp(iso: str) -> str:
+    """The close time *iso* as the log gives it: a Discord timestamp, `<t:UNIX:F>` (#803)."""
+    return f"<t:{int(datetime.fromisoformat(iso).timestamp())}:F>"
+
+
+async def _logged(league, name: str) -> list[str]:
+    """The lines beneath the one Success line `/signup close-time <name>` wrote."""
+    [line] = [
+        line for line in await log_lines(league)
+        if f" | /signup close-time {name} | Success" in line
+    ]
+    return line.splitlines()[1:]
+
+
 # `_parse_close_time` does take a `now`, so the tests that are about the rule itself pin
 # both ends and use fixed literals.
 NOW = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
@@ -396,11 +411,14 @@ class TestCancel:
         assert _disarmed(league) == []
 
     async def test_it_is_audited(self, tmp_path):
+        """The close time armed a week on, `/signup close-time cancel`: one cancel audit entry,
+        and the log line gives the close time as not set and the time it replaced (#803)."""
         league = await _close_league(tmp_path, close_at=ARMED)
 
         await _ran(league, _cancel)
 
         assert await _close_time_audits(league.db_path) == ["SIGNUP_CLOSE_TIME_CANCEL"]
+        assert await _logged(league, "cancel") == [f"  close time: not set (was {_stamp(ARMED)})"]
 
 
 # ── /signup close-time add ────────────────────────────────────────────────
@@ -475,11 +493,15 @@ class TestAdd:
         assert await _close_at(league.db_path) is None
 
     async def test_it_is_audited(self, tmp_path):
+        """No close time set, `/signup close-time add` a fortnight on: one add audit entry, and
+        the log line gives the new close time as a Discord timestamp, and that none was set
+        before (#803)."""
         league = await _close_league(tmp_path, close_at=None)
 
         await _ran(league, _add, LATER)
 
         assert await _close_time_audits(league.db_path) == ["SIGNUP_CLOSE_TIME_ADD"]
+        assert await _logged(league, "add") == [f"  close time: {_stamp(LATER)} (was not set)"]
 
 
 # ── /signup close-time modify ─────────────────────────────────────────────
@@ -542,7 +564,8 @@ class TestModify:
     ):
         """The manager gives the instant already armed, as stored or as a naive time read as
         UTC: they are told nothing changed, no audit row is written, the timer is neither
-        disarmed nor armed again, and one line records that nothing changed."""
+        disarmed nor armed again, and one line records that nothing changed, giving the close
+        time as a Discord timestamp alone and why (#803)."""
         from tests.support.change_queue import queued_log_lines, updated_reply
 
         league = await _close_league(tmp_path, close_at=ARMED)
@@ -556,8 +579,15 @@ class TestModify:
         lines = list(league.bot.log_channel.sent) + await queued_log_lines(league.db_path)
         [line] = [line for line in lines if "/signup close-time modify" in line]
         assert line.startswith("Admin (`<@77>`) | /signup close-time modify | Nothing changed")
+        # The line as sent ends with the log's separator, which is not a detail.
+        assert line.splitlines()[1:3] == [
+            f"  close time: {_stamp(ARMED)}", "  reason: it is already the armed time"
+        ]
 
     async def test_it_records_the_time_it_replaced(self, tmp_path):
+        """The close time armed a week on, `/signup close-time modify` to a fortnight on: the
+        audit entry holds both times, and the log line gives the new one as a Discord timestamp
+        with the one it replaced, on one line (#803)."""
         league = await _close_league(tmp_path, close_at=ARMED)
 
         await _ran(league, _modify, LATER)
@@ -567,6 +597,9 @@ class TestModify:
             "WHERE change_type = 'SIGNUP_CLOSE_TIME_MODIFY'"
         )
         assert (json.loads(row["old_value"]), json.loads(row["new_value"])) == (ARMED, LATER)
+        assert await _logged(league, "modify") == [
+            f"  close time: {_stamp(LATER)} (was {_stamp(ARMED)})"
+        ]
 
 
 # ── A fault in the save, or in the arming after it ────────────────────────

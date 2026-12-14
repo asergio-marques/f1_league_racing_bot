@@ -86,13 +86,14 @@ def _added(number: int, division: str, fmt: str, track: str | None, at: datetime
 
 
 def _success_line(number: int, division: str, fmt: str, track: str | None, at: datetime) -> str:
-    """`/round add`'s line in the log channel, word for word."""
+    """`/round add`'s line in the log channel, word for word: the round's time, *at* in UTC,
+    as a Discord timestamp, never as its column `scheduled_at`."""
     return (
         f"{NAMED} | /round add | Success\n"
         f"  division: {division}\n"
         f"  round: {number}, format: {RoundFormat(fmt).label}\n"
         f"  track: {track or 'Mystery'}\n"
-        f"  scheduled_at: {at.isoformat()} UTC"
+        f"  time: {discord_ts(at.replace(tzinfo=timezone.utc))}"
     )
 
 

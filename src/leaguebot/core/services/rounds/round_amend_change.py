@@ -71,7 +71,6 @@ from leaguebot.core.models.round import (
     rearm_owed,
     read_scheduled_at,
     stored_scheduled_at,
-    utc_text,
 )
 from leaguebot.core.services.rounds.amendment_rules_service import (
     AmendmentVerdict,
@@ -113,7 +112,8 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.core.services.seasons.season_service import renumber_rounds_on
 from leaguebot.core.utils.formatting import format_round_list
 from leaguebot.framework.utils.hooks import AwaitedHook, Hook
-from leaguebot.framework.utils.log_lines import refusal_line, reply_reason
+from leaguebot.framework.utils.log_lines import NOT_SET, refusal_line, replaced, reply_reason
+from leaguebot.utils.messages import discord_ts
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.switches.module_service import ModuleService
@@ -147,21 +147,38 @@ SAVE_DISCARDED = (
     "armed again. Run `/round amend` again."
 )
 
-#: How a field of a round is named in the success line, where it differs from its column.
-_PARAMETER_OF = {"track_name": "track"}
+#: How a field of a round is named in words, in the success line and in the confirmation, where
+#: it differs from its column.
+FIELD_NAMES = {"track_name": "track", "scheduled_at": "time"}
 
 
-def _as_logged(field: str, value: object) -> str:
-    """*value* of *field* as the success line shows it: a moment in UTC without its offset, a
-    format by its label (`RoundFormat.label`: "Sprint", never ``SPRINT``), any other value as it
-    stands."""
+def field_name(field: str) -> str:
+    """*field* of a round as a league reads it: its name in `FIELD_NAMES`, else its column's."""
+    return FIELD_NAMES.get(field, field)
+
+
+def _in_words(field: str, value: object) -> str:
+    """*value* of *field* as the success line gives it, in words: a moment as a Discord timestamp,
+    a format by its label (`RoundFormat.label`: "Sprint", never ``SPRINT``), a value held by
+    none as "not set", any other value as it stands. A moment is a datetime or its stored text."""
     if value is None:
-        return "none"
+        return NOT_SET
     if field == "scheduled_at":
-        return utc_text(read_scheduled_at(str(value)))
+        moment = value if isinstance(value, datetime) else read_scheduled_at(str(value))
+        return discord_ts(moment)
     if field == "format":
-        return RoundFormat(str(value)).label
+        return (value if isinstance(value, RoundFormat) else RoundFormat(str(value))).label
     return str(value)
+
+
+def changed_field_line(field: str, old: object, new: object) -> str:
+    """The line a round's amendment gives *field*, named in words (`field_name`), with its new
+    value in words and, beside it, the value it replaced."""
+    return (
+        f"\n  {field_name(field)}: "
+        f"{replaced(_in_words(field, new), _in_words(field, old))}"
+    )
+
 
 _EMPTY = StepView(name="", payload={}, result=None, done=False)
 
@@ -569,10 +586,7 @@ def _round_change(
             else:
                 raise ValueError(f"Field {field!r} is not amendable")
             if old != new:
-                changed += (
-                    f"\n  {_PARAMETER_OF.get(field, field)}: "
-                    f"{_as_logged(field, old)} → {_as_logged(field, new)}"
-                )
+                changed += changed_field_line(field, old, new)
         # What each module's part of the judgement kept for the save: the phases weather withdraws
         # and whether attendance reopens the check-in.
         kept: dict[str, Any] = {}
@@ -595,7 +609,7 @@ def _round_change(
             },
             lines=(
                 f"{ctx.named} | /round amend | Success\n"
-                f"  round {row['round_number']} (round_id: {round_id}){changed}",
+                f"  round {row['round_number']} in **{ctx.payload['division_name']}**{changed}",
             ),
         )
 
@@ -790,7 +804,7 @@ def _round_change(
         result = view(ctx, ARM).result
         if asked_by_manager(ctx):
             head = f"{ctx.named} | {ctx.payload.get('asked_as', REARM_COMMAND)} | "
-            where = f"\n  {rearm_called(ctx)} (round_id: {ctx.payload['round_id']})"
+            where = f"\n  {rearm_called(ctx)}"
             if not result or not result.get("armed") or result.get("nothing"):
                 return (
                     head + "Nothing changed" + where

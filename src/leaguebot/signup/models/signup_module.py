@@ -7,6 +7,13 @@ from typing import Any, Literal, NamedTuple
 
 TimeType = Literal["TIME_TRIAL", "SHORT_QUALIFICATION"]
 
+
+def time_type_label(time_type: str) -> str:
+    """The words a league reads for a time type: "Time Trial", or "Short Qualification" for any
+    other, for the replies, views, prompts and log lines that name the time type."""
+    return "Time Trial" if time_type == "TIME_TRIAL" else "Short Qualification"
+
+
 _DAY_NAMES = {
     1: "Monday",
     2: "Tuesday",
