@@ -176,6 +176,9 @@ class SchedulerService:
 
     #: Whether `hold` paused the scheduler, so `release` resumes only what it paused.
     _held: bool = False
+    #: Whether a `paused` block that paused the scheduler is open, so a hold taken meanwhile can
+    #: take the pause over.
+    _block_paused: bool = False
 
     def __init__(
         self, db_path: str, jobstore_path: str | None = None, *, report: Report
@@ -366,11 +369,16 @@ class SchedulerService:
         holds = self._scheduler.running and self._scheduler.state != STATE_PAUSED
         if holds:
             self._scheduler.pause()
+            self._block_paused = True
         try:
             yield
         finally:
             if holds:
-                self._scheduler.resume()
+                self._block_paused = False
+                # A hold taken while the block was open owns the pause now: resuming here would
+                # let the jobs run under a staged restore.
+                if not self._held:
+                    self._scheduler.resume()
 
     def start(self, *, paused: bool = False) -> None:
         """Start the scheduler, and with *paused* start it holding every job still.
@@ -403,8 +411,14 @@ class SchedulerService:
         remembered as not held by this call: the one start-up started paused is let go only by
         start-up's last act, and :meth:`release` must not resume it. A hold is not a
         :meth:`paused` block: it outlasts the call, and a block that opens meanwhile finds the
-        scheduler paused and leaves it so."""
+        scheduler paused and leaves it so. A block already open when the hold is taken, which
+        paused the scheduler itself, hands the pause to the hold: the block's end then resumes
+        nothing, and :meth:`release` does."""
         if self._held:
+            return
+        if self._block_paused:
+            self._held = True
+            log.info("APScheduler held")
             return
         # APScheduler 3 reports a paused scheduler as running, so the state is read besides.
         if self._scheduler.running and self._scheduler.state != STATE_PAUSED:
