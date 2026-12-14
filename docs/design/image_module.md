@@ -134,7 +134,8 @@ and core fit together").
 operations of Principle XIV.2), `svg_palette` (the per-tier colour slots), `font_metrics`,
 `asset_resolver`, `palette_import`, `colour`, `country_data`, `image_naming` and `date_formatting`
 (the date and clock format tables, `DATE_FORMATS` and `TIME_FORMATS`, which it renders from, and
-`TIME_FORMAT_NAMES`, the name a manager is shown for each clock). Each says in its
+`TIME_FORMAT_NAMES`, the name a manager is shown for each clock, with `format_name`, which names a
+clock or date format by it for the settings' log lines and the configuration view alike). Each says in its
 module docstring that it is pure, which is what lets the engine be tested without a bot.
 
 The tyre compounds are not here: they are a results datum an image happens to draw, so they sit in
