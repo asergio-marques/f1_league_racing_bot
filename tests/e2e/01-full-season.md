@@ -847,7 +847,7 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
 
     **Expect:**
     - **Ack:** `Staging a penalty in the penalty review`
-    - **Then:** `✅ Staged Penalty: <@9000000000000000018> | Race | **+5s**`
+    - **Then:** `✅ Staged Penalty: <@9000000000000000018> (Rafael Rossi) | Race | **+5s**`
     - **Posts:** the review is edited: its last line becomes
       ```
       **Staged Penalties (1):**
@@ -1112,7 +1112,7 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
 
     **Expect:**
     - **Ack:** `Staging a penalty in the penalty review`
-    - **Then:** `✅ Staged Penalty: <@9000000000000000038> | Qualifying | **DSQ**`
+    - **Then:** `✅ Staged Penalty: <@9000000000000000038> (Lucas Lambert) | Qualifying | **DSQ**`
     - **Posts:** the review edited, its last lines
       ```
       **Staged Penalties (1):**
@@ -1131,7 +1131,7 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
     justification `Turn 1, lap 1`; submit.
 
     **Expect:** as step 45: **Then:**
-    `✅ Staged Penalty: <@9000000000000000028> | Race | **+5s**`; the review listing it as
+    `✅ Staged Penalty: <@9000000000000000028> (Bastien Blanc) | Race | **+5s**`; the review listing it as
     `  2. <@9000000000000000028> (Bastien Blanc) | Race | **+5s**  ← Remove #2 below`; the
     log's `staged:` line `Penalty +5s for <@9000000000000000028> in Race`.
 
@@ -1144,7 +1144,7 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
     holding fewer it would be refused with
     `❌ A -3s penalty cannot be applied — the driver only has <n: the seconds he holds>s of time penalties in this session.`
 
-    **Expect:** **Then:** `✅ Staged Penalty: <@9000000000000000030> | Race | **-3s**`;
+    **Expect:** **Then:** `✅ Staged Penalty: <@9000000000000000030> (Diego Duarte) | Race | **-3s**`;
     the review listing
     `  3. <@9000000000000000030> (Diego Duarte) | Race | **-3s**  ← Remove #3 below`; the
     log's `staged:` line `Penalty -3s for <@9000000000000000030> in Race`.
@@ -1153,7 +1153,7 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
     `Noah Novak`, value `NFA`, description `Reported for impeding in the pit lane`,
     justification `No infringement found on review`; submit.
 
-    **Expect:** **Then:** `✅ Staged Penalty: <@9000000000000000040> | Race | **NFA**`; the
+    **Expect:** **Then:** `✅ Staged Penalty: <@9000000000000000040> (Noah Novak) | Race | **NFA**`; the
     review listing
     `  4. <@9000000000000000040> (Noah Novak) | Race | **NFA**  ← Remove #4 below`; the
     log's `staged:` line `Penalty NFA for <@9000000000000000040> in Race`.
@@ -1619,7 +1619,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
 
     **Expect:**
     - **Ack:** `Staging a penalty in the penalty review`
-    - **Then:** `✅ Staged Penalty: <@9000000000000000002> | Sprint Race | **+5s**`
+    - **Then:** `✅ Staged Penalty: <@9000000000000000002> (Bruno Bianchi) | Sprint Race | **+5s**`
     - **Posts:** the review listing
       `  1. <@9000000000000000002> (Bruno Bianchi) | Sprint Race | **+5s**  ← Remove #1 below`.
     - **Log:**
@@ -1648,7 +1648,7 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
 
     **Expect:**
     - **Ack:** `Staging an attendance pardon in the penalty review`
-    - **Then:** `✅ Pardon staged: <@9000000000000000023> — **No-show**`
+    - **Then:** `✅ Pardon staged: <@9000000000000000023> (Willem Wouters) — **No-show**`
     - **Posts:** the review gains, beneath the staged penalties and a blank line,
       ```
       **Staged Attendance Pardons (1):**
@@ -1715,11 +1715,11 @@ two drivers). The sprint sessions and the feature sessions take the same two pas
 
     **Expect:**
     - **Ack:** `Staging a correction in the appeals review`
-    - **Then:** `✅ Staged Correction: <@9000000000000000002> | Sprint Race | **-5s**`
+    - **Then:** `✅ Staged Correction: <@9000000000000000002> (Bruno Bianchi) | Sprint Race | **-5s**`
     - **Posts:** the appeals review edited:
       ```
       **Staged Corrections (1):**
-        1. <@9000000000000000002> | Sprint Race | **-5s**  ← Remove #1 below
+        1. <@9000000000000000002> (Bruno Bianchi) | Sprint Race | **-5s**  ← Remove #1 below
       ```
     - **Log:**
       ```
@@ -1972,7 +1972,7 @@ same two pastes.
 
     **Expect:**
     - **Ack:** `Staging an attendance pardon in the penalty review`
-    - **Then:** `✅ Pardon staged: <@9000000000000000037> — **No-RSVP**`
+    - **Then:** `✅ Pardon staged: <@9000000000000000037> (Kai Kimura) — **No-RSVP**`
     - **Posts:** the review gains
       ```
       **Staged Attendance Pardons (1):**
@@ -1989,7 +1989,7 @@ same two pastes.
     `Marco Moretti`, pardon `Absence`, justification `Declined for a hospital appointment`; submit.
 
     **Expect:**
-    - **Then:** `✅ Pardon staged: <@9000000000000000039> — **Absence**`
+    - **Then:** `✅ Pardon staged: <@9000000000000000039> (Marco Moretti) — **Absence**`
     - **Posts:** the review's pardons now
       ```
       **Staged Attendance Pardons (2):**
@@ -2010,8 +2010,8 @@ same two pastes.
     ✅ **No penalties staged.**
 
     **Staged Attendance Pardons (2):**
-      • <@9000000000000000037> — **No-RSVP**
-      • <@9000000000000000039> — **Absence**
+      • <@9000000000000000037> (Kai Kimura) — **No-RSVP**
+      • <@9000000000000000039> (Marco Moretti) — **Absence**
 
     **Attendance limits reached on approval (1):**
     • <@9000000000000000037> (Kai Kimura) — 3 points, limit 3: approving sacks them from every seat in every division.
