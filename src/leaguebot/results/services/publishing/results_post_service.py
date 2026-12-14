@@ -156,9 +156,9 @@ def picture_fallback_line(
 ) -> str:
     """The line a job writes to the log where a *picture* ("results", "standings", "verdict")
     went out as text, as the calendar's and the lineup's do (image specification, Generation and
-    posting of the results, standings and verdicts images): the member and the change it ran for,
-    then the division, what failed and what puts it right. *put_right* is the remedy, which differs
-    by picture."""
+    posting under Results, Standings and Verdicts image generation): the member and the change it
+    ran for, then the division, what failed and what puts it right. *put_right* is the remedy,
+    which differs by picture."""
     return (
         f"{named} | {what} | {picture.capitalize()} posted as text\n"
         f"  division: {division}\n"

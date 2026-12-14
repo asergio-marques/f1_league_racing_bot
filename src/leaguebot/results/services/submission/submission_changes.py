@@ -39,19 +39,19 @@ be discarded either: without it the round would take no results until the bot ne
 completes, doing nothing, where its round's row is gone.
 
 **`results.submission.all_cancelled`** is what a submission whose every session was entered as
-cancelled hands the league (results spec, Submitting round results and The three states of a
-round's results). **It ends the round cancelled** (`end_round`, its first job, which cannot be
-discarded: without it the round would never finish and its season could never be completed): the
-status, its audit, the division's finishing and the season's move on are one save of core's, and
-the round is marked as not held, which sets it apart from a round called off. There are no
-Provisional Results to carry the sessions' notes, so it then posts each session's "This session was
-cancelled." line in the division's results channel, in running order, each recorded as that
-session's results message (the posting job the review's tables use), and the round's calendar
-again, struck through, where one was posted; and asks **`results.submission.close_channel`** on the
-round's own lane. That says "⏭️" in the submission channel and deletes it, closing the round's row
-with the deletion: the conversation ending itself, so a refusal stops the round's lane alone and
-the channel keeps its row for the retry. One line in the log channel records the ending, with
-whatever a league admin discarded beneath it.
+cancelled hands the league (results spec, Penalties and appeals are settled in the submission
+channel, and The three states of a round's results). **It ends the round cancelled** (`end_round`,
+its first job, which cannot be discarded: without it the round would never finish and its season
+could never be completed): the status, its audit, the division's finishing and the season's move on
+are one save of core's, and the round is marked as not held, which sets it apart from a round
+called off. There are no Provisional Results to carry the sessions' notes, so it then posts each
+session's "This session was cancelled." line in the division's results channel, in running order,
+each recorded as that session's results message (the posting job the review's tables use), and the
+round's calendar again, struck through, where one was posted; and asks
+**`results.submission.close_channel`** on the round's own lane. That says "⏭️" in the submission
+channel and deletes it, closing the round's row with the deletion: the conversation ending itself,
+so a refusal stops the round's lane alone and the channel keeps its row for the retry. One line in
+the log channel records the ending, with whatever a league admin discarded beneath it.
 """
 from __future__ import annotations
 
