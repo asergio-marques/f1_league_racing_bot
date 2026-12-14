@@ -254,7 +254,8 @@ where it chained none, never `StepFailedOnDiscord`.
 
 The queue's clock, `ChangeQueue.now`, is the bot's: the builder hands services, change types and
 the log writer `now=lambda: bot.change_queue.now()`. In the running bot it is the wall clock in UTC;
-a test hands the queue a clock of its own.
+a test hands the queue a clock of its own. A job is handed that clock as it starts
+(`StepContext.now`), and a step judges by it, such as the age of a message it deletes.
 
 ---
 
@@ -385,11 +386,12 @@ A replaced standing post is deleted by a job after the new one, built by `standi
 (`remove_kept`). Its docstring holds the shape.
 
 Several messages of one channel are deleted through `bulk_delete.delete_several`, handed a
-handler's single delete and its bulk delete: in as few requests as Discord takes where they are
-young enough and the bot already holds Manage Messages there, one by one otherwise. Its docstring holds the trade-offs:
-age judged by the message's id against the queue's clock, Manage Messages used where held and never
-asked for, and a refused batch tried again one by one so that a failure names only what Discord
-refused.
+handler's single delete and its bulk delete: the notice, standing-post and bot-owned channel
+handlers each give the pair, and the caller passes the one its messages need. They go in as few
+requests as Discord takes where they are young enough and the bot already holds Manage Messages
+there, one by one otherwise. Its docstring holds the trade-offs: age judged by the message's id
+against the queue's clock, Manage Messages used where held and never asked for, and a refused batch
+tried again one by one so that a failure names only what Discord refused.
 
 As `architecture.md` ("Posting to Discord", "Every post keeps three things") has it, the posts
 named here are looked for in the channel they were posted in. The calendar, the lineup and the
