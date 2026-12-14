@@ -856,17 +856,16 @@ async def _remove_kept(guild: discord.Guild, kept: dict[str, Any] | None, *, now
     if channel is None:
         return
     failures: list[discord.HTTPException] = []
-    left: list[int] = []
-    for message_id in ids:
-        left.extend(await _delete_posting(
-            channel, message_id, [message_id], label="part-posted message",
-            kind="standing", now=now, failures=failures,
-        ))
+    left = await _delete_posting(
+        channel, ids[0], ids, label="part-posted message",
+        kind="standing", now=now, failures=failures,
+    )
     if left:
         # The earlier try's picture lines go on the stop, as a stop's result replaces what the
         # job kept: the retry that does remove the text must still hand them back.
         raise drawn_kept(kept).carried_by(StepFailedOnDiscord(
-            f"{len(left)} message(s) of the earlier try could not be removed",
+            f"{len(left)} message{'' if len(left) == 1 else 's'} of the earlier try could not be "
+            f"removed",
             result={"new": left, "channel_id": int(channel_id)},
         )) from (failures[0] if failures else None)
 
