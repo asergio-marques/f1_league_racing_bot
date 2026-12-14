@@ -180,10 +180,6 @@ _STANDING = {
     "Reserve": ("Reserve", None),
 }
 
-#: Why a name another team holds as its other name is expected to pass until the rule is built.
-NOT_YET_COMPARED = "#744: a name is not yet compared with the other teams' other names"
-
-
 async def _no_live_season(league):
     """Season 3 completed: the server holds no live season, as between seasons."""
     await league.write("UPDATE seasons SET status = 'COMPLETED', stage = 'COMPLETED'")
@@ -1060,13 +1056,11 @@ async def test_a_team_modify_its_row_mapping_audit_entries_and_line_are_one_save
             '⛔ "Scuderia Ferrari" is already the full name of another team, so it cannot be a '
             "shorthand.",
             _STANDING, id="a-shorthand-another-team-s-full-name",
-            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
         ),
         pytest.param(
             None, {"full_name": "FERRARI"},
             '⛔ "Ferrari" is already the shorthand of another team, so it cannot be a full name.',
             _STANDING, id="a-full-name-another-team-s-shorthand",
-            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
         ),
         pytest.param(
             None, {"full_name": "McLaren, Woking"},
@@ -1232,7 +1226,6 @@ async def test_a_failed_team_modify_changes_nothing(tmp_path):
             '⛔ "Mac" is already the shorthand of another team, so it cannot be a full name.',
             {**_STANDING, "Mac": ("McLaren Racing", None)},
             id="the-full-name-taken-as-another-team-s-shorthand",
-            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
         ),
         pytest.param(
             {"role_id": ALPINE_ROLE}, _pending_completion, _SEASON_DONE.format(command="modify"),

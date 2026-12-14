@@ -527,10 +527,6 @@ async def test_unseated_is_refused_as_a_full_name_on_add_and_on_modify(tmp_path)
     assert "New" in await _names(db_path)
 
 
-#: Why the cross-comparison of a team's two names is expected to fail until it is built.
-NOT_YET_COMPARED = "#744: a name is not yet compared with the other teams' other names"
-
-
 async def _list(db_path: str) -> list[tuple[str, str]]:
     """The server's list as (shorthand, full name) pairs, in shorthand order."""
     return [(t.name, t.full_name) for t in await TeamService(db_path).get_default_teams()]
@@ -563,7 +559,6 @@ _A_SHORTHAND = '"RBR" is already the shorthand of another team, so it cannot be 
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED)
 async def test_a_name_another_team_holds_as_its_other_name_is_refused_and_nothing_is_written(
     tmp_path, write, reply,
 ):

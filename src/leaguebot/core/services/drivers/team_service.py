@@ -422,14 +422,18 @@ class TeamService:
             if conflict:
                 raise Refused(f'A default team named "{new_shorthand}" already exists.')
             problem = validate_team_name(
-                new_shorthand, await self._server_keys(db, exclude=current_name)
+                new_shorthand,
+                await self._server_keys(db, exclude=current_name),
+                await self._server_full_names(db, exclude_id=row["id"]),
             )
             if problem is not None:
                 raise Refused(problem)
 
         if new_full_name != row["full_name"]:
             problem = validate_full_name(
-                new_full_name, await self._server_full_names(db, exclude_id=row["id"])
+                new_full_name,
+                await self._server_full_names(db, exclude_id=row["id"]),
+                await self._server_shorthands(db, exclude_id=row["id"]),
             )
             if problem is not None:
                 raise Refused(problem)
