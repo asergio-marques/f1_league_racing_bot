@@ -158,10 +158,11 @@ async def test_a_list_refused_while_the_module_is_off_is_answered_and_not_record
     bot.output_router.post_log.assert_not_awaited()
 
 
+@pytest.mark.xfail(strict=True, reason="#831: /signup config view still answers as an embed, not as text")
 async def test_the_configuration_view_still_answers_while_the_module_is_off(tmp_path):
     """Signups disabled, a manager runs `/signup config view`: it is left outside the module
-    gate, as it always was, so the manager sees the configuration rather than a refusal, and
-    a view writes no line."""
+    gate, as it always was, so the manager sees the configuration, as text under its heading
+    rather than an embed (#831), rather than a refusal, and a view writes no line."""
     from leaguebot.core.services.settings.config_service import ConfigService
     from leaguebot.signup.services.signup_module_service import SignupModuleService
 
@@ -179,7 +180,9 @@ async def test_the_configuration_view_still_answers_while_the_module_is_off(tmp_
     await undecorate(SignupCog.config_view)(cog, interaction)
 
     [call] = interaction.response.send_message.await_args_list
-    assert call.kwargs["embed"].title == "Signup Module Configuration"
+    assert "embed" not in call.kwargs
+    text = call.args[0] if call.args else call.kwargs["content"]
+    assert text.startswith("**Signup module configuration**\n")
     assert not any(NOT_ENABLED in reply for reply in _replies(interaction))
     bot.output_router.post_log.assert_not_awaited()
 
