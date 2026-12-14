@@ -25,7 +25,8 @@ queue's notes call it that, not "<name>'s confirmation". `on_error` is the base'
 at the next start. Both are asked in the background, as the bot's own change and with no
 interaction, so that no acknowledgement lands on the panel; an ask that fails costs the panel
 nothing. The end is asked only after the open's ask has returned, and only after the panel has been
-closed, which answers the press: a note never delays the answer, and never overtakes its open.
+closed, which answers the press: a note never delays the answer, and never overtakes its open. A panel whose act leaves nothing to note an end in, as a pack leaves
+the queue and the confirmations it had, ends with `end(note=False)` and asks none.
 
 **A panel whose one decision is to ask the queue one change is an `AskOnConfirmView`**: it holds
 the pair every such panel wrote by hand (check who pressed, claim, close, ask the queue, record
@@ -43,7 +44,7 @@ from typing import Any
 import discord
 
 from leaguebot.framework.models.change import ChangeOrigin
-from leaguebot.framework.services.posting.open_confirmations import END, OPEN
+from leaguebot.framework.services.posting.open_confirmations import END, OPEN, open_key
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.background import start_background
@@ -99,6 +100,17 @@ class OneShotView(LeagueView):
         self._claimed = False
         self._open_noted: asyncio.Task[None] | None = None
         self._end_noted = False
+
+    @property
+    def open_key(self) -> str:
+        """The key the panel's open note is asked of the queue under, as a change in hand names it."""
+        return open_key(self._token)
+
+    async def open_note_asked(self) -> None:
+        """Wait until the ask of the panel's open note has returned, where it was begun; it is then
+        in the queue, or was refused. A panel not yet bound has none to wait for."""
+        if self._open_noted is not None:
+            await asyncio.wait([self._open_noted])
 
     def bind(self, edit: PanelEdit) -> None:
         """Bind the panel, once posted, to *edit*, the call that edits it, and note it open."""
@@ -159,10 +171,18 @@ class OneShotView(LeagueView):
                 buttons_not_removed_line(self._named, self._what)
             )
 
-    def end(self) -> None:
-        """Stop the view and note the panel ended, in the background."""
+    def end(self, *, note: bool = True) -> None:
+        """Stop the view and, unless *note* is False, note the panel ended, in the background.
+
+        *note* is False for a panel whose act has just cleared the record of its open note and
+        left no queue to ask an end in (a pack): the end is then never asked, whichever way the
+        view ends after.
+        """
         self.stop()
-        self._note_ended()
+        if note:
+            self._note_ended()
+        else:
+            self._end_noted = True
 
     def _note_ended(self) -> None:
         """Note the confirmation ended, once, in the background, behind its open's ask."""
