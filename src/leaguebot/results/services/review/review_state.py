@@ -198,7 +198,6 @@ async def _shown(state: PenaltyReviewState, driver_user_id: int) -> int:
     return current_of.get(driver_user_id, driver_user_id)
 
 
-
 async def _named_drivers(
     state: PenaltyReviewState, driver_user_ids: Iterable[int],
 ) -> dict[int, str]:
@@ -207,8 +206,10 @@ async def _named_drivers(
     By the account they use now, as `_shown` (issue #243), and a driver test mode created by its
     test name beside the mention, `<@id> (Bruno Bianchi)`: such a driver has no Discord account, so
     a mention alone shows as an unknown user (#706). A real driver is named by mention alone.
-    Every list a penalty or appeals review draws, and the reply to each press, names its drivers
-    through here; a log line keeps the mention alone. Read on one connection, however many.
+    Every staged list a penalty or appeals review draws, the approval question's among them, and
+    the reply to each staging or removal name their drivers through here; the attendee list
+    names its own the same way, and a log line keeps the mention alone. Read on one connection,
+    however many.
     """
     ids = list(dict.fromkeys(driver_user_ids))
     if not ids:
@@ -222,6 +223,7 @@ async def _named_drivers(
         name = names.get(current)
         named[uid] = f"<@{current}>" + (f" ({name})" if name else "")
     return named
+
 
 #: What a review answers while its reports are being approved (#402).
 _BEING_APPROVED = (

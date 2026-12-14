@@ -306,7 +306,6 @@ async def test_a_test_driver_s_display_name_is_carried_into_the_mention(tmp_path
     assert "Test Lewis" in content
 
 
-
 async def test_a_review_names_a_test_driver_by_mention_and_test_name_and_a_real_one_by_mention(
     tmp_path,
 ):

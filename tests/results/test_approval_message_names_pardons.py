@@ -226,7 +226,6 @@ async def test_the_approval_message_lists_the_staged_pardons(tmp_path):
     assert "pardons granted" in message
 
 
-
 async def _test_drivers(db_path: str, names: dict[int, str]) -> None:
     """Profiles test mode created for *names*' accounts, each carrying its test name."""
     async with get_connection(db_path) as db:
