@@ -293,7 +293,10 @@ review gathering each division's lines, a division's channel faults read, a chan
 command sets it or as a module is switched on (weather, results, attendance and signup answer it
 only while the module is on), the channels a picture posts to read as an output is switched to one
 or the image module is switched on (core answers it for the lineup and the calendar, and weather,
-results and attendance each for their own outputs, only while on), the factory reset and the
+results and attendance each for their own outputs, only while on), the pictures' time zone, clock
+format or date format changed or the calendar output switched (each part answers with the jobs
+that draw again what it owns: core with the calendars of the divisions still racing, attendance,
+only while on, with the standing check-in calls' pictures), the factory reset and the
 test-mode purge gathering the channels each module holds, the purge asking each part for the
 messages it holds, a round's drawn phases read, a driver's signup name, username and nationality
 read for a season, with whether a nationality is collected, which the modules that draw

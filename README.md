@@ -999,7 +999,7 @@ A division's other six channels are its modules', each set by that module's own 
 |-----------|------|----------|-------------|
 | `name` | String | ✅ | Division name |
 
-The calendar is posted when the season is approved, and reposted by itself only when a round is cancelled. A round amended afterwards does **not** change it — this command is what carries those changes onto it.
+The calendar is posted when the season is approved, and reposted by itself when a round is cancelled and when the pictures' time zone, clock format or date format, or the calendar picture output, is changed (for every division still racing; see [`/images config`](#images-config--presentation)). A round amended afterwards does **not** change it — this command is what carries those changes onto it.
 
 The command is acknowledged at once ("⏳ Posting the calendar of **Pro** again. …") and carried out on the change queue; the reply is updated when it is done. A calendar Discord refuses stops the queue until it is retried, as text, or discarded. A sync waiting on the queue is refused when its turn comes where the season is done, the division gone or its calendar channel unset meanwhile.
 

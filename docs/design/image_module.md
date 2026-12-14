@@ -208,8 +208,8 @@ step after the save, `redraw_after` (core's, `core/services/modules/dated_pictur
 `picture_dates_restyled` hook and the cause. Image posts nothing and reaches no other module, so the
 step asks the hook for the jobs that post the standing pictures again and asks them as a change of
 core's own, rather than carrying them as steps of the setting, which never holds up the queue; the
-reply gains a line saying the pictures are being posted again, or that they were not and what puts it
-right. Only a value that changes is planned, so a value already held redraws nothing.
+reply gains the line the image specification gives ("When a graphic is drawn again", and the calendar's
+"Generation and posting"). Only a value that changes is planned.
 
 A toggle has a step before the save, `picture_channels_check` (core's,
 `core/services/modules/picture_channels.py`), handed the aspect as the change names it only where the
