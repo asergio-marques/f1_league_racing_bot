@@ -543,6 +543,44 @@ async def test_an_information_message_refused_at_a_later_part_is_taken_down_befo
     assert type(league.signup.messages[retried[-1]].view).__name__ == "SignupButtonView"
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET_TEXT)
+async def test_an_information_message_refused_at_a_later_part_and_discarded_names_the_parts_left_standing(
+    tmp_path,
+):
+    """The league offers a slot at every hour of the week, so the information message goes in
+    parts, and Discord refuses the last part, the one carrying the Sign Up button. Manager 77
+    runs `/signup open` and the queue stops at `post_info`, the earlier parts standing in the
+    signup channel (620). A league admin presses Discard: the queue is no longer stopped, the
+    earlier parts are left standing, and manager 77's reply names each of them, in 620, for
+    deletion by hand, as a discarded deletion is named. Signups stay closed, no part's id is kept,
+    and the season still waits for its window."""
+    league = await _league(tmp_path)
+    await _every_hour_a_slot(league.db_path)
+    league.signup.fail_when = lambda _content, kwargs: "view" in kwargs
+    interaction = await _open(league)
+    await run_queue(league.bot)
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "post_info"
+    left = [part.id for part in league.posts()]
+    assert left
+
+    await discard_job(league.bot)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert all(mid in league.signup.messages for mid in left)
+    reply = updated_reply(interaction)
+    assert "by hand" in reply, reply
+    assert f"{SIGNUP_CHANNEL}" in reply, reply
+    for mid in left:
+        assert str(mid) in reply, (mid, reply)
+    config = await league.config()
+    assert not config["signups_open"]
+    assert config["signup_button_message_id"] is None
+    assert config["signup_button_message_ids"] is None
+    assert await league.stage() == "WAITING"
+
+
 async def test_a_stopped_information_post_retried_after_the_channel_is_set_posts_in_the_new_channel(
     tmp_path,
 ):
