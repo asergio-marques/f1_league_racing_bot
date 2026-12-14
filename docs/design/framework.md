@@ -535,8 +535,9 @@ and do is the core specification's "The record of what changed"; an `AskOnConfir
 change through the press, so that the queue's acknowledgement and the outcome land on the panel. The
 log lines of a cancel and of a lapse are written by `_record_cancel` and `_record_lapse`, which a
 panel with no log channel to write to replaces. A panel whose act is not one change subclasses
-`ConfirmOrKeepView` with its own `_on_confirm`; only a panel offering more than two choices stays a
-plain `OneShotView`.
+`ConfirmOrKeepView` with its own `_on_confirm`, as the pack's and the reset's do, since the press of
+each carries out its act. Any other panel whose press does more than ask one change keeps its own
+pair as a `OneShotView`.
 
 **A press no view answers is answered by the view store** (`framework/utils/leftover_press.py`). A
 one-shot panel stops once answered and every view is lost at a restart, so a button outlives its
