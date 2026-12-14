@@ -437,6 +437,15 @@ def _sign_up_to_picture_channels_read(bot: LeagueBot) -> None:
     attendance_wiring.sign_up_to_picture_channels_read(bot)
 
 
+def _sign_up_to_picture_dates_restyled(bot: LeagueBot) -> None:
+    """Make the hooks a restyle of the pictures' dates is answered through, and sign each part up
+    to them, core's first. The builder hands the hook to the image module's settings, which ask the
+    jobs it gathers as a change of core's own after the save, and the steps hook to that change as
+    it is registered."""
+    bot.picture_dates_restyled = AwaitedHook()
+    bot.picture_dates_restyled_steps = Hook()
+
+
 def _sign_up_to_fingerprint_areas_read(bot: LeagueBot) -> None:
     """Make the hook a season's fingerprint is taken through, and sign each module's part up to
     it: the rows of that module's own configuration, by area, handed the fingerprint's connection
@@ -1297,6 +1306,7 @@ async def build(settings: Settings) -> LeagueBot:
     _sign_up_to_cancellations(bot)
     _sign_up_to_division_channel_faults_read(bot)
     _sign_up_to_picture_channels_read(bot)
+    _sign_up_to_picture_dates_restyled(bot)
     _sign_up_to_division_lines_read(bot)
     _sign_up_to_channel_uses_read(bot)
     _sign_up_to_setting_channels_read(bot)

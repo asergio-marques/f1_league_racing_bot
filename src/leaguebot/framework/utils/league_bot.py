@@ -339,6 +339,16 @@ class LeagueBot(commands.Bot):
     #: definitions each module hands back for its own jobs, by name.
     driver_account_changed: AwaitedHook
     driver_account_changed_steps: Hook
+    #: The pictures' time zone, clock format or date format changed, or the calendar picture
+    #: output switched (`/images config time-zone`, `time-format`, `date-format` and `toggle`), given
+    #: the database's path and the cause (`dated_pictures.RESTYLED` or `CALENDAR_SWITCHED`): each
+    #: part signing up what it redraws of the pictures already standing, handing back the jobs it
+    #: plans (core's reposts the calendars of the divisions still racing). The builder makes it,
+    #: and hands it to the image module's settings, which ask the jobs as a change of core's own
+    #: after the save. `picture_dates_restyled_steps` carries the step definitions each part
+    #: hands back for its own jobs, by name, which core's change carries.
+    picture_dates_restyled: AwaitedHook
+    picture_dates_restyled_steps: Hook
     #: A division's final round read (the completion's first save), given the connection and the
     #: division's id: each module signing up its own read, handing back the round its final
     #: classification is drawn against, or None (results' last round with results). The builder
