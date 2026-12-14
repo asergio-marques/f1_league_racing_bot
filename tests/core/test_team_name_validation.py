@@ -144,6 +144,68 @@ def test_uniqueness_is_only_judged_against_the_scope_supplied():
     assert validate_team_name("Red Bull", {"red_bull": "Red Bull"}) is not None
 
 
+# ── A team's name may not be another team's other name (#744) ────────────
+
+#: Why the cross-comparison of a team's two names is expected to fail until it is built.
+NOT_YET_COMPARED = "#744: a name is not yet compared with the other teams' other names"
+
+
+def _held_as_full_name(held: str) -> str:
+    return f'"{held}" is already the full name of another team, so it cannot be a shorthand.'
+
+
+def _held_as_shorthand(held: str) -> str:
+    return f'"{held}" is already the shorthand of another team, so it cannot be a full name.'
+
+
+@pytest.mark.parametrize(
+    "kind, name, held, reply",
+    [
+        pytest.param(
+            "shorthand", "scuderia FERRARI", "Scuderia Ferrari",
+            _held_as_full_name("Scuderia Ferrari"), id="shorthand-another-s-full-name",
+            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
+        ),
+        pytest.param(
+            "shorthand", "E\u0301quipe Rouge", "\u00c9quipe Rouge",
+            _held_as_full_name("\u00c9quipe Rouge"), id="shorthand-decomposed-accent",
+            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
+        ),
+        pytest.param(
+            "full name", "FERRARI", "Ferrari", _held_as_shorthand("Ferrari"),
+            id="full-name-another-s-shorthand",
+            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
+        ),
+        pytest.param(
+            "full name", "\u00c9QUIPE", "E\u0301quipe", _held_as_shorthand("E\u0301quipe"),
+            id="full-name-decomposed-accent",
+            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
+        ),
+        pytest.param(
+            "shorthand", "Red-Bull", "Red Bull", None, id="shorthand-alike-but-not-the-same",
+            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
+        ),
+        pytest.param(
+            "full name", "Red-Bull", "Red Bull", None, id="full-name-alike-but-not-the-same",
+            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
+        ),
+    ],
+)
+def test_a_name_may_not_be_another_team_s_other_name(kind, name, held, reply):
+    """A shorthand may not be another team's full name, nor a full name another team's shorthand,
+    compared trimmed, composed and ignoring case as two full names are, so that a name read in a
+    post names one team only (decided 2026-12-14). The reply quotes the other team's name as it is
+    held. A name alike only once normalised for a filename, "Red-Bull" beside "Red Bull", is
+    another name and is admitted."""
+    from leaguebot.core.services.drivers.team_service import full_name_key
+
+    other = {full_name_key(held): held}
+    if kind == "shorthand":
+        assert validate_team_name(name, full_names=other) == reply
+    else:
+        assert validate_full_name(name, shorthands=other) == reply
+
+
 # ── Rule 4: the reserved word ─────────────────────────────────────────────
 
 
