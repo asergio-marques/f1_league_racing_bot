@@ -701,6 +701,7 @@ def register_change_types(bot: LeagueBot) -> None:
     from leaguebot.core.services.test_mode.test_mode_toggle_change import test_mode_toggle_change
     from leaguebot.core.services.test_mode.driver_commands import swap_test_mode_commands_step
     from leaguebot.core.services.modules.hub_service import hub_refresh_change
+    from leaguebot.core.services.modules.dated_pictures import dated_pictures_change
     from leaguebot.core.services.drivers.lineup_posting import lineup_post_change
     from leaguebot.core.services.rounds.round_amend_change import (
         amendment_in_hand,
@@ -730,6 +731,9 @@ def register_change_types(bot: LeagueBot) -> None:
         bot.change_queue, bot.config_service, hub_options=bot.hub_options
     ))
     bot.change_queue.register(calendar_sync_change(bot.season_service, bot.image_drawing))
+    bot.change_queue.register(dated_pictures_change(
+        bot.season_service, bot.image_drawing, bot.picture_dates_restyled_steps
+    ))
     bot.change_queue.register(
         lineup_post_change(bot.lineup_poster, now=lambda: bot.change_queue.now())
     )
