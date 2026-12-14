@@ -51,8 +51,8 @@ async def _seed(db_path: str, rounds: list[dict]) -> None:
         )
         # Season
         await db.execute(
-            "INSERT INTO seasons (id, start_date, status) "
-            "VALUES (1, '2026-01-01', 'ACTIVE')"
+            "INSERT INTO seasons (id, start_date, status, season_number) "
+            "VALUES (1, '2026-01-01', 'ACTIVE', 1)"
         )
         # Two divisions with deterministic ids
         await db.execute(
@@ -1996,7 +1996,7 @@ async def test_core_lays_out_the_marks_each_module_hands_the_review(tmp_path, sc
         return (NOW + timedelta(days=days)).date().isoformat()
 
     lines = [
-        "**Season: Season starting 2026-01-01 — ACTIVE**",
+        "**Season 1 — Ongoing**",
         "",
         "**Division A**",
         f"  Round 1 · {'Bahrain':<15} · {day(3)}  P1: ✅  P2: ⏳  |  Results: ⏳",
@@ -2044,12 +2044,41 @@ async def test_the_review_leaves_out_cancelled_rounds_and_reads_a_round_without_
     summary = await build_review_summary(db_path, None, now=NOW, review_marks_read=hook)
 
     assert summary == "\n".join([
-        "**Season: Season starting 2026-01-01 — ACTIVE**",
+        "**Season 1 — Ongoing**",
         "",
         "**Division A**",
         f"  Round 1 · {'TBA':<15} · {(NOW + timedelta(days=3)).date().isoformat()}  P1: ✅",
     ])
     assert handed == [([1], NOW, None)]
+
+
+@pytest.mark.parametrize("stage, header", [
+    pytest.param("ONGOING", "**Season 2 — Ongoing**", id="ongoing"),
+    pytest.param("ONGOING_SIGNUPS", "**Season 2 — Ongoing, signups open**", id="signups open"),
+    pytest.param("ONGOING_PLACEMENTS", "**Season 2 — Ongoing, placements**", id="placements"),
+    pytest.param(
+        "PENDING_COMPLETION", "**Season 2 — Pending completion**", id="pending completion"
+    ),
+])
+async def test_the_review_heads_the_season_by_its_number_and_its_stage_in_words(
+    tmp_path, stage, header,
+) -> None:
+    """The active season, stored under id 1, is the league's season 2, and stands at one of the
+    stages of an active season, with one round in Division A. The review heads it by its number
+    and its stage in the words a league knows it by, and never by its stored status."""
+    db_path = str(tmp_path / "heading.db")
+    await run_migrations(db_path)
+    await _seed(db_path, [{}])
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE seasons SET season_number = 2, stage = ? WHERE id = 1", (stage,))
+        await db.commit()
+
+    summary = await build_review_summary(
+        db_path, None, now=NOW, review_marks_read=_marks_hook()
+    )
+
+    assert summary.splitlines()[0] == header
+    assert "ACTIVE" not in summary
 
 
 @pytest.mark.parametrize("cancelled", [
@@ -2077,7 +2106,5 @@ async def test_the_review_of_an_active_season_without_rounds(tmp_path, cancelled
         db_path, _StubScheduler(), now=NOW, review_marks_read=hook
     )
 
-    assert summary == (
-        "**Season: Season starting 2026-01-01 — ACTIVE**\n\nNo rounds have been configured yet."
-    )
+    assert summary == "**Season 1 — Ongoing**\n\nNo rounds have been configured yet."
     assert all(round_ids == [] for round_ids, _, _ in handed)
