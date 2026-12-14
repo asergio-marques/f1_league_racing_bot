@@ -1729,6 +1729,24 @@ def _press_said(interaction: MagicMock) -> list[str]:
     return texts
 
 
+def _by_another_member(press: MagicMock) -> MagicMock:
+    """*press* made by another member of the server (other, id 8), not the one who ran the
+    command."""
+    press.user = MagicMock(spec=discord.Member)
+    press.user.id = 8
+    press.user.display_name = "other"
+    press.user.roles = []
+    return press
+
+
+def _refused_as_not_theirs(press: MagicMock) -> None:
+    """*press* was told "⛔ Not your action.", seen by its member alone, and closed nothing."""
+    said = press.response.send_message.await_args
+    assert said is not None and said.args[0] == "⛔ Not your action.", said
+    assert said.kwargs.get("ephemeral") is True
+    assert not press.response.edit_message.await_args_list
+
+
 def _outcome(press: MagicMock) -> str:
     """The last thing said on the press, past the panel's own "✅ Confirmed." line."""
     return [text for text in _press_said(press) if not text.startswith("✅ Confirmed")][-1]
@@ -2098,7 +2116,9 @@ async def test_bot_pack_offers_a_panel_and_clears_nothing_until_the_act_s_button
     admin (admin, id 7) runs /bot pack: nothing is cleared and nothing logged yet; the command
     answers with a private panel whose text names this server, the one it frees, and ends
     "**This cannot be undone.**", offering "📦 Pack" beside "Keep it", which lapses after two
-    minutes. The admin presses "📦 Pack": the
+    minutes. Another member (other, id 8) presses "📦 Pack" and then "Keep it": each press is
+    told "⛔ Not your action.", seen by them alone, and one refusal line is logged for each; the
+    panel stays open and the server is still the league's. The admin presses "📦 Pack": the
     panel closes reading "✅ Confirmed. The outcome follows." and the server is no longer the
     league's."""
     db_path = await _make_db(tmp_path)
@@ -2121,6 +2141,22 @@ async def test_bot_pack_offers_a_panel_and_clears_nothing_until_the_act_s_button
     assert view.timeout == 120
     assert await bot.config_service.get_league_server_id() == SERVER_ID
     assert _log_lines(bot) == []
+
+    others = [_by_another_member(_a_press(bot, "bot pack")) for _ in range(2)]
+    await view.confirm.callback(others[0])
+    await view.cancel.callback(others[1])
+    await _settle()
+
+    for other in others:
+        _refused_as_not_theirs(other)
+    assert not view.is_finished()
+    assert await bot.config_service.get_league_server_id() == SERVER_ID
+    bot.scheduler_service.cancel_all.assert_not_called()
+    lines = _log_lines(bot)
+    assert len(lines) == 2 and all(
+        line.startswith("⛔ ") and "refused for other (<@8>) — Not your action." in line
+        for line in lines
+    ), lines
 
     press = _a_press(bot, "bot pack")
     await view.confirm.callback(press)
@@ -2543,8 +2579,11 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
     """The league is set up on server 4242. Its owner (admin, id 77) runs /bot factory-reset:
     no backup is taken, nothing is erased and nothing logged yet; the command answers with a
     private panel whose text says the league will be erased and ends "**This cannot be
-    undone.**", offering "💥 Erase everything" beside "Keep it", which lapses after two minutes. The owner presses "💥 Erase everything":
-    the panel closes reading "✅ Confirmed. The outcome follows.", a backup is taken and the
+    undone.**", offering "💥 Erase everything" beside "Keep it", which lapses after two minutes.
+    Another member (other, id 8) presses "💥 Erase everything" and then "Keep it": each press is
+    told "⛔ Not your action.", seen by them alone, and one refusal line is logged for each; no
+    backup is taken, nothing is erased and the panel stays open. The owner presses "💥 Erase
+    everything": the panel closes reading "✅ Confirmed. The outcome follows.", a backup is taken and the
     league is erased."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
@@ -2564,6 +2603,23 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
     assert _backups(tmp_path) == []
     assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
     assert _log_lines(bot) == []
+
+    others = [_by_another_member(_owner_press(bot, interaction)) for _ in range(2)]
+    await view.confirm.callback(others[0])
+    await view.cancel.callback(others[1])
+    await _settle()
+
+    for other in others:
+        _refused_as_not_theirs(other)
+    assert not view.is_finished()
+    assert cog._clean_up is None
+    assert _backups(tmp_path) == []
+    assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
+    lines = _log_lines(bot)
+    assert len(lines) == 2 and all(
+        line.startswith("⛔ ") and "refused for other (<@8>) — Not your action." in line
+        for line in lines
+    ), lines
 
     press = _owner_press(bot, interaction)
     await view.confirm.callback(press)
