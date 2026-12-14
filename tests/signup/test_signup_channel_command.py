@@ -921,6 +921,79 @@ async def test_a_signup_channel_replaced_while_signups_are_open_carries_the_sign
     assert last_said(asked).startswith("✅")
 
 
+@pytest.mark.xfail(strict=True, reason="#825: the information message is one embed, not parts")
+async def test_a_signup_channel_move_whose_information_message_is_refused_part_way_takes_down_the_parts_it_posted(
+    tmp_path,
+):
+    """Season 3 is in its Signups stage with the window open, its information message (900)
+    posted in the league's signup channel, 650, since deleted from the server. The league offers a
+    slot at every hour of the week, so the message runs to more than one part, and in the new
+    channel, 700, Discord accepts the earlier parts but refuses the last, the one carrying the
+    Sign Up button. An admin replaces the channel with 700 through `/signup channel`: 700 is saved,
+    every part posted in 700 is deleted again, the window's information message is left as it was
+    recorded (900, in 650), the queue goes on, and the admin is told the information message with
+    its Sign Up button could not be posted in 700."""
+    league = await _league(tmp_path, held=OLD)
+    await _signups_open_in_the_old_channel(league)
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "UPDATE signup_module_config SET signup_button_message_channel_id = ?", (OLD,)
+        )
+        await db.executemany(
+            "INSERT OR IGNORE INTO signup_availability_slots (day_of_week, time_hhmm) "
+            "VALUES (?, ?)",
+            [(day, f"{hour:02d}:00") for day in range(1, 8) for hour in range(24)],
+        )
+        await db.commit()
+    new = _channel(NEW)
+    sent: list[int] = []
+    deleted: list[int] = []
+
+    async def _send(*args, **kwargs):
+        # The league's log lines land in 700 too here; each ends with a rule, and is no part.
+        if args and str(args[0]).endswith("―"):
+            return MagicMock(id=800)
+        if "view" in kwargs:
+            raise _forbidden()
+        sent.append(901 + len(sent))
+        return MagicMock(id=sent[-1])
+
+    def _partial(message_id):
+        async def _delete(*_args, **_kwargs):
+            deleted.append(message_id)
+        return MagicMock(id=message_id, delete=AsyncMock(side_effect=_delete))
+
+    async def _delete_messages(messages, *_args, **_kwargs):
+        deleted.extend(message.id for message in messages)
+
+    new.send = AsyncMock(side_effect=_send)
+    new.get_partial_message = MagicMock(side_effect=_partial)
+    new.fetch_message = AsyncMock(side_effect=_partial)
+    new.delete_messages = AsyncMock(side_effect=_delete_messages)
+    _discord(league, new)
+    gone = discord.NotFound(MagicMock(status=404, reason="Not Found"), "Unknown Channel")
+
+    async def _fetch(channel_id):
+        if channel_id == OLD:
+            raise gone
+        return new
+
+    league.guild.fetch_channel = AsyncMock(side_effect=_fetch)
+    league.bot.fetch_channel = AsyncMock(side_effect=_fetch)
+
+    asked = await _run(league, new)
+
+    assert await _stored(league.db_path) == NEW
+    assert sent
+    assert sorted(deleted) == sent
+    assert await _sign_up_button_kept(league.db_path) == (OLD_INFORMATION, OLD)
+    assert await stopped_job(league.db_path) is None
+    assert (
+        f"The information message with its Sign Up button could not be posted in <#{NEW}>"
+        in last_said(asked)
+    )
+
+
 async def test_a_signup_channel_replaced_while_a_close_s_notice_waits_posts_no_sign_up_button(
     tmp_path,
 ):

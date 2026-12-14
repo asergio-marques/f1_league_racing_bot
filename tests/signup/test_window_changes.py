@@ -18,6 +18,7 @@ close time.
 
 from __future__ import annotations
 
+import json
 import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -212,6 +213,21 @@ def _sent_in(league: _League, channel_id: int) -> list[int]:
     return [mid for kind, cid, mid in league.events if kind == "send" and cid == channel_id]
 
 
+#: Every hour of every day of the week, as availability slots: their list alone runs past the
+#: 2,000 characters a message may carry, so the information message goes in more than one.
+EVERY_HOUR = [(day, f"{hour:02d}:00") for day in range(1, 8) for hour in range(24)]
+
+
+async def _every_hour_a_slot(db_path: str) -> None:
+    """Make every hour of the week a slot (`EVERY_HOUR`), the one the league holds included."""
+    async with get_connection(db_path) as db:
+        await db.executemany(
+            "INSERT OR IGNORE INTO signup_availability_slots (day_of_week, time_hhmm) "
+            "VALUES (?, ?)", EVERY_HOUR,
+        )
+        await db.commit()
+
+
 def _refuse_posts(league: _League) -> None:
     league.signup.send_fails = http_error(discord.Forbidden, status=403,
                                           text="Missing Permissions")
@@ -385,6 +401,88 @@ async def test_a_refused_information_post_stops_the_queue_with_signups_still_clo
     assert config["signup_button_message_id"] is None
     assert await league.stage() == "WAITING"
     assert await league.audits() == []
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET_TEXT)
+async def test_an_information_message_too_long_for_one_post_goes_in_parts_its_ping_and_button_on_the_last(
+    tmp_path,
+):
+    """The league offers a slot at every hour of the week (168 slots), so the information message
+    runs past the 2,000 characters one Discord message may carry. Manager 77 runs `/signup open`
+    and the queue runs: the message is posted in the signup channel (620) in as many messages as
+    it needs, in order, each within 2,000 characters, the first headed "🏁 Driver Signups Are
+    Open!", every slot named once; the base role's mention, "click below to sign up!", and the
+    Sign Up button are on the last part alone. The window is recorded open, keeping every part's
+    id in order and the last one's as the Sign Up button's, posted in 620."""
+    league = await _league(tmp_path)
+    await _every_hour_a_slot(league.db_path)
+
+    await _open(league)
+    await run_queue(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    parts = league.posts()
+    assert len(parts) > 1
+    assert all(len(part.content) <= 2000 for part in parts)
+    assert parts[0].content.startswith("**🏁 Driver Signups Are Open!**")
+    text = "\n".join(part.content for part in parts)
+    days = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+    for day, hhmm in EVERY_HOUR:
+        label = f"• {days[day - 1]} {hhmm} UTC"
+        assert text.count(label) == 1, label
+    assert [type(part.view).__name__ for part in parts] == (
+        ["NoneType"] * (len(parts) - 1) + ["SignupButtonView"]
+    )
+    assert parts[-1].content.endswith(f"<@&{BASE_ROLE}> — click below to sign up!")
+    assert not [part for part in parts[:-1] if f"<@&{BASE_ROLE}>" in part.content]
+    config = await league.config()
+    assert config["signups_open"]
+    assert json.loads(config["signup_button_message_ids"]) == [part.id for part in parts]
+    assert config["signup_button_message_id"] == parts[-1].id
+    assert config["signup_button_message_channel_id"] == SIGNUP_CHANNEL
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET_TEXT)
+async def test_an_information_message_refused_at_a_later_part_is_taken_down_before_it_is_posted_again(
+    tmp_path,
+):
+    """The league offers a slot at every hour of the week, so the information message goes in
+    parts, and Discord refuses the last part, the one carrying the Sign Up button. Manager 77
+    runs `/signup open` and the queue stops at `post_info`: the earlier parts stand in the signup
+    channel (620), with no button, and signups are still closed. Discord accepts posts again and
+    a league manager presses Retry: the parts the first try posted are deleted before any part is
+    posted again; the message then stands in 620 once, all its parts the retry's, and the window
+    is recorded open keeping those parts' ids, the last carrying the button."""
+    league = await _league(tmp_path)
+    await _every_hour_a_slot(league.db_path)
+    league.signup.fail_when = lambda _content, kwargs: "view" in kwargs
+
+    await _open(league)
+    await run_queue(league.bot)
+
+    job = await stopped_job(league.db_path)
+    assert job is not None and job["name"] == "post_info"
+    first_try = [part.id for part in league.posts()]
+    assert first_try
+    assert all(part.view is None for part in league.posts())
+    assert not (await league.config())["signups_open"]
+
+    league.signup.fail_when = None
+    await retry_job(league.bot)
+
+    assert await stopped_job(league.db_path) is None
+    assert not [mid for mid in first_try if mid in league.signup.messages]
+    retried = [part.id for part in league.posts()]
+    assert retried and not set(retried) & set(first_try)
+    first_resent = league.events.index(("send", SIGNUP_CHANNEL, retried[0]))
+    for mid in first_try:
+        assert league.events.index(("delete", SIGNUP_CHANNEL, mid)) < first_resent
+    assert sorted(league.signup.messages) == sorted(retried)
+    config = await league.config()
+    assert config["signups_open"]
+    assert json.loads(config["signup_button_message_ids"]) == retried
+    assert config["signup_button_message_id"] == retried[-1]
+    assert type(league.signup.messages[retried[-1]].view).__name__ == "SignupButtonView"
 
 
 async def test_a_stopped_information_post_retried_after_the_channel_is_set_posts_in_the_new_channel(
@@ -657,18 +755,25 @@ async def test_signup_close_returns_drivers_deletes_the_button_posts_the_notice_
     assert await stopped_job(league.db_path) is None
 
 
+#: The first part of an information message posted in two, the Sign Up button (`SIGNUP_BUTTON`)
+#: on the second.
+EARLIER_PART = 6200
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET_TEXT)
 @pytest.mark.parametrize("close", ["/signup close", "the close time", "a restart past it",
                                    "signup switched off"])
 async def test_a_close_takes_the_sign_up_button_down_from_the_channel_it_was_posted_in(
     tmp_path, close,
 ):
-    """Kimi is still filling in the wizard. The Sign Up button (6201) stands in the channel it
-    was posted in (621), recorded as its channel, and the signup channel has since been moved to
-    620. The window is closed: by manager 77 running `/signup close` and pressing Confirm Close,
-    by the close time passing, by the bot starting after it, or by manager 77 running
-    `/module disable signup` (the season in Configuration). When the queue runs, the button is
-    deleted from 621 and nothing from 620; "Signups are now closed" is posted in 620, the
-    present signup channel, and recorded as posted there."""
+    """Kimi is still filling in the wizard. The information message was posted in two parts,
+    6200 and the Sign Up button (6201), which stand in the channel they were posted in (621),
+    recorded as their channel, and the signup channel has since been moved to 620. The window is
+    closed: by manager 77 running `/signup close` and pressing Confirm Close, by the close time
+    passing, by the bot starting after it, or by manager 77 running `/module disable signup` (the
+    season in Configuration). When the queue runs, one `delete_button` job deletes both parts
+    from 621 and nothing from 620; "Signups are now closed" is posted in 620, the present signup
+    channel, and recorded as posted there."""
     from leaguebot.core.cogs.module_cog import ModuleCog
 
     stage = "CONFIGURATION" if close == "signup switched off" else "SIGNUPS"
@@ -676,10 +781,12 @@ async def test_a_close_takes_the_sign_up_button_down_from_the_channel_it_was_pos
     del league.channel(LEAGUE_SIGNUP_CHANNEL).messages[SIGNUP_BUTTON]
     old = league._recording(channel(OLD_SIGNUP_CHANNEL, league.events))
     old.guild = league.guild
+    old.seed(EARLIER_PART, "🏁 Driver Signups Are Open!")
     old.seed(SIGNUP_BUTTON, "Sign Up")
     league.channels[OLD_SIGNUP_CHANNEL] = old
-    await league.write("UPDATE signup_module_config SET signup_button_message_channel_id = ?",
-                       OLD_SIGNUP_CHANNEL)
+    await league.write("UPDATE signup_module_config SET signup_button_message_channel_id = ?, "
+                       "signup_button_message_ids = ?",
+                       OLD_SIGNUP_CHANNEL, json.dumps([EARLIER_PART, SIGNUP_BUTTON]))
 
     if close == "/signup close":
         await _confirm_close(league)
@@ -694,8 +801,13 @@ async def test_a_close_takes_the_sign_up_button_down_from_the_channel_it_was_pos
     await run_queue(league.bot)
 
     assert await stopped_job(league.db_path) is None
-    assert SIGNUP_BUTTON not in old.messages
+    assert EARLIER_PART not in old.messages and SIGNUP_BUTTON not in old.messages
+    assert ("delete", OLD_SIGNUP_CHANNEL, EARLIER_PART) in league.events
     assert ("delete", OLD_SIGNUP_CHANNEL, SIGNUP_BUTTON) in league.events
+    deleting = [job for change in await change_rows(league.db_path)
+                for job in await step_rows(league.db_path, change["id"])
+                if job["name"] == "delete_button"]
+    assert len(deleting) == 1
     assert not [event for event in league.events
                 if event[0] == "delete" and event[1] == LEAGUE_SIGNUP_CHANNEL]
     [notice] = _closed_notices(league)
