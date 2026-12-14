@@ -719,6 +719,7 @@ the ping moved to a line of message text above it, which holds a longer text in 
 keeps the Embed Links need and a post of two kinds. Whether the bot can ping the role is a need of
 its own beside the posting needs (`ping_needs`, in `channel_uses`), so that the commands and checks
 the specification's "Enabling signup flow" names refuse a role that would be shown and not pinged.
+The need carries the second way out the refusals offer, so that core words only what it is handed.
 
 **The information message and the closed notice are the window's two standing posts**, and the
 channel always shows one or the other: an opening takes the notice down only once its message is up

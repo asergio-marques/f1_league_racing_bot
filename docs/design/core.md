@@ -245,7 +245,9 @@ configuration. A need is data (`core/models/channel_needs.py`) and each part bui
 from it in its own service (`channel_needs`: weather's forecast channel, results' three,
 attendance's two, and signup's one in `channel_uses`), asking the image module's drawing, handed
 through the module's wiring, only whether a picture could attach a file (signup's, which has no
-picture, asks nothing). The alternatives rejected: one table of every channel's needs in core, which
+picture, asks nothing). A need may carry a way out beside giving the bot the permission, which the
+module that states it words (`Need.alternative`), and core's refusals offer what the answer hands
+them (`Presence.ways_out`) without knowing whose it is. The alternatives rejected: one table of every channel's needs in core, which
 would hold each module's rule (architecture.md, "What each part may do"); and each gate keeping its
 own list, which lets two gates judge one channel differently.
 
