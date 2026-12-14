@@ -307,12 +307,6 @@ async def _banners_of_on(db: aiosqlite.Connection, round_id: int) -> list[tuple[
     return found
 
 
-async def _banners_of(db_path: str, round_id: int) -> list[tuple[str, int]]:
-    """Every banner recorded for *round_id*, as (channel id, message id), oldest first."""
-    async with get_connection(db_path) as db:
-        return await _banners_of_on(db, round_id)
-
-
 async def _round_banner_stands_last_on(db: aiosqlite.Connection, round_id: int) -> bool:
     """Whether *round_id*'s latest banner is the last one standing in its division's verdicts
     channel, judged from the records of the banners posted and read on *db*.
