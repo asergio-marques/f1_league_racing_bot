@@ -28,7 +28,11 @@ from leaguebot.core.services.cancellations.cancellation_changes import (
     ROUND_REARM,
     cancellation_holding_amendment,
 )
-from leaguebot.core.services.rounds.round_amend_change import ROUND_AMEND, payload_changes
+from leaguebot.core.services.rounds.round_amend_change import (
+    ROUND_AMEND,
+    field_name,
+    payload_changes,
+)
 from leaguebot.core.services.rounds.round_add_changes import (
     ADD as ROUND_ADD,
     IMPORT as ROUND_IMPORT,
@@ -469,15 +473,15 @@ class RoundCog(commands.Cog):
 
         summary_lines = [f"**Amend Round {rnd.round_number}** in division **{div.name}**:"]
         for f_name, f_val in amendments:
-            # Each field by its name as the command's parameter is, a moment as a Discord
-            # timestamp and a format by its label.
+            # Each field named in words (`field_name`, as the log names it), a moment as a
+            # Discord timestamp and a format by its label.
+            name = field_name(f_name)
             if isinstance(f_val, datetime):
-                summary_lines.append(f"  \u2022 `time` \u2192 {discord_ts(f_val)}")
+                summary_lines.append(f"  \u2022 `{name}` \u2192 {discord_ts(f_val)}")
                 continue
             shown: object = f_val
             if isinstance(f_val, RoundFormat):
                 shown = f_val.label
-            name = "track" if f_name == "track_name" else f_name
             summary_lines.append(f"  \u2022 `{name}` \u2192 `{shown}`")
 
         # What the save adds to what was asked (`as_saved`): a round made a mystery round loses

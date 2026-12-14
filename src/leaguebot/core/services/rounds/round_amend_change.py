@@ -147,8 +147,14 @@ SAVE_DISCARDED = (
     "armed again. Run `/round amend` again."
 )
 
-#: How a field of a round is named in the success line, where it differs from its column.
-_PARAMETER_OF = {"track_name": "track", "scheduled_at": "time"}
+#: How a field of a round is named in words, in the success line and in the confirmation, where
+#: it differs from its column.
+FIELD_NAMES = {"track_name": "track", "scheduled_at": "time"}
+
+
+def field_name(field: str) -> str:
+    """*field* of a round as a league reads it: its name in `FIELD_NAMES`, else its column's."""
+    return FIELD_NAMES.get(field, field)
 
 
 def _in_words(field: str, value: object) -> str:
@@ -166,10 +172,10 @@ def _in_words(field: str, value: object) -> str:
 
 
 def changed_field_line(field: str, old: object, new: object) -> str:
-    """The line a round's amendment gives *field*, named as the command names its parameter, with
-    its new value in words and, beside it, the value it replaced."""
+    """The line a round's amendment gives *field*, named in words (`field_name`), with its new
+    value in words and, beside it, the value it replaced."""
     return (
-        f"\n  {_PARAMETER_OF.get(field, field)}: "
+        f"\n  {field_name(field)}: "
         f"{replaced(_in_words(field, new), _in_words(field, old))}"
     )
 
