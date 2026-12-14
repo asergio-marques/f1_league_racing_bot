@@ -770,9 +770,10 @@ that the cancellation reads as that spec gives it.
     **Expect:** as steps 1 to 3. `bot.prerestore.db` and `scheduler.prerestore.db` now hold the
     season as Part G left it.
 
-42. **Do:** `/season cancel confirm:CONFIRM`
+42. **Do:** `/season cancel`, then press `🗑️ Cancel the season` on its panel.
 
-    **Expect:** as `02-roster-changes.md` step 31: `Cancelling season 1`, `✅ Season cancelled.`,
+    **Expect:** as `02-roster-changes.md` step 31: the panel, closing as
+    `✅ Confirmed. The outcome follows.` once pressed, `Cancelling season 1`, `✅ Season cancelled.`,
     the cancellation notices in each division's channels, and `<you> | /season cancel | Success`.
     The reply ends with the reload notice, and no step after it uses `/driver` or `/signup`, so
     there is nothing to reload for. Test mode is off and the fake drivers kept, at Not Signed Up; `bot.bkup.db`, `scheduler.bkup.db` and

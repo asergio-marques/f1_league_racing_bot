@@ -109,12 +109,12 @@ every division before it records the season's end (`cancellation_changes`, `seas
 3. **A league manager may not cancel.** In Discord, outside the bot, give yourself
    `@League Manager` and take `@League Admin` off yourself. Back in `#bot-commands`:
 
-   **Do:** `/season cancel confirm:CONFIRM`
+   **Do:** `/season cancel`
 
    **Expect:**
    - **Reply:** `⛔ This command is a league admin's. You need **League Admin**.`
    - **Log:** ``⛔ `/season cancel` refused for <you> — This command is a league admin's. You need **League Admin**.``
-   - Nothing cancelled: the tier is judged before the word or the season.
+   - Nothing cancelled and no panel offered: the tier is judged before the season.
 
    **Then do:** `/season status`
 
@@ -123,17 +123,27 @@ every division before it records the season's end (`cancellation_changes`, `seas
    **Then:** in Discord, give yourself `@League Admin` again and take `@League Manager` off. Every
    later step needs the league admin role.
 
-4. **The word is case-sensitive.** **Do:** `/season cancel confirm:confirm`
+4. **Keep it.** **Do:** `/season cancel`
 
    **Expect:**
-   - **Reply:** ``❌ Type exactly `CONFIRM` in the `confirm` field to proceed.``
-   - **Log:** ``⛔ `/season cancel` refused for <you> — Type exactly `CONFIRM` in the `confirm` field to proceed.``
+   - **Panel**, to you alone: a question naming season 1 and what its cancellation does, ending
+     `**This cannot be undone.**`, with the buttons `🗑️ Cancel the season` and `Keep it`; it lapses after two
+     minutes. Nothing is changed yet, and nothing logged.
+
+   **Then press** `Keep it`.
+
+   **Expect:**
+   - **The panel** closes, its buttons gone, reading `↩️ Kept. Season 1 still stands.`
+   - **Log:** a line beginning ``↩️ `/season cancel` cancelled by <you>``.
+   - Nothing cancelled: season 1 stands as it did.
 
 ### The cancellation
 
-5. **Do:** `/season cancel confirm:CONFIRM`
+5. **Do:** `/season cancel`, then press `🗑️ Cancel the season` on its panel.
 
    **Expect:** as `02-roster-changes.md` step 31, in full:
+   - **Panel:** as step 4.
+   - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
    - **Ack:** `Cancelling season 1`
    - **Then:** `✅ Season cancelled.`, followed, where a calendar drew with notices, by a blank line
      and a `⚠️ **Image notices**` section naming each calendar with its notices, and last, after a
@@ -189,19 +199,20 @@ No season is live now, and test mode is off.
    - **Reply:** `ℹ️ No season is being raced on this server.`
    - **Log:** nothing.
 
-8. **A repeat.** **Do:** `/season cancel confirm:CONFIRM`
+8. **A repeat.** **Do:** `/season cancel`
 
    **Expect:**
    - **Reply:** `❌ There is no season to cancel.`
    - **Log:** ``⛔ `/season cancel` refused for <you> — There is no season to cancel.``
-   - No acknowledgement: the cog refuses it before the queue is asked (`SeasonCog.season_cancel`).
+   - No panel and no acknowledgement: the cog refuses it before the queue is asked
+     (`SeasonCog.season_cancel`).
 
-9. **Do:** `/season abort confirm:CONFIRM`
+9. **Do:** `/season abort`
 
    **Expect:**
    - **Reply:** `❌ There is no season to abort.`
    - **Log:** ``⛔ `/season abort` refused for <you> — There is no season to abort.``
-   - No acknowledgement: the cog refuses it before the queue is asked (`SeasonCog.season_abort`,
+   - No panel and no acknowledgement: the cog refuses it before the queue is asked (`SeasonCog.season_abort`,
      `ABORT_NO_SEASON`).
 
 10. **Test mode is off.** **Do:** `/test-mode backup status`
@@ -236,18 +247,22 @@ one never signed up.
     is not being raced: the status reads only a season whose placements are confirmed
     (`SeasonService.get_confirmed_season`). No log line.
 
-13. **The pack is refused while a season is current.** **Do:** `/bot pack confirm:CONFIRM`
+13. **The pack is refused while a season is current.** **Do:** `/bot pack`
 
     **Expect:**
-    - **Reply:** `⛔ Season 2 is current (stage: configuration). The bot does not leave a server while a season is under way — complete it, or cancel or abort it, first.`
-    - **Log:** ``⛔ `/bot pack` refused for <you> — Season 2 is current (stage: configuration). The bot does not leave a server while a season is under way — complete it, or cancel or abort it, first.``
-      No `Pack under way` line: the refusal is asked before the
-      pack writes its line (`BotCog.handle_pack`).
+    - **Reply:** `⛔ Season 2 is current (stage: Configuration). The bot does not leave a server while a season is under way — complete it, or cancel or abort it, first.`
+    - **Log:** ``⛔ `/bot pack` refused for <you> — Season 2 is current (stage: Configuration). The bot does not leave a server while a season is under way — complete it, or cancel or abort it, first.``
+      No panel and no `Pack under way` line: the refusal is asked before the panel is offered
+      (`BotCog.handle_pack`).
     - Nothing cleared.
 
-14. **Do:** `/season abort confirm:CONFIRM`
+14. **Do:** `/season abort`, then press `⛔ Abort the season` on its panel.
 
     **Expect:**
+    - **Panel**, to you alone: a question naming season 2 and what its abort does, ending
+      `**This cannot be undone.**`, with the buttons `⛔ Abort the season` and `Keep it`; it lapses after two
+      minutes. Nothing is changed yet, and nothing logged.
+    - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Ack:** `Aborting the season being set up`
     - **Then:** ``✅ The season has been aborted. Nothing of it remains, and a new season may be set up with `/season setup`.``
     - **Posts:** nothing. No signup window stood open, and test mode is off.
@@ -295,11 +310,11 @@ one never signed up.
     The signup module is on, so the season waits for its window, test mode or not
     (`configuration_confirm_change`).
 
-19. **Do:** `/bot pack confirm:CONFIRM`, then `/division add name:Division 1 role:@Division 1 tier:1`
+19. **Do:** `/bot pack`, then `/division add name:Division 1 role:@Division 1 tier:1`
 
     **Expect:**
-    - The pack, as step 13, the stage now read as waiting:
-      - **Reply:** `⛔ Season 2 is current (stage: waiting). The bot does not leave a server while a season is under way — complete it, or cancel or abort it, first.`
+    - The pack, as step 13, the stage now read as Waiting:
+      - **Reply:** `⛔ Season 2 is current (stage: Waiting). The bot does not leave a server while a season is under way — complete it, or cancel or abort it, first.`
       - **Log:** the same, as a refusal of `` `/bot pack` ``.
     - The division, refused: divisions are added only in placements, once the window has closed.
       - **Reply:** `⛔ Divisions can only be added while the season is in placements — once its configuration is confirmed and its signup window has closed.`
@@ -390,16 +405,18 @@ one never signed up.
         ```
     - The season moves from signups to placements. No driver is seated: the abort needs none.
 
-24. **The signup window has opened, so abort is not the way out.** **Do:** `/season abort confirm:CONFIRM`
+24. **The signup window has opened, so abort is not the way out.** **Do:** `/season abort`
 
     **Expect:**
     - **Reply:** ``❌ `/season abort` is available only before the season's signup window first opens. From then on the season is cancelled with `/season cancel`.``
     - **Log:** ``⛔ `/season abort` refused for <you> — `/season abort` is available only before the season's signup window first opens. From then on the season is cancelled with `/season cancel`.``
     - Nothing touched: the season stays in placements, its drivers as step 23 left them.
 
-25. **Do:** `/season cancel confirm:CONFIRM`
+25. **Do:** `/season cancel`, then press `🗑️ Cancel the season` on its panel.
 
     **Expect:**
+    - **Panel:** as step 4, naming season 2.
+    - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Ack:** `Cancelling the season being set up`
     - **Then:** ``✅ The season has been cancelled. Nothing of it remains, and a new season may be set up with `/season setup`.``
       After a blank line the reply ends with the reload notice, the cancel of a test season having
@@ -445,13 +462,17 @@ No season is live and test mode is off. A pack readies the bot to serve the leag
 server: what is the league's it keeps, what is the server's it clears, and it touches nothing in
 Discord (`pack_service`). Here the "other" server is this one again: `/bot init` claims whichever
 server it is given on once the claim is free. `06-settings.md` steps 32, 34 and 46 show the pack
-refused for the tier, for the word and for the channel; they are not shown again.
+refused for the tier, for a current season and for the channel; they are not shown again.
 
 ### The pack
 
-27. **Do:** `/bot pack confirm:CONFIRM`
+27. **Do:** `/bot pack`, then press `📦 Pack` on its panel.
 
     **Expect:**
+    - **Panel**, to you alone: a question naming what the pack clears and that the bot will no longer serve this server, ending
+      `**This cannot be undone.**`, with the buttons `📦 Pack` and `Keep it`; it lapses after two
+      minutes. Nothing is changed yet, and nothing logged.
+    - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Log**, written as the pack begins, before it clears the log channel:
       ```
       <you> | /bot pack | Pack under way
@@ -574,7 +595,7 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
 36. **Needs a second Discord account; skip it where you have none.** In Discord, give a second
     account, the helper, `@League Admin`, and, where you can, a role carrying Discord's
     Administrator permission. The helper must not own the server. **Do**, as the helper, in
-    `#bot-commands`: `/bot factory-reset confirm:CONFIRM`
+    `#bot-commands`: `/bot factory-reset`
 
     **Expect:**
     - **Reply:** `⛔ Only this server's owner may factory-reset the bot, whatever roles or permissions anyone else holds.`
@@ -584,20 +605,31 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
 
     **Then:** take the roles back off the helper.
 
-37. **From any channel, and the word is case-sensitive.** **Do**, as the owner, in `#signup`:
-    `/bot factory-reset confirm:confirm`
+37. **From any channel, and Keep it.** **Do**, as the owner, in `#signup`:
+    `/bot factory-reset`
 
     **Expect:**
-    - **Reply:** ``❌ Nothing was changed. Pass `confirm:CONFIRM` (case-sensitive) to erase the league.``
-    - **Log** (`#bot-log`): ``⛔ `/bot factory-reset` refused for <you> — Nothing was changed. Pass `confirm:CONFIRM` (case-sensitive) to erase the league.``
+    - **Panel**, to you alone: a question naming everything the reset erases, ending
+      `**This cannot be undone.**`, with the buttons `💥 Erase everything` and `Keep it`; it lapses after two
+      minutes. Nothing is changed yet, and nothing logged.
     - It is not refused for the channel: the command runs from any channel
-      (`channel_guard.server_owner_only`). Nothing erased, no backup taken.
+      (`channel_guard.server_owner_only`).
+
+    **Then press** `Keep it`.
+
+    **Expect:**
+    - **The panel** closes, its buttons gone, reading `↩️ Kept. Nothing was erased.`
+    - **Log** (`#bot-log`): a line beginning ``↩️ `/bot factory-reset` cancelled by <you>``.
+    - Nothing erased, no backup taken.
 
 ### The reset
 
-38. **Do**, as the owner, in `#bot-commands`: `/bot factory-reset confirm:CONFIRM`
+38. **Do**, as the owner, in `#bot-commands`: `/bot factory-reset`, then press
+    `💥 Erase everything` on its panel.
 
     **Expect:**
+    - **Panel:** as step 37.
+    - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Reply**, to you alone, with no acknowledgement:
       ```
       ✅ The bot is back to a fresh install, and serves no server.
@@ -608,7 +640,7 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
       (`factory_reset_service.take_backup`), the same in both names. Where the bot could not send
       you a direct message, the last words read `in the host's log` instead. Either way the host's
       log records each stage of the progress below, as `factory reset: <its first line>`
-      (`bot_cog.handle_factory_reset`, `report`).
+      (`BotCog._factory_reset`, `report`).
     - **Direct message** from the bot, one message edited as the clean-up goes:
       - first `🧹 Factory reset: starting the Discord clean-up.`;
       - then, before each channel it works,
@@ -642,7 +674,7 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
     skip the step. If the first command below is not refused, the clean-up had finished: skip the
     second.
     **Do:** `/bot init interaction_role:@League Manager league_admin_role:@League Admin interaction_channel:#bot-commands log_channel:#bot-log`,
-    then `/bot factory-reset confirm:CONFIRM`.
+    then `/bot factory-reset`.
 
     **Expect:**
     - **Reply**, to the first: ``⛔ A factory reset is still cleaning up Discord. Run `/bot init` again once it has finished.``
@@ -684,10 +716,10 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
     - **Log:** nothing in `#bot-log`; the host's log records it. The bot serves no server.
 
 42. **A repeat.** Once the direct message of step 38 reads `✅ Factory reset: Discord cleaned up`,
-    **Do:** `/bot factory-reset confirm:CONFIRM`
+    **Do:** `/bot factory-reset`, then press `💥 Erase everything` on its panel.
 
     **Expect:**
-    - **Reply:** as step 38, a new `<moment>` in both names. A second reset is not refused: it
+    - **Reply:** as step 38, the panel and its close included, a new `<moment>` in both names. A second reset is not refused: it
       runs on the fresh install, and takes a backup of it.
     - **Direct message:** a new one, `🧹 Factory reset: starting the Discord clean-up.`, edited to
       `✅ Factory reset: Discord cleaned up — 0 channel(s) deleted and 0 of the bot's message(s) deleted, across 0 channel(s).`

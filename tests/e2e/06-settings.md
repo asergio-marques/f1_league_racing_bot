@@ -499,7 +499,7 @@ permissions again (`bot_settings.REAPPLY_HUB`), silently where Discord takes the
       overwrite there any more.
 
 32. **Its effect.** You hold `@League Admin`, which is no longer the tier. **Do:**
-    `/bot pack confirm:no`, then `/team list`.
+    `/bot pack`, then `/team list`.
 
     **Expect:**
     - **Reply**, for the first: `⛔ This command is a league admin's. You need **Stand-in**.`
@@ -521,12 +521,13 @@ permissions again (`bot_settings.REAPPLY_HUB`), silently where Discord takes the
       ```
     - **Permissions** on `#hub-2`: as step 23 left them.
 
-34. **Do:** `/bot pack confirm:no`
+34. **Do:** `/bot pack`
 
     **Expect:**
-    - **Reply:** ``❌ Nothing was changed. Pass `confirm:CONFIRM` (case-sensitive) to free this server.``
-      The tier passes again: the refusal is now the command's own.
-    - **Log:** ``⛔ `/bot pack` refused for <you> — Nothing was changed. Pass `confirm:CONFIRM` (case-sensitive) to free this server.``
+    - **Reply:** `⛔ Season 1 is current (stage: Ongoing). The bot does not leave a server while a season is under way — complete it, or cancel or abort it, first.`
+      The tier passes again: the refusal is now the command's own, Season #1 being current, and
+      it comes before any panel. Nothing is packed.
+    - **Log:** ``⛔ `/bot pack` refused for <you> — Season 1 is current (stage: Ongoing). The bot does not leave a server while a season is under way — complete it, or cancel or abort it, first.``
 
 ### The wrong person
 
@@ -586,7 +587,7 @@ interaction channel for those and, with a lineup or calendar picture on, Attach 
         log channel: <#<bot-log-2 id>> (was <#<bot-log id>>)
       ```
 
-40. **Its effect.** **Do:** `/bot pack confirm:no`
+40. **Its effect.** **Do:** `/bot pack`
 
     **Expect:**
     - **Reply:** as step 34.
@@ -637,7 +638,7 @@ interaction channel for those and, with a lineup or calendar picture on, Attach 
         interaction channel: <#<bot-commands-2 id>> (was <#<bot-commands id>>)
       ```
 
-46. **Its effect.** **Do**, still in `#bot-commands`: `/team list`, then `/bot pack confirm:no`.
+46. **Its effect.** **Do**, still in `#bot-commands`: `/team list`, then `/bot pack`.
 
     **Expect:**
     - **Reply**, for each: `⛔ This command can only be used in the configured interaction channel.`
@@ -1062,9 +1063,10 @@ sets up Season #2 with test mode on, leaving it in configuration.
 
 ### Ending Season #1 and starting Season #2
 
-73. **Do:** `/season cancel confirm:CONFIRM`
+73. **Do:** `/season cancel`, then press `🗑️ Cancel the season` on its panel.
 
-    **Expect:** as `02-roster-changes.md` step 31: `Cancelling season 1`, then
+    **Expect:** as `02-roster-changes.md` step 31: the panel, closing as
+    `✅ Confirmed. The outcome follows.` once pressed, then `Cancelling season 1`, then
     `✅ Season cancelled.`, the cancellation notices in each division's check-in, weather and
     results channels, each calendar posted again with its rounds cancelled, and the line
     `<you> | /season cancel | Success`. The reply ends with the reload notice (step 76 says when to

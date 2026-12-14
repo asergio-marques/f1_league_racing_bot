@@ -777,9 +777,11 @@ The season is cancelled, as `02-roster-changes.md` step 31 cancels it, so that t
 switched on again and the backup survives. With weather, attendance and results off, none of
 their channels is told; with images off, the calendars go out as text.
 
-45. **Do:** `/season cancel confirm:CONFIRM`
+45. **Do:** `/season cancel`, then press `🗑️ Cancel the season` on its panel.
 
     **Expect:**
+    - **Panel:** as `02-roster-changes.md` step 29.
+    - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Ack:** `Cancelling season 1`
     - **Then:** `✅ Season cancelled.` No `⚠️ **Image notices**` section: nothing was drawn. After a
       blank line the reply ends with the reload notice, the cancellation having swapped `/driver`

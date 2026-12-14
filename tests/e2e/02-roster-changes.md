@@ -468,21 +468,31 @@ roster change posts nothing, and in placements no lineup is posted until approva
 
 ## Part C — Ending Season #1
 
-29. **Do:** `/season cancel confirm:yes`
+29. **Keep it.** **Do:** `/season cancel`
 
     **Expect:**
-    - **Reply:** ``❌ Type exactly `CONFIRM` in the `confirm` field to proceed.``
-    - **Log:** ``⛔ `/season cancel` refused for <you> — Type exactly `CONFIRM` in the `confirm` field to proceed.``
+    - **Panel**, to you alone: a question naming season 1 and what its cancellation does, ending
+      `**This cannot be undone.**`, with the buttons `🗑️ Cancel the season` and `Keep it`; it lapses after two
+      minutes. Nothing is changed yet, and nothing logged.
 
-30. **Abort is not the way out of an ongoing season.** **Do:** `/season abort confirm:CONFIRM`
+    **Then press** `Keep it`.
+
+    **Expect:**
+    - **The panel** closes, its buttons gone, reading `↩️ Kept. Season 1 still stands.`
+    - **Log:** a line beginning ``↩️ `/season cancel` cancelled by <you>``.
+    - Nothing cancelled: season 1 runs on as it did.
+
+30. **Abort is not the way out of an ongoing season.** **Do:** `/season abort`
 
     **Expect:**
     - **Reply:** ``❌ `/season abort` is available only before the season's signup window first opens. From then on the season is cancelled with `/season cancel`.``
     - **Log:** ``⛔ `/season abort` refused for <you> — `/season abort` is available only before the season's signup window first opens. From then on the season is cancelled with `/season cancel`.``
 
-31. **Do:** `/season cancel confirm:CONFIRM`
+31. **Do:** `/season cancel`, then press `🗑️ Cancel the season` on its panel.
 
     **Expect:**
+    - **Panel:** as step 29.
+    - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Ack:** `Cancelling season 1`
     - **Then:** `✅ Season cancelled.`, followed, where a calendar drew with notices, by a blank
       line and a `⚠️ **Image notices**` section naming each calendar with its notices, and

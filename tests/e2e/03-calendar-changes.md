@@ -231,7 +231,7 @@ are never judged.
     yourself. You hold no `@League Manager` either (the Fixture gives you none), so you now hold
     neither tier; being the server owner, or holding Administrator, counts for neither.
 
-    **Do:** `/round cancel division_name:Division 1 round_number:1 confirm:CONFIRM`
+    **Do:** `/round cancel division_name:Division 1 round_number:1`
 
     **Expect:**
     - **Reply:** `⛔ This command is a league admin's. You need **League Admin**.`
@@ -784,13 +784,21 @@ check-in notice posted, the forecasts deleted and the forecast note posted, and 
 time has passed, the results and standings notes posted. Under test mode the later notices come
 out through `/test-mode advance` in their turn (core specification, "Announcing a cancellation").
 
-48. **Do:** `/round cancel division_name:Division 2 round_number:3 confirm:confirm`
+48. **Keep it.** **Do:** `/round cancel division_name:Division 2 round_number:3`
 
     **Expect:**
-    - **Reply:** ``❌ Type exactly `CONFIRM` in the `confirm` field to proceed.``
-    - **Log:** ``⛔ `/round cancel` refused for <you> — Type exactly `CONFIRM` in the `confirm` field to proceed.``
+    - **Panel**, to you alone: a question naming round 3 of **Division 2**, ending
+      `**This cannot be undone.**`, with the buttons `🗑️ Cancel round 3` and `Keep it`; it lapses after two
+      minutes. Nothing is changed yet, and nothing logged.
 
-49. **Do:** `/round cancel division_name:Division 2 round_number:9 confirm:CONFIRM`
+    **Then press** `Keep it`.
+
+    **Expect:**
+    - **The panel** closes, its buttons gone, reading `↩️ Kept. Round 3 still stands.`
+    - **Log:** a line beginning ``↩️ `/round cancel` cancelled by <you>``.
+    - Nothing cancelled: round 3 stands as it did.
+
+49. **Do:** `/round cancel division_name:Division 2 round_number:9`
 
     **Expect:**
     - **Reply:** ``❌ Round 9 not found in division `Division 2`.``
@@ -798,9 +806,12 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
 
 ### A round nothing has touched
 
-50. **Do:** `/round cancel division_name:Division 2 round_number:3 confirm:CONFIRM`
+50. **Do:** `/round cancel division_name:Division 2 round_number:3`, then press
+    `🗑️ Cancel round 3` on its panel.
 
     **Expect:**
+    - **Panel:** as step 48.
+    - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Ack:** `Cancelling round 3 in **Division 2**`
     - **Then:** `✅ Round **3** in **Division 2** cancelled.`, and any notices section for the
       calendar.
@@ -843,9 +854,12 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
 
 ### A round whose forecast and call are out
 
-53. **Do:** `/round cancel division_name:Division 1 round_number:1 confirm:CONFIRM`
+53. **Do:** `/round cancel division_name:Division 1 round_number:1`, then press
+    `🗑️ Cancel round 1` on its panel.
 
     **Expect:**
+    - **Panel:** as step 48, naming round 1 of **Division 1**.
+    - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Ack:** `Cancelling round 1 in **Division 1**`
     - **Then:** `✅ Round **1** in **Division 1** cancelled.`, and any notices section for the
       calendar.
@@ -963,21 +977,32 @@ Division 2 is cancelled last, with its round 1's forecast and call out and its r
 called off, its three notices still waiting on their timers. Division 1 runs on, so the season
 stays ongoing.
 
-58. **Do:** `/division cancel name:Division 2 confirm:yes`
+58. **Keep it.** **Do:** `/division cancel name:Division 2`
 
     **Expect:**
-    - **Reply:** ``❌ Type exactly `CONFIRM` in the `confirm` field to proceed.``
-    - **Log:** ``⛔ `/division cancel` refused for <you> — Type exactly `CONFIRM` in the `confirm` field to proceed.``
+    - **Panel**, to you alone: a question naming **Division 2** and what its cancellation does, ending
+      `**This cannot be undone.**`, with the buttons `🗑️ Cancel the division` and `Keep it`; it lapses after two
+      minutes. Nothing is changed yet, and nothing logged.
 
-59. **Do:** `/division cancel name:Division 9 confirm:CONFIRM`
+    **Then press** `Keep it`.
+
+    **Expect:**
+    - **The panel** closes, its buttons gone, reading `↩️ Kept. **Division 2** still stands.`
+    - **Log:** a line beginning ``↩️ `/division cancel` cancelled by <you>``.
+    - Nothing cancelled: **Division 2** stands as it did.
+
+59. **Do:** `/division cancel name:Division 9`
 
     **Expect:**
     - **Reply:** ``❌ Division `Division 9` not found.``
     - **Log:** ``⛔ `/division cancel` refused for <you> — Division `Division 9` not found.``
 
-60. **Do:** `/division cancel name:Division 2 confirm:CONFIRM`
+60. **Do:** `/division cancel name:Division 2`, then press `🗑️ Cancel the division` on its
+    panel.
 
     **Expect:**
+    - **Panel:** as step 58.
+    - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Ack:** `Cancelling **Division 2**`
     - **Then:** `✅ Division **Division 2** cancelled.`, and any notices section for the calendar.
     - **Posts:**
@@ -1040,7 +1065,7 @@ stays ongoing.
       The division's cancellation cancelled each of its rounds.
     - **Log:** ``⛔ `/round amend` of round 1 in Division 2 refused for <you> — This round has been cancelled and can no longer be amended.``
 
-63. **Do:** `/round cancel division_name:Division 2 round_number:2 confirm:CONFIRM`
+63. **Do:** `/round cancel division_name:Division 2 round_number:2`
 
     **Expect:**
     - **Reply:** `❌ Round 2 in **Division 2** is already cancelled.`
