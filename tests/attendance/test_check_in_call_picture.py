@@ -45,8 +45,6 @@ from tests.support.season_league import (
 from tests.support.switches import answer_switch
 
 CHECK_IN = DIVISIONS[PRO][3].checkin
-#: Why a test of the restyle's redraw fails until slice 2 of #829 is built.
-NOT_YET = "#829: a restyle does not yet redraw a standing check-in call's picture"
 ROUND_4 = round_id(PRO, 4)
 ROUND_3 = round_id(PRO, 3)
 
@@ -222,7 +220,6 @@ async def _rows_opened(league: SeasonLeague) -> int:
         "SELECT 1 FROM driver_round_attendance WHERE round_id = ?", ROUND_4))
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_the_generation_has_exactly_two_call_sites_the_post_and_a_restyle(
     tmp_path, monkeypatch,
 ):
@@ -463,7 +460,6 @@ async def _restyle_league(tmp_path: Any, monkeypatch: Any, *, check_in_on: bool 
 
 @pytest.mark.parametrize("deadline_run", [False, True],
                          ids=["before its deadline", "after its deadline"])
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_restyle_swaps_the_picture_in_place_keeping_message_embed_and_view(
     tmp_path, monkeypatch, deadline_run,
 ):
@@ -525,7 +521,6 @@ async def test_a_call_without_a_picture_is_left_alone(tmp_path, monkeypatch, cas
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET)
 async def test_a_failed_redraw_keeps_the_old_picture_and_writes_a_log_line(tmp_path, monkeypatch):
     """Pro's round 3 call standing as message 7001 with its picture, the check-in picture output
     on, the drawing giving no picture, and `/images config time-zone Europe/Lisbon` run. Once

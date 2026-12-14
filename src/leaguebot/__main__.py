@@ -440,9 +440,10 @@ def _sign_up_to_picture_channels_read(bot: LeagueBot) -> None:
 def _sign_up_to_picture_dates_restyled(bot: LeagueBot) -> None:
     """Make the hooks a restyle of the pictures' dates is answered through, and sign each part up
     to them, core's first: the jobs that post again the calendars of the divisions still racing
-    (handed the season service and the image module's drawing). The builder hands the hook to the
-    image module's settings, which ask the jobs it gathers as a change of core's own after the
-    save, and the steps hook to that change as it is registered."""
+    (handed the season service and the image module's drawing), then attendance's, which draw the
+    check-in calls' pictures again. The builder hands the hook to the image module's settings,
+    which ask the jobs it gathers as a change of core's own after the save, and the steps hook to
+    that change as it is registered."""
     from leaguebot.core.services.rounds import calendar_restyled
 
     bot.picture_dates_restyled = AwaitedHook()
@@ -450,6 +451,7 @@ def _sign_up_to_picture_dates_restyled(bot: LeagueBot) -> None:
     bot.picture_dates_restyled.subscribe(
         partial(calendar_restyled.calendars_restyled, bot.season_service, bot.image_drawing)
     )
+    attendance_wiring.sign_up_to_picture_dates_restyled(bot)
 
 
 def _sign_up_to_fingerprint_areas_read(bot: LeagueBot) -> None:
