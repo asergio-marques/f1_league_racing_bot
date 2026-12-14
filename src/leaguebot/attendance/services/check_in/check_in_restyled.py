@@ -18,9 +18,11 @@ posted as text has no picture to be stale, and one posted while the output was o
 once it is off, as every static graphic is left standing.
 
 **A picture that cannot be drawn again leaves the old one, and the log says so**, naming the call
-as the image notices do (the call's round, season and division). The same holds where Discord
-refuses the edit: nothing was half-done, and the call is exactly what it was. A call whose message
-is gone is passed over (an `EDIT` step completes where the message is not found).
+as the image notices do (the call's round, season and division). Where Discord
+refuses to hand over the message or to take the edit is no such failure: it is a post like any
+other, **the job stops the league's lane for a Retry or a Discard** (architecture.md, "Posting to
+Discord"), and the old picture stands meanwhile. A call whose message is gone is passed over (an
+`EDIT` step completes where the message is not found).
 
 The jobs are `swap_check_in_picture`, asked by core's change (`dated_pictures`) on the league's
 lane; this module plans them, and defines the step handed back through
@@ -28,11 +30,9 @@ lane; this module plans them, and defines the step handed back through
 """
 from __future__ import annotations
 
-import logging
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
-import aiohttp
 import discord
 
 from leaguebot.attendance.models.switch import SWITCH_KEY
@@ -51,8 +51,6 @@ if TYPE_CHECKING:
     from leaguebot.attendance.services.check_in.attendance_config_service import AttendanceService
     from leaguebot.framework.services.switches.module_service import ModuleService
     from leaguebot.image.services.render.image_drawing import ImageDrawing
-
-log = logging.getLogger(__name__)
 
 #: The job that draws one standing call's picture again.
 SWAP_CHECK_IN_PICTURE = "swap_check_in_picture"
@@ -77,20 +75,23 @@ def check_in_restyled(
             return []
         if not await drawing.check_in_wanted():
             return []
+        planned: list[PlannedStep] = []
         async with get_connection(db_path) as db:
             cursor = await db.execute(
                 "SELECT round_id, division_id, message_id, channel_id FROM rsvp_embed_messages "
                 "WHERE message_id IS NOT NULL AND channel_id IS NOT NULL "
                 "ORDER BY round_id, division_id"
             )
-            standing = await cursor.fetchall()
-        return [
-            PlannedStep(SWAP_CHECK_IN_PICTURE, {
-                "round_id": row["round_id"], "division_id": row["division_id"],
-                "message_id": row["message_id"], "channel_id": row["channel_id"],
-            })
-            for row in standing
-        ]
+            for row in await cursor.fetchall():
+                call = await call_row(db, row["round_id"])
+                if call is None:
+                    continue
+                planned.append(PlannedStep(SWAP_CHECK_IN_PICTURE, {
+                    "round_id": row["round_id"], "division_id": row["division_id"],
+                    "message_id": row["message_id"], "channel_id": row["channel_id"],
+                    "round_number": call["round_number"], "division_name": call["division_name"],
+                }))
+        return planned
 
     return plan
 
@@ -130,24 +131,20 @@ def check_in_restyled_steps(
         )
         try:
             if attachment is None:
-                return StepResult(result={"kept": True}, lines=_kept(ctx, what, [], drawn))
-            try:
-                await edit_notice(
-                    message, mentions=discord.AllowedMentions.none(), attachments=[attachment]
-                )
-            except (discord.HTTPException, aiohttp.ClientError, OSError) as exc:
-                if isinstance(exc, discord.NotFound):
-                    raise
-                log.error("check-in call %s: the picture could not be swapped: %s",
-                          what, exc, exc_info=True)
-                reason = f"Discord refused the edit: {str(exc) or type(exc).__name__}"
-                return StepResult(result={"kept": True}, lines=_kept(ctx, what, [reason], drawn))
+                return StepResult(result={"kept": True}, lines=_kept(ctx, what, drawn))
+            await edit_notice(
+                message, mentions=discord.AllowedMentions.none(), attachments=[attachment]
+            )
         finally:
             drawing.discard_attachment(attachment)
         return StepResult(result={"swapped": True}, lines=_notices(ctx, drawn))
 
     async def describe(ctx: StepContext) -> str:
-        return f"drawing the picture of the check-in call of round {ctx.step_payload['round_id']} again"
+        payload = ctx.step_payload
+        return (
+            f"drawing the picture of the check-in call of round {payload.get('round_number', '?')} "
+            f"in **{payload.get('division_name', '?')}** again"
+        )
 
     step = Step(SWAP_CHECK_IN_PICTURE, StepKind.EDIT, swap, describe=describe)
     return lambda: {SWAP_CHECK_IN_PICTURE: step}
@@ -158,14 +155,11 @@ def _notices(ctx: StepContext, drawn: tuple[str, ...]) -> tuple[str, ...]:
     return job_notice_lines(ctx.named, ctx.what, drawn)
 
 
-def _kept(
-    ctx: StepContext, what: str, reasons: list[str], drawn: tuple[str, ...]
-) -> tuple[str, ...]:
-    """The line saying the picture of *what* was not drawn again and the old one stands, with the
-    *reasons*, and what the drawing noticed."""
-    said = "; ".join(reasons) if reasons else "the picture could not be drawn"
+def _kept(ctx: StepContext, what: str, drawn: tuple[str, ...]) -> tuple[str, ...]:
+    """The line saying the picture of *what* could not be drawn again and the old one stands, and
+    what the drawing noticed."""
     return job_notice_lines(ctx.named, ctx.what, (
-        f"⚠️ Check-in call image — {what}: {said}. The old picture stands.",
+        f"⚠️ Check-in call image — {what}: the picture could not be drawn. The old picture stands.",
         *drawn,
     ))
 
