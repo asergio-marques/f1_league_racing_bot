@@ -40,6 +40,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from leaguebot.framework.models.change import LEAGUE_LANE
+from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.upkeep import backup_service, factory_reset_service, pack_service
 from leaguebot.core.services.settings.bot_init_change import ANOTHER_SERVER as _ANOTHER_SERVER
 from leaguebot.core.services.settings.bot_init_change import DRIVER_RESTART as _DRIVER_RESTART
@@ -47,6 +48,7 @@ from leaguebot.core.services.settings.bot_init_change import KIND as BOT_INIT
 from leaguebot.core.services.settings.bot_settings import init_channel_refusals
 from leaguebot.framework.utils.background import start_background
 from leaguebot.framework.utils.catch_up_gate import after_the_catch_up
+from leaguebot.core.utils.season_gate import stage_label
 from leaguebot.core.utils.channel_guard import (
     DRIVER_ROLE_STANDS_FOR,
     bot_setup_only,
@@ -54,6 +56,11 @@ from leaguebot.core.utils.channel_guard import (
     league_manager_only,
     role_grant_refusal,
     server_owner_only,
+)
+from leaguebot.framework.services.posting.one_shot_view import (
+    CONFIRMED,
+    ConfirmOrKeepView,
+    OneShotView,
 )
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.interaction_errors import describe, describe_fault, report_failure
@@ -66,7 +73,7 @@ _after_the_catch_up = after_the_catch_up(lambda cog: cog.bot.change_queue)
 
 log = logging.getLogger(__name__)
 
-#: The word `/bot pack` asks to be typed.
+#: The word `/bot factory-reset` asks to be typed.
 _CONFIRM_WORD = "CONFIRM"
 
 
@@ -88,6 +95,48 @@ async def _refuse_on_host(interaction: discord.Interaction, reply: str) -> None:
         await interaction.followup.send(reply, ephemeral=True)
     else:
         await interaction.response.send_message(reply, ephemeral=True)
+
+
+async def _offer_panel(
+    interaction: discord.Interaction, view: OneShotView, text: str
+) -> None:
+    """Send *text* with *view* as the command's private reply, and bind the view to its edit.
+
+    Where the start-up hold deferred the command (`_after_the_catch_up`) the panel comes as a
+    follow-up posted with `wait=True`, whose own `edit` closes it, since a deferred command's
+    original response is the "thinking…" it has just ended; otherwise it is the command's
+    response, closed through the original response's edit.
+    """
+    if interaction.response.is_done():
+        offer = await interaction.followup.send(text, view=view, ephemeral=True, wait=True)
+        view.bind(offer.edit)
+        return
+    await interaction.response.send_message(text, view=view, ephemeral=True)
+    view.bind(interaction.edit_original_response)
+
+
+class _ConfirmPackView(ConfirmOrKeepView):
+    """The panel of `/bot pack`: "📦 Pack" carries the pack out, "Keep it" clears nothing."""
+
+    def __init__(self, *, cog: BotCog, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self._cog = cog
+
+    async def _on_confirm(self, interaction: discord.Interaction) -> None:
+        # No end note is asked after a pack that went through: it cleared the queue and the
+        # confirmations it held, and nothing of the old server is noted after it. A refusal or a
+        # fault leaves the league as it was, and the panel ends as any does.
+        packed = False
+        try:
+            await self.show(interaction, CONFIRMED)
+            await self.open_note_asked()
+            packed = await self._cog._pack(
+                interaction, what=self._what, passing_over=[self.open_key]
+            )
+        except Exception as exc:  # noqa: BLE001 — reported here, naming the command
+            await report_failure(interaction, exc, what=self._what)
+        finally:
+            self.end(note=not packed)
 
 
 class BotCog(commands.Cog):
@@ -466,13 +515,53 @@ class BotCog(commands.Cog):
         name="pack",
         description="Free the bot from this server so the league can move to another.",
     )
-    @app_commands.describe(
-        confirm=f'Type "{_CONFIRM_WORD}" (case-sensitive) to free this server.'
-    )
     @league_admin_only
     @_after_the_catch_up
-    async def handle_pack(self, interaction: discord.Interaction, confirm: str) -> None:
-        """Clear everything tied to this server, keep the league, and free the claim.
+    async def handle_pack(self, interaction: discord.Interaction) -> None:
+        """Offer the admin a private panel to free this server, and clear nothing until its button.
+
+        The refusals for a current season and for a job in the queue come at once, read-only,
+        with no panel to press. Otherwise the panel names what the pack clears and what it keeps,
+        ends "**This cannot be undone.**", and offers "📦 Pack" beside "Keep it", lapsing after
+        two minutes; its own open note, asked of the queue as it is posted, is the one change the
+        pack passes over (`pack_service`). The press carries the pack out (`_pack`).
+        """
+        what = describe(interaction)
+        season, job = await pack_service.what_stops_a_pack(self.bot.db_path)
+        if season is not None:
+            await refuse(interaction, _current_season_refusal(*season), what=what)
+            return
+        if job is not None:
+            await refuse(interaction, _queue_refusal(*job), what=what)
+            return
+
+        view = _ConfirmPackView(
+            cog=self,
+            change_queue=self.bot.change_queue,
+            output_router=self.bot.output_router,
+            member=interaction.user,
+            what=what,
+            confirm_label="📦 Pack",
+            kept_text="↩️ Kept. The bot still serves this server.",
+            not_done_detail="Nothing was cleared. Run `/bot pack` again to start over.",
+        )
+        await _offer_panel(
+            interaction,
+            view,
+            "⚠️ **Free this server?** The bot stops serving it: the four bot settings, the base "
+            "and driver roles, the team roles, the hub and signup channels, the signup wizards, "
+            "undelivered messages and scheduled jobs are cleared, and `/bot init` on another "
+            "server claims it. Every driver, past seasons, the team list, points configurations "
+            "and module settings are kept. **This cannot be undone.**",
+        )
+
+    async def _pack(
+        self, press: discord.Interaction, *, what: str, passing_over: list[str]
+    ) -> bool:
+        """Clear everything tied to this server, keep the league, and free the claim; whether it
+        went through. *press* is the press of the panel's button, already answered, and *what*
+        the command as the log names it, which a press does not carry. *passing_over* is the key
+        its panel's open note was asked under (see `pack_service`).
 
         The log is written *before* the pack, because the pack clears the log channel. The
         refusals for a current season and for a job in the queue are therefore asked first,
@@ -487,28 +576,21 @@ class BotCog(commands.Cog):
         the commit (cancelling the scheduler's jobs, clearing the in-memory state) finds no
         configuration and is recorded in the host's log alone.
         """
-        if confirm != _CONFIRM_WORD:
-            await refuse(
-                interaction,
-                f"❌ Nothing was changed. Pass `confirm:{_CONFIRM_WORD}` (case-sensitive) "
-                f"to free this server.",
-                what=describe(interaction),
-            )
-            return
-
-        season, job = await pack_service.what_stops_a_pack(self.bot.db_path)
+        season, job = await pack_service.what_stops_a_pack(
+            self.bot.db_path, passing_over=passing_over
+        )
         if season is not None:
-            await refuse(
-                interaction, _current_season_refusal(*season), what=describe(interaction)
-            )
-            return
+            await refuse(press, _current_season_refusal(*season), what=what)
+            return False
         if job is not None:
-            await refuse(interaction, _queue_refusal(*job), what=describe(interaction))
-            return
+            await refuse(press, _queue_refusal(*job), what=what)
+            return False
 
-        await interaction.response.defer(ephemeral=True)
+        # The press was answered as the panel closed; where Discord refused that edit it was not.
+        if not press.response.is_done():
+            await press.response.defer(ephemeral=True)
         await self.bot.output_router.post_log(
-            f"{interaction.user.display_name} (<@{interaction.user.id}>) | /bot pack | Pack under way\n"
+            f"{press.user.display_name} (<@{press.user.id}>) | /bot pack | Pack under way\n"
             f"  Clearing the four bot settings, the base and driver roles, the team roles, "
             f"the hub and signup channels, the signup wizards, undelivered messages and "
             f"scheduled jobs. The bot will no longer serve this server; `/bot init` on "
@@ -521,9 +603,10 @@ class BotCog(commands.Cog):
                 self.bot.in_memory_state_cleared,
                 self.bot.change_queue,
                 bot_packed=self.bot.bot_packed,
-                actor_id=interaction.user.id,
-                actor_name=str(interaction.user),
+                actor_id=press.user.id,
+                actor_name=str(press.user),
                 now=self.bot.change_queue.now(),
+                passing_over=passing_over,
             )
         except pack_service.PackRefused as refused:
             if refused.job_id is not None:
@@ -532,10 +615,10 @@ class BotCog(commands.Cog):
                 reason = _current_season_refusal(refused.season_number, refused.stage)
             else:
                 raise
-            await refuse(interaction, reason, what=describe(interaction))
-            return
+            await refuse(press, reason, what=what)
+            return False
 
-        await interaction.followup.send(
+        await press.followup.send(
             "✅ The bot no longer serves this server.\n"
             f"Cleared: the four bot settings, the base role and the driver role, "
             f"**{result.team_roles}** team role(s), the hub channel, the signup channel, "
@@ -548,7 +631,8 @@ class BotCog(commands.Cog):
             "stay on this server, and their buttons now refuse.",
             ephemeral=True,
         )
-        log.info("/bot pack by %s: %s", interaction.user, result)
+        log.info("/bot pack by %s: %s", press.user, result)
+        return True
 
     # ------------------------------------------------------------------
     # /bot factory-reset — return the bot to a fresh install
@@ -786,7 +870,7 @@ def _queue_refusal(job_id: int, stopped: bool, lane: str = LEAGUE_LANE) -> str:
 
 def _current_season_refusal(season_number: int, stage: str | None) -> str:
     """Why pack will not run while the league has a current season."""
-    shown = (stage or "setup").replace("_", " ").lower()
+    shown = stage_label(SeasonStage(stage) if stage is not None else None)
     return (
         f"⛔ Season {season_number} is current (stage: {shown}). The bot does not leave a "
         f"server while a season is under way — complete it, or cancel or abort it, first."

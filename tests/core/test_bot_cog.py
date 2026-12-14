@@ -638,7 +638,6 @@ async def test_bot_init_on_a_second_server_is_refused_and_writes_nothing(tmp_pat
 _PACK_ON_A_PANEL = "#830: /bot pack offers a panel to press, not a typed CONFIRM"
 
 
-@pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)
 async def test_a_pack_frees_the_server_for_another(tmp_path):
     """The claim is the configuration row's `server_id`, and `/bot pack` clears it (#247).
 
@@ -1777,7 +1776,6 @@ def test_bot_pack_is_a_league_admin_s_command_in_the_interaction_channel():
     assert getattr(callback, CHANNEL_EXEMPT_ATTRIBUTE) is False
 
 
-@pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)
 @pytest.mark.parametrize(
     "status, stage, shown",
     [
@@ -1864,7 +1862,6 @@ async def _queue_rows(db_path: str) -> list[tuple]:
     return [tuple(r) for r in changes] + [tuple(r) for r in jobs]
 
 
-@pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)
 async def test_bot_pack_is_refused_while_a_job_waits_in_the_queue_and_names_it(tmp_path):
     """A job still to run would go on changing Discord on a server the bot no longer serves, so
     a pack waits for the queue to empty (#439): refused before anything is cleared, naming the
@@ -1890,7 +1887,6 @@ async def test_bot_pack_is_refused_while_a_job_waits_in_the_queue_and_names_it(t
     assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"]
 
 
-@pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)
 async def test_bot_pack_is_refused_while_the_queue_is_stopped_and_names_the_stopped_job(tmp_path):
     """A stopped job holds the queue until a league manager or admin presses Retry, or a league
     admin Discard, on its notice (#439): the pack is refused naming the stopped job, on the queue (the league's lane), and those two
@@ -1945,7 +1941,6 @@ async def _seed_job_on_lane(db_path: str, lane: str, *, stopped: bool) -> int:
         return int(cursor.lastrowid)
 
 
-@pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)
 @pytest.mark.parametrize("stopped", [False, True], ids=["waiting", "stopped"])
 async def test_bot_pack_held_by_a_conversation_s_job_names_the_turns_in_its_channel(
     tmp_path, stopped
@@ -1982,7 +1977,6 @@ async def test_bot_pack_held_by_a_conversation_s_job_names_the_turns_in_its_chan
     assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"]
 
 
-@pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)
 async def test_bot_pack_logs_while_the_log_channel_still_exists(tmp_path):
     """The one line a pack writes goes before it, while the log channel is still the league's.
 
@@ -2018,7 +2012,6 @@ async def test_bot_pack_logs_while_the_log_channel_still_exists(tmp_path):
     assert "buttons now refuse" in reply
 
 
-@pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)
 async def test_bot_pack_losing_a_race_to_a_new_season_says_so(tmp_path, monkeypatch):
     """The admin runs /bot pack and presses "📦 Pack"; season 4 is set up between the checks and
     the pack's own: the press is told season 4 is current, and the log channel holds the line
@@ -2046,7 +2039,6 @@ async def test_bot_pack_losing_a_race_to_a_new_season_says_so(tmp_path, monkeypa
     assert lines[1] == f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"
 
 
-@pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)
 async def test_bot_pack_losing_a_race_to_a_queued_job_names_the_job_not_a_season(
     tmp_path, monkeypatch
 ):
@@ -2086,7 +2078,6 @@ async def test_bot_pack_losing_a_race_to_a_queued_job_names_the_job_not_a_season
     assert lines[1] == f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"
 
 
-@pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)
 async def test_bot_pack_is_audited_as_the_member_who_ran_it(tmp_path):
     """Issue #383. What the entry holds is the service's to pin; who it names and when, the change
     queue's time, are the cog's. The
@@ -2166,7 +2157,6 @@ async def test_bot_pack_offers_a_panel_and_clears_nothing_until_the_act_s_button
     assert await bot.config_service.get_league_server_id() is None
 
 
-@pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)
 @pytest.mark.parametrize("ending", ["kept", "lapsed"])
 async def test_bot_pack_left_unconfirmed_changes_nothing(tmp_path, ending):
     """The admin (admin, id 7) runs /bot pack and is offered its panel, then presses "Keep it" or
@@ -2233,7 +2223,6 @@ async def _queue_open_note(db_path: str, token: str, *, stopped: bool) -> int:
         return int(cursor.lastrowid)
 
 
-@pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)
 @pytest.mark.parametrize(
     "whose, stopped, packs",
     [
@@ -2288,7 +2277,6 @@ async def test_a_pack_passes_over_only_its_own_panel_s_queued_open_note(
         assert held[0] == 1
 
 
-@pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)
 async def test_a_pack_s_own_panel_is_not_noted_ended(tmp_path):
     """The admin (admin, id 7) runs /bot pack and presses "📦 Pack", and the pack goes through.
     Its panel's open note was asked of the queue; its end is never asked, the pack having
@@ -2719,7 +2707,7 @@ async def test_a_factory_reset_cancel_with_no_configuration_goes_to_the_host_log
 @pytest.mark.parametrize(
     "command",
     [
-        pytest.param("pack", marks=pytest.mark.xfail(strict=True, reason=_PACK_ON_A_PANEL)),
+        "pack",
         pytest.param(
             "factory-reset", marks=pytest.mark.xfail(strict=True, reason=_RESET_ON_A_PANEL)
         ),
