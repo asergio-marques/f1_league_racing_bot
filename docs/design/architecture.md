@@ -126,7 +126,8 @@ placements, the lineup and the changes to them), `settings/` (which answers the 
 questions of the league), `test_mode/`, `upkeep/` (backup, pack, factory reset and the in-memory
 state) and `modules/` (the hub and its About option, and what core asks of the modules, such as the
 drawing protocol and the check a switch-on runs on the channels its module kept, and the one an
-output's switch to a picture runs on the channels it posts to). A folder is not a kind: every check
+output's switch to a picture runs on the channels it posts to, and the redraw of the pictures already
+standing that a restyle of their dates asks, `dated_pictures.py`). A folder is not a kind: every check
 reads a file's kind from the first folder below its part or the framework, so
 `core/services/seasons/season_service.py` is a service of core. A module's own services stay in its
 `services/` folder unless its design file groups them. `tests/repository/test_import_contracts.py`
@@ -700,7 +701,9 @@ cleared last); see "The record is the queue's"), after any step before the save,
 it that the setting does not need (checking it against the templates, arming or removing a timed
 job, granting a role to every driver, asking the hub's panel to be posted again as the bot's own
 change, asking the posts of a moved results or standings channel to be carried as the bot's own
-change, asking each division's standings channel to be put right as the bot's own change once the
+change, asking the standing calendars to be posted again as the bot's own change once the pictures'
+zone or a format changes or the calendar output is switched (the image module posts nothing, so the
+reposts are core's change and stop the lane as every calendar post does), asking each division's standings channel to be put right as the bot's own change once the
 league's standings setting is switched, posting the signup information in the new signup channel
 where a window is open, or carrying the closed notice to it where signups are closed) is work nothing later depends on. Work the save
 waits on may come before it (a module's kept channels checked before it is switched on, the channels

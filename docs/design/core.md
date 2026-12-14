@@ -470,6 +470,7 @@ Every core change type runs on the league lane; none is a conversation's. Each i
 | `core.test_roster_clear` | `/test-mode roster clear` | every fake driver of the division deleted, their history kept, and an audit entry for each | — |
 | `hub.refresh` | the bot, wherever what the panel offers may change | none: the panel's id is its job's `record` | the old panel deleted where the hub moved |
 | `calendar.sync` | `/division calendar-sync` | `close`, last: a save writing the line | before it: the post, then the deletion of the calendar it replaced |
+| `core.pictures.dates_restyled` | the bot, after a setting changes the zone or a format the pictures draw dates in, or switches the calendar output (`dated_pictures.py`) | none: it only carries the jobs it was asked with | each job found as it was asked, in the order found; on the league lane, repeatable, never turned away as a repeat; a discarded calendar post is named in the log with `/division calendar-sync` |
 | `lineup.post` | the bot, after a change made off the queue moves a driver | none: the lineup's id and audit entry are its post's `record` | the post, then the deletion of the lineup it replaced |
 
 Each module's switch is a change of the module's own, of kind `module.on:<name>` or
@@ -779,6 +780,7 @@ which each `_sign_up_to_*` docstring states where it matters.
 | `base_role_changed` | A | signup | `bot_settings` (`/bot base-role`'s step) |
 | `driver_turned_down` | A | signup | `driver_changes`, `season_lifecycle_service` |
 | `driver_account_changed`, `driver_account_changed_steps` | A, P | signup | `driver_changes` (`/driver reassign`) |
+| `picture_dates_restyled`, `picture_dates_restyled_steps` | A, P | core (the calendars of the divisions still racing: `calendar_restyled`) | `redraw_after`, the step the image module's presentation settings and calendar toggle run after their save; it asks each part for the jobs that post again what it owns that draws a date, and asks them as the one change `core.pictures.dates_restyled`, whose step definitions are gathered from the steps hook as it is built. Image asks the hook and signs up to nothing |
 | `divisions_raced_read` | A | results | `driver_service`, `test_roster_changes` (the roster's removal and clear) |
 | `signed_up_read` | A | signup | `test_roster_changes` (add, add-bulk, removal and clear) and `test_roster_sign_up_change` (sign-up-bulk), and through them `test_roster_service`'s allocator and import check: which accounts hold any signup record |
 | `fake_signups_ready_read` | A | signup | `test_roster_sign_up_change` (the faults standing in the way of signing fake drivers up, gathered into the refusal) |

@@ -116,6 +116,8 @@ Four settings, none of which need any artwork, so they are easy to get out of th
 
 When you change the fastest-lap colour, the bot also tells you whether it will be easy to read against the background behind the fastest lap, and warns you if not. Where several shapes make up that background, you are told the figure for the hardest to read. It saves your choice either way — it is your league's look, not the bot's. Setting the colour the league already has changes nothing and measures nothing.
 
+**Changing the zone or a format posts your calendars again.** Once the setting is saved, the calendar of every division still racing whose calendar is posted is posted again in the new style, as a picture where it can be drawn while the calendar output is on, and your reply says the calendars are being posted again. A division cancelled or finished keeps the old style until you run `/division calendar-sync` for it. Setting what the league already has posts nothing. A calendar Discord refuses stops the queue for Retry or Discard, as every calendar does; if you discard one, the log names the division and tells you to run `/division calendar-sync`. If the bot could not find the calendars, the setting is still saved and the reply says to run `/division calendar-sync` for each division still racing.
+
 > **Everyone sees the same time zone.** When the bot posts times as text, Discord shows each driver the time in their own local zone. A picture cannot do that. Whatever zone you pick here is printed on the picture for everybody, with its short name after the time. Set it to the zone your league actually races in. This is the one thing a picture tells drivers *less* clearly than the text it replaces.
 
 **A fifth colour setting exists, and it is not here.** If you want each of your tiers drawn in its own colour, that needs a mark in a drawing file first — see *Giving each tier its own colours* at the end of step 5. Do not switch it on before then: turning it on with slots unset stops your pictures posting until you set them.
@@ -606,6 +608,8 @@ It changes nothing by itself. It prints commands; you run the ones you want.
 ```
 
 Nine switches. `aspect` is a dropdown, so you pick rather than type; its nine entries are **Calendar**, **Lineup**, **Session results**, **Standings**, **Attendance sheet**, **Check-in call**, **Weather forecasts**, **Verdicts** and **Verdict banner** — the same names `/images config view` and `/season placements-review` use for them. All start off the first time the module is switched on; switching it on again later keeps each as you left it. Each one swaps that output between a picture and the text the bot has always posted.
+
+Switching the **Calendar** output on or off posts the calendars already up again in the form the switch gives them, a picture or text, for each division still racing, as a change of the zone does. A cancelled or finished division's calendar stays as it was until `/division calendar-sync`.
 
 It is a **toggle**, not an on/off setting: run it on something that is off and it comes on, run it again and it goes back to text. The bot reads the output's state when you run the command and asks for the opposite one, so two presses made before the first was carried out ask for the same thing: the second is refused as a repeat while the first waits, and answers that nothing changed if it still got through.
 
