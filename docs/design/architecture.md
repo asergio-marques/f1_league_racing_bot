@@ -704,12 +704,14 @@ cleared last); see "The record is the queue's"), after any step before the save,
 it that the setting does not need (checking it against the templates, arming or removing a timed
 job, granting a role to every driver, asking the hub's panel to be posted again as the bot's own
 change, asking the posts of a moved results or standings channel to be carried as the bot's own
-change, asking the standing calendars to be posted again as the bot's own change once the pictures'
-zone or a format changes or the calendar output is switched (the image module posts nothing, so the
-reposts are core's change and stop the lane as every calendar post does), asking each division's standings channel to be put right as the bot's own change once the
-league's standings setting is switched, posting the signup information in the new signup channel
-where a window is open, or carrying the closed notice to it where signups are closed) is work nothing later depends on. Work the save
-waits on may come before it (a module's kept channels checked before it is switched on, the channels
+change, asking the standing pictures that draw a date to be drawn again as the bot's own change
+(core's, the image module posting nothing) once the pictures' zone or a format changes or the
+calendar output is switched: calendars are reposted and check-in pictures swapped in place, and
+either stops the lane where Discord refuses it, as every post does; asking each division's standings
+channel to be put right as the bot's own change once the league's standings setting is switched,
+posting the signup information in the new signup channel where a window is open, or carrying the
+closed notice to it where signups are closed) is work nothing later depends on. Work the save waits
+on may come before it (a module's kept channels checked before it is switched on, the channels
 an output switched to a picture posts to, and what it put back on Discord): it saves nothing, and a
 fault in it, or a refusal by it, ends the setting with nothing saved and no audit record, what a
 step before the save changed on Discord being undone so that nothing is half-set (framework.md,
@@ -1374,7 +1376,7 @@ kind has its own rules for failures and for later changes:
 |---|---|---|
 | **Log line** | configuration changes, outcomes, failures | sent to the log channel and retried by its own handler, not by the change queue; what a log line may hold is the core specification's "The record of what changed". The queue's stop notice is a log line with buttons, which the router posts without putting it on that retry |
 | **Standing post** | calendar, lineup, standings, results table, attendance sheet, forecast | each new one replaces the last, and the old message is deleted after the new one is up |
-| **Notice** | a cancellation notice, a verdict, a round's check-in call (edited in place as drivers answer) | its id is kept wherever it might later be edited or deleted |
+| **Notice** | a cancellation notice, a verdict, a round's check-in call (edited in place as drivers answer, and its picture swapped in place when the dates are restyled) | its id is kept wherever it might later be edited or deleted |
 | **Bot-owned channel** | a results submission channel, a driver's own signup channel | deleted whole with its channel; only a post the bot must find again, such as a prompt it replaces, has its id kept; some of a driver's signup channel's buttons are found by reading it back, the exception stated under "How a change is carried out" |
 
 The code that makes a post still builds its own text, pictures and buttons, and saves the message
