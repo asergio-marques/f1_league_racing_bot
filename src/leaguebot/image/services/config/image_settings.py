@@ -24,8 +24,8 @@ advised after, so a fault in the advice leaves it saved and the reply says it co
 FR-027): an unmeasurable contrast must never cost the manager their input.
 
 **A flip is resolved when it is asked.** The cog reads the state and asks for the state opposite
-the one it read (image specification :180); a flip found already done when it runs changes
-nothing and says so.
+the one it read (image specification, Configuration); a flip found already done when it runs
+changes nothing and says so.
 
 The two rules the cog used to hold, `aspect_blocking_reasons` and `daily_portraits_refusal`, are
 plain functions here, handed the services they read and never reaching through the bot
@@ -930,8 +930,9 @@ def arm_daily(scheduler: "SchedulerService", command: Callable[[dict[str, Any]],
     save that keeps the time under `daily_time` in its result where the payload names none.
 
     It carries the success line: a job that cannot be armed records no success (image
-    specification :132). The setting stays stored and the lane goes on; the reply says the job
-    will be scheduled when the bot next starts with the module on, or when it is next switched on.
+    specification, Configuration). The setting stays stored and the lane goes on; the reply says
+    the job will be scheduled when the bot next starts with the module on, or when it is next
+    switched on.
     """
 
     async def run(ctx: StepContext) -> StepResult:
