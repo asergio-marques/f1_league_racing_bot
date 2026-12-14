@@ -129,29 +129,37 @@ async def test_a_direct_message_is_left_to_the_tier_guards():
 
 # ── While a restore is waiting (#826) ─────────────────────────────────────
 
-#: The reason the bot stands still with, as restore staging gives it.
+#: The reason the bot stands still with once a restore is staged, as restore staging gives it.
 STOOD = "⛔ A restore is waiting: the bot takes nothing until it is restarted."
+#: The reason it stands still with while staging waits for the change in hand.
+PREPARING = "⛔ A restore is being prepared: try again in a minute."
 
 
-def _standing_still(bot):
-    """*bot*, standing still for a staged restore, its log channel recording what it is sent."""
-    bot.standstill = SimpleNamespace(active=True, reason=STOOD)
+def _standing_still(bot, reason=STOOD):
+    """*bot*, standing still with *reason*, its log channel recording what it is sent."""
+    bot.standstill = SimpleNamespace(active=True, reason=reason)
     bot.output_router = MagicMock()
     bot.output_router.post_log = AsyncMock()
     return bot
 
 
+@pytest.mark.parametrize(
+    "reason", [PREPARING, STOOD], ids=["while a restore is prepared", "once it is staged"]
+)
 @pytest.mark.parametrize("entry", ["command", "press", "form", "leftover press"])
-async def test_a_command_press_or_form_while_the_bot_stands_still_is_refused_and_recorded(entry):
-    """A restore is staged and the bot stands still. A member in the league's server runs a
-    command, presses a button, submits a form, or presses a button no view answers any more: it
-    does not proceed, the member alone is told the restore is waiting, and one refusal line
-    naming them goes to the log channel."""
+async def test_a_command_press_or_form_while_the_bot_stands_still_is_refused_and_recorded(
+    entry, reason,
+):
+    """The bot stands still, while staging waits for the change in hand or once a restore is
+    staged. A member in the league's server runs a command, presses a button, submits a form, or
+    presses a button no view answers any more: it does not proceed, the member alone is told the
+    reason the bot stands still with (the restore being prepared, or waiting), and one refusal
+    line naming them and giving that reason goes to the log channel."""
     kind = {
         "command": discord.InteractionType.application_command,
         "form": discord.InteractionType.modal_submit,
     }.get(entry, discord.InteractionType.component)
-    bot = _standing_still(_bot(LEAGUE))
+    bot = _standing_still(_bot(LEAGUE), reason)
     interaction = _interaction(LEAGUE, kind=kind)
     interaction.client = bot
     interaction.response.is_done = MagicMock(return_value=False)
@@ -175,11 +183,11 @@ async def test_a_command_press_or_form_while_the_bot_stands_still_is_refused_and
         admitted = False
 
     assert admitted is False
-    interaction.response.send_message.assert_awaited_once_with(STOOD, ephemeral=True)
+    interaction.response.send_message.assert_awaited_once_with(reason, ephemeral=True)
     [line] = [call.args[0] for call in bot.output_router.post_log.await_args_list]
     assert line.startswith("⛔ ")
     assert "refused for Admin" in line
-    assert "restore is waiting" in line
+    assert reason.removeprefix("⛔ ") in line
 
 
 async def test_autocomplete_while_the_bot_stands_still_offers_nothing_and_records_nothing():
