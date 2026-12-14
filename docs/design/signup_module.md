@@ -28,7 +28,7 @@ runs, on a connection the change queue or a core hook hands in.
 
 | Table | One row is | Held to it by |
 |---|---|---|
-| `signup_module_config` | the module's configuration: the signup channel, whether the window is open, the Sign Up button's message and the channel it was posted in, the open window's tracks and close time, and the closed notice's message and its channel | `CHECK (id = 1)` |
+| `signup_module_config` | the module's configuration: the signup channel, whether the window is open, the Sign Up button's message, every part of the information message and the channel they were posted in, the open window's tracks and close time, and the closed notice's message and its channel | `CHECK (id = 1)` |
 | `signup_module_settings` | the three question settings (nationality, time type, time image) | `CHECK (id = 1)`; the settings are `NOT NULL` with column defaults |
 | `signup_availability_slots` | one time slot a driver may give as available, by day and time | `UNIQUE (day_of_week, time_hhmm)` |
 | `signup_windows` | one opening of the window for a season: its tracks, its close time, when it opened and when it closed | `idx_signup_windows_one_open`, a partial unique index on the season where `closed_at IS NULL`: a season has one open window at a time |
@@ -42,10 +42,10 @@ which no window touches. The switch-off keeps both ("What disabling keeps", belo
 notice has one record, the configuration's `signup_closed_message_id` with
 `signup_closed_message_channel_id` beside it, which the switch-off leaves. The button's record has
 the same two, `signup_button_message_id` and `signup_button_message_channel_id`, and beside them
-`signup_button_message_ids`, every part of the information message where it goes in more than one
-(the button's id is the last part's). Each channel is
-kept as `architecture.md` ("Posting to Discord", "Every post keeps three things") has it; where
-none was recorded the present channel is taken (`standing_posts.posted_in`).
+`signup_button_message_ids`, every part of the information message, one or many, in the order posted
+(the button's id is the last part's). Each channel is kept as `architecture.md` ("Posting to
+Discord", "Every post keeps three things") has it; where none was recorded the present channel is
+taken (`standing_posts.posted_in`).
 
 **One open window to a season is the schema's rule**, not a service's: a close time and a close are
 written to "the window whose `closed_at` is null", which is only one row because the index refuses a
@@ -218,16 +218,16 @@ then fails with a refusal. The order helps only while the bot can still see the 
 switch-on starts, which the kept-channel check ensures: a channel that already hides it is refused
 there, naming View Channel as missing. *Rejected:* one `channel.edit(overwrites=...)` for the whole
 restore, which would rework the record, restore and take-back design above and the guarantees it
-gives a stop and a restart. The record is a step of its own, marked done
-before anything is set, so a restore run again after a stop reads the first record and a take-back
-restores what stood before the first attempt, not what the stop left. The permissions are merged
-with what the league set by hand, which stands, and a take-back restores the exact recorded
-overwrite. The check is `kept_channels_check`'s own and `channel_needs` states what it holds the
-channel to, once, as the signup specification's "Enabling signup flow" gives it, and
-`/signup channel`'s check holds its new channel to all of it: `/signup open` reads the posting part and
-the ping (`POSTING_NEEDS`, `ping_needs`), and `OVERWRITE_NEEDS` holds the rest, which setting who may see the channel
-needs. *Rejected:* an `After` step, which would leave the module on while they are unset, where
-nothing may be half-set (Constitution X, rule 2; `Before.undo` in `setting_change`). Tests:
+gives a stop and a restart. The record is a step of its own, marked done before anything is set, so
+a restore run again after a stop reads the first record and a take-back restores what stood before
+the first attempt, not what the stop left. The permissions are merged with what the league set by
+hand, which stands, and a take-back restores the exact recorded overwrite. The check is
+`kept_channels_check`'s own and `channel_needs` states what it holds the channel to, once, as the
+signup specification's "Enabling signup flow" gives it, and `/signup channel`'s check holds its new
+channel to all of it: `/signup open` reads the posting part and the ping (`POSTING_NEEDS`,
+`ping_needs`), and `OVERWRITE_NEEDS` holds the rest, which setting who may see the channel needs.
+*Rejected:* an `After` step, which would leave the module on while they are unset, where nothing may
+be half-set (Constitution X, rule 2; `Before.undo` in `setting_change`). Tests:
 `test_signup_switched_off_and_on_again_comes_back_on_with_the_bot_still_seeing_its_channel`,
 `test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set`,
 `test_a_save_that_faults_after_the_restore_takes_the_permissions_back`,
@@ -484,35 +484,37 @@ not its rank**, the command resolving the rank to a day and time at the ask
 (`test_removing_slot_n_twice_removes_one_slot`).
 
 **`/signup channel` is a setting whose check judges both channels before the save.** It refuses,
-before anything is saved, where the bot lacks any of the five things it needs of the new channel
-(`channel_needs`, judged through `unusable_refusal` in the words every channel check gives) or
-Manage Channel or Manage Permissions on the old one it is to clear, so a move Discord would refuse
-for the old channel never strips it of what it holds; the check, not the command, judges it, since a
-change ahead on the queue may have taken the channel since the command asked. Where the league's
-server is not to hand it fails, saving nothing, rather than standing aside as every other channel
-setting does: the change sets the channel's permissions, which it cannot do without the server.
-After the save, one step (`SET_PERMISSIONS`) sets the new channel's overwrites first and clears the
-old one's last. Only a refusal the check could not foresee (`discord.HTTPException`, caught by name)
-leaves the channel saved with the fault named in the reply and beside the line; the old channel is
-cleared all the same, being no longer the signup channel. It is a repair setting
-(`repairs_the_bot`): where the stored channel is no longer on the server it is allowed though a
-confirmed season has fixed the configuration, and runs while the lane is stopped. Where a window is
-open, a second step (`POST_INFORMATION`) posts the information message with its Sign Up button in
-the new channel and keeps its ids, and the channel it was posted in, as the window's, so drivers can
-sign up there at once, unless a close's notice is still to be posted (`job_waiting` on
-`POST_CLOSED`, stopped included), when no button goes up and the step says so in its result
-(`HELD_BACK`), as the specification's "Signup module configuration" has it; the old message is
-not taken down, since a move while a window is open is allowed only once the old channel is gone
-from the server, and the message with it; a fault in it leaves the channel saved and the reply says
-what was not posted, the parts already up taken down first (`standing_posts.remove_kept`) so that a
-half-posted message is never left to answer for the window. Where signups are closed and a closed notice stands in another channel, two
-more steps follow: `CARRY_CLOSED` posts it in the new channel, keeping the new message and channel
-as the notice's record, and `DELETE_CARRIED_CLOSED` takes the old one down through the
-standing-post handler, a message or channel already gone counting as done. A failure of either
-step, refused or not, is named once in the reply and recorded as a failure line, the channel
-staying saved and the lane going on: a refused post leaves the old notice standing for the next
-opening (none, where its channel is gone), and a refused delete names the old message with its link
-(`channel_setting`'s module docstring; the specification's "Enabling signup flow"). Pinned by
+before anything is saved, where the bot lacks anything it needs of the new channel (`channel_needs`,
+the ping of the base role among them, judged through `unusable_refusal` in the words every channel
+check gives) or Manage Channel or Manage Permissions on the old one it is to clear, so a move
+Discord would refuse for the old channel never strips it of what it holds; the check, not the
+command, judges it, since a change ahead on the queue may have taken the channel since the command
+asked. Where the league's server is not to hand it fails, saving nothing, rather than standing aside
+as every other channel setting does: the change sets the channel's permissions, which it cannot do
+without the server. After the save, one step (`SET_PERMISSIONS`) sets the new channel's overwrites
+first and clears the old one's last. Only a refusal the check could not foresee
+(`discord.HTTPException`, caught by name) leaves the channel saved with the fault named in the reply
+and beside the line; the old channel is cleared all the same, being no longer the signup channel. It
+is a repair setting (`repairs_the_bot`): where the stored channel is no longer on the server it is
+allowed though a confirmed season has fixed the configuration, and runs while the lane is stopped.
+Where a window is open, a second step (`POST_INFORMATION`) posts the information message with its
+Sign Up button in the new channel and keeps its ids, and the channel it was posted in, as the
+window's, so drivers can sign up there at once, unless a close's notice is still to be posted
+(`job_waiting` on `POST_CLOSED`, stopped included), when no button goes up and the step says so in
+its result (`HELD_BACK`), as the specification's "Signup module configuration" has it; the old
+message is not taken down, since a move while a window is open is allowed only once the old channel
+is gone from the server, and the message with it; a fault in it leaves the channel saved and the
+reply says what was not posted, the parts already up taken down first (`standing_posts.remove_kept`)
+so that a half-posted message is never left to answer for the window, and where Discord refuses that
+too the reply names the parts left standing (`_post_information`'s docstring, `channel_setting`).
+Where signups are closed and a closed notice stands in another channel, two more steps follow:
+`CARRY_CLOSED` posts it in the new channel, keeping the new message and channel as the notice's
+record, and `DELETE_CARRIED_CLOSED` takes the old one down through the standing-post handler, a
+message or channel already gone counting as done. A failure of either step, refused or not, is named
+once in the reply and recorded as a failure line, the channel staying saved and the lane going on: a
+refused post leaves the old notice standing for the next opening (none, where its channel is gone),
+and a refused delete names the old message with its link (`channel_setting`'s module docstring; the
+specification's "Enabling signup flow"). Pinned by
 `test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_before_anything_is_edited`,
 `test_moving_the_signup_channel_sets_the_new_before_clearing_the_old`,
 `test_an_unforeseen_refusal_keeps_the_channel_and_names_the_fault`,
@@ -708,18 +710,20 @@ carrying no id for a side is not judged on that side.
 mention inside an embed, so the message is text, as the signup specification's "Signup module
 configuration" has it, and the signup channel needs no Embed Links (`POSTING_NEEDS` is View Channel
 and Send Messages). Plain text holds 2,000 characters a message, which a league with many slots
-outruns, so `post_standing_parts` divides it between its blocks (`chunk_message` with `records`)
-and puts the Sign Up button on the last part, where a driver's eye ends. A part Discord refuses
-after others went up raises `StepFailedOnDiscord` with their ids in its `result`, which the job
-keeps, so the next try takes them down through `remove_kept` before it posts again; the
-specification's rule for a discard follows from the same kept result. Every close plans one
-`delete_button` job, which takes every part down from the channel they were posted in
-(`delete_standing_parts`, one bulk request where Discord allows). *Rejected:* the embed with only
-the ping moved to a line of message text above it, which holds a longer text in one message but
-keeps the Embed Links need and a post of two kinds. Whether the bot can ping the role is a need of
-its own beside the posting needs (`ping_needs`, in `channel_uses`), so that the commands and checks
-the specification's "Enabling signup flow" names refuse a role that would be shown and not pinged.
-The need carries the second way out the refusals offer, so that core words only what it is handed.
+outruns, so `post_standing_parts` divides it between its blocks (`chunk_message` with `records`) and
+puts the Sign Up button on the last part, where a driver's eye ends. A part Discord refuses after
+others went up raises `StepFailedOnDiscord` with their ids in its `result`, which the job keeps, so
+the next try takes them down through `remove_kept` before it posts again; the specification's rule
+for a discard follows from the same kept result. Every close plans one `delete_button` job, which
+takes every part down from the channel they were posted in (`delete_standing_parts`, one bulk
+request where Discord allows). *Rejected:* the embed with only the ping moved to a line of message
+text above it, which holds a longer text in one message but keeps the Embed Links need. Whether the
+bot can ping the role is a need of its own beside the posting needs (`ping_needs`, in
+`channel_uses`), so that the commands and checks the specification's "Enabling signup flow" names
+refuse a role that would be shown and not pinged. The need carries the second way out every refusal
+for it offers, `/signup open`'s included, so that core words only what it is handed and the way out
+is worded once; where another permission is missing beside it, the refusal offers it for its own
+permission alone (`other_ways_out`), since it answers nothing else.
 
 **The information message and the closed notice are the window's two standing posts**, and the
 channel always shows one or the other: an opening takes the notice down only once its message is up
@@ -768,7 +772,7 @@ several modules join a hook the entry point calls the function in its order.
 | `season_end_closes`, `drivers_returned`, `driver_returned_jobs`, `season_end_steps` | `closing_steps`, `window_changes.season_end_steps` | the window closed at a season's end, each returned driver's wizard ended, told and their channel closed |
 | `season_deleted`, `bot_packed` | `season_deleted_on`, `bot_packed_on` | see "The database" |
 | `channel_uses_read`, `setting_channels_read` | `channel_uses` | the channels signup holds: `channel_uses` only while it is on, `setting_channels` whatever its switch |
-| `held_messages_read` | `signup_module_service.held_messages` | the ids of the signup button, the closed message and the review panels it holds, in any season and whatever the switch, which the test-mode purge leaves |
+| `held_messages_read` | `signup_module_service.held_messages` | the ids of every part of the information message, the closed message and the review panels it holds, in any season and whatever the switch, which the test-mode purge leaves |
 | `fingerprint_areas_read` | `fingerprint_areas.fingerprint_areas` | its channel, window, settings and slots in the season's fingerprint, whatever its switch |
 | `in_memory_state_cleared` | `signup_views.clear_pending_reasons` | drops the pending reasons |
 | `fake_signups_ready_read` | `fake_signups.fake_signups_faults_on` | the faults that stand in the way of signing fake drivers up, as values, whatever the switch says: the module off, or else unconfigured, or else signups not open and no availability slot |
