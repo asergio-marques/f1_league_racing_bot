@@ -718,8 +718,8 @@ reserve may still race for any team.
     - **Posts**, in this order:
       - submission channel: `✅ **Race** results saved.`, then
         `⏳ Posting the provisional results and standings; the penalty review follows (job #<n: the review's first job>).`;
-      - `#d1-results`: the two pictures, `**Season 1 Division 1 Round 1 — Qualifying**` and
-        `**Season 1 Division 1 Round 1 — Race**`, each `Provisional Results`;
+      - `#d1-results`: the two pictures, the qualifying's and the race's, with no message text,
+        each labelled `Provisional Results`;
       - `#d1-standings`: drivers and teams, `Provisional Results`, as `01-full-season.md` step 31
         gives them. Drivers: Kevin Keller 34 (qualifying 2, race 30, fastest lap 2), Hiro Hayashi
         30 (3 and 27), Rafael Rossi 25, Emil Engel 21, Bruno Bianchi 18, Samuel Shaw 15, Olivier
@@ -1034,8 +1034,8 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       attendance sheet, and any sanction it owes, going up before any results or standings:
       - `#d1-attendance`: the attendance sheet after round 1 again, unchanged: points move no
         attendance;
-      - `#d1-results`: the two pictures of round 1 again, `**Season 1 Division 1 Round 1 — Qualifying**`
-        and `… — Race**`, `Final Results`, the old pair deleted. The qualifying gives Hiro
+      - `#d1-results`: the two pictures of round 1 again, the qualifying's and the race's, with no
+        message text, labelled `Final Results`, the old pair deleted. The qualifying gives Hiro
         Hayashi 5 and Kevin Keller 3; the race gives Kevin Keller 40 (35, and the fastest lap's
         5 counted in), the fastest lap marked beside him and in the fastest-lap block.
       - `#d1-standings`: drivers and teams again, `Final Results`, the old pair deleted. Drivers:
