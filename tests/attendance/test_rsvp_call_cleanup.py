@@ -32,6 +32,7 @@ from tests.support.season_league import (
     CALL_MESSAGES,
     DIVISIONS,
     PRO,
+    SERVER_ID,
     attendance_from_the_database,
     ongoing_league,
     round_id,
@@ -591,5 +592,6 @@ async def test_a_call_whose_channel_is_gone_names_each_message_left_by_its_link(
     assert raised.value.__cause__ is None
     assert reason.startswith("3 messages of the check-in call for round "), reason
     assert "message(s)" not in reason and "ids" not in reason, reason
-    links = [f"https://discord.test/{CHECK_IN}/{each}" for each in CALL_MESSAGES]
+    links = [f"https://discord.com/channels/{SERVER_ID}/{CHECK_IN}/{each}"
+             for each in CALL_MESSAGES]
     assert all(link in reason for link in links), reason
