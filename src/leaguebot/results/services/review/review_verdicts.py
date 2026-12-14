@@ -1024,7 +1024,7 @@ async def _sanction_heading_on(db: Any, ctx: StepContext) -> tuple[PlannedStep, 
     ):
         return ()
     own = bool(ctx.step_payload.get(_OWN_HEADING))
-    if not own and await vas._banners_of_on(db, round_id):
+    if not own and await vas._round_banner_stands_last_on(db, round_id):
         return ()
     facts = await season_service.round_facts_on(db, round_id)
     heading: dict[str, Any] = {"round_id": round_id, "over": _OVER_SANCTIONS}
