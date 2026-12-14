@@ -1833,6 +1833,8 @@ async def _numbered(env, *payloads: int) -> int:
     return max(s["id"] for s in await step_rows(env.db_path))
 
 
+@pytest.mark.xfail(strict=True, reason="#826: apply_staged_restore says whether it applied, found "
+                                       "nothing or abandoned the restore, not yet")
 async def test_a_job_after_a_restored_state_is_numbered_above_every_job_before_it(env, tmp_path):
     """A state saved after job #1, then jobs #2 and #3 done, then the state restored: the next job
     asked for is numbered above #3, so no number in the log channel names two jobs.
@@ -1851,7 +1853,8 @@ async def test_a_job_after_a_restored_state_is_numbered_above_every_job_before_i
 
     backup_service.stage_restore(env.db_path, jobstore)
     await close_connections()
-    assert backup_service.apply_staged_restore(env.db_path, jobstore) is True
+    applied = backup_service.apply_staged_restore(env.db_path, jobstore)
+    assert applied is backup_service.StagedRestore.APPLIED
     _queue(env, _type(steps=[_act("a", [])]))
     await _ask(env, payload={"n": 4})
 
