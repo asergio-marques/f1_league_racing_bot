@@ -37,6 +37,10 @@ from tests.support.switches import answer_switch
 OLD_LATER_STANDINGS = 8811
 #: Where the image module's drawing of the standings pictures is reached.
 DRAW_STANDINGS = "leaguebot.image.services.render.image_drawing.ImageDrawing.draw_standings"
+CLOCK_AND_IDS = (
+    "#637: StepContext does not yet carry the queue's clock, and a delete_message job still "
+    "names its message as message_id"
+)
 
 
 async def _league(tmp_path: Any) -> ReviewLeague:
@@ -222,7 +226,7 @@ async def test_with_pictures_off_the_standings_are_posted_again_as_text(tmp_path
         assert not call.kwargs.get("file") and not call.kwargs.get("files")
 
 
-@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
+@pytest.mark.xfail(strict=True, reason=CLOCK_AND_IDS)
 async def test_the_repost_posts_anew_and_deletes_the_old_messages(tmp_path):
     """The repost runs. Round 3's old standings (8801) are not edited: the standings are posted as
     a new message, recorded as round 3's, and 8801 is deleted after by a job of its own whose
@@ -235,17 +239,17 @@ async def test_the_repost_posts_anew_and_deletes_the_old_messages(tmp_path):
     [new] = league.sent_to(STANDINGS_CHANNEL)
     assert (await _standings_posted(league))[ROUND_ID] == new
     assert [(step.name, step.payload) for step in result.then] == [("delete_message", {
-        "channel_id": STANDINGS_CHANNEL, "message_id": OLD_STANDINGS,
+        "channel_id": STANDINGS_CHANNEL, "message_ids": [OLD_STANDINGS],
         "what": "round 3's standings", "kind": "standing",
         "division_name": "Pro", "deletion_target": "the old standings",
     })]
 
 
-@pytest.mark.xfail(strict=True, reason="#637: StepContext does not yet carry the queue's clock")
+@pytest.mark.xfail(strict=True, reason=CLOCK_AND_IDS)
 async def test_under_only_the_latest_the_repost_is_the_one_standings_post(tmp_path):
     """The league keeps only the latest round's standings. Round 4 is raced too, Lewis winning it,
     its standings standing as message 8811 beside round 3's 8801. When the repost runs it posts
-    round 4's standings, deletes both 8811 and 8801 after, each named to core as Pro's old
+    round 4's standings, deletes both 8811 and 8801 after by one job, named to core as Pro's old
     standings, and forgets round 3's, so the new post is the one standings post recorded."""
     from leaguebot.results.models.standings_kept import StandingsKept
     from leaguebot.results.services.publishing.results_post_service import (
@@ -282,15 +286,12 @@ async def test_under_only_the_latest_the_repost_is_the_one_standings_post(tmp_pa
 
     result = await _run(league)
 
-    deleted = {
-        step.payload["message_id"]: (step.payload["division_name"],
-                                     step.payload["deletion_target"])
-        for step in result.then
-    }
-    assert deleted == {
-        OLD_LATER_STANDINGS: ("Pro", "the old standings"),
-        OLD_STANDINGS: ("Pro", "the old standings"),
-    }
+    [step] = result.then
+    assert step.name == "delete_message"
+    assert set(step.payload["message_ids"]) == {OLD_LATER_STANDINGS, OLD_STANDINGS}
+    assert (step.payload["division_name"], step.payload["deletion_target"]) == (
+        "Pro", "the old standings",
+    )
     [new] = league.sent_to(STANDINGS_CHANNEL)
     assert {rid: mid for rid, mid in (await _standings_posted(league)).items() if mid} == {
         LATER_ROUND_ID: new,

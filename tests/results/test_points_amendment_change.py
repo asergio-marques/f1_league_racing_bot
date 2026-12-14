@@ -810,6 +810,7 @@ async def test_the_approval_s_reply_names_each_picture_drawn_with_notices(tmp_pa
     assert told.count(SESSION_NOTICE) == len(held), told
 
 
+@pytest.mark.xfail(strict=True, reason="#637: a delete_message job still names its message as message_id")
 async def test_each_post_and_each_deletion_is_a_job_of_its_own(tmp_path):
     """The names are looked up a division at a time, then the save; then each results table,
     each standings and each deletion of an old message is a job of its own, Pro's before Am's,
@@ -841,7 +842,7 @@ async def test_each_post_and_each_deletion_is_a_job_of_its_own(tmp_path):
             deleted_at = next(
                 i for i, job in enumerate(jobs)
                 if job["name"] == "delete_message"
-                and job["payload"]["message_id"] == old_results(division_id, number)
+                and old_results(division_id, number) in job["payload"]["message_ids"]
             )
             assert jobs[deleted_at]["payload"]["channel_id"] == cid
             assert deleted_at > posted_at

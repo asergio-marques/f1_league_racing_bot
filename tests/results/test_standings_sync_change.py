@@ -196,6 +196,7 @@ async def test_a_standings_sync_recomputes_every_round_s_standings_when_it_runs(
     assert "37" in posted
 
 
+@pytest.mark.xfail(strict=True, reason="#637: a delete_message job still names its message as message_id")
 async def test_a_standings_sync_deletes_each_old_table_after_its_new_one(tmp_path):
     """Rounds 3 and 4 each have standings standing (8801, 8811): round 3's are posted afresh
     before round 4's, each old table is deleted only after its replacement is posted, by a
@@ -220,8 +221,9 @@ async def test_a_standings_sync_deletes_each_old_table_after_its_new_one(tmp_pat
     assert events.index(("send", new_4)) < events.index(("delete", OLD_LATER_STANDINGS))
     assert set(league.channel(STANDINGS_CHANNEL).messages) == {new_3, new_4}
     deleted = sorted(
-        json.loads(row["payload"])["message_id"] for row in await step_rows(league.db_path)
+        message_id for row in await step_rows(league.db_path)
         if row["name"] == "delete_message" and row["done_at"] is not None
+        for message_id in json.loads(row["payload"])["message_ids"]
     )
     assert deleted == [OLD_STANDINGS, OLD_LATER_STANDINGS]
 
