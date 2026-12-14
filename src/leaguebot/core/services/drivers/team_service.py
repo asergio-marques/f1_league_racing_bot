@@ -301,6 +301,20 @@ class TeamService:
             if r["id"] != exclude_id
         }
 
+    @staticmethod
+    async def _server_shorthands(db, *, exclude_id: int | None = None) -> dict[str, str]:
+        """Shorthand by ``full_name_key`` → shorthand, across the server's team list, Reserve
+        included: what a full name is compared with, as two full names are.
+
+        *exclude_id* drops one team, so a team's own two names are not compared with each other.
+        """
+        rows = await (await db.execute("SELECT id, name FROM default_teams")).fetchall()
+        return {
+            full_name_key(r["name"]): r["name"]
+            for r in rows
+            if r["id"] != exclude_id
+        }
+
     # ------------------------------------------------------------------
     # Default teams (US4)
     # ------------------------------------------------------------------
@@ -336,9 +350,10 @@ class TeamService:
 
         # The normalised name must serve as a lineup template's field identifier
         # (Principle IX). Scope: the server's own team list.
+        full_names = await self._server_full_names(db)
         problem = validate_team_name(
-            name, await self._server_keys(db, exclude=name)
-        ) or validate_full_name(full_name, await self._server_full_names(db))
+            name, await self._server_keys(db, exclude=name), full_names
+        ) or validate_full_name(full_name, full_names, await self._server_shorthands(db))
         if problem is not None:
             raise Refused(problem)
 

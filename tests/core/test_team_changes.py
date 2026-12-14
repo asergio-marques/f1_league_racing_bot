@@ -301,13 +301,11 @@ def _unmanaged(league):
             '⛔ "Scuderia Ferrari" is already the full name of another team, so it cannot be a '
             "shorthand.",
             id="a-shorthand-another-team-s-full-name",
-            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
         ),
         pytest.param(
             None, "Alpine", "MCLAREN", ALPINE_ROLE,
             '⛔ "McLaren" is already the shorthand of another team, so it cannot be a full name.',
             id="a-full-name-another-team-s-shorthand",
-            marks=pytest.mark.xfail(strict=True, reason=NOT_YET_COMPARED),
         ),
         pytest.param(
             None, "A,B", "Alpha Bravo", ALPINE_ROLE,
