@@ -1167,13 +1167,11 @@ def appeals_open_change(
             review_verdicts.POST_APPEALS_PROMPT,
             {"round_id": round_id, "division_id": facts.division_id},
         )]
-        for part in standing_parts(
-            ctx.payload.get("old_prompt_ids") or [], ctx.payload.get("old_prompt_id")
-        ):
-            then.append(PlannedStep(DELETE_MESSAGE, {
-                "channel_id": int(row["channel_id"]), "message_id": int(part),
-                "what": "appeals review prompt", "kind": "owned",
-            }))
+        then.extend(review_posting._deletes(
+            int(row["channel_id"]),
+            standing_parts(ctx.payload.get("old_prompt_ids") or [], ctx.payload.get("old_prompt_id")),
+            "appeals review prompt", kind="owned",
+        ))
         return StepResult(result={"planned": True}, then=tuple(then))
 
     async def close(_db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
