@@ -2096,8 +2096,9 @@ async def test_bot_pack_is_audited_as_the_member_who_ran_it(tmp_path):
 async def test_bot_pack_offers_a_panel_and_clears_nothing_until_the_act_s_button(tmp_path):
     """The bot serves the league on server 4242, nothing in the queue and no season current. The
     admin (admin, id 7) runs /bot pack: nothing is cleared and nothing logged yet; the command
-    answers with a private panel whose text ends "**This cannot be undone.**", offering
-    "📦 Pack" beside "Keep it", which lapses after two minutes. The admin presses "📦 Pack": the
+    answers with a private panel whose text names this server, the one it frees, and ends
+    "**This cannot be undone.**", offering "📦 Pack" beside "Keep it", which lapses after two
+    minutes. The admin presses "📦 Pack": the
     panel closes reading "✅ Confirmed. The outcome follows." and the server is no longer the
     league's."""
     db_path = await _make_db(tmp_path)
@@ -2114,6 +2115,7 @@ async def test_bot_pack_offers_a_panel_and_clears_nothing_until_the_act_s_button
     assert offered is not None
     text, view = offered
     assert text.endswith("**This cannot be undone.**"), text
+    assert "server" in text.lower(), text
     assert view.confirm.label == "📦 Pack"
     assert view.cancel.label == "Keep it"
     assert view.timeout == 120
@@ -2540,8 +2542,8 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
 ):
     """The league is set up on server 4242. Its owner (admin, id 77) runs /bot factory-reset:
     no backup is taken, nothing is erased and nothing logged yet; the command answers with a
-    private panel whose text ends "**This cannot be undone.**", offering "💥 Erase everything"
-    beside "Keep it", which lapses after two minutes. The owner presses "💥 Erase everything":
+    private panel whose text says the league will be erased and ends "**This cannot be
+    undone.**", offering "💥 Erase everything" beside "Keep it", which lapses after two minutes. The owner presses "💥 Erase everything":
     the panel closes reading "✅ Confirmed. The outcome follows.", a backup is taken and the
     league is erased."""
     db_path = await _make_db(tmp_path)
@@ -2555,6 +2557,7 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
     assert view is not None
     text, _view = _panel_offered(interaction)
     assert text.endswith("**This cannot be undone.**"), text
+    assert "erase" in text.lower() and "league" in text.lower(), text
     assert view.confirm.label == "💥 Erase everything"
     assert view.cancel.label == "Keep it"
     assert view.timeout == 120
