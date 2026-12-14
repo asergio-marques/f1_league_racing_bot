@@ -614,6 +614,8 @@ the toggle is refused; the team list is open.
     | `A,B` | `Alpha Bravo` | `@Driver` | `⛔ "A,B" may hold only letters, digits, spaces, _ and -, and at least one letter or digit.` |
     | `???` | `Question Racing` | `@Driver` | `⛔ "???" may hold only letters, digits, spaces, _ and -, and at least one letter or digit.` |
     | `MKE` | `alpha racing` | `@Driver` | `⛔ "Alpha Racing" is already the full name of a team. A full name names one team only.` |
+    | `alpha racing` | `November Racing` | `@Driver` | `⛔ "Alpha Racing" is already the full name of another team, so it cannot be a shorthand.` |
+    | `NOV` | `alp` | `@Driver` | `⛔ "ALP" is already the shorthand of another team, so it cannot be a full name.` |
     | `NOV` | `unseated` | `@Driver` | `⛔ "unseated" is what the standings and the attendance sheet show for a driver who holds no seat, so it cannot be a team's full name. Choose another name.` |
     | `NOV` | `**November**` | `@Driver` | `⛔ "**November**" may hold only letters, digits, spaces, _ and -, and at least one letter or digit.` |
     | `NOV` | `__November__` | `@Driver` | ```⛔ The formatting `` __November__ `` in the full name reads differently as text and on a graphic. Remove it, then try again.``` |
