@@ -710,15 +710,26 @@ def not_notified(ctx: OutcomeContext) -> list[notices.NoticeFailure]:
         elif call_target is not None:
             if _discarded(view):
                 # A discarded job may leave no result: a forecast's deletion names its message
-                # by its payload.
-                ids = [str(each) for each in result["undeleted"]] if "undeleted" in result else (
-                    [str(view.payload["message_id"])] if "message_id" in view.payload else []
+                # by its payload, a link its result kept, and a call that left no list of
+                # messages (a fault that is not Discord's) names none.
+                if "undeleted" in result:
+                    count = len(result["undeleted"])
+                    links = [str(each) for each in result.get("links") or ()]
+                elif "message_id" in view.payload or "message_id" in result:
+                    count = 1
+                    channel = view.payload.get("channel_id") or result.get("channel_id")
+                    where = result.get("link") or (f"in <#{channel}>" if channel else None)
+                    links = [str(where)] if where else []
+                else:
+                    count, links = 0, []
+                named = (
+                    f"{count} message{'' if count == 1 else 's'}" if count else "its messages"
                 )
                 failures.append(notices.NoticeFailure(
                     name,
                     call_target,
-                    f"{len(ids)} message(s) could not be deleted and must be removed by hand "
-                    f"(ids {', '.join(ids)})",
+                    f"{named} could not be deleted and must be removed by hand"
+                    + (f" ({', '.join(links)})" if links else ""),
                 ))
         elif picture_target is not None:
             if _discarded(view):

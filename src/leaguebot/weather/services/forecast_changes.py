@@ -456,6 +456,7 @@ def forecast_steps(*, now: Callable[[], datetime], drawing: ImageDrawing) -> dic
             guild = await league_guild(ctx.bot)
             if guild is not None:
                 kept["guild_id"] = guild.id
+                kept["link"] = f"https://discord.com/channels/{guild.id}/{channel_id}/{message_id}"
             raise StepFailedOnDiscord(
                 f"the {_occasion(phase)} message {message_id} in channel {channel_id}"
                 f" could not be deleted",

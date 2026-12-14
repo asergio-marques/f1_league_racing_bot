@@ -83,9 +83,6 @@ from tests.support.season_league import (
 
 PRO_CH, AM_CH = DIVISIONS[PRO][3], DIVISIONS[AM][3]
 R3 = round_id(PRO, 3)
-#: Why a discarded deletion of a check-in call or a forecast is not yet named with a proper plural
-#: and a link to each message left.
-_NAMED_BY_LINK = "#637: a discarded call or forecast deletion is named by ids, as message(s)"
 CANCELLED = "✅ Round **3** in **Pro** cancelled."
 SUCCESS = "Admin (`<@77>`) | /round cancel | Success"
 REFUSAL = "⛔ `/round cancel` refused for Admin (`<@77>`) — "
@@ -456,10 +453,9 @@ async def test_a_notice_channel_deleted_stops_the_queue_and_goes_through_once_it
 
 @pytest.mark.parametrize("cleared", [
     "retried",
-    pytest.param("discarded", marks=pytest.mark.xfail(strict=True, reason=_NAMED_BY_LINK)),
-    pytest.param(_RENAMED, marks=pytest.mark.xfail(strict=True, reason=_NAMED_BY_LINK)),
-    pytest.param("discarded with two left",
-                 marks=pytest.mark.xfail(strict=True, reason=_NAMED_BY_LINK)),
+    "discarded",
+    _RENAMED,
+    "discarded with two left",
 ])
 async def test_a_call_message_discord_will_not_delete_stops_the_queue_keeping_the_call_s_record(
     tmp_path, monkeypatch, cleared,
@@ -509,7 +505,6 @@ async def test_a_call_message_discord_will_not_delete_stops_the_queue_keeping_th
     assert CHECKIN_LOGGED in _success_lines(league)[0]
 
 
-@pytest.mark.xfail(strict=True, reason=_NAMED_BY_LINK)
 async def test_a_take_down_stopped_by_a_fault_not_discord_s_still_names_the_call_once_discarded(
     tmp_path, monkeypatch,
 ):
@@ -538,7 +533,7 @@ async def test_a_take_down_stopped_by_a_fault_not_discord_s_still_names_the_call
 
 @pytest.mark.parametrize("cleared", [
     "retried",
-    pytest.param("discarded", marks=pytest.mark.xfail(strict=True, reason=_NAMED_BY_LINK)),
+    "discarded",
 ])
 async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_discarded_is_named(
     tmp_path, cleared,
@@ -575,7 +570,6 @@ async def test_a_forecast_discord_will_not_delete_stops_the_queue_and_once_disca
     assert len(league.texts(PRO_CH.calendar)) == 1
 
 
-@pytest.mark.xfail(strict=True, reason=_NAMED_BY_LINK)
 async def test_a_discarded_deletion_of_an_earlier_forecast_part_is_named(tmp_path):
     """Weather is on, and Pro's round 3 has its Phase 1 forecast up in two parts: 8100 posted
     first, then 8101, the part its record names. Discord deletes 8101 but refuses to delete 8100
