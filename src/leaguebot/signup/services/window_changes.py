@@ -270,7 +270,7 @@ def window_open_change(
         if cfg is None or cfg.signup_channel_id is None:
             raise StepFailedOnDiscord("the signup channel could not be found to post in")
         channel_id = int(cfg.signup_channel_id)
-        message_id = await post_information(
+        message_ids = await post_information(
             ctx.bot, signup=signup, config=config, queue=queue(),
             channel_id=channel_id, track_ids=track_ids, close_at=close_at,
         )
@@ -284,7 +284,7 @@ def window_open_change(
             line += f"\n  tracks: {', '.join(names[each] for each in track_ids)}"
         if close_at:
             line += f"\n  close time: {logged_close_time(close_at)}"
-        result: dict[str, Any] = {"new": message_id, "channel_id": channel_id}
+        result: dict[str, Any] = {"new": message_ids, "channel_id": channel_id}
         if cfg.signup_closed_message_id is not None:
             result["held"] = {
                 "message_id": int(cfg.signup_closed_message_id),
@@ -298,9 +298,10 @@ def window_open_change(
     async def record(db: aiosqlite.Connection, ctx: StepContext, result: StepResult) -> None:
         payload = ctx.step_payload
         posted = result.result or {}
+        message_ids = [int(each) for each in posted["new"]]
         await signup.set_window_open_on(
-            db, int(posted["new"]), [str(each) for each in payload["track_ids"]],
-            now=queue().now(), channel_id=int(posted["channel_id"]),
+            db, message_ids[-1], [str(each) for each in payload["track_ids"]],
+            now=queue().now(), channel_id=int(posted["channel_id"]), message_ids=message_ids,
         )
         await advance_on_window_open_on(db)
         if payload["close_at"]:
@@ -315,7 +316,10 @@ def window_open_change(
         opens: the closed notice stays, and no close timer is armed for a window that is not
         open or was opened by another change."""
         posted = next((view for view in ctx.steps if view.name == POST_INFO), None)
-        return posted is not None and "new" in (posted.result or {})
+        return (
+            posted is not None and "new" in (posted.result or {})
+            and "discarded" not in (posted.result or {})
+        )
 
     async def describe_post(_ctx: StepContext) -> str:
         return "posting the signup information and opening the window"
@@ -351,11 +355,19 @@ def window_open_change(
 
     def outcome(ctx: OutcomeContext) -> str:
         views = {view.name: view for view in ctx.steps}
-        if "discarded" in (views[POST_INFO].result or {}):
-            return (
+        kept = views[POST_INFO].result or {}
+        if "discarded" in kept:
+            text = (
                 "⚠️ Signups were not opened: the information message could not be posted and "
                 "was discarded. Run `/signup open` again."
             )
+            if kept.get("new"):
+                text += (
+                    f"\nThe parts of it already posted in <#{kept['channel_id']}> are still "
+                    f"standing (message ids {', '.join(str(each) for each in kept['new'])}): "
+                    "delete them by hand."
+                )
+            return text
         posted_in = (views[POST_INFO].result or {}).get("channel_id", ctx.payload["channel_id"])
         text = f"✅ Signups opened. Button posted in <#{posted_in}>."
         close_at = ctx.payload["close_at"]

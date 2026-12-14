@@ -76,8 +76,6 @@ from tests.support.switches import answer_switch
 CHANNEL_ID = 777001
 BASE_ROLE_ID = 555001
 DRIVER_ROLE_ID = 555002
-#: Why the tests reading the information message's text fail until #825 is built.
-NOT_YET_TEXT = "#825: the information message is an embed, not a plain message"
 
 
 def _future(days: int = 7) -> str:
@@ -444,7 +442,6 @@ async def test_signups_cannot_be_opened_with_no_season(tmp_path):
     assert "can only be opened" in _replied(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_TEXT)
 async def test_the_posted_message_describes_what_a_driver_is_agreeing_to(tmp_path):
     """The slots, the time type and whether a screenshot is needed — a driver decides
     whether to sign up from this message alone, posted as plain text with no embed (#825)."""
@@ -461,7 +458,6 @@ async def test_the_posted_message_describes_what_a_driver_is_agreeing_to(tmp_pat
     assert "Nationality" in text
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_TEXT)
 async def test_selected_tracks_are_named_in_the_message(tmp_path):
     db_path = await _seed(tmp_path)
     interaction = _interaction()
@@ -471,7 +467,6 @@ async def test_selected_tracks_are_named_in_the_message(tmp_path):
     assert "No tracks specified" not in _information(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_TEXT)
 async def test_no_tracks_says_so_rather_than_leaving_the_section_blank(tmp_path):
     db_path = await _seed(tmp_path)
     interaction = _interaction()
@@ -481,7 +476,6 @@ async def test_no_tracks_says_so_rather_than_leaving_the_section_blank(tmp_path)
     assert "No tracks specified" in _information(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_TEXT)
 async def test_the_base_role_is_pinged_in_the_message_text_and_no_one_else(tmp_path):
     """The base role (555001) is on the server. `/signup open` posts the information message as
     plain text, ending with the base role's mention and "click below to sign up!", so that the

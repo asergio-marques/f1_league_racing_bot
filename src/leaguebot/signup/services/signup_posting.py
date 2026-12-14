@@ -65,13 +65,13 @@ async def post(
 @posts_in_a_job
 async def post_standing_message(
     channel: discord.TextChannel, text: str | None = None, *, mentions: discord.AllowedMentions,
-    refused: str, embed: discord.Embed | None = None, view: discord.ui.View | None = None,
+    refused: str, view: discord.ui.View | None = None,
 ) -> int:
-    """Send the standing post of *text*, *embed* and *view*, whichever are given, to the signup
-    *channel*, notifying only what *mentions* allows, and give the id of the message posted. Raises
+    """Send the standing post of *text* and *view*, whichever are given, to the signup *channel*,
+    notifying only what *mentions* allows, and give the id of the message posted. Raises
     `StepFailedOnDiscord` with *refused* where Discord refuses it."""
     try:
-        return await post_standing(channel, text, mentions=mentions, embed=embed, view=view)
+        return await post_standing(channel, text, mentions=mentions, view=view)
     except discord.HTTPException as error:
         raise StepFailedOnDiscord(refused) from error
 

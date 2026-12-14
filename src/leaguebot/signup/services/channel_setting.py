@@ -234,22 +234,26 @@ def _post_information(
         channel_id = int(ctx.payload["channel_id"])
         if await job_waiting(ctx.db_path, POST_CLOSED):
             return StepResult(result={HELD_BACK: True})
-        message_id = await post_information(
+        message_ids = await post_information(
             ctx.bot, signup=signup, config=config, queue=queue(), channel_id=channel_id,
             track_ids=[str(each) for each in ctx.step_payload["track_ids"]],
             close_at=ctx.step_payload["close_at"],
         )
-        return StepResult(result={"new": message_id, "channel_id": channel_id})
+        return StepResult(result={"new": message_ids, "channel_id": channel_id})
 
     async def record(
         db: "aiosqlite.Connection", _ctx: StepContext, result: StepResult
     ) -> None:
         if (result.result or {}).get(HELD_BACK):
             return
+        message_ids = [int(each) for each in (result.result or {})["new"]]
         await db.execute(
             "UPDATE signup_module_config SET signup_button_message_id = ?, "
-            "signup_button_message_channel_id = ?",
-            (int((result.result or {})["new"]), int((result.result or {})["channel_id"])),
+            "signup_button_message_ids = ?, signup_button_message_channel_id = ?",
+            (
+                message_ids[-1], json.dumps(message_ids),
+                int((result.result or {})["channel_id"]),
+            ),
         )
 
     async def describe(ctx: StepContext) -> str:

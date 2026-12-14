@@ -916,7 +916,6 @@ async def _sign_up_button_kept(db_path) -> tuple[int, int]:
         return tuple(await cursor.fetchone())
 
 
-@pytest.mark.xfail(strict=True, reason="#825: the information message is an embed, not text")
 @pytest.mark.parametrize("close_in, every_hour", [
     pytest.param(None, False, id="no-close-time"),
     pytest.param(timedelta(days=7), False, id="close-time-ahead"),

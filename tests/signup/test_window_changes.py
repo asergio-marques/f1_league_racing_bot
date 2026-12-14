@@ -239,7 +239,6 @@ def _refuse_posts(league: _League) -> None:
                                           text="Missing Permissions")
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_TEXT)
 async def test_signup_open_is_acknowledged_and_posts_the_information_with_its_button(tmp_path):
     """Manager 77 runs `/signup open`. He is answered at once with an under-way line and nothing
     is posted yet. When the queue runs, one message is posted in the signup channel carrying the
@@ -462,7 +461,6 @@ async def test_a_refused_information_post_stops_the_queue_with_signups_still_clo
     assert await league.audits() == []
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_TEXT)
 async def test_an_information_message_too_long_for_one_post_goes_in_parts_its_ping_and_button_on_the_last(
     tmp_path,
 ):
@@ -501,7 +499,6 @@ async def test_an_information_message_too_long_for_one_post_goes_in_parts_its_pi
     assert config["signup_button_message_channel_id"] == SIGNUP_CHANNEL
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_TEXT)
 async def test_an_information_message_refused_at_a_later_part_is_taken_down_before_it_is_posted_again(
     tmp_path,
 ):
@@ -544,7 +541,6 @@ async def test_an_information_message_refused_at_a_later_part_is_taken_down_befo
     assert type(league.signup.messages[retried[-1]].view).__name__ == "SignupButtonView"
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_TEXT)
 async def test_an_information_message_refused_at_a_later_part_and_discarded_names_the_parts_left_standing(
     tmp_path,
 ):
