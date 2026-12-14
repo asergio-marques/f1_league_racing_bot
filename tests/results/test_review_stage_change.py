@@ -232,7 +232,9 @@ async def _redrawn_whole(league: ReviewLeague, *, appeals: bool = False) -> list
 
 @pytest.mark.parametrize("split", [
     pytest.param(False, id="one-message"),
-    pytest.param(True, id="two-parts"),
+    pytest.param(True, id="two-parts", marks=pytest.mark.xfail(
+        strict=True, reason="#637: each superseded part of the prompt is still a job of its own",
+    )),
 ])
 async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_comes(
     tmp_path, split,
@@ -241,8 +243,9 @@ async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_co
     it is under way, and nothing is redrawn yet; the staging is a change on round 3's lane. When
     the queue runs it, the prompt is redrawn with the penalty's Remove button, notifying nobody,
     and his answer is updated with what was staged. Where the prompt stood in two parts (#722),
-    the redrawn prompt, short enough for one, stands whole: no part of the old prompt is left
-    standing beside it, the row names every part it now has, and the buttons sit on its last."""
+    the redrawn prompt, short enough for one, is posted afresh and stands whole: no part of the
+    old prompt is left standing beside it, the row names every part it now has, and the buttons
+    sit on its last. The old prompt's two parts are taken down by one job carrying both (#637)."""
     league = await review_league(tmp_path)
     state = _state(league)
     if split:
@@ -264,6 +267,9 @@ async def test_a_penalty_added_is_staged_and_the_prompt_redrawn_when_its_turn_co
     if split:
         parts = await _redrawn_whole(league)
         assert "Remove #1" in _labels(league, parts[-1])
+        superseded = [json.loads(row["payload"]) for row in await step_rows(league.db_path)
+                      if row["change_id"] == change["id"] and row["name"] == "delete_superseded"]
+        assert [job["message_ids"] for job in superseded] == [[EARLIER_PROMPT_PART, PROMPT]]
         return
     assert _edited(league, PROMPT)
     assert "Remove #1" in _labels(league, PROMPT)
@@ -306,6 +312,48 @@ async def test_a_staging_against_a_replaced_prompt_is_not_due(tmp_path, split):
     if split:
         assert not _edited(league, EARLIER_PROMPT_PART)
         assert EARLIER_PROMPT_PART in league.channel(SUBMISSION_CHANNEL).messages
+
+
+@pytest.mark.xfail(strict=True, reason="#637: delete_parts deletes each part alone, with no clock")
+async def test_delete_parts_takes_young_parts_down_in_one_request_and_keeps_a_refused_one(
+    tmp_path,
+):
+    """Three parts of a prompt, posted today, stand in round 3's submission channel, which the
+    bot created and may manage messages in. Taking them down sends one bulk request carrying the
+    three, in order, and deletes none on its own. Three more parts stand when Discord refuses the
+    bulk request and then the deletion of the middle part alone: the first and last are deleted
+    one at a time, and the take-down stops keeping the middle part alone (``leftover``) for the
+    next try."""
+    from leaguebot.framework.models.change import StepFailedOnDiscord
+    from leaguebot.results.services.review.review_message_parts import delete_parts
+    from tests.support.change_queue import in_a_job
+    from tests.support.review_league import NOW
+
+    league = await review_league(tmp_path)
+    submission = league.channel(SUBMISSION_CHANNEL)
+    parts = [submission.seed(part, f"part {part}", at=NOW) for part in (1, 2, 3)]
+
+    with in_a_job():
+        await delete_parts(submission, parts, now=NOW, what="superseded part of the prompt")
+
+    assert submission.bulk_calls == [parts]
+    assert [part for part in parts if part in submission.messages] == []
+
+    submission.bulk_calls.clear()
+    submission.bulk_fails = http_error(status=500, text="Discord failed")
+    first, middle, last = [submission.seed(part, f"part {part}", at=NOW) for part in (4, 5, 6)]
+    submission.messages[middle].delete = AsyncMock(
+        side_effect=http_error(status=403, text="Missing Permissions"),
+    )
+
+    with in_a_job(), pytest.raises(StepFailedOnDiscord) as stop:
+        await delete_parts(submission, [first, middle, last], now=NOW,
+                           what="superseded part of the prompt")
+
+    assert submission.bulk_calls == [[first, middle, last]]
+    assert stop.value.result == {"leftover": [middle]}
+    assert first not in submission.messages and last not in submission.messages
+    assert middle in submission.messages
 
 
 async def test_a_refused_redraw_stops_the_queue_with_the_item_staged(tmp_path):
