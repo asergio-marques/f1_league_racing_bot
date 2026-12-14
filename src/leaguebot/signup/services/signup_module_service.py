@@ -1442,8 +1442,8 @@ async def review_section(
 async def held_messages(db_path: str) -> frozenset[int]:
     """The ids of every message signup holds a record of, whatever the module's switch: the
     information message, every part, and the closed message in the signup channel, and each
-    driver's review panel.
-    The messages the test-mode purge must leave (it asks each part through `held_messages_read`).
+    driver's review panel: the messages the test-mode purge must leave (it asks each part through
+    `held_messages_read`).
     """
     held: set[int] = set()
     async with get_connection(db_path) as db:

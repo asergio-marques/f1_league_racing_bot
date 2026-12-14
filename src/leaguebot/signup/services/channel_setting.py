@@ -223,8 +223,8 @@ def _post_information(
     never stops the lane, so no later try finds an earlier copy to remove: where Discord refuses a
     part after others were posted, the step takes those down itself before it fails; its reply
     says what was not done, and where Discord refuses that take-down too, the failure names the
-    parts left standing for deletion by hand. The step is no longer due where the
-    window has closed or the signup channel has moved on since.
+    parts left standing for deletion by hand. The step is no longer due where the window has closed
+    or the signup channel has moved on since.
     """
 
     async def due(ctx: StepContext) -> bool:

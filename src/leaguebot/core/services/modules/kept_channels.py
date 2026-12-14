@@ -71,10 +71,9 @@ NeedsOf = Callable[[discord.Guild], Needs]
 class KeptChannel:
     """A channel a module kept, for a division of the live season or for the server: *setting* is
     its key in `SETTING_LABELS`, *label* what a league calls it and *command* the command that sets
-    it again, and *needs* what the module asks of the bot there, or a `NeedsOf` that gives it where the
-    server decides it. A channel of the server (signup's)
-    has no division: *division_id* and *division_name* are `None`, and the words call it "the
-    {label}"."""
+    it again, and *needs* what the module asks of the bot there, or a `NeedsOf` that gives it where
+    the server decides it. A channel of the server (signup's) has no division: *division_id* and
+    *division_name* are `None`, and the words call it "the {label}"."""
 
     setting: str
     division_id: int | None
