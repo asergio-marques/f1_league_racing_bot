@@ -322,7 +322,8 @@ fails, whole or for some of the lines, is reported by one such line; if the log 
 that line it is not kept, and the host's log alone records it. One line failing never stops the
 others being retried.
 
-**A confirmation closes where it stands.** `/round amend`, disabling results with `/module disable`,
+**A confirmation closes where it stands.** `/round amend`, `/round cancel`, `/division cancel`,
+`/season cancel`, `/season abort`, `/bot pack`, `/bot factory-reset`, disabling results with `/module disable`,
 `/test-mode backup restore` and the backup question put to a season's approval under test mode each
 ask in a message only you can see, with buttons, and so does every other private panel offering one
 decision, a confirmation or a choice: the results module's own are named in their commands below.
@@ -497,9 +498,7 @@ This is a change on the queue: you are told at once that it is under way ("⏳ S
 ### `/bot pack` — Ready the bot for another server
 *Access: League admin*
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `confirm` | String | ✅ | Must be exactly `CONFIRM` (case-sensitive) |
+No parameters. Where it is refused, it is refused at once (see below). Otherwise it asks first, in a message only you can see, naming what it will clear and ending **This cannot be undone.**, with **📦 Pack** and **Keep it**. The question lapses after two minutes, changing nothing, and only you can press either button. **📦 Pack** turns it into "✅ Confirmed. The outcome follows." and the pack is carried out; **Keep it** turns it into "↩️ Kept. The bot still serves this server." and the log channel records the cancel.
 
 Frees the bot from this server so that `/bot init` on another can claim it. What belongs to the league goes with it; what belongs to this server stays behind.
 
@@ -510,7 +509,7 @@ Frees the bot from this server so that `/bot init` on another can claim it. What
 | The team list and the points configurations | Open signup wizards, undelivered log lines waiting to be retried, the confirmations noted as open, and the season review prompt |
 | Test mode, and every module setting that is not a channel or a role | The bot's record of which messages it posted, and all scheduled work (the daily portrait refresh aside) |
 
-**Refused while there is a current season** — one at any stage short of completed or cancelled. Complete it, or cancel or abort it, first. **Refused while any lane of the change queue holds a job**, one waiting, running or stopped on a failure. The refusal names the job, and its lane, it would wait on: let the queue finish, or press Retry (a league manager or admin) or Discard (a league admin) on a stopped job's notice in the log channel, then pack again. It is allowed in test mode.
+**Refused while there is a current season** — one at any stage short of completed or cancelled — naming the season and its stage as the stages are named elsewhere ("Ongoing, signups open"; "no stage" where it has none). Complete it, or cancel or abort it, first. **Refused while any lane of the change queue holds a job**, one waiting, running or stopped on a failure; the note that its own question is open, while still waiting, is not such a job, and a stopped job is never passed over. The refusal names the job, and its lane, it would wait on: let the queue finish, or press Retry (a league manager or admin) or Discard (a league admin) on a stopped job's notice in the log channel, then pack again. It is allowed in test mode.
 
 **Nothing in Discord changes.** The bot's messages stay on this server, and their buttons are refused from then on. The bot stays in the server too, refusing every command there once another server has claimed it; remove it when you are ready. The pack is written to the log channel as it begins, saying it is under way, before the log channel is cleared, and audited with every setting and role it cleared. Once it is done no log channel remains, so a fault after that point goes to the host's log alone.
 
@@ -519,9 +518,7 @@ Frees the bot from this server so that `/bot init` on another can claim it. What
 ### `/bot factory-reset` — Return the bot to a fresh install
 *Access: The Discord server owner alone · Can be run from any channel*
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `confirm` | String | ✅ | Must be exactly `CONFIRM` (case-sensitive) |
+No parameters. It asks first, in a message only you can see, naming what it will erase and ending **This cannot be undone.**, with **💥 Erase everything** and **Keep it**. The question lapses after two minutes, changing nothing, and only you can press either button. **💥 Erase everything** turns it into "✅ Confirmed. The outcome follows." and the reset is carried out; **Keep it** turns it into "↩️ Kept. Nothing was erased." and the log channel records the cancel. Where the bot holds no server configuration (it was packed, or never set up), there is no log channel to write to, and a cancel or a lapse goes to the host's log alone.
 
 Erases the league entire and cleans the bot out of this server. Only the server's **owner** may run it — no role and no permission lets anybody else, however much of the server they administer.
 
@@ -799,7 +796,7 @@ No parameters. Shows an overview of the season being raced — one whose placeme
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `confirm` | String | ✅ | Type exactly `CONFIRM` to proceed |
+Where it is refused, it is refused at once. Otherwise it asks first, in a message only you can see, naming the season and ending **This cannot be undone.**, with **⛔ Abort the season** and **Keep it**, lapsing after two minutes with nothing changed; only you can press either. **⛔ Abort the season** turns the question into "✅ Confirmed. The outcome follows." and the abort is judged again and carried out; **Keep it** turns it into "↩️ Kept. Season 2 still stands." and the log channel records the cancel.
 
 Abandons a season in configuration or waiting for its signup window — before the window first opens — as if it had never been. From the window's first opening the season is ended with `/season cancel` instead, and `/season abort` is refused, saying so; with no season at all it is refused too ("❌ There is no season to abort."). It is acknowledged at once ("⏳ Aborting the season being set up. …"), naming its first job, and carried out on the change queue; the reply is updated when it is done. The forecasts posted under test mode are cleared first. Then, in one save, its drivers return to Not Signed Up, real drivers who never raced are deleted, test mode is switched off with its fake drivers kept, and the season is **deleted** with every record of it, its signups included, taking no season number. After the save each driver returned has their signup channel closed or their driver role taken back, each a job of its own. A saved test-mode state is kept. Asking again while an abort is in hand is refused, naming the job. A driver with no signup channel left is passed over and named as such. If a job fails, the queue stops: put right what stopped it (a channel, a permission) and press Retry. Once a league admin discards a job the reply says what was not done: the forecasts posted under test mode to delete by hand, a signup channel or the driver role to remove by hand, or, for the save, that nothing was aborted and the command may be run again. Use it to back out of a test-mode rehearsal or a signup setting that turned out wrong. A season whose window has opened, or that is being raced, is cancelled with `/season cancel` instead.
 
@@ -810,7 +807,7 @@ Abandons a season in configuration or waiting for its signup window — before t
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `confirm` | String | ✅ | Type exactly `CONFIRM` to proceed |
+Where it is refused, it is refused at once. Otherwise it asks first, in a message only you can see, naming the season and ending **This cannot be undone.**, with **🗑️ Cancel the season** and **Keep it**, lapsing after two minutes with nothing changed; only you can press either. **🗑️ Cancel the season** turns the question into "✅ Confirmed. The outcome follows." and the cancellation is judged again and carried out; **Keep it** turns it into "↩️ Kept. Season 2 still stands." and the log channel records the cancel.
 
 **A season cancelled in signups or placements, before it is raced, ends as an abort ends one.** It is acknowledged at once ("⏳ Cancelling the season being set up. …"), naming its first job, and carried out on the change queue; the reply is updated when it is done. Any open signup window is closed first, and the forecasts posted under test mode are cleared. Then, in one save, its drivers return to Not Signed Up, real drivers who never raced are deleted, test mode is switched off with its fake drivers kept, and the season is **deleted** with every record of it, its signups included, taking no season number and leaving nothing in the archive. Nothing is posted to its divisions' channels. Each signup in progress is cancelled with its wizard, and its channel is deleted 24 hours on. The reply reads "✅ The season has been cancelled. Nothing of it remains, and a new season may be set up with `/season setup`." and the log line reads `/season cancel | Success`. A saved test-mode state is kept, and where test mode was on the reply ends with the notice to reload Discord. Asking again while a cancellation or an abort of the season is in hand is refused, naming the job. Once a league admin discards the save the reply says nothing was cancelled and the command may be run again. A season in configuration or waiting is refused ("available only once the season's signup window has opened"): abandon it with `/season abort`. A cancel asked in placements and run after the placements were confirmed is refused when its turn comes, and asked for again.
 
@@ -910,9 +907,10 @@ At least one optional field must be provided. Amending `scheduled_at` automatica
 |-----------|------|----------|-------------|
 | `division_name` | String | ✅ | Name of the division containing this round |
 | `round_number` | Integer | ✅ | The round number to cancel |
-| `confirm` | String | ✅ | Type exactly `CONFIRM` to proceed |
 
-Is acknowledged at once, naming its first job, and carried out on the change queue: the round's scheduled jobs are removed, three apart (the round's first forecast or a mystery round's notice, its check-in call and its own time, which are kept to carry the notices of its cancellation), its status set to `CANCELLED` and the division told, the reply updated when it is done — see **Who is told about a cancellation** below. While a `/round amend` of a round of the same division is waiting, running or stopped on the queue, the cancellation is refused, naming the job. Asking again while the round's cancellation, or its division's, is waiting, running or stopped on the queue is refused, naming the job, as is asking while its season's completion, cancellation or abort is. A round whose results are entered, or whose submission channel accepts a session, while its cancellation waits is refused when it comes to run, as it would have been when you asked, and the round's timed work, removed for the cancellation, is armed again as it stood, its results submission run at once if its moment has passed; the reply says so, and a result pasted after the cancellation's save is turned away, saying the round has been cancelled. A round whose submission channel stands open with nothing accepted is cancelled, and the channel is closed and deleted as a job of its own. The job that removes the round's scheduled jobs removes none of them if it fails, and a league admin who discards it cancels nothing: run the command again. The save that records the round cancelled cannot be discarded, since by then the scheduled jobs are gone and the round would never run: put right what stopped it and press Retry. `/division cancel` is the same for the division's rounds.
+Where it is refused, it is refused at once. Otherwise it asks first, in a message only you can see, naming the round and ending **This cannot be undone.**, with **🗑️ Cancel round 3** and **Keep it**, lapsing after two minutes with nothing changed; only you can press either. **🗑️ Cancel round 3** turns the question into "✅ Confirmed. The outcome follows." and the cancellation is judged again and carried out; **Keep it** turns it into "↩️ Kept. Round 3 still stands." and the log channel records the cancel.
+
+Once confirmed, it is acknowledged at once, naming its first job, and carried out on the change queue: the round's scheduled jobs are removed, three apart (the round's first forecast or a mystery round's notice, its check-in call and its own time, which are kept to carry the notices of its cancellation), its status set to `CANCELLED` and the division told, the reply updated when it is done — see **Who is told about a cancellation** below. While a `/round amend` of a round of the same division is waiting, running or stopped on the queue, the cancellation is refused, naming the job. Asking again while the round's cancellation, or its division's, is waiting, running or stopped on the queue is refused, naming the job, as is asking while its season's completion, cancellation or abort is. A round whose results are entered, or whose submission channel accepts a session, while its cancellation waits is refused when it comes to run, as it would have been when you asked, and the round's timed work, removed for the cancellation, is armed again as it stood, its results submission run at once if its moment has passed; the reply says so, and a result pasted after the cancellation's save is turned away, saying the round has been cancelled. A round whose submission channel stands open with nothing accepted is cancelled, and the channel is closed and deleted as a job of its own. The job that removes the round's scheduled jobs removes none of them if it fails, and a league admin who discards it cancels nothing: run the command again. The save that records the round cancelled cannot be discarded, since by then the scheduled jobs are gone and the round would never run: put right what stopped it and press Retry. `/division cancel` is the same for the division's rounds.
 
 > **Who is told about a cancellation.** The bot posts no announcement of its own: telling your drivers a race is off is yours to do. What it does is stop each module carrying on as though the race were still on, each in its own channel and only where that module is turned on:
 >
@@ -959,9 +957,10 @@ Available only while the season is ongoing. Cancelling the last division still r
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `name` | String | ✅ | Name of the division to cancel |
-| `confirm` | String | ✅ | Type exactly `CONFIRM` to proceed |
 
-Is acknowledged at once, naming its first job, and carried out on the change queue. Unschedules every round of the division, cancels each one whose results have not been entered, one whose submission channel stands open with nothing accepted included (the channel is deleted), marks the division
+Where it is refused, it is refused at once. Otherwise it asks first, in a message only you can see, naming the division and ending **This cannot be undone.**, with **🗑️ Cancel the division** and **Keep it**, lapsing after two minutes with nothing changed; only you can press either. **🗑️ Cancel the division** turns the question into "✅ Confirmed. The outcome follows." and the cancellation is judged again and carried out; **Keep it** turns it into "↩️ Kept. **Pro** still stands." and the log channel records the cancel.
+
+Once confirmed, it is acknowledged at once, naming its first job, and carried out on the change queue. Unschedules every round of the division, cancels each one whose results have not been entered, one whose submission channel stands open with nothing accepted included (the channel is deleted), marks the division
 `CANCELLED`, and tells the division at once, as set out under **Who is told about a cancellation** above. A round already raced and scored keeps its
 results and its status. A cancelled division is excluded from tier validation, from the standings,
 and from the gate on completing the season. It is refused while any round of the division has a submission channel that has accepted results, naming the round, and refused again, its timed work armed again as it stood, if a session is accepted between your asking and the save. Like `/round cancel`, it is refused while a `/round amend` of a round of the division is waiting, running or stopped on the queue, or while its season's completion, cancellation or abort is, naming the job.
