@@ -18,7 +18,13 @@ import pytest
 
 from leaguebot.core.services.upkeep import backup_service as bs
 from tests.support.off_the_loop import Held, answered_while
-from tests.support.standstill import STOOD, FakeStandstill
+from tests.support.standstill import PREPARING, STOOD, FakeStandstill
+
+#: Why the tests pinning the standstill's reasons fail until #826's build gives them.
+PREPARING_FIRST = (
+    "#826: staging does not yet stand the bot still saying a restore is being prepared, and "
+    "restate the reason once the bot is left still"
+)
 
 
 def _database(path: Path) -> None:
@@ -73,32 +79,43 @@ def _cannot_remove(monkeypatch, stuck: Path) -> None:
     monkeypatch.setattr(Path, "unlink", refuse)
 
 
-async def test_staging_stands_the_bot_still_before_the_pre_restore_copy(saved):
-    """The bot is stood still, with the restore's reason and the 60-second limit, before the live
-    databases are copied aside, so the copy holds everything the restart replaces. The restore is
-    staged, and the bot is left still: it is not resumed."""
+@pytest.mark.xfail(strict=True, reason=PREPARING_FIRST)
+async def test_staging_stands_the_bot_still_before_the_pre_restore_copy(saved, monkeypatch):
+    """The bot is stood still, with the 60-second limit and the reason that a restore is being
+    prepared, before the live databases are copied aside, so the copy holds everything the restart
+    replaces; the copy runs under that reason. The restore is staged, and the bot is left still: it
+    is not resumed, and from then on every refusal says a restore is waiting."""
     from leaguebot.core.services.upkeep import restore_staging as rs
 
     db, jobs = saved
     standstill = FakeStandstill()
     copied_when_stood_still = []
+    reason_while_copying = []
     stand_still = standstill.stand_still
+    stage_restore = bs.stage_restore
 
     async def watching(reason, *, limit):
         copied_when_stood_still.append(bs.prerestore_path(db).exists())
         return await stand_still(reason, limit=limit)
 
+    def copying(*args, **kwargs):
+        reason_while_copying.append(standstill.reason)
+        return stage_restore(*args, **kwargs)
+
     standstill.stand_still = watching
+    monkeypatch.setattr(bs, "stage_restore", copying)
 
     outcome = await rs.stage_standing_still(standstill, db, jobs)
 
     assert rs.STANDSTILL_LIMIT_SECONDS == 60
-    assert standstill.events == [("stand_still", STOOD, 60)]
+    assert standstill.events == [("stand_still", PREPARING, 60), ("restate", STOOD)]
     assert copied_when_stood_still == [False]
+    assert reason_while_copying == [PREPARING]
     assert bs.prerestore_path(db).is_file()
     assert bs.staged_path(db).is_file() and bs.staged_path(jobs).is_file()
     assert _kind(outcome) == "STAGED"
     assert standstill.active
+    assert standstill.reason == STOOD
 
 
 @pytest.mark.parametrize(
@@ -139,9 +156,10 @@ async def test_a_refused_check_never_stands_still(saved, spoil, reason):
     assert _nothing_staged(db, jobs)
 
 
+@pytest.mark.xfail(strict=True, reason=PREPARING_FIRST)
 async def test_a_lapsed_wait_resumes_and_stages_nothing(saved):
-    """A change in hand that does not finish within the limit: the bot carries on, and nothing is
-    copied or staged."""
+    """A change in hand that does not finish within the limit, the bot meanwhile refusing because
+    a restore is being prepared: the bot carries on, and nothing is copied or staged."""
     from leaguebot.core.services.upkeep import restore_staging as rs
 
     db, jobs = saved
@@ -150,12 +168,13 @@ async def test_a_lapsed_wait_resumes_and_stages_nothing(saved):
     outcome = await rs.stage_standing_still(standstill, db, jobs, limit=0.01)
 
     assert _kind(outcome) == "NOT_STILL"
-    assert standstill.events == [("stand_still", STOOD, 0.01), ("resume",)]
+    assert standstill.events == [("stand_still", PREPARING, 0.01), ("resume",)]
     assert not standstill.active
     assert not bs.prerestore_path(db).exists()
     assert _nothing_staged(db, jobs)
 
 
+@pytest.mark.xfail(strict=True, reason=PREPARING_FIRST)
 async def test_a_backup_error_from_staging_resumes(saved):
     """The backup is deleted by hand while the bot waits for the change in hand: staging refuses
     with its own reason, nothing is staged, and the bot carries on."""
@@ -177,11 +196,12 @@ async def test_a_backup_error_from_staging_resumes(saved):
     assert outcome.reason == (
         "there is no saved backup to restore. Take one with `/test-mode backup save`."
     )
-    assert standstill.events == [("stand_still", STOOD, 60), ("resume",)]
+    assert standstill.events == [("stand_still", PREPARING, 60), ("resume",)]
     assert not standstill.active
     assert _nothing_staged(db, jobs)
 
 
+@pytest.mark.xfail(strict=True, reason=PREPARING_FIRST)
 async def test_a_fault_unstages_and_resumes(saved, monkeypatch):
     """A copy that fails after one staged file was written: the staged file is removed, nothing is
     restored, the bot carries on, and the outcome carries the fault for the failure reply."""
@@ -196,13 +216,15 @@ async def test_a_fault_unstages_and_resumes(saved, monkeypatch):
 
     assert _kind(outcome) == "FAILED_RESUMED"
     assert outcome.fault is fault
-    assert standstill.events == [("stand_still", STOOD, 60), ("resume",)]
+    assert standstill.events == [("stand_still", PREPARING, 60), ("resume",)]
     assert _nothing_staged(db, jobs)
 
 
+@pytest.mark.xfail(strict=True, reason=PREPARING_FIRST)
 async def test_a_fault_leaving_a_staged_file_stays_still(saved, monkeypatch):
     """A copy that fails, and a staged file that then cannot be removed: the bot stays still until
-    it is restarted, and the outcome carries the fault."""
+    it is restarted, every refusal from then on saying a restore is waiting, and the outcome
+    carries the fault."""
     from leaguebot.core.services.upkeep import restore_staging as rs
 
     db, jobs = saved
@@ -215,16 +237,18 @@ async def test_a_fault_leaving_a_staged_file_stays_still(saved, monkeypatch):
 
     assert _kind(outcome) == "FAILED_STILL"
     assert outcome.fault is fault
-    assert standstill.events == [("stand_still", STOOD, 60)]
-    assert standstill.active
+    assert standstill.events == [("stand_still", PREPARING, 60), ("restate", STOOD)]
+    assert standstill.reason == STOOD
     assert bs.staged_path(db).exists()
 
 
+@pytest.mark.xfail(strict=True, reason=PREPARING_FIRST)
 @pytest.mark.parametrize("removable", [True, False], ids=["file removed", "file stuck"])
 async def test_an_unexpected_error_cleans_up_then_re_raises(saved, monkeypatch, removable):
     """An error nobody foresaw, after one staged file was written: the staged file is removed and
-    the bot carries on, or, where it cannot be removed, the bot stays still; either way the error
-    reaches the caller as it was raised."""
+    the bot carries on, or, where it cannot be removed, the bot stays still, every refusal from
+    then on saying a restore is waiting; either way the error reaches the caller as it was
+    raised."""
     from leaguebot.core.services.upkeep import restore_staging as rs
 
     db, jobs = saved
@@ -237,11 +261,11 @@ async def test_an_unexpected_error_cleans_up_then_re_raises(saved, monkeypatch, 
         await rs.stage_standing_still(standstill, db, jobs)
 
     if removable:
-        assert standstill.events == [("stand_still", STOOD, 60), ("resume",)]
+        assert standstill.events == [("stand_still", PREPARING, 60), ("resume",)]
         assert _nothing_staged(db, jobs)
     else:
-        assert standstill.events == [("stand_still", STOOD, 60)]
-        assert standstill.active
+        assert standstill.events == [("stand_still", PREPARING, 60), ("restate", STOOD)]
+        assert standstill.reason == STOOD
         assert bs.staged_path(db).exists()
 
 

@@ -4049,6 +4049,9 @@ async def test_a_command_answered_off_the_queue_waits_out_the_hold(env, state, w
 
 #: The reason the queue is stood still with, as restore staging gives it.
 STOOD = "⛔ A restore is waiting: the bot takes nothing until it is restarted."
+#: The reason restore staging stands the queue still with while it waits and copies, before it
+#: restates it as `STOOD` (owner, 2026-12-14).
+PREPARING = "⛔ A restore is being prepared: try again in a minute."
 
 
 def _job_in_hand(api, ran: list) -> tuple[Any, asyncio.Event, asyncio.Event]:
@@ -4179,27 +4182,35 @@ async def test_a_typed_message_s_ask_while_standing_still_is_dropped_and_logged_
     )
 
 
+@pytest.mark.xfail(strict=True, reason="#826: the queue cannot yet restate why it stands still")
 async def test_a_member_s_ask_while_standing_still_is_refused_with_the_reason_and_recorded(env):
-    """While the queue stands still, a member's request admitted just before reaches the queue
-    with its interaction. It is refused at once with the standstill's reason, seen by the member
-    alone; one refusal line names it in the log channel; nothing is saved, even once the queue is
-    resumed."""
+    """While the queue stands still, saying a restore is being prepared, a member's request
+    admitted just before reaches the queue with its interaction. It is refused at once with that
+    reason, seen by the member alone, and one refusal line gives it in the log channel. The reason
+    is then restated as a restore waiting, and the next member's request is refused with the new
+    reason, its line giving it too. Nothing is saved, even once the queue is resumed."""
     ran: list[str] = []
     queue = _queue(env, _type(steps=[_act("a", ran)]))
-    assert await asyncio.wait_for(queue.stand_still(STOOD, limit=5), 5) is True
+    assert await asyncio.wait_for(queue.stand_still(PREPARING, limit=5), 5) is True
     interaction = member_interaction(env.bot)
 
     asked = await asyncio.wait_for(_ask(env, interaction=interaction), 5)
 
     assert asked is None
-    assert acknowledgement(interaction) == STOOD
+    assert acknowledgement(interaction) == PREPARING
+    queue.restate(STOOD)
+    later = member_interaction(env.bot)
+    assert await asyncio.wait_for(_ask(env, interaction=later), 5) is None
+    assert acknowledgement(later) == STOOD
     queue.resume()
     await run_queue(env.bot)
     assert await change_rows(env.db_path) == []
     assert ran == []
-    [line] = await _lines(env)
-    assert line.startswith(f"⛔ {WHAT} refused for {NAMED} — ")
-    assert "restore is waiting" in line
+    first, second = await _lines(env)
+    assert first.startswith(f"⛔ {WHAT} refused for {NAMED} — ")
+    assert "restore is being prepared" in first
+    assert second.startswith(f"⛔ {WHAT} refused for {NAMED} — ")
+    assert "restore is waiting" in second
 
 
 @pytest.mark.parametrize("asked_by", ["member", "event"])

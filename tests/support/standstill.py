@@ -1,12 +1,16 @@
 """A standstill double for restore staging and the restore's confirmation (#826).
 
-It offers what `Standstill` offers its callers — `stand_still`, `resume`, `active` and `reason` —
-and records each call in `events`, in order. What the real service does to the scheduler and the
+It offers what `Standstill` offers its callers — `stand_still`, `restate`, `resume`, `active` and
+`reason` — and records each call in `events`, in order. What the real service does to the scheduler and the
 change queue is pinned in `tests/framework/test_standstill.py`.
 """
 from __future__ import annotations
 
-#: The reason restore staging stands the bot still with, which every refusal meanwhile gives.
+#: The reason restore staging stands the bot still with, which every refusal gives while it waits
+#: for the change in hand and copies (owner, 2026-12-14).
+PREPARING = "⛔ A restore is being prepared: try again in a minute."
+#: The reason every refusal gives once the restore is staged, or a staged file is left that keeps
+#: the bot still, until it is restarted.
 STOOD = "⛔ A restore is waiting: the bot takes nothing until it is restarted."
 
 
@@ -28,6 +32,10 @@ class FakeStandstill:
         self.events.append(("stand_still", reason, limit))
         self.reason = reason
         return self.stands_still
+
+    def restate(self, reason: str) -> None:
+        self.events.append(("restate", reason))
+        self.reason = reason
 
     def resume(self) -> None:
         self.events.append(("resume",))

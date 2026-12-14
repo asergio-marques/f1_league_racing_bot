@@ -63,6 +63,8 @@ NOT_STILL = (
     "a change in hand did not finish within a minute; nothing was restored, and the bot "
     "carries on."
 )
+#: Why the tests of a bot left still fail until #826's build restates the standstill's reason.
+RESTATED = "#826: a bot left still is not yet told that every refusal now says a restore is waiting"
 
 
 def _database(path) -> None:
@@ -529,11 +531,12 @@ async def test_restore_of_an_unreadable_backup_is_refused(live):
     assert cog.bot.standstill.events == [], "a refused restore never stands the bot still"
 
 
+@pytest.mark.xfail(strict=True, reason=RESTATED)
 async def test_confirming_stages_the_restore_and_says_to_restart(live):
     """The panel says the restore is being staged, with no buttons left, and the staged reply
-    follows it (#750). The bot is stood still with the restore's reason and the minute's limit
-    before anything is staged, left still once it is, and the reply says it now takes nothing
-    until it is restarted (#826)."""
+    follows it (#750). The bot is stood still before anything is staged, and left still once it
+    is, every refusal from then on saying a restore is waiting; the reply says it now takes
+    nothing until it is restarted (#826)."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     view = _view(cog)
@@ -550,8 +553,8 @@ async def test_confirming_stages_the_restore_and_says_to_restart(live):
         _reply(interaction)
     )
     assert TAKES_NOTHING in _reply(interaction)
-    assert cog.bot.standstill.events == [("stand_still", STOOD, 60)]
-    assert cog.bot.standstill.active
+    assert [event[0] for event in cog.bot.standstill.events] == ["stand_still", "restate"]
+    assert cog.bot.standstill.reason == STOOD
 
 
 async def test_only_the_requester_may_confirm(live):
@@ -653,7 +656,7 @@ async def test_a_staging_fault_says_nothing_was_restored(live, monkeypatch):
     assert line.startswith("❌ ")
     assert f"failed for Manager (<@{USER_ID}>) — the bot hit an internal fault." in line
     assert "the disk is full" not in line
-    assert cog.bot.standstill.events == [("stand_still", STOOD, 60), ("resume",)]
+    assert [event[0] for event in cog.bot.standstill.events] == ["stand_still", "resume"]
 
 
 async def test_the_reply_when_the_bot_could_not_stand_still(live):
@@ -672,12 +675,13 @@ async def test_the_reply_when_the_bot_could_not_stand_still(live):
     assert _reply(interaction) == f"⛔ {NOT_STILL}"
     assert not bs.staged_path(live.db).exists()
     assert not bs.prerestore_path(live.db).exists()
-    assert cog.bot.standstill.events == [("stand_still", STOOD, 60), ("resume",)]
+    assert [event[0] for event in cog.bot.standstill.events] == ["stand_still", "resume"]
     [line] = _log_lines(cog)
     assert line.startswith("⛔ ")
     assert line.endswith(f" refused for Manager (<@{USER_ID}>) — {NOT_STILL}")
 
 
+@pytest.mark.xfail(strict=True, reason=RESTATED)
 @pytest.mark.parametrize(
     "error",
     [
@@ -688,9 +692,10 @@ async def test_the_reply_when_the_bot_could_not_stand_still(live):
 )
 async def test_the_reply_when_a_staged_file_could_not_be_removed(live, monkeypatch, error):
     """A staging that stops, by a copy that failed or an error nobody foresaw, with a staged file
-    that then cannot be removed: the bot stays still, and the standard failure reply says nothing
-    was restored, that the bot takes nothing until it is restarted, and to restart it, never the
-    error. A failure line is written."""
+    that then cannot be removed: the bot stays still, every refusal from then on saying a restore
+    is waiting, and the standard failure reply says nothing was restored, that the bot takes
+    nothing until it is restarted, and to restart it, never the error. A failure line is
+    written."""
     cog = _cog(live)
     await _body(Cog.backup_save)(cog, _interaction())
     cog.bot.output_router.post_log = AsyncMock()
@@ -710,8 +715,8 @@ async def test_the_reply_when_a_staged_file_could_not_be_removed(live, monkeypat
     assert STAYS_STILL in reply
     assert "partly done" not in reply
     assert "the disk is full" not in reply
-    assert cog.bot.standstill.events == [("stand_still", STOOD, 60)]
-    assert cog.bot.standstill.active
+    assert [event[0] for event in cog.bot.standstill.events] == ["stand_still", "restate"]
+    assert cog.bot.standstill.reason == STOOD
     [line] = _log_lines(cog)
     assert line.startswith("❌ ")
     assert f"failed for Manager (<@{USER_ID}>) — the bot hit an internal fault." in line
