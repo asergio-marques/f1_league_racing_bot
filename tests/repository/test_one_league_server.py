@@ -86,11 +86,19 @@ async def test_a_refused_command_never_runs():
     interaction.response.send_message.assert_awaited_once_with(REFUSAL, ephemeral=True)
 
 
-async def test_a_command_from_another_server_is_not_recorded_in_the_log_channel(caplog):
+@pytest.mark.parametrize(
+    "standing_still", [False, True], ids=["as ever", "while a restore is waiting"]
+)
+async def test_a_command_from_another_server_is_not_recorded_in_the_log_channel(
+    caplog, standing_still
+):
     """Someone on another server is no member of the league: their refusal goes to the host's
-    log alone (owner decision on #482, 2026-09-29: host log only)."""
+    log alone (owner decision on #482, 2026-09-29: host log only), and is the other server's
+    refusal even while a restore is waiting (#826)."""
     caplog.set_level(logging.INFO, logger="leaguebot.framework.utils.league_server")
     bot = _bot(LEAGUE)
+    if standing_still:
+        bot.standstill = SimpleNamespace(active=True, reason=STOOD)
     bot.output_router = MagicMock()
     bot.output_router.post_log = AsyncMock()
     interaction = _interaction(ELSEWHERE)
@@ -117,6 +125,75 @@ async def test_a_direct_message_is_left_to_the_tier_guards():
     bot = _bot(LEAGUE)
 
     assert await bot.tree.interaction_check(_interaction(None)) is True
+
+
+# ── While a restore is waiting (#826) ─────────────────────────────────────
+
+#: The reason the bot stands still with, as restore staging gives it.
+STOOD = "⛔ A restore is waiting: the bot takes nothing until it is restarted."
+
+
+def _standing_still(bot):
+    """*bot*, standing still for a staged restore, its log channel recording what it is sent."""
+    bot.standstill = SimpleNamespace(active=True, reason=STOOD)
+    bot.output_router = MagicMock()
+    bot.output_router.post_log = AsyncMock()
+    return bot
+
+
+@pytest.mark.parametrize("entry", ["command", "press", "form", "leftover press"])
+@pytest.mark.xfail(strict=True, reason="#826: nothing is refused while a restore is waiting")
+async def test_a_command_press_or_form_while_the_bot_stands_still_is_refused_and_recorded(entry):
+    """A restore is staged and the bot stands still. A member in the league's server runs a
+    command, presses a button, submits a form, or presses a button no view answers any more: it
+    does not proceed, the member alone is told the restore is waiting, and one refusal line
+    naming them goes to the log channel."""
+    kind = {
+        "command": discord.InteractionType.application_command,
+        "form": discord.InteractionType.modal_submit,
+    }.get(entry, discord.InteractionType.component)
+    bot = _standing_still(_bot(LEAGUE))
+    interaction = _interaction(LEAGUE, kind=kind)
+    interaction.client = bot
+    interaction.response.is_done = MagicMock(return_value=False)
+    interaction.user.display_name = "Admin"
+    interaction.data = {"custom_id": "old:button"}
+    interaction.message = None
+
+    if entry == "command":
+        admitted = await bot.tree.interaction_check(interaction)
+    elif entry == "press":
+        admitted = await LeagueView().interaction_check(interaction)
+    elif entry == "form":
+        class _Modal(LeagueModal, title="t"):
+            pass
+
+        admitted = await _Modal().interaction_check(interaction)
+    else:
+        from leaguebot.framework.utils.leftover_press import answer_leftover_press
+
+        await answer_leftover_press(interaction)
+        admitted = False
+
+    assert admitted is False
+    interaction.response.send_message.assert_awaited_once_with(STOOD, ephemeral=True)
+    [line] = [call.args[0] for call in bot.output_router.post_log.await_args_list]
+    assert line.startswith("⛔ ")
+    assert "refused for Admin" in line
+    assert "restore is waiting" in line
+
+
+@pytest.mark.xfail(strict=True, reason="#826: nothing is refused while a restore is waiting")
+async def test_autocomplete_while_the_bot_stands_still_offers_nothing_and_records_nothing():
+    """While the bot stands still for a staged restore, a member types into a command's option:
+    the autocomplete does not proceed, nothing is sent, and the log channel records nothing."""
+    bot = _standing_still(_bot(LEAGUE))
+    interaction = _interaction(LEAGUE, kind=discord.InteractionType.autocomplete)
+    interaction.client = bot
+
+    assert await bot.tree.interaction_check(interaction) is False
+    interaction.response.send_message.assert_not_awaited()
+    bot.output_router.post_log.assert_not_awaited()
 
 
 # ── The predicate the listeners share ─────────────────────────────────────
