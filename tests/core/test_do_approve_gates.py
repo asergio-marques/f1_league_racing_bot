@@ -1102,10 +1102,10 @@ async def _gate_2b_signup_channel_gone(db_path, monkeypatch):
 async def _gate_2b_signup_channel_unusable(db_path, monkeypatch):
     from tests.support.channel_faults import server_holding
 
-    cog = await _a_signup_channel_on(db_path, server_holding(unusable={900: ("embed_links",)}))
+    cog = await _a_signup_channel_on(db_path, server_holding(unusable={900: ("send_messages",)}))
     # A confirmed season's `/signup channel` only replaces a channel gone from the server.
     return cog, (
-        "missing permissions the bot needs there: Embed Links", "give the bot them",
+        "missing permissions the bot needs there: Send Messages", "give the bot them",
     ), ("`/signup channel`",)
 
 

@@ -74,8 +74,14 @@ CLOSED_NOTICE = 8901
 OLD_SIGNUP_CHANNEL = 621
 #: Why the tests of the information message as text, in parts, fail until #825 is built.
 NOT_YET_TEXT = "#825: the information message is one embed, not plain text in parts"
-#: The permissions the bot needs on the signup channel to post the Sign Up button.
-NEEDED = ("**View Channel**", "**Send Messages**", "**Embed Links**")
+#: The permissions the bot needs on the signup channel to post the Sign Up button: the post is
+#: plain text (#825), so Embed Links is not among them.
+NEEDED = ("**View Channel**", "**Send Messages**")
+#: Why the tests of the signup channel's needs fail until #825 is built.
+NOT_YET_NEEDS = ("#825: the signup channel still needs Embed Links, and the bot's leave to ping "
+                 "the base role is not checked")
+#: The permission Discord names for pinging a role that does not allow anyone to mention it.
+MENTION_ANY_ROLE = "Mention @everyone"
 
 
 def _role(role_id: int) -> MagicMock:
@@ -366,11 +372,13 @@ async def test_an_opening_takes_down_the_closed_notice_a_move_carried_since_it_w
     assert "could not be deleted" not in updated_reply(interaction)
 
 
+@pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS)
 async def test_signup_open_without_the_bot_s_permissions_is_refused_naming_them(tmp_path):
-    """The bot may view the signup channel and send messages in it, but not embed links. Manager
-    77 runs `/signup open`: he is refused at once, the reply naming View Channel, Send Messages
-    and Embed Links; no change is asked, nothing is posted and signups stay closed."""
-    league = await _league(tmp_path, perms={"embed_links": False})
+    """The bot may view the signup channel but not send messages in it. Manager 77 runs
+    `/signup open`: he is refused at once, the reply naming View Channel and Send Messages and
+    not Embed Links, which the plain post does not need (#825); no change is asked, nothing is
+    posted and signups stay closed."""
+    league = await _league(tmp_path, perms={"send_messages": False})
 
     interaction = await _open(league)
     await run_queue(league.bot)
@@ -378,6 +386,56 @@ async def test_signup_open_without_the_bot_s_permissions_is_refused_naming_them(
     reply = acknowledgement(interaction)
     assert reply.startswith("❌")
     assert all(name in reply for name in NEEDED)
+    assert "Embed Links" not in reply
+    assert await _open_change(league) is None
+    assert league.posts() == []
+    assert not (await league.config())["signups_open"]
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS)
+async def test_signup_open_needs_no_embed_links_on_the_signup_channel(tmp_path):
+    """The bot may view the signup channel and send messages in it, but not embed links. Manager
+    77 runs `/signup open` and the queue runs: he is not refused, the information message with its
+    Sign Up button is posted in the signup channel, and signups are open."""
+    league = await _league(tmp_path, perms={"embed_links": False})
+
+    interaction = await _open(league)
+    await run_queue(league.bot)
+
+    assert acknowledgement(interaction).startswith("⏳")
+    assert updated_reply(interaction).startswith("✅")
+    assert type(league.posts()[-1].view).__name__ == "SignupButtonView"
+    assert (await league.config())["signups_open"]
+
+
+@pytest.mark.parametrize("mentionable, mention_everyone", [
+    pytest.param(False, False, id="role closed to mentions, bot may not mention every role",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS)),
+    pytest.param(False, True, id="role closed to mentions, bot may mention every role"),
+    pytest.param(True, False, id="role open to mentions"),
+])
+async def test_signup_open_is_refused_where_the_bot_cannot_ping_the_base_role(
+    tmp_path, mentionable, mention_everyone
+):
+    """The base role allows anyone to mention it or not, as *mentionable* says, and the bot holds
+    Mention @everyone, @here and All Roles on the signup channel or not, as *mention_everyone*
+    says. Manager 77 runs `/signup open` and the queue runs. Where the role is closed to mentions
+    and the bot lacks that permission, the ping could not notify anyone: he is refused at once,
+    the reply naming the permission; no change is asked, nothing is posted and signups stay
+    closed. Otherwise signups open with the information message posted."""
+    league = await _league(tmp_path, perms={"mention_everyone": mention_everyone})
+    league.guild.get_role(BASE_ROLE).mentionable = mentionable
+
+    interaction = await _open(league)
+    await run_queue(league.bot)
+
+    reply = acknowledgement(interaction)
+    if mentionable or mention_everyone:
+        assert reply.startswith("⏳")
+        assert (await league.config())["signups_open"]
+        return
+    assert reply.startswith("❌")
+    assert MENTION_ANY_ROLE in reply
     assert await _open_change(league) is None
     assert league.posts() == []
     assert not (await league.config())["signups_open"]

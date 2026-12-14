@@ -337,7 +337,6 @@ async def test_a_fault_saves_no_channel_and_says_to_run_it_again(tmp_path, where
     [
         pytest.param("new", ("manage_roles",), "Manage Permissions", id="new-only-manage-channels"),
         pytest.param("new", ("manage_channels",), "Manage Channel", id="new-only-manage-roles"),
-        pytest.param("new", ("embed_links",), "Embed Links", id="new-no-embed-links"),
         pytest.param("new", ("send_messages",), "Send Messages", id="new-no-send-messages"),
         pytest.param("new", ("view_channel",), "View Channel", id="new-no-view-channel"),
         pytest.param("old", ("manage_roles",), None, id="old-only-manage-channels"),
@@ -348,8 +347,8 @@ async def test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_befor
     tmp_path, refused, denied, missing
 ):
     """Core spec, Channels, and the signup spec. The league's signup channel is 650 and the
-    manager moves it to 700. Where the bot lacks one of View Channel, Send Messages, Embed Links,
-    Manage Channel and Manage Permissions on 700, the new channel, it is refused in the words every
+    manager moves it to 700. Where the bot lacks one of View Channel, Send Messages, Manage
+    Channel and Manage Permissions on 700, the new channel, it is refused in the words every
     channel setting uses, naming what the bot lacks there; where it lacks Manage Channel or Manage
     Permissions on 650, the old channel, whose permissions the move clears, it is refused in the
     hub's words naming 650, as before. Either way the move is refused before anything is edited:
@@ -369,13 +368,70 @@ async def test_signup_channel_refuses_a_channel_lacking_what_the_bot_needs_befor
     await _assert_one_refusal_line(league, "/signup channel", said.removeprefix("❌ "))
 
 
+#: Why the tests of the signup channel's needs fail until #825 is built.
+NOT_YET_NEEDS = ("#825: the signup channel still needs Embed Links, and the bot's leave to ping "
+                 "the base role is not checked")
+
+
+@pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS)
+async def test_signup_channel_takes_a_channel_where_the_bot_lacks_only_embed_links(tmp_path):
+    """Signup spec: the signups-open post is plain text (#825), so the signup channel does not
+    need Embed Links. The league's signup channel is 650 and the manager moves it to 700, where
+    the bot holds every permission but Embed Links. The move is not refused: once the queue runs
+    the manager is told 700 is set, and 700 is saved as the signup channel."""
+    league = await _league(tmp_path, held=OLD)
+    old, new = _channel(OLD), _channel(NEW, denied=("embed_links",))
+    _discord(league, old, new)
+
+    asked = await _run(league, new)
+
+    assert last_said(asked) == f"✅ Signup channel set to <#{NEW}>."
+    assert await _stored(league.db_path) == NEW
+
+
+@pytest.mark.parametrize("mentionable, mention_everyone", [
+    pytest.param(False, False, id="role closed to mentions, bot may not mention every role",
+                 marks=pytest.mark.xfail(strict=True, reason=NOT_YET_NEEDS)),
+    pytest.param(False, True, id="role closed to mentions, bot may mention every role"),
+    pytest.param(True, False, id="role open to mentions"),
+])
+async def test_signup_channel_refuses_a_channel_where_the_bot_cannot_ping_the_base_role(
+    tmp_path, mentionable, mention_everyone
+):
+    """The signups-open post pings the base role (#825), so the signup channel's check asks that
+    the ping can notify. The league's signup channel is 650 and the manager moves it to 700. The
+    base role allows anyone to mention it or not, as *mentionable* says, and the bot holds Mention
+    @everyone, @here and All Roles on 700 or not, as *mention_everyone* says. Where the role is
+    closed to mentions and the bot lacks that permission, the move is refused before anything is
+    edited, naming the permission: 650 stays the signup channel and neither channel's permissions
+    are touched. Otherwise 700 is set."""
+    league = await _league(tmp_path, held=OLD)
+    old = _channel(OLD)
+    new = _channel(NEW, denied=() if mention_everyone else ("mention_everyone",))
+    edits = _discord(league, old, new)
+    league.guild.get_role = MagicMock(side_effect=lambda rid: MagicMock(
+        spec=discord.Role, id=rid, mention=f"<@&{rid}>", mentionable=mentionable))
+
+    asked = await _run(league, new)
+
+    if mentionable or mention_everyone:
+        assert last_said(asked) == f"✅ Signup channel set to <#{NEW}>."
+        assert await _stored(league.db_path) == NEW
+        return
+    said = last_said(asked)
+    assert said.startswith("❌ ")
+    assert "Mention @everyone" in said
+    assert edits == []
+    assert await _stored(league.db_path) == OLD
+
+
 @pytest.mark.parametrize("meanwhile", ["permission_lost", "channel_deleted"])
 async def test_a_signup_channel_change_is_refused_as_it_starts_where_its_channel_can_no_longer_be_used(
     tmp_path, meanwhile
 ):
     """Core spec, Channels: a channel's needs are judged again as the change starts. The league's
     signup channel is 650 and the manager moves it to 700, the bot holding every permission on
-    both, and is acknowledged. Before the change runs, the bot is denied Embed Links on 700
+    both, and is acknowledged. Before the change runs, the bot is denied Send Messages on 700
     (*permission_lost*), or 700 is deleted (*channel_deleted*). The move is refused: the manager's
     reply becomes the refusal, naming what the bot lacks on 700 or that 700 is no longer on the
     server; 650 stays the signup channel, neither channel's permissions are touched, nothing is
@@ -387,8 +443,8 @@ async def test_a_signup_channel_change_is_refused_as_it_starts_where_its_channel
     asked = await _ask(league, new)
     assert acknowledgement(asked).startswith("⏳ ")
     if meanwhile == "permission_lost":
-        new.permissions_for.return_value.embed_links = False
-        said = _cannot_use(NEW, "Embed Links")
+        new.permissions_for.return_value.send_messages = False
+        said = _cannot_use(NEW, "Send Messages")
     else:
         standing = {OLD: old}
         league.guild.get_channel = MagicMock(side_effect=standing.get)
@@ -1125,7 +1181,7 @@ SIGNUP_CHANNEL_REFUSALS = [
     pytest.param("signup_channel", lambda: (_channel(INTERACTION_CHANNEL_ID),), None,
                  "/signup channel", "already the", id="signup-channel-already-in-use"),
     pytest.param("signup_channel",
-                 lambda: (_channel(INTERACTION_CHANNEL_ID, denied=("embed_links",)),), None,
+                 lambda: (_channel(INTERACTION_CHANNEL_ID, denied=("send_messages",)),), None,
                  "/signup channel", "already the", id="signup-channel-already-in-use-lacking"),
     pytest.param("signup_channel", lambda: (_channel(),), "fixed", "/signup channel",
                  "fixed for Season 3", id="signup-channel-fixed"),
