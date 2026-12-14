@@ -28,9 +28,10 @@ nothing. The end is asked only after the open's ask has returned, and only after
 closed, which answers the press: a note never delays the answer, and never overtakes its open. A panel whose act leaves nothing to note an end in, as a pack leaves
 the queue and the confirmations it had, ends with `end(note=False)` and asks none.
 
-**A panel whose one decision is to ask the queue one change is an `AskOnConfirmView`**: it holds
-the pair every such panel wrote by hand (check who pressed, claim, close, ask the queue, record
-the cancel), so that a fix to the pair is made once.
+**A panel whose decision is the act's button or "Keep it" is a `ConfirmOrKeepView`**, and one whose
+act is to ask the queue one change is an `AskOnConfirmView`: they hold the pair every such panel
+wrote by hand (check who pressed, claim, close, ask the queue, record the cancel), so that a fix to
+the pair is made once.
 """
 
 from __future__ import annotations
@@ -233,15 +234,14 @@ class OneShotView(LeagueView):
         )
 
 
-class AskOnConfirmView(OneShotView):
-    """A private panel whose one decision is to ask the change queue one change, or to keep things.
+class ConfirmOrKeepView(OneShotView):
+    """A private panel offering the act's button, or "Keep it", which keeps things as they are.
 
-    The act's button (*confirm_label*, danger) closes the panel with "✅ Confirmed. The outcome
-    follows." and asks the queue *question_kind* with *payload*, **through the press**, so that the
-    queue's acknowledgement and the outcome land on it and the change is judged again as it comes
-    up to run. "Keep it" closes the panel with *kept_text*, which names what still stands, asks
+    The act's button (*confirm_label*, danger) is answered by `_on_confirm`, which the subclass
+    holds. "Keep it" closes the panel with *kept_text*, which names what still stands, does
     nothing and records the cancel in the log with *not_done_detail* beneath it. A press by anyone
-    but the member who opened the panel is refused, and the panel is left as it was.
+    but the member who opened the panel is refused, and the panel is left as it was; a second
+    press is refused as `claim` refuses it.
 
     The change is named by *what*, as the log and the queue's notes call it.
     """
@@ -253,8 +253,6 @@ class AskOnConfirmView(OneShotView):
         output_router: OutputRouter,
         member: discord.abc.User,
         what: str,
-        question_kind: str,
-        payload: dict[str, Any],
         confirm_label: str,
         kept_text: str,
         not_done_detail: str,
@@ -268,8 +266,6 @@ class AskOnConfirmView(OneShotView):
             lapse_detail=not_done_detail,
             timeout=timeout,
         )
-        self._question_kind = question_kind
-        self._payload = payload
         self._kept_text = kept_text
         self._not_done_detail = not_done_detail
         self.confirm.label = confirm_label
@@ -282,18 +278,15 @@ class AskOnConfirmView(OneShotView):
             return
         if not await self.claim(interaction):
             return
-        # A fault anywhere in the press is reported naming the change, and the view ends whichever
-        # way the press goes: left running, it would lapse two minutes later and record that
-        # nothing was changed beside the failure already recorded for the same press.
-        try:
-            await self.close(interaction, CONFIRMED)
-            await self._change_queue.ask(
-                self._question_kind, self._payload, interaction=interaction, what=self._what
-            )
-        except Exception as exc:  # noqa: BLE001 — reported here, naming the change
-            await report_failure(interaction, exc, what=self._what)
-        finally:
-            self.end()
+        await self._on_confirm(interaction)
+
+    async def _on_confirm(self, interaction: discord.Interaction) -> None:
+        """Carry out the act the press of its button asks, the press already claimed.
+
+        It closes the panel, and ends the view whichever way the press goes: left running, it
+        would lapse two minutes later and record that nothing was changed.
+        """
+        raise NotImplementedError
 
     @discord.ui.button(label="Keep it", style=discord.ButtonStyle.secondary)
     async def cancel(
@@ -320,3 +313,54 @@ class AskOnConfirmView(OneShotView):
             return True
         await refuse(interaction, NOT_YOUR_ACTION, what=self._what)
         return False
+
+
+class AskOnConfirmView(ConfirmOrKeepView):
+    """A private panel whose one decision is to ask the change queue one change, or to keep things.
+
+    The act's button closes the panel with "✅ Confirmed. The outcome follows." and asks the queue
+    *question_kind* with *payload*, **through the press**, so that the queue's acknowledgement and
+    the outcome land on it and the change is judged again as it comes up to run. "Keep it" asks
+    nothing (`ConfirmOrKeepView`).
+    """
+
+    def __init__(
+        self,
+        *,
+        change_queue: ChangeQueue,
+        output_router: OutputRouter,
+        member: discord.abc.User,
+        what: str,
+        question_kind: str,
+        payload: dict[str, Any],
+        confirm_label: str,
+        kept_text: str,
+        not_done_detail: str,
+        timeout: float = 120,
+    ) -> None:
+        super().__init__(
+            change_queue=change_queue,
+            output_router=output_router,
+            member=member,
+            what=what,
+            confirm_label=confirm_label,
+            kept_text=kept_text,
+            not_done_detail=not_done_detail,
+            timeout=timeout,
+        )
+        self._question_kind = question_kind
+        self._payload = payload
+
+    async def _on_confirm(self, interaction: discord.Interaction) -> None:
+        # A fault anywhere in the press is reported naming the change, and the view ends whichever
+        # way the press goes: left running, it would lapse two minutes later and record that
+        # nothing was changed beside the failure already recorded for the same press.
+        try:
+            await self.close(interaction, CONFIRMED)
+            await self._change_queue.ask(
+                self._question_kind, self._payload, interaction=interaction, what=self._what
+            )
+        except Exception as exc:  # noqa: BLE001 — reported here, naming the change
+            await report_failure(interaction, exc, what=self._what)
+        finally:
+            self.end()
