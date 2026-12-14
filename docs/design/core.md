@@ -251,7 +251,7 @@ own list, which lets two gates judge one channel differently.
 
 **The server's channels hand their needs from the service that owns the setting.** `hub_service`
 owns `HUB_NEEDS`, the five core_specification.md, "The hub", lists: the bot's own overwrite in the
-hub grants it Embed Links, and the hub is held to the same five needs as the signup channel;
+hub grants it Embed Links, which the hub asks for and the signup channel does not (its post is plain text);
 `bot_settings` owns `LOG_CHANNEL_NEEDS`, `INTERACTION_CHANNEL_NEEDS` (the text needs of the command
 channel) and `interaction_channel_needs(drawing)`, which asks the image module's drawing, as the
 division channels do, whether a lineup or calendar picture attaches a file. `/bot init` judges both

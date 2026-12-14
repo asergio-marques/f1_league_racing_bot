@@ -41,7 +41,9 @@ the window's state, which a close and an opening write, and the settings hold wh
 which no window touches. The switch-off keeps both ("What disabling keeps", below), and the closed
 notice has one record, the configuration's `signup_closed_message_id` with
 `signup_closed_message_channel_id` beside it, which the switch-off leaves. The button's record has
-the same two, `signup_button_message_id` and `signup_button_message_channel_id`. Each channel is
+the same two, `signup_button_message_id` and `signup_button_message_channel_id`, and beside them
+`signup_button_message_ids`, every part of the information message where it goes in more than one
+(the button's id is the last part's). Each channel is
 kept as `architecture.md` ("Posting to Discord", "Every post keeps three things") has it; where
 none was recorded the present channel is taken (`standing_posts.posted_in`).
 
@@ -135,7 +137,7 @@ never stored (`_snapshot_to_dict`'s docstring; `AvailabilitySlot`'s docstring, p
 | Table | Written by | What it writes |
 |---|---|---|
 | `signup_module_config` | `module_switch_settings` | a bare row, inserted only where none stands; the kept channel another setting took, cleared (`clear_signup_channel_on`) |
-| | `channel_setting` | the channel; the Sign Up button's id where `/signup channel` posts the information message; the closed notice's id and channel where it carries the notice across |
+| | `channel_setting` | the channel; the Sign Up button's id, and every part's, where `/signup channel` posts the information message; the closed notice's id and channel where it carries the notice across |
 | | `signup_module_service` (`set_window_open_on`, `set_window_closed_on`, `set_close_at_on`) | the window opened, closed and its close time, for `window_changes`, `closing_steps` and `close_time_settings` |
 | | `signup_module_service` (`switch_off_on`, `bot_packed_on`) | the window's state cleared by the switch-off, the row and its channel kept; the ids of Discord objects cleared by a pack |
 | `signup_module_settings` | `signup_settings` | the three settings |
@@ -496,13 +498,14 @@ cleared all the same, being no longer the signup channel. It is a repair setting
 (`repairs_the_bot`): where the stored channel is no longer on the server it is allowed though a
 confirmed season has fixed the configuration, and runs while the lane is stopped. Where a window is
 open, a second step (`POST_INFORMATION`) posts the information message with its Sign Up button in
-the new channel and keeps its id, and the channel it was posted in, as the window's, so drivers can
+the new channel and keeps its ids, and the channel it was posted in, as the window's, so drivers can
 sign up there at once, unless a close's notice is still to be posted (`job_waiting` on
 `POST_CLOSED`, stopped included), when no button goes up and the step says so in its result
 (`HELD_BACK`), as the specification's "Signup module configuration" has it; the old message is
 not taken down, since a move while a window is open is allowed only once the old channel is gone
 from the server, and the message with it; a fault in it leaves the channel saved and the reply says
-what was not posted. Where signups are closed and a closed notice stands in another channel, two
+what was not posted, the parts already up taken down first (`standing_posts.remove_kept`) so that a
+half-posted message is never left to answer for the window. Where signups are closed and a closed notice stands in another channel, two
 more steps follow: `CARRY_CLOSED` posts it in the new channel, keeping the new message and channel
 as the notice's record, and `DELETE_CARRIED_CLOSED` takes the old one down through the
 standing-post handler, a message or channel already gone counting as done. A failure of either
@@ -658,7 +661,7 @@ job.
 
 | Post | Kind | Channel | Handler | Found again by |
 |---|---|---|---|---|
-| the information message with its Sign Up button | standing post | the signup channel | `post_standing_message`, pinging the base role | `signup_module_config.signup_button_message_id` and its channel, which also name the window a close was asked about |
+| the information message with its Sign Up button | standing post | the signup channel | `post_standing_parts`, plain text pinging the base role, in as many messages as it needs, the button on the last | `signup_module_config.signup_button_message_ids` (every part) and `signup_button_message_id` (the button's), with the channel, which also name the window a close was asked about; taken down together by `delete_standing_parts` |
 | the "signups are closed" notice | standing post | the signup channel | `post_standing_message`, no mentions, by a close and by `/signup channel` (`CARRY_CLOSED`) | `signup_module_config.signup_closed_message_id` and its channel, which a switch-off keeps |
 | the welcome, the questions, the refusals, the review panel, the choices, the closing notice | bot-owned channel | the driver's signup channel | `post` (`post_in_owned_channel`), naming who each may mention | the channel itself; a divided panel's parts are kept by the job for a retry, and the message carrying the latest panel's buttons by `signup_wizard_records.review_panel_message_id` |
 | the driver's signup channel | bot-owned channel | in the signup channel's category | made by `WizardService`; deleted whole by `delete_channel` (`delete_owned_channel`) | `signup_wizard_records.signup_channel_id` |
@@ -698,6 +701,22 @@ stands only where both its sides are known: the message ground needs a recorded 
 message's id, the channel ground a recorded channel and a pressed channel. A row with no id is
 therefore still judged on the channel, which is the very case of a row just taken over; a press
 carrying no id for a side is not judged on that side.
+
+**The information message is plain text, divided where it is long.** Discord notifies no one for a
+mention inside an embed, so the ping the message ends with only reaches the base role's holders as
+message text, and the signup channel then needs no Embed Links (`POSTING_NEEDS` is View Channel and
+Send Messages). Plain text holds 2,000 characters a message, which a league with many slots
+outruns, so `post_standing_parts` divides it between its blocks (`chunk_message` with `records`)
+and puts the Sign Up button and the ping on the last part, where a driver's eye ends. A part
+Discord refuses after others went up raises with their ids, which the job keeps, so the next try
+takes them down before it posts again, and a discard names them for deletion by hand. Every close
+plans one `delete_button` job, which takes every part down from the channel they were posted in
+(`delete_standing_parts`, one bulk request where Discord allows). *Rejected:* the embed with only
+the ping moved to a line of message text above it, which holds a longer text in one message but
+keeps the Embed Links need and a post of two kinds. Whether the bot can ping the role is judged
+beside the posting needs (`ping_needs`: Mention @everyone, @here and All Roles, asked only where
+the role is not mentionable), so that `/signup open`, `/signup channel`, the
+switch-on, the review and the approval refuse a role that would be shown and not pinged.
 
 **The information message and the closed notice are the window's two standing posts**, and the
 channel always shows one or the other: an opening takes the notice down only once its message is up
