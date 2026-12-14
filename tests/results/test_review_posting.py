@@ -2159,7 +2159,8 @@ async def test_a_refused_delete_of_an_old_standings_picture_stops_the_queue_keep
     once, at the one `delete_message` job carrying 8807 and 8808, its notice saying 2 earlier
     messages could not be deleted, the old pictures and the new standing together, and the new
     pictures' ids saved with their post. A league admin discards it once: nothing else stops,
-    both old pictures stand, and the outcome links each of them."""
+    both old pictures stand, and the outcome's line says 2 earlier messages could not be
+    deleted, links each of them and asks for them to be deleted by hand."""
     league = await _built_league(tmp_path)
     async with get_connection(league.db_path) as db:
         await set_standings_message_id_on(
@@ -2195,7 +2196,10 @@ async def test_a_refused_delete_of_an_old_standings_picture_stops_the_queue_keep
     await discard_job(league.bot)
     assert await stopped_job(league.db_path) is None
     reply = updated_reply(interaction)
-    assert all(link in reply for link in old_links)
+    [line] = [line for line in reply.splitlines() if "earlier messages could not be deleted" in line]
+    assert line.startswith("⚠️ 2 earlier messages could not be deleted (")
+    assert line.endswith("): delete them by hand.")
+    assert all(link in line for link in old_links)
     assert {DRIVERS_GRAPHIC, CONSTRUCTORS_GRAPHIC} <= set(standings.messages)
 
 
