@@ -603,6 +603,30 @@ async def test_a_team_may_carry_one_word_as_both_its_names(tmp_path):
         ("HAA", "haa"), ("Haas", "Haas"), ("KICK SAUBER", "Kick Sauber"), (RESERVE, RESERVE),
     ]
 
+
+async def test_a_team_already_clashing_across_its_names_may_change_its_other_name(tmp_path):
+    """Only a name that changes is held to the cross-comparison, so teams named before the rule
+    can still be corrected (decided 2026-12-14). The server's list holds, written straight into
+    it, RBR, "Red Bull Racing"; a team whose shorthand is "Red Bull Racing" and whose full name is
+    "Xray Racing"; and a team whose shorthand is "YAN" and whose full name is "RBR". The first of
+    those has its full name changed to "X Racing", the second its shorthand to "YNK". Both are
+    saved."""
+    db_path = await _make_db(tmp_path)
+    await _add_team(db_path, "RBR", full_name="Red Bull Racing")
+    await _add_team(db_path, "Red Bull Racing", full_name="Xray Racing")
+    await _add_team(db_path, "YAN", full_name="RBR")
+
+    await _write(db_path, lambda s, db: s.modify_default_team_on(
+        db, "Red Bull Racing", full_name="X Racing"
+    ))
+    await _write(db_path, lambda s, db: s.modify_default_team_on(db, "YAN", shorthand="YNK"))
+
+    assert await _list(db_path) == [
+        ("RBR", "Red Bull Racing"), ("Red Bull Racing", "X Racing"), ("YNK", "RBR"),
+        (RESERVE, RESERVE),
+    ]
+
+
 async def test_seeding_a_division_copies_each_team_s_full_name(tmp_path):
     """A division keeps the names its season ran under, whatever becomes of the server's
     list afterwards, so the full name is copied with the shorthand (#381)."""
