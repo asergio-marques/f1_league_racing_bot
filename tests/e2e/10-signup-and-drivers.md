@@ -21,8 +21,9 @@ log line.
 `/signup open` is refused without at least one availability slot, and the signup settings are
 fixed once a season's configuration is confirmed (`signup_settings.open_to_change`), so the slot
 must already be in the base. `/test-mode roster sign-up-bulk` refuses a nationality while
-`/test-mode nationality` is off, so the base, which signs its 45 drivers up with theirs, leaves it
-on. Step 5 checks the slot; step 11's reply shows the switch was on, as it turns it off.
+`/test-mode nationality` is off, and the switch cannot be changed while signups are open, so the
+base, which signs its 45 drivers up with theirs, leaves it on. Step 5 checks the slot; step 40's
+replies show the switch was on, as they turn it off and back on.
 
 The base's one availability slot is `Monday 20:00 UTC` (its Fixture), and it leaves the signup
 settings at their defaults: nationality required, Time Trial, time image required.
@@ -276,52 +277,28 @@ names you as the one who acted, and the driver by its test name beneath.
     **Expect:** as step 9, with `Xavi Ximenez` and `#xavi-ximenez-signup`: its welcome names
     **Xavi Ximenez** and asks **Step 1 — Nationality**.
 
-11. **The nationality switch.** Under test mode `/test-mode nationality` stands in for the league's
-    own setting, and the wizard reads it as a driver's channel is made, keeping it for the whole
-    signup (`wizard_changes.start_change`, `create_channel`).
+11. **The nationality switch, refused.** Under test mode `/test-mode nationality` stands in for
+    the league's own setting, and the wizard reads it as a driver's channel is made, keeping it for
+    the whole signup (`wizard_changes.start_change`, `create_channel`). It cannot be changed while
+    signups are open, so that every driver signing up in one window is asked the same questions
+    (`test_mode_settings`).
 
     **Do:** `/test-mode nationality`
 
     **Expect:**
-    - **Ack:** `Turning test-mode nationality off`
-    - **Then:**
-      ```
-      ✅ Test-mode nationality: **OFF**.
-      The signup wizard does not ask it, and graphics draw no flag at all.
-      ```
-    - **Log:**
-      ```
-      <you> | /test-mode nationality | Success
-        test-mode nationality: off (was on)
-      ```
+    - **Reply:** ``⛔ Test-mode nationality cannot be changed while signups are open, so that every driver signing up in one window is asked the same questions. Change it before `/signup open` or after `/signup close`.``
+    - **Log:** ``⛔ `/test-mode nationality` refused for <you> — Test-mode nationality cannot be changed while signups are open, so that every driver signing up in one window is asked the same questions. Change it before `/signup open` or after `/signup close`.``
 
 12. **Do:** `/signup start user:9000000000000000048`
 
-    **Expect:** as step 9, with `Yuri Yashin` and `#yuri-yashin-signup`, except that the welcome
-    skips nationality and opens on the platform, with four buttons **Steam**, **EA**, **Xbox**,
-    **PlayStation** and a **Cancel Signup** button:
-    ```
-    Welcome to the signup wizard, **Yuri Yashin**!
-    **Step 2 — Platform**
-    Select your platform using the buttons below.
-    ```
+    **Expect:** as step 9, with `Yuri Yashin` and `#yuri-yashin-signup`: its welcome names
+    **Yuri Yashin** and asks **Step 1 — Nationality**, the switch having stayed on.
 
-13. **Do:** `/test-mode nationality`
+13. **Every wizard asks the same.** **Do:** look at the welcome in each of `#wade-walsh-signup`,
+    `#xavi-ximenez-signup` and `#yuri-yashin-signup`.
 
-    **Expect:** as step 11, turned back on:
-    - **Ack:** `Turning test-mode nationality on`
-    - **Then:**
-      ```
-      ✅ Test-mode nationality: **ON**.
-      The signup wizard asks a fake driver's nationality.
-      ```
-    - **Log:**
-      ```
-      <you> | /test-mode nationality | Success
-        test-mode nationality: on (was off)
-      ```
-    Wade's and Xavi's wizards still ask nationality and Yuri's still does not: each kept the switch
-    as its channel was made.
+    **Expect:** each asks **Step 1 — Nationality**. The switch is changed once the window has
+    closed, in step 40.
 
 14. **Refusals.** **Do**, one after another:
     1. `/signup start user:9000000000000000046` — Wade Walsh, already signing up;
@@ -559,10 +536,12 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     Please wait for an admin to validate your signup.
     ```
 
-28. **Do**, in `#yuri-yashin-signup`, its first question being the platform (step 12):
+28. **Do**, in `#yuri-yashin-signup`, one answer at a time, each once the question before it has
+    been asked:
 
     | Question | Answer |
     |---|---|
+    | Step 1 — Nationality | type `Japanese` |
     | Step 2 — Platform | press **PlayStation** |
     | Step 3 — Platform ID | type `YuriY` |
     | Step 4 — Availability | type `1` |
@@ -581,7 +560,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     **📋 Signup Review**
     **Driver:** Yuri Yashin
     **Display name:** Yuri Yashin
-    **Nationality:** Not collected
+    **Nationality:** Japanese
     **Platform:** PlayStation
     **Platform ID:** YuriY
     **Availability:** Monday 20:00 UTC
@@ -673,10 +652,10 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     **Expect:**
     - **Ack:** `Asking for changes to a signup`
     - **Then:** `✅ Correction requested.`
-    - **Posts** (`#yuri-yashin-signup`): your message is deleted, and then, with eight buttons
-      **Platform**, **Platform ID**, **Availability**, **Driver Type**, **Preferred Teams**,
-      **Preferred Teammate**, **Lap Times** and **Notes**, and no **Nationality**, since Yuri's
-      signup started with `/test-mode nationality` off (step 12) and never asked one:
+    - **Posts** (`#yuri-yashin-signup`): your message is deleted, and then, with nine buttons
+      **Nationality**, **Platform**, **Platform ID**, **Availability**, **Driver Type**,
+      **Preferred Teams**, **Preferred Teammate**, **Lap Times** and **Notes**, since Yuri's
+      signup was asked a nationality (step 12: the switch stayed on, its flip refused at step 11):
       ```
       **Yuri Yashin** **<your name>** has requested a correction.
       Please select the parameter to correct (5-minute window):
@@ -700,7 +679,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       **Step 3 — Platform ID**
       Enter your platform username / gamertag.
       ```
-    - **Edits** step 34's message: its eight buttons are taken off, as the **Then** is written
+    - **Edits** step 34's message: its nine buttons are taken off, as the **Then** is written
       (`review_changes.take_choices_down`); no line.
     - **Log:** `<you> | the “Platform ID” button of Yuri Yashin's signup review | Correction requested: Platform ID`
 
@@ -774,20 +753,46 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
 40. Nobody is mid-signup, so the close asks no confirmation. Four approved drivers are not yet
     placed, so the season moves to Ongoing, placements rather than back to Ongoing
-    (`season_lifecycle_service.advance_on_window_close_on`).
+    (`season_lifecycle_service.advance_on_window_close_on`). With the window closed, the
+    nationality switch refused at step 11 is free again.
 
-    **Do:** `/signup close`
+    **Do**, one after another, each once the one before it has been answered:
+    1. `/signup close`
+    2. `/test-mode nationality`
+    3. `/test-mode nationality`
 
     **Expect:**
-    - **Ack:** `Closing signups`
-    - **Then:** `✅ Signups closed.`
-    - **Posts** (`#signup`): the message of step 6 is deleted, with its **Sign Up** button, and
-      `🔒 Signups are now closed.` is posted.
-    - **Log:**
-      ```
-      <you> | /signup close | Success
-        drivers returned to Not Signed Up: 0
-      ```
+    1. - **Ack:** `Closing signups`
+       - **Then:** `✅ Signups closed.`
+       - **Posts** (`#signup`): the message of step 6 is deleted, with its **Sign Up** button, and
+         `🔒 Signups are now closed.` is posted.
+       - **Log:**
+         ```
+         <you> | /signup close | Success
+           drivers returned to Not Signed Up: 0
+         ```
+    2. - **Ack:** `Turning test-mode nationality off`
+       - **Then:**
+         ```
+         ✅ Test-mode nationality: **OFF**.
+         The signup wizard does not ask it, and graphics draw no flag at all.
+         ```
+       - **Log:**
+         ```
+         <you> | /test-mode nationality | Success
+           test-mode nationality: off (was on)
+         ```
+    3. - **Ack:** `Turning test-mode nationality on`
+       - **Then:**
+         ```
+         ✅ Test-mode nationality: **ON**.
+         The signup wizard asks a fake driver's nationality.
+         ```
+       - **Log:**
+         ```
+         <you> | /test-mode nationality | Success
+           test-mode nationality: on (was off)
+         ```
 
 41. **`sign-up-bulk` refused, signups closed.** **Do:** `/test-mode roster sign-up-bulk`, and
     submit the form with:

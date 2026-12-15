@@ -6,7 +6,7 @@ APScheduler triggers:
   /test-mode toggle            — enable or disable test mode (state persists), a change on
                                  the change queue
   /test-mode nationality       — toggle whether the signup wizard asks a fake driver's
-                                 nationality
+                                 nationality, refused while signups are open
   /test-mode advance           — immediately execute the next pending phase
   /test-mode review            — show season/round/phase status summary (ephemeral)
   /test-mode set-former-driver — set or clear a driver's former-driver flag
@@ -187,7 +187,9 @@ class TestModeCog(commands.Cog):
 
         While test mode is active this switch stands in for the signup one: it decides whether
         a fake driver's signup wizard asks nationality, and so whether the graphics of a server
-        under test show flags, without the setting real signups run on being touched.
+        under test show flags, without the setting real signups run on being touched. It is
+        refused while a signup window is open, so that every driver signing up in one window is
+        asked the same questions; the refusal is the setting's check, not this command's.
         """
         config = await self.bot.config_service.get_server_config()
         if config is None or not config.test_mode_active:

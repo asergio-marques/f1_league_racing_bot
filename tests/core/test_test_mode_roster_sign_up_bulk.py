@@ -444,6 +444,14 @@ async def _nationality_switch_off(league) -> None:
     await league.write("UPDATE server_configs SET test_mode_nationality_required = 0")
 
 
+#: The fault named for a line giving a nationality while the switch is off: the switch cannot be
+#: turned on while signups are open, and the helper runs only then (#862).
+_NATIONALITY_WHILE_OFF = (
+    "a nationality is given, but `/test-mode nationality` is off. Leave it blank: the switch "
+    "cannot be changed while signups are open."
+)
+
+
 #: Each thing that refuses the helper, by what sets it up, the list pasted and a part of the
 #: refusal's words naming the fault ("⛔" alone where nothing but the refusal is fixed). Signup's
 #: own faults are named in the words its refusals elsewhere use.
@@ -469,7 +477,7 @@ _REFUSALS = [
         _alpha_holds_a_signup, SIGN_UPS, _ALPHA_HOLDS_A_SIGNUP, id="an ID that holds a signup",
     ),
     pytest.param(
-        _nationality_switch_off, SIGN_UPS, "/test-mode nationality",
+        _nationality_switch_off, SIGN_UPS, _NATIONALITY_WHILE_OFF,
         id="a nationality while the switch is off",
     ),
 ]
@@ -489,7 +497,8 @@ async def test_a_list_it_cannot_sign_up_is_refused_at_the_ask_writing_nothing(
     naming British. Admin submits Mock Alpha and Mock Beta. They are refused at once, seen by them
     alone, the fault named ("Signups" for the window, "not enabled" for the module off, "not
     configured", "slot", Mock Alpha's ID as Mock Zero's and not Mock Alpha's or as still holding the
-    signup of a deleted fake driver, `/test-mode nationality`); nothing is queued, no driver,
+    signup of a deleted fake driver, `/test-mode nationality` as off and to leave the nationality
+    blank, the switch not being changeable while signups are open); nothing is queued, no driver,
     signup or audit entry is written, the signup kept under Mock Alpha's ID staying the only one,
     and the log channel takes one line, the refusal's, naming Admin and the reason their reply
     gives. So too where Mock Alpha is already a fake driver under its ID at Unassigned: refused as

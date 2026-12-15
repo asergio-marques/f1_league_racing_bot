@@ -75,6 +75,10 @@ WINDOW_OPENS_FROM: dict[SeasonStage, SeasonStage] = {
     SeasonStage.ONGOING: SeasonStage.ONGOING_SIGNUPS,
 }
 
+#: The stages a signup window stands open in: the ones opening it moves to, so that the two cannot
+#: drift apart.
+SIGNUPS_OPEN_STAGES: frozenset[SeasonStage] = frozenset(WINDOW_OPENS_FROM.values())
+
 
 def uncommitted_seat_excluded(seat_alias: str = "ts") -> str:
     """SQL predicate: the seat *seat_alias* is not held by an uncommitted driver mid-season.
