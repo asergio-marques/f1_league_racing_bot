@@ -618,7 +618,9 @@ async def bot_packed_on(db: aiosqlite.Connection) -> dict[str, Any]:
     The sweep is a standing job armed while results is on, and the pack keeps module settings, so
     it keeps the sweep too: `/bot init` on the new server re-arms nothing, and an amendment left
     unapproved there would otherwise never lapse until a restart. It finds nothing to lapse while
-    no server is claimed, the amendments going with the rest of the pack. The id is handed back
+    no server is claimed: the pack is refused while a season is current, and a season cannot end
+    while one of its rounds is being amended (`amendment_writes.season_end_refusal`), so no
+    amendment is open when a pack runs. The id is handed back
     whether results is on or off; the pack ignores a kept id nothing armed. Core names the key it
     reads the ids under (`pack_service.KEPT_JOB_IDS`) and keeps the union of what the parts hand
     back.
