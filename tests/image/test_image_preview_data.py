@@ -235,6 +235,32 @@ class TestStandingsScatter:
                 f"qualifying of {count}: {qualifying_order}"
             )
 
+    @pytest.mark.xfail(strict=True, reason="#839: the penalty is added after the order is set")
+    def test_the_lead_lap_finishers_stand_in_order_of_their_total_time(self):
+        """#839 — a lead-lap finisher's total time, penalty included, grows down the table.
+
+        The game reports a total with its in-game penalty already added, and the order of the
+        classification follows that total. Adding a penalty after the order was set once drew
+        P3 a gap behind P4. The penalty must still be drawn, so dropping it does not pass.
+        """
+        from leaguebot.image.services.preview.image_preview_data import fabricate_race_rows
+        from leaguebot.results.models.session_result import OutcomeModifier
+
+        for count in range(1, 25):
+            race = fabricate_race_rows(self._drivers(count), {"Team": 900}, {}, sources=_SOURCES)
+            lead_lap = [
+                row
+                for row in race
+                if row.outcome is OutcomeModifier.CLASSIFIED and not row.laps_behind
+            ]
+            totals = [row.total_time_ms for row in lead_lap]
+            assert all(total is not None for total in totals), f"race of {count}: {totals}"
+            assert all(a < b for a, b in zip(totals, totals[1:])), f"race of {count}: {totals}"
+            if count >= 3:
+                assert any(row.ingame_time_penalties_ms for row in lead_lap), (
+                    f"race of {count}: no lead-lap finisher carries an in-game penalty"
+                )
+
     def test_a_small_field_is_not_forced_to_carry_a_disqualification(self):
         """The spec's own qualifier: none of the cases are fabricated into existence."""
         from leaguebot.results.models.session_result import OutcomeModifier
