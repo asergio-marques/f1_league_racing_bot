@@ -783,7 +783,7 @@ stop nobody yet holds the role to clear.
 
   **A fourth exception: the settings a league repairs itself with overtake a stopped head on the
   league lane.** They are of two kinds. The first is the four that let a league back into the bot:
-  the log channel, the interaction channel, the interaction role and the league admin role, which
+  the log channel, the interaction channel, the manager role and the league admin role, which
   the core specification's "How a change is carried out" and "Setting the bot up" name as a
   league's way back in when one of them is wrong or gone. The second is every setting that points
   the bot at a channel, the hub, the signup channel, a division's lineup, calendar, results,

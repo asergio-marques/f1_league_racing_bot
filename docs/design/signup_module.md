@@ -193,7 +193,7 @@ down (`test_the_closed_notice_is_kept_in_view_across_switching_signup_off_and_on
 windows, the seasons' copies and the wizard rows of held channels are kept too; the league's two
 roles are core's and stand (`test_disabling_signup_keeps_both_roles`).
 
-**What it narrows is the interaction role's and the league admin role's overwrite**, by a job of
+**What it narrows is the manager role's and the league admin role's overwrite**, by a job of
 its own after the save (`narrow_overwrites`), so that a switch-off that is refused or discarded
 leaves the channel as the module needs it. What it leaves on the channel is the signup
 specification's, "Enabling signup flow" (the disable bullet). `signup_channel_narrowed` holds the
@@ -906,7 +906,7 @@ Each is stated where it lives and pinned by the test named.
 |---|---|---|
 | A season has one open window | the index's comment in `001_baseline.sql` | `test_a_second_open_window_is_refused` |
 | The switch-off keeps the channel, the slots and settings, and the closed notice's place | `switch_off_on`'s docstring | `test_the_channel_is_kept_and_its_permissions_narrowed`, `test_time_slots_and_settings_stand_again_after_a_re_enable`, `test_the_closed_notice_is_kept_in_view_across_switching_signup_off_and_on` |
-| The switch-off leaves @everyone's deny, the bot's view and the base role's overwrite standing, and narrows only the interaction role and the league admin role | `signup_off_change`'s and `signup_channel_narrowed`'s docstrings | `test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_roles_posting` |
+| The switch-off leaves @everyone's deny, the bot's view and the base role's overwrite standing, and narrows only the manager role and the league admin role | `signup_off_change`'s and `signup_channel_narrowed`'s docstrings | `test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_roles_posting` |
 | A switch-on that does not go through leaves nothing of its restore on the channel | `module_switch_settings`' docstring | `test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set`, `test_a_save_that_faults_after_the_restore_takes_the_permissions_back` |
 | The switch-on sets the bot's overwrite before everyone's and takes back in reverse | `module_switch_settings`' docstring | `test_signup_switched_off_and_on_again_comes_back_on_with_the_bot_still_seeing_its_channel`, `test_a_restore_discord_refuses_part_way_leaves_signup_off_and_takes_back_what_it_set` |
 | The switch-on creates a configuration row only where none stands | `module_switch_settings`' docstring | `test_re_enabling_signup_keeps_a_standing_row` |

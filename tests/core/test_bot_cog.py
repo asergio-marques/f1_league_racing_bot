@@ -3162,7 +3162,6 @@ async def test_a_factory_reset_line_that_cannot_be_posted_goes_to_the_host_log(
     assert await _pending_rows(db_path) == 0
 
 
-@pytest.mark.xfail(strict=True, reason="#828: the documents still name `/bot interaction-role`")
 def test_nothing_current_names_a_withdrawn_bot_command():
     """The five setup commands became `/bot …` and `/bot-reset` was withdrawn (issue #247), and
     `/bot interaction-role` became `/bot manager-role` (issue #828).

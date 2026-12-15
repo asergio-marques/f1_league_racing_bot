@@ -365,7 +365,7 @@ declares every attribute the builder attaches (`framework.md`, "How the code is 
 
 | Group | Cog | Commands |
 |---|---|---|
-| `/bot` | `bot_cog` | `init`, `log-channel`, `interaction-channel`, `interaction-role`, `admin-role`, `base-role`, `driver-role`, `hub-channel`, `pack`, `factory-reset` |
+| `/bot` | `bot_cog` | `init`, `log-channel`, `interaction-channel`, `manager-role`, `admin-role`, `base-role`, `driver-role`, `hub-channel`, `pack`, `factory-reset` |
 | `/season` | `season_cog` | `setup`, `placements-review`, `config-review`, `status`, `cancel`, `abort`, `complete`, `rearm` |
 | `/division` | `division_cog` | `add`, `duplicate`, `delete`, `rename`, `amend`, `cancel`, `lineup-channel`, `calendar-channel`, `calendar-sync` |
 | `/round` | `round_cog` | `add`, `add-bulk`, `add-xml`, `amend`, `delete`, `cancel`, `rearm` |
@@ -447,7 +447,7 @@ Core's settings, each of kind `core.setting.<name>`:
 | Command | Overtakes a stop | Steps after the save |
 |---|---|---|
 | `/bot log-channel`, `/bot interaction-channel` | yes | none |
-| `/bot interaction-role`, `/bot admin-role` | yes | the hub's permissions set again |
+| `/bot manager-role`, `/bot admin-role` | yes | the hub's permissions set again |
 | `/bot base-role` | no | the modules told (`base_role_changed`), the hub's permissions, and the role granted to every driver where the season's configuration is fixed |
 | `/bot driver-role` | no | the role granted to every driver where the season's configuration is fixed, with the signup module off to drivers holding a confirmed placement |
 | `/bot hub-channel` | yes | the old hub stood down and the new one's permissions set, then the panel's refresh asked |
