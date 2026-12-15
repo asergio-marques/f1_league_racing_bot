@@ -855,7 +855,7 @@ held or turns itself off, it hands core's writer the hook (`cancellation_notices
 | `round_leads_read` | `round_start.submission_leads` | answers the submission's lead for every round, whatever results' switch ("The round's `results` job") |
 | `round_armed` | `round_start.round_armed` | answers the submission's lead for an amended round, whatever results' switch |
 | `pending_steps_read` | `test_mode_steps.pending_steps` | a round's submission for `/test-mode advance`, and with results off each round not yet run's start |
-| `round_progress_read` | `round_progress.round_progress` | hands, for each round, "Results" with the round's stage in words and, from the submission's opening, each session as in, pending or not held, read from `session_results` alone and named as the results review names them; before the opening the submission is the one step; with results off, each round's start alone |
+| `round_progress_read` | `round_progress.round_progress` | hands, for each round, "Results" with the round's stage and, from the submission's opening, each session's state, read from `session_results` alone; before the opening the submission is the one step; with results off, each round's start alone (what a league reads is the core specification's "The ongoing states") |
 | `in_memory_state_cleared` | `review_state.clear_held_reviews` | the reviews held in memory |
 | the six delete and pack hooks | see "The database" | — |
 

@@ -328,7 +328,10 @@ the named permissions, which each part states its channels' needs from, `Need`, 
 way out a module gives beside a permission, with `ways_out_of` and `other_ways_out`, which find and
 word it, and `attaching`, which adds Attach Files to them where a picture attaches a file). The
 change queue's vocabulary and `Refused` are the framework's models (`framework.md`, "How the code is
-laid out"). `round_progress.py` holds the records a module answers `round_progress_read` with: `RoundProgress` (its heading, its own word for the round, its steps and its sessions), `StepProgress`, `StepState` (done, pending, passed over, in hand) and `SessionProgress` and `SessionState`, as `RoundLead` is the plain record of a timer; they name no module and no kind of timer.
+laid out"). `round_progress.py` holds the records a module answers `round_progress_read` with: `RoundProgress`
+(its heading, its own word for the round, its steps and its sessions), `StepProgress`, `StepState`
+(done, pending, passed over, in hand), `SessionProgress` and `SessionState`, as `RoundLead` is the
+plain record of a timer; they name no module and no kind of timer.
 
 **Core's helpers** (`core/utils/`) are the tier guards (`channel_guard.py`), the season-stage gate
 (`season_gate.py`), the team choices a command's autocomplete offers (`team_autocomplete.py`),
@@ -986,6 +989,22 @@ driver pass and final mark (and, but for a season not yet raced, the history) ar
 `end` save (their docstrings). A cancel of a season not yet raced is the abort's change, asked with
 the command it came from: the payload's `command` picks the stages it judges and the words it uses.
 
+**The status is core's layout over each module's progress.** What a league reads is the core
+specification's ("The ongoing states"). A module hands back, for each round, a `RoundProgress`
+through `round_progress_read`: its own heading, its own word for where the round stands and its
+steps, each keyed by the kind of job it is armed under. Core writes every step's and session's
+mark, each module's heading and word carrying its own emoji, and names no kind of timer. Core
+judges a step with no timer from the `(round, kind)` pairs the scheduler holds; a module marks
+only what the scheduler cannot know, a step asked of the change queue and not yet run (in hand),
+which counts as holding its timer. A step left to the advance is the one judgement core makes by a
+lead's mark (`left_to_advance` from `round_leads_read`) and the module switches, never by a kind.
+In a cancelled division core reads every step not done as passed over, whatever the module handed
+back: the cancellation removed those timers on purpose, so the step is no loss, and a remedy that
+re-armed it would undo part of the cancellation (`_module_line`'s docstring). The text is built as
+blocks apart by blank lines and split by `chunk_message(records=True)`, so that no round is parted
+from its steps. The cog reads the flag and the rounds through the service
+(`architecture.md`, "What each part may do").
+
 ---
 
 ## The driver profile and its accounts
@@ -1213,24 +1232,11 @@ the steps passed over at one `now`, for the reason its docstring gives. Each mod
 pending steps through `pending_steps_read`, and core orders them by `STEP_ORDER`. The step for each
 kind of a round's job is signed up on `AdvanceSteps`; `run_advance_step` takes the round's job of
 that kind down before it runs the step, so a step that raises leaves no job to ask it again. The
-status (`season_progress.build_season_status`) lays out the divisions and rounds and asks the
-modules' progress through `round_progress_read`. A round called off (cancelled and not ended not
-held) is read too, its division not cancelled: its clean-ups as for any ended round, and beside
-them the steps whose kind is one of `kept_kinds`, so that advance offers a notice still owed, while
-the status lists a called-off round as one line and asks the modules nothing of it; the modules'
-own steps judge whether the notice is given. A round ended not
-held is not read so: its timers are those of any round raced.
-
-**The status is core's layout over each module's progress.** A module hands back, for each round,
-a `RoundProgress` of its own heading, its own word for where the round stands and its steps, each
-keyed by the kind of job it is armed under; core writes every step's and session's mark, each
-module's heading and word carrying its own emoji, and names no kind of timer. Core judges a step
-with no timer from the `(round, kind)` pairs the scheduler holds; a module marks only what the
-scheduler cannot know, a step asked of the change queue and not yet run (in hand), which counts as
-holding its timer. A step left to the advance is the one judgement core makes by a lead's mark (`left_to_advance` from `round_leads_read`) and the
-module switches, never by a kind. The text is built as blocks apart by blank lines and split by
-`chunk_message(records=True)`, so that no round is parted from its steps. The command reads the
-test-mode flag through the service, for a cog holds no database code.
+status reads the same rounds (see "The season lifecycle"). A round called off (cancelled and not
+ended not held) is read too, its division not cancelled: its clean-ups as for any ended round, and
+beside them the steps whose kind is one of `kept_kinds`, so that advance offers a notice still
+owed; the modules' own steps judge whether the notice is given. A round ended not held is not read
+so: its timers are those of any round raced.
 
 **A saved state is a copy of the whole database, restored at start-up.** `backup_service` copies
 through SQLite's backup API, and a restore is staged, then swapped in by `main()` before any service
