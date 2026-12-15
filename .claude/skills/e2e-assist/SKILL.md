@@ -57,7 +57,8 @@ Read `tests/e2e/README.md` first, then the spec.
    out in every later command, the report's and the bot's alike. Never compute it again: a minute
    turning over between two calls splits the run across two logs.
 
-3. **Create the report** (see "The report") with its header and an empty step table. Read the
+3. **Create the report** (see "The report") with its header and an empty step table, and agree
+   the steps to skip (see "What is checked, and what is skipped"). Read the
    spec's earlier reports in `~/e2e-tests/reports/` to compare against.
 4. **Check the channels:** `channels`. Tell the maintainer about any channel the spec's
    Fixture names that does not exist, leaving out those the spec itself creates. `00-base`
@@ -135,10 +136,33 @@ channel it has no permission for. The maintainer pastes or screenshots those. A 
 clears every ephemeral reply on the maintainer's screen, so collect them before any reload (see
 "Each step"): once reloaded, a reply nobody pasted is gone, and its step cannot be checked.
 
+## What is checked, and what is skipped
+
+These hold for every spec (decided by the maintainer, 2026-12-12, during `06-settings`):
+
+- **The acknowledgement is never checked.** The change queue's first answer
+  (`⏳ <doing>. This message will be updated …`) is replaced by the outcome within a second, and
+  nobody can catch it. Check the outcome and the log line. Do not ask for the acknowledgement, and
+  do not note it as missing.
+- **A step that only checks a refusal's wording is skipped**: one whose point is that a refusal
+  gives one reason rather than another. A step is worth running where it shows a useful outcome on
+  success or a useful error on failure.
+- **Keep a step whose refusal shows a setting took effect**, such as a command refused in the old
+  interaction channel once the channel has moved. It checks an outcome, not wording.
+- **A step that repeats one already passed** is skipped too, in this spec or in an earlier one:
+  the same principle, from the same state, through the same command.
+
+At set-up, before step 1, go through the spec and list the steps to skip, whole or in part, with
+the reason for each, and confirm the list with the maintainer. A refusal changes nothing, so no
+later step depends on a skipped one; a step that changes state, or puts it back for Discord's
+sake, is never skipped, even where it repeats another. Record the list and the maintainer's word
+in the report, and give each skipped step a row: `skipped`, and why. #827 reworks the specs to
+these rules; until it lands, the specs still carry such steps.
+
 ## Each step
 
-The maintainer no longer sees the log. Where a step has them act the moment a line appears, as
-`08-recovery.md` does on `Logged in as`, watch for it and tell them at once:
+The maintainer no longer sees the log. Where a step has them act the moment a line appears, watch
+for it and tell them at once:
 
 ```bash
 timeout 300 tail -n +<next line> -f ~/e2e-tests/logs/<run>.log | grep -m1 -F "<the line>"
@@ -147,7 +171,8 @@ timeout 300 tail -n +<next line> -f ~/e2e-tests/logs/<run>.log | grep -m1 -F "<t
 When the maintainer says a step is done:
 
 - Run `new --download`, and read the new log lines.
-- Check every reply and post against the text the step quotes, **word for word**. Report each
+- Check every reply and post against the text the step quotes, **word for word**, the
+  acknowledgement apart (see above). Report each
   step as "Step N: pass", or name the step and quote what was expected and what was posted. A
   post the step expects that never appeared is a failure. If nothing new was posted, say so;
   never assume a step passed.
