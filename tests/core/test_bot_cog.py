@@ -1795,11 +1795,20 @@ _ENDS_UNNAMED = "End it first."
 @pytest.mark.parametrize(
     "status, stage, shown, ending",
     [
+        pytest.param(
+            "SETUP", "CONFIGURATION", "Configuration", _ENDS_BY_ABORT, id="configuration"
+        ),
         pytest.param("SETUP", "WAITING", "Waiting", _ENDS_BY_ABORT, id="waiting"),
         pytest.param("SETUP", "SIGNUPS", "Signups", _ENDS_BY_CANCEL, id="signups"),
+        pytest.param("SETUP", "PLACEMENTS", "Placements", _ENDS_BY_CANCEL, id="placements"),
+        pytest.param("ACTIVE", "ONGOING", "Ongoing", _ENDS_BY_COMPLETE_OR_CANCEL, id="ongoing"),
         pytest.param(
             "ACTIVE", "ONGOING_SIGNUPS", "Ongoing, signups open", _ENDS_BY_COMPLETE_OR_CANCEL,
             id="ongoing-signups-open",
+        ),
+        pytest.param(
+            "ACTIVE", "ONGOING_PLACEMENTS", "Ongoing, placements", _ENDS_BY_COMPLETE_OR_CANCEL,
+            id="ongoing-placements",
         ),
         pytest.param(
             "ACTIVE", "PENDING_COMPLETION", "Pending completion", _ENDS_BY_COMPLETE,
@@ -1811,13 +1820,15 @@ _ENDS_UNNAMED = "End it first."
 async def test_bot_pack_is_refused_while_a_season_is_current_and_is_recorded(
     tmp_path, status, stage, shown, ending, when
 ):
-    """Season 3 is current: Waiting, in its Signups, Ongoing with its signups open, Pending
+    """Season 3 is current: in Configuration, Waiting, in its Signups or Placements, in any of
+    the three ongoing stages (Ongoing; Ongoing, signups open; Ongoing, placements), Pending
     completion, or holding no stage at all. The reply names the season and its stage as the
     specification names it ("stage: Waiting", "stage: Ongoing, signups open"; a missing stage
     reads "no stage", #835), then only the command that ends the season at that stage (#867):
-    `/season abort` while Waiting, `/season cancel` in its Signups, `/season complete` once
-    every round is finished or `/season cancel` while Ongoing, `/season complete` alone while
-    Pending completion, and no command at all for a season with no stage. The refusal is
+    `/season abort` in Configuration or Waiting, `/season cancel` in its Signups or Placements,
+    `/season complete` once every round is finished or `/season cancel` in any ongoing stage,
+    `/season complete` alone while Pending completion, and no command at all for a season with
+    no stage. The refusal is
     recorded in the log channel with the same reason (#482), and nothing is cleared.
 
     *command*: the season is current when the admin runs /bot pack, which is refused at once,
