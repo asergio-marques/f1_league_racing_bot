@@ -1,6 +1,34 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-15 — v14.27.0 → v14.27.1: PATCH — the interaction role is called the manager role (issue #828)]
+  Version change    : 14.27.0 → 14.27.1
+  Bump rationale    : PATCH, sized by how much it matters: the owner's decision of 2026-12-15 on
+                      #828 renames the role a league manager holds, in the bot, the README and the
+                      specifications, and the constitution follows in wording only. No rule
+                      changes: the tiers, the four settings and the channels opened to the role
+                      stand as they were.
+
+  Modified sections :
+    - Principle I: the league manager tier is held by the configured manager role; the four
+      settings name the manager role; a channel the bot opens to the manager role is opened to
+      the league admin role on the same terms.
+    - Scope, item 10 (penalty adjudication and appeals): appeals are open to manager-role
+      members.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Deliberately NOT changed:
+    - The interaction channel keeps its name.
+    - The sync impact reports below, a historical record, still say "interaction role".
+  Templates checked : .specify/templates/*.md name no role — no change needed.
+  Documents to follow: the core, signup, results and steward specifications, the README, the
+                      how-to guides and the design files already say so on this branch.
+  Deferred / TODO   : none.
+-->
+<!--
+SYNC IMPACT REPORT
+==================
 [2026-12-15 — v14.26.0 → v14.27.0: MINOR — a factory reset cancelled or lapsed with nothing configured is recorded in the host's log (issue #830)]
   Version change    : 14.26.0 → 14.27.0
   Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-12-14 on
@@ -5841,7 +5869,7 @@ them. **Both tiers are Discord roles the league configures.** A Discord permissi
 be a route to either, save the single exception stated below. One command stands outside
 both tiers, the factory reset, as stated below.
 
-1. **Tier 2 — league manager**: held by the configured **interaction role**, or by the league
+1. **Tier 2 — league manager**: held by the configured **manager role**, or by the league
    admin role. A league manager runs the league: seasons, divisions, rounds, tracks, teams,
    drivers and seats; the configuration of every module and the artwork it draws from; the
    channels each division posts to; and the results, standings, verdicts, check-ins and
@@ -5856,10 +5884,10 @@ both tiers, the factory reset, as stated below.
    every command that destroys what a league is built from where nothing puts it back.
 
 The league admin role MUST carry the league manager tier within it: a member holding it
-commands the bot without also holding the interaction role. Where this constitution does not
+commands the bot without also holding the manager role. Where this constitution does not
 state a tier, the command is a league manager's.
 
-**The four settings** — interaction role, league admin role, interaction channel, log channel
+**The four settings** — manager role, league admin role, interaction channel, log channel
 — are set by the initialisation command and by four commands that each change one of them.
 **Those five commands alone** MUST additionally accept Discord's Administrator permission in
 place of the league admin role, and MUST run from any channel. They repair the settings every
@@ -5894,7 +5922,7 @@ Bot* switch off, is a requirement of installation.
 
 A tier governs the **action**, not only the command. Where the bot offers an action through a
 button of its own, that button MUST ask the tier its action belongs to, which may be higher
-than the tier of the command that posted it. A channel the bot opens to the interaction role
+than the tier of the command that posted it. A channel the bot opens to the manager role
 MUST be opened to the league admin role on the same terms, so that a league admin can read
 what they are entitled to act upon. A button offered to a driver in their own channel MUST
 ask nothing, a driver needing no role.
@@ -6117,7 +6145,7 @@ domains are formally in-scope as of this version:
    division, tiebreaking, and derivation of current and final standings.
 10. **Penalty adjudication and appeals**: application of post-race penalties (time
     penalties, disqualifications) via a stewards workflow, posting of penalty decisions
-    to a dedicated channel, and a second-level appeals process allowing interaction-role
+    to a dedicated channel, and a second-level appeals process allowing manager-role
     members to contest a penalty, resolved by a league manager.
 11. **Driver attendance management**: round RSVP check-in flow, reserve distribution at
     the RSVP deadline, attendance tracking once round results are submitted, attendance
@@ -9448,4 +9476,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.27.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-15
+**Version**: 14.27.1 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-15
