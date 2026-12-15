@@ -29,7 +29,9 @@ its half-hour ("Leave it while stuck"). One change at a time already stops two s
 together, so no stage claim is taken on this path.
 
 **A stage's Approve waits for the stage to be shown**: it is refused while the amendment's lane
-holds a staging or a confirmation in hand (`staging_in_hand`, C56a), whichever stage it is.
+holds a staging or a confirmation in hand (`staging_in_hand`, C56a), whichever stage it is; the
+appeals stage's asks it through `approval_wait_refusal`, as the round's own appeals approval does
+(#783).
 
 **The release and everything the rebuild writes are saved together**, so a stop after the release
 leaves no standings or attendance owed. Once that save is made the amendment can no longer be
@@ -130,7 +132,9 @@ from leaguebot.results.services.review.review_posting import (
     plan_division_posts,
     posting_steps,
 )
-from leaguebot.results.services.review.review_confirm_change import STAGING_IN_HAND, staging_in_hand
+from leaguebot.results.services.review.review_confirm_change import (
+    STAGING_IN_HAND, approval_wait_refusal, staging_in_hand,
+)
 from leaguebot.results.services.submission.submission_steps import drop_choices_on
 from leaguebot.results.services.standings.standings_service import cascade_recompute_from_round_on
 from leaguebot.results.services.review.verdict_announcement_service import (
@@ -458,8 +462,9 @@ def amendment_stage_changes(
         refusal = await _open_refusal(ctx.db_path, round_id, now(), reports_stage=False)
         if refusal is None and await _in_hand(ctx, APPEALS_KIND, round_id):
             refusal = _AMENDMENT_NOT_OPEN
-        if refusal is None and await staging_in_hand(ctx.db_path, round_id, amendment=True):
-            refusal = STAGING_IN_HAND
+        if refusal is None:
+            # An amendment's approval question is in memory alone: none to be replaced.
+            refusal = await approval_wait_refusal(ctx.db_path, round_id, None, amendment=True)
         return Verdict.go() if refusal is None else Verdict.refuse(refusal)
 
     async def names_not_discarded(ctx: StepContext) -> bool:
