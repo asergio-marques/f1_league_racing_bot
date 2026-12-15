@@ -493,12 +493,13 @@ approved on the league lane:
   row names only the question the appeals review holds and a staging, a replacement or a restart's
   put-back never takes stage one's deleted message for the one to delete. A restart's put-back
   (`appeals_open_change`) deletes an old appeals question from the row after the new prompt stands.
-- **A replaced question is deleted after the new one is up**, on both stages: the confirm job
-  posts the new question and records it, and `withdraw_approval`, a step of its own, then deletes
-  the parts of the one it replaced, so that a post Discord refuses leaves the old question standing
-  and a deletion it refuses stops the lane with both standing until Retry. Staging and Make Changes
-  withdraw at once, since nothing replaces the question there. The old one's Approve is refused
-  meanwhile, since its id is no longer the recorded one.
+- **A replaced question is withdrawn by a step after the new one is up**, on both stages, in the
+  order `architecture.md` gives ("Posts are remembered") and with what a league sees as the results
+  specification says it ("Penalties and appeals are settled in the submission channel"). Results'
+  own shape: the confirm job posts the new question and records it, and `withdraw_approval` is a
+  step of that change; staging and Make Changes withdraw at once, since nothing replaces the
+  question there; and the old question's Approve is refused by its id, which is no longer the
+  recorded one.
 
 An amendment's review is the same review, held in the amendment's channel, with its stages
 approved by `amendment_stage_changes`.
