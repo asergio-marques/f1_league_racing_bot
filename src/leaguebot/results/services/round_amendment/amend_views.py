@@ -27,7 +27,7 @@ class AmendCancelView(LeagueView):
     """The **Cancel Amendment** button on an amendment's opening message.
 
     The member who opened the amendment, or anyone holding the league manager tier, may press it
-    (reading `interaction_role` by hand tested that role alone, so a league admin without it was
+    (reading the manager role by hand tested that role alone, so a league admin without it was
     refused a button they are entitled to press). The press asks the queue for the cancellation
     and is acknowledged privately as under way; whether the amendment can still be cancelled is
     the change's check, judged at the press and again when the change runs:
