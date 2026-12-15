@@ -18,6 +18,7 @@ import aiosqlite
 import discord
 
 from leaguebot.attendance.models.attendance import SanctionKind
+from leaguebot.attendance.services.scoring import attendance_scoring
 from leaguebot.framework.utils.hooks import AwaitedHook
 from leaguebot.framework.db.database import get_connection
 from leaguebot.framework.models.change import StepFailedOnDiscord
@@ -477,25 +478,12 @@ async def _sheet_rows(
     reads them once for the sheet's rows and its picture; none reads them here.
     """
     current = await round_facts_on(db, round_id)
-    number_of = {
-        rnd.id: rnd.round_number for rnd in await division_rounds_in_order_on(db, division_id)
-    }
-    cursor = await db.execute(
-        """
-        SELECT round_id, driver_profile_id, total_points_after FROM driver_round_attendance
-        WHERE division_id = ? AND total_points_after IS NOT NULL
-        """,
-        (division_id,),
+    # Each driver's total at their latest scored round up to this one; an unreadable round gives
+    # none.
+    latest = (
+        {} if current is None
+        else await attendance_scoring.latest_totals_on(db, division_id, current.round_number)
     )
-    # Each driver's total at their latest scored round up to this one.
-    latest: dict[int, tuple[int, int]] = {}
-    for row in await cursor.fetchall():
-        number = number_of.get(int(row["round_id"]))
-        if current is None or number is None or number > current.round_number:
-            continue
-        profile_id = int(row["driver_profile_id"])
-        if profile_id not in latest or number > latest[profile_id][0]:
-            latest[profile_id] = (number, row["total_points_after"])
     if holders is None:
         holders = await TeamService.seat_holders_on(db, division_id)
     seated = {driver.profile_id for driver in holders if not driver.is_reserve}
@@ -510,7 +498,7 @@ async def _sheet_rows(
             "driver_profile_id": profile_id,
             "discord_user_id": account,
             "test_display_name": name,
-            "total_points_after": latest[profile_id][1] if profile_id in latest else 0,
+            "total_points_after": latest[profile_id].total if profile_id in latest else 0,
             "seat": seat_of.get(profile_id),
             "sanction": sanctions.get(profile_id),
         }

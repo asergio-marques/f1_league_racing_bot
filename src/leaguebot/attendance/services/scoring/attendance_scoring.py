@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, NamedTuple
 
 import aiosqlite
 
@@ -20,7 +20,10 @@ from leaguebot.attendance.models.attendance import NO_ANSWER, CheckInAnswer, Par
 from leaguebot.framework.db.database import get_connection
 from leaguebot.core.models.round import RoundStatus
 from leaguebot.core.services.drivers.team_service import TeamService
-from leaguebot.core.services.seasons.season_service import division_round_states_on
+from leaguebot.core.services.seasons.season_service import (
+    division_round_states_on,
+    division_rounds_in_order_on,
+)
 from leaguebot.results.services.standings.standings_service import profiles_with_a_result_in_round_on
 
 
@@ -427,6 +430,46 @@ async def called_to_check_in(
         for profile_id in profile_ids
         if profile_id in names
     ]
+
+
+class LatestTotal(NamedTuple):
+    """A driver's total and the round it was recorded at, as `latest_totals_on` gives them."""
+
+    round_id: int
+    total: int
+
+
+async def latest_totals_on(db, division_id: int, up_to_number: int) -> dict[int, LatestTotal]:
+    """Each driver's total at their latest scored round of the division numbered at most
+    *up_to_number*, by profile id; a driver with no scored round up to it is absent.
+
+    A round is scored where its row carries a ``total_points_after``. The total is the driver's
+    **latest** up to the round, whether or not they raced it: a full-time driver is scored at
+    every round, a reserve only at the rounds they were placed into a seat for. The one reader of
+    a driver's total as the sheet shows it: the sheet (`attendance_sheet`), the sanctions owed
+    (`attendance_sanctions`) and the warnings' projection (`sanction_warnings`) all read it here,
+    so that all three agree. The division's rounds, in order, are core's to give. Reads only.
+    """
+    number_of = {
+        rnd.id: rnd.round_number for rnd in await division_rounds_in_order_on(db, division_id)
+    }
+    cursor = await db.execute(
+        """
+        SELECT round_id, driver_profile_id, total_points_after FROM driver_round_attendance
+        WHERE division_id = ? AND total_points_after IS NOT NULL
+        """,
+        (division_id,),
+    )
+    latest: dict[int, tuple[int, LatestTotal]] = {}
+    for row in await cursor.fetchall():
+        round_id = int(row["round_id"])
+        number = number_of.get(round_id)
+        if number is None or number > up_to_number:
+            continue
+        profile_id = int(row["driver_profile_id"])
+        if profile_id not in latest or number > latest[profile_id][0]:
+            latest[profile_id] = (number, LatestTotal(round_id, row["total_points_after"]))
+    return {profile_id: found for profile_id, (_number, found) in latest.items()}
 
 
 async def latest_scored_round(db, division_id: int) -> int | None:
