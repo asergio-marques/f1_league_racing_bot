@@ -286,7 +286,7 @@ async def clean_discord(
                 outcome.faults.append(f"#{channel.name} could not be cleared: {exc}")
         outcome.done += 1
 
-    await report(_finished(outcome))
+    await report(finished_report(outcome))
     for fault in outcome.faults:
         log.warning("factory reset: %s", fault)
     log.info(
@@ -334,7 +334,8 @@ def _progress(outcome: CleanOutcome, doing: str) -> str:
     )
 
 
-def _finished(outcome: CleanOutcome) -> str:
+def finished_report(outcome: CleanOutcome) -> str:
+    """The closing report of a finished clean-up, held to one Discord message."""
     lines = [
         f"✅ Factory reset: Discord cleaned up — {outcome.channels_deleted} channel(s) "
         f"deleted and {outcome.messages_deleted} of the bot's message(s) deleted, across "

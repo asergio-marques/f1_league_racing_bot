@@ -544,7 +544,6 @@ async def test_progress_names_each_channel_before_it_is_worked():
     assert not any(text.startswith("✅") for text in reports)
 
 
-@pytest.mark.xfail(strict=True, reason="#872: finished_report is not yet public")
 async def test_a_channel_that_cannot_be_cleaned_is_reported_and_skipped():
     locked = _Channel(10, "locked", fail=_forbidden())
     mine = _Message(BOT_ID, timedelta(days=1))
@@ -572,7 +571,6 @@ async def test_a_channel_no_longer_there_is_passed_over():
     assert (outcome.done, outcome.channels_deleted, outcome.faults) == (2, 0, [])
 
 
-@pytest.mark.xfail(strict=True, reason="#872: finished_report is not yet public")
 def test_the_final_report_fits_one_discord_message():
     outcome = factory_reset_service.CleanOutcome(total=50, faults=["x" * 400] * 40)
 
