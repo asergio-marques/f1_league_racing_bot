@@ -706,7 +706,7 @@ async def test_who_may_answer_a_signup_wizard(tmp_path, who, owner, test_mode, m
     signing up, and Mock Alpha, a fake driver, at Pending Signup Completion; test mode on or off
     as the case says. `may_answer` is asked whether *who* may answer the wizard of *owner*,
     handed the configuration service and the driver service the wizard's views are handed: Kimi
-    himself, the league admin Admin (77), a league manager holding the interaction role alone, or
+    himself, the league admin Admin (77), a league manager holding the manager role alone, or
     a member holding neither. The driver may answer their own wizard; a league admin may answer a
     fake driver's while test mode is on, and nobody else may answer anyone's."""
     from leaguebot.signup.services.signup_views import may_answer

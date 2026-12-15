@@ -62,7 +62,7 @@ SERVER_ID = 12408
 INTERACTION_CHANNEL_ID = 100
 LOG_CHANNEL_ID = 101
 MEMBER_ID = 4242
-#: The league's two tier roles: the interaction role is the league manager's.
+#: The league's two tier roles: the manager role is the league manager's.
 MANAGER_ROLE_ID = 900
 ADMIN_ROLE_ID = 901
 
@@ -555,7 +555,7 @@ async def seed_server(db_path: str) -> None:
     """The league's server, set up with its interaction and log channels."""
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, league_admin_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, league_admin_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, ?, ?, ?, ?)",
             (SERVER_ID, MANAGER_ROLE_ID, ADMIN_ROLE_ID, INTERACTION_CHANNEL_ID, LOG_CHANNEL_ID),
         )
@@ -631,7 +631,7 @@ def _stub_discord(bot: Any, *, real_config: bool = False) -> None:
             server_id=SERVER_ID,
             log_channel_id=LOG_CHANNEL_ID,
             interaction_channel_id=INTERACTION_CHANNEL_ID,
-            interaction_role_id=MANAGER_ROLE_ID,
+            manager_role_id=MANAGER_ROLE_ID,
             league_admin_role_id=ADMIN_ROLE_ID,
             hub_channel_id=hub_channel_id,
         )
@@ -783,7 +783,7 @@ def member(member_id: int = MEMBER_ID, display_name: str = "Admin",
 def tier_member(tier: str | None, *, member_id: int = MEMBER_ID, display_name: str = "Admin",
                 name: str = "Admin#0001") -> Any:
     """A member of the league's server holding the league admin role (*tier* "admin"), the league
-    manager's interaction role ("manager"), or neither (None)."""
+    manager's manager role ("manager"), or neither (None)."""
     held = {"admin": [ADMIN_ROLE_ID], "manager": [MANAGER_ROLE_ID], None: []}[tier]
     person = MagicMock(spec=discord.Member)
     person.id = member_id

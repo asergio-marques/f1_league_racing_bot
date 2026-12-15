@@ -51,7 +51,7 @@ def _role() -> MagicMock:
 def _config() -> ServerConfig:
     return ServerConfig(
         server_id=1,
-        interaction_role_id=MANAGER_ROLE,
+        manager_role_id=MANAGER_ROLE,
         league_admin_role_id=444,
         interaction_channel_id=CHANNEL,
         log_channel_id=333,
@@ -65,7 +65,7 @@ def _interaction() -> MagicMock:
     interaction = MagicMock()
     interaction.guild_id = 1
     interaction.channel_id = CHANNEL
-    # The tier guard admits a Member holding the interaction role, in the interaction
+    # The tier guard admits a Member holding the manager role, in the interaction
     # channel, and nothing else — so the user has to satisfy both for the command body to
     # be reached at all.
     interaction.user = MagicMock(spec=discord.Member)

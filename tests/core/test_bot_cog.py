@@ -77,7 +77,7 @@ _INIT_ACKNOWLEDGED = (
 _INIT_SAVED = (
     "✅ Bot configuration saved!\n"
     "**League admin role**: <@&444>\n"
-    "**Interaction role**: <@&222>\n"
+    "**Manager role**: <@&222>\n"
     "**Interaction channel**: <#111>\n"
     "**Log channel**: <#{log}>"
 )
@@ -93,7 +93,7 @@ _DRIVER_RESTART = (
 _ALREADY_CONFIGURED = (
     "⚠️ This server is already configured, and `/bot init` runs once.\n"
     "To change a setting use `/bot log-channel`, `/bot interaction-channel`, "
-    "`/bot interaction-role` and `/bot admin-role`.\n"
+    "`/bot manager-role` and `/bot admin-role`.\n"
     "To move the league to another server, use `/bot pack` first."
 )
 
@@ -101,6 +101,7 @@ _ALREADY_CONFIGURED = (
 _ANOTHER_SERVER = (
     "⛔ This bot already serves the league on another server. One bot serves one league."
 )
+
 
 def _unwrap(cmd):
     """Strip `bot_setup_only` and return the command body.
@@ -126,7 +127,7 @@ async def _seed_config(db_path: str, *, test_mode: int = 1) -> None:
     """
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id, league_admin_role_id, "
             "test_mode_active, weather_module_enabled, signup_module_enabled) "
             "VALUES (?, ?, ?, ?, ?, ?, 1, 1)",
@@ -251,7 +252,7 @@ async def _ask_init(
     cog, interaction, *, admin_name: str = "Stewards", interaction_channel: int = CONFIGURED_CHANNEL,
     log_channel: int = CONFIGURED_LOG,
 ) -> None:
-    """Run `/bot init` through *interaction* with the configured interaction role and league admin
+    """Run `/bot init` through *interaction* with the configured manager role and league admin
     role (the latter named *admin_name*), *interaction_channel* and *log_channel*."""
     admin_role = _role(CONFIGURED_ADMIN_ROLE)
     admin_role.name = admin_name
@@ -268,7 +269,7 @@ def _init_line(*, admin_name: str = "Stewards", named: str = None, log_channel: 
     return (
         f"{named or _NAMED} | /bot init | Success\n"
         f"  league admin role: {admin_name} (`<@&{CONFIGURED_ADMIN_ROLE}>`)\n"
-        f"  interaction role: Stewards (`<@&{CONFIGURED_ROLE}>`)\n"
+        f"  manager role: Stewards (`<@&{CONFIGURED_ROLE}>`)\n"
         f"  interaction channel: <#{interaction_channel}>\n"
         f"  log channel: <#{log_channel}>"
     )
@@ -276,7 +277,7 @@ def _init_line(*, admin_name: str = "Stewards", named: str = None, log_channel: 
 
 
 async def test_bot_init_configures_an_unconfigured_server(tmp_path):
-    """No server is claimed yet. An administrator runs `/bot init` with the interaction role, the
+    """No server is claimed yet. An administrator runs `/bot init` with the manager role, the
     league admin role, the interaction channel and the log channel. They are answered at once with
     the queue's acknowledgement, and nothing is claimed until the queue runs the change; then the
     server is the league's, holding the four settings."""
@@ -295,7 +296,7 @@ async def test_bot_init_configures_an_unconfigured_server(tmp_path):
 
     assert await bot.config_service.get_league_server_id() == SERVER_ID
     row = await _row(db_path)
-    assert row["interaction_role_id"] == CONFIGURED_ROLE
+    assert row["manager_role_id"] == CONFIGURED_ROLE
     assert row["league_admin_role_id"] == CONFIGURED_ADMIN_ROLE
     assert row["interaction_channel_id"] == CONFIGURED_CHANNEL
     assert row["log_channel_id"] == CONFIGURED_LOG
@@ -319,7 +320,7 @@ async def test_bot_init_is_audited_with_the_four_settings(tmp_path):
     assert row["division_id"] is None
     new = {
         "server_id": SERVER_ID,
-        "interaction_role_id": CONFIGURED_ROLE,
+        "manager_role_id": CONFIGURED_ROLE,
         "league_admin_role_id": CONFIGURED_ADMIN_ROLE,
         "interaction_channel_id": CONFIGURED_CHANNEL,
         "log_channel_id": CONFIGURED_LOG,
@@ -586,7 +587,7 @@ async def test_bot_init_refuses_a_second_run_and_names_the_four_commands(tmp_pat
     assert reply == _ALREADY_CONFIGURED
 
     row = await _row(db_path)
-    assert row["interaction_role_id"] == CONFIGURED_ROLE
+    assert row["manager_role_id"] == CONFIGURED_ROLE
     assert row["league_admin_role_id"] == CONFIGURED_ADMIN_ROLE
     assert row["interaction_channel_id"] == CONFIGURED_CHANNEL
     assert row["log_channel_id"] == CONFIGURED_LOG
@@ -669,7 +670,7 @@ async def test_a_pack_frees_the_server_for_another(tmp_path):
     assert await bot.config_service.get_league_server_id() == SERVER_ID + 1
     async with get_connection(db_path) as db:
         [row] = [dict(r) for r in await (await db.execute("SELECT * FROM server_configs")).fetchall()]
-    assert (row["interaction_role_id"], row["league_admin_role_id"]) == (
+    assert (row["manager_role_id"], row["league_admin_role_id"]) == (
         CONFIGURED_ROLE, CONFIGURED_ADMIN_ROLE)
     assert (row["interaction_channel_id"], row["log_channel_id"]) == (556, 555)
     assert (row["test_mode_active"], row["weather_module_enabled"],
@@ -822,7 +823,7 @@ async def test_bot_init_ends_on_a_fault_without_stopping_the_queue(
         rows = [dict(r) for r in await (await db.execute("SELECT * FROM server_configs")).fetchall()]
     if before == "packed":
         [row] = rows
-        assert row["log_channel_id"] is None and row["interaction_role_id"] is None
+        assert row["log_channel_id"] is None and row["manager_role_id"] is None
         assert row["test_mode_active"] == 1
     else:
         assert rows == []
@@ -870,7 +871,7 @@ async def test_the_claim_will_not_overwrite_an_existing_row(tmp_path):
         db_path,
         ServerConfig(
             server_id=SERVER_ID,
-            interaction_role_id=1,
+            manager_role_id=1,
             interaction_channel_id=2,
             log_channel_id=3,
         ),
@@ -892,7 +893,7 @@ async def test_the_claim_will_not_take_a_second_server(tmp_path):
         db_path,
         ServerConfig(
             server_id=SERVER_ID + 1,
-            interaction_role_id=1,
+            manager_role_id=1,
             interaction_channel_id=2,
             log_channel_id=3,
         ),
@@ -912,7 +913,7 @@ async def test_no_server_is_the_league_s_before_bot_init(tmp_path):
 _SETTINGS = [
     ("handle_log_channel", "log_channel_id", _channel, 555),
     ("handle_interaction_channel", "interaction_channel_id", _channel, 556),
-    ("handle_interaction_role", "interaction_role_id", _role, 557),
+    ("handle_manager_role", "manager_role_id", _role, 557),
     ("handle_admin_role", "league_admin_role_id", _role, 558),
 ]
 
@@ -920,7 +921,7 @@ _SETTINGS = [
 _AUDITED = {
     "log_channel_id": ("LOG_CHANNEL_SET", "channel_id", CONFIGURED_LOG),
     "interaction_channel_id": ("INTERACTION_CHANNEL_SET", "channel_id", CONFIGURED_CHANNEL),
-    "interaction_role_id": ("INTERACTION_ROLE_SET", "role_id", CONFIGURED_ROLE),
+    "manager_role_id": ("MANAGER_ROLE_SET", "role_id", CONFIGURED_ROLE),
     "league_admin_role_id": ("LEAGUE_ADMIN_ROLE_SET", "role_id", CONFIGURED_ADMIN_ROLE),
 }
 
@@ -928,7 +929,7 @@ _AUDITED = {
 _WORDS = {
     "log_channel_id": ("/bot log-channel", "Log channel"),
     "interaction_channel_id": ("/bot interaction-channel", "Interaction channel"),
-    "interaction_role_id": ("/bot interaction-role", "Interaction role"),
+    "manager_role_id": ("/bot manager-role", "Manager role"),
     "league_admin_role_id": ("/bot admin-role", "League admin role"),
 }
 
@@ -1229,8 +1230,8 @@ async def test_a_core_setting_saves_its_value_and_audit_together(
 @pytest.mark.parametrize(
     "attribute,column,held",
     [
-        pytest.param("handle_interaction_role", "interaction_role_id", CONFIGURED_ROLE,
-                     id="interaction_role_id"),
+        pytest.param("handle_manager_role", "manager_role_id", CONFIGURED_ROLE,
+                     id="manager_role_id"),
         pytest.param("handle_admin_role", "league_admin_role_id", CONFIGURED_ADMIN_ROLE,
                      id="league_admin_role_id"),
     ],
@@ -1239,7 +1240,7 @@ async def test_a_role_set_to_the_role_it_holds_is_answered_nothing_changed(
     tmp_path, attribute, column, held
 ):
     """The league's server is set up, its hub set to a channel the server finds; an administrator
-    sets the interaction role, or the league admin role, to the role it already holds. The change
+    sets the manager role, or the league admin role, to the role it already holds. The change
     is acknowledged and run, and answered "Nothing changed" in `setting_change`'s way: the reply
     says the role already holds the setting, the log channel gets a "Nothing changed" line naming
     the setting in words and the role alone, with no value replaced (#803), no audit entry is
@@ -1279,7 +1280,7 @@ async def test_a_repair_setting_takes_effect_while_the_queue_is_stopped_on_anoth
 ):
     """The league's server is set up, and the league's queue is stopped on another job, which
     failed on a fault in the bot. An administrator runs `/bot log-channel`,
-    `/bot interaction-channel`, `/bot interaction-role` or `/bot admin-role` with a new channel or
+    `/bot interaction-channel`, `/bot manager-role` or `/bot admin-role` with a new channel or
     role, to repair the league, after a member has asked for an ordinary change behind the stop.
     Each is acknowledged at once: the ordinary change is told it runs once the stopped job is
     cleared; the repair is told, in place of that, that it runs at once, past the stop, and that
@@ -1605,6 +1606,24 @@ def test_bot_init_requires_the_league_admin_role():
     assert parameter.required
 
 
+def test_discord_describes_the_manager_role_in_a_league_manager_s_words():
+    """What Discord's command list shows a league beside `/bot init` and `/bot manager-role`: the
+    role's option on `/bot init` is `manager_role`, and no option there is still called
+    `interaction_role`; both commands, and the role option on each, describe it as the role a
+    league manager holds (#828)."""
+    init = BotCog.handle_bot_init
+    options = {p.name: p.description for p in init.parameters}
+    assert "interaction_role" not in options
+    assert options.get("manager_role") == "The role a league manager holds."
+    assert init.description == "One-time bot setup: register the manager role and channels."
+
+    setting = BotCog.handle_manager_role
+    assert setting.description == "Change the role a league manager holds."
+    assert {p.name: p.description for p in setting.parameters} == {
+        "role": "The role a league manager holds."
+    }
+
+
 async def test_the_claim_persists_the_league_admin_role(tmp_path):
     """No server is claimed; the claim is taken with all four settings, the league admin role among
     them, which is stored and read back."""
@@ -1617,7 +1636,7 @@ async def test_the_claim_persists_the_league_admin_role(tmp_path):
         db_path,
         ServerConfig(
             server_id=SERVER_ID,
-            interaction_role_id=CONFIGURED_ROLE,
+            manager_role_id=CONFIGURED_ROLE,
             league_admin_role_id=CONFIGURED_ADMIN_ROLE,
             interaction_channel_id=CONFIGURED_CHANNEL,
             log_channel_id=CONFIGURED_LOG,
@@ -1641,7 +1660,7 @@ async def test_a_server_configured_before_the_role_existed_reads_none(tmp_path):
     db_path = await _make_db(tmp_path)
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, ?, ?, ?)",
             (SERVER_ID, CONFIGURED_ROLE, CONFIGURED_CHANNEL, CONFIGURED_LOG),
         )
@@ -3144,7 +3163,8 @@ async def test_a_factory_reset_line_that_cannot_be_posted_goes_to_the_host_log(
 
 
 def test_nothing_current_names_a_withdrawn_bot_command():
-    """The five setup commands became `/bot …` and `/bot-reset` was withdrawn (issue #247).
+    """The five setup commands became `/bot …` and `/bot-reset` was withdrawn (issue #247), and
+    `/bot interaction-role` became `/bot manager-role` (issue #828).
 
     A reply or a guide naming the old form sends a league to a command Discord no longer
     offers. `specs/` and the constitution's sync reports are historical records and are not
@@ -3154,6 +3174,7 @@ def test_nothing_current_names_a_withdrawn_bot_command():
 
     withdrawn = re.compile(
         r"/bot-(?:init|log-channel|interaction-channel|interaction-role|admin-role|reset)\b"
+        r"|/bot interaction-role\b"
     )
     offenders = sorted(
         str(path.relative_to(ROOT))

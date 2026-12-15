@@ -6,7 +6,7 @@ carried the league manager tier, because an administrator could read every chann
 server anyway.
 
 It stopped being harmless the moment both tiers became roles the league configures
-(issue #116). A league admin who does not also hold the interaction role is entitled to press
+(issue #116). A league admin who does not also hold the manager role is entitled to press
 the buttons in all four — approving a signup, judging a penalty, cancelling an amendment —
 and would have been unable to see any of them.
 
@@ -107,7 +107,7 @@ async def test_the_signup_channel_is_open_to_both_roles(admin_role_id, expected)
         _guild(),
         ServerConfig(
             server_id=SERVER_ID,
-            interaction_role_id=MANAGER_ROLE,
+            manager_role_id=MANAGER_ROLE,
             league_admin_role_id=admin_role_id,
             interaction_channel_id=111,
             log_channel_id=333,

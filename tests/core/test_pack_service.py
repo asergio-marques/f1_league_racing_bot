@@ -47,7 +47,7 @@ async def _seed(db_path: str, *, stage: str = "COMPLETED", test_mode: int = 0) -
     }[stage]
     async with get_connection(db_path) as db:
         await db.executescript(f"""
-            INSERT INTO server_configs (server_id, interaction_role_id, interaction_channel_id,
+            INSERT INTO server_configs (server_id, manager_role_id, interaction_channel_id,
                 log_channel_id, league_admin_role_id, test_mode_active,
                 weather_module_enabled, signup_module_enabled, base_role_id, driver_role_id,
                 hub_channel_id, hub_message_id)
@@ -233,7 +233,7 @@ async def test_pack_frees_the_claim_and_the_four_settings(db_path):
 
     row = await _one(db_path, "SELECT * FROM server_configs")
     assert (
-        row["server_id"], row["interaction_role_id"], row["interaction_channel_id"],
+        row["server_id"], row["manager_role_id"], row["interaction_channel_id"],
         row["log_channel_id"], row["league_admin_role_id"],
     ) == (None, None, None, None, None)
 
@@ -515,7 +515,7 @@ async def test_pack_is_audited_with_every_setting_and_role_it_cleared(
     assert row["timestamp"] == NOW.isoformat()
     assert json.loads(row["old_value"]) == {
         "server_id": SERVER,
-        "interaction_role_id": 1,
+        "manager_role_id": 1,
         "interaction_channel_id": 2,
         "log_channel_id": 3,
         "league_admin_role_id": 4,
@@ -527,7 +527,7 @@ async def test_pack_is_audited_with_every_setting_and_role_it_cleared(
     }
     assert json.loads(row["new_value"]) == {
         "server_id": None,
-        "interaction_role_id": None,
+        "manager_role_id": None,
         "interaction_channel_id": None,
         "log_channel_id": None,
         "league_admin_role_id": None,

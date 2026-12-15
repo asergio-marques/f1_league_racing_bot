@@ -71,7 +71,7 @@ class ApproveView(LeagueView):
     """The standing question at the end of a review, and the button that answers it.
 
     **Who may press.** The member who ran the review, or a league admin. A league
-    manager holding only the interaction role may run `/season placements-review` — that is what the
+    manager holding only the manager role may run `/season placements-review` — that is what the
     report is for — but approving somebody else's review is not theirs to do. The message
     is public, so this check is what stops a bystander answering it; the refusal is
     ephemeral, so only the presser reads it.

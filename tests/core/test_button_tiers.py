@@ -8,7 +8,7 @@ driver can read it. Its check is the only thing between a driver and approving t
 signup.
 
 **The penalty and appeals reviews** are entirely button-driven. Their gate asked for the
-interaction role alone, so a league admin who did not also hold that role was refused all
+manager role alone, so a league admin who did not also hold that role was refused all
 thirteen buttons of a round they were entitled to judge.
 
 **The points-configuration select** asked nothing whatever, and is posted publicly into the
@@ -35,7 +35,7 @@ ADMIN_ROLE = 444
 def _config(*, admin_role: int | None = ADMIN_ROLE) -> ServerConfig:
     return ServerConfig(
         server_id=SERVER_ID,
-        interaction_role_id=MANAGER_ROLE,
+        manager_role_id=MANAGER_ROLE,
         league_admin_role_id=admin_role,
         interaction_channel_id=111,
         log_channel_id=333,
@@ -201,7 +201,7 @@ async def _is_lm(member, config):
 
 @pytest.mark.parametrize("roles", [(MANAGER_ROLE,), (ADMIN_ROLE,)], ids=["manager", "admin"])
 async def test_either_tier_may_press_a_penalty_review_button(roles):
-    """The admin was refused before issue #116: the gate read the interaction role alone."""
+    """The admin was refused before issue #116: the gate read the manager role alone."""
     assert await _is_lm(_member(*roles), _config()) is True
 
 

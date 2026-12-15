@@ -63,7 +63,7 @@ async def _seed(
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO server_configs "
-            "(server_id, interaction_role_id, interaction_channel_id, log_channel_id, "
+            "(server_id, manager_role_id, interaction_channel_id, log_channel_id, "
             " weather_module_enabled) VALUES (?, 100, 200, 300, 0)",
             (server_id,),
         )

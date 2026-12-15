@@ -48,7 +48,7 @@ async def test_forecast_channel_id_is_nullable(tmp_path) -> None:
     async with get_connection(db_path) as db:
         # Insert a server config and season first (FK chain)
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (1, 0, 0, 0)"
         )
         await db.execute(
@@ -84,7 +84,7 @@ async def test_module_flag_columns_default_to_zero(tmp_path) -> None:
 
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (2, 0, 0, 0)"
         )
         await db.commit()

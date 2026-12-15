@@ -969,7 +969,7 @@ while it was off is then read back against Part B.
 
     **Expect:**
     - **Ack:** `Turning the signup module off`
-    - **Then:** `✅ Signup module disabled. Its channel, time slots and question settings are kept, and so are the league's base role and driver role. The channel stays hidden as it was; the interaction role and the league admin role are no longer given Send Messages there, which switching the module on again gives back.`
+    - **Then:** `✅ Signup module disabled. Its channel, time slots and question settings are kept, and so are the league's base role and driver role. The channel stays hidden as it was; the manager role and the league admin role are no longer given Send Messages there, which switching the module on again gives back.`
     - **Log:** `<you> | /module disable signup | Success`
     - **`#signup`:** the channel stays hidden. Look at the channel's permissions in Discord.
       `@everyone` is still denied View Channel; the bot and `@Members` keep what `/signup channel`
@@ -977,7 +977,7 @@ while it was off is then read back against Part B.
       `@League Admin` keep View Channel and hold Use Application Commands, and Send Messages is no
       longer allowed to them, neither allowed nor denied.
       Where Discord refuses that, the reply carries a second line,
-      ``⚠️ Send Messages could not be taken off the interaction role or the league admin role on the signup channel <#<signup id>>: remove it by hand.``
+      ``⚠️ Send Messages could not be taken off the manager role or the league admin role on the signup channel <#<signup id>>: remove it by hand.``
       and the log a second line,
       `<you> | /module disable signup | Send Messages left on the signup channel <#<signup id>>: remove it by hand.`
       The module is off all the same: remove Send Messages from those two roles by hand, and

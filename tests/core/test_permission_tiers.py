@@ -9,7 +9,7 @@ holding nothing at all — which is the whole point of separating what somebody 
 Discord server from what they may do to a racing league.
 
 **The higher tier carries the lower.** A league admin runs a league manager's command
-without also holding the interaction role. Under the guard this replaced they were refused,
+without also holding the manager role. Under the guard this replaced they were refused,
 because the check read the role and a Discord permission is not a role.
 
 **An unconfigured admin role refuses rather than falls back.** Every server configured
@@ -57,7 +57,7 @@ LOG_CHANNEL = 333
 def _config(*, admin_role: int | None = ADMIN_ROLE) -> ServerConfig:
     return ServerConfig(
         server_id=SERVER_ID,
-        interaction_role_id=MANAGER_ROLE,
+        manager_role_id=MANAGER_ROLE,
         league_admin_role_id=admin_role,
         interaction_channel_id=CHANNEL,
         log_channel_id=LOG_CHANNEL,
@@ -163,11 +163,11 @@ def test_nobody_is_a_league_admin_while_no_admin_role_is_configured():
     assert is_league_admin(_config(admin_role=None), _member(roles=(ADMIN_ROLE,))) is False
 
 
-def test_the_interaction_role_holder_is_a_league_manager():
+def test_the_manager_role_holder_is_a_league_manager():
     assert is_league_manager(_config(), _member(roles=(MANAGER_ROLE,))) is True
 
 
-def test_a_league_admin_is_a_league_manager_without_the_interaction_role():
+def test_a_league_admin_is_a_league_manager_without_the_manager_role():
     """The higher tier carries the lower, so no member needs both roles."""
     assert is_league_manager(_config(), _member(roles=(ADMIN_ROLE,))) is True
 
@@ -233,7 +233,7 @@ async def test_a_league_manager_runs_a_league_manager_command():
     assert ran == [True]
 
 
-async def test_a_league_admin_runs_a_league_manager_command_without_the_interaction_role():
+async def test_a_league_admin_runs_a_league_manager_command_without_the_manager_role():
     """Issue #116's headline defect: this member used to be refused 127 commands."""
     command, ran = _guarded(league_manager_only)
     await command(_cog(_config()), _interaction(_member(roles=(ADMIN_ROLE,))))
@@ -248,12 +248,27 @@ async def test_administrator_is_refused_a_league_manager_command():
     assert "don't have permission" in _reply(interaction)
 
 
-async def test_a_league_manager_command_names_both_roles_when_it_refuses():
+@pytest.mark.parametrize(
+    "roles,named",
+    [
+        pytest.param(_ROLES, "**Stewards**", id="both-roles-found"),
+        pytest.param(
+            {ADMIN_ROLE: _ROLES[ADMIN_ROLE]}, "the manager role", id="manager-role-deleted",
+        ),
+    ],
+)
+async def test_a_league_manager_command_names_both_roles_when_it_refuses(roles, named):
+    """A member holding neither role is refused a league manager's command, the refusal naming
+    the manager role (**Stewards**) and the league admin role (**Owners**) that would admit them.
+    Where the manager role has been deleted from the server, the refusal names it in words, as
+    the manager role."""
     command, _ = _guarded(league_manager_only)
     interaction = _interaction(_member())
+    interaction.guild.get_role = lambda role_id: roles.get(role_id)
     await command(_cog(_config()), interaction)
-    assert "Stewards" in _reply(interaction)
-    assert "Owners" in _reply(interaction)
+    assert _reply(interaction) == (
+        f"⛔ You don't have permission to use this command. You need {named}, or **Owners**."
+    )
 
 
 # ── The channel ───────────────────────────────────────────────────────────

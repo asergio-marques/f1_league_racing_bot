@@ -29,7 +29,7 @@ async def _seed_server(db_path, *server_ids):
     async with get_connection(db_path) as db:
         for server_id in server_ids:
             await db.execute(
-                "INSERT OR IGNORE INTO server_configs (server_id, interaction_role_id, "
+                "INSERT OR IGNORE INTO server_configs (server_id, manager_role_id, "
                 "interaction_channel_id, log_channel_id) VALUES (?, 1, 2, 3)",
                 (server_id,),
             )

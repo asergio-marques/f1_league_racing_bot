@@ -516,12 +516,12 @@ async def test_sign_up_posts_its_welcome_on_the_league_lane(tmp_path):
 
 async def test_sign_up_s_channel_is_seen_only_by_the_driver_and_both_staff_tiers(tmp_path):
     """Kimi presses Sign Up and the queue runs. His channel is named for him, ending
-    "-signup", and is created hidden from everyone but Kimi, the league's interaction role and
-    its league admin role, so a league admin without the interaction role still sees the signup
+    "-signup", and is created hidden from everyone but Kimi, the league's manager role and
+    its league admin role, so a league admin without the manager role still sees the signup
     they are entitled to approve (#116)."""
     league = await _league(tmp_path)
     [roles] = await league.rows(
-        "SELECT interaction_role_id, league_admin_role_id FROM server_configs"
+        "SELECT manager_role_id, league_admin_role_id FROM server_configs"
     )
 
     await _press_sign_up(league)
@@ -533,7 +533,7 @@ async def test_sign_up_s_channel_is_seen_only_by_the_driver_and_both_staff_tiers
     assert overwrites[league.guild.default_role].view_channel is False
     kimi = [key for key in overwrites if getattr(key, "id", None) == SIGNING_UP]
     assert kimi and overwrites[kimi[0]].view_channel is True
-    staff = {roles["interaction_role_id"], roles["league_admin_role_id"]} - {None}
+    staff = {roles["manager_role_id"], roles["league_admin_role_id"]} - {None}
     assert staff and staff <= {getattr(key, "id", None) for key in overwrites}
 
 
@@ -577,7 +577,7 @@ async def test_a_fake_driver_s_signup_starts_with_no_member_behind_it(tmp_path):
     league = await _league(tmp_path)
     await league.set_test_mode(True)
     [roles] = await league.rows(
-        "SELECT interaction_role_id, league_admin_role_id FROM server_configs"
+        "SELECT manager_role_id, league_admin_role_id FROM server_configs"
     )
     await _start_mock(league)
 
@@ -591,7 +591,7 @@ async def test_a_fake_driver_s_signup_starts_with_no_member_behind_it(tmp_path):
     overwrites = created.kwargs["overwrites"]
     assert overwrites[league.guild.default_role].view_channel is False
     assert not [key for key in overwrites if getattr(key, "id", None) == MOCK]
-    staff = {roles["interaction_role_id"], roles["league_admin_role_id"]} - {None}
+    staff = {roles["manager_role_id"], roles["league_admin_role_id"]} - {None}
     assert staff and staff <= {
         getattr(key, "id", None) for key, allowed in overwrites.items() if allowed.view_channel
     }

@@ -205,7 +205,7 @@ def test_the_season_s_end_is_registered():
 #: change type per setting, every one built by `setting_change`.
 SETTING_KINDS = (
     *(f"core.setting.{name}" for name in (
-        "log_channel", "interaction_channel", "interaction_role", "admin_role",
+        "log_channel", "interaction_channel", "manager_role", "admin_role",
         "base_role_id", "driver_role_id", "hub_channel_id", "lineup_channel_id",
         "calendar_channel_id", "test_mode_nationality_required",
     )),
@@ -270,7 +270,7 @@ def test_every_channel_setting_overtakes_a_stopped_job():
     """A stop notice for a channel tells the league to set the channel, then press Retry: a
     setting waiting behind the stop it is meant to clear could never do it. Every channel the
     channel registry knows, the signup channel among them, has its setting registered, and each runs
-    past a stopped job; so do the interaction role and the league admin role, the league's way
+    past a stopped job; so do the manager role and the league admin role, the league's way
     back in, and no other change. A channel added to the registry fails here until its setting is
     named and overtakes."""
     from leaguebot.__main__ import register_change_types
@@ -288,7 +288,7 @@ def test_every_channel_setting_overtakes_a_stopped_job():
         key: True for key in CHANNEL_SETTING_KINDS
     }
     assert sorted(kind for kind, overtakes in overtaking.items() if overtakes) == sorted(
-        [*CHANNEL_SETTING_KINDS.values(), "core.setting.interaction_role",
+        [*CHANNEL_SETTING_KINDS.values(), "core.setting.manager_role",
          "core.setting.admin_role"]
     )
 

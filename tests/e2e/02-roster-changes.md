@@ -459,7 +459,7 @@ roster change posts nothing, and in placements no lineup is posted until approva
     **Expect:**
     - **Reply:** `⛔ You don't have permission to use this command. You need **League Manager**, or **League Admin**.`
       You hold neither role now. (A league admin passes a league manager's command; the
-      manager's tier is the interaction role or the admin role.)
+      manager's tier is the manager role or the admin role.)
     - **Log:** nothing: `/team lineup` is a view.
 
     **Then:** give yourself `@League Admin` again, in Discord. Every later step needs it.

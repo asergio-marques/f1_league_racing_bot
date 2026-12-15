@@ -47,7 +47,7 @@ If somebody else hosts the bot for you, you will need their help for the artwork
 | Commands | You need |
 |---|---|
 | `/module enable images` and `/module disable images` | The **league admin role** |
-| Everything else under `/images` — folders, drawing files, the on/off switches, the display settings, `view` and `test` | The **interaction role** |
+| Everything else under `/images` — folders, drawing files, the on/off switches, the display settings, `view` and `test` | The **manager role** |
 
 ---
 

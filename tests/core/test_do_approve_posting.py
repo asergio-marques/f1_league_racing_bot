@@ -56,7 +56,7 @@ async def db_path(tmp_path):
     await run_migrations(path)
     async with get_connection(path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, 1, 2, 3)",
             (SERVER_ID,),
         )
@@ -189,7 +189,7 @@ def _cog(
     # The league's two roles are core's (issue #276).
     cog.bot.config_service.get_server_config = AsyncMock(
         return_value=SimpleNamespace(
-            test_mode_active=False, interaction_role_id=1, league_admin_role_id=None,
+            test_mode_active=False, manager_role_id=1, league_admin_role_id=None,
             base_role_id=roles[0], driver_role_id=roles[1],
         )
     )

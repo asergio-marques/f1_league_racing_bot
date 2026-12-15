@@ -49,7 +49,7 @@ LEAGUE_ADMIN_COMMANDS: dict[str, str] = {
     # The bot upon the server. These five repair the settings every other guard reads.
     "bot init": SETUP,
     "bot admin-role": SETUP,
-    "bot interaction-role": SETUP,
+    "bot manager-role": SETUP,
     "bot interaction-channel": SETUP,
     "bot log-channel": SETUP,
     # Freeing the server, and clearing everything of the league's tied to it (#247).
@@ -202,8 +202,8 @@ def test_only_the_setup_commands_and_the_factory_reset_run_outside_the_interacti
         "bot factory-reset",
         "bot init",
         "bot interaction-channel",
-        "bot interaction-role",
         "bot log-channel",
+        "bot manager-role",
     ]
 
 

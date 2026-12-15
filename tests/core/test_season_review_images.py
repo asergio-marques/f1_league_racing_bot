@@ -228,7 +228,7 @@ def test_the_approval_gate_returns_rather_than_merely_reporting():
 # has reviewed — so the button stands for five minutes and is then deleted (2026-09-07).
 #
 # The message is public, which is what makes the access check load-bearing rather than
-# decorative: a league manager holding only the interaction role may run `/season placements-review`,
+# decorative: a league manager holding only the manager role may run `/season placements-review`,
 # and anyone who can read the channel can see the button they post.
 
 
@@ -412,7 +412,7 @@ async def _gated_view(tmp_path, monkeypatch, *, round_in_days: float = 30.0,
     bot.config_service.get_server_config = AsyncMock(
         return_value=ServerConfig(
             server_id=7,
-            interaction_role_id=222,
+            manager_role_id=222,
             league_admin_role_id=ADMIN_ROLE,
             interaction_channel_id=111,
             log_channel_id=333,

@@ -55,7 +55,7 @@ async def db_path(tmp_path):
         # value. These two are far from every id the tests use, so they cannot be
         # mistaken for a channel under test.
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, 1, ?, ?)",
             (SERVER_ID, 900_000 + SERVER_ID, 910_000 + SERVER_ID),
         )

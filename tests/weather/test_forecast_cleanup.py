@@ -47,7 +47,7 @@ async def _seed_base(db_path: str, server_id: int = 1, test_mode: int = 0) -> tu
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO server_configs "
-            "(server_id, interaction_role_id, interaction_channel_id, log_channel_id, test_mode_active) "
+            "(server_id, manager_role_id, interaction_channel_id, log_channel_id, test_mode_active) "
             "VALUES (?, 100, 200, 300, ?)",
             (server_id, test_mode),
         )

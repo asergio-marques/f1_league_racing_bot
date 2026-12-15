@@ -686,7 +686,7 @@ def register_change_types(bot: LeagueBot) -> None:
         driver_role_setting,
         hub_channel_setting,
         interaction_channel_setting,
-        interaction_role_setting,
+        manager_role_setting,
         log_channel_setting,
     )
     from leaguebot.framework.services.posting.channel_tell_change import channel_tell_change
@@ -1044,7 +1044,7 @@ def register_change_types(bot: LeagueBot) -> None:
             config=bot.config_service, channel_uses_read=bot.channel_uses_read,
             drawing=bot.image_drawing,
         ),
-        interaction_role_setting(config=bot.config_service),
+        manager_role_setting(config=bot.config_service),
         admin_role_setting(config=bot.config_service),
         base_role_setting(
             config=bot.config_service, roles=bot.team_role_service,

@@ -75,7 +75,7 @@ async def _league(tmp_path: Any, *, state: str = "PENDING_ADMIN_APPROVAL",
                   lap_times: dict[str, str] | None = None) -> SeasonLeague:
     """`setup_league` at Signups, the window open, the driver role (820) set; Kimi at *state*,
     his wizard unengaged in his signup channel, his signup record saved with *lap_times* (Kimi's
-    two times unless given); manager 77 holding the interaction role."""
+    two times unless given); manager 77 holding the manager role."""
     os.makedirs(str(tmp_path), exist_ok=True)
     league = await setup_league(tmp_path, stage="SIGNUPS", signups_open=True)
     await league.write("UPDATE server_configs SET driver_role_id = ?", DRIVER_ROLE)

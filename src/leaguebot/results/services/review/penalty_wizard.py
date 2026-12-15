@@ -7,7 +7,7 @@ the review's messages.  What a review holds is in *review_state.py*; stage one's
 *penalty_review_views.py* and stage two's in *appeals_review_views.py*.
 
 Access: league managers and the league admin (`core.utils.channel_guard.is_league_manager`:
-the interaction role, or the league admin role, which carries it).
+the manager role, or the league admin role, which carries it).
 """
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ async def _is_league_manager(
 ) -> bool:
     """Return True if the interacting member holds the league manager tier.
 
-    This asked for the interaction role and nothing else, so a league admin who did not also
+    This asked for the manager role and nothing else, so a league admin who did not also
     hold that role was refused all thirteen buttons of the penalty and appeals reviews — the
     same defect the commands had (issue #116), on the half of the bot that is entirely
     button-driven and where it was therefore never noticed.

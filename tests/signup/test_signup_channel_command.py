@@ -3,7 +3,7 @@
 The command had no test of its own, and that is how a `NameError` shipped: the guard
 against reusing the bot's command channel was replaced by the server-wide
 `find_channel_use` check (775443d), and the `server_cfg` that guard had fetched was left
-referenced fifty lines below, where the interaction role's overwrite is built. Nothing
+referenced fifty lines below, where the manager role's overwrite is built. Nothing
 exercised the command past the guard, so nothing noticed.
 
 These drive the command to its end. The permission overwrites are the part that was broken
@@ -210,7 +210,7 @@ async def test_setting_a_free_channel_stores_it(tmp_path):
     assert f"\n  channel: #signups-{NEW} (was not set)" in line
 
 
-async def test_the_interaction_role_is_read_for_the_overwrites(tmp_path):
+async def test_the_manager_role_is_read_for_the_overwrites(tmp_path):
     """What the orphaned `server_cfg` was for.
 
     The role is fetched from the guild by the id on the server config; losing that read
@@ -224,15 +224,15 @@ async def test_the_interaction_role_is_read_for_the_overwrites(tmp_path):
     await _run(league, channel)
 
     asked = [call.args[0] for call in league.guild.get_role.call_args_list]
-    assert MANAGER_ROLE_ID in asked, "the interaction role was never looked up"
+    assert MANAGER_ROLE_ID in asked, "the manager role was never looked up"
     assert BASE_ROLE in asked, "the base role was never looked up"
 
 
 @pytest.mark.parametrize("admin_role", [ADMIN_ROLE_ID, None], ids=["admin-role-set", "no-admin-role"])
 async def test_the_new_channel_is_opened_to_the_manager_and_admin_roles(tmp_path, admin_role):
-    """The league's interaction role is 900; its league admin role is 901, or none is set. The
+    """The league's manager role is 900; its league admin role is 901, or none is set. The
     manager sets 700 as the signup channel and the queue runs. Discord is asked to edit 700
-    once, and the overwrites it carries let the interaction role see and write in it, and the
+    once, and the overwrites it carries let the manager role see and write in it, and the
     admin role as well where one is set; where none is set, no overwrite names 901."""
     league = await _league(tmp_path)
     async with get_connection(league.db_path) as db:

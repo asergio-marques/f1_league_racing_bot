@@ -54,7 +54,7 @@ it is never refused — except for a channel, which is refused at the ask where 
 setting (`channel_registry_service.refusal`).
 
 **The four `/bot` settings that repair the bot** — `log-channel`, `interaction-channel`,
-`interaction-role` and `admin-role`, as `/bot init` — run from any channel, and accept Discord's
+`manager-role` and `admin-role`, as `/bot init` — run from any channel, and accept Discord's
 Administrator permission as well as the league admin role (`channel_guard.bot_setup_only`). The
 server owner holds every permission, so the tester always passes this check: its refusal needs a
 second account (step 35). `/bot hub-channel`, `base-role` and `driver-role` are ordinary league
@@ -410,36 +410,36 @@ is `#hub-2`, and each role change below sets its permissions again.
 
 ---
 
-## Part D — The interaction role and the league admin role
+## Part D — The manager role and the league admin role
 
 Each is one of the four settings that repair the bot: run from any channel, and open to Discord's
 Administrator permission, which the tester holds as owner or administrator. A role given the role
 it already holds is acknowledged and answered "Nothing changed"; a role changed sets the hub's
 permissions again (`bot_settings.REAPPLY_HUB`), silently where Discord takes them.
 
-### The interaction role
+### The manager role
 
-25. **The role it already holds.** **Do:** `/bot interaction-role role:@League Manager`
+25. **The role it already holds.** **Do:** `/bot manager-role role:@League Manager`
 
     **Expect:**
-    - **Ack:** `Setting **Interaction role** to <@&<League Manager role id>>`
-    - **Then:** `ℹ️ Nothing changed: **Interaction role** is already <@&<League Manager role id>>.`
+    - **Ack:** `Setting **Manager role** to <@&<League Manager role id>>`
+    - **Then:** `ℹ️ Nothing changed: **Manager role** is already <@&<League Manager role id>>.`
     - **Log:**
       ```
-      <you> | /bot interaction-role | Nothing changed
-        interaction role: <@&<League Manager role id>>
+      <you> | /bot manager-role | Nothing changed
+        manager role: <@&<League Manager role id>>
       ```
     - `#hub-2`'s permissions are not set again.
 
-26. **Do:** `/bot interaction-role role:@Stand-in`
+26. **Do:** `/bot manager-role role:@Stand-in`
 
     **Expect:**
-    - **Ack:** `Setting **Interaction role** to <@&<Stand-in role id>>`
-    - **Then:** `✅ **Interaction role** set to <@&<Stand-in role id>>.`
+    - **Ack:** `Setting **Manager role** to <@&<Stand-in role id>>`
+    - **Then:** `✅ **Manager role** set to <@&<Stand-in role id>>.`
     - **Log:**
       ```
-      <you> | /bot interaction-role | Success
-        interaction role: <@&<Stand-in role id>> (was <@&<League Manager role id>>)
+      <you> | /bot manager-role | Success
+        manager role: <@&<Stand-in role id>> (was <@&<League Manager role id>>)
       ```
     - **Permissions** on `#hub-2`: `@Stand-in` may now view it and not send; `@League Manager` has
       no overwrite there any more. `@Members` and `@League Admin` are as before.
@@ -457,15 +457,15 @@ permissions again (`bot_settings.REAPPLY_HUB`), silently where Discord takes the
     **Expect:** as `00-base.md` step 17. No log line. `@Stand-in` is now the league manager tier.
 
 29. **Putting it back.** In Discord, take `@Stand-in` off yourself and give yourself
-    `@League Admin` again. **Do:** `/bot interaction-role role:@League Manager`
+    `@League Admin` again. **Do:** `/bot manager-role role:@League Manager`
 
     **Expect:**
-    - **Ack:** `Setting **Interaction role** to <@&<League Manager role id>>`
-    - **Then:** `✅ **Interaction role** set to <@&<League Manager role id>>.`
+    - **Ack:** `Setting **Manager role** to <@&<League Manager role id>>`
+    - **Then:** `✅ **Manager role** set to <@&<League Manager role id>>.`
     - **Log:**
       ```
-      <you> | /bot interaction-role | Success
-        interaction role: <@&<League Manager role id>> (was <@&<Stand-in role id>>)
+      <you> | /bot manager-role | Success
+        manager role: <@&<League Manager role id>> (was <@&<Stand-in role id>>)
       ```
     - **Permissions** on `#hub-2`: as step 23 left them, `@League Manager` back and `@Stand-in`
       gone.
@@ -534,14 +534,14 @@ permissions again (`bot_settings.REAPPLY_HUB`), silently where Discord takes the
 35. **Needs a second Discord account; skip it where you have none.** In Discord, give a second
     account, the helper, `@League Manager` alone: not `@League Admin`, not the server's ownership,
     and no role carrying Administrator. **Do**, as the helper, in `#bot-commands`:
-    `/bot admin-role role:@Stand-in`, then `/bot interaction-role role:@Stand-in`.
+    `/bot admin-role role:@Stand-in`, then `/bot manager-role role:@Stand-in`.
 
     **Expect**, for each:
     - **Reply:** ``⛔ You need **League Admin**, or Discord's **Administrator** permission, to change the bot's settings.``
     - **Log:** ``⛔ `/bot admin-role` refused for <helper> — You need **League Admin**, or Discord's **Administrator** permission, to change the bot's settings.``,
-      and the same for `` `/bot interaction-role` ``, `<helper>` being the helper's display name
+      and the same for `` `/bot manager-role` ``, `<helper>` being the helper's display name
       and mention.
-    - Nothing changed: the interaction role is the league manager tier, and is no way into the
+    - Nothing changed: the manager role is the league manager tier, and is no way into the
       settings that govern it.
 
 ---

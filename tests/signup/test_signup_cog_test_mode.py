@@ -62,7 +62,7 @@ class _Interaction:
 def _config(*, test_mode: bool) -> ServerConfig:
     return ServerConfig(
         server_id=SERVER_ID,
-        interaction_role_id=1,
+        manager_role_id=1,
         interaction_channel_id=2,
         log_channel_id=3,
         test_mode_active=test_mode,

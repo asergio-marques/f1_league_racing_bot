@@ -312,11 +312,11 @@ def amend_open_change(
         sessions = sorted((SessionType(each) for each in payload["session_types"]), key=order.index)
         slug = re.sub(r"[^a-z0-9-]", "", row.division_name.lower().replace(" ", "-"))[:20]
         # The league admin role is opened to the amendment channel on the same terms as the
-        # interaction role: a league admin holds the league manager tier within their own, and a
+        # manager role: a league admin holds the league manager tier within their own, and a
         # channel opened to one role and not the other would leave them able to cancel an
         # amendment they cannot see (issue #116).
         roles = [] if server is None else [
-            each for each in (server.interaction_role_id, server.league_admin_role_id)
+            each for each in (server.manager_role_id, server.league_admin_role_id)
             if each
         ]
         planned: list[PlannedStep] = []

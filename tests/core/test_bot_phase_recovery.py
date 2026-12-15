@@ -97,7 +97,7 @@ async def _make_db(
     async with get_connection(db_path) as db:
         for index, server_id in enumerate(servers):
             await db.execute(
-                "INSERT INTO server_configs (server_id, interaction_role_id, "
+                "INSERT INTO server_configs (server_id, manager_role_id, "
                 "interaction_channel_id, log_channel_id) VALUES (?, 900, 100, 101)",
                 (server_id,),
             )

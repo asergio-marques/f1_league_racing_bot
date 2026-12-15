@@ -26,7 +26,7 @@ confirmed to its end, so a switch-off asked before that and run after it is refu
 the ask already gives (`configuration_fixed_refusal`).
 
 The signup channel's overwrites are narrowed by a job of this change, `narrow_overwrites`,
-planned by the switch-off once it has turned the module off (issue #800): the interaction role and
+planned by the switch-off once it has turned the module off (issue #800): the manager role and
 the league admin role are no longer given Send Messages there (`signup_channel_narrowed`), and
 what the league set by hand beside it stands. @everyone's deny, the bot's own view and the base
 role's overwrite are **left as they stand**, so the channel stays hidden and the bot keeps its view
@@ -114,13 +114,13 @@ NOTHING_CHANGED = "Nothing was changed: the signup module is still on."
 SWITCHED_OFF = (
     "✅ Signup module disabled. Its channel, time slots and question settings are kept, and so "
     "are the league's base role and driver role. The channel stays hidden as it was; the "
-    "interaction role and the league admin role are no longer given Send Messages there, which "
+    "manager role and the league admin role are no longer given Send Messages there, which "
     "switching the module on again gives back."
 )
 #: What a permission Discord would not change on the signup channel leaves, for the reply, with
 #: the channel named.
 PERMISSIONS_LEFT = (
-    "Send Messages could not be taken off the interaction role or the league admin role on the "
+    "Send Messages could not be taken off the manager role or the league admin role on the "
     "signup channel <#{channel_id}>: remove it by hand."
 )
 #: The same, for the log line `narrow_overwrites` writes. A notice beside the switch-off's outcome
@@ -244,7 +244,7 @@ def signup_off_change(
 
     async def narrow_overwrites(ctx: StepContext) -> StepResult:
         """Narrow what `/signup channel` applied to the signup channel (`signup_channel_narrowed`):
-        the interaction role and the league admin role are each allowed View Channel and Use
+        the manager role and the league admin role are each allowed View Channel and Use
         Application Commands and have Send Messages unset, on top of the overwrite each holds now,
         so what the league set by hand stands. @everyone's, the bot's and the base role's
         overwrites are not touched. Each is tried on its own and a refusal logged and told, never

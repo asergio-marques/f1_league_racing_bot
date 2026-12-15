@@ -167,7 +167,7 @@ async def _make_db(tmp_path, *, name: str = "delete_season", second: bool = True
     profiles = {}
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, 900, 100, 101)",
             (SERVER_ID,),
         )
@@ -254,7 +254,7 @@ async def test_a_season_with_no_divisions_deletes_cleanly(tmp_path):
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, 900, 100, 101)",
             (SERVER_ID,),
         )
@@ -277,7 +277,7 @@ async def test_a_division_with_no_rounds_deletes_cleanly(tmp_path):
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, 900, 100, 101)",
             (SERVER_ID,),
         )

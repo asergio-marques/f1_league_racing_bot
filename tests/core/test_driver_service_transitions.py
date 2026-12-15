@@ -162,7 +162,7 @@ async def test_a_state_written_within_a_transaction_obeys_the_table(tmp_path):
     await run_migrations(path)
     async with get_connection(path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (1, 1, 2, 3)"
         )
         await db.execute(

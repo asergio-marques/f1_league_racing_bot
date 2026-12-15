@@ -15,7 +15,7 @@ Every name and value below is fixed here, once. The later specs reuse them; do n
 |---|---|
 | Bot host folder | The folder the bot is started from, with `.env` holding `DB_PATH=bot.db` and `SCHEDULER_DB_PATH=` (empty) |
 | League admin role | `@League Admin` — held by you, the tester, who are also the server owner or hold Discord's Administrator permission |
-| Interaction role | `@League Manager` |
+| Manager role | `@League Manager` |
 | Base role | `@Members`, set to allow anyone to mention it |
 | Driver role | `@Driver` |
 | Division roles | `@Division 1`, `@Division 2` |
@@ -164,7 +164,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
 4. `/bot init` is refused to anyone who is neither the server owner nor holds Discord's
    Administrator permission: before it runs there is no league admin role to hold.
 
-   **Do:** `/bot init interaction_role:@League Manager league_admin_role:@League Admin interaction_channel:#bot-commands log_channel:#bot-log`
+   **Do:** `/bot init manager_role:@League Manager league_admin_role:@League Admin interaction_channel:#bot-commands log_channel:#bot-log`
 
    **Expect:**
    - **Ack:** `Saving the bot configuration`
@@ -172,7 +172,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
      ```
      ✅ Bot configuration saved!
      **League admin role**: <@&<League Admin role id>>
-     **Interaction role**: <@&<League Manager role id>>
+     **Manager role**: <@&<League Manager role id>>
      **Interaction channel**: <#<bot-commands id>>
      **Log channel**: <#<bot-log id>>
      ```
@@ -180,7 +180,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
      ```
      <you> | /bot init | Success
        league admin role: League Admin (<@&<League Admin role id>>)
-       interaction role: League Manager (<@&<League Manager role id>>)
+       manager role: League Manager (<@&<League Manager role id>>)
        interaction channel: <#<bot-commands id>>
        log channel: <#<bot-log id>>
      ```

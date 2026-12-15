@@ -35,7 +35,7 @@ async def _make_db(tmp_path, *, stage: str = "PLACEMENTS") -> str:
     status = "SETUP" if stage == "PLACEMENTS" else "ACTIVE"
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, 900, 100, 101)",
             (SERVER_ID,),
         )
@@ -175,7 +175,7 @@ async def _ongoing_db(tmp_path, statuses, *, season_status: str = "ACTIVE") -> s
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, 900, 100, 101)",
             (SERVER_ID,),
         )
@@ -438,7 +438,7 @@ async def _end_seed(db_path, *, season_status="ACTIVE", divisions=(("Div A", "AC
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO server_configs "
-            "(server_id, interaction_role_id, interaction_channel_id, log_channel_id) "
+            "(server_id, manager_role_id, interaction_channel_id, log_channel_id) "
             "VALUES (?, 100, 200, 300)",
             (SERVER_ID,),
         )

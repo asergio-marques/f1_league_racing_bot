@@ -220,7 +220,7 @@ async def _seed(
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT OR IGNORE INTO server_configs "
-            "(server_id, interaction_role_id, interaction_channel_id, log_channel_id) "
+            "(server_id, manager_role_id, interaction_channel_id, log_channel_id) "
             "VALUES (?, 900, ?, ?)",
             (server_id, INTERACTION_CHANNEL_ID, LOG_CHANNEL_ID),
         )

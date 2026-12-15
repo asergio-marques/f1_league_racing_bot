@@ -218,10 +218,10 @@ class BotCog(commands.Cog):
 
     @group.command(
         name="init",
-        description="One-time bot setup: register interaction role and channels.",
+        description="One-time bot setup: register the manager role and channels.",
     )
     @app_commands.describe(
-        interaction_role="The role allowed to use bot commands.",
+        manager_role="The role a league manager holds.",
         league_admin_role="The role that governs the bot and may undo a league entire.",
         interaction_channel="The channel where bot commands are accepted.",
         log_channel="The channel where calculation logs are posted.",
@@ -230,7 +230,7 @@ class BotCog(commands.Cog):
     async def handle_bot_init(
         self,
         interaction: discord.Interaction,
-        interaction_role: discord.Role,
+        manager_role: discord.Role,
         league_admin_role: discord.Role,
         interaction_channel: discord.TextChannel,
         log_channel: discord.TextChannel,
@@ -291,8 +291,8 @@ class BotCog(commands.Cog):
 
         payload = {
             "server_id": server_id,
-            "interaction_role_id": interaction_role.id,
-            "interaction_role_name": interaction_role.name,
+            "manager_role_id": manager_role.id,
+            "manager_role_name": manager_role.name,
             "league_admin_role_id": league_admin_role.id,
             "league_admin_role_name": league_admin_role.name,
             "interaction_channel_id": interaction_channel.id,
@@ -354,15 +354,15 @@ class BotCog(commands.Cog):
         await self._ask_setting(interaction, "core.setting.interaction_channel", channel.id)
 
     @group.command(
-        name="interaction-role",
-        description="Change the role allowed to use bot commands.",
+        name="manager-role",
+        description="Change the role a league manager holds.",
     )
-    @app_commands.describe(role="The role allowed to use bot commands.")
+    @app_commands.describe(role="The role a league manager holds.")
     @bot_setup_only
-    async def handle_interaction_role(
+    async def handle_manager_role(
         self, interaction: discord.Interaction, role: discord.Role
     ) -> None:
-        await self._ask_setting(interaction, "core.setting.interaction_role", role.id)
+        await self._ask_setting(interaction, "core.setting.manager_role", role.id)
 
     @group.command(
         name="admin-role",

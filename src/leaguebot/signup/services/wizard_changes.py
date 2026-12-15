@@ -395,7 +395,7 @@ def start_change(
         try:
             made = await WizardService._create_wizard_channel(
                 guild, member, cfg.signup_channel_id if cfg else None,
-                server_cfg.interaction_role_id if server_cfg else None,
+                server_cfg.manager_role_id if server_cfg else None,
                 server_cfg.league_admin_role_id if server_cfg else None,
                 name=named,
             )

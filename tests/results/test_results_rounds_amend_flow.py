@@ -5,8 +5,8 @@ channel. This file covers what happens inside it: the channel is created, a corr
 waited for, and the paste is validated and written — or the manager cancels, or nothing comes.
 
 **The channel is private to the people who may amend.** Everyone else is denied read access;
-the bot, the interaction role and the league admin role are let in. The league admin role is
-opened on the same terms as the interaction role because a league admin holds the manager tier
+the bot, the manager role and the league admin role are let in. The league admin role is
+opened on the same terms as the manager role because a league admin holds the manager tier
 within their own, and a channel opened to one and not the other would leave them able to cancel
 an amendment they cannot see (#116).
 
@@ -154,7 +154,7 @@ async def test_the_channel_is_hidden_from_everyone_else(tmp_path, monkeypatch):
 async def test_the_bot_and_both_staff_roles_are_let_in(tmp_path, monkeypatch):
     """#116: a league admin holds the manager tier within their own, and a channel opened
     to one role and not the other would leave them unable to see an amendment they may
-    cancel. When the queue opens Alex's amendment, the bot, the interaction role and the league
+    cancel. When the queue opens Alex's amendment, the bot, the manager role and the league
     admin role may all see its channel."""
     league = await _league(tmp_path, monkeypatch)
     _staffed(league)
@@ -164,11 +164,11 @@ async def test_the_bot_and_both_staff_roles_are_let_in(tmp_path, monkeypatch):
     assert {2, MANAGER_ROLE_ID, ADMIN_ROLE_ID} <= _admitted(league)
 
 
-async def test_a_league_with_no_league_admin_role_opens_it_to_the_interaction_role(
+async def test_a_league_with_no_league_admin_role_opens_it_to_the_manager_role(
     tmp_path, monkeypatch,
 ):
     """The league has no league admin role set. When the queue opens Alex's amendment, its
-    channel is opened to the interaction role, and to no league admin role."""
+    channel is opened to the manager role, and to no league admin role."""
     league = await _league(tmp_path, monkeypatch)
     _staffed(league, league_admin_role=False)
     async with get_connection(league.db_path) as db:

@@ -108,7 +108,7 @@ def _service(
     answer_switch(bot.module_service, "signup", module_enabled)
     bot.config_service.get_server_config = AsyncMock(
         return_value=SimpleNamespace(
-            interaction_role_id=900, league_admin_role_id=901, test_mode_active=False
+            manager_role_id=900, league_admin_role_id=901, test_mode_active=False
         )
     )
     bot.team_service.get_default_teams = AsyncMock(

@@ -269,7 +269,7 @@ async def test_apply_negative_penalty_reorders(
 
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, interaction_channel_id, log_channel_id) VALUES (1,10,20,30)"
+            "INSERT INTO server_configs (server_id, manager_role_id, interaction_channel_id, log_channel_id) VALUES (1,10,20,30)"
         )
         cursor = await db.execute(
             "INSERT INTO seasons (start_date, status, season_number) VALUES ('2026-01-01','ACTIVE',1)"
@@ -340,7 +340,7 @@ async def test_dsq_fastest_lap_not_redistributed(tmp_path):
 
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, interaction_channel_id, log_channel_id) VALUES (1,10,20,30)"
+            "INSERT INTO server_configs (server_id, manager_role_id, interaction_channel_id, log_channel_id) VALUES (1,10,20,30)"
         )
         cursor = await db.execute(
             "INSERT INTO seasons (start_date, status, season_number) VALUES ('2026-01-01','ACTIVE',1)"
@@ -432,7 +432,7 @@ async def _seed_one_session(tmp_path, session_type: str) -> tuple[str, int, int,
 
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, interaction_channel_id, log_channel_id) VALUES (1,10,20,30)"
+            "INSERT INTO server_configs (server_id, manager_role_id, interaction_channel_id, log_channel_id) VALUES (1,10,20,30)"
         )
         cursor = await db.execute(
             "INSERT INTO seasons (start_date, status, season_number) VALUES ('2026-01-01','ACTIVE',1)"

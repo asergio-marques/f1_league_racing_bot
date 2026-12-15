@@ -38,7 +38,7 @@ async def seed_season(path: str, *, server_id: int = 1, divisions: tuple[str, ..
     async with get_connection(path) as db:
         await db.execute(
             "INSERT INTO server_configs "
-            "(server_id, interaction_role_id, interaction_channel_id, log_channel_id) "
+            "(server_id, manager_role_id, interaction_channel_id, log_channel_id) "
             "VALUES (?, 1, 2, 3)",
             (server_id,),
         )

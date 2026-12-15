@@ -20,7 +20,7 @@ async def _seed(tmp_path, *, test_mode: bool, drivers: dict[int, bool] | None = 
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id, test_mode_active) "
             "VALUES (?, 1, 2, 3, ?)",
             (SERVER_ID, 1 if test_mode else 0),

@@ -508,7 +508,7 @@ async def apply_hub_permissions(
     if base_role is not None:
         overwrites[base_role] = read_only
     if cfg is not None:
-        for role_id in (cfg.interaction_role_id, cfg.league_admin_role_id):
+        for role_id in (cfg.manager_role_id, cfg.league_admin_role_id):
             role = guild.get_role(role_id) if role_id else None
             if role is not None:
                 overwrites[role] = read_only

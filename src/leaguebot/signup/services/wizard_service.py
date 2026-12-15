@@ -185,7 +185,7 @@ class WizardService:
         guild: discord.Guild,
         member: discord.Member | None,
         signup_channel_id: int | None,
-        interaction_role_id: int | None,
+        manager_role_id: int | None,
         league_admin_role_id: int | None = None,
         *,
         name: str | None = None,
@@ -196,7 +196,7 @@ class WizardService:
         from it, and no overwrite is made for it, the staff roles alone seeing the channel.
 
         Visible to the driver, the bot, and both tiers of the league. The admin review panel
-        is posted into this channel, so a league admin who does not also hold the interaction
+        is posted into this channel, so a league admin who does not also hold the manager
         role would otherwise be unable to see the signup they are entitled to approve
         (issue #116).
         """
@@ -210,7 +210,7 @@ class WizardService:
         if member is not None:
             overwrites[member] = discord.PermissionOverwrite(view_channel=True, send_messages=True)
         overwrites[guild.me] = discord.PermissionOverwrite(view_channel=True, send_messages=True)
-        for role_id in (interaction_role_id, league_admin_role_id):
+        for role_id in (manager_role_id, league_admin_role_id):
             if not role_id:
                 continue
             role = guild.get_role(role_id)

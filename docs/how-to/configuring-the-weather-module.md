@@ -33,8 +33,8 @@ This guide covers the weather module only. Setting the bot up, creating a season
 | Commands | You need |
 |---|---|
 | `/module enable weather` and `/module disable weather` | The **league admin role** |
-| `/weather config` — the three timing commands | The **interaction role**, and the module already on |
-| `/weather channel` | The **interaction role**, and the module already on |
+| `/weather config` — the three timing commands | The **manager role**, and the module already on |
+| `/weather channel` | The **manager role**, and the module already on |
 | Anything under `/images` | See the image guide |
 
 > **Every command in this guide is gated on the module being on.** Run one before step 1 and you are told the Weather module is not enabled — not that you lack a permission. Step 1 genuinely has to come first.

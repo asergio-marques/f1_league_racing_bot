@@ -2,7 +2,7 @@
 the change queue: the four a league repairs itself with, the hub channel, and the league's base and
 driver roles.
 
-`/bot log-channel`, `interaction-channel`, `interaction-role` and `admin-role` each ask one change
+`/bot log-channel`, `interaction-channel`, `manager-role` and `admin-role` each ask one change
 built from a `Setting` below by `setting_change` (`framework/services/queue/setting_change.py`, which holds
 what every settings change does with a value already held and with a fault): weather's switch
 (`weather/services/module_switch_settings.py`) is the model. Each writes a single column of
@@ -41,7 +41,7 @@ follow from it.
 
 **A role setting sets the hub's permissions again as its own follow-on**
 (`hub_service.hub_refresh_after` does not fit here: it asks the hub's *panel* to be refreshed,
-never its permissions). The hub is seen by the interaction role, the league admin role and the
+never its permissions). The hub is seen by the manager role, the league admin role and the
 base role (`hub_service.apply_hub_permissions`), so changing any of the three sets them again
 once the role is saved, from an `After` step the save plans, never from the command.
 
@@ -119,9 +119,9 @@ _SETTINGS: dict[str, tuple[str, str, str, str, str | None]] = {
         "interaction_channel", "/bot interaction-channel", "Interaction channel",
         "INTERACTION_CHANNEL_SET", "interaction",
     ),
-    "interaction_role_id": (
-        "interaction_role", "/bot interaction-role", "Interaction role",
-        "INTERACTION_ROLE_SET", None,
+    "manager_role_id": (
+        "manager_role", "/bot manager-role", "Manager role",
+        "MANAGER_ROLE_SET", None,
     ),
     "league_admin_role_id": (
         "admin_role", "/bot admin-role", "League admin role", "LEAGUE_ADMIN_ROLE_SET", None,
@@ -330,9 +330,9 @@ def interaction_channel_setting(
     )
 
 
-def interaction_role_setting(*, config: "ConfigService") -> Setting:
-    """`/bot interaction-role`: the role allowed to use bot commands."""
-    return _bot_setting("interaction_role_id", config)
+def manager_role_setting(*, config: "ConfigService") -> Setting:
+    """`/bot manager-role`: the role a league manager holds."""
+    return _bot_setting("manager_role_id", config)
 
 
 def admin_role_setting(*, config: "ConfigService") -> Setting:
@@ -873,7 +873,7 @@ __all__ = [
     "init_channel_refusals",
     "interaction_channel_needs",
     "interaction_channel_setting",
-    "interaction_role_setting",
+    "manager_role_setting",
     "log_channel_setting",
     "season_fixed_refusal",
 ]

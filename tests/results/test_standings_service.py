@@ -166,7 +166,7 @@ async def test_compute_driver_standings_countback(db_path):
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO server_configs "
-            "(server_id, interaction_role_id, interaction_channel_id, log_channel_id) "
+            "(server_id, manager_role_id, interaction_channel_id, log_channel_id) "
             "VALUES (1, 10, 20, 30)"
         )
         cursor = await db.execute(
@@ -249,7 +249,7 @@ async def _bootstrap(db, server_id: int = 1) -> tuple[int, int]:
     """Insert server_config + season + division. Return (div_id, season_id)."""
     await db.execute(
         "INSERT INTO server_configs "
-        "(server_id, interaction_role_id, interaction_channel_id, log_channel_id) "
+        "(server_id, manager_role_id, interaction_channel_id, log_channel_id) "
         "VALUES (?, 10, 20, 30)",
         (server_id,),
     )
@@ -670,7 +670,7 @@ async def _division_with_rounds(db, count: int, *, cancelled: tuple[int, ...] = 
     """A server, season and division holding *count* rounds. Returns (division_id, [ids])."""
     await db.execute(
         "INSERT INTO server_configs "
-        "(server_id, interaction_role_id, interaction_channel_id, log_channel_id) "
+        "(server_id, manager_role_id, interaction_channel_id, log_channel_id) "
         "VALUES (1, 10, 20, 30)"
     )
     cursor = await db.execute(

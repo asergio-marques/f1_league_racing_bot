@@ -474,7 +474,7 @@ async def test_closing_rounds_with_the_module_off_marks_who_raced_them(tmp_path)
     await _add_race(db_path, 21, [(31, 101, "CLASSIFIED"), (32, 102, "DNS")])
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (77, 900, 100, 101)"
         )
         await db.commit()

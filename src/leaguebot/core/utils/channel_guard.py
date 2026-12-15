@@ -7,7 +7,7 @@ Every command of the bot sits in one tier and no other:
   module, every command of test mode, and the commands that destroy what a league is built
   from where nothing puts it back.
 
-  **League manager** holds the interaction role, or the league admin role. They run the
+  **League manager** holds the manager role, or the league admin role. They run the
   league: its seasons, divisions, rounds, tracks, teams, drivers and seats, the
   configuration of every module, and the results and standings that follow.
 
@@ -264,13 +264,13 @@ def is_league_admin(config: Any, member: discord.Member) -> bool:
 def is_league_manager(config: Any, member: discord.Member) -> bool:
     """Whether *member* holds the league manager tier.
 
-    The interaction role, or the league admin role — a league admin can do everything a
+    The manager role, or the league admin role — a league admin can do everything a
     league manager may, so the higher tier carries the lower within it and no member needs
     both roles.
     """
     if is_league_admin(config, member):
         return True
-    role_id = getattr(config, "interaction_role_id", None)
+    role_id = getattr(config, "manager_role_id", None)
     if role_id is None:
         return False
     return any(role.id == role_id for role in member.roles)
@@ -380,7 +380,7 @@ def _tier_guard(tier: str) -> Callable[[Callable], Callable]:
                     return
             elif not is_league_manager(config, member):
                 manager = _role_name(
-                    interaction.guild, config.interaction_role_id, "the interaction role"
+                    interaction.guild, config.manager_role_id, "the manager role"
                 )
                 admin = _role_name(
                     interaction.guild, config.league_admin_role_id, "the league admin role"

@@ -5,7 +5,7 @@ is entirely button-driven, which is why so little of it was reachable from a tes
 one defect it did have went unnoticed for so long.
 
 **The permission gate is the part with history.** `_is_league_manager` used to ask for the
-interaction role and nothing else, so a league *admin* who did not also hold that role was
+manager role and nothing else, so a league *admin* who did not also hold that role was
 refused all thirteen buttons of the penalty and appeals reviews — the same defect the commands
 had (issue #116), on the half of the bot where nobody would notice, because nothing here is a
 command anybody could run and see refused. `test_a_league_admin_may_drive_the_review` is the
@@ -144,7 +144,7 @@ def _bot(config):
 async def test_a_league_admin_may_drive_the_review(monkeypatch):
     """Issue #116, on the button-driven half. The gate asks `is_league_manager`, and the
     higher tier carries the lower — so an admin passes without also holding the
-    interaction role. Asking for that role alone refused all thirteen buttons."""
+    manager role. Asking for that role alone refused all thirteen buttons."""
     import leaguebot.results.services.review.penalty_wizard as pw
 
     monkeypatch.setattr(pw, "is_league_manager", lambda config, member: True)
@@ -212,7 +212,7 @@ async def _make_db(tmp_path, *, attendees=(), test_names=None) -> str:
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, 900, 100, 101)",
             (SERVER_ID,),
         )
