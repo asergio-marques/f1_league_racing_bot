@@ -1262,21 +1262,38 @@ async def test_the_sheet_s_record_writes_nothing_while_attendance_is_off(tmp_pat
 
 
 @pytest.mark.parametrize(
-    ("sanction", "label", "outcome"),
+    ("sanction", "reserve", "label", "outcome"),
     [
-        ("AUTOSACK", "Sacked", "they have been removed from all driving seats"),
-        ("AUTORESERVE", "Moved to Reserve", "they have been demoted to a reserve driver"),
+        pytest.param("AUTOSACK", False, "Sacked",
+                     "they have been removed from all driving seats", id="full-timer-sacked"),
+        pytest.param("AUTORESERVE", False, "Moved to Reserve",
+                     "they have been demoted to a reserve driver", id="moved-to-reserve"),
+        pytest.param(
+            "AUTOSACK", True, "Sacked",
+            " in order to be removed from all driving seats. Therefore, they have been removed "
+            "from all driving seats effective immediately.",
+            marks=pytest.mark.xfail(strict=True, reason=(
+                "#840: a Reserve-team driver's sack card has no wording of its own"
+            )),
+            id="reserve-team-driver-sacked",
+        ),
     ],
 )
 def test_a_sanction_card_names_the_driver_the_limit_and_what_became_of_them(
-    sanction, label, outcome
+    sanction, reserve, label, outcome
 ):
     """Attendance writes the sanction card's wording: a sacking and a move to the reserve each
     carry their label, say the driver reached the limit of 20 points, and say what became of
-    the driver's seat."""
-    got_label, description, justification = sanction_card_texts(sanction, "<@101> (Lewis)", 20)
+    the driver's seat. A full-timer's card speaks of their full-time seat; a Reserve-team
+    driver's sack card says they reached the limit to be removed from all driving seats, and
+    names no full-time seat. A card asked for with no word of the reserve is the full-timer's."""
+    handed = {"reserve": True} if reserve else {}
+    got_label, description, justification = sanction_card_texts(
+        sanction, "<@101> (Lewis)", 20, **handed
+    )
 
     assert got_label == label
     assert description == f"{label} due to accumulation of attendance points."
     assert justification.startswith("<@101> (Lewis) has reached the 20 attendance point limit")
     assert outcome in justification
+    assert ("full-time seat" in justification) is not reserve
