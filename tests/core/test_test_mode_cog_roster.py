@@ -23,6 +23,7 @@ import pytest
 # Imported as a module: pytest tries to collect a bare `TestModeCog` name as a test class.
 from leaguebot.core.cogs import test_mode_cog
 from leaguebot.framework.db.database import get_connection, run_migrations
+from leaguebot.core.models.season import STAGES_OF_STATUS, SeasonStage
 from leaguebot.core.services.settings.config_service import ConfigService
 from tests.support.delete_hooks import DRIVER_HOOKS, delete_hooks
 from tests.support.driver_records_hooks import signed_up_read
@@ -228,6 +229,53 @@ NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 #: The command's refusal outside test mode, at the ask and as the change starts.
 _REFUSAL = "⛔ This command is only available when test mode is enabled."
 
+#: The command's refusal while a signup window is open, at the ask and as the change starts.
+_SIGNUPS_OPEN = (
+    "⛔ Test-mode nationality cannot be changed while signups are open, so that every driver "
+    "signing up in one window is asked the same questions. Change it before `/signup open` or "
+    "after `/signup close`."
+)
+
+_NOT_YET_REFUSED = "#862: the switch is not yet refused while signups are open"
+
+#: The season stages with no signup window open, None for no season at all.
+_OUTSIDE_A_WINDOW = [
+    pytest.param(None, id="no season"),
+    pytest.param(SeasonStage.CONFIGURATION, id="configuration"),
+    pytest.param(SeasonStage.WAITING, id="waiting"),
+    pytest.param(SeasonStage.PLACEMENTS, id="placements"),
+    pytest.param(SeasonStage.ONGOING, id="ongoing"),
+    pytest.param(SeasonStage.ONGOING_PLACEMENTS, id="ongoing placements"),
+]
+
+
+async def _season_at(db_path: str, stage: SeasonStage | None) -> None:
+    """The league's live season, season 1, at *stage*, holding the status that stage belongs to;
+    no season at all where *stage* is None."""
+    if stage is None:
+        return
+    [status] = [status for status, stages in STAGES_OF_STATUS.items() if stage in stages]
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "INSERT INTO seasons (start_date, status, season_number, stage) "
+            "VALUES ('2026-09-01', ?, 1, ?)",
+            (status.value, stage.value),
+        )
+        await db.commit()
+
+
+async def _test_mode_turned_off(db_path: str) -> None:
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE server_configs SET test_mode_active = 0")
+        await db.commit()
+
+
+async def _signups_opened(db_path: str) -> None:
+    """The season in Waiting moves on to Signups, as `/signup open` moves it."""
+    async with get_connection(db_path) as db:
+        await db.execute("UPDATE seasons SET stage = ?", (SeasonStage.SIGNUPS.value,))
+        await db.commit()
+
 
 @pytest.fixture
 async def league(tmp_path):
@@ -279,8 +327,9 @@ class TestTheNationalityCommand:
     """`/test-mode nationality` is a core `Setting` on the change queue (#283): the command
     answers with the queue's acknowledgement, and the queue flips the switch and writes its audit
     entry in one save, stamped with the queue's clock, then updates the acknowledgement to the
-    reply and writes the line, both in the words the command used before the queue. Test mode is
-    judged at the ask and again as the change starts. These run on the bot the entry point
+    reply and writes the line, both in the words the command used before the queue. Test mode,
+    and whether a signup window is open, are judged at the ask and again as the change starts
+    (#862). These run on the bot the entry point
     builds, its configuration read from the database, with the real queue and "now" pinned."""
 
     def test_it_sits_on_the_test_mode_group(self):
@@ -377,11 +426,14 @@ class TestTheNationalityCommand:
         ]
         assert await stopped_job(league.db_path) is None
 
-    async def test_the_flip_is_persisted(self, league):
-        """The server is in test mode with nationality on. Admin (77) runs the command and the
-        queue runs it: the switch is saved off, with one audit entry beside it recording on →
-        off, naming Admin and no division, stamped with the queue's clock; test mode itself is
-        still on."""
+    @pytest.mark.parametrize("stage", _OUTSIDE_A_WINDOW)
+    async def test_the_flip_is_persisted(self, league, stage):
+        """The server is in test mode with nationality on, and no signup window is open: there is
+        no season, or the season is in Configuration, Waiting, Placements, Ongoing or Ongoing
+        placements. Admin (77) runs the command and the queue runs it: the switch is saved off,
+        with one audit entry beside it recording on → off, naming Admin and no division, stamped
+        with the queue's clock; test mode itself is still on (#862)."""
+        await _season_at(league.db_path, stage)
         await _ask_nationality(league, _asks(league))
         await run_queue(league.bot)
 
@@ -454,26 +506,62 @@ class TestTheNationalityCommand:
             assert await _flags(league.db_path) is None
             assert _lines(league) == []
 
-    async def test_it_is_refused_as_it_starts_where_test_mode_was_turned_off(self, league):
-        """The server is in test mode with nationality on. Admin (77) runs the command and is
-        acknowledged; before the queue runs it, test mode is switched off. The change judges again
-        as it starts and is refused: the switch stays on, nothing is audited, Admin's reply
-        becomes the refusal the command gives at the ask, word for word, the log channel takes
-        that refusal as its only line, and the queue is not stopped."""
+    @pytest.mark.parametrize("stage", [
+        pytest.param(SeasonStage.SIGNUPS, id="signups"),
+        pytest.param(SeasonStage.ONGOING_SIGNUPS, id="ongoing signups"),
+    ])
+    @pytest.mark.xfail(strict=True, reason=_NOT_YET_REFUSED)
+    async def test_it_is_refused_while_signups_are_open(self, league, stage):
+        """The server is in test mode with nationality on, and the season is in Signups, or in
+        Ongoing, signups open. Admin (77) runs the command. They are refused at once, in one reply
+        seen by them alone, saying the switch cannot be changed while signups are open, so that
+        every driver signing up in one window is asked the same questions, and to change it before
+        `/signup open` or after `/signup close`, word for word; nothing is queued, the switch stays
+        on and nothing is audited; the log channel takes the refusal as its only line (#862)."""
+        await _season_at(league.db_path, stage)
+        interaction = _asks(league)
+
+        await _ask_nationality(league, interaction)
+
+        assert said(interaction) == [_SIGNUPS_OPEN]
+        [reply] = interaction.response.send_message.await_args_list
+        assert reply.kwargs.get("ephemeral") is True
+        assert await change_rows(league.db_path) == []
+        assert await audit_rows(league.db_path) == []
+        assert await _flags(league.db_path) == {_FLAG: 1, "test_mode_active": 1}
+        assert _lines(league) == [
+            f"⛔ `/test-mode nationality` refused for {_NAMED} — {_SIGNUPS_OPEN[2:]}"
+        ]
+
+    @pytest.mark.parametrize("moved, refusal, test_mode_after", [
+        pytest.param(_test_mode_turned_off, _REFUSAL, 0, id="test mode turned off"),
+        pytest.param(
+            _signups_opened, _SIGNUPS_OPEN, 1, id="signups opened",
+            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_REFUSED),
+        ),
+    ])
+    async def test_it_is_refused_as_it_starts_where_its_ground_moved(
+        self, league, moved, refusal, test_mode_after
+    ):
+        """The server is in test mode with nationality on, and the season is in Waiting. Admin
+        (77) runs the command and is acknowledged; before the queue runs it, test mode is switched
+        off, or signups open and the season moves on to Signups. The change judges again as it
+        starts and is refused: the switch stays on, nothing is audited, Admin's reply becomes the
+        refusal the command gives at the ask in that case, word for word, the log channel takes
+        that refusal as its only line, and the queue is not stopped (#862)."""
+        await _season_at(league.db_path, SeasonStage.WAITING)
         interaction = _asks(league)
 
         await _ask_nationality(league, interaction)
         assert acknowledgement(interaction).startswith("⏳ ")
-        async with get_connection(league.db_path) as db:
-            await db.execute("UPDATE server_configs SET test_mode_active = 0")
-            await db.commit()
+        await moved(league.db_path)
         await run_queue(league.bot)
 
-        assert last_said(interaction) == _REFUSAL
-        assert await _flags(league.db_path) == {_FLAG: 1, "test_mode_active": 0}
+        assert last_said(interaction) == refusal
+        assert await _flags(league.db_path) == {_FLAG: 1, "test_mode_active": test_mode_after}
         assert await audit_rows(league.db_path) == []
         assert _lines(league) == [
-            f"⛔ `/test-mode nationality` refused for {_NAMED} — {_REFUSAL[2:]}"
+            f"⛔ `/test-mode nationality` refused for {_NAMED} — {refusal[2:]}"
         ]
         assert await stopped_job(league.db_path) is None
 
