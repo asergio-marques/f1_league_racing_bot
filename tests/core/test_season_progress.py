@@ -318,7 +318,7 @@ async def test_the_status_shows_no_weather_step_while_weather_is_off(tmp_path, j
     """Every module is off. Round 1 (Monaco) and round 2, a mystery round with no track, race in
     a week. Nothing of the weather module is armed while it is off, and advance runs none of it,
     so the status lists both rounds with no forecasts line, and no mystery notice — as it shows no
-    results submission or check-in while theirs are off (decided 2026-09-24, #426)."""
+    check-in while attendance is off (decided 2026-09-24, #426)."""
     db_path = await _season(tmp_path, [
         {"id": 1, "at": at(days=7), "track": "Monaco"},
         {"id": 2, "at": at(days=7), "format": "MYSTERY", "track": None},
@@ -326,8 +326,8 @@ async def test_the_status_shows_no_weather_step_while_weather_is_off(tmp_path, j
 
     status = await _status(db_path, jobs)
 
-    assert round_block(status, "Division A", 1) == [f"**Round 1** · Monaco · {ts(at(days=7))}"]
-    assert round_block(status, "Division A", 2) == [f"**Round 2** · Mystery · {ts(at(days=7))}"]
+    assert round_block(status, "Division A", 1)[0] == f"**Round 1** · Monaco · {ts(at(days=7))}"
+    assert round_block(status, "Division A", 2)[0] == f"**Round 2** · Mystery · {ts(at(days=7))}"
     assert FORECASTS not in status
     assert "Mystery notice" not in status
 
@@ -403,13 +403,15 @@ async def test_the_status_shows_a_standing_check_in_as_still_to_clear(tmp_path, 
 
 @pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_shows_a_cleared_check_in_as_done_throughout(tmp_path, jobs) -> None:
-    """Attendance is on. Round 1 (Monaco) races in a week, nothing armed, and its check-in has
-    been taken down: its record went with its messages, which would otherwise read as a call
-    still to come. Its check-in reads "cleared", every step done, and there is no remedy line."""
+    """Attendance is on. Round 1 (Monaco) races in a week, nothing armed but its start, which
+    approval arms whatever the modules, and its check-in has been taken down: its record went
+    with its messages, which would otherwise read as a call still to come. Its check-in reads
+    "cleared", every step done, and there is no remedy line."""
     db_path = await _season(
         tmp_path, [{"id": 1, "at": at(days=7), "track": "Monaco", "cleared": True}],
         attendance=True,
     )
+    await _arm(db_path, jobs, [1], results=True)
 
     status = await _status(db_path, jobs)
 

@@ -175,7 +175,8 @@ async def _arm(
     """Arm *round_id*'s jobs as approval arms them, through core's round jobs, against `NOW`:
     weather's forecasts at 5 days, 2 days and 2 hours and its clean-up a day after; the check-in
     called *notice_days* before, its last notice 24 hours and its deadline 2 hours before, and
-    its clean-up a day after; the results submission at the round's moment."""
+    its clean-up a day after; the results submission at the round's moment, which approval arms
+    whatever the modules, save under test mode with results on and weather off."""
     rnd = await SeasonService(db_path).get_round(round_id)
     assert rnd is not None
     leads: tuple[Any, ...] = ()
@@ -369,11 +370,11 @@ async def test_every_round_is_listed_by_race_time_and_a_called_off_round_as_one_
 async def test_each_pending_step_reads_due_at_its_moment(tmp_path, jobs):
     """A4. Attendance calls its check-in 4 days before a round. Pro's round 1 (Monza) races in a
     week, nothing of its check-in has happened, and every check-in job is held, armed as approval
-    arms them. Its check-in reads "not called yet", and each step due at the round's moment plus
+    arms them, with its round's start. Its check-in reads "not called yet", and each step due at the round's moment plus
     its lead: the call 4 days before, the last notice 24 hours before, the deadline 2 hours
     before, the clean-up a day after. Nothing reads "no timer", and there is no closing line."""
     db_path = await _season(tmp_path, [{"id": 1, "at": at(days=7)}], attendance=True)
-    await _arm(db_path, jobs, 1, attendance=True)
+    await _arm(db_path, jobs, 1, attendance=True, results=True)
 
     reply = await _reply(db_path, jobs)
 
@@ -420,14 +421,15 @@ async def test_a_step_with_no_timer_says_so_and_the_status_ends_with_its_remedy(
     tmp_path, jobs, test_mode
 ):
     """A5 and A6. Attendance calls its check-in 4 days before a round. Pro's round 1 (Monza)
-    races in a week; every check-in job is armed but the call's has been lost. The call reads
+    races in a week; every check-in job is armed, with its round's start, but the call's has
+    been lost. The call reads
     due 4 days before the race with "no timer"; the other steps read due. The reply's last line
     names the remedy: outside test mode `/round rearm` for that round or `/season rearm` from a
     league admin, as the mock-up words it; under test mode `/test-mode advance` alone."""
     db_path = await _season(
         tmp_path, [{"id": 1, "at": at(days=7)}], attendance=True, test_mode=test_mode
     )
-    await _arm(db_path, jobs, 1, attendance=True)
+    await _arm(db_path, jobs, 1, attendance=True, results=True)
     jobs.cancel_round(1, only=frozenset({"rsvp_notice"}))
 
     reply = await _reply(db_path, jobs)
@@ -449,12 +451,13 @@ async def test_a_step_with_no_timer_says_so_and_the_status_ends_with_its_remedy(
 async def test_a_check_in_step_in_hand_on_the_change_queue_reads_due_with_no_remedy(
     tmp_path, jobs
 ):
-    """A14, the check-in. Pro's round 1 (Monza) races in a week, its check-in jobs armed. An
+    """A14, the check-in. Pro's round 1 (Monza) races in a week, its check-in jobs and its start
+    armed. An
     advance has asked the change queue for the call, taking its job, and it waits there unrun.
     The call reads due 4 days before the race, without "no timer", and there is no closing
     line."""
     db_path = await _season(tmp_path, [{"id": 1, "at": at(days=7)}], attendance=True)
-    await _arm(db_path, jobs, 1, attendance=True)
+    await _arm(db_path, jobs, 1, attendance=True, results=True)
     jobs.cancel_round(1, only=frozenset({"rsvp_notice"}))
     async with get_connection(db_path) as db:
         await db.execute(
