@@ -235,6 +235,31 @@ class TestStandingsScatter:
                 f"qualifying of {count}: {qualifying_order}"
             )
 
+    def test_the_lead_lap_finishers_stand_in_order_of_their_total_time(self):
+        """#839 — a lead-lap finisher's total time, penalty included, grows down the table.
+
+        The game reports a total with its in-game penalty already added, and the order of the
+        classification follows that total. Adding a penalty after the order was set once drew
+        P3 a gap behind P4. The penalty must still be drawn, so dropping it does not pass.
+        """
+        from leaguebot.image.services.preview.image_preview_data import fabricate_race_rows
+        from leaguebot.results.models.session_result import OutcomeModifier
+
+        for count in range(1, 25):
+            race = fabricate_race_rows(self._drivers(count), {"Team": 900}, {}, sources=_SOURCES)
+            lead_lap = [
+                row
+                for row in race
+                if row.outcome is OutcomeModifier.CLASSIFIED and not row.laps_behind
+            ]
+            totals = [row.total_time_ms for row in lead_lap]
+            assert all(total is not None for total in totals), f"race of {count}: {totals}"
+            assert all(a < b for a, b in zip(totals, totals[1:])), f"race of {count}: {totals}"
+            if count >= 3:
+                assert any(row.ingame_time_penalties_ms for row in lead_lap), (
+                    f"race of {count}: no lead-lap finisher carries an in-game penalty"
+                )
+
     def test_a_small_field_is_not_forced_to_carry_a_disqualification(self):
         """The spec's own qualifier: none of the cases are fabricated into existence."""
         from leaguebot.results.models.session_result import OutcomeModifier
@@ -245,6 +270,77 @@ class TestStandingsScatter:
             race = fabricate_race_rows(self._drivers(count), {"Team": 900}, {}, sources=_SOURCES)
             assert all(row.outcome is not OutcomeModifier.DSQ for row in qualifying)
             assert all(row.outcome is not OutcomeModifier.DSQ for row in race)
+
+    @pytest.mark.parametrize("session", ["race", "qualifying"])
+    def test_a_driver_not_classified_scores_no_points_whatever_the_points_on_offer(
+        self, session
+    ):
+        """#839 — a preview's points follow the results module's rule, called, not restated.
+
+        Every position of the made-up configuration pays, so a non-finisher given its
+        position's points cannot pass by accident of where it stands: a DNF, a DNS and a DSQ
+        score nothing, and a classified driver scores its position's points (image spec,
+        results pictures; ``compute_points_for_session``).
+        """
+        from leaguebot.results.models.session_result import OutcomeModifier
+        from leaguebot.image.services.preview.image_preview_data import (
+            fabricate_qualifying_rows,
+            fabricate_race_rows,
+        )
+
+        fabricate = fabricate_race_rows if session == "race" else fabricate_qualifying_rows
+        points_map = {position: 30 - position for position in range(1, 21)}
+        rows = fabricate(self._drivers(6), {"Team": 900}, points_map, sources=_SOURCES)
+
+        not_classified = [row for row in rows if row.outcome is not OutcomeModifier.CLASSIFIED]
+        assert len(not_classified) == 2, [row.outcome for row in rows]
+        assert [row.points_awarded for row in not_classified] == [0, 0]
+        assert all(
+            row.points_awarded == points_map[row.finishing_position]
+            for row in rows
+            if row.outcome is OutcomeModifier.CLASSIFIED
+        )
+
+    def test_no_disqualified_driver_holds_a_grid_fastest_lap(self):
+        """#839 — where the grid's fastest-lap cycle lands on the DSQ, the driver just above
+        takes the lap, so a six-driver grid still marks a cell outside the podium (image spec,
+        standings pictures).
+
+        Fields of six and eleven are the two where the cycle reaches the last place, which a
+        large enough field gives to the DSQ.
+        """
+        from leaguebot.results.models.session_result import OutcomeModifier
+        from leaguebot.image.services.preview.image_preview_data import (
+            fabricate_standings_round_results,
+        )
+
+        ordinals = list(range(1, 11))
+        for count in (6, 11):
+            results = fabricate_standings_round_results(
+                ordinals,
+                {ordinal: "NORMAL" for ordinal in ordinals},
+                self._drivers(count),
+                {"Team": 900},
+                sources=_SOURCES,
+            )
+            races = [results[ordinal]["FEATURE_RACE"] for ordinal in ordinals]
+            for race in races:
+                for row in race:
+                    if row.outcome is OutcomeModifier.DSQ:
+                        assert row.fastest_lap is None, f"field of {count}: a DSQ set the lap"
+                        assert not row.fastest_lap_bonus, f"field of {count}: a DSQ scored it"
+                    if row.fastest_lap_bonus:
+                        assert row.outcome.is_fl_eligible, f"field of {count}: {row.outcome}"
+            holders = [
+                row.finishing_position
+                for race in races
+                for row in race
+                if row.fastest_lap_bonus
+            ]
+            if count == 6:
+                assert any(place > 3 for place in holders), (
+                    f"field of six: the fastest lap never fell outside the podium: {holders}"
+                )
 
 
 # ---------------------------------------------------------------------------

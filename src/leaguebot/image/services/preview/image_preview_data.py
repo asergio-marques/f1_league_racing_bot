@@ -106,6 +106,10 @@ def sessions_for(round_format) -> list[SessionType]:
 # ── Classifications (FR-023, FR-024) ──────────────────────────────────────
 
 
+#: What the fastest lap is worth in the made-up points configuration a race is scored by.
+FASTEST_LAP_POINTS = 1
+
+
 def fabricate_qualifying_rows(drivers, team_keys, points_map, *, sources: PreviewSources):
     """A believable qualifying classification over *drivers*.
 
@@ -159,10 +163,13 @@ def fabricate_qualifying_rows(drivers, team_keys, points_map, *, sources: Previe
                 outcome=outcome,
                 tyre=tyre,
                 best_lap=best_lap,
-                points_awarded=points_map.get(position, 0),
             )
         )
-    return rows
+    # Scored by the results module's own rule, which gives a DNS and a DSQ nothing whatever
+    # the position they stand in (#839).
+    return sources.score_rows(
+        rows, is_qualifying=True, points_map=points_map, fastest_lap_points=None
+    )
 
 
 def fabricate_race_rows(
@@ -171,6 +178,9 @@ def fabricate_race_rows(
     """A believable race classification over *drivers*.
 
     The leader carries a total race time; everyone else an interval growing with position.
+    The time is the total the game reports, its in-game penalty already inside it, so the
+    lead-lap finishers stand in the order of their totals whichever of them carries the
+    penalty; the results module stores the base beneath it (#839).
     A driver who did not finish is placed behind every finisher, as the results module
     renumbers them, so the outcome literal is drawn where a league would actually see it.
 
@@ -178,7 +188,8 @@ def fabricate_race_rows(
     grid draws many races at once: pinned to one place, the fastest-lap highlight would
     only ever be seen over the same chip, and a manager judging their template would never
     see it over a winner or over a midfield points finish. A single classification has no
-    such need and keeps the second place it always had.
+    such need and keeps the second place it always had. A place that falls on the DSQ moves
+    to the driver just above it.
 
     A large enough field also carries a DSQ, beside the DNF and the lapped finish, so every
     outcome literal a league's results module can record is exercised (#144). The tail
@@ -195,21 +206,27 @@ def fabricate_race_rows(
     dnf_position = count - 1 if count >= 6 else (count if count >= 5 else None)
     non_finishers = (dsq_position is not None) + (dnf_position is not None)
     lapped_position = count - non_finishers if count >= 4 else None
+    # A disqualified driver cannot hold the fastest lap, so where it lands on the DSQ the lap
+    # goes to the driver just above (#839).
+    if fastest_lap_position == dsq_position:
+        fastest_lap_position -= 1
     for position, driver in enumerate(drivers, start=1):
         outcome = "CLASSIFIED"
-        base_time_ms: int | None = 3_723_000 + (position - 1) * 1_800
+        total_time_ms: int | None = 3_723_000 + (position - 1) * 1_800
         laps_behind = None
 
         if position == dsq_position:
             outcome = "DSQ"
-            base_time_ms = None
+            total_time_ms = None
         elif position == dnf_position:
             outcome = "DNF"
-            base_time_ms = None
+            total_time_ms = None
         elif position == lapped_position:
             laps_behind = 1
-            base_time_ms = None
+            total_time_ms = None
 
+        # One entry carrying a penalty the game applied, and the rest none.
+        ingame_penalty_ms = 5_000 if position == 3 else 0
         rows.append(
             sources.race_row(
                 position=position,
@@ -218,16 +235,20 @@ def fabricate_race_rows(
                     getattr(driver, "team_key", "") or driver.team_name, 0
                 ),
                 outcome=outcome,
-                base_time_ms=base_time_ms,
+                total_time_ms=total_time_ms,
                 laps_behind=laps_behind,
-                # One entry carrying a penalty the game applied, and the rest none.
-                ingame_time_penalties_ms=5_000 if position == 3 else 0,
+                ingame_time_penalties_ms=ingame_penalty_ms,
                 fastest_lap="1:29.145" if position == fastest_lap_position else None,
-                fastest_lap_bonus=1 if position == fastest_lap_position else 0,
-                points_awarded=points_map.get(position, 0),
             )
         )
-    return rows
+    # Scored by the results module's own rule over the made-up configuration, so a DNF and a
+    # DSQ score nothing and the fastest lap's bonus falls on its holder alone (#839).
+    return sources.score_rows(
+        rows,
+        is_qualifying=False,
+        points_map=points_map,
+        fastest_lap_points=FASTEST_LAP_POINTS,
+    )
 
 
 # ── Standings grid (FR-025, FR-026) ───────────────────────────────────────

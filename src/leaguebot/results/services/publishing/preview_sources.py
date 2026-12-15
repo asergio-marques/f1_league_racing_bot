@@ -9,6 +9,7 @@ preview asks for them here and holds none of its own. It reads nothing and write
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any, Callable, Collection, Mapping, Sequence
 
@@ -21,8 +22,13 @@ from leaguebot.image.models.standings_drawing import (
     StandingsDrawing,
 )
 from leaguebot.results.utils.tyre_compound import TYRE_COMPOUNDS
-from leaguebot.results.models.points_config import SessionType
+from leaguebot.results.models.points_config import (
+    PointsConfigEntry,
+    PointsConfigFastestLap,
+    SessionType,
+)
 from leaguebot.results.models.session_result import (
+    DriverSessionResult,
     OutcomeModifier,
     QualifyingSessionResult,
     RaceSessionResult,
@@ -55,7 +61,6 @@ class ResultsPreviewSources:
         outcome: str,
         tyre: str | None,
         best_lap: str | None,
-        points_awarded: int,
     ) -> QualifyingSessionResult:
         return QualifyingSessionResult(
             id=position,
@@ -66,7 +71,7 @@ class ResultsPreviewSources:
             outcome=OutcomeModifier(outcome),
             tyre=tyre,
             best_lap=best_lap,
-            points_awarded=points_awarded,
+            points_awarded=0,
         )
 
     def race_row(
@@ -76,13 +81,16 @@ class ResultsPreviewSources:
         driver_user_id: int,
         team_instance_id: int,
         outcome: str,
-        base_time_ms: int | None,
+        total_time_ms: int | None,
         laps_behind: int | None,
         ingame_time_penalties_ms: int,
         fastest_lap: str | None,
-        fastest_lap_bonus: int,
-        points_awarded: int,
     ) -> RaceSessionResult:
+        # The game's total already carries its in-game penalty; the row stores the base
+        # beneath it, as a submitted race does.
+        base_time_ms = (
+            None if total_time_ms is None else total_time_ms - ingame_time_penalties_ms
+        )
         return RaceSessionResult(
             id=position,
             session_result_id=1,
@@ -96,9 +104,83 @@ class ResultsPreviewSources:
             postrace_time_penalties_ms=0,
             appeal_time_penalties_ms=0,
             fastest_lap=fastest_lap,
-            fastest_lap_bonus=fastest_lap_bonus,
-            points_awarded=points_awarded,
+            fastest_lap_bonus=0,
+            points_awarded=0,
         )
+
+    def score_rows(
+        self,
+        rows: Sequence[Any],
+        *,
+        is_qualifying: bool,
+        points_map: Mapping[int, int],
+        fastest_lap_points: int | None,
+    ) -> list[Any]:
+        # Scored as a submission is: the rows go through the module's own points rule, over
+        # the configuration a league would have set, here made up. No position limit is put
+        # on the fastest lap, so that the bonus falls wherever the preview puts the lap.
+        session_type = (
+            SessionType.FEATURE_QUALIFYING if is_qualifying else SessionType.FEATURE_RACE
+        )
+        entries = [
+            PointsConfigEntry(
+                id=position,
+                config_id=1,
+                session_type=session_type,
+                position=position,
+                points=points,
+            )
+            for position, points in points_map.items()
+        ]
+        fl_config = (
+            None
+            if is_qualifying or fastest_lap_points is None
+            else PointsConfigFastestLap(
+                id=1,
+                config_id=1,
+                session_type=session_type,
+                fl_points=fastest_lap_points,
+                fl_position_limit=None,
+            )
+        )
+        scored = [
+            DriverSessionResult(
+                id=row.id,
+                session_result_id=row.session_result_id,
+                driver_user_id=row.driver_user_id,
+                team_instance_id=row.team_instance_id,
+                finishing_position=row.finishing_position,
+                outcome=row.outcome,
+                tyre=None,
+                best_lap=None,
+                gap=None,
+                total_time=None,
+                fastest_lap=None if is_qualifying else row.fastest_lap,
+                time_penalties=None,
+                post_steward_total_time=None,
+                post_race_time_penalties=None,
+                points_awarded=0,
+                fastest_lap_bonus=0,
+                is_superseded=False,
+            )
+            for row in rows
+        ]
+        standings_service.compute_points_for_session(
+            scored, entries, fl_config, session_type
+        )
+        if is_qualifying:
+            return [
+                replace(row, points_awarded=result.points_awarded)
+                for row, result in zip(rows, scored)
+            ]
+        return [
+            replace(
+                row,
+                points_awarded=result.points_awarded,
+                fastest_lap_bonus=result.fastest_lap_bonus,
+            )
+            for row, result in zip(rows, scored)
+        ]
 
     def results_drawing(
         self,
@@ -110,7 +192,6 @@ class ResultsPreviewSources:
         round_number: str | int,
         race_name: str,
         driver_rows: Sequence[Any],
-        points_map: Mapping[int, int],
         driver_names: Mapping[int, str],
         team_names: Mapping[int, str],
         team_keys: Mapping[int, str],
@@ -120,6 +201,8 @@ class ResultsPreviewSources:
         fastest_lap_colour: str | None,
         nationality_collected: bool,
     ) -> ResultsDrawing:
+        # The cell shows what a posting shows, by the one rule both call.
+        points_map = results_drawing_composer.points_cell_map(driver_rows)
         return results_drawing_composer.resolve_drawing(
             session_type=SessionType(session.value),
             is_sprint=is_sprint,

@@ -898,7 +898,6 @@ async def build_results_preview(
             round_number=round_obj.round_number,
             race_name=await _race_name(services, context),
             driver_rows=rows,
-            points_map={row.driver_user_id: row.points_awarded for row in rows},
             driver_names=names,
             team_names=teams,
             team_keys={

@@ -852,24 +852,22 @@ These hold for every image type of the module and are stated here rather than re
     - The drivers of the reserve team are not entries of a classification. A reserve stands in for an absent driver and adds no car to the grid; drawing them alongside would state a field larger than the division runs, and would overflow a template authored for the field it does run.
 - The entries of the qualifying image shall include, insofar as the number of rows declared allows:
     - the first-placed driver, whose gap field is empty;
-    - a driver with a gap of less than a second and one with a gap of more than a minute;
-    - a driver with no tyre recorded;
-    - a driver who did not set a time;
-    - a driver disqualified in the penalty phase and another disqualified in the appeal phase;
+    - every other driver who set a time 0.4 seconds further behind the first-placed driver than the driver ahead, so that the gap of the second-placed driver is less than a second;
+    - the second-placed driver with no tyre recorded, and the rest dealt the compounds in turn;
+    - a driver who did not start and so set no time, from a field of four;
+    - a driver disqualified, placed last, from a field of five;
     - a driver sanctioned by neither phase, whose two sanction fields both carry a dash;
-    - a driver conferred no points.
+    - the points of every entry, which are those the results module's rule confers on it: none to a driver who did not start or was disqualified, nor to a driver from fourth place down.
 - The entries of the race image shall include, insofar as the number of rows declared allows:
     - the first-placed driver, carrying a total race time of more than an hour;
-    - a driver with an interval of less than a second and one with an interval of more than a minute;
-    - a driver a lap behind and another more than one lap behind;
-    - a driver who did not finish, one who did not start, and one disqualified in the penalty phase;
-    - a driver carrying a time penalty applied by the game of a whole number of seconds, another carrying one of a fraction of a second below one, and a third to whom the game applied none;
-    - a driver carrying a time penalty applied in the penalty phase, and one sanctioned by neither phase;
-    - a driver disqualified in the penalty phase and again on appeal;
-    - a driver conferred no points;
-    - the holder of the fastest-lap bonus, who shall be the driver who did not finish and not the first-placed driver.
+    - every other finisher on the lead lap with an interval 1.8 seconds longer than the driver ahead, counted on the total time with the in-game penalty already added, so that the intervals grow down the classification;
+    - a driver a lap behind, standing behind every finisher on the lead lap, from a field of four;
+    - a driver who did not finish, from a field of five, and a driver disqualified, placed last, from a field of six;
+    - the third-placed driver carrying a time penalty of five seconds applied by the game, and the rest none;
+    - a driver sanctioned by neither phase, whose two sanction fields both carry a dash;
+    - the holder of the fastest-lap bonus, who shall be the second-placed driver;
+    - the points of every entry, which are those the results module's rule confers on it, the fastest-lap bonus included in the holder's: none to a driver disqualified, and none for its place to a driver who did not finish, whatever the place they stand in, nor to a driver from fourteenth place down.
 - The cases listed above shall be drawn insofar as the driver count of the division named allows. A division of few drivers reaches fewer of them, and none is fabricated into existence to reach one.
-- The points configuration fabricated for the race image shall confer the fastest-lap bonus with no limit upon the position of its holder. An entry that did not finish is renumbered to the bottom of the classification, and under a configuration setting such a limit the case above could not be drawn at all.
 - Should the division named hold no team beyond the reserve team, the command shall be rejected with a clear error.
 
 ## Standings image generation
@@ -1071,7 +1069,7 @@ These hold for every image type of the module and are stated here rather than re
 - The "images test standings" command shall generate two images, one from the drivers template and one from the constructors template, both drawn for the division named and both labelled "Final Results".
 - The standings drawn shall be those standing after the round named, the grid holding the calendar the division actually configures, so that the rendering of a round yet to be run may be evaluated alongside those already run and the grid drawn at the width the league would see.
 - Results shall be fabricated for every round of that calendar up to and including the round named, and for none after it, and for none of a round recorded as cancelled, which is drawn cancelled with its heading keeping its "round_<z>_cancelled" field and nothing fabricated under it. Decided 2026-12-08 (#814).
-- The results fabricated for a round shall classify the field in an order of that round's own, no two rounds of the grid classifying it alike, so that the grid drawn carries the variety a season produces rather than the same classification repeated across it. The round which the fastest lap falls to shall vary likewise, and shall fall to the winner of a round and to a driver outside the podium alike, so that every ground the fastest lap may be drawn upon can be evaluated.
+- The results fabricated for a round shall classify the field in an order of that round's own, no two rounds of the grid classifying it alike, so that the grid drawn carries the variety a season produces rather than the same classification repeated across it. The round which the fastest lap falls to shall vary likewise, and shall fall to the winner of a round and to a driver outside the podium alike, so that every ground the fastest lap may be drawn upon can be evaluated. It shall never fall to a driver disqualified: where it would, it falls to the driver just above.
     - The orders shall be derived from the round and the session and never drawn at random, a preview being required to draw the same picture on every invocation so that two renderings of one round may be compared against each other.
 - The entries fabricated shall be the drivers of the division named and the teams they are seated upon.
 - The entries of the drivers image shall include, insofar as the number of rows declared allows:

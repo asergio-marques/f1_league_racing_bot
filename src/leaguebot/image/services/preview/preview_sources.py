@@ -66,9 +66,9 @@ class PreviewSources(Protocol):
         outcome: str,
         tyre: str | None,
         best_lap: str | None,
-        points_awarded: int,
     ) -> Any:
-        """One row of a sample qualifying classification, as the module records one."""
+        """One row of a sample qualifying classification, as the module records one, not yet
+        scored: see ``score_rows``."""
         ...
 
     def race_row(
@@ -78,14 +78,34 @@ class PreviewSources(Protocol):
         driver_user_id: int,
         team_instance_id: int,
         outcome: str,
-        base_time_ms: int | None,
+        total_time_ms: int | None,
         laps_behind: int | None,
         ingame_time_penalties_ms: int,
         fastest_lap: str | None,
-        fastest_lap_bonus: int,
-        points_awarded: int,
     ) -> Any:
-        """One row of a sample race classification, as the module records one."""
+        """One row of a sample race classification, as the module records one, not yet
+        scored: see ``score_rows``.
+
+        *total_time_ms* is the time the game reports, its in-game penalty already added, or
+        None where the game reports none; the module stores the row from it as it stores a
+        submitted one.
+        """
+        ...
+
+    def score_rows(
+        self,
+        rows: Sequence[Any],
+        *,
+        is_qualifying: bool,
+        points_map: Mapping[int, int],
+        fastest_lap_points: int | None,
+    ) -> list[Any]:
+        """The sample classification *rows* with the points the module would award them.
+
+        The module scores them by its own rule over a made-up configuration: *points_map* pays
+        each finishing position and *fastest_lap_points* the fastest lap's bonus (none where
+        None, and none in a qualifying), with no limit on the position that earns it.
+        """
         ...
 
     def results_drawing(
@@ -98,7 +118,6 @@ class PreviewSources(Protocol):
         round_number: str | int,
         race_name: str,
         driver_rows: Sequence[Any],
-        points_map: Mapping[int, int],
         driver_names: Mapping[int, str],
         team_names: Mapping[int, str],
         team_keys: Mapping[int, str],
@@ -109,7 +128,8 @@ class PreviewSources(Protocol):
         nationality_collected: bool,
     ) -> ResultsDrawing:
         """What a session's results graphic draws, composed as a posting composes it from the
-        sample classification and the names handed in."""
+        sample classification, as scored by ``score_rows``, and the names handed in; the points
+        each driver's cell shows are the module's to derive from the rows."""
         ...
 
     def standings_drawings(
