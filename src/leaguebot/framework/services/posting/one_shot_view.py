@@ -252,7 +252,12 @@ class ConfirmOrKeepView(OneShotView):
     but the member who opened the panel is refused, and the panel is left as it was; a second
     press is refused as `claim` refuses it.
 
-    The change is named by *what*, as the log and the queue's notes call it.
+    The change is named by *what*, as the log and the queue's notes call it; *named_as_panel* is
+    `OneShotView`'s, for a panel no command opened.
+
+    Who may press is `_may_confirm` and `_may_keep`, which refuse the press themselves where they
+    answer False: the member who opened the panel, unless a subclass holds its own rule (the
+    review clear panels, which are a league manager's).
     """
 
     def __init__(
@@ -266,6 +271,7 @@ class ConfirmOrKeepView(OneShotView):
         kept_text: str,
         not_done_detail: str,
         lapse_text: str | None = None,
+        named_as_panel: bool = False,
         timeout: float = 120,
     ) -> None:
         super().__init__(
@@ -275,6 +281,7 @@ class ConfirmOrKeepView(OneShotView):
             what=what,
             lapse_detail=not_done_detail,
             lapse_text=lapse_text,
+            named_as_panel=named_as_panel,
             timeout=timeout,
         )
         self._kept_text = kept_text
@@ -285,7 +292,7 @@ class ConfirmOrKeepView(OneShotView):
     async def confirm(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if not await self._is_the_opener(interaction):
+        if not await self._may_confirm(interaction, button):
             return
         if not await self.claim(interaction):
             return
@@ -303,7 +310,7 @@ class ConfirmOrKeepView(OneShotView):
     async def cancel(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
-        if not await self._is_the_opener(interaction):
+        if not await self._may_keep(interaction, button):
             return
         if not await self.claim(interaction):
             return
@@ -322,6 +329,18 @@ class ConfirmOrKeepView(OneShotView):
             lapsed=False,
             detail=self._not_done_detail,
         )
+
+    async def _may_confirm(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> bool:
+        """Whether the press of the act's *button* may go on; a refusal is sent and recorded if not."""
+        return await self._is_the_opener(interaction)
+
+    async def _may_keep(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> bool:
+        """Whether the press of "Keep it" may go on; a refusal is sent and recorded if not."""
+        return await self._is_the_opener(interaction)
 
     async def _is_the_opener(self, interaction: discord.Interaction) -> bool:
         """Whether *interaction*'s member opened the panel; a refusal is sent and recorded if not."""

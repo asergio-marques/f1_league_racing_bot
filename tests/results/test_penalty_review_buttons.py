@@ -80,8 +80,6 @@ DRIVER = 4001
 #: confirm-or-keep lines (#830), or leaves it to lapse.
 CLEAR_CONFIRMED = "✅ Confirmed. The outcome follows."
 CLEAR_KEPT = "↩️ Kept. The staged penalties stand."
-#: Why a clear-confirmation test is expected to fail until the panel takes the shared look.
-_CLEAR_NOT_SHARED = "#830: the penalty clear confirmation does not yet take the shared confirm-or-keep look"
 CLEAR_LAPSED = (
     "⏱️ This confirmation lapsed. Nothing was cleared; the staged list stands. "
     "Press “No Penalties / Confirm” again to clear it."
@@ -404,7 +402,6 @@ async def test_the_confirmation_says_what_will_happen_to_the_round():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED)
 async def test_confirming_the_clear_discards_the_staged_list(tmp_path):
     """Round 3's penalty review (Division 1) has two penalties staged. Alex presses No Penalties /
     Confirm and is asked whether to clear them, on a panel offering "🗑️ Clear and proceed with no
@@ -421,7 +418,7 @@ async def test_confirming_the_clear_discards_the_staged_list(tmp_path):
     with _approval_step() as approval, patch(
         "leaguebot.results.services.review.review_state._shown", new=AsyncMock(return_value=DRIVER)
     ):
-        await type(view).confirm_btn(view, press, MagicMock())
+        await type(view).confirm(view, press, MagicMock())
         await run_queue(state.bot)
         await settle_background()
 
@@ -457,7 +454,7 @@ async def test_confirming_the_clear_redraws_the_prompt_with_nothing_staged(tmp_p
     ), patch(
         "leaguebot.results.services.review.review_state._shown", new=AsyncMock(return_value=DRIVER)
     ):
-        await type(view).confirm_btn(view, interaction, MagicMock())
+        await type(view).confirm(view, interaction, MagicMock())
         await run_queue(state.bot)
         await settle_background()
 
@@ -465,7 +462,6 @@ async def test_confirming_the_clear_redraws_the_prompt_with_nothing_staged(tmp_p
     assert order == ["prompt redrawn with 0 staged", "approval question posted"]
 
 
-@pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED)
 async def test_cancelling_the_clear_keeps_every_penalty():
     """Round 3's penalty review (Division 1) has two penalties staged, and Alex is asked whether
     to clear them. Alex presses "Keep it". Both penalties stay staged, no approval question is
@@ -481,7 +477,7 @@ async def test_cancelling_the_clear_keeps_every_penalty():
     press.client = asking.client
 
     with _approval_step() as approval:
-        await type(view).cancel_btn(view, press, MagicMock())
+        await type(view).cancel(view, press, MagicMock())
     await settle_background()
 
     assert len(state.staged) == 2
@@ -492,7 +488,7 @@ async def test_cancelling_the_clear_keeps_every_penalty():
     _assert_clear_abandoned(line, "cancelled by Alex (<@77>)")
 
 
-@pytest.mark.parametrize("button", ["confirm_btn", "cancel_btn"])
+@pytest.mark.parametrize("button", ["confirm", "cancel"])
 async def test_the_clear_confirmation_checks_the_tier_too(monkeypatch, button):
     """It is reached from a button that already checked, which makes it easy to assume —
     but a different person can press this one."""
@@ -776,7 +772,7 @@ async def test_every_control_refuses_once_the_review_has_moved_on(monkeypatch, c
 @pytest.mark.parametrize(
     ("kind", "button"),
     [
-        ("clear", "confirm_btn"),
+        ("clear", "confirm"),
         ("approval", "make_changes_btn"),
     ],
 )
@@ -898,8 +894,7 @@ _REFUSALS = [
     ),
     *(
         _refusal(f"not-a-manager-clear-{label}", "clear", label, _NOT_A_MANAGER,
-                 setup=_not_a_manager,
-                 marks=pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED))
+                 setup=_not_a_manager)
         for label in _CLEAR_BUTTONS
     ),
     *(
@@ -912,7 +907,7 @@ _REFUSALS = [
     _refusal("moved-on-approval-Make Changes", "approval", "✏️ Make Changes", _MOVED_ON,
              setup=_moved_on),
     _refusal("moved-on-clear-confirm", "clear", _CLEAR_BUTTONS[0], _MOVED_ON, setup=_moved_on,
-             closes=True, marks=pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED)),
+             closes=True),
     *(
         _refusal(f"withdrawn-approval-{label}", "approval", label, _WITHDRAWN, on_message=False)
         for label in _APPROVAL_BUTTONS
@@ -1003,8 +998,7 @@ _PRESSES = [
         id="remove-pardon",
     ),
     _press_case("no-penalties-posts-the-question", "review", "No Penalties / Confirm", ()),
-    _press_case("clear", "clear", _CLEAR_BUTTONS[0], (5, 10), "+5s", "+10s",
-                marks=pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED)),
+    _press_case("clear", "clear", _CLEAR_BUTTONS[0], (5, 10), "+5s", "+10s"),
     _press_case("make-changes", "approval", "✏️ Make Changes", (5,)),
 ]
 

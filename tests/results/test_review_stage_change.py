@@ -706,7 +706,7 @@ async def test_remove_clear_and_make_changes_are_staged_and_redrawn_as_jobs(tmp_
     await _press(PenaltyReviewView(state), "No Penalties / Confirm", asking)
     view = asking.response.send_message.await_args.kwargs["view"]
     clear = _alex(league, message=PROMPT)
-    await type(view).confirm_btn(view, clear, view.confirm_btn)
+    await type(view).confirm(view, clear, view.confirm)
     assert "Remove #1" in _labels(league, PROMPT)
     await run_queue(league.bot)
     assert not [label for label in _labels(league, PROMPT) if label.startswith("Remove")]

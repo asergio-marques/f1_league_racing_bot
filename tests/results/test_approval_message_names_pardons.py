@@ -432,7 +432,7 @@ async def test_clearing_the_penalties_keeps_the_pardons_on_the_approval_message(
     with _a_league_manager(), patch(
         "leaguebot.results.services.review.penalty_review_views._refresh_prompt", new=AsyncMock()
     ):
-        await type(view).confirm_btn(view, _interaction(state), MagicMock())
+        await type(view).confirm(view, _interaction(state), MagicMock())
         await run_queue(state.bot)
 
     assert state.staged == []
