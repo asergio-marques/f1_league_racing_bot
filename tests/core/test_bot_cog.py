@@ -1776,6 +1776,7 @@ def test_bot_pack_is_a_league_admin_s_command_in_the_interaction_channel():
     assert getattr(callback, CHANNEL_EXEMPT_ATTRIBUTE) is False
 
 
+@pytest.mark.parametrize("when", ["command", "press"])
 @pytest.mark.parametrize(
     "status, stage, shown",
     [
@@ -1787,37 +1788,60 @@ def test_bot_pack_is_a_league_admin_s_command_in_the_interaction_channel():
     ],
 )
 async def test_bot_pack_is_refused_while_a_season_is_current_and_is_recorded(
-    tmp_path, status, stage, shown
+    tmp_path, status, stage, shown, when
 ):
     """Season 3 is current, Waiting, Ongoing with its signups open, or holding no stage at all.
-    The admin runs /bot pack: refused at once, before any panel and before anything is cleared,
-    the reply naming the season and its stage as the specification names it ("stage: Waiting",
-    "stage: Ongoing, signups open"; a missing stage reads "no stage", #835), and the refusal
-    recorded in the log channel (#482).
+    The reply names the season and its stage as the specification names it ("stage: Waiting",
+    "stage: Ongoing, signups open"; a missing stage reads "no stage", #835), the refusal is
+    recorded in the log channel (#482), and nothing is cleared.
+
+    *command*: the season is current when the admin runs /bot pack, which is refused at once,
+    before any panel. *press*: no season is current when the admin runs it and is offered its
+    panel; season 3 becomes current before the admin presses "📦 Pack", and the press is judged
+    again and refused as the command would have been (#830), the one line logged its refusal.
 
     The schema fills a stage left empty on insert, so the no-stage case drops that trigger
     first: no other way gives a current season with no stage."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
-    async with get_connection(db_path) as db:
-        if stage is None:
-            await db.execute("DROP TRIGGER seasons_stage_fill_on_insert")
-        await db.execute(
-            "INSERT INTO seasons (start_date, status, season_number, stage) "
-            "VALUES ('2026-01-01', ?, 3, ?)",
-            (status, stage),
-        )
-        await db.commit()
+
+    async def season_3_becomes_current() -> None:
+        async with get_connection(db_path) as db:
+            if stage is None:
+                await db.execute("DROP TRIGGER seasons_stage_fill_on_insert")
+            await db.execute(
+                "INSERT INTO seasons (start_date, status, season_number, stage) "
+                "VALUES ('2026-01-01', ?, 3, ?)",
+                (status, stage),
+            )
+            await db.commit()
+
     bot = _packing_bot(db_path)
     cog = BotCog(bot)
     interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
+    interaction.edit_original_response = AsyncMock()
 
-    assert await _pack(cog, interaction) is None
+    if when == "command":
+        await season_3_becomes_current()
+        assert await _pack(cog, interaction) is None
+        reply = interaction.response.send_message.call_args.args[0]
+    else:
+        await _unwrap(cog.handle_pack)(cog, interaction)
+        await _settle()
+        offered = _panel_offered(interaction)
+        assert offered is not None
+        await season_3_becomes_current()
+        press = _a_press(bot, "bot pack")
+        await offered[1].confirm.callback(press)
+        await _settle()
+        reply = _outcome(press)
 
-    reply = interaction.response.send_message.call_args.args[0]
-    assert "Season 3 is current" in reply
-    assert f"(stage: {shown})" in reply
+    assert reply == (
+        f"⛔ Season 3 is current (stage: {shown}). The bot does not leave a server while a "
+        "season is under way — complete it, or cancel or abort it, first."
+    )
     assert await bot.config_service.get_league_server_id() == SERVER_ID
+    bot.scheduler_service.cancel_all.assert_not_called()
     assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"]
 
 
@@ -2542,20 +2566,48 @@ async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatc
     assert "gateway lost" not in last
 
 
-async def test_a_second_factory_reset_waits_for_the_first_clean_up(tmp_path):
-    """A first reset's clean-up is still running when the owner runs /bot factory-reset again:
-    refused at once, offering no panel, the reply saying it is still cleaning up."""
+@pytest.mark.parametrize("when", ["command", "press"])
+async def test_a_second_factory_reset_waits_for_the_first_clean_up(tmp_path, when):
+    """The league is set up on server 4242, and a first reset's clean-up is still running.
+
+    *command*: it is running when the owner (admin, id 77) runs /bot factory-reset again, which
+    is refused at once, offering no panel. *press*: none is running when the owner runs it and is
+    offered its panel; one begins before the owner presses "💥 Erase everything", and the press
+    is judged again and refused as the command would have been (#830).
+
+    Either way the reply says it is still cleaning up, the refusal is the one line in the log
+    channel, no backup is taken and the server is still the league's."""
     import asyncio
 
     db_path = await _make_db(tmp_path)
-    cog = BotCog(_resetting_bot(db_path, tmp_path))
-    cog._clean_up = asyncio.get_running_loop().create_future()
-    interaction = _owner_interaction()
+    await _seed_config(db_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    cog = BotCog(bot)
+    interaction = _refusable(bot, _owner_interaction(), "bot factory-reset")
+    clean_up = asyncio.get_running_loop().create_future()
 
-    assert await _offer_reset(cog, interaction) is None
+    try:
+        if when == "command":
+            cog._clean_up = clean_up
+            assert await _offer_reset(cog, interaction) is None
+            reply = interaction.response.send_message.call_args.args[0]
+        else:
+            view = await _offer_reset(cog, interaction)
+            assert view is not None
+            cog._clean_up = clean_up
+            press = _owner_press(bot, interaction)
+            await view.confirm.callback(press)
+            await _settle()
+            reply = _outcome(press)
+    finally:
+        clean_up.cancel()
 
-    assert "still cleaning" in interaction.response.send_message.call_args.args[0]
-    cog._clean_up.cancel()
+    assert reply == "⛔ A factory reset is still cleaning up Discord. Wait for it to finish."
+    assert _backups(tmp_path) == []
+    assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
+    assert _log_lines(bot) == [
+        f"⛔ `/bot factory-reset` refused for admin (<@{OWNER_ID}>) — {_reason(reply)}"
+    ]
 
 
 def _backups(tmp_path) -> list[str]:
