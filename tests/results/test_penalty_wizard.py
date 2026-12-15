@@ -308,10 +308,52 @@ class TestAppealsReviewView:
 # ApprovalView
 # ---------------------------------------------------------------------------
 
+#: The appeals review's approval question (#783), named rather than imported, so that this file
+#: collects before the class exists.
+APPEALS_APPROVAL = "AppealsApprovalView"
+
+
+def _view_type(view_type):
+    """*view_type*, or the view of `appeals_review_views` it names where it is a name."""
+    if isinstance(view_type, str):
+        from leaguebot.results.services.review import appeals_review_views
+
+        return getattr(appeals_review_views, view_type)
+    return view_type
+
+
 class TestApprovalView:
-    async def test_timeout_is_none(self):
-        view = ApprovalView(state=_review_state())
+    @pytest.mark.parametrize("view_type", [
+        pytest.param(ApprovalView, id="penalty-review"),
+        pytest.param(APPEALS_APPROVAL, id="appeals-review"),
+    ])
+    async def test_timeout_is_none(self, view_type):
+        view = _view_type(view_type)(state=_review_state())
         assert view.timeout is None
+
+    @pytest.mark.parametrize("view_type, make_changes, approve", [
+        pytest.param(
+            ApprovalView, "pw_av_make_changes", "pw_av_approve", id="penalty-review",
+        ),
+        pytest.param(
+            APPEALS_APPROVAL, "ar_make_changes", "_CID_AR_AV_APPROVE", id="appeals-review",
+        ),
+    ])
+    async def test_carries_make_changes_then_approve(self, view_type, make_changes, approve):
+        """An approval question carries ✏️ Make Changes then ✅ Approve, each with an id of its
+        own stage: the appeals review's (#783) uses the appeals prompt's Make Changes id, unused
+        until now, and an Approve id of its own, so that a press is never taken for the other
+        stage's."""
+        if approve.startswith("_CID"):
+            from leaguebot.results.services.review import penalty_wizard
+
+            approve = getattr(penalty_wizard, approve)
+            assert approve not in {"pw_av_approve", _CID_AR_APPROVE}
+        view = _view_type(view_type)(state=_review_state())
+        buttons = [item for item in view.children if isinstance(item, discord.ui.Button)]
+        assert [(b.label, b.custom_id) for b in buttons] == [
+            ("✏️ Make Changes", make_changes), ("✅ Approve", approve),
+        ]
 
 
 # ---------------------------------------------------------------------------
@@ -351,12 +393,16 @@ def _crowded_state(*, penalties=0, pardons=0, corrections=0) -> PenaltyReviewSta
         pytest.param(
             AppealsReviewView, _crowded_state(corrections=20), id="appeals-prompt",
         ),
+        pytest.param(
+            APPEALS_APPROVAL, _crowded_state(), id="appeals-approval-message",
+        ),
     ],
 )
 async def test_every_button_an_old_review_message_can_carry_is_answered_after_a_restart(
     tmp_path, monkeypatch, view_type, state
 ):
-    """A penalty prompt, an approval message or an appeals prompt standing over a restart keeps
+    """A penalty prompt, an approval message, an appeals prompt or the appeals review's approval
+    message (#783) standing over a restart keeps
     every button on screen, and no view the bot registers at start-up answers one: every button
     such a message can show, its fixed buttons and each Remove of twenty entries alike, goes to
     the bot's shared answer for a press no view answers, which refuses it privately with "⛔ This
@@ -372,7 +418,7 @@ async def test_every_button_an_old_review_message_can_carry_is_answered_after_a_
 
     pressed = [
         item.custom_id
-        for item in view_type(state).children
+        for item in _view_type(view_type)(state).children
         if isinstance(item, discord.ui.Button) and item.custom_id is not None
     ]
     assert pressed, "the message carries no button, so the check proves nothing"

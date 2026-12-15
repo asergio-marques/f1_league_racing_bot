@@ -913,6 +913,23 @@ sessions `Sprint Qualifying`, `Sprint Race`, `Feature Qualifying` and `Feature R
 
 36. **Close the appeals.** **Do:** press **No Changes / Confirm** on the appeals review.
 
+    **Expect:** nothing is finalised yet; the press asks first.
+    - **Ack:** `Posting the approval question in the appeals review`
+    - **Then:** `✅ The approval question is posted in <#<s1-division-1-r1-results id>>.`
+    - **Posts** (submission channel), with **✏️ Make Changes** and **✅ Approve**:
+      `✅ **No corrections staged.** Approve to finalise the round with no correction applied.`
+      The appeals review stands, nothing is posted again in `#d1-results` or `#d1-standings`,
+      and the channel is kept.
+    - **Log:**
+      ```
+      <you> | the “No Changes / Confirm” button of the appeals review of round 1 (Division 1) | Success
+        posted the approval question: no corrections staged
+      ```
+      > UNVERIFIED: the acknowledgement, the reply and the log line's detail, written to mirror
+      > the penalty review's (step 73's) before `src/` carried them. Settle them on the run.
+
+    **Do:** press **✅ Approve** on the question.
+
     **Expect:**
     - **Ack:** `Approving round 1's appeals (Division 1)`
     - **Then:** no update to the acknowledgement: the channel it stands in is deleted by this very press. In `#bot-commands` in its place, `✅ Round 1 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.` (<you> as a mention, nobody pinged); where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37. Nothing is logged as an error.
@@ -1189,6 +1206,11 @@ Stefan Sommer for `CHL`, as their placements in step 39 want, both without a poi
       `  penalties: 4`, then the `old=` and `new=` lines.
 
 50. **Do:** press **No Changes / Confirm** on the appeals review.
+
+    **Expect:** as step 36 for Division 2: the approval question posted in the submission channel,
+    and nothing finalised yet.
+
+    **Do:** press **✅ Approve** on the question.
 
     **Expect:** as step 36 for Division 2:
     no update to the acknowledgement, and in `#bot-commands` `✅ Round 1 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
@@ -2054,6 +2076,11 @@ same two pastes.
 
 99. **Do:** press **No Changes / Confirm** on the appeals review.
 
+    **Expect:** as step 36, for round 2 of Division 2: the approval question posted in the
+    submission channel, and nothing finalised yet.
+
+    **Do:** press **✅ Approve** on the question.
+
     **Expect:** as step 36, for round 2 of Division 2: no update to the acknowledgement, and in `#bot-commands` `✅ Round 2 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
     the four results and the standings as `Final Results`; the channel deleted.
 
@@ -2358,6 +2385,11 @@ before Division 1's last notice.
 
 118. **Do:** press **No Changes / Confirm** on the appeals review.
 
+     **Expect:** as step 36, for round 3 of Division 1: the approval question posted in the
+     submission channel, and nothing finalised yet.
+
+     **Do:** press **✅ Approve** on the question.
+
      **Expect:** as step 36, for round 3 of Division 1: no update to the acknowledgement, and in `#bot-commands` `✅ Round 3 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
      `Final Results`; the channel deleted. Division 1 is done: no sanction is judged at the appeals.
 
@@ -2603,6 +2635,11 @@ of phase 0: the notice of step 102 is the one message in `#d1-weather`.
 
 132. **Do:** press **No Changes / Confirm** on the appeals review.
 
+     **Expect:** as step 36, for round 3 of Division 2: the approval question posted in the
+     submission channel, and nothing finalised yet.
+
+     **Do:** press **✅ Approve** on the question.
+
      **Expect:** as step 36, for round 3 of Division 2: no update to the acknowledgement, and in `#bot-commands` `✅ Round 3 (Division 2) is final: its appeals were approved by <you>, with no corrections staged.`, then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section;
      `Final Results`; the channel deleted. With this, every round of both divisions is final, and
      the season moves on to its **Pending completion** stage of itself: nothing posts and nothing is
@@ -2796,7 +2833,26 @@ paste of step 138 ready before step 137.
      **Staged Corrections:** *(none — click Add Correction to stage one)*
      ```
 
-     **Do:** press **No Changes / Confirm**. With nothing staged it approves at once.
+     **Do:** press **No Changes / Confirm**. With nothing staged it asks first, as on a round's
+     own appeals review.
+
+     **Expect:** nothing is committed yet.
+     - **Ack:** `Posting the approval question in the appeals review`
+     - **Then:** `✅ The approval question is posted in <#<amend channel id>>.`
+     - **Posts** (amendment channel), with **✏️ Make Changes** and **✅ Approve**, and no
+       attendance warning (nobody is owed a sanction, below):
+       `✅ **No corrections staged.** Approve commits the amendment with no correction applied.`
+       Nothing in the league's channels, and the amendment channel is kept.
+     - **Log:**
+       ```
+       <you> | the “No Changes / Confirm” button of the appeals review of round 1 (Division 1) | Success
+         posted the approval question: no corrections staged
+       ```
+       > UNVERIFIED: the acknowledgement, the reply, the question's wording and the log line's
+       > detail, written before `src/` carried them. The question says its Approve commits the
+       > amendment. Settle them on the run.
+
+     **Do:** press **✅ Approve** on the question.
 
      **Expect:**
      - **Ack:** `Approving the appeals of round 1's amendment (Division 1)`

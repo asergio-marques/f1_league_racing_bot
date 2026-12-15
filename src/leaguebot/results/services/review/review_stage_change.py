@@ -23,9 +23,9 @@ is dropped, and a stop is not left behind it.
 
 **What is staged** (C54, C55) is a penalty, a pardon or a correction added; an entry removed (a
 penalty, a pardon or a correction, named by the entry itself and not its place, which a removal
-before it may have moved); the staged penalties cleared; or none of these, for Make Changes, which
-only brings the review back to staging. Whichever it is, the approval message standing is withdrawn
-and the prompt redrawn after it. The approval message is the state's, or the submission row's where
+before it may have moved); the stage's staged list cleared; or none of these, for Make Changes, which
+only brings the review back to staging. Whichever it is, the approval message standing, either
+stage's (#783), is withdrawn and the prompt redrawn after it. The approval message is the state's, or the submission row's where
 the state holds none (C56, `round_submission_channels.approval_message_id`, which the confirmation
 saves with its post): the withdrawal's record clears the row. An amendment's review keeps its
 approval message in memory alone, as its channel is not the submission's.
@@ -36,14 +36,11 @@ item is staged for the appeals stage), ``prompt_message_id`` (the prompt it was 
 ``item`` (what was staged, as plain data), ``reply`` (what the manager is told once it is staged),
 and ``log`` (the line its staging leaves in the log channel: ``what`` and ``detail``).
 
-**The appeals clear is saved with its approval** (#750). "🗑️ Clear and proceed with no
-corrections" asks the appeals approval with the clear saved ahead of it, in one save
-(`ChangeQueue.ask_after`), the clear carrying ``with_approval``, a token that the approval carries
-too, as ``with_clear``. The clear
-then empties the appeals list as a job of the round's lane, whatever becomes of the approval, and
-the approval, which carries no corrections, goes ahead with the clear still in hand: each change lets the other through its check, by that token and no
-other, an amendment's clear excepted. On the round's own review, another approval of the round in hand still refuses the clear;
-an amendment's clear is not checked against its approvals at all.
+**The appeals clear is a staging like any other** (#783). "🗑️ Clear and proceed with no
+corrections" empties the appeals list as a job of the round's lane, and the approval question
+follows it as a change of its own (`review_confirm_change`), asked just after it and carried
+out after it on the round's lane, as the penalty review's is: the two are not saved together.
+Another approval of the round in hand refuses the clear, as it refuses any staging.
 """
 from __future__ import annotations
 
@@ -187,15 +184,13 @@ async def _stage(ctx: StepContext) -> StepResult:
         return StepResult(result={"dropped": True})
     _apply(state, ctx.payload)
     then: list[PlannedStep] = []
-    approval: list[int] = []
-    if not ctx.payload.get("appeals"):
-        # The appeals stage has no approval message of its own: the report stage's is not its to
-        # withdraw. An amendment's is the state's alone: the row is the submission's. A question
-        # posted in several messages is withdrawn whole by one job, the part with the buttons last.
-        approval = standing_parts(state.approval_message_ids, state.approval_message_id)
-        state.approval_message_id, state.approval_message_ids = None, []
-        if not approval and not ctx.payload.get("amendment"):
-            approval = await approval_parts_on_the_row(ctx.db_path, state.round_id)
+    # Either stage's question is withdrawn (#783). An amendment's is the state's alone: the row is
+    # the submission's. A question posted in several messages is withdrawn whole by one job, the
+    # part with the buttons last.
+    approval = standing_parts(state.approval_message_ids, state.approval_message_id)
+    state.approval_message_id, state.approval_message_ids = None, []
+    if not approval and not ctx.payload.get("amendment"):
+        approval = await approval_parts_on_the_row(ctx.db_path, state.round_id)
     then.extend(review_posting._deletes(
         state.submission_channel_id, approval, "approval message", kind="owned",
         name=WITHDRAW_APPROVAL, round_id=state.round_id,
@@ -272,7 +267,7 @@ async def _record_redraw(
     discarded that job, the parts left standing to be deleted by hand, so that the row never names
     a question the review no longer holds (#637)."""
     drawn = result.result or {}
-    if drawn.get("persist") and not drawn.get("appeals"):
+    if drawn.get("persist"):
         await db.execute(
             "UPDATE round_submission_channels SET approval_message_id = NULL, "
             "approval_message_ids = NULL WHERE round_id = ?",
@@ -323,9 +318,7 @@ def review_stage_change() -> ChangeType:
         if state is None:
             return Verdict.not_due("The review this was staged in is no longer held.")
         refusal = await (
-            review_state._appeals_review_moved_on(
-                state, saved_with=ctx.payload.get("with_approval")
-            )
+            review_state._appeals_review_moved_on(state)
             if ctx.payload.get("appeals")
             else review_state._review_moved_on(state)
         )

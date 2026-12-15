@@ -817,7 +817,10 @@ async def _show_approval_step(
 
     One at a time (#402): pressing **No Penalties / Confirm** again replaces the message rather
     than leaving two approvals standing, and the one posted is recorded so that its buttons can
-    tell it from any other.
+    tell it from any other. This posts the new question and takes down nothing: the question it
+    replaces stands, as the review's last one, until a step of its own after the post deletes it
+    (`review_confirm_change`), so that a post Discord refuses leaves the review its old question
+    (#783).
 
     **It warns of the sanctions its Approve applies** (#722): attendance's lines naming each
     driver approving moves to Reserve or sacks, after the pardons, whatever is staged; none on an
@@ -865,18 +868,33 @@ async def _show_approval_step(
             "Approve to move on to the appeals with no penalty applied.",
             *after,
         ]
-    content = "\n".join(lines)
+    return await _post_approval_question(state, "\n".join(lines), ApprovalView(state=state))
 
+
+@posts_in_a_job
+async def _post_approval_question(
+    state: PenaltyReviewState, content: str, view: discord.ui.View
+) -> list[int] | None:
+    """Post *content* with *view* on its last message as the review's approval question, in the
+    submission channel, and record its ids on *state*, which the view's buttons read to tell it
+    from any other. Both stages' questions are posted by it, the view each its own.
+
+    **It takes down nothing.** A question standing is replaced in *state* by the new one, so that
+    the old one's buttons refuse; it is left in the channel, for the caller to read before the
+    post and delete by a step of its own after it (`review_confirm_change`, the architecture's
+    order for a replacement), a post Discord refuses leaving the old question as it was.
+
+    Returns every part's id in the order posted, or None where the channel cannot be reached and
+    nothing is posted. A message Discord refuses raises.
+    """
     ch = as_text_channel(state.bot.get_channel(state.submission_channel_id))
-    if ch is not None:
-        await _take_down_approval(state)
-        view = ApprovalView(state=state)
-        parts = await post_in_parts(ch, content, view=view, what="approval question")
-        state.approval_message_ids = parts
-        state.approval_message_id = parts[-1]
-        state.bot.add_view(view, message_id=parts[-1])
-        return parts
-    return None
+    if ch is None:
+        return None
+    parts = await post_in_parts(ch, content, view=view, what="approval question")
+    state.approval_message_ids = parts
+    state.approval_message_id = parts[-1]
+    state.bot.add_view(view, message_id=parts[-1])
+    return parts
 
 
 def approval_unreachable(state: PenaltyReviewState) -> str | None:
@@ -1187,8 +1205,8 @@ class PenaltyReviewView(LeagueView):
             view = _ConfirmClearView(self.state, member=interaction.user)
             await interaction.response.send_message(
                 f"⚠️ You have **{len(self.state.staged)}** staged penalty(ies). "
-                "Pressing **🗑️ Clear and proceed with no penalties** will discard all of them "
-                "and finalise the round without any penalties. **Keep it** leaves them staged.",
+                "Pressing **🗑️ Clear and proceed with no penalties** will discard all of them; "
+                "the approval question follows. **Keep it** leaves them staged.",
                 view=view,
                 ephemeral=True,
             )

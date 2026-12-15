@@ -46,6 +46,7 @@ _CID_AR_APPROVE       = "ar_approve"
 _CID_AR_ADD           = "ar_add"
 _CID_AR_CONFIRM       = "ar_confirm"
 _CID_AR_MAKE_CHANGES  = "ar_make_changes"
+_CID_AR_AV_APPROVE    = "ar_av_approve"
 
 
 # ---------------------------------------------------------------------------
@@ -243,16 +244,18 @@ async def _ask_confirm(
     *,
     actor: Any = None,
     what: str,
+    appeals: bool = False,
     log_what: str | None = None,
     log_detail: list[str] | None = None,
 ) -> None:
     """Ask the round's lane, through *queue*, to post the approval question (#439, C56), the member
-    told it is under way. *actor* stands for the member where the press was answered by a staging
+    told it is under way. *appeals* is the review's second stage, whose question is its own
+    (#783). *actor* stands for the member where the press was answered by a staging
     asked just before (clearing), whose line is the press's. *log_what* and *log_detail* are the
     line the post leaves in the log channel, none where there are none."""
     from leaguebot.results.services.review.review_confirm_change import KIND
 
-    hold_review(state, appeals=False)
+    hold_review(state, appeals=appeals)
     await queue.ask(
         KIND,
         {
@@ -260,7 +263,11 @@ async def _ask_confirm(
             "division_id": state.division_id,
             "channel_id": state.submission_channel_id,
             "amendment": state.is_amendment,
-            "doing": "Posting the approval question in the penalty review",
+            "appeals": appeals,
+            "doing": (
+                "Posting the approval question in the "
+                f"{'appeals' if appeals else 'penalty'} review"
+            ),
             "reply": f"\u2705 The approval question is posted in <#{state.submission_channel_id}>.",
             "log": (
                 None if log_what is None

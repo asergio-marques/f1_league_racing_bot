@@ -39,13 +39,13 @@ one included), refused with the wording the review's controls use, that the roun
 appeal verdicts and the prompt is the current one (`appeals_stage_refusal`), and that no amendment
 holds the division. Once the first approval is done the round's status refuses any later one, so
 the corrections are applied once. It also refuses while a staging or a confirmation is still in
-hand on the round's lane (`staging_in_hand`, C56a): press Approve once the change appears. The
-appeals clear saved with this approval is the one thing it lets through: the clear's
-``with_approval`` token is this payload's ``with_clear`` (#750), so another clear in hand still
-refuses it.
+hand on the round's lane (`staging_in_hand`, C56a): press Approve once the change appears. And it
+refuses an Approve pressed on an approval question the submission row no longer names (#783), a
+newer one having replaced it (`approval_wait_refusal`).
 
 The payload is ``round_id``, ``division_id``, ``staged`` (the corrections, each as plain data,
-`to_payload`) and ``appeals_prompt_message_id``, with ``round_number`` and ``division_name`` where
+`to_payload`), ``appeals_prompt_message_id`` and ``approval_message_id`` (the approval question the
+press was made on, none for the prompt's own Approve), with ``round_number`` and ``division_name`` where
 the review that asks knows them, which name the round in the acknowledgement. What is staged
 travels in it, so a stop loses none of it once it has been asked for. The time every writer stamps
 is the queue's clock, handed in, never `datetime.now`.
@@ -82,7 +82,7 @@ from leaguebot.framework.services.queue.change_types import (
 from leaguebot.core.services.drivers.driver_service import current_account_map_for_division
 from leaguebot.core.services.seasons import season_lifecycle_service, season_service
 from leaguebot.core.services.seasons.season_service import set_round_status_on
-from leaguebot.results.services.review.review_confirm_change import STAGING_IN_HAND, staging_in_hand
+from leaguebot.results.services.review.review_confirm_change import approval_wait_refusal
 from leaguebot.results.services.review import review_posting, review_verdicts
 from leaguebot.results.services.module.attendance_hook import AttendanceAfterReview
 from leaguebot.results.services.review.penalty_service import StagedPenalty
@@ -151,10 +151,10 @@ def appeals_approval_change(
                 ctx.db_path, round_id, int(payload["division_id"]),
                 then="Approve the appeals again then.",
             )
-        if refusal is None and await staging_in_hand(
-            ctx.db_path, round_id, except_clear_saved_with=payload.get("with_clear")
-        ):
-            refusal = STAGING_IN_HAND
+        if refusal is None:
+            refusal = await approval_wait_refusal(
+                ctx.db_path, round_id, payload.get("approval_message_id")
+            )
         if refusal is not None:
             return Verdict.refuse(refusal)
         return Verdict.go()

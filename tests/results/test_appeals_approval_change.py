@@ -66,6 +66,9 @@ from tests.results.test_review_open_change import _refuse_the_job
 
 KIND = "results.appeals.approve"
 APPEALS_PROMPT = 8902
+#: The appeals review's approval question the submission row names (#783), and one it replaced.
+APPROVAL_QUESTION = 8905
+REPLACED_QUESTION = 8904
 
 
 async def _league(tmp_path: Any, **options: Any) -> ReviewLeague:
@@ -79,15 +82,33 @@ async def _league(tmp_path: Any, **options: Any) -> ReviewLeague:
     return league
 
 
-def _payload(*, staged: Any = None, prompt: int = APPEALS_PROMPT) -> dict[str, Any]:
-    """One upheld appeal by default: Lewis's 5-second penalty taken back."""
+def _payload(
+    *, staged: Any = None, prompt: int = APPEALS_PROMPT, approval: int | None = None
+) -> dict[str, Any]:
+    """One upheld appeal by default: Lewis's 5-second penalty taken back. Given *approval*, the
+    press was on that approval question of the appeals review (#783), not on its prompt."""
     staged = [penalty(LEWIS, seconds=-5)] if staged is None else staged
-    return {
+    payload = {
         "round_id": ROUND_ID,
         "division_id": DIVISION_ID,
         "staged": [correction.to_payload() for correction in staged],
         "appeals_prompt_message_id": prompt,
     }
+    if approval is not None:
+        payload["approval_message_id"] = approval
+    return payload
+
+
+async def _question_on_the_row(league: ReviewLeague, message_id: int) -> None:
+    """Round 3's submission row names *message_id* as its approval question, as the appeals
+    review's No Changes / Confirm leaves it once its question is posted (#783)."""
+    async with get_connection(league.db_path) as db:
+        await db.execute(
+            "UPDATE round_submission_channels SET approval_message_id = ?, "
+            "approval_message_ids = ? WHERE round_id = ?",
+            (message_id, f"[{message_id}]", ROUND_ID),
+        )
+        await db.commit()
 
 
 async def _approve(league: ReviewLeague, *, pressed_in: int | None = None, **payload: Any) -> Any:
@@ -580,13 +601,17 @@ async def test_the_season_is_wound_down_as_a_change_of_its_own_when_the_division
     assert wind_downs[0]["id"] > approvals[0]["id"]
 
 
-async def test_no_changes_with_nothing_staged_finishes_the_round_through_the_queue(tmp_path, caplog):
-    """Alex presses No Changes / Confirm in the submission channel with no correction staged: the
-    round is made final through the queue, no appeal recorded, and the submission channel deleted.
-    The reply went with the channel and is never edited, no error is logged for it, and the
+async def test_approve_with_nothing_staged_finishes_the_round_through_the_queue(tmp_path, caplog):
+    """Alex presses ✅ Approve on the appeals review's approval question (8905, the one round 3's
+    submission row names) in the submission channel with no correction staged (#783): the round is
+    made final through the queue, no appeal recorded, and the submission channel deleted. The
+    reply went with the channel and is never edited, no error is logged for it, and the
     interaction channel is told the round is final with no corrections staged."""
     league = await _league(tmp_path)
-    interaction = await _approve(league, staged=[], pressed_in=SUBMISSION_CHANNEL)
+    await _question_on_the_row(league, APPROVAL_QUESTION)
+    interaction = await _approve(
+        league, staged=[], approval=APPROVAL_QUESTION, pressed_in=SUBMISSION_CHANNEL
+    )
     reply_lost(interaction)
     with caplog.at_level(logging.INFO):
         await run_queue(league.bot)
@@ -603,6 +628,29 @@ async def test_no_changes_with_nothing_staged_finishes_the_round_through_the_que
     assert "0 corrections" not in told
     assert interaction.edit_original_response.await_count == 0
     assert _reply_errors(caplog) == []
+
+
+async def test_approve_on_a_replaced_appeals_approval_question_is_refused(tmp_path):
+    """Round 3 awaits its appeal verdicts with nothing staged. Alex pressed No Changes / Confirm
+    twice, so its approval question 8904 was replaced by 8905, which the submission row now names
+    (#783). Alex presses ✅ Approve on 8904. It is refused at the press, telling him "❌ This
+    approval message has been replaced by a newer one in this channel. Use that one."; no change
+    of the approval's is saved, no appeal recorded, and round 3 still awaits its appeal verdicts,
+    as stage one's Approve on a replaced question is refused."""
+    from leaguebot.results.services.review.review_confirm_change import APPROVAL_REPLACED
+
+    league = await _league(tmp_path)
+    await _question_on_the_row(league, APPROVAL_QUESTION)
+
+    interaction = await _approve(
+        league, staged=[], approval=REPLACED_QUESTION, pressed_in=SUBMISSION_CHANNEL
+    )
+    await run_queue(league.bot)
+
+    assert await changes_of(league.db_path, KIND) == []
+    assert APPROVAL_REPLACED in acknowledgement(interaction) + updated_reply(interaction)
+    assert await _appeal_records(league.db_path) == 0
+    assert await round_status(league.db_path) == "AWAITING_APPEAL_VERDICTS"
 
 
 async def test_a_second_appeals_approval_while_the_first_is_in_hand_is_refused(tmp_path):
