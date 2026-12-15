@@ -124,7 +124,7 @@
   - [STW-CHN-015] If the stewarding module is enabled, confirming a season's configuration shall fail while this channel is not set, naming it.
 
 ### The stewarding team
-- [STW-TEM-001] Every role this module sets serves one purpose. Setting the steward, head steward, temporary head steward, season ban or league ban role shall refuse a role already set as any other role the bot holds — the interaction role, the league admin role, the signup module's roles, a division's role, a team's role, or another of this module's — naming what holds it, and nothing shall be changed by the refusal.
+- [STW-TEM-001] Every role this module sets serves one purpose. Setting the steward, head steward, temporary head steward, season ban or league ban role shall refuse a role already set as any other role the bot holds — the manager role, the league admin role, the signup module's roles, a division's role, a team's role, or another of this module's — naming what holds it, and nothing shall be changed by the refusal.
 - [STW-TEM-002] The stewarding team is held by the bot as a list, changed only by the commands below. Stewarding authority is held by being on that list, and not by holding a role. The roles configured below mirror the list, for visibility and for the permissions of channels, and the bot keeps them in step with it; a role granted by other means confers nothing.
 - [STW-TEM-003] <NEW COMMAND> A "steward role team" command will be made available to league managers, which shall have as input a user role that will be bestowed to all users designated as stewards.
   - [STW-TEM-004] Where the role is changed while the team has members, the bot shall move every member from the former role to the new one.
