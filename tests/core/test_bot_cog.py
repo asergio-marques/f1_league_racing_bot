@@ -2604,12 +2604,17 @@ async def test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm(tmp_path
     the change queue's time. The wipe clears what the bot holds in memory through the bot's own
     hook for it, called once. The press is told the backup's name and that progress comes by
     direct message. Once the clean-up ends, its closing report reaches the owner as a new direct
-    message, which notifies, and only then is the progress message deleted (#872)."""
+    message, which notifies, and only then is the progress message deleted (#872). The log
+    channel's closing line, "Clean-up finished", is posted once, after the closing report."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
     bot = _resetting_bot(db_path, tmp_path)
     cog = BotCog(bot)
     interaction = _owner_interaction()
+    bot.output_router.post_log = AsyncMock(
+        side_effect=lambda line, **_kwargs: interaction.user.dm_log.append(("logged", -1, line))
+        or True
+    )
 
     press = await _run(cog, interaction)
 
@@ -2631,6 +2636,9 @@ async def test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm(tmp_path
     assert not any(
         what == "edited" and str(text).startswith("✅") for what, _, text in dm_log
     )
+    [logged] = [i for i, (what, _, _) in enumerate(dm_log) if what == "logged"]
+    assert "/bot factory-reset | Clean-up finished\n" in str(dm_log[logged][2])
+    assert logged > dm_log.index(("sent", 1, sent[1][1]))
 
 
 @pytest.mark.parametrize(
@@ -2693,7 +2701,8 @@ async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatc
     message was edited to name #race-control before the fault; the closing report then reaches
     the owner as a new direct message saying it stopped, at that channel, and the kind of fault
     in plain words, never the error's own text; and the progress message is deleted after it
-    (#872)."""
+    (#872). The log channel's closing line, "Clean-up stopped part-way", is posted once, after
+    the closing report."""
     from leaguebot.core.services.upkeep import factory_reset_service
     from leaguebot.framework.utils.interaction_errors import describe_fault
 
@@ -2713,12 +2722,21 @@ async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatc
     monkeypatch.setattr(factory_reset_service, "clean_discord", broken)
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
-    cog = BotCog(_resetting_bot(db_path, tmp_path))
+    bot = _resetting_bot(db_path, tmp_path)
+    cog = BotCog(bot)
     interaction = _owner_interaction()
+    bot.output_router.post_log = AsyncMock(
+        side_effect=lambda line, **_kwargs: interaction.user.dm_log.append(("logged", -1, line))
+        or True
+    )
 
     await _run(cog, interaction)
 
     dm_log = interaction.user.dm_log
+    [logged] = [i for i, (what, _, _) in enumerate(dm_log) if what == "logged"]
+    assert "/bot factory-reset | Clean-up stopped part-way\n" in str(dm_log[logged][2])
+    del dm_log[logged]
+    assert logged == len(dm_log), "the closing line is posted after the closing report"
     edits = [text for what, which, text in dm_log if what == "edited" and which == 0]
     assert edits and "#race-control" in str(edits[-1])
     assert not str(edits[-1]).startswith("⛔")
@@ -2731,6 +2749,7 @@ async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatc
     assert "#race-control" in last
     assert describe_fault(fault) in last
     assert "gateway lost" not in last
+
 
 
 _CLOSING_REFUSALS_PENDING = "#872: the closing report is not yet sent as a new direct message"
