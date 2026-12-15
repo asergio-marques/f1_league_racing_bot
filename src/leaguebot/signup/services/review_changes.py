@@ -137,7 +137,7 @@ from leaguebot.signup.services.closing_steps import (
 )
 from leaguebot.signup.services.signup_posting import post, replace_view
 from leaguebot.signup.services.signup_views import (
-    _BUTTON_OF, _NOTHING_DONE, SUPERSEDED, panel_superseded,
+    _BUTTON_OF, _NOTHING_DONE, SUPERSEDED, CorrectionParameterView, panel_superseded,
 )
 from leaguebot.signup.services.wizard_answers import (
     INACTIVITY,
@@ -554,6 +554,24 @@ async def _driver_in_state(db: aiosqlite.Connection, channel_id: int, state: Dri
     return False
 
 
+async def _fields_asked(signup: "SignupModuleService", user_id: str) -> set[str] | None:
+    """The fields a correction of *user_id*'s signup offers, by stored key: the questions the
+    configuration frozen on their wizard asked, so Nationality only where it asked nationality
+    (under test mode, the switch as it stood when the signup channel was made). None, which
+    offers all nine, where the driver has no wizard or it holds no frozen configuration; every
+    wizard a signup channel makes holds one. Read in the act step, never inside a save. The copy
+    is fixed for the wizard's life, so a press needs no check that the panel still agrees with
+    it."""
+    wizard = await signup.get_wizard(user_id)
+    snapshot = None if wizard is None else wizard.config_snapshot
+    if snapshot is None:
+        return None
+    offered = {key for _, key in CorrectionParameterView._PARAMETERS}
+    if not snapshot.nationality_required:
+        offered.discard("nationality")
+    return offered
+
+
 def choices_change(
     *,
     signup: Callable[[], "SignupModuleService"],
@@ -598,8 +616,6 @@ def choices_change(
         found = None if guild is None else guild.get_channel(int(ctx.step_payload["channel_id"]))
         if not isinstance(found, discord.TextChannel):
             return StepResult(result={"no_channel": True})
-        from leaguebot.signup.services.signup_views import CorrectionParameterView
-
         member = found.guild.get_member(int(user_id))
         # A fake driver has no account to mention: its test name stands in, and nobody is mentioned.
         fake_name = await fake_name_of(ctx.db_path, user_id)
@@ -607,12 +623,13 @@ def choices_change(
             f"**{fake_name}**" if fake_name is not None
             else member.mention if member is not None else f"<@{user_id}>"
         )
+        offered = await _fields_asked(signup(), user_id)
         message_id = await post(
             found,
             f"{mention} **{ctx.step_payload['actor_name']}** has requested a correction.\n"
             "Please select the parameter to correct (5-minute window):",
             view=CorrectionParameterView(
-                user_id, change_queue=queue_of(), signup=signup(), config=config
+                user_id, change_queue=queue_of(), signup=signup(), config=config, offered=offered
             ),
             mentions=discord.AllowedMentions(
                 everyone=False, roles=False,
