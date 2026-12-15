@@ -329,25 +329,27 @@ class RoundJobs:
         result.sort(key=lambda x: (x["next_run_time"], x["round_id"], x["phase_number"]))
         return result
 
-    def get_queued_events_for_rounds(self, round_ids: set[int]) -> set[tuple[int, str]]:
-        """Return ``(round_id, event_type)`` for every queued job of the given rounds.
+    def get_queued_runs_for_rounds(self, round_ids: set[int]) -> dict[tuple[int, str], datetime]:
+        """Return ``(round_id, event_type)`` and the moment it will fire, for every queued job of
+        the given rounds.
 
-        The review summary's view of the job store: it tells "job queued" from "job absent"
-        for each pending step. Unlike ``get_pending_advance_jobs`` nothing is filtered out by
-        type — ``results`` and both cleanups are included — so it answers "is a job queued",
-        not "what will advance fire".
+        The season status's view of the job store: it tells "job queued" from "job absent" for
+        each pending step, and reads when a held job fires. Unlike ``get_pending_advance_jobs``
+        nothing is filtered out by type: ``results`` and both cleanups are included, so it
+        answers "is a job queued", not "what will advance fire".
 
         A job is found by its round and its event type, the way ``cancel_round`` finds one: the
         round id the job is keyed by, which is the round's own key whatever numbers its ID
         carries (`_round_of`), and the type `_job_event_type` reads off the ID. A caller asks
         ``(round_id, kind) in queued`` and never rebuilds an ID to look one up: an ID
         built elsewhere can take a shape no job has, and so find none. A job is found under the
-        kind its module armed it as, whatever the round's format.
+        kind its module armed it as, whatever the round's format. Of several jobs under one key
+        the earliest is given.
 
         A paused job (``next_run_time is None``) will not fire and is left out, as is one whose
         ID carries no round suffix.
         """
-        result: set[tuple[int, str]] = set()
+        result: dict[tuple[int, str], datetime] = {}
         for job in self._timers.jobs():
             if job.next_run is None:
                 continue
@@ -356,8 +358,15 @@ class RoundJobs:
                 continue
             event_type = _job_event_type(job.job_id)
             if event_type is not None:
-                result.add((round_id, event_type))
+                key = (round_id, event_type)
+                if key not in result or job.next_run < result[key]:
+                    result[key] = job.next_run
         return result
+
+    def get_queued_events_for_rounds(self, round_ids: set[int]) -> set[tuple[int, str]]:
+        """Return ``(round_id, event_type)`` for every queued job of the given rounds: the keys
+        of `get_queued_runs_for_rounds`."""
+        return set(self.get_queued_runs_for_rounds(round_ids))
 
     def cancel_season_end(self) -> None:
         """Remove any season-end job a scheduler store still carries.

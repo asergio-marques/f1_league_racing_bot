@@ -22,7 +22,6 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from leaguebot.core.models.round import RoundFormat, RoundStatus
 from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.seasons import approval_checks
 from leaguebot.core.services.cancellations.cancellation_changes import (
@@ -31,7 +30,8 @@ from leaguebot.core.services.cancellations.cancellation_changes import (
 )
 from leaguebot.core.services.modules.image_drawing import Held
 from leaguebot.framework.services.switches.module_service import SwitchNotSignedUp
-from leaguebot.core.services.rounds.round_moments import read_phases_drawn, read_round_leads
+from leaguebot.core.services.rounds.round_moments import read_round_leads
+from leaguebot.core.services.seasons.season_progress import build_season_status
 from leaguebot.core.services.seasons.confirmation_refusals import Confirmation, read_refusals
 from leaguebot.core.services.seasons.review_sections import (
     MODULE_ORDER,
@@ -1093,49 +1093,19 @@ class SeasonCog(commands.Cog):
     @league_manager_only
     @changes_nothing
     async def season_status(self, interaction: discord.Interaction) -> None:
-        season = await self.bot.season_service.get_confirmed_season()
-        if season is None:
-            await interaction.response.send_message(
-                "\u2139\ufe0f No season is being raced on this server.",
-                ephemeral=True,
-            )
-            return
-
-        divisions = await self.bot.season_service.get_divisions(season.id)
-        lines = [
-            f"**Active Season** (ID: {season.id})",
-            f"Start date: {season.start_date}",
-            f"Divisions: {len(divisions)}",
-            "",
-        ]
-        for div in divisions:
-            rounds = await self.bot.season_service.get_division_rounds(div.id)
-            active_rounds = [r for r in rounds if r.status != RoundStatus.CANCELLED.value]
-            # Which phases a round has had drawn is weather's record, asked of it.
-            drawn = await read_phases_drawn(
-                self.bot.phases_drawn_read, [r.id for r in active_rounds]
-            )
-            next_round = next(
-                (
-                    r for r in active_rounds
-                    if r.format != RoundFormat.MYSTERY
-                    and not all(drawn.get(r.id, {}).get(phase, False) for phase in (1, 2, 3))
-                ),
-                None,
-            )
-            div_tag = " ~~[CANCELLED]~~" if div.status == "CANCELLED" else ""
-            lines.append(
-                f"\U0001f4c2 **{div.name}**{div_tag} \u2014 "
-                "Next round: "
-                + (
-                    f"R{next_round.round_number} @ {next_round.track_name or 'Mystery'} "
-                    f"{discord_ts(next_round.scheduled_at)}"
-                    if next_round
-                    else "None remaining"
-                )
-            )
-
-        await interaction.response.send_message("\n".join(lines), ephemeral=True)
+        status = await build_season_status(
+            self.bot.db_path,
+            self.bot.round_jobs,
+            now=self.bot.change_queue.now(),
+            round_progress_read=self.bot.round_progress_read,
+            round_leads_read=self.bot.round_leads_read,
+            module_service=self.bot.module_service,
+        )
+        # Split between rounds, so that no round is parted from its steps; private throughout.
+        first, *rest = chunk_message(status, records=True)
+        await interaction.response.send_message(first, ephemeral=True)
+        for part in rest:
+            await interaction.followup.send(part, ephemeral=True)
 
     @season.command(
         name="cancel",

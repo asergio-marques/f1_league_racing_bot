@@ -57,8 +57,6 @@ from tests.support.season_status import (
 #: The moment the status is judged at, as the command hands it from the change queue's clock.
 NOW = datetime(2026, 3, 20, 12, 0, tzinfo=timezone.utc)
 
-_NOT_BUILT = "#717: build_season_status, which writes the status, does not exist yet"
-
 
 def at(days: float = 0, hours: float = 0, *, now: datetime = NOW) -> datetime:
     """A moment *days* and *hours* from *now*."""
@@ -237,7 +235,6 @@ def _progress_hook(*modules: dict[int, Any], handed_to: list | None = None) -> A
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_marks_a_round_s_forecast_phases_done_or_due(tmp_path, jobs) -> None:
     """Weather is on. Round 1 (Monaco) races in a week; its Phase 1 forecast has been drawn, and
     its forecasts are armed as approval arms them. Its forecasts line reads Phase 1 done, and
@@ -257,7 +254,6 @@ async def test_the_status_marks_a_round_s_forecast_phases_done_or_due(tmp_path, 
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_shows_a_mystery_round_s_notice_not_its_phases(tmp_path, jobs) -> None:
     """Weather is on. Round 1 is a mystery round, with no track, racing in a week, its forecasts
     armed as approval arms them. Its block reads "Mystery" for its track, and its forecasts line
@@ -288,7 +284,6 @@ async def test_the_status_shows_a_mystery_round_s_notice_not_its_phases(tmp_path
         pytest.param((1, 2, 3), None, "done", id="taken-down"),
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_shows_the_forecast_clean_up(
     tmp_path, jobs, phases, forecast, shown
 ) -> None:
@@ -313,7 +308,6 @@ async def test_the_status_shows_the_forecast_clean_up(
     assert module_line(round_block(status, "Division A", 1), FORECASTS).endswith(expected)
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_shows_no_weather_step_while_weather_is_off(tmp_path, jobs) -> None:
     """Every module is off. Round 1 (Monaco) and round 2, a mystery round with no track, race in
     a week. Nothing of the weather module is armed while it is off, and advance runs none of it,
@@ -332,7 +326,6 @@ async def test_the_status_shows_no_weather_step_while_weather_is_off(tmp_path, j
     assert "Mystery notice" not in status
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_marks_a_raced_round_s_weather_steps_as_passed_over(tmp_path, jobs) -> None:
     """Weather is on, and it is noon on 12 October 2026; no job is held. Round 1 (Bahrain) was
     raced an hour ago with none of its phases drawn; round 2 (Monza), raced an hour ago too, had
@@ -381,7 +374,6 @@ async def test_the_status_marks_a_raced_round_s_weather_steps_as_passed_over(tmp
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_shows_a_standing_check_in_as_still_to_clear(tmp_path, jobs) -> None:
     """Attendance is on. Round 1 (Monaco) races in a week, its check-in armed as approval arms
     it; its call, last notice and distribution have been posted and still stand. Its check-in
@@ -401,7 +393,6 @@ async def test_the_status_shows_a_standing_check_in_as_still_to_clear(tmp_path, 
     )
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_shows_a_cleared_check_in_as_done_throughout(tmp_path, jobs) -> None:
     """Attendance is on. Round 1 (Monaco) races in a week, nothing armed but its start, which
     approval arms whatever the modules, and its check-in has been taken down: its record went
@@ -422,7 +413,6 @@ async def test_the_status_shows_a_cleared_check_in_as_done_throughout(tmp_path, 
     assert "no timer" not in status
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_leaves_out_a_switched_off_last_notice(tmp_path, jobs) -> None:
     """Attendance is on with its last notice set to 0, so none is sent. Round 1 (Monaco) races in
     a week, its call and distribution posted and standing; round 2 (Spa) races in a fortnight and
@@ -465,7 +455,6 @@ async def _season_armed_as_approval_arms_it(tmp_path, jobs: Any) -> tuple[str, d
     return db_path, race
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_every_step_whose_job_is_held_reads_due_at_its_time(tmp_path, jobs) -> None:
     """Every step of a season armed as approval arms it has its job held: each reads due at its
     job's time, a mystery round's notice and its clean-up among them; the check-in "not called
@@ -521,7 +510,6 @@ async def test_every_step_whose_job_is_held_reads_due_at_its_time(tmp_path, jobs
         "check-in-cleanup", "mystery-notice", "mystery-cleanup",
     ],
 )
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_a_job_taken_from_the_store_reads_as_no_timer(
     tmp_path, jobs, round_id, kind, heading, label, lead
 ) -> None:
@@ -545,7 +533,6 @@ async def test_a_job_taken_from_the_store_reads_as_no_timer(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_lists_a_division_s_rounds_in_the_order_they_race(tmp_path, jobs) -> None:
     """Every module is off. Division A holds round 1 (Monza), a fortnight ahead, and round 2
     (Bahrain), added after it but three days ahead. The status lists round 2 above round 1: a
@@ -563,7 +550,6 @@ async def test_the_status_lists_a_division_s_rounds_in_the_order_they_race(tmp_p
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_core_lays_out_the_progress_each_module_hands_the_status(tmp_path, jobs) -> None:
     """Round 1 (Bahrain, Division A) and round 3 (Imola, Division B) race in three days and round
     2 (Jeddah, Division A) in seven; only round 1's results submission is armed. Two stand-in
@@ -620,7 +606,6 @@ async def test_core_lays_out_the_progress_each_module_hands_the_status(tmp_path,
     assert handed == [([1, 2, 3], NOW, {(1, "results")})] * 2
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_lists_a_called_off_round_and_reads_a_round_without_a_track_as_mystery(
     tmp_path, jobs
 ) -> None:
@@ -661,7 +646,6 @@ async def test_the_status_lists_a_called_off_round_and_reads_a_round_without_a_t
         "PENDING_COMPLETION", "**Season 2 — Pending completion**", id="pending completion"
     ),
 ])
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_heads_the_season_by_its_number_and_its_stage_in_words(
     tmp_path, jobs, stage, header,
 ) -> None:
@@ -682,7 +666,6 @@ async def test_the_status_heads_the_season_by_its_number_and_its_stage_in_words(
     pytest.param(False, id="no rounds at all"),
     pytest.param(True, id="every round called off"),
 ])
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_of_a_season_without_rounds_to_race(tmp_path, jobs, called_off) -> None:
     """The season being raced has no rounds at all; or only round 1 and round 2 of Division A,
     both called off. A stand-in module would read any round's step A done. Neither division has

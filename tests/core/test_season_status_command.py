@@ -238,8 +238,6 @@ async def test_with_no_season_being_raced_the_status_says_so(tmp_path, jobs):
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#717: the status is headed by the season's ID, not its "
-                   "number, stage in words and start date")
 async def test_the_status_heads_the_season_by_number_stage_in_words_and_start_date(
     tmp_path, jobs
 ):
@@ -258,8 +256,6 @@ async def test_the_status_heads_the_season_by_number_stage_in_words_and_start_da
     assert "ID" not in reply
 
 
-@pytest.mark.xfail(strict=True, reason="#717: the next round passes over mystery rounds and "
-                   "rounds whose forecasts are drawn rather than going by date")
 async def test_a_division_s_next_round_is_its_next_by_date_a_mystery_round_included(
     tmp_path, jobs
 ):
@@ -280,8 +276,6 @@ async def test_a_division_s_next_round_is_its_next_by_date_a_mystery_round_inclu
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#717: a division whose rounds are all raced reads its "
-                   "next round by forecasts drawn, and the line has no next-round mark")
 async def test_a_division_with_no_round_ahead_has_none_remaining_and_a_cancelled_one_is_marked(
     tmp_path, jobs
 ):
@@ -302,8 +296,6 @@ async def test_a_division_with_no_round_ahead_has_none_remaining_and_a_cancelled
     assert "CANCELLED" in division_line(reply, "Old").upper()
 
 
-@pytest.mark.xfail(strict=True, reason="#717: under test mode a round whose results have begun "
-                   "is still named as next")
 async def test_under_test_mode_a_round_whose_results_have_begun_is_no_longer_next(
     tmp_path, jobs
 ):
@@ -327,7 +319,6 @@ async def test_under_test_mode_a_round_whose_results_have_begun_is_no_longer_nex
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#717: the status lists no rounds")
 async def test_every_round_is_listed_by_race_time_and_a_called_off_round_as_one_line(
     tmp_path, jobs
 ):
@@ -367,7 +358,6 @@ async def test_every_round_is_listed_by_race_time_and_a_called_off_round_as_one_
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#717: the status shows no round's steps")
 async def test_each_pending_step_reads_due_at_its_moment(tmp_path, jobs):
     """A4. Attendance calls its check-in 4 days before a round. Pro's round 1 (Monza) races in a
     week, nothing of its check-in has happened, and every check-in job is held, armed as approval
@@ -391,7 +381,6 @@ async def test_each_pending_step_reads_due_at_its_moment(tmp_path, jobs):
     assert "/round rearm" not in reply
 
 
-@pytest.mark.xfail(strict=True, reason="#717: the status reads no job's own time")
 async def test_a_held_step_reads_its_job_s_own_time(tmp_path, jobs):
     """A13. Attendance calls its check-in 4 days before a round today, but Pro's round 1 (Monza),
     a week ahead, was armed while it called 6 days before, and that job is still held. The call
@@ -409,13 +398,9 @@ async def test_a_held_step_reads_its_job_s_own_time(tmp_path, jobs):
 @pytest.mark.parametrize("test_mode", [
     pytest.param(
         False, id="live",
-        marks=pytest.mark.xfail(strict=True, reason="#717: a step with no timer is not shown, "
-                                "nor the rearm commands"),
     ),
     pytest.param(
         True, id="test mode",
-        marks=pytest.mark.xfail(strict=True, reason="#717: a step with no timer is not shown, "
-                                "nor `/test-mode advance`"),
     ),
 ])
 async def test_a_step_with_no_timer_says_so_and_the_status_ends_with_its_remedy(
@@ -447,8 +432,6 @@ async def test_a_step_with_no_timer_says_so_and_the_status_ends_with_its_remedy(
         assert last == REARM_REMEDY
 
 
-@pytest.mark.xfail(strict=True, reason="#717: a check-in step in hand on the change queue is "
-                   "not shown as due")
 async def test_a_check_in_step_in_hand_on_the_change_queue_reads_due_with_no_remedy(
     tmp_path, jobs
 ):
@@ -477,8 +460,6 @@ async def test_a_check_in_step_in_hand_on_the_change_queue_reads_due_with_no_rem
     assert "will not happen by itself" not in reply
 
 
-@pytest.mark.xfail(strict=True, reason="#717: a submission left to `/test-mode advance` is not "
-                   "shown as such")
 async def test_a_submission_left_to_advance_reads_run_by_advance_with_no_remedy(tmp_path, jobs):
     """A14, the submission. Test mode is on, results on and weather off, so a round's results
     submission is armed by no job and left to `/test-mode advance`. Pro's round 1 (Monza) races
@@ -498,7 +479,6 @@ async def test_a_submission_left_to_advance_reads_run_by_advance_with_no_remedy(
     assert "will not happen by itself" not in reply
 
 
-@pytest.mark.xfail(strict=True, reason="#717: a held submission is not shown as due")
 async def test_a_submission_still_held_under_test_mode_with_weather_off_reads_due_at_its_job(
     tmp_path, jobs
 ):
@@ -527,7 +507,6 @@ async def test_a_submission_still_held_under_test_mode_with_weather_off_reads_du
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#717: the status shows no raced round")
 async def test_a_raced_round_keeps_its_forecast_check_in_and_results_lines(tmp_path, jobs):
     """A7. Weather, attendance and results are on; nothing is armed. Pro's round 1 (Monza) was
     raced three days ago and is final: Phases 1 and 3 were drawn and Phase 2 never, its forecast
@@ -561,42 +540,35 @@ _QUALIFYING_IN_RACE_IN = f"{DONE} Qualifying in · {DONE} Race in"
 @pytest.mark.parametrize("fmt,status,raced,sessions,shown", [
     pytest.param(
         "NORMAL", "NOT_RUN", False, {}, None, id="not open yet",
-        marks=pytest.mark.xfail(strict=True, reason="#717: no results line"),
     ),
     pytest.param(
         "NORMAL", "AWAITING_RESULTS", True, {"FEATURE_QUALIFYING": "ACTIVE"},
         f"{TO_ENTER}: {DONE} Qualifying in · {DUE} Race pending", id="results to enter",
-        marks=pytest.mark.xfail(strict=True, reason="#717: no results line"),
     ),
     pytest.param(
         "NORMAL", "AWAITING_REPORT_VERDICTS", True,
         {"FEATURE_QUALIFYING": "ACTIVE", "FEATURE_RACE": "ACTIVE"},
         f"{IN_REPORTS}: {_QUALIFYING_IN_RACE_IN}", id="in reports",
-        marks=pytest.mark.xfail(strict=True, reason="#717: no results line"),
     ),
     pytest.param(
         "NORMAL", "AWAITING_APPEAL_VERDICTS", True,
         {"FEATURE_QUALIFYING": "ACTIVE", "FEATURE_RACE": "ACTIVE"},
         f"{IN_APPEALS}: {_QUALIFYING_IN_RACE_IN}", id="in appeals",
-        marks=pytest.mark.xfail(strict=True, reason="#717: no results line"),
     ),
     pytest.param(
         "NORMAL", "FINAL", True, {"FEATURE_QUALIFYING": "ACTIVE", "FEATURE_RACE": "ACTIVE"},
         f"{FINAL}: {_QUALIFYING_IN_RACE_IN}", id="final",
-        marks=pytest.mark.xfail(strict=True, reason="#717: no results line"),
     ),
     pytest.param(
         "NORMAL", "AWAITING_RESULTS", True, {"FEATURE_QUALIFYING": "CANCELLED"},
         f"{TO_ENTER}: {NOT_HELD} Qualifying not held · {DUE} Race pending",
         id="a session not held",
-        marks=pytest.mark.xfail(strict=True, reason="#717: no results line"),
     ),
     pytest.param(
         "SPRINT", "AWAITING_RESULTS", True, {},
         f"{TO_ENTER}: {DUE} Sprint Qualifying pending · {DUE} Sprint Race pending · "
         f"{DUE} Feature Qualifying pending · {DUE} Feature Race pending",
         id="a sprint round",
-        marks=pytest.mark.xfail(strict=True, reason="#717: no results line"),
     ),
 ])
 async def test_the_results_line_follows_the_round_through_its_life(
@@ -625,15 +597,9 @@ async def test_the_results_line_follows_the_round_through_its_life(
 
 
 @pytest.mark.parametrize("off", [
-    pytest.param("weather", id="weather off",
-                 marks=pytest.mark.xfail(strict=True, reason="#717: the status shows no "
-                                         "module's line")),
-    pytest.param("attendance", id="attendance off",
-                 marks=pytest.mark.xfail(strict=True, reason="#717: the status shows no "
-                                         "module's line")),
-    pytest.param("results", id="results off",
-                 marks=pytest.mark.xfail(strict=True, reason="#717: the status shows no "
-                                         "module's line")),
+    pytest.param("weather", id="weather off"),
+    pytest.param("attendance", id="attendance off"),
+    pytest.param("results", id="results off"),
 ])
 async def test_a_module_switched_off_shows_no_line_for_any_round(tmp_path, jobs, off):
     """A8. Two of weather, attendance and results are on and the third off. Pro's round 1
@@ -656,7 +622,6 @@ async def test_a_module_switched_off_shows_no_line_for_any_round(tmp_path, jobs,
             assert len(shown) == (1 if on[module] else 0), (module, block)
 
 
-@pytest.mark.xfail(strict=True, reason="#717: with results off, a round's start is not shown")
 async def test_with_results_off_each_round_shows_its_start_done_due_or_with_no_timer(
     tmp_path, jobs
 ):
@@ -693,8 +658,6 @@ async def test_with_results_off_each_round_shows_its_start_done_due_or_with_no_t
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#717: the status is sent in one message, with no "
-                   "rounds to part")
 async def test_a_long_status_is_sent_in_private_parts_none_parting_a_round_from_its_steps(
     tmp_path, jobs
 ):

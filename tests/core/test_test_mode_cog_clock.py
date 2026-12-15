@@ -21,8 +21,6 @@ from tests.support.undecorate import undecorate
 #: The change queue's clock.
 QUEUE_NOW = datetime(2031, 3, 4, 5, 6, tzinfo=timezone.utc)
 
-_NOT_BUILT = "#717: /season status does not build its reply through build_season_status yet"
-
 
 def _cog() -> _Cog:
     """A season cog, its change queue's clock at `QUEUE_NOW`."""
@@ -47,7 +45,6 @@ def _interaction(command: str) -> MagicMock:
     return interaction
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_judges_the_season_at_the_queue_s_time(monkeypatch):
     """Alex runs `/season status`. The status is built at the change queue's time, the moment
     each step is judged due or passed over by, over the bot's own round jobs, and is what Alex is
@@ -65,7 +62,6 @@ async def test_the_status_judges_the_season_at_the_queue_s_time(monkeypatch):
     interaction.response.send_message.assert_awaited_once_with("Season status", ephemeral=True)
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 async def test_the_status_asks_each_module_s_progress_of_the_bot_s_hooks(monkeypatch):
     """Alex runs `/season status`. The status reads each module's progress of each round, and
     each round's leads, through the hooks the bot carries, which the builder signs each module up
