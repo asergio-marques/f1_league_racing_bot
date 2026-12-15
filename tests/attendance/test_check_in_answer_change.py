@@ -278,7 +278,10 @@ async def test_an_answer_is_acknowledged_privately_and_updated_and_kept_while_th
     assert "Accepted" in updated_reply(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason="#593: the test RSVP acknowledgement is in lower case")
+@pytest.mark.xfail(
+    strict=True,
+    reason="#593: the test RSVP acknowledgement is in lower case, and a mention is refused",
+)
 async def test_test_rsvp_s_entries_are_saved_and_the_call_redrawn_once(tmp_path):
     """Test mode is on. A maintainer (77) submits `/attendance test rsvp`'s form for Pro's round 3
     with two entries: Lewis declines and Max accepts. Nothing is saved or redrawn as the form is
@@ -295,7 +298,7 @@ async def test_test_rsvp_s_entries_are_saved_and_the_call_redrawn_once(tmp_path)
         division_name="Pro", division_id=PRO, round_id=ROUND_3,
         embed_message_id=CALL, bot=league.bot,
     )
-    modal.entries._value = f"{LEWIS}, decline\n{MAX}, accept"  # type: ignore[attr-defined]
+    modal.entries._value = f"<@{LEWIS}>, decline\n<@{MAX}>, accept"  # type: ignore[attr-defined]
 
     await modal.on_submit(interaction)
     assert await _answer(league, LEWIS) == "ACCEPTED"
@@ -381,6 +384,7 @@ async def test_a_discarded_redraw_writes_the_answer_s_line_naming_the_call_as_no
     assert line.split("\n")[-2].strip() == "call not redrawn"
 
 
+@pytest.mark.xfail(strict=True, reason="#593: the test RSVP form refuses a mention")
 async def test_a_discarded_redraw_of_a_paste_says_the_call_could_not_be_redrawn(tmp_path):
     """As above, but a maintainer's `/attendance test rsvp` paste of Max's accept: the redraw is
     refused and discarded, and the maintainer's reply says the call could not be redrawn because
@@ -398,7 +402,7 @@ async def test_a_discarded_redraw_of_a_paste_says_the_call_could_not_be_redrawn(
         division_name="Pro", division_id=PRO, round_id=ROUND_3,
         embed_message_id=CALL, bot=league.bot,
     )
-    modal.entries._value = f"{MAX}, accept"  # type: ignore[attr-defined]
+    modal.entries._value = f"<@{MAX}>, accept"  # type: ignore[attr-defined]
 
     await modal.on_submit(interaction)
     await run_queue(league.bot)
