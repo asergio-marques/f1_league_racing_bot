@@ -287,11 +287,12 @@ def sign_up_to_pending_steps_read(bot: "LeagueBot") -> None:
     bot.pending_steps_read.subscribe(test_mode_steps.pending_steps)
 
 
-def sign_up_to_review_marks_read(bot: "LeagueBot") -> None:
-    """Sign weather's marks up to the hook `/test-mode review` reads each module's marks through."""
-    from leaguebot.weather.services import test_mode_steps
+def sign_up_to_round_progress_read(bot: "LeagueBot") -> None:
+    """Sign weather's progress of a round up to the hook `/season status` reads each module's
+    progress through."""
+    from leaguebot.weather.services import round_progress
 
-    bot.review_marks_read.subscribe(test_mode_steps.review_marks)
+    bot.round_progress_read.subscribe(round_progress.round_progress)
 
 
 def sign_up_to_season_end_steps(bot: "LeagueBot") -> None:

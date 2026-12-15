@@ -22,8 +22,6 @@ NOW = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
 AHEAD = "2026-10-19T12:00:00+00:00"
 RACED = "2026-10-12T11:00:00+00:00"
 
-_NOT_BUILT = "#717: weather's round_progress, its part of the season status, does not exist yet"
-
 
 async def _seed(
     db_path: str,
@@ -112,7 +110,6 @@ def _mystery(notice: str, clean_up: str) -> list[tuple[str, str, str]]:
     return [("Mystery notice", "weather_p1", notice), ("Clean-up", "cleanup", clean_up)]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 @pytest.mark.parametrize("state, steps", [
     pytest.param({}, _phases("PENDING", "PENDING", "PENDING", "PENDING"),
                  id="a round still to race with nothing posted"),
