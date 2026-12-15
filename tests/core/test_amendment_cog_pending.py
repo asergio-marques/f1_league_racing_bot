@@ -627,3 +627,28 @@ async def test_every_setup_round_amendment_refusal_is_recorded(tmp_path, asked, 
     assert await change_rows(league.db_path) == []
     assert await round_rows(league.db_path, "Pro") == before
     assert await log_lines(league) == [refusal_line(WHAT, reply)]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#873: a setup round amendment before placements is not yet refused for the stage",
+)
+@pytest.mark.parametrize("stage", ["CONFIGURATION", "WAITING", "SIGNUPS"])
+async def test_a_setup_round_amendment_before_placements_is_refused_and_recorded(tmp_path, stage):
+    """The core specification's "Building a season": a season's calendar is built only while it is
+    in Placements. Season #1 is being set up, in Configuration, Waiting or Signups, and holds no
+    division yet. The league manager Admin (4242) runs `/round amend` for Pro's round 1, moving it
+    to the Silverstone Circuit. The amendment is refused for the stage before anything it names is
+    looked for: the manager gets "❌ `/round amend` can only be used once the season is in
+    placements." and nothing else, nothing is asked of the change queue, and the log channel gets
+    exactly one line, "⛔ `/round amend` refused for Admin (`<@4242>`) — " and those words."""
+    from tests.support.change_queue import change_rows
+    from tests.support.settings_league import log_lines, said
+
+    reply = "❌ `/round amend` can only be used once the season is in placements."
+    league = await setup_league(tmp_path, stage=stage)
+    interaction = await _ask(league, track="Silverstone Circuit")
+
+    assert said(interaction) == [reply]
+    assert await change_rows(league.db_path) == []
+    assert await log_lines(league) == [refusal_line(WHAT, reply)]

@@ -404,8 +404,6 @@ _CLASHING_XML = (
     "<datetime>2026-06-21T18:00</datetime><timezone>UTC</timezone>"
     "<format>Normal</format><track>14</track></round></division></config>"
 )
-_NOT_FOUND = "[Pro]: no division of that name in the pending setup."
-
 #: Each form's refusal outside Placements, as its reply and its log line both carry it.
 _NOT_PLACEMENTS = {
     form: f"`/round add-{form}` can only be used while the season is in placements."
@@ -438,8 +436,9 @@ _NOT_PLACEMENTS = {
             marks=pytest.mark.xfail(strict=True, reason="#873: an import in a raced season still sends the league to /season setup"),
         ),
         pytest.param(
-            "bulk", _SOUND_PASTE, "SIGNUPS", "Import rejected — 1 problem(s)", [_NOT_FOUND],
+            "bulk", _SOUND_PASTE, "SIGNUPS", _NOT_PLACEMENTS["bulk"], [_NOT_PLACEMENTS["bulk"]],
             id="bulk_with_the_season_still_in_signups",
+            marks=pytest.mark.xfail(strict=True, reason="#873: a round command before placements is not yet refused for the stage"),
         ),
         pytest.param(
             "bulk", _CLASHING_PASTE, "PLACEMENTS", "Import rejected — 2 problem(s)",
@@ -470,8 +469,9 @@ _NOT_PLACEMENTS = {
             marks=pytest.mark.xfail(strict=True, reason="#873: an import in a raced season still sends the league to /season setup"),
         ),
         pytest.param(
-            "xml", _SOUND_XML, "SIGNUPS", "Import rejected — 1 problem(s)", [_NOT_FOUND],
+            "xml", _SOUND_XML, "SIGNUPS", _NOT_PLACEMENTS["xml"], [_NOT_PLACEMENTS["xml"]],
             id="xml_with_the_season_still_in_signups",
+            marks=pytest.mark.xfail(strict=True, reason="#873: a round command before placements is not yet refused for the stage"),
         ),
         pytest.param(
             "xml", _CLASHING_XML, "PLACEMENTS", "Import rejected — 2 problem(s)",
@@ -489,14 +489,13 @@ async def test_every_import_form_refusal_is_recorded(
 ):
     """Season #1 is being set up, in Placements, Pro holding round 1 on 14 June 2026 at 18:00 UTC;
     or no season is being set up; or that season approved and being raced, Pro holding its round;
-    or the season is still in Signups, before any division exists,
-    which no stage check refuses but Pro not being found does (the owner's decision on #283: no
-    stage check now). Admin (4242) submits `/round add-bulk`'s form for Pro or `/round add-xml`'s,
-    and it is refused: for lines that cannot be read, for no rounds at all, for no season being
-    set up, for Pro not found, or for what the season refuses (a round at the moment Pro's round 1
-    holds, with a track the bot does not know or a division Am that does not exist). The reply is
-    today's, nothing is asked of the change queue, and the log channel gets exactly one refusal
-    line naming the form and Admin and carrying every problem."""
+    or the season is still in Signups, before any division exists. Admin (4242) submits
+    `/round add-bulk`'s form for Pro or `/round add-xml`'s, and it is refused: for lines that
+    cannot be read, for no rounds at all, for the season not being in placements (core
+    specification, "Building a season"), or for what the season refuses (a round at the moment
+    Pro's round 1 holds, with a track the bot does not know or a division Am that does not exist).
+    The reply is today's, nothing is asked of the change queue, and the log channel gets exactly
+    one refusal line naming the form and Admin and carrying every problem."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import log_lines, said
 
