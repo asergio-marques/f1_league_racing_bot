@@ -443,7 +443,8 @@ async def get_passed_over_steps(
     A round that has ended, or whose appeals are being judged, is left out: advance offers
     nothing more for it, so it passes nothing of it over; so are a cancelled round and a round of
     a cancelled division. Nothing is recorded of a step named, so advance names it again on each
-    run until the round ends, or the season does where results are off and no round ever ends.
+    run until the round ends, whatever the results module's state: with results off, the round's
+    start ends it.
     """
     rounds = [
         rnd for rnd in await _active_rounds(db_path) if rnd.status not in _ENDED_STATUSES
