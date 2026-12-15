@@ -863,7 +863,6 @@ async def _writes_of_the_change_queued(db_path: str) -> tuple[str, ...] | None:
 # Discord shows a manager name the season, and say "placements only" rather than "setup only".
 
 
-@pytest.mark.xfail(strict=True, reason="#873: /round delete still describes itself by the pending setup")
 def test_round_delete_describes_itself_by_the_season():
     """The description Discord shows a manager beside `/round delete` names the season the round
     is removed from."""
@@ -887,7 +886,6 @@ def test_round_delete_describes_itself_by_the_season():
         ),
     ],
 )
-@pytest.mark.xfail(strict=True, reason="#873: the round imports still describe themselves as setup only")
 def test_each_round_import_describes_itself_as_a_placements_command(command, description):
     """`/round add-bulk` and `/round add-xml` are refused in every stage but Placements, so the
     description Discord shows a manager beside each says "(placements only)", not "(setup
