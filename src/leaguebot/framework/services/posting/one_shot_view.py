@@ -25,13 +25,15 @@ queue's notes call it that, not "<name>'s confirmation". `on_error` is the base'
 at the next start. Both are asked in the background, as the bot's own change and with no
 interaction, so that no acknowledgement lands on the panel; an ask that fails costs the panel
 nothing. The end is asked only after the open's ask has returned, and only after the panel has been
-closed, which answers the press: a note never delays the answer, and never overtakes its open. A panel whose act leaves nothing to note an end in, as a pack leaves
-the queue and the confirmations it had, ends with `end(note=False)` and asks none.
+closed, which answers the press: a note never delays the answer, and never overtakes its open. A
+panel whose act leaves nothing to note an end in, as a pack leaves the queue and the confirmations
+it had, ends with `end(note=False)` and asks none.
 
-**A panel whose decision is the act's button or "Keep it" is a `ConfirmOrKeepView`**, and one whose
-act is to ask the queue one change is an `AskOnConfirmView`: they hold the pair every such panel
-wrote by hand (check who pressed, claim, close, ask the queue, record the cancel), so that a fix to
-the pair is made once.
+**A panel whose buttons are the act's and "Keep it" is a `ConfirmOrKeepView`; where the press asks
+the queue one change it is an `AskOnConfirmView`.** They hold the pair every such panel would
+otherwise write by hand (check who pressed, claim, close, ask the queue, record the cancel), so that
+a fix to the pair is made once. A panel offering any other pair, a Confirm and a Cancel, keeps its
+own as a `OneShotView`.
 """
 
 from __future__ import annotations
