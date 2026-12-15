@@ -2031,6 +2031,65 @@ async def test_bot_pack_held_by_a_conversation_s_job_names_the_turns_in_its_chan
     assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"]
 
 
+@pytest.mark.xfail(strict=True, reason="#867: the pack judges the season before the queue")
+@pytest.mark.parametrize("when", ["command", "press"])
+async def test_bot_pack_with_a_season_and_a_job_both_in_hand_names_the_job(tmp_path, when):
+    """Season 3 is Pending completion and a change waits in the queue, its job #12 not yet run,
+    as the season's own `/season complete` would. The pack names the job, not the season
+    (#867): the season's refusal would name `/season complete`, which would itself be refused
+    while its completion waits. The reply is the queue's refusal, telling the admin to let the
+    job finish, the refusal is recorded in the log channel, and nothing is cleared.
+
+    *command*: both are in hand when the admin runs /bot pack, which is refused at once, before
+    any panel. *press*: neither is when the admin runs it and is offered its panel; both appear
+    before the admin presses "📦 Pack", and the press is refused as the command would have
+    been."""
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+
+    async def season_and_job_in_hand() -> int:
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "INSERT INTO seasons (start_date, status, season_number, stage) "
+                "VALUES ('2026-01-01', 'ACTIVE', 3, 'PENDING_COMPLETION')"
+            )
+            await db.commit()
+        return await _seed_pending_job(db_path, stopped=False)
+
+    bot = _packing_bot(db_path)
+    cog = BotCog(bot)
+    interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
+    interaction.edit_original_response = AsyncMock()
+
+    if when == "command":
+        job = await season_and_job_in_hand()
+        before = await _queue_rows(db_path)
+        assert await _pack(cog, interaction) is None
+        reply = interaction.response.send_message.call_args.args[0]
+    else:
+        await _unwrap(cog.handle_pack)(cog, interaction)
+        await _settle()
+        offered = _panel_offered(interaction)
+        assert offered is not None
+        job = await season_and_job_in_hand()
+        before = await _queue_rows(db_path)
+        press = _a_press(bot, "bot pack")
+        await offered[1].confirm.callback(press)
+        await _settle()
+        reply = _outcome(press)
+
+    reason = (
+        f"The bot does not leave a server while a lane holds a job: job #{job} on the queue is "
+        "still to run. Let it finish, then pack again."
+    )
+    assert reply == f"⛔ {reason}"
+    assert await bot.config_service.get_league_server_id() == SERVER_ID
+    assert await _queue_rows(db_path) == before
+    bot.scheduler_service.cancel_all.assert_not_called()
+    assert await _audit_rows(db_path) == []
+    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {reason}"]
+
+
 async def test_bot_pack_logs_while_the_log_channel_still_exists(tmp_path):
     """The one line a pack writes goes before it, while the log channel is still the league's.
 
