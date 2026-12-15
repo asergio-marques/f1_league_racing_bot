@@ -557,7 +557,12 @@ review has no timer: it does not expire.
 
 28. **Do:** press **No Changes / Confirm** on the new appeals review.
 
-    **Expect:** as `01-full-season.md` step 36:
+    **Expect:** as `01-full-season.md` step 36, its first press: the approval question posted in
+    the submission channel, with **✏️ Make Changes** and **✅ Approve**, and nothing finalised yet.
+
+    **Do:** press **✅ Approve** on the question.
+
+    **Expect:** as `01-full-season.md` step 36, its press of **✅ Approve**:
     - **Ack:** `Approving round 1's appeals (Division 1)`
     - **Then:** no update to the acknowledgement: its channel is deleted by this press. In `#bot-commands` in its place, `✅ Round 1 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.`; where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts:** the results and standings again, `Final Results`; nothing in `#d1-verdicts`; the
