@@ -815,9 +815,11 @@ you. The old server's channels and roles do not, so you set those again on the n
    at its stage: `/season abort` in Configuration and Waiting, `/season cancel` in Signups and
    Placements, `/season complete` in Pending completion, and in the three ongoing states
    `/season complete` once every round is finished, or `/season cancel`.
-   `/bot pack` is refused too while any lane of the change queue holds a job, naming it and its lane. Let the queue
-   finish; if it is stopped at a job, press Retry on that job's notice in the log channel, or
-   Discard if you are a league admin, as in [When a job stops the queue](#when-a-job-stops-the-queue).
+   `/bot pack` is refused too while any lane of the change queue holds a job, naming it and its lane,
+   and a job is named first, even with a season current, so the queue must finish before the season's
+   refusal is met. Let the queue finish; if it is stopped at a job, press Retry on that job's notice in
+   the log channel, or Discard if you are a league admin, as in
+   [When a job stops the queue](#when-a-job-stops-the-queue).
 2. **Pack, in the command channel:**
 
    ```
