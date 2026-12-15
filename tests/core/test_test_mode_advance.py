@@ -428,9 +428,11 @@ async def test_a_mystery_notice_is_posted(tmp_path, phase_number):
     )
 
 
+@pytest.mark.xfail(strict=True, reason="#593: the mystery notice is logged as round: Round 3")
 async def test_a_posted_mystery_notice_is_recorded(tmp_path):
     """The notice is posted to the league, so the rehearsal records it as every other phase is
-    recorded: one success line naming the maintainer and what was posted, for which round (#482)."""
+    recorded: one success line naming the maintainer and what was posted, for which round, the
+    round given by its number alone as every other advance line gives it (#482, #593)."""
     cog = _make_cog(await _make_db(tmp_path, round_format="MYSTERY"))
 
     await _advance(cog, _interaction(), _entry(0))
@@ -439,7 +441,7 @@ async def test_a_posted_mystery_notice_is_recorded(tmp_path):
         "Maintainer (<@77>) | /test-mode advance | Success\n"
         "  phase: Mystery Round notice\n"
         "  division: Division 1\n"
-        "  round: Round 3"
+        "  round: 3"
     ]
 
 
@@ -502,10 +504,12 @@ async def test_advancing_a_round_start_replies_on_the_change_queue(tmp_path):
     )
 
 
+@pytest.mark.xfail(strict=True, reason="#593: the opened submission is logged as round: Round 3")
 async def test_an_opened_submission_is_recorded_as_asked_of_the_queue(tmp_path):
     """Advance's line names the division and the round, and never says the results were
     submitted: the submission is opened, not done (#482). Nor does it say the submission has
-    started: it is asked of the change queue, as the reply says, and names its phase so."""
+    started: it is asked of the change queue, as the reply says, and names its phase so. The round
+    is given by its number alone, as every other advance line gives it (#593)."""
     cog = _make_cog(await _make_db(tmp_path))
 
     await _advance(cog, _interaction(), _entry(4))
@@ -514,7 +518,7 @@ async def test_an_opened_submission_is_recorded_as_asked_of_the_queue(tmp_path):
         "Maintainer (<@77>) | /test-mode advance | Success\n"
         "  phase: result submission (on the change queue)\n"
         "  division: Division 1\n"
-        "  round: Round 3"
+        "  round: 3"
     ]
 
 
@@ -1743,6 +1747,7 @@ async def test_a_called_off_round_s_check_in_step_the_queue_drops_says_its_notic
     assert _log_lines(cog) == []
 
 
+@pytest.mark.xfail(strict=True, reason="#593: a kept step's cancellation notice is logged as round: Round 3")
 @pytest.mark.parametrize("phase,round_format,kind,reply,logged", _KEPT_STEPS_ASKED)
 async def test_an_advanced_kept_step_says_its_cancellation_notice_is_on_the_queue(
     tmp_path, phase, round_format, kind, reply, logged
@@ -1754,7 +1759,7 @@ async def test_an_advanced_kept_step_says_its_cancellation_notice_is_on_the_queu
     call, the forecast, or results' cancellation notice in place of the submission. It replies
     that the round's cancellation notice, note or notes are on the change queue, naming the
     channel each goes to, and logs each alike: the notice, note or notes as its phase, and the
-    round as "Round 3"."""
+    round as "3", as every other advance line names it."""
     db_path = await _called_off_db(tmp_path)
     async with get_connection(db_path) as db:
         await db.execute("UPDATE rounds SET format = ? WHERE id = ?", (round_format, ROUND_ID))
@@ -1773,5 +1778,5 @@ async def test_an_advanced_kept_step_says_its_cancellation_notice_is_on_the_queu
         "Maintainer (<@77>) | /test-mode advance | Success\n"
         f"  phase: {logged}\n"
         "  division: Division 1\n"
-        "  round: Round 3"
+        "  round: 3"
     ]
