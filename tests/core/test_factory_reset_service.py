@@ -522,7 +522,6 @@ async def test_a_bulk_request_carries_at_most_a_hundred():
     assert outcome.messages_deleted == 250
 
 
-@pytest.mark.xfail(strict=True, reason="#872: clean_discord still reports its closing report")
 async def test_progress_names_each_channel_before_it_is_worked():
     """So an interrupted run's last report names the channel it stopped in.
 

@@ -832,6 +832,9 @@ class BotCog(commands.Cog):
         bot_user_id = self.bot.user.id
         who = f"{press.user.display_name} (<@{press.user.id}>)"
 
+        async def conclude(text: str) -> None:
+            await report(text)
+
         async def close(ending: str, detail: str) -> None:
             await self._post_closing_line(log_channel, who, ending, detail)
 
@@ -843,6 +846,7 @@ class BotCog(commands.Cog):
                 bot_user_id,
                 targets,
                 report,
+                conclude,
                 close,
                 now=self.bot.change_queue.now(),
             ),
@@ -872,18 +876,21 @@ class BotCog(commands.Cog):
         log.warning("factory reset: the closing line could not be posted:\n%s", line)
 
 
-async def _clean_up(guild, bot_user_id: int, targets, report, close, *, now: datetime) -> None:
+async def _clean_up(
+    guild, bot_user_id: int, targets, report, conclude, close, *, now: datetime
+) -> None:
     """Run the clean-up, and say so where something it did not expect stops it.
 
-    However it ends, *close(ending, detail)* is then awaited once, to leave the reset's closing
+    *report* carries progress alone. However it ends, *conclude(text)* is awaited once with the
+    closing report to the owner, then *close(ending, detail)* once, to leave the reset's closing
     line: after the clean-up, so that its deletions leave the line standing. *now* is the
     moment the clean-up judges a message's age by.
 
     A clean-up that stops part-way is caught whatever the fault, logged on the host in full, and
-    said so in the last report and the closing line, which a reset that ends in silence would not.
-    The last report names the step it stopped at, read from the last progress text the clean-up
-    reported, and the kind of fault in plain words (`describe_fault`), never the exception's own
-    text, as for any command's failure; the exception goes to the host's log.
+    said so in the closing report and the closing line, which a reset that ends in silence would
+    not. The closing report names the step it stopped at, read from the last progress text the
+    clean-up reported, and the kind of fault in plain words (`describe_fault`), never the
+    exception's own text, as for any command's failure; the exception goes to the host's log.
     """
     step: list[str] = []
 
@@ -902,7 +909,7 @@ async def _clean_up(guild, bot_user_id: int, targets, report, close, *, now: dat
         # The owner's private progress message and the log channel's line both say the kind of
         # fault only, the detail staying in the host's log.
         at = f" while {step[0]}" if step else ""
-        await report(
+        await conclude(
             f"⛔ Factory reset: the Discord clean-up stopped{at} — {describe_fault(exc)}."
         )
         await close(
@@ -910,6 +917,7 @@ async def _clean_up(guild, bot_user_id: int, targets, report, close, *, now: dat
             f"Discord: the clean-up stopped: {describe_fault(exc)}.",
         )
         return
+    await conclude(factory_reset_service.finished_report(outcome))
     detail = (
         f"Discord: {outcome.channels_deleted} channel(s) and "
         f"{outcome.messages_deleted} message(s) deleted."
