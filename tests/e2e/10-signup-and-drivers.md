@@ -865,26 +865,27 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     **Expect:** the mid-season review, of the placements alone (`SeasonCog._review_mid_season_placements`).
     - **Ack:** `Posting the review of /season placements-review`
     - **Then:** as `00-base.md` step 35: the acknowledgement updated to
-      `✅ Placements review posted.`, with an image notices section beneath where the lineup drew
+      `✅ Placements review posted.`, with an image notices section beneath where a lineup drew
       with notices.
     - **Posts** (`#bot-commands`, public), in this order:
-      - `🎨 Drawing the graphics for this review — one moment.`, deleted once the picture is up;
-      - the report, opening:
+      - `🎨 Drawing the graphics for this review — one moment.`, deleted once the last picture is
+        up;
+      - the report's title, alone: `**Placements Review (Season #1) — mid-season**`;
+      - Division 1's heading alone, `📂 **Division 1** — lineup once confirmed`, and directly under
+        it `🏎️ **Lineup**` with a PNG: Division 1's lineup as it stands, which no new driver
+        touches, `ALP` holding Adam Archer and Bruno Bianchi, each by name;
+      - Division 2's heading alone, `📂 **Division 2** — lineup once confirmed`, and directly under
+        it `🏎️ **Lineup**` with a PNG: Division 2's lineup as it will stand, `Bravo Motorsport`
+        holding Wade Walsh and Yuri Yashin and `Charlie GP` Aaron Abbott and Zeno Zappa, each by
+        name;
+      - neither division's lineup as text: no line `  **<shorthand>**: <@<ID>> (<driver>), …`;
+      - the drivers to confirm:
         ```
-        **Placements Review (Season #1) — mid-season**
-
         **Drivers to confirm**
           Wade Walsh → **Bravo Motorsport** in **Division 2**
           Yuri Yashin → **Bravo Motorsport** in **Division 2**
           Zeno Zappa → **Charlie GP** in **Division 2**
         ```
-        then Division 1's lineup as text, which no new driver touches: `📂 **Division 1** — lineup
-        once confirmed`, then a line per team, `  **<shorthand>**: <@<ID>> (<driver>), <@<ID>> (<driver>)`,
-        e.g. `  **ALP**: <@9000000000000000001> (Adam Archer), <@9000000000000000002> (Bruno Bianchi)`,
-        then Division 2's heading alone, `📂 **Division 2** — lineup once confirmed`;
-      - directly under that heading, `🏎️ **Lineup**` with a PNG: Division 2's lineup as it will
-        stand, `Bravo Motorsport` holding Wade Walsh and Yuri Yashin and `Charlie GP` Aaron Abbott
-        and Zeno Zappa, each by name; the notice above is deleted once it is up;
       - last, the question, with a **✅ Confirm placements** button:
         ```
         📋 **Do you confirm these placements?**
@@ -893,9 +894,6 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     - No line headed `⚠️ **Unsettled signups**`, and no private reply opening
       `⛔ **Every signup must be settled before placements are confirmed.**`.
     - **Log:** `<you> | /season placements-review | Review posted`
-
-    Each mention is of an account no member holds, so Discord shows it as an unknown user; the
-    test name beside it names the driver.
 
 46. **Do:** within five minutes, press **✅ Confirm placements**.
 
