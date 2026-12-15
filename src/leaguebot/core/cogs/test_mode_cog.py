@@ -1032,8 +1032,8 @@ class _SignUpBulkModal(LeagueModal, title="Sign up fake drivers"):
 
 def _passed_over_line(step: PhaseEntry) -> str:
     """The line naming a raced round's weather step `/test-mode advance` passed over, in the shape
-    of its reply where the change queue drops a step as not due, marked ⏭️ as the review marks
-    it: a mystery round's notice as advance names it, a phase by its number."""
+    of its reply where the change queue drops a step as not due, marked ⏭️ as `/season status`
+    marks it: a mystery round's notice as advance names it, a phase by its number."""
     where = f"**{step['division_name']}** — **Round {step['round_number']}**"
     what = (
         "The **Mystery Round notice**" if step["phase_number"] == 0
