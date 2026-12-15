@@ -347,11 +347,13 @@ async def test_a_driver_over_both_thresholds_is_owed_an_autosack_and_not_an_auto
 
 
 #: Who of the reserve team is owed a sanction: each case is ``(autoreserve, autosack, the case's
-#: drivers and totals, the sanction each driver owed it is owed)``.
+#: drivers and totals, the sanction each driver owed it is owed and the other divisions it
+#: reaches)``.
 RESERVE_TEAM_CASES = [
-    # The stand-in, in the Reserve team, is over the auto-sack limit and owed it like anyone else;
-    # Lewis, over it too but signed off, is not.
-    pytest.param(10, 20, "stand-in-over-the-autosack-limit", {STAND_IN: "AUTOSACK"},
+    # The stand-in, in Pro's Reserve team and full-time in Am, is over the auto-sack limit and
+    # owed it like anyone else, reaching Am too; Lewis, over it too but signed off, is not.
+    pytest.param(10, 20, "stand-in-over-the-autosack-limit",
+                 {STAND_IN: ("AUTOSACK", [OTHER_DIVISION_ID])},
                  marks=pytest.mark.xfail(strict=True, reason=(
                      "#840: a Reserve-team driver is never owed an autosack"
                  )), id="reserve-team-driver-over-the-autosack-limit"),
@@ -360,7 +362,7 @@ RESERVE_TEAM_CASES = [
                  id="reserve-team-driver-over-the-autoreserve-limit"),
     # Max, moved to Reserve at an earlier round, stands over a later auto-sack limit though he
     # earned no point since; he is sacked like anyone else.
-    pytest.param(None, 10, "max-moved-to-reserve-earlier", {MAX: "AUTOSACK"},
+    pytest.param(None, 10, "max-moved-to-reserve-earlier", {MAX: ("AUTOSACK", [])},
                  marks=pytest.mark.xfail(strict=True, reason=(
                      "#840: a driver already moved to Reserve is never owed an autosack"
                  )), id="driver-moved-to-reserve-earlier-over-the-autosack-limit"),
@@ -373,18 +375,33 @@ async def test_a_reserve_team_driver_is_owed_an_autosack_but_never_an_autoreserv
 ):
     """Owner's decision (#840): a driver in the Reserve team is exempt from the auto-reserve
     only. Pro's rounds 3 and 7 are final and round 8 is still to run; the auto-reserve and
-    auto-sack limits are as given. In one case the stand-in (Reserve team) has 25 points at
-    round 7 and Lewis, signed off, 25 too; in another the stand-in has 15; in the last Max was
+    auto-sack limits are as given. In one case the stand-in (Pro's Reserve team, and full-time in
+    team Bravo of division Am) has 25 points at round 7 and Lewis, signed off, 25 too; in another the stand-in has 15; in the last Max was
     moved to Reserve at round 3 (his row there marks it) and has 12 at round 7. Asked who is owed
-    a sanction for round 7, attendance names each driver owed with the sanction given, each
-    candidate saying whether the driver is in the Reserve team and naming round 7 as the round
-    judged; a signed-off driver is never named."""
+    a sanction for round 7, attendance names each driver owed with the sanction given and the
+    other divisions it reaches, each candidate saying the driver is in the Reserve team and
+    naming round 7 as the round judged; a signed-off driver is never named."""
     db_path = await _db(tmp_path, autoreserve=autoreserve, autosack=autosack)
     if case == "stand-in-over-the-autosack-limit":
         await _totals(db_path, LATEST_ROUND, {LEWIS: 25, STAND_IN: 25})
         async with get_connection(db_path) as db:
             await db.execute(
                 "UPDATE driver_profiles SET current_state = 'NOT_SIGNED_UP' WHERE id = ?", (LEWIS,)
+            )
+            await db.execute(
+                "INSERT INTO team_instances (id, division_id, name, full_name, max_seats, "
+                "is_reserve) VALUES (12, ?, 'Bravo', 'Bravo', 2, 0)",
+                (OTHER_DIVISION_ID,),
+            )
+            await db.execute(
+                "INSERT INTO team_seats (id, team_instance_id, seat_number, driver_profile_id) "
+                "VALUES (24, 12, 1, ?)",
+                (STAND_IN,),
+            )
+            await db.execute(
+                "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                "division_id, team_seat_id, committed) VALUES (?, ?, ?, 24, 1)",
+                (STAND_IN, SEASON_ID, OTHER_DIVISION_ID),
             )
             await db.commit()
     elif case == "stand-in-over-the-autoreserve-limit":
@@ -405,7 +422,9 @@ async def test_a_reserve_team_driver_is_owed_an_autosack_but_never_an_autoreserv
         LATEST_ROUND, DIVISION_ID
     )
 
-    assert _by_profile(candidates) == owed
+    assert {
+        c["driver_profile_id"]: (c["sanction"], c["other_divisions"]) for c in candidates
+    } == owed
     for candidate in candidates:
         assert candidate["reserve"] is True
         assert candidate["judged_round_id"] == LATEST_ROUND
