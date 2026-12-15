@@ -633,8 +633,8 @@ async def test_every_division_s_lineup_is_drawn_in_its_place_where_lineups_are_p
     ]
     report = cog.review_asked["report"]
     pro, am = pictures
-    assert pro["include_uncommitted"] is True
     for picture, name in ((pro, "Pro"), (am, "Am")):
+        assert picture["include_uncommitted"] is True
         assert "**Alpha**: <@1001>, <@1002>" in picture["text"]
         assert f"**{name}** — lineup once confirmed" not in picture["text"], (
             "the heading is not repeated"
