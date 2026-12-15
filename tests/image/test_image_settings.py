@@ -99,8 +99,9 @@ NATIONALITY_NOT_BUILT = "#878: `/images config nationality-toggle` does not exis
 NATIONALITY = "SELECT nationality_accepted FROM image_config"
 #: What the switch's reply says the signup wizard and the graphics do, by the state it is put in.
 NATIONALITY_REPLIES = {
-    True: "✅ The nationality switch is now **on**. The signup wizard asks each driver their "
-    "nationality, and the graphics draw each driver's flag, reporting a driver who holds none.",
+    True: "✅ The nationality switch is now **on**. Where the signup module is on, its wizard asks "
+    "each driver their nationality, and the graphics draw each driver's flag, reporting a driver "
+    "who holds none.",
     False: "✅ The nationality switch is now **off**. The signup wizard asks no driver their "
     "nationality, and the graphics draw no driver's flag.",
 }
