@@ -93,6 +93,22 @@ class PreviewSources(Protocol):
         """
         ...
 
+    def score_rows(
+        self,
+        rows: Sequence[Any],
+        *,
+        is_qualifying: bool,
+        points_map: Mapping[int, int],
+        fastest_lap_points: int | None,
+    ) -> list[Any]:
+        """The sample classification *rows* with the points the module would award them.
+
+        The module scores them by its own rule over a made-up configuration: *points_map* pays
+        each finishing position and *fastest_lap_points* the fastest lap's bonus (none where
+        None, and none in a qualifying), with no limit on the position that earns it.
+        """
+        ...
+
     def results_drawing(
         self,
         *,
