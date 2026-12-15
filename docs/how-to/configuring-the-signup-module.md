@@ -266,7 +266,7 @@ Closing deletes the Sign Up button from the channel it was posted in, even where
 >
 > **Closing is not a deadline for your own review.** Request Changes still works after the window has shut, so a driver you send back then behaves exactly as they would have before it — including the five-minute field window and the ping if you leave it.
 
-> **The confirmation expires after five minutes.** Leave the dialog sitting and it closes in place, saying it lapsed and to run the command again, with no buttons; the lapse is recorded in the log channel, with signups still open. Cancel is recorded the same way, and so is a confirmation left open when the bot stops, at the next start.
+> **The confirmation expires after five minutes.** Leave the dialog sitting and it closes in place, saying it lapsed and to run the command again, with no buttons; the lapse is recorded in the log channel, with signups still open. **Keep it** is recorded the same way, and so is a confirmation left open when the bot stops, at the next start.
 
 > **A close the bot's stop cuts off is finished on the change queue.** If the bot stops part-way through a close, it carries on from the first step not done as it starts again: each driver it returned and had not yet told is told once and their channel closed. A driver who has signed up again since is left alone, and so is a season whose end or wind-down is in hand on the queue. A notice Discord refuses then stops the queue until it is retried or discarded, as any job does.
 
