@@ -491,7 +491,6 @@ def _sign_up_to_review_marks_read(bot: LeagueBot) -> None:
     lays out the divisions and rounds around them (architecture.md, "How modules and core fit
     together"). The builder hands it to the command."""
     bot.review_marks_read = AwaitedHook()
-    attendance_wiring.sign_up_to_review_marks_read(bot)
 
 
 def _sign_up_to_round_progress_read(bot: LeagueBot) -> None:
@@ -503,6 +502,7 @@ def _sign_up_to_round_progress_read(bot: LeagueBot) -> None:
     (architecture.md, "How modules and core fit together"). The builder hands it to the command."""
     bot.round_progress_read = AwaitedHook()
     weather_wiring.sign_up_to_round_progress_read(bot)
+    attendance_wiring.sign_up_to_round_progress_read(bot)
     results_wiring.sign_up_to_round_progress_read(bot)
 
 

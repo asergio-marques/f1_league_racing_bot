@@ -13,8 +13,6 @@ import pytest
 from tests.attendance.test_attendance_test_mode_steps import AHEAD, NOW, _seed
 from tests.support.season_status import CHECK_IN, CLEARED, CLOSED, NOT_CALLED_YET, OPEN
 
-_NOT_BUILT = "#717: attendance's round_progress, its part of the season status, does not exist yet"
-
 
 def _round():
     """Round 1 as core reads it and hands it to each module."""
@@ -38,7 +36,6 @@ def _steps(
     return steps + [("Deadline", "rsvp_deadline", deadline), ("Clean-up", "rsvp_cleanup", clean_up)]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 @pytest.mark.parametrize("state, word, steps", [
     pytest.param({}, NOT_CALLED_YET, _steps("PENDING", "PENDING", "PENDING", "PENDING"),
                  id="no call posted"),

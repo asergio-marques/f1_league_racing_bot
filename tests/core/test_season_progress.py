@@ -715,8 +715,6 @@ async def test_the_status_of_a_season_without_rounds_to_race(tmp_path, jobs, cal
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#717: the builder signs no module up to "
-                   "round_progress_read")
 async def test_the_builder_signs_weather_attendance_and_results_up_for_their_round_progress(
     tmp_path, monkeypatch,
 ) -> None:
