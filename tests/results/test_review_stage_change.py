@@ -867,10 +867,6 @@ async def test_a_refused_part_of_an_approval_question_is_taken_down_on_the_retry
     assert json.loads(row) == parts
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#783: the old approval question is deleted before the new one is posted, in the same job",
-)
 async def test_a_standing_approval_message_discord_refuses_to_delete_stops_the_lane(tmp_path):
     """Round 3's approval message 8901 stands, its id on the submission's row, when Alex presses
     No Penalties / Confirm again, and Discord refuses to delete 8901 (403). The new approval

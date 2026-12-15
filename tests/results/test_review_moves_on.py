@@ -383,14 +383,8 @@ async def _approval_on_the_row(db_path: str) -> int | None:
 
 
 @pytest.mark.parametrize("appeals, question", [
-    pytest.param(False, "ApprovalView", id="penalty-review", marks=pytest.mark.xfail(
-        strict=True,
-        reason="#783: the old approval question is deleted before the new one is posted, "
-        "in the same job",
-    )),
-    pytest.param(True, "AppealsApprovalView", id="appeals-review", marks=pytest.mark.xfail(
-        strict=True, reason="#783: the appeals review has no approval question yet",
-    )),
+    pytest.param(False, "ApprovalView", id="penalty-review"),
+    pytest.param(True, "AppealsApprovalView", id="appeals-review"),
 ])
 async def test_a_second_approval_message_replaces_the_first(tmp_path, appeals, question):
     """Pressing **No Penalties / Confirm** twice left two approval messages standing, each of

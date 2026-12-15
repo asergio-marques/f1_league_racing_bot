@@ -16,6 +16,13 @@ channel can still be reached: where it cannot, the press is refused, the manager
 approval question could not be posted, and nothing is started (results spec, Penalties and
 appeals are settled in the submission channel). It is asked again as the change comes up to run.
 
+**A replaced question is deleted after the new one is up** (#783). Pressing again, on either
+stage, posts the new question first and records it; a step of its own, `withdraw_approval`, then
+deletes the parts of the one it replaced, the state's and the row's, so that both stand until it
+has run. A post Discord refuses leaves the old question standing, still the one the row names, and
+a deletion it refuses stops the lane there with both standing, until Retry. The old one's Approve
+is refused meanwhile, as it is no longer the recorded one.
+
 An amendment's review is confirmed alike, in its amend channel, its message kept in memory alone.
 
 **Both stages ask.** The payload's ``appeals`` names the stage: the appeals review's No Changes /
@@ -45,12 +52,12 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
 )
 from leaguebot.results.services.review import (
-    appeals_review_views, penalty_review_views, review_state,
+    appeals_review_views, penalty_review_views, review_posting, review_state,
 )
 from leaguebot.results.services.review.penalty_review_views import approval_unreachable
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.results.services.review.review_message_parts import (
-    delete_parts, ids_as_text, parts_left_by, parts_of,
+    delete_parts, ids_as_text, parts_left_by, parts_of, standing_parts,
 )
 from leaguebot.results.services.review.review_state import PenaltyReviewState, held_review
 from leaguebot.results.services.review.review_stage_change import (
@@ -71,6 +78,7 @@ __all__ = [
 KIND = "results.review.confirm"
 
 POST_APPROVAL = "post_approval"
+WITHDRAW_APPROVAL = review_posting.WITHDRAW_APPROVAL
 
 #: What an Approve answers while a change to the review is still to be shown (C56a).
 STAGING_IN_HAND = (
@@ -135,10 +143,12 @@ def _held(payload: dict[str, Any]) -> PenaltyReviewState | None:
 
 
 async def _post_approval(ctx: StepContext) -> StepResult:
-    """Post the approval message. An approval standing is taken down first, as the review's
-    replaces it: the state's, or the submission row's where the state holds none. A try that
-    posted some parts of the question and was refused at a later one left them standing: they are
-    taken down before it is posted whole again."""
+    """Post the approval message, and plan the deletion of the one it replaces after it. Both
+    stand until that step has run: the question standing is read before the post (the state's and
+    the submission row's, an amendment's being the state's alone), and the post takes down
+    nothing, so that a post Discord refuses leaves the review its old question. A try that posted
+    some parts of the question and was refused at a later one left them standing: they are taken
+    down before it is posted whole again."""
     state = _held(ctx.payload)
     if state is None:
         return StepResult(result={"dropped": True})
@@ -148,9 +158,9 @@ async def _post_approval(ctx: StepContext) -> StepResult:
         await delete_parts(
             channel, kept, now=ctx.now, what="part of the approval question a refused try left"
         )
-    if state.approval_message_id is None and not ctx.payload.get("amendment"):
-        state.approval_message_ids = await approval_parts_on_the_row(ctx.db_path, state.round_id)
-        state.approval_message_id = state.approval_message_ids[-1] if state.approval_message_ids else None
+    replaced = standing_parts(state.approval_message_ids, state.approval_message_id)
+    if not ctx.payload.get("amendment"):
+        replaced += await approval_parts_on_the_row(ctx.db_path, state.round_id)
     if ctx.payload.get("appeals"):
         parts = await appeals_review_views._show_appeals_approval_step(None, state)
     else:
@@ -163,7 +173,14 @@ async def _post_approval(ctx: StepContext) -> StepResult:
         lines = (f"{ctx.named} | {log['what']} | Success" + "".join(
             f"\n  {detail}" for detail in log["detail"]
         ),)
-    return StepResult(result={"message_id": parts[-1], "message_ids": parts}, lines=lines)
+    return StepResult(
+        result={"message_id": parts[-1], "message_ids": parts},
+        then=review_posting._deletes(
+            state.submission_channel_id, [part for part in replaced if part not in parts],
+            "approval message", kind="owned", name=WITHDRAW_APPROVAL, round_id=state.round_id,
+        ),
+        lines=lines,
+    )
 
 
 async def _save_the_id(
@@ -212,6 +229,9 @@ def review_confirm_change() -> ChangeType:
         POST_APPROVAL: Step(
             POST_APPROVAL, StepKind.ACT, _post_approval, describe=_describe_post,
             record=_save_the_id,
+        ),
+        WITHDRAW_APPROVAL: review_posting.delete_message_step(
+            WITHDRAW_APPROVAL, record=review_posting.clear_approval_on_the_row,
         ),
     }
     return ChangeType(
