@@ -289,12 +289,10 @@ async def test_a_failed_division_save_adds_nothing(tmp_path):
         pytest.param(
             ("am", 3), "❌ A division named **am** already exists in this season.",
             id="a-second-add-of-the-same-name",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a taken name or tier is still said to exist in this setup"),
         ),
         pytest.param(
             ("Rookie", 2), "⛔ A division with tier **2** already exists in this season.",
             id="a-second-add-at-the-same-tier",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a taken name or tier is still said to exist in this setup"),
         ),
         pytest.param(
             None,
@@ -805,7 +803,6 @@ async def test_two_rounds_shifted_onto_one_datetime_are_warned_about(tmp_path):
         pytest.param(-1, "⛔ Tier must be 1 or higher.", id="negative"),
         pytest.param(
             2, "⛔ A division with tier **2** already exists in this season.", id="taken",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a taken name or tier is still said to exist in this setup"),
         ),
     ],
 )
@@ -939,13 +936,11 @@ _MENTION = "<@123456789012345678>"
             {}, {"name": "pRO"},
             "❌ A division named **pRO** already exists in this season.",
             id="a_name_already_taken",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a taken name or tier is still said to exist in this setup"),
         ),
         pytest.param(
             {"divisions": (("Élite", 1, 10),)}, {"name": "éLITE"},
             "❌ A division named **éLITE** already exists in this season.",
             id="a_name_already_taken_but_for_the_case_of_an_accented_letter",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a taken name or tier is still said to exist in this setup"),
         ),
     ],
 )

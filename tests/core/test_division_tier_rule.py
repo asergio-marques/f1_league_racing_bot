@@ -27,7 +27,6 @@ def test_a_tier_below_one_is_refused(tier):
     assert _rule()(tier, [2, 3]) == "Tier must be 1 or higher."
 
 
-@pytest.mark.xfail(strict=True, reason="#873: a taken tier is still said to exist in this setup")
 def test_a_tier_another_division_holds_is_refused():
     assert _rule()(2, [1, 2]) == "A division with tier **2** already exists in this season."
 

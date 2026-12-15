@@ -87,7 +87,7 @@ def _check(seasons: "SeasonService") -> Callable[[CheckContext], Awaitable[Verdi
         held = await seasons.get_divisions(season.id)
         if any(d.name.lower() == name.lower() for d in held):
             return Verdict.refuse(
-                f"❌ A division named **{name}** already exists in this setup."
+                f"❌ A division named **{name}** already exists in this season."
             )
         refusal = validate_division_tier(tier, [d.tier for d in held])
         if refusal is not None:

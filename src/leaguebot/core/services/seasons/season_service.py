@@ -62,22 +62,19 @@ def validate_division_name(name: str) -> str | None:
     return NAME.check("division name", name).refusal
 
 
-def validate_division_tier(
-    tier: int, other_tiers: Iterable[int], *, within: str = "setup"
-) -> str | None:
+def validate_division_tier(tier: int, other_tiers: Iterable[int]) -> str | None:
     """Why a division may not take *tier*, or None where it may.
 
     The core specification's rule: a division's tier is 1 or higher, and no two divisions of a
     season share one. *other_tiers* are the tiers the season's other divisions hold, so a
-    division amended to keep its own tier is not refused. *within* names the whole in the
-    taken-tier words — "setup", as `/division add` and `/division amend` say it, or "season", as
-    `/division duplicate` has always said it. The reason carries no mark: each command adds its
-    own.
+    division amended to keep its own tier is not refused. Every command that sets a tier
+    names the season in the taken-tier words, as it names the season wherever it refuses. The
+    reason carries no mark: each command adds its own.
     """
     if tier < 1:
         return "Tier must be 1 or higher."
     if tier in set(other_tiers):
-        return f"A division with tier **{tier}** already exists in this {within}."
+        return f"A division with tier **{tier}** already exists in this season."
     return None
 
 
