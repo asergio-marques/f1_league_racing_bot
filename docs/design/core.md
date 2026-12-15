@@ -194,15 +194,15 @@ check come to judge none. `renumber_rounds_on` breaks a tie of moments as that s
 by id, so the order is the same however the rows are read.
 
 **Core's other private confirmations are shared panels, bar one** (`framework.md`, "Posting to
-Discord"): the results disable's (`_ConfirmDisableResultsView`, which asks the queue as `/module disable
-results` and logs its cancel and lapse as `/module disable`) and the purge's
-(`_ConfirmPurgeView`) are `AskOnConfirmView`s; a restore's
-(`_ConfirmRestoreView`) is a `ConfirmOrKeepView` whose press carries out the act itself, and
-`/round amend`'s (`_ConfirmView`) is one whose press reads the round again and refuses where it
-has gone before it asks its one change, which an `AskOnConfirmView`'s fixed payload cannot do. The approval's backup
-question (`BackupBeforeApprovalView`) offers three choices, so it stays a `OneShotView`. Each is
-handed the queue and the router by its maker, bound to the message it was posted in, and closes in
-place on its act, "Keep it" and a lapse.
+Discord"): the results disable's (`_ConfirmDisableResultsView`, which asks the queue as
+`/module disable results` and logs its cancel and lapse as `/module disable`) and the purge's
+(`_ConfirmPurgeView`) are `AskOnConfirmView`s; a restore's (`_ConfirmRestoreView`) is a
+`ConfirmOrKeepView` whose press carries out the act itself, and `/round amend`'s (`_ConfirmView`) is
+one whose press reads the round again and refuses where it has gone before it asks its one change,
+which an `AskOnConfirmView`'s fixed payload cannot do. The approval's backup question
+(`BackupBeforeApprovalView`) offers three choices, so it stays a `OneShotView`. Each is handed the
+queue and the router by its maker, bound to the message it was posted in, and closes in place on an
+answer and a lapse.
 
 **The six destructive commands ask in a panel whose button names the act** (the core
 specification's "The record of what changed"). `/round cancel`, `/division cancel`, `/season cancel`
