@@ -314,7 +314,6 @@ async def test_pack_clears_the_message_ids_the_bot_edits_by(db_path, split):
         assert submission["prompt_message_ids"] is None
 
 
-@pytest.mark.xfail(strict=True, reason="#866: results does not hand back its amendment sweep")
 async def test_pack_clears_the_scheduled_work_but_the_portrait_refresh_and_the_amendment_sweep(
     db_path,
 ):

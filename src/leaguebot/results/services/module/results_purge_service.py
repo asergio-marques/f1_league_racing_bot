@@ -605,21 +605,36 @@ async def divisions_raced_on(db: aiosqlite.Connection, accounts: Sequence[str]) 
     return {int(row[0]) for row in await cursor.fetchall()}
 
 
-async def bot_packed_on(db: aiosqlite.Connection) -> None:
+async def bot_packed_on(db: aiosqlite.Connection) -> dict[str, Any]:
     """Clear results' rows tied to the server the bot leaves, on *db*, committing nothing: the id
     of each submission channel's prompt and resubmit prompt, by which they are edited, and every
     points-configuration picker's row, the messages they name being on a server the bot has left.
+    Hand the pack the amendment sweep's job id to keep armed.
 
     Core hands it the pack's connection, so that results' rows go with the rest of the pack or
     not at all (architecture.md, "The database"). Only the ids go: a prompt already posted stays
     where it is, and every result stays with its round.
+
+    The sweep is a standing job armed while results is on, and the pack keeps module settings, so
+    it keeps the sweep too: `/bot init` on the new server re-arms nothing, and an amendment left
+    unapproved there would otherwise never lapse until a restart. It finds nothing to lapse while
+    no server is claimed, the amendments going with the rest of the pack. The id is handed back
+    whether results is on or off; the pack ignores a kept id nothing armed. Core names the key it
+    reads the ids under (`pack_service.KEPT_JOB_IDS`) and keeps the union of what the parts hand
+    back.
     """
+    from leaguebot.core.services.upkeep.pack_service import KEPT_JOB_IDS
+    from leaguebot.results.services.round_amendment.amendment_writes import (
+        AMENDMENT_SWEEP_JOB_ID,
+    )
+
     await db.execute(
         "UPDATE round_submission_channels "
         "SET prompt_message_id = NULL, prompt_message_ids = NULL, "
         "resubmit_prompt_message_id = NULL"
     )
     await db.execute("DELETE FROM config_choices")
+    return {KEPT_JOB_IDS: frozenset({AMENDMENT_SWEEP_JOB_ID})}
 
 
 async def _delete_rows(db: aiosqlite.Connection, round_ids: list[int]) -> tuple[int, int]:
