@@ -286,7 +286,7 @@ def test_a_job_of_a_kind_no_module_signed_up_is_no_round_s():
     assert [p["job_id"] for p in round_jobs.get_pending_advance_jobs({42})] == [
         f"weather_p1{suffix}"
     ]
-    assert round_jobs.get_queued_events_for_rounds({42}) == {(42, "weather_p1")}
+    assert set(round_jobs.get_queued_runs_for_rounds({42})) == {(42, "weather_p1")}
 
 
 def test_a_job_with_no_round_is_ignored():
@@ -306,12 +306,12 @@ def test_a_job_whose_id_does_not_parse_is_ignored():
 
 
 def test_every_queued_job_is_listed_by_its_round_and_event_type():
-    """`get_queued_events_for_rounds` is the review summary's view and deliberately keeps the
+    """`get_queued_runs_for_rounds` is the season status's view and deliberately keeps the
     ones advance excludes — it answers "is a job queued", not "what will advance fire" (#426)."""
     suffix = _round_job_suffix(_round(42, 5), 3, 2)
     jobs = [_job(f"{event_type}{suffix}", 42) for event_type in _ROUND_EVENT_TYPES]
 
-    queued = _round_jobs(jobs).get_queued_events_for_rounds({42})
+    queued = set(_round_jobs(jobs).get_queued_runs_for_rounds({42}))
 
     assert queued == {(42, event_type) for event_type in _ROUND_EVENT_TYPES}
 
@@ -321,7 +321,7 @@ def test_a_paused_job_is_not_queued():
     suffix = _round_job_suffix(_round(42, 5), 3, 2)
     jobs = [_job(f"weather_p1{suffix}", 42, paused=True)]
 
-    assert _round_jobs(jobs).get_queued_events_for_rounds({42}) == set()
+    assert set(_round_jobs(jobs).get_queued_runs_for_rounds({42})) == set()
 
 
 def test_a_queued_job_is_found_by_its_round_not_the_numbers_in_its_id():
@@ -335,7 +335,7 @@ def test_a_queued_job_is_found_by_its_round_not_the_numbers_in_its_id():
         _job("weather_p2_s1_d1_r6_id44", 44),
     ]
 
-    queued = _round_jobs(jobs).get_queued_events_for_rounds({42, 43})
+    queued = set(_round_jobs(jobs).get_queued_runs_for_rounds({42, 43}))
 
     assert queued == {(42, "weather_p1"), (43, "weather_p1"), (42, "results")}
 
@@ -344,7 +344,7 @@ def test_a_job_whose_id_does_not_parse_is_not_listed():
     """Its type cannot be read, so it cannot stand for any step of the round."""
     jobs = [_job("something_odd", 42), _job("portrait_refresh", None)]
 
-    assert _round_jobs(jobs).get_queued_events_for_rounds({42}) == set()
+    assert set(_round_jobs(jobs).get_queued_runs_for_rounds({42})) == set()
 
 
 # ---------------------------------------------------------------------------
