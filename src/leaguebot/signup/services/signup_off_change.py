@@ -114,13 +114,13 @@ NOTHING_CHANGED = "Nothing was changed: the signup module is still on."
 SWITCHED_OFF = (
     "✅ Signup module disabled. Its channel, time slots and question settings are kept, and so "
     "are the league's base role and driver role. The channel stays hidden as it was; the "
-    "interaction role and the league admin role are no longer given Send Messages there, which "
+    "manager role and the league admin role are no longer given Send Messages there, which "
     "switching the module on again gives back."
 )
 #: What a permission Discord would not change on the signup channel leaves, for the reply, with
 #: the channel named.
 PERMISSIONS_LEFT = (
-    "Send Messages could not be taken off the interaction role or the league admin role on the "
+    "Send Messages could not be taken off the manager role or the league admin role on the "
     "signup channel <#{channel_id}>: remove it by hand."
 )
 #: The same, for the log line `narrow_overwrites` writes. A notice beside the switch-off's outcome

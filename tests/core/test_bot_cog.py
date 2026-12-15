@@ -102,8 +102,6 @@ _ANOTHER_SERVER = (
     "⛔ This bot already serves the league on another server. One bot serves one league."
 )
 
-#: Why a test of what `/bot init` or a setting command says fails until #828 is built.
-_NOT_YET_MANAGER_ROLE = "#828: the role a league manager holds is still called the interaction role"
 
 def _unwrap(cmd):
     """Strip `bot_setup_only` and return the command body.
@@ -509,7 +507,6 @@ async def _init_configured(tmp_path) -> tuple[Any, MagicMock]:
     return bot, interaction
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE)
 async def test_bot_init_s_line_names_the_league_admin_role(tmp_path):
     """The line lists all four settings it saved, the league admin role among them (#482), and is
     written to the log channel `/bot init` has just set, so that it is told about itself."""
@@ -518,7 +515,6 @@ async def test_bot_init_s_line_names_the_league_admin_role(tmp_path):
     assert _delivered(bot, CONFIGURED_LOG) == [_init_line(admin_name="League Admins")]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE)
 async def test_bot_init_s_reply_names_the_league_admin_role(tmp_path):
     """The queue's acknowledgement is updated, once the change has run, to today's confirmation,
     which lists the league admin role beside the other three settings (#482, F3)."""
@@ -563,7 +559,6 @@ async def test_bot_init_is_refused_while_a_factory_reset_is_cleaning_up(tmp_path
     ), [record.getMessage() for record in caplog.records]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE)
 @pytest.mark.parametrize("channels", ["usable", "unusable"])
 async def test_bot_init_refuses_a_second_run_and_names_the_four_commands(tmp_path, channels):
     """The league's server is set up; an administrator runs `/bot init` again, for channels 901
@@ -644,7 +639,6 @@ async def test_bot_init_on_a_second_server_is_refused_and_writes_nothing(tmp_pat
 
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE)
 async def test_a_pack_frees_the_server_for_another(tmp_path):
     """The claim is the configuration row's `server_id`, and `/bot pack` clears it (#247).
 
@@ -692,7 +686,6 @@ async def test_a_pack_frees_the_server_for_another(tmp_path):
     assert await stopped_job(db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE)
 async def test_a_lost_race_to_another_server_names_the_other_server(tmp_path, caplog):
     """No server is claimed yet. An administrator on the league's server runs `/bot init`, and a
     member on another server ("rival", id 8) runs it too before the queue has run the first. The
@@ -734,7 +727,6 @@ async def test_a_lost_race_to_another_server_names_the_other_server(tmp_path, ca
     ), [record.getMessage() for record in caplog.records]
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE)
 @pytest.mark.parametrize("judged_by", ["check", "save"])
 async def test_a_second_bot_init_queued_behind_the_first_is_refused_as_it_starts(
     tmp_path, judged_by
@@ -780,7 +772,6 @@ async def test_a_second_bot_init_queued_behind_the_first_is_refused_as_it_starts
     assert await stopped_job(db_path) is None
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE)
 @pytest.mark.parametrize("where", ["save", "check"])
 @pytest.mark.parametrize(
     "before",
@@ -1074,9 +1065,7 @@ async def test_a_setting_command_is_audited_with_the_value_it_replaced(
 
 @pytest.mark.parametrize(
     "attribute,column,factory,new_id",
-    [pytest.param(*s, id=s[1], marks=(
-        pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE)
-        if s[1] == "manager_role_id" else ()))
+    [pytest.param(*s, id=s[1])
      for s in _SETTINGS],
 )
 async def test_a_setting_command_is_acknowledged_then_answered_and_logged_in_today_s_words(
@@ -1192,9 +1181,7 @@ def _cannot_use(channel_id: int, use: str, missing: str) -> str:
 
 @pytest.mark.parametrize(
     "attribute,column,factory,new_id",
-    [pytest.param(*s, id=s[1], marks=(
-        pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE)
-        if s[1] == "manager_role_id" else ()))
+    [pytest.param(*s, id=s[1])
      for s in _SETTINGS],
 )
 async def test_a_core_setting_saves_its_value_and_audit_together(
@@ -1244,8 +1231,7 @@ async def test_a_core_setting_saves_its_value_and_audit_together(
     "attribute,column,held",
     [
         pytest.param("handle_manager_role", "manager_role_id", CONFIGURED_ROLE,
-                     id="manager_role_id",
-                     marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE)),
+                     id="manager_role_id"),
         pytest.param("handle_admin_role", "league_admin_role_id", CONFIGURED_ADMIN_ROLE,
                      id="league_admin_role_id"),
     ],
@@ -1286,9 +1272,7 @@ async def test_a_role_set_to_the_role_it_holds_is_answered_nothing_changed(
 
 @pytest.mark.parametrize(
     "attribute,column,factory,new_id",
-    [pytest.param(*s, id=s[1], marks=(
-        pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE)
-        if s[1] == "manager_role_id" else ()))
+    [pytest.param(*s, id=s[1])
      for s in _SETTINGS],
 )
 async def test_a_repair_setting_takes_effect_while_the_queue_is_stopped_on_another_job(

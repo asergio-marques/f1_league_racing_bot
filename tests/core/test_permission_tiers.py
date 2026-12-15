@@ -254,9 +254,6 @@ async def test_administrator_is_refused_a_league_manager_command():
         pytest.param(_ROLES, "**Stewards**", id="both-roles-found"),
         pytest.param(
             {ADMIN_ROLE: _ROLES[ADMIN_ROLE]}, "the manager role", id="manager-role-deleted",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#828: the refusal still calls it the interaction role"
-            ),
         ),
     ],
 )

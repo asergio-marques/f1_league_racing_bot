@@ -425,8 +425,6 @@ _MANAGER_ROLE = (
     _success("/bot manager-role", "manager role", 900),
 )
 
-#: Why the manager role's cases fail until #828 is built.
-_NOT_YET_MANAGER_ROLE = "#828: the role a league manager holds is still called the interaction role"
 _BASE_ROLE = ("handle_base_role", "base_role_id", "/bot base-role", "Base role", _BASE_ROLE_SET)
 
 
@@ -435,11 +433,9 @@ _BASE_ROLE = ("handle_base_role", "base_role_id", "/bot base-role", "Base role",
     [
         pytest.param(
             _MANAGER_ROLE, _REFUSED, False, id="refused",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE),
         ),
         pytest.param(
             _MANAGER_ROLE, RuntimeError("x"), True, id="raises",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_MANAGER_ROLE),
         ),
         pytest.param(_BASE_ROLE, _REFUSED, False, id="base-role-refused"),
         pytest.param(

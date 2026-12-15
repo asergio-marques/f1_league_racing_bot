@@ -93,9 +93,6 @@ BASE_ROLE = 3001
 MANAGER_ROLE = 900
 ACTOR_ID = 77
 
-#: Why a test of what the switch-off says fails until #828 is built.
-NOT_YET_MANAGER_ROLE = "#828: the switch-off still calls the manager role the interaction role"
-
 #: The change `/module disable signup` asks.
 MODULE_OFF_KIND = "module.off:signup"
 #: The two timers each open wizard holds.
@@ -378,7 +375,6 @@ async def test_the_disable_is_logged(tmp_path):
     assert any("/module disable signup" in line for line in await _log_lines(league))
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_MANAGER_ROLE)
 async def test_the_channel_is_kept_and_its_permissions_narrowed(tmp_path):
     """The configuration row names the signup channel (620) with the window closed. Once the
     switch-off has run, the row still stands and still names 620, and the acknowledgement says the
@@ -737,7 +733,6 @@ async def test_a_discarded_switch_off_leaves_the_overwrites_standing(tmp_path, m
     assert "still on" in updated_reply(interaction)
 
 
-@pytest.mark.xfail(strict=True, reason=NOT_YET_MANAGER_ROLE)
 @pytest.mark.parametrize("open_window", [False, True], ids=["window-closed", "window-open"])
 async def test_a_permissions_failure_does_not_fail_the_disable(tmp_path, open_window):
     """A module left half-disabled is worse than a channel with a stale overwrite: one is

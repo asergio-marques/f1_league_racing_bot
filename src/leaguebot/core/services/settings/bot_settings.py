@@ -2,7 +2,7 @@
 the change queue: the four a league repairs itself with, the hub channel, and the league's base and
 driver roles.
 
-`/bot log-channel`, `interaction-channel`, `interaction-role` and `admin-role` each ask one change
+`/bot log-channel`, `interaction-channel`, `manager-role` and `admin-role` each ask one change
 built from a `Setting` below by `setting_change` (`framework/services/queue/setting_change.py`, which holds
 what every settings change does with a value already held and with a fault): weather's switch
 (`weather/services/module_switch_settings.py`) is the model. Each writes a single column of
@@ -120,7 +120,7 @@ _SETTINGS: dict[str, tuple[str, str, str, str, str | None]] = {
         "INTERACTION_CHANNEL_SET", "interaction",
     ),
     "manager_role_id": (
-        "manager_role", "/bot interaction-role", "Interaction role",
+        "manager_role", "/bot manager-role", "Manager role",
         "MANAGER_ROLE_SET", None,
     ),
     "league_admin_role_id": (
@@ -331,7 +331,7 @@ def interaction_channel_setting(
 
 
 def manager_role_setting(*, config: "ConfigService") -> Setting:
-    """`/bot interaction-role`: the role allowed to use bot commands."""
+    """`/bot manager-role`: the role a league manager holds."""
     return _bot_setting("manager_role_id", config)
 
 

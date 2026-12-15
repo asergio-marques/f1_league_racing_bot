@@ -380,7 +380,7 @@ def _tier_guard(tier: str) -> Callable[[Callable], Callable]:
                     return
             elif not is_league_manager(config, member):
                 manager = _role_name(
-                    interaction.guild, config.manager_role_id, "the interaction role"
+                    interaction.guild, config.manager_role_id, "the manager role"
                 )
                 admin = _role_name(
                     interaction.guild, config.league_admin_role_id, "the league admin role"

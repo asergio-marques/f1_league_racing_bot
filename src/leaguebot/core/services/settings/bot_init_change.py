@@ -111,7 +111,7 @@ SAVE = "save"
 ALREADY_CONFIGURED = (
     "⚠️ This server is already configured, and `/bot init` runs once.\n"
     "To change a setting use `/bot log-channel`, `/bot interaction-channel`, "
-    "`/bot interaction-role` and `/bot admin-role`.\n"
+    "`/bot manager-role` and `/bot admin-role`.\n"
     "To move the league to another server, use `/bot pack` first."
 )
 
@@ -138,7 +138,7 @@ DRIVER_RESTART = (
 #: mention, a channel's mention being clickable and so self-naming.
 _SETTINGS = (
     ("league_admin_role_id", "League admin role", "league admin role"),
-    ("manager_role_id", "Interaction role", "interaction role"),
+    ("manager_role_id", "Manager role", "manager role"),
     ("interaction_channel_id", "Interaction channel", "interaction channel"),
     ("log_channel_id", "Log channel", "log channel"),
 )
