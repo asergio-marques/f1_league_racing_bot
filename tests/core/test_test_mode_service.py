@@ -306,8 +306,11 @@ async def test_review_no_active_season(tmp_path) -> None:
     assert "No active season" in summary
 
 
+@pytest.mark.xfail(strict=True, reason="#593: the review pads the track name to 15 characters")
 async def test_review_shows_phase_status(tmp_path) -> None:
-    """Summary includes P1/P2/P3 completion indicators for non-Mystery rounds."""
+    """Summary includes P1/P2/P3 completion indicators for non-Mystery rounds, each round's line
+    giving its track with no padding after it: Discord's font is not fixed-width, so padding
+    never lines the rounds up (#593)."""
     db_path = str(tmp_path / "bot.db")
     await run_migrations(db_path)
     await _seed_with_weather(db_path, [
@@ -316,7 +319,7 @@ async def test_review_shows_phase_status(tmp_path) -> None:
     summary = await build_review_summary(
         db_path, now=NOW, review_marks_read=review_marks_read()
     )
-    assert "Monaco" in summary
+    assert "  Round 1 · Monaco · " in summary
     assert "P1: ✅" in summary
     assert "P2: ⏳" in summary
     assert "P3: ⏳" in summary
