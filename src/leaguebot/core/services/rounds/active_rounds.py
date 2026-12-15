@@ -37,15 +37,19 @@ _ROUND_COLUMNS = """
     JOIN divisions d ON d.id = r.division_id
     JOIN seasons   s ON s.id = d.season_id
     WHERE s.status    = 'ACTIVE'
-      AND d.status   != 'CANCELLED'
 """
 
 
-async def read_active_rounds(db_path: str, condition: str, order: str) -> list[ActiveRound]:
+async def read_active_rounds(
+    db_path: str, condition: str, order: str, *, cancelled_divisions: bool = False
+) -> list[ActiveRound]:
     """The rounds of the active season's live divisions that meet *condition*, as core reads
-    them, in *order*."""
+    them, in *order*. The season's status reads those of a cancelled division too, with
+    *cancelled_divisions*: it keeps the rounds it had raced and lists the rest as called off,
+    where `/test-mode advance` offers nothing of it."""
+    live = "" if cancelled_divisions else " AND d.status != 'CANCELLED'"
     async with get_connection(db_path) as db:
-        cursor = await db.execute(f"{_ROUND_COLUMNS} AND {condition} ORDER BY {order}")
+        cursor = await db.execute(f"{_ROUND_COLUMNS}{live} AND {condition} ORDER BY {order}")
         return [
             ActiveRound(
                 round_id=row["round_id"],

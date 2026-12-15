@@ -118,7 +118,8 @@ async def build_season_status(
         left_to_advance = frozenset(kind for kind, lead in leads.items() if lead.left_to_advance)
 
     every_round = await read_active_rounds(
-        db_path, "1 = 1", "d.id ASC, r.scheduled_at ASC, r.round_number ASC"
+        db_path, "1 = 1", "d.id ASC, r.scheduled_at ASC, r.round_number ASC",
+        cancelled_divisions=True,
     )
     rounds = [r for r in every_round if not _called_off(r)]
     runs = round_jobs.get_queued_runs_for_rounds({r.round_id for r in rounds})
