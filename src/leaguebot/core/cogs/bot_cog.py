@@ -959,7 +959,7 @@ def _pack_refusal(refused: pack_service.PackRefused) -> str:
         return _queue_refusal(refused.job_id, refused.stopped, refused.lane)
     if refused.season_number is not None:
         return _current_season_refusal(refused.season_number, refused.stage)
-    raise refused
+    raise AssertionError("PackRefused with neither a job nor a season")
 
 
 def _season_ending(stage: SeasonStage | None) -> str:
