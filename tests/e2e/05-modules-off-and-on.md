@@ -99,7 +99,7 @@ channel, so nothing is posted for it.
 2. **Do:** `/test-mode backup restore`
 
    **Expect:**
-   - **Reply**, with two buttons, **♻️ Restore** and **Cancel**:
+   - **Reply**, with two buttons, **♻️ Restore** and **Keep it**:
      ```
      ⚠️ **Restore the backup taken <relative timestamp: when 00-base.md step 38 ran>?**
      Everything the bot holds now — seasons, rounds, drivers, results and every scheduled job — is replaced by what that backup holds. A copy of the current database is kept beside it first.
