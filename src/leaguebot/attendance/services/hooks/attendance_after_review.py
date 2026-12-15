@@ -63,14 +63,26 @@ if TYPE_CHECKING:
 _Pardon = TypeVar("_Pardon")
 
 
-def sanction_card_texts(sanction_type: str, driver_ref: str, threshold: int) -> tuple[str, str, str]:
+def sanction_card_texts(
+    sanction_type: str, driver_ref: str, threshold: int, *, reserve: bool = False
+) -> tuple[str, str, str]:
     """The label, description and justification of an attendance sanction's card.
 
     The wording is attendance's (its specification states it), so it is composed here and handed
     to results' `announce_sanction`, which posts it and composes none. *sanction_type* is
     ``AUTOSACK`` or ``AUTORESERVE``, *driver_ref* how the card names the driver and *threshold*
-    the point limit the driver reached.
+    the point limit the driver reached. A *reserve* (a driver in the division's Reserve team) who
+    is sacked holds no full-time seat, so their card names none: it says they have been removed
+    from all driving seats.
     """
+    if sanction_type == "AUTOSACK" and reserve:
+        return (
+            "Sacked",
+            "Sacked due to accumulation of attendance points.",
+            f"{driver_ref} has reached the {threshold} attendance point limit in order to be "
+            "removed from all driving seats. Therefore, they have been removed from all "
+            "driving seats effective immediately.",
+        )
     if sanction_type == "AUTOSACK":
         return (
             "Sacked",
@@ -310,6 +322,14 @@ class AttendanceAfterReview:
     async def announce_sanction(
         self, round_id: int, division_id: int, candidate: dict[str, Any], *, as_text: bool
     ) -> Callable[[str, str], tuple[str, ...]] | None:
+        """Announce one candidate's sanction, the card worded by `sanction_card_texts`.
+
+        A sack's wording depends on whether the driver was in the Reserve team, which the
+        candidate's ``reserve`` carries: the seat is freed by the time this runs, so it cannot be
+        read again. A candidate queued before the upgrade carries no ``reserve``, and the old
+        code never queued a sack for a Reserve-team driver, so it is read as ``False`` and the
+        full-timer's card is posted.
+        """
         if not await self.enabled():
             return None
         from leaguebot.results.services.review import verdict_announcement_service as vas
@@ -322,7 +342,8 @@ class AttendanceAfterReview:
         if display_name:
             driver_ref += f" ({display_name})"
         label, description, justification = sanction_card_texts(
-            sanction, driver_ref, (autosack if sanction == "AUTOSACK" else autoreserve) or 0
+            sanction, driver_ref, (autosack if sanction == "AUTOSACK" else autoreserve) or 0,
+            reserve=candidate.get("reserve", False),
         )
         return await vas.announce_sanction(
             self._bot, self._driver_names_read, self._db_path, round_id, driver_discord_id,

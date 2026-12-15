@@ -1286,10 +1286,7 @@ _RESERVE_SACKED = (
     pytest.param("AUTORESERVE", {}, "they have been demoted to a reserve driver effective "
                  "immediately, and their current full-time seat will be offered to another "
                  "driver.", id="autoreserve"),
-    pytest.param("AUTOSACK", {"reserve": True}, _RESERVE_SACKED,
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#840: the announcement words a sack the same for a Reserve-team driver"
-                 )), id="reserve-team-driver-sacked"),
+    pytest.param("AUTOSACK", {"reserve": True}, _RESERVE_SACKED, id="reserve-team-driver-sacked"),
     pytest.param("AUTOSACK", {"reserve": False}, _FULL_TIMER_SACKED, id="full-timer-sacked"),
     pytest.param("AUTOSACK", {}, _FULL_TIMER_SACKED, id="sack-queued-with-no-reserve-flag"),
 ])
@@ -1385,9 +1382,6 @@ async def test_the_sheet_s_record_writes_nothing_while_attendance_is_off(tmp_pat
             "AUTOSACK", True, "Sacked",
             " in order to be removed from all driving seats. Therefore, they have been removed "
             "from all driving seats effective immediately.",
-            marks=pytest.mark.xfail(strict=True, reason=(
-                "#840: a Reserve-team driver's sack card has no wording of its own"
-            )),
             id="reserve-team-driver-sacked",
         ),
     ],
