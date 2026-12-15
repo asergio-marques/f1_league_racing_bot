@@ -252,3 +252,56 @@ and names the version it applies from.
 The four releases before this rule were tagged `*_prototype` and named `v0.1-alpha` to
 `v0.4-alpha`. On 2026-09-21 they became `v0.1.0` to `v0.4.0`, the last three republished on the
 new tags. A clone still holding the old tags drops them with `git fetch --prune --prune-tags`.
+
+### Release candidates
+
+A **minor** release is tested by hand before it is cut, against the end-to-end specs in
+`tests/e2e/`, in a series of **release candidates**. A patch release is not: it is tested by the
+spec of the thing it fixes, and a Critical fix still goes out on its own.
+
+**What goes into a release.** A release's milestone is named for its version, `0.6.0 issues`,
+and holds everything built towards it. A module is a label (`module-stewarding`), never a
+milestone of its own: an issue has one milestone, so a theme and a release cannot share the
+field. A release candidate's milestone is `0.6.0-RC1 issues`, `0.6.0-RC2 issues` and so on, and
+holds what the run on that candidate found.
+
+**`main` holds still during a candidate.** From the first tag until the release is cut, only
+what a candidate's milestone holds is merged. Work towards the next release waits.
+
+**A candidate is a tagged commit,** `0.6.0-RC1`: no `v`, so that it names no version
+(`tools/next_version.py` and the running bot's own version, `src/leaguebot/utils/version.py`,
+both read only `vMAJOR.MINOR.PATCH`). Tag a commit CI has passed on, annotated, from `main`. A
+candidate is not a release, drafts no notes and runs no workflow, and a tag can still be moved
+by hand: do not move one.
+
+**The stages.** When the release's own milestone is done, the first candidate, `0.6.0-RC1`, is
+tagged. Every candidate is run against every spec, never only the ones its fixes touched: a fix
+is no guarantee against a regression elsewhere. What the run shows is drafted into that
+candidate's milestone, `0.6.0-RCn issues`, and when all of it is merged the next candidate,
+`0.6.0-RC(n+1)`, is tagged. What a milestone admits narrows with each candidate:
+
+| Candidate | Its milestone admits |
+|---|---|
+| **RC1** | Every defect, and every feature request that is fit: one a league would notice, or whose fix is small and quick |
+| **RC2** | Defects only, of every priority, Low included |
+| **RC3 and after** | Critical defects only |
+
+Anything a milestone does not admit is **not** worked into this release. A feature request goes
+to the next release's milestone; a defect becomes a **known issue**: it stays open and is
+moved to the next release's milestone. The tracker is the record of known issues; there is no
+label for them and no list of them in the notes.
+
+**A candidate is accepted when its run shows nothing its milestone would admit,** and the
+release is cut from it. A run that shows only what its milestone refuses accepts the candidate
+and sends those findings to the next release. RC1 and RC2 admit every defect, so they are
+accepted only by a run that shows none (at RC1, nor a feature request that is fit); from RC3 on the series ends at the first candidate whose
+run shows no Critical defect.
+
+**Cutting the release** is the Release workflow above, on the commit of the accepted candidate.
+`main` has held still, so that is its head; check that the accepted tag points at it before
+choosing the bump. Nothing is merged between acceptance and the release, not even
+documentation.
+
+**A change to an end-to-end spec during a candidate** is a pull request like any other, and the
+pull request is its record. It says whether it corrects the spec or relaxes it, so that a run
+is never passed by loosening what it checks.
