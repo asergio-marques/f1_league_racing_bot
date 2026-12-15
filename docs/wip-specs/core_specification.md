@@ -203,7 +203,7 @@ it only to place it; the rules governing it belong to its own specification.
     - the league's base role and driver role, the role of every team, the hub channel, and the signup channel;
     - every signup wizard, every undelivered log line awaiting a retry, every confirmation noted as open, and the season review prompt;
     - the record of which messages the bot posted, by which it edits them;
-    - every piece of scheduled work, but the daily refresh of driver portraits.
+    - every piece of scheduled work, but the daily refresh of driver portraits and the results module's sweep of lapsed amendments.
 - A pack shall change nothing in Discord. The bot's messages shall stay on the server it leaves, and their buttons shall be refused from then on; the pack's reply shall say so.
 - A pack shall be written to the log channel as it begins, before the settings are cleared, and the line shall say that the pack is under way. Once the pack is done no log channel remains, so a fault after that point is written to the host's log alone.
 
