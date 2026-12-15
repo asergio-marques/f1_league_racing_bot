@@ -966,23 +966,17 @@ would show the old one's nationality and answers.
       ```
     - **Log:** `⛔ the “Sign up fake drivers” form refused for <you> — The list was not signed up — 2 problem(s). **No drivers were added.**`
 
-65. **Do:** `/test-mode nationality`
+65. **The nationality switch, while signups are open.** It cannot be changed while a signup
+    window is open, so that every driver signing up in one window is asked the same questions.
+    **Do:** `/test-mode nationality`
 
     **Expect:**
-    - **Ack:** `Turning test-mode nationality off`
-    - **Then:**
-      ```
-      ✅ Test-mode nationality: **OFF**.
-      The signup wizard does not ask it, and graphics draw no flag at all.
-      ```
-    - **Log:**
-      ```
-      <you> | /test-mode nationality | Success
-        test-mode nationality: off (was on)
-      ```
+    - **Reply:** ``⛔ Test-mode nationality cannot be changed while signups are open, so that every driver signing up in one window is asked the same questions. Change it before `/signup open` or after `/signup close`.``
+    - **Log:** ``⛔ `/test-mode nationality` refused for <you> — Test-mode nationality cannot be changed while signups are open, so that every driver signing up in one window is asked the same questions. Change it before `/signup open` or after `/signup close`.``
+    - The switch stays on.
 
-66. **A nationality the switch does not collect, and a driver already made.** **Do:**
-    `/test-mode roster sign-up-bulk`, paste the following, and submit.
+66. **A driver already made.** **Do:** `/test-mode roster sign-up-bulk`, paste the following, and
+    submit.
 
     ```
     ID,Driver name,Nationality
@@ -990,34 +984,18 @@ would show the old one's nationality and answers.
     9000000000000000066,Felix Fournier,British
     ```
 
-    **Expect:** refused by the change queue at the ask, every fault together, the database's before
-    the switch's; no acknowledgement, and Felix Fournier not created.
+    **Expect:** refused by the change queue at the ask; no acknowledgement, and Felix Fournier not
+    created. His nationality is taken, the switch being on.
     - **Reply:**
       ```
-      ⛔ The list was not signed up — 2 problem(s). **No drivers were added.**
+      ⛔ The list was not signed up — 1 problem(s). **No drivers were added.**
       • Line 2: the ID 9000000000000000047 is **Bruno Bianchi** on this server, not **Bruno Bonetti**.
-      • Line 3: a nationality is given, but `/test-mode nationality` is off. Leave it blank, or turn it on first.
       ```
       Bruno Bianchi was created by step 61, at Not Signed Up, and the ID is held under that name:
       sign-up-bulk signs up a driver the server holds only under the name it holds it by.
-    - **Log:** `⛔ the “Sign up fake drivers” form refused for <you> — The list was not signed up — 2 problem(s). **No drivers were added.**`
+    - **Log:** `⛔ the “Sign up fake drivers” form refused for <you> — The list was not signed up — 1 problem(s). **No drivers were added.**`
 
-67. **Do:** `/test-mode nationality`
-
-    **Expect:**
-    - **Ack:** `Turning test-mode nationality on`
-    - **Then:**
-      ```
-      ✅ Test-mode nationality: **ON**.
-      The signup wizard asks a fake driver's nationality.
-      ```
-    - **Log:**
-      ```
-      <you> | /test-mode nationality | Success
-        test-mode nationality: on (was off)
-      ```
-
-68. **Do:** `/test-mode roster sign-up-bulk`, paste the following, and submit. Felix Fournier's
+67. **Do:** `/test-mode roster sign-up-bulk`, paste the following, and submit. Felix Fournier's
     nationality is given as a country, and Xavier Xu's is left blank: a driver may lack one.
 
     ```
@@ -1039,7 +1017,7 @@ would show the old one's nationality and answers.
     - **Posts:** nothing. No signup channel, review panel or role: the helper records each
       signup with the default answers and approves it, leaving the driver Unassigned.
 
-69. **Do:** `/test-mode roster list`
+68. **Do:** `/test-mode roster list`
 
     **Expect:**
     - **Reply**, under `**Fake Driver Roster**`: the 45 of the Fixture first, as in step 58, then:
@@ -1060,7 +1038,7 @@ would show the old one's nationality and answers.
 
 ### A signup in progress
 
-70. **Do:** `/signup start user:9000000000000000046`
+69. **Do:** `/signup start user:9000000000000000046`
 
     **Expect:**
     - **Ack:** `Signing up`
@@ -1071,20 +1049,20 @@ would show the old one's nationality and answers.
       **Step 1 — Nationality**
       Enter your nationality (e.g. `British`) or country name (e.g. `United Kingdom`), or type `other`.
       ```
-      The wizard asks the nationality: the switch is on again (step 67).
+      The wizard asks the nationality: the switch is still on (step 65).
     - **Log:**
       ```
       <you> | Signup | Started
         driver: Emil Engel
       ```
 
-71. **Do:** `/test-mode roster remove user_id:9000000000000000046`
+70. **Do:** `/test-mode roster remove user_id:9000000000000000046`
 
     **Expect:**
     - **Reply:** `⛔ **Emil Engel** has a signup in progress. Finish it — approve or reject it — or cancel it first.`
     - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — **Emil Engel** has a signup in progress. Finish it — approve or reject it — or cancel it first.``
 
-72. **Do:** `/signup cancel user:9000000000000000046`. In the form **Cancel signup**, leave
+71. **Do:** `/signup cancel user:9000000000000000046`. In the form **Cancel signup**, leave
     **Reason (told to the driver)** empty, and submit.
 
     **Expect:**
@@ -1106,7 +1084,7 @@ would show the old one's nationality and answers.
 
 ### Into placements
 
-73. **Do:** `/signup close`
+72. **Do:** `/signup close`
 
     **Expect:** asked at once, with no confirmation: nobody is part way through a signup.
     - **Ack:** `Closing signups`
@@ -1120,7 +1098,7 @@ would show the old one's nationality and answers.
       ```
     - Season #2 is now in placements.
 
-74. **Do:** `/division add name:Division 1 role:@Division 1 tier:1`
+73. **Do:** `/division add name:Division 1 role:@Division 1 tier:1`
 
     **Expect:**
     - **Ack:** `Adding division **Division 1** (Tier 1)`
@@ -1138,7 +1116,7 @@ would show the old one's nationality and answers.
         division: Division 1, tier: 1
       ```
 
-75. **Do:** `/division add name:Division 2 role:@Division 2 tier:2`
+74. **Do:** `/division add name:Division 2 role:@Division 2 tier:2`
 
     **Expect:**
     - **Ack:** `Adding division **Division 2** (Tier 2)`
@@ -1160,7 +1138,7 @@ would show the old one's nationality and answers.
     Season #2 needs no calendar and no division channels here: nothing in this spec reviews or
     approves it.
 
-76. **Do:** `/team list`
+75. **Do:** `/team list`
 
     **Expect:** as step 38: headed `**Server team list:**`, the same lines. No log line.
 
@@ -1168,14 +1146,14 @@ would show the old one's nationality and answers.
 
 Each division holds the Fixture's eleven teams of two seats and a Reserve team, all empty.
 
-77. **A driver who never signed up.** **Do:** `/driver assign user:9000000000000000047 division:Division 1 team:ALP`
+76. **A driver who never signed up.** **Do:** `/driver assign user:9000000000000000047 division:Division 1 team:ALP`
 
     **Expect:**
     - **Reply:** `⛔ Driver must be Unassigned or Assigned to be placed (current state: Not Signed Up).`
     - **Log:** ``⛔ `/driver assign` refused for <you> — Driver must be Unassigned or Assigned to be placed (current state: Not Signed Up).``
     - A fake driver made by `roster add` or `add-bulk` is seated only once its signup is approved.
 
-78. **Do**, once for each row below, in this order:
+77. **Do**, once for each row below, in this order:
     `/driver assign user:<ID> division:Division 1 team:<Team>`
 
     | ID | Driver | Team | Full name |
@@ -1198,7 +1176,7 @@ Each division holds the Fixture's eleven teams of two seats and a Reserve team, 
     - **Posts:** nothing, and no role given: the placement is unconfirmed until the season's
       placements are approved.
 
-79. **Do:** `/test-mode roster list division:Division 1`
+78. **Do:** `/test-mode roster list division:Division 1`
 
     **Expect:**
     - **Reply**, under `**Fake Driver Roster — Division 1**`:
@@ -1219,30 +1197,30 @@ An unconfirmed seat is no confirmed one, but a seated driver here has signed up,
 has signed up is never removed, whatever its seat. Only a driver who never signed up, made
 by `roster add` or `add-bulk`, is removed.
 
-80. **Do:** `/test-mode roster remove user_id:abc`
+79. **Do:** `/test-mode roster remove user_id:abc`
 
     **Expect:**
     - **Reply:** ``❌ `user_id` must be a numeric Discord user ID.``
     - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — `user_id` must be a numeric Discord user ID.``
 
-81. **Do:** `/test-mode roster remove user_id:9000000000000000099`
+80. **Do:** `/test-mode roster remove user_id:9000000000000000099`
 
     **Expect:**
     - **Reply:** `⛔ No test driver found with that user ID on this server.`
     - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — No test driver found with that user ID on this server.``
 
-82. **A seated driver who has signed up.** **Do:** `/test-mode roster remove user_id:9000000000000000067`
+81. **A seated driver who has signed up.** **Do:** `/test-mode roster remove user_id:9000000000000000067`
 
     **Expect:**
     - **Reply:** `⛔ **Gabriel Gomes** has signed up, and a fake driver who has signed up is never removed.`
     - **Log:** ``⛔ `/test-mode roster remove` refused for <you> — **Gabriel Gomes** has signed up, and a fake driver who has signed up is never removed.``
-    - Nothing is changed: Gabriel Gomes keeps the seat step 78 gave him.
+    - Nothing is changed: Gabriel Gomes keeps the seat step 77 gave him.
 
-83. **The same driver again.** **Do:** step 82 again.
+82. **The same driver again.** **Do:** step 81 again.
 
-    **Expect:** as step 82: refused in the same words, and the driver is still there.
+    **Expect:** as step 81: refused in the same words, and the driver is still there.
 
-84. **An unseated driver.** **Do:** `/test-mode roster remove user_id:9000000000000000049`
+83. **An unseated driver.** **Do:** `/test-mode roster remove user_id:9000000000000000049`
 
     **Expect:**
     - **Ack:** `Removing fake driver **Dirk Dekker**`
@@ -1255,13 +1233,13 @@ by `roster add` or `add-bulk`, is removed.
 
 ### Clearing a division
 
-85. **Do:** `/test-mode roster clear division:Division 9`
+84. **Do:** `/test-mode roster clear division:Division 9`
 
     **Expect:**
     - **Reply:** `⛔ Division 'Division 9' not found in the active season.`
     - **Log:** ``⛔ `/test-mode roster clear` refused for <you> — Division 'Division 9' not found in the active season.``
 
-86. **A division with nobody to clear.** **Do:** `/test-mode roster clear division:Division 2`
+85. **A division with nobody to clear.** **Do:** `/test-mode roster clear division:Division 2`
 
     **Expect:**
     - **Ack:** `Clearing the fake drivers from **Division 2**`
@@ -1273,20 +1251,20 @@ by `roster add` or `add-bulk`, is removed.
         reason: no fake drivers to remove
       ```
 
-87. **A division named in another case.** The division is found whatever its case, and named
+86. **A division named in another case.** The division is found whatever its case, and named
     back as stored. **Do:** `/test-mode roster clear division:division 1`
 
     **Expect:** the whole division refused, each driver named once in the order they were created.
-    All four seated drivers signed up in step 68.
+    All four seated drivers signed up in step 67.
     - **Reply:** `⛔ **Division 1** holds fake drivers who have signed up: **Felix Fournier**, **Gabriel Gomes**, **Willem Wouters**, **Xavier Xu**. A fake driver who has signed up is never removed.`
     - **Log:** ``⛔ `/test-mode roster clear` refused for <you> — **Division 1** holds fake drivers who have signed up: **Felix Fournier**, **Gabriel Gomes**, **Willem Wouters**, **Xavier Xu**. A fake driver who has signed up is never removed.``
 
-88. **Do:** `/test-mode roster list division:Division 1`
+87. **Do:** `/test-mode roster list division:Division 1`
 
-    **Expect:** as step 79: the four drivers are all still listed, nothing having been cleared.
+    **Expect:** as step 78: the four drivers are all still listed, nothing having been cleared.
     No log line.
 
-89. **Nothing but the removed one is gone.** **Do:** `/test-mode roster list`
+88. **Nothing but the removed one is gone.** **Do:** `/test-mode roster list`
 
     **Expect:**
     - **Reply**, under `**Fake Driver Roster**`: the 45 of the Fixture first, as in step 58, then:
@@ -1301,7 +1279,7 @@ by `roster add` or `add-bulk`, is removed.
       Willem Wouters       <@9000000000000000068>         Assigned                   German         Reserve = Reserve (Division 1)
       Xavier Xu            <@9000000000000000069>         Assigned                   —              Reserve = Reserve (Division 1)
       ```
-      Only Dirk Dekker, who never signed up, was removed (step 84).
+      Only Dirk Dekker, who never signed up, was removed (step 83).
     - **Log:** nothing.
 
 ---
@@ -1311,19 +1289,19 @@ by `roster add` or `add-bulk`, is removed.
 Season #2 is left in placements, test mode on. Putting the base back is what lets the next spec
 start where `00-base.md` left off.
 
-90. **Do:** steps 1 to 4 again: `/test-mode backup status`, `/test-mode backup restore`, press
+89. **Do:** steps 1 to 4 again: `/test-mode backup status`, `/test-mode backup restore`, press
     **♻️ Restore**, restart the bot and reload Discord.
 
     **Expect:** as steps 1 to 4. `bot.prerestore.db` and `scheduler.prerestore.db` now hold
     Season #2 as this part found it, should it be wanted.
 
-91. **Do:** `/test-mode roster list division:Division 1`
+90. **Do:** `/test-mode roster list division:Division 1`
 
     **Expect:** as `00-base.md`'s listing of Division 1: the 24 Division 1 drivers of the
     Fixture, each `Assigned`, every seat as the base left it. Season #1 is ongoing again, and
     Season #2 and the cancellation are gone.
 
-92. **Do:** `/team list`
+91. **Do:** `/team list`
 
     **Expect:** as `00-base.md`'s `/team list`: the Fixture's eleven teams and `Reserve`, `ALP`
     back on `@Alpha Racing`.
@@ -1335,12 +1313,12 @@ does not record, and a few the base records are gone:
   base's approval, which the base still records, were deleted then. A later spec that posts a
   calendar again finds the recorded one gone and carries on (`standing_posts` passes over a
   message already deleted);
-- in `#signup`, the `🔒 Signups are now closed.` of step 73 stands, and the notice the base
+- in `#signup`, the `🔒 Signups are now closed.` of step 72 stands, and the notice the base
   records was deleted by step 57;
-- Emil Engel's signup channel (step 70) is not the base's: the deletion step 72 armed for it a
+- Emil Engel's signup channel (step 69) is not the base's: the deletion step 71 armed for it a
   day on is a scheduled job, and the restore puts back the base's jobs, which hold none for it.
   Delete it by hand.
-  > UNVERIFIED: that the restored scheduler drops the deletion step 72 armed; where the channel
+  > UNVERIFIED: that the restored scheduler drops the deletion step 71 armed; where the channel
   > deletes itself a day on regardless, nothing needs doing.
 
 Clear the channels by hand for tidiness if you wish.

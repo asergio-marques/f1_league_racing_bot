@@ -711,7 +711,7 @@ Every command is run in `#bot-commands`, as you, unless the step says otherwise.
     placement from one pasted list: a driver to a line, `<@id>, division, team`, the driver as a
     mention, the division by its name and the team by its shorthand. Every line is judged as a
     single `/driver assign` is, in the order of the list, and the 45 are placed together or not at
-    all. (A single placement stays covered by `02-roster-changes.md` step 77.)
+    all. (A single placement stays covered by `02-roster-changes.md` step 76.)
 
     **Do:** `/driver assign-bulk`. In the form **Assign drivers in bulk**, paste the following
     into **<@driver>, division, team — one per line**, and submit. A team's two seats are taken
