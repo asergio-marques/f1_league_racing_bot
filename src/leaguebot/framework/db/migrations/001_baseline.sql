@@ -383,8 +383,11 @@ CREATE TABLE driver_round_attendance (
     is_standby         INTEGER NOT NULL DEFAULT 0,
     attended           INTEGER, points_awarded   INTEGER, total_points_after INTEGER,
     -- sanction: the kind applied to the driver on this round's review, kept so every later sheet
-    -- of the division can mark it while it stands (NULL where none was applied).
+    -- of the division can mark it while it stands (NULL where none was applied). sanction_also:
+    -- the second kind where the row carries two, a driver moved to Reserve and then sacked on the
+    -- same total keeping both notes.
     sanction           TEXT    CHECK (sanction IN ('AUTORESERVE', 'AUTOSACK')),
+    sanction_also      TEXT    CHECK (sanction_also IN ('AUTORESERVE', 'AUTOSACK')),
     UNIQUE (round_id, division_id, driver_profile_id)
 );
 CREATE INDEX idx_dra_round_division

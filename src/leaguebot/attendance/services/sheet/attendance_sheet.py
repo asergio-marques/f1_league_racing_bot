@@ -511,9 +511,9 @@ async def _standing_sanctions(
 ) -> dict[int, str]:
     """The kind of sanction standing against each driver on *division_id*'s sheet, by driver.
 
-    A sanction is recorded on the driver's attendance row when it is applied
-    (`apply_sanction_on`), and stands until the driver is seated again **in this division**,
-    judged on the seats the division holds at posting, as `seat_holders_on` reads them (a
+    A sanction is noted on the driver's attendance row when it is applied (`apply_sanction_on`;
+    a row holds two kinds at most, `sanction` and `sanction_also`), and stands until the driver is
+    seated again **in this division**, judged on the seats the division holds at posting, as `seat_holders_on` reads them (a
     placement not yet confirmed is no seat). Every sheet is drawn at the division's latest
     round, so the seats as they stand are the seats as at the sheet's round, and no seat history
     is kept or needed.
@@ -536,8 +536,8 @@ async def _standing_sanctions(
     standing: dict[int, str] = {}
     cursor = await db.execute(
         "SELECT DISTINCT driver_profile_id FROM driver_round_attendance "
-        "WHERE division_id = ? AND sanction = ?",
-        (division_id, SanctionKind.AUTORESERVE.value),
+        "WHERE division_id = ? AND (sanction = ? OR sanction_also = ?)",
+        (division_id, SanctionKind.AUTORESERVE.value, SanctionKind.AUTORESERVE.value),
     )
     for row in await cursor.fetchall():
         profile_id = int(row["driver_profile_id"])
@@ -546,8 +546,8 @@ async def _standing_sanctions(
     placeholders = ",".join("?" * len(season_division_ids))
     cursor = await db.execute(
         "SELECT DISTINCT driver_profile_id FROM driver_round_attendance "
-        f"WHERE sanction = ? AND division_id IN ({placeholders})",
-        (SanctionKind.AUTOSACK.value, *season_division_ids),
+        f"WHERE (sanction = ? OR sanction_also = ?) AND division_id IN ({placeholders})",
+        (SanctionKind.AUTOSACK.value, SanctionKind.AUTOSACK.value, *season_division_ids),
     )
     for row in await cursor.fetchall():
         profile_id = int(row["driver_profile_id"])
