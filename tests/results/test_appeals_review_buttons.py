@@ -765,8 +765,7 @@ async def test_the_appeals_approval_question_lists_the_corrections_staged_when_i
 
 
 @pytest.mark.parametrize("staged", [
-    pytest.param(0, id="nothing-staged"),
-    pytest.param(1, id="clearing"),
+    pytest.param(0, id="nothing-staged"), pytest.param(1, id="clearing"),
 ])
 async def test_confirming_with_the_submission_channel_unreachable_is_answered_and_recorded(
     tmp_path, staged
