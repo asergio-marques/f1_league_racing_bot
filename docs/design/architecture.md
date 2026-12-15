@@ -298,12 +298,12 @@ format or date format changed or the calendar output switched (each part answers
 that draw again what it owns: core with the calendars of the divisions still racing, attendance,
 only while on, with the standing check-in calls' pictures), the factory reset and the
 test-mode purge gathering the channels each module holds, the purge asking each part for the
-messages it holds, a round's drawn phases read, a driver's signup name, username and nationality
+messages it holds, a driver's signup name, username and nationality
 read for a season, with whether a nationality is collected, which the modules that draw
 a driver ask through core's reader, the divisions a driver's accounts raced in read, the accounts
 holding a signup read, the faults in the way of signing fake drivers up read and the fake drivers
 signed up and approved, a driver's standing in a division read for the season's history, a season's
-fingerprint taken, a season's pending test-mode steps read, the test-mode review's marks read, a
+fingerprint taken, a season's pending test-mode steps read, a round's progress read for the season's status, a
 season's confirmation judged, a division's final round read, a season ending, a season, division,
 round or driver deleted, a driver merged into another or turned down, a driver's account changed, a
 base role changed, the bot packed, test mode turned on, the bot's in-memory state cleared, the hub's
