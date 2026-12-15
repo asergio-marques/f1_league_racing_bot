@@ -9,13 +9,14 @@ division is added: its rounds are the commands that add rounds'.
 (`season_setup_change.py`): a league admin exists to discard the job and clear the stop.
 
 **Every refusal is the check's**, judged at the ask and again as the change starts, in the league's
-log channel either time, in the order a manager has always met them: no season being set up, a
-season not yet in Placements, a tier below 1, a name the league's rules refuse, a name the season
-holds already (compared as Python lowercases it, so that an accented letter's case is judged too),
-and a tier the season holds already. The second of two adds of one name or tier, asked together, is
-thus refused as it starts, in the words it would have met at the ask. The schema holds the name
-once per season without regard to ASCII case as the backstop (`001_baseline.sql`): SQLite folds no
-other letter, so a name differing in an accented letter's case reaches the check alone.
+log channel either time, in the order a manager has always met them: a season not yet in
+Placements (no season being set up reads the same), a tier below 1, a name the league's rules
+refuse, a name the season holds already (compared as Python lowercases it, so that an accented
+letter's case is judged too), and a tier the season holds already. The second of two adds of one
+name or tier, asked together, is thus refused as it starts, in the words it would have met at the
+ask. The schema holds the name once per season without regard to ASCII case as the backstop
+(`001_baseline.sql`): SQLite folds no other letter, so a name differing in an accented letter's
+case reaches the check alone.
 """
 
 from __future__ import annotations

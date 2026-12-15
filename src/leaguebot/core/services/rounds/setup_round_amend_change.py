@@ -19,9 +19,9 @@ save writes nothing, answers in the check's words and goes on.
 as the change is asked for (`ChangeType.fill`), and judged by their ids from then on, so that a
 round deleted meanwhile, which renumbers its division, is refused as it starts and the round that
 now bears its number is never amended in its place. Every refusal is the check's, judged at the ask
-and again as the change starts, in the league's log channel either time: no season being set up,
-the division, the round, the track, the moment, the format, a mystery round needing no track, and
-a moment another round of the division already holds (the round's own is not a clash).
+and again as the change starts, in the league's log channel either time: a season gone by the time it runs, a season not yet in
+Placements, the division, the round, the track, the moment, the format, a mystery round needing no
+track, and a moment another round of the division already holds (the round's own is not a clash).
 """
 
 from __future__ import annotations
