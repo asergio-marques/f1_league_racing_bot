@@ -20,6 +20,7 @@ import pytest
 
 import leaguebot.core.cogs.round_cog as round_cog
 from leaguebot.core.cogs.round_cog import BulkRoundModal, RoundCog, XmlRoundModal
+from leaguebot.framework.db.database import get_connection
 from tests.support.setup_rounds import FORMS, NAMED, import_rounds, round_rows, setup_league
 from tests.support.undecorate import undecorate
 
@@ -126,10 +127,10 @@ async def test_an_empty_payload_says_so(tmp_path):
     assert "Nothing to add" in last_said(asked)
 
 
-async def test_no_pending_setup_refuses_without_writing(tmp_path):
+async def test_no_season_being_set_up_refuses_without_writing(tmp_path):
     """No season is being set up. The manager submits `/round add-bulk`'s form for Pro with one
-    round on 14 June. The reply says there is no pending season setup, and nothing is asked of
-    the change queue."""
+    round on 14 June. The reply says `/round add-bulk` can only be used while the season is in
+    placements, and nothing is asked of the change queue."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import last_said
 
@@ -137,7 +138,7 @@ async def test_no_pending_setup_refuses_without_writing(tmp_path):
 
     asked = await import_rounds(league, "bulk", "2026-06-14T18:00, Normal, 14")
 
-    assert "No pending season setup" in last_said(asked)
+    assert last_said(asked) == "❌ `/round add-bulk` can only be used while the season is in placements."
     assert await change_rows(league.db_path) == []
 
 
@@ -402,9 +403,11 @@ _CLASHING_XML = (
     "<datetime>2026-06-21T18:00</datetime><timezone>UTC</timezone>"
     "<format>Normal</format><track>14</track></round></division></config>"
 )
-_NOT_FOUND = "[Pro]: no division of that name in the pending setup."
-
-_NO_SETUP = "No pending season setup. Run `/season setup` first."
+#: Each form's refusal outside Placements, as its reply and its log line both carry it.
+_NOT_PLACEMENTS = {
+    form: f"`/round add-{form}` can only be used while the season is in placements."
+    for form in ("bulk", "xml")
+}
 
 
 @pytest.mark.parametrize(
@@ -422,11 +425,20 @@ _NO_SETUP = "No pending season setup. Run `/season setup` first."
             id="bulk_paste_with_no_rounds",
         ),
         pytest.param(
-            "bulk", _SOUND_PASTE, None, _NO_SETUP, [_NO_SETUP],
+            "bulk", _BAD_PASTE, None, "Import rejected — 2 problem(s)",
+            round_cog.parse_bulk_round_lines(_BAD_PASTE)[1],
+            id="bulk_paste_with_bad_lines_and_no_season_being_set_up",
+        ),
+        pytest.param(
+            "bulk", _SOUND_PASTE, None, _NOT_PLACEMENTS["bulk"], [_NOT_PLACEMENTS["bulk"]],
             id="bulk_with_no_season_being_set_up",
         ),
         pytest.param(
-            "bulk", _SOUND_PASTE, "SIGNUPS", "Import rejected — 1 problem(s)", [_NOT_FOUND],
+            "bulk", _SOUND_PASTE, "RACED", _NOT_PLACEMENTS["bulk"], [_NOT_PLACEMENTS["bulk"]],
+            id="bulk_with_a_season_being_raced",
+        ),
+        pytest.param(
+            "bulk", _SOUND_PASTE, "SIGNUPS", _NOT_PLACEMENTS["bulk"], [_NOT_PLACEMENTS["bulk"]],
             id="bulk_with_the_season_still_in_signups",
         ),
         pytest.param(
@@ -448,18 +460,28 @@ _NO_SETUP = "No pending season setup. Run `/season setup` first."
             id="xml_that_cannot_be_read",
         ),
         pytest.param(
-            "xml", _SOUND_XML, None, _NO_SETUP, [_NO_SETUP],
+            "xml", _UNREADABLE_XML, "RACED",
+            "Import rejected — 1 problem(s)",
+            round_cog.parse_round_xml(_UNREADABLE_XML)[1],
+            id="xml_that_cannot_be_read_in_a_season_being_raced",
+        ),
+        pytest.param(
+            "xml", _SOUND_XML, None, _NOT_PLACEMENTS["xml"], [_NOT_PLACEMENTS["xml"]],
             id="xml_with_no_season_being_set_up",
         ),
         pytest.param(
-            "xml", _SOUND_XML, "SIGNUPS", "Import rejected — 1 problem(s)", [_NOT_FOUND],
+            "xml", _SOUND_XML, "RACED", _NOT_PLACEMENTS["xml"], [_NOT_PLACEMENTS["xml"]],
+            id="xml_with_a_season_being_raced",
+        ),
+        pytest.param(
+            "xml", _SOUND_XML, "SIGNUPS", _NOT_PLACEMENTS["xml"], [_NOT_PLACEMENTS["xml"]],
             id="xml_with_the_season_still_in_signups",
         ),
         pytest.param(
             "xml", _CLASHING_XML, "PLACEMENTS", "Import rejected — 2 problem(s)",
             ["[Pro] line 1: duplicate datetime 2026-06-14T18:00:00 — already used by a round "
              "already in this division.",
-             "[Am]: no division of that name in the pending setup."],
+             "[Am]: no division of that name in this season."],
             id="xml_refused_by_the_season",
         ),
     ],
@@ -468,20 +490,27 @@ async def test_every_import_form_refusal_is_recorded(
     tmp_path, form, value, stage, reply_says, carried
 ):
     """Season #1 is being set up, in Placements, Pro holding round 1 on 14 June 2026 at 18:00 UTC;
-    or no season is being set up; or the season is still in Signups, before any division exists,
-    which no stage check refuses but Pro not being found does (the owner's decision on #283: no
-    stage check now). Admin (4242) submits `/round add-bulk`'s form for Pro or `/round add-xml`'s,
-    and it is refused: for lines that cannot be read, for no rounds at all, for no season being
-    set up, for Pro not found, or for what the season refuses (a round at the moment Pro's round 1
-    holds, with a track the bot does not know or a division Am that does not exist). The reply is
-    today's, nothing is asked of the change queue, and the log channel gets exactly one refusal
-    line naming the form and Admin and carrying every problem."""
+    or no season is being set up; or that season approved and being raced, Pro holding its round;
+    or the season is still in Signups, before any division exists. Admin (4242) submits
+    `/round add-bulk`'s form for Pro or `/round add-xml`'s, and it is refused: for lines that
+    cannot be read, for no rounds at all, for the season not being in placements (core
+    specification, "Building a season"; a paste or calendar the form cannot read is answered with
+    its faults first, whatever the season), or for what the season refuses (a round at the moment
+    Pro's round 1 holds, with a track the bot does not know or a division Am that does not exist).
+    The reply is today's, nothing is asked of the change queue, and the log channel gets exactly
+    one refusal line naming the form and Admin and carrying every problem."""
     from tests.support.change_queue import change_rows
     from tests.support.settings_league import log_lines, said
 
     league = await setup_league(
-        tmp_path, stage=stage, divisions=_PRO_HOLDING_THE_14TH if stage == "PLACEMENTS" else (),
+        tmp_path, stage="PLACEMENTS" if stage == "RACED" else stage,
+        divisions=_PRO_HOLDING_THE_14TH if stage in ("PLACEMENTS", "RACED") else (),
     )
+    if stage == "RACED":
+        async with get_connection(league.db_path) as db:
+            await db.execute("UPDATE seasons SET status = 'ACTIVE', stage = 'ONGOING'")
+            await db.execute("UPDATE divisions SET status = 'ACTIVE'")
+            await db.commit()
 
     asked = await import_rounds(league, form, value)
 

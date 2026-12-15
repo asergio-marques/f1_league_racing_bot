@@ -14,12 +14,14 @@ differ only in how they are read, and the whole import is one save: all of it la
 
 **Every refusal is the check's**, judged at the ask and again as the change starts, in the league's
 log channel either time, so that a round added or a division deleted meanwhile is caught as the
-change starts, in the words it would have met at the ask. No stage is checked: before Placements
-there is no division to add a round to, and the division is not found. A division, a round's format,
-its track and its moment are read from what the member typed, in the order a manager has always met
-them: no season being set up, the format, a track where the format needs one, the track, the
-moment, the division, a round of the division already at that moment, and the calendar's room. An
-import is refused whole, with every fault it holds listed.
+change starts, in the words it would have met at the ask. A season not in Placements, or no season
+at all, is refused first of the check's refusals, in the command's own words: rounds are added only
+while the season is in Placements. An import's paste is read by its form before the check runs, so a
+paste the form cannot read is answered with its faults first, and the stage once it is well formed.
+A division, a round's format, its track and its moment are read from what the member typed, in the
+order a manager has always met them: the format, a track where the format needs one, the track,
+the moment, the division, a round of the division already at that moment, and the calendar's room.
+An import is refused whole, with every fault it holds listed.
 
 **The calendar's room is asked by `calendar_round_refusal`,** for the rounds the division would
 hold: one catch, a stated exception (architecture.md, "A catch-all error handler"), stands aside
@@ -53,6 +55,7 @@ from leaguebot.core.models.round import (
     stored_scheduled_at,
     utc_text,
 )
+from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.rounds import track_service
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
@@ -83,9 +86,6 @@ SAVE = "save"
 
 #: `/round add` as the line names it.
 COMMAND = "/round add"
-
-#: A round refused while no season is being set up, word for word.
-NO_SETUP = "❌ No pending season setup. Run `/season setup` first."
 
 #: The reply once a league admin has discarded the stopped save of `/round add`: nothing was added.
 ADD_DISCARDED = "Nothing was added: no round was created. Run `/round add` again."
@@ -168,8 +168,10 @@ def _add_check(
         """The refusals, in the order they come, each read from the database."""
         payload = ctx.payload
         season = await seasons.get_setup_season()
-        if season is None:
-            return Verdict.refuse(NO_SETUP)
+        if season is None or season.stage is not SeasonStage.PLACEMENTS:
+            return Verdict.refuse(
+                f"❌ `{COMMAND}` can only be used while the season is in placements."
+            )
 
         try:
             fmt = RoundFormat(str(payload["format"]).upper())
@@ -207,7 +209,7 @@ def _add_check(
         )
         if division is None:
             return Verdict.refuse(
-                f"❌ Division `{payload['division_name']}` not found in pending setup."
+                f"❌ Division `{payload['division_name']}` not found in this season."
             )
         held = await seasons.get_division_rounds(division.id)
 
@@ -406,8 +408,10 @@ def _import_check(
         these are add commands, and a calendar too long for one modal is imported in two passes.
         """
         season = await seasons.get_setup_season()
-        if season is None:
-            return Verdict.refuse(NO_SETUP)
+        if season is None or season.stage is not SeasonStage.PLACEMENTS:
+            return Verdict.refuse(
+                f"❌ `{ctx.payload['source']}` can only be used while the season is in placements."
+            )
         divisions = await seasons.get_divisions(season.id)
 
         errors: list[str] = []
@@ -426,7 +430,7 @@ def _import_check(
                 )
                 if division is None:
                     errors.append(
-                        f"[{entry['name']}]: no division of that name in the pending setup."
+                        f"[{entry['name']}]: no division of that name in this season."
                     )
                     continue
                 held = await seasons.get_division_rounds_on(db, division.id)
@@ -556,7 +560,6 @@ __all__ = [
     "ADD",
     "ADD_DISCARDED",
     "IMPORT",
-    "NO_SETUP",
     "add_payload",
     "calendar_round_refusal",
     "held_rounds",

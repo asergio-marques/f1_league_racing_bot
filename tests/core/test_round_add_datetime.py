@@ -194,12 +194,12 @@ async def test_a_failed_round_save_adds_nothing(tmp_path):
         ),
         pytest.param(
             "the-division-deleted",
-            "❌ Division `Pro` not found in pending setup.",
+            "❌ Division `Pro` not found in this season.",
             id="the-division-gone-by-the-time-it-runs",
         ),
         pytest.param(
             "the-setup-deleted",
-            "❌ No pending season setup. Run `/season setup` first.",
+            "❌ `/round add` can only be used while the season is in placements.",
             id="the-setup-gone-by-the-time-it-runs",
         ),
         pytest.param(
@@ -391,13 +391,23 @@ _OVERFLOW = (
     [
         pytest.param(
             {"setup": False}, {},
-            "❌ No pending season setup. Run `/season setup` first.",
+            "❌ `/round add` can only be used while the season is in placements.",
             id="no_season_being_set_up",
         ),
         pytest.param(
+            {"raced": True}, {},
+            "❌ `/round add` can only be used while the season is in placements.",
+            id="a_season_being_raced",
+        ),
+        pytest.param(
             {"stage": "SIGNUPS"}, {},
-            "❌ Division `Pro` not found in pending setup.",
+            "❌ `/round add` can only be used while the season is in placements.",
             id="a_season_still_in_signups",
+        ),
+        pytest.param(
+            {"stage": "SIGNUPS"}, {"format": "WET"},
+            "❌ `/round add` can only be used while the season is in placements.",
+            id="a_season_still_in_signups_and_an_invalid_format",
         ),
         pytest.param(
             {}, {"format": "WET"},
@@ -429,7 +439,7 @@ _OVERFLOW = (
         ),
         pytest.param(
             {}, {"division_name": "Am"},
-            "❌ Division `Am` not found in pending setup.",
+            "❌ Division `Am` not found in this season.",
             id="an_unknown_division",
         ),
         pytest.param(
@@ -451,9 +461,10 @@ async def test_every_round_add_refusal_is_recorded(tmp_path, monkeypatch, arrang
     what was refused and why. Season #1 is being set up, in Placements, holding division Pro with
     one mystery round on 14 June 2026 at 18:00 UTC, unless the case says otherwise. The league
     manager Admin (4242) runs /round add for Pro, a mystery round on 21 June 2026 at 18:00, but
-    with one thing wrong: no season being set up; the season still in Signups, before any
-    division exists, which no stage check refuses but the division not being found does (the
-    owner's decision on #283: no stage check now); format WET; a NORMAL round with no track; a
+    with one thing wrong: no season being set up; the season approved and being raced, Pro holding
+    its one round; the season still in Signups, before any
+    division exists, which the stage check refuses before anything given is judged, alone or with
+    format WET as well (core specification, "Building a season"); format WET; a NORMAL round with no track; a
     MYSTERY round given track 12, a mystery round naming no track (core specification, "Mystery
     rounds"; #710); track Atlantis, which the bot does not know; a moment typed 14/06/2026
     18:00; division Am, which does not exist; the moment Pro's round 1 already holds; or a round the calendar template has
@@ -469,6 +480,11 @@ async def test_every_round_add_refusal_is_recorded(tmp_path, monkeypatch, arrang
     league = await setup_league(
         tmp_path, stage=stage, divisions=(("Pro", 1, 10, (_PRO_14,)),) if has_pro else (),
     )
+    if arranged.get("raced"):
+        async with get_connection(league.db_path) as db:
+            await db.execute("UPDATE seasons SET status = 'ACTIVE', stage = 'ONGOING'")
+            await db.execute("UPDATE divisions SET status = 'ACTIVE'")
+            await db.commit()
     if "overflow" in arranged:
         monkeypatch.setattr(
             league.bot.image_drawing, "round_capacity_problem",

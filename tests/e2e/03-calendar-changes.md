@@ -129,8 +129,8 @@ are never judged.
 6. **Do:** `/round add division_name:Division 1 format:NORMAL scheduled_at:<YEAR+1>-03-29T20:00:00 track:12`
 
    **Expect:**
-   - **Reply:** ``❌ No pending season setup. Run `/season setup` first.``
-   - **Log:** ``⛔ `/round add` refused for <you> — No pending season setup. Run `/season setup` first.``
+   - **Reply:** ``❌ `/round add` can only be used while the season is in placements.``
+   - **Log:** ``⛔ `/round add` refused for <you> — `/round add` can only be used while the season is in placements.``
 
 7. **A paste the form cannot read is refused first, whatever the season.** **Do:**
    `/round add-bulk division_name:Division 1`. In the form **Add rounds in bulk**, paste into
@@ -161,8 +161,8 @@ are never judged.
    ```
 
    **Expect:**
-   - **Reply:** ``❌ No pending season setup. Run `/season setup` first.``
-   - **Log:** ``⛔ the “Add rounds in bulk” form refused for <you> — No pending season setup. Run `/season setup` first.``
+   - **Reply:** ``❌ `/round add-bulk` can only be used while the season is in placements.``
+   - **Log:** ``⛔ the “Add rounds in bulk” form refused for <you> — `/round add-bulk` can only be used while the season is in placements.``
 
 9. **Do:** `/round delete division_name:Division 1 round_number:3`
 
@@ -176,7 +176,7 @@ are never judged.
 
     | Do | Reply |
     |---|---|
-    | `/division add name:Division 3 role:@Division 2 tier:3` | ``❌ No pending season setup. Run `/season setup` first.`` |
+    | `/division add name:Division 3 role:@Division 2 tier:3` | ``⛔ Divisions can only be added while the season is in placements — once its configuration is confirmed and its signup window has closed.`` |
     | `/division duplicate source_name:Division 2 new_name:Division 3 role:@Division 2 tier:3 day_offset:7` | ``❌ `/division duplicate` can only be used while the season is in placements.`` |
     | `/division rename current_name:Division 2 new_name:Division Two` | ``❌ `/division rename` can only be used while the season is in placements.`` |
     | `/division amend name:Division 2` | ``❌ Provide at least one of: `new_name`, `tier`, `role`.`` |
@@ -184,7 +184,7 @@ are never judged.
     | `/division delete name:Division 2` | ``❌ `/division delete` can only be used while the season is in placements.`` |
 
     **Expect**, for each row: the **Reply** the table gives, and a **Log** line
-    ``⛔ `<the command, e.g. /division rename>` refused for <you> — <the reply without its ❌>``.
+    ``⛔ `<the command, e.g. /division rename>` refused for <you> — <the reply without its ❌ or ⛔>``.
     The empty `/division amend` is refused for its missing fields before the season is looked at
     (`division_edit_changes._amend_check`).
 

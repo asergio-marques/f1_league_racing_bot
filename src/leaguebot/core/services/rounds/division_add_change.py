@@ -9,13 +9,14 @@ division is added: its rounds are the commands that add rounds'.
 (`season_setup_change.py`): a league admin exists to discard the job and clear the stop.
 
 **Every refusal is the check's**, judged at the ask and again as the change starts, in the league's
-log channel either time, in the order a manager has always met them: no season being set up, a
-season not yet in Placements, a tier below 1, a name the league's rules refuse, a name the season
-holds already (compared as Python lowercases it, so that an accented letter's case is judged too),
-and a tier the season holds already. The second of two adds of one name or tier, asked together, is
-thus refused as it starts, in the words it would have met at the ask. The schema holds the name
-once per season without regard to ASCII case as the backstop (`001_baseline.sql`): SQLite folds no
-other letter, so a name differing in an accented letter's case reaches the check alone.
+log channel either time, in the order a manager has always met them: a season not yet in
+Placements (no season being set up reads the same), a tier below 1, a name the league's rules
+refuse, a name the season holds already (compared as Python lowercases it, so that an accented
+letter's case is judged too), and a tier the season holds already. The second of two adds of one
+name or tier, asked together, is thus refused as it starts, in the words it would have met at the
+ask. The schema holds the name once per season without regard to ASCII case as the backstop
+(`001_baseline.sql`): SQLite folds no other letter, so a name differing in an accented letter's
+case reaches the check alone.
 """
 
 from __future__ import annotations
@@ -60,10 +61,8 @@ SAVE = "save"
 #: The command as the line names it.
 COMMAND = "/division add"
 
-#: `/division add` refused while no season is being set up, word for word.
-NO_SETUP = "❌ No pending season setup. Run `/season setup` first."
-
-#: `/division add` refused before Placements, word for word.
+#: `/division add` refused with no season in Placements, word for word: no season at all, one not
+#: yet in Placements, and one already raced all read the same.
 NOT_PLACEMENTS = (
     "⛔ Divisions can only be added while the season is in placements — "
     "once its configuration is confirmed and its signup window has closed."
@@ -77,9 +76,7 @@ def _check(seasons: "SeasonService") -> Callable[[CheckContext], Awaitable[Verdi
     async def check(ctx: CheckContext) -> Verdict:
         """The refusals, in the order they come, each read from the database."""
         season = await seasons.get_setup_season()
-        if season is None:
-            return Verdict.refuse(NO_SETUP)
-        if season.stage is not SeasonStage.PLACEMENTS:
+        if season is None or season.stage is not SeasonStage.PLACEMENTS:
             return Verdict.refuse(NOT_PLACEMENTS)
         name, tier = str(ctx.payload["name"]), int(ctx.payload["tier"])
         refusal = validate_division_tier(tier, [])
@@ -91,7 +88,7 @@ def _check(seasons: "SeasonService") -> Callable[[CheckContext], Awaitable[Verdi
         held = await seasons.get_divisions(season.id)
         if any(d.name.lower() == name.lower() for d in held):
             return Verdict.refuse(
-                f"❌ A division named **{name}** already exists in this setup."
+                f"❌ A division named **{name}** already exists in this season."
             )
         refusal = validate_division_tier(tier, [d.tier for d in held])
         if refusal is not None:
@@ -183,4 +180,4 @@ def division_add_change(
     )
 
 
-__all__ = ["DISCARDED", "KIND", "NO_SETUP", "NOT_PLACEMENTS", "division_add_change"]
+__all__ = ["DISCARDED", "KIND", "NOT_PLACEMENTS", "division_add_change"]

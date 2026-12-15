@@ -216,7 +216,7 @@ async def test_a_division_that_fails_rejects_the_others_too(tmp_path):
     assert await round_rows(league.db_path, "Am") == []
 
 
-async def test_a_division_not_in_the_setup(tmp_path):
+async def test_a_division_not_in_the_season(tmp_path):
     """Season #1 in Placements, Pro alone. The manager runs `/round add-bulk` for Elite and pastes
     one round. They are refused, the season having no division Elite, and nothing is asked of the
     change queue."""
@@ -226,7 +226,7 @@ async def test_a_division_not_in_the_setup(tmp_path):
 
     asked = await _imported(league, "bulk", _paste(14), division="Elite")
 
-    assert said(asked) == [_rejected("[Elite]: no division of that name in the pending setup.")]
+    assert said(asked) == [_rejected("[Elite]: no division of that name in this season.")]
     assert await _nothing_asked(league)
 
 
@@ -476,7 +476,7 @@ async def test_a_failed_import_save_adds_nothing(tmp_path, form, value, command)
         ),
         pytest.param(
             "the-division-deleted",
-            "[Pro]: no division of that name in the pending setup.",
+            "[Pro]: no division of that name in this season.",
             id="the-division-gone-by-the-time-it-runs",
         ),
         pytest.param(
@@ -500,8 +500,8 @@ async def test_an_import_is_judged_again_as_it_starts(tmp_path, monkeypatch, mea
     first; Pro is deleted; the season being set up is deleted; or the image module's drawing
     comes to say the calendar template draws two rounds. Then the queue runs. The import is
     refused as it starts, in the words of the ask, its reply updated to them: the rejection naming
-    the clash, the division not found, or the calendar full, or "❌ No pending season setup. Run
-    `/season setup` first.". After the clash Pro holds rounds on 14, 21 and 28 June, the 21 June
+    the clash, the division not found, or the calendar full, or "❌ `/round add-bulk` can only be used
+    while the season is in placements.". After the clash Pro holds rounds on 14, 21 and 28 June, the 21 June
     round the mystery round `/round add` added; after the calendar full, its rounds of 14 and 28
     June; where Pro or the setup was deleted, no round. Only the clash case has an audit entry,
     `/round add`'s; the log channel holds that one's success line, where it ran, then a refusal
@@ -542,7 +542,7 @@ async def test_an_import_is_judged_again_as_it_starts(tmp_path, monkeypatch, mea
     await run_queue(league.bot)
 
     reply = (_rejected(problem) if problem is not None
-             else "❌ No pending season setup. Run `/season setup` first.")
+             else "❌ `/round add-bulk` can only be used while the season is in placements.")
     assert last_said(asked) == reply
     held = [at for _, _, _, at in await round_rows(league.db_path, "Pro")]
     if meanwhile in ("the-division-deleted", "the-setup-deleted"):
@@ -557,7 +557,7 @@ async def test_an_import_is_judged_again_as_it_starts(tmp_path, monkeypatch, mea
     assert len(lines) == added + 1
     assert all("| /round add | Success" in line for line in lines[:added])
     assert lines[-1].startswith(f"⛔ {FORMS['bulk']} refused for {NAMED} — ")
-    assert (problem or "No pending season setup") in lines[-1]
+    assert (problem or "`/round add-bulk` can only be used while the season is in placements.") in lines[-1]
     assert await stopped_job(league.db_path) is None
 
 

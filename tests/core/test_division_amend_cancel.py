@@ -622,7 +622,7 @@ async def _approve_the_season(db) -> None:
         ),
         pytest.param(
             "amend", {"tier": 3}, _amend_am_to_tier_3, None,
-            "⛔ A division with tier **3** already exists in this setup.",
+            "⛔ A division with tier **3** already exists in this season.",
             [("Pro", 1, 555), ("Am", 3, 556)], [_amend_line("Am", "tier: 3 (was 2)")],
             id="amend-a-second-amendment-onto-the-same-tier",
         ),
@@ -886,7 +886,7 @@ async def test_every_division_rename_and_amend_refusal_is_recorded(
         pytest.param(-1, "⛔ Tier must be 1 or higher.", id="negative"),
         pytest.param(
             2,
-            "⛔ A division with tier **2** already exists in this setup.",
+            "⛔ A division with tier **2** already exists in this season.",
             id="another_divisions_tier",
         ),
     ],
@@ -1040,6 +1040,14 @@ def test_division_rename_describes_itself_as_a_placements_command():
     only)": a season being set up but not yet in Placements refuses it."""
     assert DivisionCog.division_rename.description == (
         "Rename a division while the season is in placements."
+    )
+
+
+def test_division_delete_describes_itself_by_the_season():
+    """No season has a stage called a "pending setup", so the description Discord shows a manager
+    beside `/division delete` names the season the division is removed from."""
+    assert DivisionCog.division_delete.description == (
+        "Remove a division and all its rounds from the season."
     )
 
 

@@ -287,15 +287,17 @@ async def test_a_failed_division_save_adds_nothing(tmp_path):
     "meanwhile, reply",
     [
         pytest.param(
-            ("am", 3), "❌ A division named **am** already exists in this setup.",
+            ("am", 3), "❌ A division named **am** already exists in this season.",
             id="a-second-add-of-the-same-name",
         ),
         pytest.param(
-            ("Rookie", 2), "⛔ A division with tier **2** already exists in this setup.",
+            ("Rookie", 2), "⛔ A division with tier **2** already exists in this season.",
             id="a-second-add-at-the-same-tier",
         ),
         pytest.param(
-            None, "❌ No pending season setup. Run `/season setup` first.",
+            None,
+            "⛔ Divisions can only be added while the season is in placements — once "
+            "its configuration is confirmed and its signup window has closed.",
             id="the-setup-gone-by-the-time-it-runs",
         ),
     ],
@@ -601,13 +603,13 @@ async def _approve_the_season(db) -> None:
         ),
         pytest.param(
             ("Am", 2), None, _delete_pro,
-            "❌ Division `Pro` not found in pending setup.",
+            "❌ Division `Pro` not found in this season.",
             [], [],
             id="the-source-deleted",
         ),
         pytest.param(
             ("Am", 2), None, _replace_pro,
-            "❌ Division `Pro` not found in pending setup.",
+            "❌ Division `Pro` not found in this season.",
             [("Pro", 3, 11)], [],
             id="the-source-deleted-and-another-given-its-name",
         ),
@@ -718,6 +720,12 @@ def test_division_duplicate_describes_itself_as_a_placements_command():
     )
 
 
+def test_division_add_describes_itself_by_the_season():
+    """No season has a stage called a "pending setup", so the description Discord shows a manager
+    beside `/division add` names the season the division is added to."""
+    assert DivisionCog.division_add.description == "Add a division to the season."
+
+
 # ---------------------------------------------------------------------------
 # The warnings a shifted calendar earns
 # ---------------------------------------------------------------------------
@@ -794,7 +802,7 @@ async def test_two_rounds_shifted_onto_one_datetime_are_warned_about(tmp_path):
         pytest.param(0, "⛔ Tier must be 1 or higher.", id="zero"),
         pytest.param(-1, "⛔ Tier must be 1 or higher.", id="negative"),
         pytest.param(
-            2, "⛔ A division with tier **2** already exists in this setup.", id="taken"
+            2, "⛔ A division with tier **2** already exists in this season.", id="taken",
         ),
     ],
 )
@@ -893,8 +901,15 @@ _MENTION = "<@123456789012345678>"
     [
         pytest.param(
             {"stage": None}, {},
-            "❌ No pending season setup. Run `/season setup` first.",
+            "⛔ Divisions can only be added while the season is in placements — once "
+            "its configuration is confirmed and its signup window has closed.",
             id="no_season_being_set_up",
+        ),
+        pytest.param(
+            {"raced": True}, {},
+            "⛔ Divisions can only be added while the season is in placements — once "
+            "its configuration is confirmed and its signup window has closed.",
+            id="a_season_being_raced",
         ),
         *(
             pytest.param(
@@ -919,12 +934,12 @@ _MENTION = "<@123456789012345678>"
         ),
         pytest.param(
             {}, {"name": "pRO"},
-            "❌ A division named **pRO** already exists in this setup.",
+            "❌ A division named **pRO** already exists in this season.",
             id="a_name_already_taken",
         ),
         pytest.param(
             {"divisions": (("Élite", 1, 10),)}, {"name": "éLITE"},
-            "❌ A division named **éLITE** already exists in this setup.",
+            "❌ A division named **éLITE** already exists in this season.",
             id="a_name_already_taken_but_for_the_case_of_an_accented_letter",
         ),
     ],
@@ -932,7 +947,8 @@ _MENTION = "<@123456789012345678>"
 async def test_every_other_division_add_refusal_is_recorded(tmp_path, arranged, asked, reply):
     """Season #1 is being set up, in placements, holding division Pro at tier 1, unless the case
     says otherwise. The league manager Admin (4242) adds division Am at tier 2, but with one thing
-    wrong: no season being set up; the season still in configuration, waiting or signups; a
+    wrong: no season being set up; the season approved and being raced, Pro in it; the season
+    still in configuration, waiting or signups; a
     member's mention as the name; an emoji in the name; the name pRO, which Pro already holds
     (division lookup is case-insensitive everywhere else, so "pRO" and "Pro" would be the same
     ambiguity with none of the refusal); or, the season holding Élite in place of Pro, the name
@@ -947,6 +963,11 @@ async def test_every_other_division_add_refusal_is_recorded(tmp_path, arranged, 
     league = await _setup_league(
         tmp_path, stage=arranged.get("stage", "PLACEMENTS"), divisions=divisions
     )
+    if arranged.get("raced"):
+        async with get_connection(league.db_path) as db:
+            await db.execute("UPDATE seasons SET status = 'ACTIVE', stage = 'ONGOING'")
+            await db.execute("UPDATE divisions SET status = 'ACTIVE'")
+            await db.commit()
     asked_for = {"name": "Am", "tier": 2, **asked}
     interaction = await _ask_add(league, asked_for["name"], asked_for["tier"])
 
@@ -967,7 +988,7 @@ async def test_every_other_division_add_refusal_is_recorded(tmp_path, arranged, 
         ),
         pytest.param(
             {}, {"source": "Rookie"},
-            "❌ Division `Rookie` not found in pending setup.",
+            "❌ Division `Rookie` not found in this season.",
             id="an_unknown_source",
         ),
         pytest.param(

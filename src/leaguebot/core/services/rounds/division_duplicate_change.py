@@ -101,18 +101,18 @@ def _check(seasons: "SeasonService") -> Callable[[CheckContext], Awaitable[Verdi
                 f"❌ `{COMMAND}` can only be used while the season is in placements."
             )
         tier, new_name = int(payload["tier"]), str(payload["new_name"])
-        refusal = validate_division_tier(tier, [], within="season")
+        refusal = validate_division_tier(tier, [])
         if refusal is not None:
             return Verdict.refuse(f"⛔ {refusal}")
         held = await seasons.get_divisions(season.id)
         if all(d.id != payload["division_id"] for d in held):
-            return Verdict.refuse(f"❌ Division `{payload['division']}` not found in pending setup.")
+            return Verdict.refuse(f"❌ Division `{payload['division']}` not found in this season.")
         refusal = validate_division_name(new_name)
         if refusal is not None:
             return Verdict.refuse(f"❌ {refusal}")
         if any(d.name.lower() == new_name.lower() for d in held):
             return Verdict.refuse(f"❌ A division named **{new_name}** already exists.")
-        refusal = validate_division_tier(tier, [d.tier for d in held], within="season")
+        refusal = validate_division_tier(tier, [d.tier for d in held])
         if refusal is not None:
             return Verdict.refuse(f"⛔ {refusal}")
         # The shifted moments are worked out here for the error they may raise: an offset that

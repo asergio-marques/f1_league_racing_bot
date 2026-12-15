@@ -1,11 +1,11 @@
 """RoundCog — the /round command group.
 
 Commands:
-  /round add      — add a round to pending setup (auto-numbered by date)
+  /round add      — add a round to the season, in placements (auto-numbered by date)
   /round add-bulk — add many rounds to one division from a pasted list
   /round add-xml  — add rounds to one or more divisions from XML
   /round amend    — amend a round's track, format or date
-  /round delete   — remove a round and renumber (setup only)
+  /round delete   — remove a round and renumber, in placements
   /round cancel   — cancel a round in the active season
   /round rearm    — arm a round's, or a division's, timed work again (league manager)
 """
@@ -250,7 +250,7 @@ class RoundCog(commands.Cog):
 
     @round.command(
         name="add-bulk",
-        description="Add many rounds to one division from a pasted list (setup only).",
+        description="Add many rounds to one division from a pasted list (placements only).",
     )
     @app_commands.describe(division_name="Division these rounds belong to")
     @league_manager_only
@@ -267,7 +267,7 @@ class RoundCog(commands.Cog):
 
     @round.command(
         name="add-xml",
-        description="Add rounds to one or more divisions from XML (setup only).",
+        description="Add rounds to one or more divisions from XML (placements only).",
     )
     @league_manager_only
     async def round_add_xml(self, interaction: discord.Interaction) -> None:
@@ -527,7 +527,7 @@ class RoundCog(commands.Cog):
 
     @round.command(
         name="delete",
-        description="Remove a round from pending setup and renumber siblings.",
+        description="Remove a round from the season and renumber siblings.",
     )
     @app_commands.describe(
         division_name="Name of the division containing this round",

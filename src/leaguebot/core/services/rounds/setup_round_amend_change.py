@@ -19,9 +19,10 @@ save writes nothing, answers in the check's words and goes on.
 as the change is asked for (`ChangeType.fill`), and judged by their ids from then on, so that a
 round deleted meanwhile, which renumbers its division, is refused as it starts and the round that
 now bears its number is never amended in its place. Every refusal is the check's, judged at the ask
-and again as the change starts, in the league's log channel either time: no season being set up,
-the division, the round, the track, the moment, the format, a mystery round needing no track, and
-a moment another round of the division already holds (the round's own is not a clash).
+and again as the change starts, in the league's log channel either time: a season gone by the time
+it runs, a season not yet in Placements, the division, the round, the track, the moment, the
+format, a mystery round needing no track, and a moment another round of the division already holds
+(the round's own is not a clash).
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ from leaguebot.core.models.round import (
     RoundFormat,
     stored_scheduled_at,
 )
+from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.rounds import track_service
 from leaguebot.core.services.rounds.amendment_rules_service import (
     amendment_changes_nothing,
@@ -60,7 +62,6 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
 )
 from leaguebot.core.services.rounds.round_add_changes import (
-    NO_SETUP,
     held_rounds,
     round_models,
     saved_result,
@@ -83,7 +84,7 @@ ROUND_AMEND_SETUP = "core.round_amend"
 SAVE = "save"
 
 #: `/round amend` of a setup round as the line names it.
-COMMAND = "/round amend (pending)"
+COMMAND = "/round amend"
 
 def amend_payload(
     division_name: str, round_number: int, track: str, scheduled_at: str, format: str
@@ -191,21 +192,25 @@ def _check(seasons: SeasonService) -> Callable[[CheckContext], Awaitable[Verdict
         payload = ctx.payload
         season = await seasons.get_setup_season()
         if season is None:
-            return Verdict.refuse(NO_SETUP)
+            return Verdict.refuse("❌ The season is no longer in placements.")
+        if season.stage is not SeasonStage.PLACEMENTS:
+            return Verdict.refuse(
+                f"❌ `{COMMAND}` can only be used once the season is in placements."
+            )
         division = next(
             (d for d in await seasons.get_divisions(season.id) if d.id == payload["division_id"]),
             None,
         )
         if division is None:
             return Verdict.refuse(
-                f"❌ Division `{payload['division_name']}` not found in pending setup."
+                f"❌ Division `{payload['division_name']}` not found in this season."
             )
         held = await seasons.get_division_rounds(division.id)
         rnd = next((r for r in held if r.id == payload["round_id"]), None)
         if rnd is None:
             return Verdict.refuse(
                 f"❌ Round {payload['round_number']} not found in division "
-                f"`{payload['division_name']}` of the pending setup."
+                f"`{payload['division_name']}`."
             )
 
         async with get_connection(ctx.db_path) as db:

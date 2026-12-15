@@ -1250,7 +1250,7 @@ def _a_season_in_configuration(cog):
         ),
         pytest.param(
             _no_setup,
-            "❌ No pending season setup. Run `/season setup` first.",
+            "❌ There is no season being set up. `/season setup` begins one.",
             id="no_season_being_set_up",
         ),
         pytest.param(

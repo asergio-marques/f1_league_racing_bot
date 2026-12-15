@@ -99,7 +99,7 @@ def _success_line(number: int, division: str, *changed: str) -> str:
     """The line in the log channel, word for word: *number* is the round's number after
     renumbering, and *changed* each field changed, in words, with the value it replaced."""
     return (
-        f"{NAMED} | /round amend (pending) | Success\n"
+        f"{NAMED} | /round amend | Success\n"
         f"  division: {division}\n"
         f"  round: {number}"
         + "".join(f"\n  {line}" for line in changed)
@@ -297,22 +297,22 @@ async def test_a_failed_setup_round_amendment_changes_nothing(tmp_path):
     [
         pytest.param(
             "the-round-deleted",
-            "❌ Round 1 not found in division `Pro` of the pending setup.",
+            "❌ Round 1 not found in division `Pro`.",
             id="the-round-gone-by-the-time-it-runs",
         ),
         pytest.param(
             "the-division-deleted",
-            "❌ Division `Pro` not found in pending setup.",
+            "❌ Division `Pro` not found in this season.",
             id="the-division-gone-by-the-time-it-runs",
         ),
         pytest.param(
             "the-setup-deleted",
-            "❌ No pending season setup. Run `/season setup` first.",
+            "❌ The season is no longer in placements.",
             id="the-setup-gone-by-the-time-it-runs",
         ),
         pytest.param(
             "the-season-approved",
-            "❌ No pending season setup. Run `/season setup` first.",
+            "❌ The season is no longer in placements.",
             id="the-season-approved-by-the-time-it-runs",
         ),
         pytest.param(
@@ -511,7 +511,7 @@ async def test_a_setup_round_amended_to_what_stands_changes_nothing(
     assert await round_rows(league.db_path, "Pro") == before
     assert await audit_rows(league.db_path) == []
     assert await log_lines(league) == [
-        f"{NAMED} | /round amend (pending) | Nothing changed\n"
+        f"{NAMED} | /round amend | Nothing changed\n"
         "  division: Pro\n"
         f"  round: {round_number}\n"
         "  reason: the values given are the ones it holds"
@@ -527,12 +527,12 @@ async def test_a_setup_round_amended_to_what_stands_changes_nothing(
         ),
         pytest.param(
             {"division_name": "Nowhere", "track": "Silverstone Circuit"},
-            "❌ Division `Nowhere` not found in pending setup.",
+            "❌ Division `Nowhere` not found in this season.",
             id="an-unknown-division",
         ),
         pytest.param(
             {"round_number": 9, "track": "Silverstone Circuit"},
-            "❌ Round 9 not found in division `Pro` of the pending setup.",
+            "❌ Round 9 not found in division `Pro`.",
             id="an-unknown-round",
         ),
         pytest.param(
@@ -600,4 +600,25 @@ async def test_every_setup_round_amendment_refusal_is_recorded(tmp_path, asked, 
     assert said(interaction) == [reply]
     assert await change_rows(league.db_path) == []
     assert await round_rows(league.db_path, "Pro") == before
+    assert await log_lines(league) == [refusal_line(WHAT, reply)]
+
+
+@pytest.mark.parametrize("stage", ["CONFIGURATION", "WAITING", "SIGNUPS"])
+async def test_a_setup_round_amendment_before_placements_is_refused_and_recorded(tmp_path, stage):
+    """The core specification's "Building a season": a season's calendar is built only while it is
+    in Placements. Season #1 is being set up, in Configuration, Waiting or Signups, and holds no
+    division yet. The league manager Admin (4242) runs `/round amend` for Pro's round 1, moving it
+    to the Silverstone Circuit. The amendment is refused for the stage before anything it names is
+    looked for: the manager gets "❌ `/round amend` can only be used once the season is in
+    placements." and nothing else, nothing is asked of the change queue, and the log channel gets
+    exactly one line, "⛔ `/round amend` refused for Admin (`<@4242>`) — " and those words."""
+    from tests.support.change_queue import change_rows
+    from tests.support.settings_league import log_lines, said
+
+    reply = "❌ `/round amend` can only be used once the season is in placements."
+    league = await setup_league(tmp_path, stage=stage)
+    interaction = await _ask(league, track="Silverstone Circuit")
+
+    assert said(interaction) == [reply]
+    assert await change_rows(league.db_path) == []
     assert await log_lines(league) == [refusal_line(WHAT, reply)]
