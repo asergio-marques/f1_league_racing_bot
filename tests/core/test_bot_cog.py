@@ -2745,7 +2745,6 @@ async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatc
     assert "gateway lost" not in last
 
 
-
 async def test_a_clean_up_cut_short_leaves_the_progress_message_naming_where_it_stopped(
     tmp_path, monkeypatch
 ):
