@@ -359,8 +359,9 @@ async def test_it_is_judged_again_as_it_starts(league, meanwhile):
     command for Racer with true and is acknowledged; before the queue runs it, test mode is
     switched off, or Racer's profile is deleted. The change judges again as it starts and is
     refused: nothing is saved or audited, Admin's reply becomes the refusal the command gives at
-    the ask, word for word (with the profile gone, "No driver found for `4242`. Give a mention of
-    any account the driver has held.", the one wording the league sees for that fault), the log channel takes that refusal as its only line, and the
+    the ask, word for word (with the profile gone, "No driver found for `<@4242>`. Give a mention
+    of any account the driver has held.", naming Racer by the mention typed, the one wording the
+    league sees for that fault), the log channel takes that refusal as its only line, and the
     queue is not stopped."""
     await _seed_racer(league.db_path, former=False)
     interaction = _asks(league)
@@ -375,7 +376,7 @@ async def test_it_is_judged_again_as_it_starts(league, meanwhile):
         await db.commit()
     await run_queue(league.bot)
 
-    refusal = _NOT_IN_TEST_MODE if meanwhile == "test mode turned off" else _no_driver(RACER)
+    refusal = _NOT_IN_TEST_MODE if meanwhile == "test mode turned off" else _no_driver(f"<@{RACER}>")
     assert last_said(interaction) == refusal
     assert await _flags(league.db_path) == ([False] if meanwhile == "test mode turned off" else [])
     assert await audit_rows(league.db_path) == []
