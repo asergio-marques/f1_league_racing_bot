@@ -870,8 +870,8 @@ async def _appeals_in_hand(league: ReviewLeague, how: str) -> None:
         ("review", "✅ Approve"),
         ("review", "Remove #1"),
         ("clear", "\U0001f5d1\ufe0f Clear and proceed with no corrections"),
-        ("question", "✏️ Make Changes"),
-        ("question", "✅ Approve"),
+        pytest.param("question", "✏️ Make Changes"),
+        pytest.param("question", "✅ Approve"),
     ],
 )
 async def test_every_appeals_control_refuses_while_the_appeals_are_being_approved(

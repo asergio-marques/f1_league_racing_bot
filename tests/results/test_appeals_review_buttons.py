@@ -366,8 +366,10 @@ MANAGER_ONLY = [
     (ApprovalView, "approve_btn"),
     (AppealsReviewView, "add_correction_btn"),
     (AppealsReviewView, "no_changes_btn"),
-    (APPEALS_APPROVAL, "make_changes_btn"),
-    (APPEALS_APPROVAL, "approve_btn"),
+    *(
+        pytest.param(APPEALS_APPROVAL, button)
+        for button in ("make_changes_btn", "approve_btn")
+    ),
 ]
 
 
@@ -978,8 +980,10 @@ async def test_every_refused_press_of_the_appeals_review_is_recorded(
     [
         *(("review", label) for label in [*_APPEALS_BUTTONS, "Remove #1"]),
         ("clear", _APPEALS_CLEAR),
-        ("approval", "✏️ Make Changes"),
-        ("approval", "✅ Approve"),
+        *(
+            pytest.param("approval", label)
+            for label in ["✏️ Make Changes", "✅ Approve"]
+        ),
     ],
 )
 async def test_every_appeals_control_refuses_once_the_appeals_are_approved(
