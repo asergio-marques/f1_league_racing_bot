@@ -1,9 +1,9 @@
 """DivisionCog — the /division command group.
 
 Commands:
-  /division add              — add a division to pending setup
+  /division add              — add a division to the season, in placements
   /division duplicate        — copy a division with datetime offset, in placements
-  /division delete           — remove a division from pending setup
+  /division delete           — remove a division from the season, in placements
   /division rename           — rename a division while the season is in placements
   /division amend            — amend a division's name, tier or role while the season is in placements
   /division cancel           — cancel a division in the active season
@@ -46,7 +46,7 @@ class DivisionCog(commands.Cog):
 
     @division.command(
         name="add",
-        description="Add a division to the pending season setup.",
+        description="Add a division to the season.",
     )
     @app_commands.describe(
         name="Division name",
@@ -106,7 +106,7 @@ class DivisionCog(commands.Cog):
 
     @division.command(
         name="delete",
-        description="Remove a division and all its rounds from pending setup.",
+        description="Remove a division and all its rounds from the season.",
     )
     @app_commands.describe(name="Name of the division to delete")
     @league_admin_only
