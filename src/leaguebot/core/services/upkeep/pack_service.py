@@ -18,6 +18,12 @@ only core's own: the team roles, the review prompts, the server's roles, hub and
 divisions' lineup and calendar message ids, with the queued messages, which are the framework's
 and cleared through it.
 
+**The refusals are judged in one order, the queue's job first.** `refusal_in_hand` hands back the
+one refusal that applies, and both `what_stops_a_pack` (read-only, for the command and the press)
+and `pack` (in its transaction) take it from there, so no caller picks an order of its own. The
+job comes first because a season whose ending is queued would otherwise be told to run a command
+that the queue itself refuses until the job has finished.
+
 **Refused while the league has a current season**: a season in any stage short of completed or
 cancelled, which is read off the lifecycle `stage` rather than the coarser `status`. A current
 season's divisions are built on this server's roles and channels, and a league does not pack up and
@@ -96,7 +102,8 @@ KEPT_JOB_IDS = "kept_job_ids"
 class PackRefused(Exception):
     """The pack is refused, for one of two reasons the command words for the admin.
 
-    The league has a current season: *season_number* and *stage* say which. Or the queue
+    The league has a current season: *season_number* and *stage* say which, the stage as the
+    service parsed it where it read it (None for a season with no stage). Or the queue
     holds a job: *job_id* is the job the pack would wait on, *lane* the lane it is on, and
     *stopped* says it failed and holds that lane until Retry or Discard. The other pair is then
     None (or False).
@@ -105,7 +112,7 @@ class PackRefused(Exception):
     def __init__(
         self,
         season_number: int | None = None,
-        stage: str | None = None,
+        stage: SeasonStage | None = None,
         *,
         job_id: int | None = None,
         stopped: bool = False,
@@ -119,7 +126,9 @@ class PackRefused(Exception):
         if job_id is not None:
             super().__init__(f"the queue holds job #{job_id}" + (" (stopped)" if stopped else ""))
         else:
-            super().__init__(f"season {season_number} is current (stage {stage})")
+            super().__init__(
+                f"season {season_number} is current (stage {stage.value if stage else None})"
+            )
 
 
 @dataclass(frozen=True)
@@ -132,8 +141,13 @@ class PackResult:
     scheduled_jobs: int
 
 
-async def current_season(db) -> tuple[int, str | None] | None:
-    """The league's current season as (number, stage), or None where it has none."""
+async def current_season(db) -> tuple[int, SeasonStage | None] | None:
+    """The league's current season as (number, stage), or None where it has none.
+
+    The stage is parsed here, where it is read, so that no caller parses a stored value: it is
+    None for a season with no stage, which only a damaged database gives. A stored stage that is
+    no stage fails here, as a fault.
+    """
     placeholders = ",".join("?" for _ in _FINISHED_STAGES)
     cursor = await db.execute(
         f"SELECT season_number, stage FROM seasons "
@@ -142,22 +156,40 @@ async def current_season(db) -> tuple[int, str | None] | None:
         _FINISHED_STAGES,
     )
     row = await cursor.fetchone()
-    return None if row is None else (int(row["season_number"]), row["stage"])
+    if row is None:
+        return None
+    stage = row["stage"]
+    return int(row["season_number"]), None if stage is None else SeasonStage(stage)
+
+
+async def refusal_in_hand(db, *, passing_over: Collection[str] = ()) -> PackRefused | None:
+    """The one refusal a pack meets on *db*, or None where nothing stops it.
+
+    The job the pack would wait on is judged before the current season: with the season's own
+    ending queued, the season's refusal would name a command the queue refuses until the job has
+    finished. The one place the order is decided; `pack` raises what it hands back.
+    """
+    job = await pending_job_on(db, passing_over=passing_over)
+    if job is not None:
+        return PackRefused(job_id=job[0], stopped=job[1], lane=job[2])
+    season = await current_season(db)
+    if season is not None:
+        return PackRefused(*season)
+    return None
 
 
 async def what_stops_a_pack(
     db_path: str, *, passing_over: Collection[str] = ()
-) -> tuple[tuple[int, str | None] | None, tuple[int, bool, str] | None]:
-    """The refusals a pack would meet, read-only, on a connection of its own: the current
-    season as (number, stage) and the job it would wait on as (number, stopped, lane), each
-    None where nothing stops it.
+) -> PackRefused | None:
+    """The refusal a pack would meet, read-only, on a connection of its own, as `pack` would
+    raise it, or None where nothing stops it: the job it would wait on, else the current season.
 
-    `/bot pack` asks these before it writes its log line, which the pack would clear. The pack
+    `/bot pack` asks this before it writes its log line, which the pack would clear. The pack
     asks again inside its own transaction. *passing_over* is the key its own panel's open note
     was asked under, which holds nothing while still queued (`pending_job_on`).
     """
     async with get_connection(db_path) as db:
-        return await current_season(db), await pending_job_on(db, passing_over=passing_over)
+        return await refusal_in_hand(db, passing_over=passing_over)
 
 
 #: The settings a league set that pack clears from `server_configs`, as the audit names them.
@@ -209,14 +241,14 @@ async def pack(
 ) -> PackResult:
     """Clear everything tied to this server and free the claim. Raises `PackRefused`.
 
-    The refusals are judged in the transaction that clears the server, so that no change can
-    start between the judging and the clear. *bot_packed* is the bot's hook for the modules' own
-    clear, called once on the pack's connection, after the refusals and before the claim is
-    released; the catch of `PackRefused` in `BotCog._pack`, the handler of the panel's press,
-    holds that hook, which is harmless because `PackRefused` is raised by this module alone, so
-    no hook's fault can be taken for it. A part hands back the ids of the scheduled jobs it keeps
-    under `KEPT_JOB_IDS`; the pack clears every other scheduled job, and keeps the union of what
-    the parts handed back.
+    The refusals, the queue's job before the season (`refusal_in_hand`), are judged in the
+    transaction that clears the server, so that no change can start between the judging and the
+    clear. *bot_packed* is the bot's hook for the modules' own clear, called once on the pack's
+    connection, after the refusals and before the claim is released; the catch of `PackRefused`
+    in `BotCog._pack`, the handler of the panel's press, holds that hook, which is harmless
+    because `PackRefused` is raised by this module alone, so no hook's fault can be taken for
+    it. A part hands back the ids of the scheduled jobs it keeps under `KEPT_JOB_IDS`; the pack
+    clears every other scheduled job, and keeps the union of what the parts handed back.
 
     *in_memory_state_cleared*, the bot's hook for the clear, where given with *queue*, has its
     in-memory league state dropped too; the command passes both, the queue being handed on to
@@ -229,12 +261,9 @@ async def pack(
     async with get_connection(db_path) as db:
         await db.execute("BEGIN IMMEDIATE")
         try:
-            season = await current_season(db)
-            if season is not None:
-                raise PackRefused(*season)
-            job = await pending_job_on(db, passing_over=passing_over)
-            if job is not None:
-                raise PackRefused(job_id=job[0], stopped=job[1], lane=job[2])
+            refusal = await refusal_in_hand(db, passing_over=passing_over)
+            if refusal is not None:
+                raise refusal
             await drop_queued_on(db, passing_over)
 
             # Each module clears its own rows, on this connection, in this transaction.

@@ -250,8 +250,8 @@ one never signed up.
 13. **The pack is refused while a season is current.** **Do:** `/bot pack`
 
     **Expect:**
-    - **Reply:** `⛔ Season 2 is current (stage: Configuration). The bot does not leave a server while a season is under way — complete it, or cancel or abort it, first.`
-    - **Log:** ``⛔ `/bot pack` refused for <you> — Season 2 is current (stage: Configuration). The bot does not leave a server while a season is under way — complete it, or cancel or abort it, first.``
+    - **Reply:** ``⛔ Season 2 is under way (stage: Configuration), so the bot cannot leave this server. Abort it with `/season abort` first.``
+    - **Log:** ``⛔ `/bot pack` refused for <you> — Season 2 is under way (stage: Configuration), so the bot cannot leave this server. Abort it with `/season abort` first.``
       No panel and no `Pack under way` line: the refusal is asked before the panel is offered
       (`BotCog.handle_pack`).
     - Nothing cleared.
@@ -314,7 +314,7 @@ one never signed up.
 
     **Expect:**
     - The pack, as step 13, the stage now read as Waiting:
-      - **Reply:** `⛔ Season 2 is current (stage: Waiting). The bot does not leave a server while a season is under way — complete it, or cancel or abort it, first.`
+      - **Reply:** ``⛔ Season 2 is under way (stage: Waiting), so the bot cannot leave this server. Abort it with `/season abort` first.``
       - **Log:** the same, as a refusal of `` `/bot pack` ``.
     - The division, refused: divisions are added only in placements, once the window has closed.
       - **Reply:** `⛔ Divisions can only be added while the season is in placements — once its configuration is confirmed and its signup window has closed.`

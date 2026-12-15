@@ -136,17 +136,22 @@ async def _tables(db_path: str) -> dict[str, list[str]]:
 @pytest.mark.parametrize(
     ("stage", "queued", "expected"),
     [
-        ("COMPLETED", False, (None, None)),
-        ("ONGOING", True, ((1, "ONGOING"), (12, False, "league"))),
+        pytest.param("COMPLETED", False, None, id="nothing"),
+        pytest.param(
+            "ONGOING", False, (1, SeasonStage.ONGOING, None, False, "league"), id="season"
+        ),
+        pytest.param("ONGOING", True, (None, None, 12, False, "league"), id="season-and-job"),
     ],
 )
 async def test_what_stops_a_pack_is_asked_of_the_service_by_the_database_s_path(
     db_path, stage, queued, expected
 ):
-    """The refusals `/bot pack` asks before it writes its log line, read by the service on a
-    connection of its own (#283): the current season as its number and stage, and the job a
-    pack would wait on as its number, whether it is stopped, and its lane. A finished season
-    and an empty queue stop nothing."""
+    """The refusal `/bot pack` asks before it writes its log line, read by the service on a
+    connection of its own (#283): the one that applies, as the pack itself would raise it. A
+    finished season and an empty queue stop nothing. A current season, Ongoing, is refused by
+    its number and its stage, parsed (#867). With a job waiting in the queue as well, the job is
+    judged first (#867): the refusal names the job by its number, whether it is stopped and its
+    lane, and names no season."""
     from leaguebot.core.services.upkeep.pack_service import what_stops_a_pack
 
     await _seed(db_path, stage=stage)
@@ -164,7 +169,16 @@ async def test_what_stops_a_pack_is_asked_of_the_service_by_the_database_s_path(
             )
             await db.commit()
 
-    assert await what_stops_a_pack(db_path) == expected
+    refusal = await what_stops_a_pack(db_path)
+
+    if expected is None:
+        assert refusal is None
+    else:
+        assert isinstance(refusal, PackRefused)
+        assert (
+            refusal.season_number, refusal.stage, refusal.job_id, refusal.stopped, refusal.lane
+        ) == expected
+        assert refusal.stage is None or type(refusal.stage) is SeasonStage
 
 
 @pytest.mark.parametrize(
@@ -173,14 +187,15 @@ async def test_what_stops_a_pack_is_asked_of_the_service_by_the_database_s_path(
 )
 async def test_pack_is_refused_while_a_season_is_current(db_path, stage):
     """Nothing is cleared, and nothing is recorded: the audit entry shares the pack's
-    transaction, so a pack that did not happen is not audited as though it had."""
+    transaction, so a pack that did not happen is not audited as though it had. The refusal
+    carries the season's stage parsed where it was read (#867)."""
     await _seed(db_path, stage=stage)
     scheduler = _scheduler()
 
     with pytest.raises(PackRefused) as refused:
         await pack(db_path, scheduler, bot_packed=pack_hook(), now=NOW, **ACTOR)
 
-    assert refused.value.stage == stage
+    assert refused.value.stage is SeasonStage(stage)
     assert refused.value.season_number == 1
     scheduler.cancel_all.assert_not_called()
     assert (await _one(db_path, "SELECT server_id FROM server_configs"))[0] == SERVER
@@ -546,19 +561,30 @@ async def _queue_change(db_path: str, state: str) -> None:
         await db.commit()
 
 
+@pytest.mark.parametrize(
+    "stage",
+    [
+        pytest.param("COMPLETED", id="no-current-season"),
+        pytest.param("ONGOING", id="season-current"),
+    ],
+)
 @pytest.mark.parametrize("state", ["QUEUED", "RUNNING"])
-async def test_pack_is_refused_while_the_queue_holds_a_job(db_path, state):
+async def test_pack_is_refused_while_the_queue_holds_a_job(db_path, state, stage):
     """A job still to run, queued or in a change under way (a stopped job's change among them),
     would go on changing Discord on a server the bot no longer serves. The pack is refused
     inside its own transaction, as for a current season, so a change asked for between the
-    command's check and the pack cannot be dropped: nothing is cleared, nothing is recorded."""
-    await _seed(db_path)
+    command's check and the pack cannot be dropped: nothing is cleared, nothing is recorded.
+    The refusal names the job, and no season, whether the league's season is over or still
+    Ongoing: the job is judged first (#867)."""
+    await _seed(db_path, stage=stage)
     await _queue_change(db_path, state)
     scheduler = _scheduler()
 
-    with pytest.raises(PackRefused):
+    with pytest.raises(PackRefused) as refused:
         await pack(db_path, scheduler, bot_packed=pack_hook(), now=NOW, **ACTOR)
 
+    job = (await _one(db_path, f"SELECT id FROM queued_change_steps WHERE name = '{state}'"))[0]
+    assert (refused.value.job_id, refused.value.season_number) == (job, None)
     scheduler.cancel_all.assert_not_called()
     assert (await _one(db_path, "SELECT server_id FROM server_configs"))[0] == SERVER
     assert [r[0] for r in await _all(db_path, "SELECT state FROM queued_changes")] == [state]

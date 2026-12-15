@@ -40,8 +40,12 @@ from discord import app_commands
 from discord.ext import commands
 
 from leaguebot.framework.models.change import LEAGUE_LANE
-from leaguebot.core.models.season import SeasonStage
+from leaguebot.core.models.season import ONGOING_STAGES, SeasonStage
 from leaguebot.core.services.upkeep import backup_service, factory_reset_service, pack_service
+from leaguebot.core.services.seasons.season_end_changes import (
+    ABORT_STAGES,
+    CANCEL_BEFORE_RACED_STAGES,
+)
 from leaguebot.core.services.settings.bot_init_change import ANOTHER_SERVER as _ANOTHER_SERVER
 from leaguebot.core.services.settings.bot_init_change import DRIVER_RESTART as _DRIVER_RESTART
 from leaguebot.core.services.settings.bot_init_change import KIND as BOT_INIT
@@ -574,19 +578,17 @@ class BotCog(commands.Cog):
     async def handle_pack(self, interaction: discord.Interaction) -> None:
         """Offer the admin a private panel to free this server, and clear nothing until its button.
 
-        The refusals for a current season and for a job in the queue come at once, read-only,
-        with no panel to press. Otherwise the panel names what the pack clears and what it keeps,
+        The refusals for a job in the queue and for a current season, the job judged first (by
+        `pack_service`, which hands back the one that applies), come at once, read-only, with no
+        panel to press. Otherwise the panel names what the pack clears and what it keeps,
         ends "**This cannot be undone.**", and offers "📦 Pack" beside "Keep it", lapsing after
         two minutes; its own open note, asked of the queue as it is posted, is the one change the
         pack passes over (`pack_service`). The press carries the pack out (`_pack`).
         """
         what = describe(interaction)
-        season, job = await pack_service.what_stops_a_pack(self.bot.db_path)
-        if season is not None:
-            await refuse(interaction, _current_season_refusal(*season), what=what)
-            return
-        if job is not None:
-            await refuse(interaction, _queue_refusal(*job), what=what)
+        refusal = await pack_service.what_stops_a_pack(self.bot.db_path)
+        if refusal is not None:
+            await refuse(interaction, _pack_refusal(refusal), what=what)
             return
 
         view = _ConfirmPackView(
@@ -618,10 +620,10 @@ class BotCog(commands.Cog):
         its panel's open note was asked under (see `pack_service`).
 
         The log is written *before* the pack, because the pack clears the log channel. The
-        refusals for a current season and for a job in the queue are therefore asked first,
-        read-only, so that the log does not announce a pack that will not happen; the service
-        asks again inside its own transaction, and the rare season or change set up between
-        the two is recorded as a refusal.
+        refusals for a job in the queue and for a current season, the job judged first, are
+        therefore asked first, read-only, so that the log does not announce a pack that will not
+        happen; the service asks again inside its own transaction, and the rare season or change
+        set up between the two is recorded as a refusal.
 
         The line is written as the pack begins, so it says the pack is under way and what it
         will clear, never that it is done: once the pack has run there is no log channel to
@@ -630,14 +632,11 @@ class BotCog(commands.Cog):
         the commit (cancelling the scheduler's jobs, clearing the in-memory state) finds no
         configuration and is recorded in the host's log alone.
         """
-        season, job = await pack_service.what_stops_a_pack(
+        refusal = await pack_service.what_stops_a_pack(
             self.bot.db_path, passing_over=passing_over
         )
-        if season is not None:
-            await refuse(press, _current_season_refusal(*season), what=what)
-            return False
-        if job is not None:
-            await refuse(press, _queue_refusal(*job), what=what)
+        if refusal is not None:
+            await refuse(press, _pack_refusal(refusal), what=what)
             return False
 
         # The press was answered as the panel closed; where Discord refused that edit it was not.
@@ -663,13 +662,7 @@ class BotCog(commands.Cog):
                 passing_over=passing_over,
             )
         except pack_service.PackRefused as refused:
-            if refused.job_id is not None:
-                reason = _queue_refusal(refused.job_id, refused.stopped, refused.lane)
-            elif refused.season_number is not None:
-                reason = _current_season_refusal(refused.season_number, refused.stage)
-            else:
-                raise
-            await refuse(press, reason, what=what)
+            await refuse(press, _pack_refusal(refused), what=what)
             return False
 
         await press.followup.send(
@@ -959,10 +952,38 @@ def _queue_refusal(job_id: int, stopped: bool, lane: str = LEAGUE_LANE) -> str:
     )
 
 
-def _current_season_refusal(season_number: int, stage: str | None) -> str:
-    """Why pack will not run while the league has a current season."""
-    shown = stage_label(SeasonStage(stage) if stage is not None else None)
+def _pack_refusal(refused: pack_service.PackRefused) -> str:
+    """The words for the refusal the pack service handed back: the job's, or the season's. The
+    service decides which applies (the job first); this only words it."""
+    if refused.job_id is not None:
+        return _queue_refusal(refused.job_id, refused.stopped, refused.lane)
+    if refused.season_number is not None:
+        return _current_season_refusal(refused.season_number, refused.stage)
+    raise AssertionError("PackRefused with neither a job nor a season")
+
+
+def _season_ending(stage: SeasonStage | None) -> str:
+    """The sentence that ends a pack's season refusal: the one command that ends a season at
+    *stage*, as the season commands themselves admit it, and for a season with no stage (a
+    damaged database alone gives one) no command, as none is known to work."""
+    if stage in ABORT_STAGES:
+        return "Abort it with `/season abort` first."
+    if stage in CANCEL_BEFORE_RACED_STAGES:
+        return "Cancel it with `/season cancel` first."
+    if stage in ONGOING_STAGES:
+        return (
+            "Complete it with `/season complete` once every round is finished, or cancel it "
+            "with `/season cancel`, first."
+        )
+    if stage is SeasonStage.PENDING_COMPLETION:
+        return "Complete it with `/season complete` first."
+    return "End it first."
+
+
+def _current_season_refusal(season_number: int, stage: SeasonStage | None) -> str:
+    """Why pack will not run while the league has a current season: it names the season and
+    its stage, then the one command that ends it there (`_season_ending`)."""
     return (
-        f"⛔ Season {season_number} is current (stage: {shown}). The bot does not leave a "
-        f"server while a season is under way — complete it, or cancel or abort it, first."
+        f"⛔ Season {season_number} is under way (stage: {stage_label(stage)}), so the bot "
+        f"cannot leave this server. {_season_ending(stage)}"
     )
