@@ -36,9 +36,10 @@ item is staged for the appeals stage), ``prompt_message_id`` (the prompt it was 
 ``item`` (what was staged, as plain data), ``reply`` (what the manager is told once it is staged),
 and ``log`` (the line its staging leaves in the log channel: ``what`` and ``detail``).
 
-**The appeals clear is saved with its approval** (#750). "Yes, clear and proceed" asks the appeals
-approval with the clear saved ahead of it, in one save (`ChangeQueue.ask_after`), the clear
-carrying ``with_approval``, a token that the approval carries too, as ``with_clear``. The clear
+**The appeals clear is saved with its approval** (#750). "🗑️ Clear and proceed with no
+corrections" asks the appeals approval with the clear saved ahead of it, in one save
+(`ChangeQueue.ask_after`), the clear carrying ``with_approval``, a token that the approval carries
+too, as ``with_clear``. The clear
 then empties the appeals list as a job of the round's lane, whatever becomes of the approval, and
 the approval, which carries no corrections, goes ahead with the clear still in hand: each change lets the other through its check, by that token and no
 other, an amendment's clear excepted. On the round's own review, another approval of the round in hand still refuses the clear;
