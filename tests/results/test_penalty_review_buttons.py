@@ -76,9 +76,12 @@ ROUND_ID = 5
 DIVISION_ID = 11
 DRIVER = 4001
 
-#: What the clear confirmation reads once Alex presses Yes, or Cancel, or leaves it to lapse.
-CLEARING = "🗑️ Clearing the staged penalties. The outcome follows."
-CLEAR_CANCELLED = "↩️ Cancelled. The staged penalties are kept."
+#: What the clear confirmation reads once Alex presses its act or "Keep it", the bot's shared
+#: confirm-or-keep lines (#830), or leaves it to lapse.
+CLEAR_CONFIRMED = "✅ Confirmed. The outcome follows."
+CLEAR_KEPT = "↩️ Kept. The staged penalties stand."
+#: Why a clear-confirmation test is expected to fail until the panel takes the shared look.
+_CLEAR_NOT_SHARED = "#830: the penalty clear confirmation does not yet take the shared confirm-or-keep look"
 CLEAR_LAPSED = (
     "⏱️ This confirmation lapsed. Nothing was cleared; the staged list stands. "
     "Press “No Penalties / Confirm” again to clear it."
@@ -401,14 +404,17 @@ async def test_the_confirmation_says_what_will_happen_to_the_round():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED)
 async def test_confirming_the_clear_discards_the_staged_list(tmp_path):
     """Round 3's penalty review (Division 1) has two penalties staged. Alex presses No Penalties /
-    Confirm, then "Yes, clear and proceed with no penalties": the confirmation itself reads
-    "🗑️ Clearing the staged penalties. The outcome follows.", its buttons gone (#750); once the
-    queue runs, the list is cleared and the approval question posted."""
+    Confirm and is asked whether to clear them, on a panel offering "🗑️ Clear and proceed with no
+    penalties" and "Keep it", the bot's shared confirm-or-keep buttons (#830). Alex presses the
+    first: the confirmation itself reads "✅ Confirmed. The outcome follows.", its buttons gone
+    (#750, #830); once the queue runs, the list is cleared and the approval question posted."""
     state = _state(staged=[_penalty(), _penalty(10)])
     asking = await _on_the_queue(state, tmp_path)
     view = await _clear_asked(state, asking)
+    assert [button.label for button in view.children] == _CLEAR_BUTTONS
     press = member_interaction(state.bot, user=asking.user)
     press.channel_id = state.submission_channel_id
 
@@ -422,13 +428,13 @@ async def test_confirming_the_clear_discards_the_staged_list(tmp_path):
     assert state.staged == []
     approval.assert_awaited_once()
     assert panel_closings(press.response.edit_message, asking.edit_original_response) == [
-        CLEARING
+        CLEAR_CONFIRMED
     ]
 
 
 async def test_confirming_the_clear_redraws_the_prompt_with_nothing_staged(tmp_path):
     """**D5.** Round 3's penalty review (Division 1) has two penalties staged. Alex presses No
-    Penalties / Confirm and then "Yes, clear and proceed with no penalties". The list is cleared
+    Penalties / Confirm and then "🗑️ Clear and proceed with no penalties". The list is cleared
     and the prompt is redrawn from it, listing nothing staged, before the approval question is
     posted — redrawn after, it would withdraw the question it had just posted."""
     state = _state(staged=[_penalty(), _penalty(10)])
@@ -459,13 +465,14 @@ async def test_confirming_the_clear_redraws_the_prompt_with_nothing_staged(tmp_p
     assert order == ["prompt redrawn with 0 staged", "approval question posted"]
 
 
+@pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED)
 async def test_cancelling_the_clear_keeps_every_penalty():
     """Round 3's penalty review (Division 1) has two penalties staged, and Alex is asked whether
-    to clear them. Alex presses "Cancel — keep penalties". Both penalties stay staged, no
-    approval question is posted, the confirmation itself reads "↩️ Cancelled. The staged
-    penalties are kept.", its buttons gone and no separate message sent (#750), and exactly one
-    cancel line records it, naming the review and Alex, with what became of the list and what to
-    do next beneath it."""
+    to clear them. Alex presses "Keep it". Both penalties stay staged, no approval question is
+    posted, the confirmation itself reads "↩️ Kept. The staged penalties stand.", the shared
+    panel's kept line (#830), its buttons gone and no separate message sent (#750), and exactly
+    one cancel line records it, naming the review and Alex, with what became of the list and what
+    to do next beneath it."""
     state = _state(staged=[_penalty(), _penalty(10)])
     asking = _interaction()
     state.bot.output_router = state.router = asking.client.output_router
@@ -479,7 +486,7 @@ async def test_cancelling_the_clear_keeps_every_penalty():
 
     assert len(state.staged) == 2
     approval.assert_not_awaited()
-    assert panel_closings(press.response.edit_message) == [CLEAR_CANCELLED]
+    assert panel_closings(press.response.edit_message) == [CLEAR_KEPT]
     assert _replied(press) == "", "a separate message was sent"
     (line,) = [call.args[0] for call in asking.client.output_router.post_log.await_args_list]
     _assert_clear_abandoned(line, "cancelled by Alex (<@77>)")
@@ -827,7 +834,8 @@ _REVIEW_BUTTONS = [
     "🏳️ Attendance Pardon",
 ]
 _APPROVAL_BUTTONS = ["✏️ Make Changes", "✅ Approve"]
-_CLEAR_BUTTONS = ["Yes, clear and proceed with no penalties", "Cancel — keep penalties"]
+#: The clear confirmation's buttons: its act, and the shared "Keep it" (#830).
+_CLEAR_BUTTONS = ["\U0001f5d1\ufe0f Clear and proceed with no penalties", "Keep it"]
 
 
 def _reviewed_state():
@@ -890,7 +898,8 @@ _REFUSALS = [
     ),
     *(
         _refusal(f"not-a-manager-clear-{label}", "clear", label, _NOT_A_MANAGER,
-                 setup=_not_a_manager)
+                 setup=_not_a_manager,
+                 marks=pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED))
         for label in _CLEAR_BUTTONS
     ),
     *(
@@ -903,7 +912,7 @@ _REFUSALS = [
     _refusal("moved-on-approval-Make Changes", "approval", "✏️ Make Changes", _MOVED_ON,
              setup=_moved_on),
     _refusal("moved-on-clear-confirm", "clear", _CLEAR_BUTTONS[0], _MOVED_ON, setup=_moved_on,
-             closes=True),
+             closes=True, marks=pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED)),
     *(
         _refusal(f"withdrawn-approval-{label}", "approval", label, _WITHDRAWN, on_message=False)
         for label in _APPROVAL_BUTTONS
@@ -980,10 +989,10 @@ async def test_every_refused_press_of_the_penalty_review_is_recorded(
 # two writes it.
 # ---------------------------------------------------------------------------
 
-def _press_case(case_id, kind, label, staged, *named):
+def _press_case(case_id, kind, label, staged, *named, marks=()):
     return pytest.param(
         kind, label, staged, named,
-        id=case_id,
+        id=case_id, marks=marks,
     )
 
 
@@ -994,7 +1003,8 @@ _PRESSES = [
         id="remove-pardon",
     ),
     _press_case("no-penalties-posts-the-question", "review", "No Penalties / Confirm", ()),
-    _press_case("clear", "clear", _CLEAR_BUTTONS[0], (5, 10), "+5s", "+10s"),
+    _press_case("clear", "clear", _CLEAR_BUTTONS[0], (5, 10), "+5s", "+10s",
+                marks=pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED)),
     _press_case("make-changes", "approval", "✏️ Make Changes", (5,)),
 ]
 
@@ -1013,7 +1023,7 @@ async def _pressed_by_alex(state, channel, tmp_path):
 async def test_every_press_of_the_penalty_review_writes_one_line(kind, label, staged, named, tmp_path):
     """Round 3's penalty review (Division 1) has the penalties given staged and one ABSENT
     pardon. Alex, a league manager, presses Remove #1 or Remove Pardon #1, No Penalties /
-    Confirm with nothing staged (posting the approval question), "Yes, clear and proceed with no
+    Confirm with nothing staged (posting the approval question), "🗑️ Clear and proceed with no
     penalties", or Make Changes on the approval question. The press does what it does today,
     and exactly one line records it, naming Alex, the button, the review and what was removed
     or cleared."""
