@@ -548,13 +548,17 @@ review's five minutes). An `AskOnConfirmView` asks the change through
 the press, so that the queue's acknowledgement and the outcome land on the panel, in the panel's
 `ask_what`, which is the `what` unless the queue's refusal of the act is logged under another
 name than the cancel and the lapse (the results disable's `/module disable` and `/module disable
-results`); a refusal of another member's press names the command. The command that
-offers one first asks `ChangeQueue.refused_now`, so that a request the check refuses is refused
-before any panel is offered, and the press's ask judges it again. The log lines of a cancel and of
+results`); a refusal of another member's press names the command. A command that
+can judge its request before offering the panel, as the four destructive commands do through
+`ChangeQueue.refused_now`, refuses it before any panel is offered, and the press's ask judges it
+again; the others refuse through their own checks at the ask. The log lines of a cancel and of
 a lapse are written by `_record_cancel` and `_record_lapse`, which a panel with no log channel to
 write to replaces. Where the press carries out its act itself and asks no change, the panel
-subclasses `ConfirmOrKeepView` with its own `_on_confirm`, as the pack's, the reset's, a
-restore's and `/round amend`'s do. Where who may press is not the member who opened the panel, or the press asks two
+subclasses `ConfirmOrKeepView` with its own `_on_confirm`, as the pack's, the reset's and a
+restore's do. Where the press asks one change but first reads what the fixed ask cannot carry,
+as `/round amend`'s reads the round again for its number and division and refuses where it has
+gone (`_ConfirmView`'s docstring), the panel subclasses `ConfirmOrKeepView` with its own
+`_on_confirm` too. Where who may press is not the member who opened the panel, or the press asks two
 changes, the panel subclasses `ConfirmOrKeepView` and holds its own `_may_confirm` and
 `_may_keep`, which refuse the press themselves, as the review clear panels' league-manager check
 does; they take the shared buttons and closing lines and keep their own asks. The shared panels are
