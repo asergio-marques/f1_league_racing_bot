@@ -47,6 +47,11 @@ from leaguebot.results.services.review.penalty_service import StagedPenalty
 from leaguebot.results.models.points_config import SessionType
 
 
+#: Why a test fails until #593 is built: every driver a form offers carries the accounts
+#: they have held, which `DriverChoice` does not yet take.
+_ACCOUNTS = "#593: a driver offered carries no accounts"
+
+
 # ---------------------------------------------------------------------------
 # PenaltyReviewState — dataclass fields
 # ---------------------------------------------------------------------------
@@ -132,23 +137,29 @@ class TestAddPenaltyModal:
             queue=MagicMock(), server_config=AsyncMock(return_value=None), router=MagicMock(), attendance=MagicMock(),
         )
         state.is_sprint = is_sprint
-        drivers = [DriverChoice(user_id=4001, label="Rafael Rossi", account_name="rrossi")]
+        drivers = [DriverChoice(
+            user_id=4001, label="Rafael Rossi", account_name="rrossi",
+            accounts=frozenset({4001}),
+        )]
         return AddPenaltyModal(state, drivers, use_appeals_staging=use_appeals_staging)
 
     @pytest.mark.parametrize(
         "field", ["penalty_input", "description_input", "justification_input"]
     )
+    @pytest.mark.xfail(strict=True, reason=_ACCOUNTS)
     async def test_each_input_is_a_text_input(self, field):
         modal = self._make_modal()
         assert hasattr(modal, field)
         assert isinstance(getattr(modal, field), discord.ui.TextInput)
 
     @pytest.mark.parametrize("field", ["description_input", "justification_input"])
+    @pytest.mark.xfail(strict=True, reason=_ACCOUNTS)
     async def test_the_text_input_is_required(self, field):
         modal = self._make_modal()
         assert getattr(modal, field).required is True
 
     @pytest.mark.parametrize("field", ["description_input", "justification_input"])
+    @pytest.mark.xfail(strict=True, reason=_ACCOUNTS)
     async def test_the_text_input_takes_at_most_200_characters(self, field):
         modal = self._make_modal()
         assert getattr(modal, field).max_length == 200
@@ -158,6 +169,7 @@ class TestAddPenaltyModal:
         [(False, "Add Penalty"), (True, "Add Correction")],
         ids=["penalty", "appeals"],
     )
+    @pytest.mark.xfail(strict=True, reason=_ACCOUNTS)
     async def test_the_title_names_the_mode(self, use_appeals_staging, title):
         """The title names the form alone: the session is chosen in it, not before it (#720)."""
         modal = self._make_modal(use_appeals_staging=use_appeals_staging)
@@ -171,6 +183,7 @@ class TestAddPenaltyModal:
             id="sprint-round",
         ),
     ])
+    @pytest.mark.xfail(strict=True, reason=_ACCOUNTS)
     async def test_the_session_is_chosen_from_the_round_s_sessions(self, sessions, is_sprint, named):
         """The form of a round's review is built. Its session field is a required one-choice list
         of the round's sessions in round order, each named as the round names it and valued by its
