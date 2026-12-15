@@ -858,7 +858,7 @@ async def _appeals_in_hand(league: ReviewLeague, how: str) -> None:
         ("review", "No Changes / Confirm"),
         ("review", "✅ Approve"),
         ("review", "Remove #1"),
-        ("clear", "Yes, clear and proceed with no corrections"),
+        ("clear", "\U0001f5d1\ufe0f Clear and proceed with no corrections"),
     ],
 )
 async def test_every_appeals_control_refuses_while_the_appeals_are_being_approved(
@@ -929,7 +929,7 @@ async def test_every_appeals_control_refuses_while_the_appeals_are_being_approve
 # ---------------------------------------------------------------------------
 # The appeals clear is saved with its approval (#750, S2-3, S2-4, S2-6)
 #
-# "Yes, clear and proceed with no corrections" asks the appeals approval with the clear saved
+# "🗑️ Clear and proceed with no corrections" asks the appeals approval with the clear saved
 # ahead of it, in one save: a request the queue refuses as it is asked saves neither and leaves
 # the corrections staged; one it accepts clears them as a job of the round's lane, whatever then
 # becomes of the approval. Each change lets the other through its checks.
@@ -983,18 +983,18 @@ async def _clear_confirmation(league: ReviewLeague, state: Any) -> tuple[Any, An
 
 
 async def _clear_and_proceed(league: ReviewLeague, state: Any) -> Any:
-    """Alex asks to clear round 3's staged corrections and presses "Yes, clear and proceed with no
+    """Alex asks to clear round 3's staged corrections and presses "🗑️ Clear and proceed with no
     corrections"; the queue is not yet run. Gives Alex's press."""
     confirmation, _asking = await _clear_confirmation(league, state)
     press = member_interaction(league.bot, user=_alex())
     with _pressed_by_a_manager():
-        await type(confirmation).confirm_btn(confirmation, press, MagicMock())
+        await type(confirmation).confirm(confirmation, press, MagicMock())
     return press
 
 
 async def test_an_approval_refused_as_it_is_asked_leaves_the_corrections_staged(tmp_path):
     """**S2-4.** Round 2 of Pro is being amended, so round 3's appeals cannot be approved. Alex has
-    Lewis's correction staged on round 3's appeals review and presses "Yes, clear and proceed with
+    Lewis's correction staged on round 3's appeals review and presses "🗑️ Clear and proceed with
     no corrections". The approval is refused as it is asked, the refusal recorded naming Alex:
     neither the approval nor the clear is queued, and Lewis's correction is still staged."""
     league = await _appeals_league(tmp_path)
@@ -1016,7 +1016,7 @@ async def test_an_accepted_clear_runs_as_a_job_and_the_round_is_final_with_no_co
     tmp_path,
 ):
     """**S2-3, S2-6.** Alex has Lewis's correction staged on round 3's appeals review (Pro) and
-    presses "Yes, clear and proceed with no corrections". The clear and the approval are queued
+    presses "🗑️ Clear and proceed with no corrections". The clear and the approval are queued
     together, the clear first and both as Alex's, the approval carrying no corrections. The queue
     runs: the clear is carried out as a job, not refused for the approval queued behind it, and
     empties the staged list; the round is then final with no correction applied."""
@@ -1043,7 +1043,7 @@ async def test_an_accepted_clear_runs_as_a_job_and_the_round_is_final_with_no_co
 
 async def test_an_accepted_clear_empties_the_list_while_its_approval_waits(tmp_path):
     """**S2-6.** The league's lane is stopped at a fault. Alex has Lewis's correction staged on
-    round 3's appeals review (Pro) and presses "Yes, clear and proceed with no corrections": the
+    round 3's appeals review (Pro) and presses "🗑️ Clear and proceed with no corrections": the
     approval waits behind the stop, and the clear, on the round's own lane, runs. It is not refused
     for the approval still in hand: it is carried out and the staged list is empty, while the
     approval is still waiting and the round not yet final."""
@@ -1062,7 +1062,7 @@ async def test_an_accepted_clear_empties_the_list_while_its_approval_waits(tmp_p
 
 async def test_an_approval_goes_ahead_with_its_clear_still_in_hand(tmp_path):
     """**S2-4.** Round 3's lane (its submission channel's) is stopped at a fault. Alex has Lewis's
-    correction staged on round 3's appeals review (Pro) and presses "Yes, clear and proceed with no
+    correction staged on round 3's appeals review (Pro) and presses "🗑️ Clear and proceed with no
     corrections": the clear waits on the stopped lane, still in hand, as the approval comes up on
     the league's. The approval is not refused for it: it goes ahead, and the round is final with no
     correction applied. The job stopping round 3's lane is then discarded: the clear, its round
@@ -1090,7 +1090,7 @@ async def test_an_approval_goes_ahead_with_its_clear_still_in_hand(tmp_path):
 
 
 async def test_each_check_lets_through_only_the_partner_saved_with_it(tmp_path):
-    """**#750, Gate 3 of slice 2.** Alex presses "Yes, clear and proceed with no corrections" on
+    """**#750, Gate 3 of slice 2.** Alex presses "🗑️ Clear and proceed with no corrections" on
     round 3's appeals review (Pro), so the clear and the approval are saved together, tied by one
     token. Each check lets its own partner through and no other:
 
@@ -1140,7 +1140,7 @@ async def test_an_amendment_s_appeals_clear_is_saved_with_its_approval(tmp_path)
     """**S2-4, S2-6.** Round 3's amendment (Pro) is at its appeals stage in the amendment channel,
     Lewis's correction staged, and that channel's lane is stopped at a fault. Alex adds a
     correction for Max, which waits on the stopped lane to be shown, then presses No Changes /
-    Confirm and "Yes, clear and proceed with no corrections": the amendment's approval is refused
+    Confirm and "🗑️ Clear and proceed with no corrections": the amendment's approval is refused
     as it is asked, for a change to the review still being shown, and neither it nor the clear is
     queued. The stopping job is discarded and Max's correction is shown. Alex presses the two
     again, and Discord refuses the appeals prompt's redraw: the clear runs, empties the staged

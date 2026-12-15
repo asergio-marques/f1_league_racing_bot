@@ -695,17 +695,17 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
 38. **The staged change survived.** **Do:** `/results amend review`
 
     **Expect:**
-    - **Reply**, seen by you alone, with **✅ Approve** and **❌ Reject**:
+    - **Reply**, seen by you alone, with **📝 Approve the changes** and **Keep it**:
       ```
       **1 change staged:**
       Standard, Feature Race, P1: 30 → 35
 
-      Approve or reject these changes?
+      Approve these changes? **Keep it** leaves them staged, with amendment mode still on.
       ```
     - **Log:** `<you> | /results amend review | Review posted`
 
 39. **The panel across a restart.** **Do:** with the panel of step 38 open, **restart the bot**.
-    Once it is back, and **within five minutes of step 38**, press **✅ Approve** on that panel.
+    Once it is back, and **within five minutes of step 38**, press **📝 Approve the changes** on that panel.
     Past the five minutes the panel would have lapsed in any case, and the press would show
     nothing of the restart: run steps 38 and 39 again.
 
@@ -716,12 +716,12 @@ a restart loses them. The panel is not one of the reviews the start-up takes dow
       the panel: its five minutes were counted in memory, so no line records its end, as one
       does when the panel lapses with the bot running. Run the review again.
 
-40. **Do:** `/results amend review`, and within five minutes press **✅ Approve** on the panel.
+40. **Do:** `/results amend review`, and within five minutes press **📝 Approve the changes** on the panel.
 
     **Expect:**
     - **Reply** at the command: the panel of step 38. **Log:**
       `<you> | /results amend review | Review posted`
-    - **Panel** at the press, replaced in place with no buttons: `✅ Approval asked for. The outcome follows.`
+    - **Panel** at the press, replaced in place with no buttons: `✅ Confirmed. The outcome follows.`
     - **Ack** at the press: `Approving season 1's points amendment`
     - **Then:** `✅ Amendment approved. All standings recomputed and reposted.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts**, each new message posted before the one it replaces is deleted, the attendance
@@ -770,9 +770,10 @@ that the cancellation reads as that spec gives it.
     **Expect:** as steps 1 to 3. `bot.prerestore.db` and `scheduler.prerestore.db` now hold the
     season as Part G left it.
 
-42. **Do:** `/season cancel confirm:CONFIRM`
+42. **Do:** `/season cancel`, then press `🗑️ Cancel the season` on its panel.
 
-    **Expect:** as `02-roster-changes.md` step 31: `Cancelling season 1`, `✅ Season cancelled.`,
+    **Expect:** as `02-roster-changes.md` step 31: the panel, closing as
+    `✅ Confirmed. The outcome follows.` once pressed, `Cancelling season 1`, `✅ Season cancelled.`,
     the cancellation notices in each division's channels, and `<you> | /season cancel | Success`.
     The reply ends with the reload notice, and no step after it uses `/driver` or `/signup`, so
     there is nothing to reload for. Test mode is off and the fake drivers kept, at Not Signed Up; `bot.bkup.db`, `scheduler.bkup.db` and

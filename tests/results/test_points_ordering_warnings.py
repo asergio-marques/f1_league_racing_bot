@@ -498,7 +498,9 @@ def _cog_with_season(db_path, season_id):
     # The live season, with a stage: `/results amend` reads one now and is refused once
     # the season is pending completion or has ended (issue #224).
     cog.bot.season_service.get_setup_or_active_season = AsyncMock(
-        return_value=SimpleNamespace(id=season_id, stage=SeasonStage.ONGOING)
+        return_value=SimpleNamespace(
+            id=season_id, season_number=1, stage=SeasonStage.ONGOING
+        )
     )
     return cog
 
@@ -721,7 +723,7 @@ async def test_an_amend_review_panel_too_long_for_one_message_is_split_posting_e
 ):
     """Sixty drivers warned of make the panel several messages long. It is sent in parts, each
     private and within Discord's limit, every line whole and in order, and its buttons and the
-    question on the last part alone."""
+    question on the last part alone. The question names the panel's own buttons (#830)."""
     lines = ["**Attendance limits reached on approval (60):**"] + [
         f"• <@{5000 + n}> — {7 + n % 3} points, limit 6: approving moves them to Reserve."
         for n in range(60)
@@ -736,7 +738,10 @@ async def test_an_amend_review_panel_too_long_for_one_message_is_split_posting_e
     assert [call.kwargs.get("view") is not None for call in calls] == (
         [False] * (len(parts) - 1) + [True]
     )
-    assert "Approve or reject these changes?" in parts[-1]
+    assert (
+        "Approve these changes? **Keep it** leaves them staged, with amendment mode still on."
+        in parts[-1]
+    )
     posted = "\n".join(parts).splitlines()
     assert [line for line in posted if line in lines] == lines
 

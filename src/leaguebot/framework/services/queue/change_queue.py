@@ -676,6 +676,32 @@ class ChangeQueue:
             await change_type.fill(ctx)
         return await change_type.check(ctx)
 
+    async def refused_now(
+        self,
+        kind: str,
+        payload: dict[str, Any],
+        *,
+        interaction: discord.Interaction,
+        what: str,
+    ) -> bool:
+        """Whether *kind*'s request carrying *payload* is refused now, told to *interaction*'s
+        member and written to the log as `ask` would refuse it; nothing is saved either way.
+
+        For a command that offers a panel before it asks: a request the check refuses is refused
+        at once, with no panel to press, and one it lets through is asked, and judged again, once
+        the panel's act is pressed.
+
+        It does not wait for the start-up hold, as `ask` does: it reads and writes no lane, so it
+        cannot disturb the order the hold protects, and the press's ask still waits.
+        """
+        verdict = await self.check(kind, payload)
+        if verdict.kind is VerdictKind.GO:
+            return False
+        await refuse(
+            interaction, _refusal_text(verdict), what=what, detail=verdict.reason or None
+        )
+        return True
+
     async def ask(
         self,
         kind: str,

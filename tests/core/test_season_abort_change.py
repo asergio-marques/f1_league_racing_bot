@@ -4,8 +4,8 @@ raced (#439, slice 5; #740).
 `/season abort` ends a season in Configuration or Waiting, before its signup window first opens;
 `/season cancel` ends one in Signups or Placements, from that opening until its placements are
 confirmed. Both are the same change, `season.abort`, which carries the command that asked it and
-speaks in that command's words. The command checks its confirmation word and finds the season
-being set up at the press, then asks the change queue to end it, answering at once with the job it
+speaks in that command's words. The command finds the season being set up and offers its
+panel; the act's button asks the change queue to end it, answering at once with the job it
 begins with. The change is checked when asked and again when it runs: no season set up, or one at
 a stage the command does not take; and, only when asked, any end of the season already in hand.
 Its jobs: `close_window` cancels the signup close timer and closes the window; the forecasts
@@ -44,6 +44,7 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.season_league import (
+    offered_a_panel,
     CHARLES,
     DRIVER_ROLE,
     LEWIS,
@@ -69,7 +70,6 @@ from tests.support.season_league import (
     wizards_recovered,
 )
 
-
 ABORTED = (
     "✅ The season has been aborted. Nothing of it remains, and a new season may be set up with "
     "`/season setup`."
@@ -91,7 +91,6 @@ CANCEL_ACK = (
     "⏳ Cancelling the season being set up. This message will be updated when it is done; if it "
     "takes longer, the log channel will say so. It begins with job #"
 )
-WORD = "❌ Type exactly `CONFIRM` in the `confirm` field to proceed."
 ONLY_BEFORE = (
     "❌ `/season abort` is available only before the season's signup window first opens. From "
     "then on the season is cancelled with `/season cancel`."
@@ -210,10 +209,11 @@ async def test_a_discarded_deletion_of_a_forecast_s_earlier_part_is_named_with_i
 # ── Helpers ─────────────────────────────────────────────────────────────────────────
 
 
-async def _asked(league: Any, command: str, **kwargs: Any) -> Any:
-    """Run `/season abort` or `/season cancel`, as *command* says, as admin 77."""
+async def _asked(league: Any, command: str) -> Any:
+    """Run `/season abort` or `/season cancel`, as *command* says, as admin 77, and press the
+    act's button on the panel it offered."""
     ask = abort_season if command == "abort" else cancel_season
-    interaction = await ask(league, **kwargs)
+    interaction = await ask(league)
     assert not league.errors, league.errors
     return interaction
 
@@ -612,7 +612,7 @@ async def test_an_abort_is_refused_at_once_while_another_end_of_the_season_is_in
 ):
     """The season's completion (or its cancellation) is in hand on the queue, waiting or
     stopped, while it is set up or once its placements are confirmed and it stands ongoing.
-    `/season abort confirm:CONFIRM` is refused at once in 2.11's words, naming that job, and
+    `/season abort` is refused at once in 2.11's words, naming that job, and
     not as available only before the signup window first opens: one ⛔ line, no abort asked,
     and the season stands."""
     league = await setup_league(tmp_path)
@@ -658,34 +658,32 @@ async def _taking_signups(league: Any) -> None:
     await _open_signups(league)
 
 
-#: Each refusal of `/season abort` at the press: what sets it up, the confirmation word, and the
-#: reply.
+#: Each refusal of `/season abort` at the command, before any panel is offered: what sets it up,
+#: and the reply.
 _PRESS_REFUSALS = {
-    "the word": (_nothing, "confirm", WORD),
-    "no season": (_no_season, "CONFIRM", NO_SEASON),
-    "an ongoing season": (_confirmed, "CONFIRM", ONLY_BEFORE),
-    "a season taking signups while ongoing": (_active_at("ONGOING_SIGNUPS"), "CONFIRM",
-                                              ONLY_BEFORE),
-    "a season placing drivers while ongoing": (_active_at("ONGOING_PLACEMENTS"), "CONFIRM",
-                                               ONLY_BEFORE),
-    "a season pending completion": (_active_at("PENDING_COMPLETION"), "CONFIRM", ONLY_BEFORE),
-    "a season taking signups": (_taking_signups, "CONFIRM", ONLY_BEFORE),
-    "a season in placements": (_nothing, "CONFIRM", ONLY_BEFORE),
+    "no season": (_no_season, NO_SEASON),
+    "an ongoing season": (_confirmed, ONLY_BEFORE),
+    "a season taking signups while ongoing": (_active_at("ONGOING_SIGNUPS"), ONLY_BEFORE),
+    "a season placing drivers while ongoing": (_active_at("ONGOING_PLACEMENTS"), ONLY_BEFORE),
+    "a season pending completion": (_active_at("PENDING_COMPLETION"), ONLY_BEFORE),
+    "a season taking signups": (_taking_signups, ONLY_BEFORE),
+    "a season in placements": (_nothing, ONLY_BEFORE),
 }
 
 
 @pytest.mark.parametrize("case", sorted(_PRESS_REFUSALS))
 async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
-    """`/season abort` is refused at once, with nothing asked of the queue, the season standing
-    and Lewis still placed: without the exact word, with no season, or with the season past its
+    """`/season abort` is refused at once, before any panel is offered, with nothing asked of the
+    queue, the season standing and Lewis still placed: with no season, or with the season past its
     signup window's first opening, whether still being set up (taking signups, or in
     placements) or already confirmed."""
-    setup, word, text = _PRESS_REFUSALS[case]
+    setup, text = _PRESS_REFUSALS[case]
     league = await setup_league(tmp_path)
     await setup(league)
 
-    interaction = await _asked(league, "abort", confirm=word)
+    interaction = await _asked(league, "abort")
 
+    assert not offered_a_panel(interaction)
     assert reply(interaction) == text
     assert len(_refusal_lines(league)) == 1
     assert _refusal_lines(league)[0].startswith(ABORT_REFUSAL)

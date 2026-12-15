@@ -656,9 +656,9 @@ async def test_the_off_queue_commands_wait_for_the_catch_up(monkeypatch, tmp_pat
     monkeypatch.setattr(signup_commands, "ask_setting", acts("signup nationality"))
     attendance._ask_setting = acts("attendance config no-rsvp-penalty")
     test_mode._refuse_outside_test_mode = acts("test-mode backup lock", True)
-    monkeypatch.setattr(bot_cog, "refuse", acts("bot pack"))
+    monkeypatch.setattr(bot_cog, "_offer_panel", acts("bot pack"))
     invoked = {"signup nationality": (), "attendance config no-rsvp-penalty": (3,),
-               "bot pack": ("not the word",), "test-mode backup lock": ()}
+               "bot pack": (), "test-mode backup lock": ()}
 
     bot.change_queue.hold()
     waiting = []

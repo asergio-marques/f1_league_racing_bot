@@ -174,6 +174,11 @@ each pinned by a test in
   *Rejected:* asking the change ahead first and taking it back on a refusal, which a stop between
   the two would leave queued and carried out (`ask_after`'s docstring;
   `tests/framework/test_change_queue_ask_after.py`).
+- **A request can be judged without being asked** (`ChangeQueue.refused_now`): its check is run
+  now, a refusal is told and logged as `ask` would, and nothing is saved, so that a command offering
+  a panel refuses before the panel and asks only at the press, where the check runs again. It does
+  not wait for the hold, since it reads and writes no lane, and the press's ask still waits
+  (`refused_now`'s docstring).
 - **A kept reply is the same entry held in memory**, let go once it can no longer be updated.
   *Rejected:* a second table of replies (`ChangeQueue.keep_reply`'s docstring;
   `test_a_kept_reply_no_later_change_takes_over_is_let_go_once_it_cannot_be_updated`).
@@ -496,13 +501,15 @@ Whatever ends it, a press or its lapse, closes it in place: its text becomes wha
 no buttons, through the press's response where that is unanswered and through the edit it was bound
 to (`bind`) where it is not, since a press the handler has deferred can no longer edit the message
 through its response. A press claims the panel first, so a second arriving before the first has
-closed it is refused and does nothing, and a lapse after a claim does nothing (the core specification,
-"The record of what changed"). The view is handed the queue, the router, the member, the command's
-name and the lapse's detail and looks nothing up on the bot. A panel no command opened takes
-`named_as_panel`, so that the notes name it as it is and not as "<name>'s confirmation". An edit Discord refuses leaves the
-outcome standing and writes one line to the log channel (`buttons_not_removed_line`; "How a change is
-carried out"): a reply is not a job, so the refusal stops no lane. *Rejected:* deleting the panel, and
-a message beside it, for the reasons the constitution's Principle VII, "Buttons", gives.
+closed it is refused and does nothing, and a lapse after a claim does nothing (the core
+specification, "The record of what changed"). The view is handed the queue, the router, the member,
+the command's name and the lapse's detail, and optionally the text its lapse says where "This
+confirmation lapsed." does not fit it (`lapse_text`, as for the points amend review's five minutes),
+and looks nothing up on the bot. A panel no command opened takes `named_as_panel`, so that the notes
+name it as it is and not as "<name>'s confirmation". An edit Discord refuses leaves the outcome
+standing and writes one line to the log channel (`buttons_not_removed_line`; "How a change is
+carried out"): a reply is not a job, so the refusal stops no lane. *Rejected:* deleting the panel,
+and a message beside it, for the reasons the constitution's Principle VII, "Buttons", gives.
 
 **A confirmation is noted open on the queue, so that a stop cannot lose its lapse**
 (`open_confirmations.py`). `confirmation.open` is asked as the panel is bound and
@@ -520,9 +527,48 @@ records as lapsed though the confirmation was answered, and its stop notice says
 (`Step.discard_warning`); a discarded lapse job leaves its rows, since the Discard does not run its
 save, and the next start records them, the core specification's "When the bot stops" saying the
 same. `ChangeType.bookkeeping` keeps the three notes out of the queue's repeat check. A pack
-clears the table in its one transaction, and a restore in `empty_queue_in`'s one commit. *Rejected:* a write made off the
-queue, which would be a further exception to "every write is a change"; a timer in memory, which a
-restart drops unrecorded.
+clears the table in its one transaction, and a restore in `empty_queue_in`'s one commit. A panel
+whose act ends the queue's own record (a pack, a factory reset) ends with `end(note=False)`, so that
+it asks no end note into a database the act has cleared or replaced; and `pending_job_on` and
+`drop_queued_on` take the keys of the open notes a pack passes over and drops, a note still queued
+and not stopped, since a stopped job holds its lane whatever is passed over (`architecture.md`, the
+exceptions to the queue). *Rejected:* a write made off the queue, which would be a further exception
+to "every write is a change"; a timer in memory, which a restart drops unrecorded.
+
+**A panel whose buttons are the act's and "Keep it" is a `ConfirmOrKeepView`; where the press asks
+the queue one change it is an `AskOnConfirmView`** (`one_shot_view.py`). They hold the pair every
+such panel would otherwise write by hand (check who pressed, claim, close, ask the queue, record the
+cancel), so that a fix to the pair is made once. What the act's button and "Keep it" read and do is
+the core specification's "The record of what changed". Each panel names its act (`confirm_label`),
+what still stands once kept (`kept_text`) and what a cancel and a lapse leave beneath their line
+(`not_done_detail`), and keeps its question specific to what it asks; the act's button is danger
+unless the panel passes another `confirm_style`. An `AskOnConfirmView` asks the change through the
+press, so that the queue's acknowledgement and the outcome land on the panel. The queue keeps the
+change under `ask_what`, which is the `what` unless the change is named apart from the command that
+asked it, and names a refusal of the press, and a fault in it, `refusal_what`, which is the
+`ask_what` unless that too is named apart: the results disable logs its cancel and lapse as
+`/module disable` and its queued act as `/module disable results`, and the confirmed `/signup close`
+is kept as "Closing signups", as the unconfirmed and the timed close are, while its refusal names
+the command. A refusal of another member's press names the command. The payload asked is
+`_payload_at_press`'s, which a panel adds to where only the press can know a value, as the purge
+adds the time of the press by the queue's clock. Four of the six destructive commands judge their
+request through `ChangeQueue.refused_now` before any panel is offered, and the press's ask judges it
+again; the others refuse through their own checks, some when the command runs (as `/signup close`
+and the purge do), and at the press's ask. The log lines of a cancel and of a lapse are written by
+`_record_cancel` and `_record_lapse`, which a panel with no log channel to write to replaces. Where
+the press carries out its act itself and asks no change, the panel subclasses `ConfirmOrKeepView`
+with its own `_on_confirm`, as the pack's, the reset's and a restore's do. Where the press asks one
+change but first reads what the fixed ask cannot carry, as `/round amend`'s reads the round again
+for its number and division and refuses where it has gone (`_ConfirmView`'s docstring), the panel
+subclasses `ConfirmOrKeepView` with its own `_on_confirm` too. A panel whose press asks two changes
+holds its own `_on_confirm`, and one whose presser is not the member who opened it holds its own
+`_may_confirm` and `_may_keep`, which refuse the press themselves, as the review clear panels'
+league-manager check does; each takes the shared buttons and closing lines. The shared panels are
+the six destructive commands', the results disable's, the config removal's, `/round amend`'s, the
+restore's, the purge's, the attendance penalty change's, the points amend review's, the two review
+clear panels', `/signup close`'s and the daily portraits'. A panel offering three choices (the
+approval's backup question) or a session picker with Continue (`_AmendSessionsView`) cannot take the
+pair and keeps its own as a `OneShotView`.
 
 **A press no view answers is answered by the view store** (`framework/utils/leftover_press.py`). A
 one-shot panel stops once answered and every view is lost at a restart, so a button outlives its

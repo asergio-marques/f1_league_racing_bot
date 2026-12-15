@@ -42,7 +42,6 @@ from tests.support.season_league import (
 )
 from tests.support.review_league import channel
 
-
 PRO_CH = DIVISIONS[PRO][3]
 
 

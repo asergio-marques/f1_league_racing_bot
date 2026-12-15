@@ -1,6 +1,27 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+[2026-12-15 — v14.26.0 → v14.27.0: MINOR — a factory reset cancelled or lapsed with nothing configured is recorded in the host's log (issue #830)]
+  Version change    : 14.26.0 → 14.27.0
+  Bump rationale    : MINOR, sized by how much it matters: the owner's decision of 2026-12-14 on
+                      #830 widens Principle V's one exception by a case. A factory reset now asks
+                      in a panel whose cancel or lapse must be recorded, and where the bot was
+                      packed or never set up there is no log channel to record it in.
+
+  Modified sections :
+    - Principle V, "One exception": a factory reset's confirmation cancelled or left to lapse
+      while nothing is configured is written to the host's log alone, beside the refusals
+      already there.
+
+  Added sections    : none.
+  Removed sections  : none.
+  Deliberately NOT changed:
+    - Every other cancel and lapse of a confirmation is recorded in the log channel as before.
+  Templates checked : .specify/templates/*.md cite principles by number only — no change needed.
+  Documents to follow: the core specification ("The record of what changed") already says so on
+                      this branch.
+  Deferred / TODO   : none.
+
 [2026-12-14 — v14.25.0 → v14.26.0: MINOR — a change of date styling redraws the standing calendars and check-in pictures (issue #829)]
   Version change    : 14.25.0 → 14.26.0
   Bump rationale    : MINOR, sized by how much it matters: the owner's decisions of 2026-12-14 on
@@ -6056,8 +6077,9 @@ Each line MUST name the member and what they used. A view, a list, a preview and
 About change nothing and record nothing.
 
 One exception: a refusal to someone on another server, to a command used in a direct message,
-or made before the bot is set up — where there is no log channel to record it in — is written
-to the host's log alone, the member being answered as ever. A results paste into a submission
+or made before the bot is set up, and a factory reset's confirmation cancelled or left to lapse
+while nothing is configured — where there is no log channel to record it in — is written to the
+host's log alone, the member being answered as ever. A results paste into a submission
 channel is a message, not a command, and this rule does not reach it. Nor does it reach an
 answer typed into the signup wizard beyond a refusal: such an answer is a message, so one
 accepted records nothing and one the wizard turns away records that refusal. An answer given by
@@ -9426,4 +9448,4 @@ before merge. Any deliberate violation of a principle MUST be documented in the 
 Complexity Tracking table with a justification for why the simpler compliant path is
 insufficient.
 
-**Version**: 14.26.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-14
+**Version**: 14.27.0 | **Ratified**: 2026-03-03 | **Last Amended**: 2026-12-15

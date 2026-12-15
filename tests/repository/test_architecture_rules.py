@@ -1068,7 +1068,7 @@ POSTS_OFF_THE_QUEUE: dict[tuple[str, str], str] = {
     ("core/cogs/bot_cog.py", "_open_progress"): (
         "the factory reset's progress, the reply to the owner's own command"
     ),
-    ("core/cogs/bot_cog.py", "BotCog.handle_factory_reset.report"): (
+    ("core/cogs/bot_cog.py", "BotCog._factory_reset.report"): (
         "the factory reset's progress, the reply to the owner's own command"
     ),
 }

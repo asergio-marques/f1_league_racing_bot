@@ -15,8 +15,8 @@ from leaguebot.core.models.module_dependencies import needs, taken_down_with
 from leaguebot.core.utils.channel_guard import league_admin_only
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.interaction_errors import describe
-from leaguebot.framework.services.posting.one_shot_view import OneShotView
-from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+from leaguebot.framework.utils.log_lines import refuse
 
 if TYPE_CHECKING:
     from leaguebot.framework.services.posting.output_router import OutputRouter
@@ -101,7 +101,7 @@ def _results_disable_warning(*, season_active: bool, attendance: bool) -> str:
     return "\n\n".join(lines)
 
 
-class _ConfirmDisableResultsView(OneShotView):
+class _ConfirmDisableResultsView(AskOnConfirmView):
     """Confirm disabling results & standings before anything is written.
 
     Shown wherever the command costs the league something it cannot get back: a running
@@ -109,7 +109,9 @@ class _ConfirmDisableResultsView(OneShotView):
     takes with it. With neither at stake — between seasons, with attendance already off — the
     command disables results straight away.
 
-    It closes in place, with no buttons, on a confirm, a cancel and a lapse (`OneShotView`).
+    The shared confirm-or-keep panel (`AskOnConfirmView`): its cancel and lapse are logged as
+    `/module disable`, and its queued act as `/module disable results`, so that a refusal names
+    the module.
     """
 
     def __init__(
@@ -120,63 +122,24 @@ class _ConfirmDisableResultsView(OneShotView):
         output_router: OutputRouter,
         cascade_attendance: bool = True,
     ) -> None:
-        self._cascade_attendance = cascade_attendance
-        self._queue = change_queue
+        standing = (
+            "Both modules remain enabled."
+            if cascade_attendance
+            else "Results & Standings remains enabled and nothing was deleted."
+        )
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
             member=member,
             what=_MODULE_DISABLE,
-            lapse_detail=f"{self._standing} Run `/module disable` again to disable results.",
-        )
-        self._actor_id = member.id
-        self.confirm.label = (
-            "✅ Disable both" if cascade_attendance else "✅ Disable and delete the results"
-        )
-
-    @discord.ui.button(label="✅ Disable both", style=discord.ButtonStyle.danger)
-    async def confirm(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if interaction.user.id != self._actor_id:
-            await refuse(interaction, "⛔ Not your action.", what=describe(interaction, button))
-            return
-        if not await self.claim(interaction):
-            return
-        await self.close(interaction, "✅ Confirmed. The outcome follows.")
-        await self._queue.ask(
-            module_off("results"),
-            {"cascade_attendance": self._cascade_attendance},
-            interaction=interaction,
-            what=_RESULTS_OFF,
-            refusal_what=describe(interaction, button),
-        )
-
-    @discord.ui.button(label="❌ Cancel", style=discord.ButtonStyle.secondary)
-    async def cancel(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if interaction.user.id != self._actor_id:
-            await refuse(interaction, "⛔ Not your action.", what=describe(interaction, button))
-            return
-        if not await self.claim(interaction):
-            return
-        await self.close(interaction, f"❌ Cancelled. {self._standing}")
-        await record_abandoned(
-            interaction.client,
-            interaction.user,
-            what=_MODULE_DISABLE,
-            lapsed=False,
-            detail=f"{self._standing} Run `/module disable` again to disable results.",
-        )
-
-    @property
-    def _standing(self) -> str:
-        """What stands once the confirmation is not given."""
-        return (
-            "Both modules remain enabled."
-            if self._cascade_attendance
-            else "Results & Standings remains enabled and nothing was deleted."
+            ask_what=_RESULTS_OFF,
+            question_kind=module_off("results"),
+            payload={"cascade_attendance": cascade_attendance},
+            confirm_label=(
+                "🔌 Disable both" if cascade_attendance else "🔌 Disable and delete the results"
+            ),
+            kept_text=f"↩️ Kept. {standing}",
+            not_done_detail=f"{standing} Run `/module disable` again to disable results.",
         )
 
 

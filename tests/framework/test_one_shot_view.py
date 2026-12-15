@@ -318,3 +318,152 @@ async def test_an_ask_that_fails_leaves_the_panel_working():
             ] == [True]
     assert view.done == [press]
     assert view.is_finished()
+
+
+# ---------------------------------------------------------------------------
+# `AskOnConfirmView`: a panel whose one decision is to ask the queue one change (#830)
+# ---------------------------------------------------------------------------
+
+QUESTION_KIND = "thing.do"
+QUESTION_PAYLOAD = {"thing_id": 7}
+ACT_LABEL = "🗑️ Do the thing"
+KEPT = "↩️ Kept. The thing still stands."
+CONFIRMED = "✅ Confirmed. The outcome follows."
+NOT_YOURS = "⛔ Not your action."
+
+
+def _ask_on_confirm(*, queue: Any, router: Any, **style: Any) -> Any:
+    """An `AskOnConfirmView` opened by admin 4242, asking `QUESTION_KIND` with `QUESTION_PAYLOAD`
+    on the act's button and closing with `KEPT` on Keep it; *style* is its `confirm_style`, where
+    given."""
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+
+    return AskOnConfirmView(
+        change_queue=queue,
+        output_router=router,
+        member=OPENER,
+        what=WHAT,
+        question_kind=QUESTION_KIND,
+        payload=QUESTION_PAYLOAD,
+        confirm_label=ACT_LABEL,
+        kept_text=KEPT,
+        not_done_detail=DETAIL,
+        **style,
+    )
+
+
+def _confirm_or_keep(*, queue: Any, router: Any, **style: Any) -> Any:
+    """A bare `ConfirmOrKeepView` opened by admin 4242, its act labelled `ACT_LABEL`; *style* is
+    its `confirm_style`, where given. Its act is never pressed here."""
+    from leaguebot.framework.services.posting.one_shot_view import ConfirmOrKeepView
+
+    return ConfirmOrKeepView(
+        change_queue=queue,
+        output_router=router,
+        member=OPENER,
+        what=WHAT,
+        confirm_label=ACT_LABEL,
+        kept_text=KEPT,
+        not_done_detail=DETAIL,
+        **style,
+    )
+
+
+@pytest.mark.parametrize("build", [_confirm_or_keep, _ask_on_confirm],
+                         ids=["confirm_or_keep", "ask_on_confirm"])
+@pytest.mark.parametrize(("style", "expected"), [
+    ({}, discord.ButtonStyle.danger),
+    ({"confirm_style": discord.ButtonStyle.success}, discord.ButtonStyle.success),
+], ids=["default_red", "given_green"])
+async def test_the_act_s_button_is_red_unless_its_style_says_otherwise(build, style, expected):
+    """The act's button is red by default; an act that destroys nothing, as switching the daily
+    driver-portrait updates on, is given green, and `AskOnConfirmView` hands the style on to
+    `ConfirmOrKeepView`. "Keep it" is grey either way."""
+    view = build(queue=_queue(), router=_router(), **style)
+
+    assert view.confirm.style is expected
+    assert view.cancel.style is discord.ButtonStyle.secondary
+
+
+async def test_an_ask_on_confirm_press_asks_its_change_once_through_the_press():
+    """The panel offers the act's button, labelled as it was given, beside "Keep it", and lapses
+    after two minutes. The opener pressing the act closes the panel with "✅ Confirmed. The outcome
+    follows." and asks the queue its change once, with its payload, through the press, so that the
+    queue's acknowledgement and the outcome land on it; nothing is recorded in the log."""
+    from leaguebot.framework.services.posting.one_shot_view import OneShotView
+
+    queue, router = _queue(), _router()
+    view = _ask_on_confirm(queue=queue, router=router)
+    _bound(view)
+    await _settle()
+    press = _press(router)
+
+    assert isinstance(view, OneShotView)
+    assert view.confirm.label == ACT_LABEL
+    assert view.cancel.label == "Keep it"
+    assert view.timeout == 120
+
+    await view.confirm.callback(press)
+    await _settle()
+
+    assert [_closed_with(call, CONFIRMED)
+            for call in press.response.edit_message.await_args_list] == [True]
+    asked = _asks(queue, QUESTION_KIND)
+    assert len(asked) == 1
+    assert asked[0].args[1] == QUESTION_PAYLOAD
+    assert asked[0].kwargs.get("interaction") is press
+    assert asked[0].kwargs.get("what") == WHAT
+    assert view.is_finished()
+    assert not router.post_log.await_args_list
+
+
+async def test_an_ask_on_confirm_cancel_asks_nothing_and_records_the_cancel():
+    """The opener pressing "Keep it" closes the panel with the text naming what still stands, asks
+    the queue no change, and records the cancel in the log with what was not done beneath it."""
+    queue, router = _queue(), _router()
+    view = _ask_on_confirm(queue=queue, router=router)
+    _bound(view)
+    await _settle()
+    press = _press(router)
+
+    await view.cancel.callback(press)
+    await _settle()
+
+    assert [_closed_with(call, KEPT)
+            for call in press.response.edit_message.await_args_list] == [True]
+    assert not _asks(queue, QUESTION_KIND)
+    assert [call.args[0] for call in router.post_log.await_args_list] == [
+        abandoned_line(NAMED, WHAT, lapsed=False, detail=DETAIL)
+    ]
+    assert view.is_finished()
+
+
+async def test_an_ask_on_confirm_press_by_another_member_is_refused_and_leaves_the_panel():
+    """A member other than the opener pressing either button is told "⛔ Not your action.", seen
+    by them alone, and the refusal is recorded; the panel stays open with its buttons and asks
+    nothing, so that the opener's own press afterwards still asks the change once."""
+    queue, router = _queue(), _router()
+    view = _ask_on_confirm(queue=queue, router=router)
+    _bound(view)
+    await _settle()
+    other = member(4343, "Other")
+    acting, keeping = _press(router, user=other), _press(router, user=other)
+
+    await view.confirm.callback(acting)
+    await view.cancel.callback(keeping)
+
+    for press in (acting, keeping):
+        assert press.response.send_message.await_args.args[0] == NOT_YOURS
+        assert press.response.send_message.await_args.kwargs.get("ephemeral") is True
+        assert not press.response.edit_message.await_args_list
+    assert not _asks(queue, QUESTION_KIND)
+    assert not view.is_finished()
+    lines = [call.args[0] for call in router.post_log.await_args_list]
+    assert len(lines) == 2
+    assert all(line.startswith(f"⛔ {WHAT} refused for {member_named('Other', 4343)}")
+               for line in lines)
+
+    owner = _press(router)
+    await view.confirm.callback(owner)
+    await _settle()
+    assert len(_asks(queue, QUESTION_KIND)) == 1

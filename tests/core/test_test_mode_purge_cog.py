@@ -1,10 +1,11 @@
 """`/test-mode purge [channel]`: the preview a league admin is shown, and the confirmation on it.
 
 The command defers, reads back the channels it covers, and shows the league admin who ran it how
-many of the bot's messages would go from each, with a Confirm and a Cancel; nothing is asked of
-the change queue until they confirm, and the preview records nothing. Confirm asks the
-`core.test_mode_purge` change with the channels previewed and the time of the press; only the
-member who ran the command may confirm, and a cancel or a lapse is recorded once. Which messages
+many of the bot's messages would go from each, with "🗑️ Delete the old messages" and "Keep it",
+the bot's shared confirm-or-keep panel (#830); nothing is asked of the change queue until they
+confirm, and the preview records nothing. The act's press asks the `core.test_mode_purge` change
+with the channels previewed and the time of the press; only the member who ran the command may
+press, and a Keep it or a lapse is recorded once. Which messages
 and channels a purge takes, and the change itself, are tested in `test_test_mode_purge.py`; the
 command's refusal outside test mode with the cog's others, in `test_test_mode_cog_refusals.py`.
 """
@@ -38,10 +39,15 @@ from tests.support.undecorate import undecorate
 _KIND = "core.test_mode_purge"
 #: The league admin who runs the command, and another who presses its buttons.
 ALEX_ID, BLAKE_ID = 4242, 4343
-#: The change queue's clock as Alex runs the command, and as the Confirm is pressed.
+#: The change queue's clock as Alex runs the command, and as its act button is pressed.
 _SHOWN = _CONFIRMED
 _PRESSED = _CONFIRMED + timedelta(minutes=5)
 _YESTERDAY = _CONFIRMED - timedelta(days=1)
+#: The purge panel's two buttons: its act, and the shared "Keep it" (#830).
+DELETE = "\U0001f5d1\ufe0f Delete the old messages"
+KEEP = "Keep it"
+#: What the panel reads once Alex presses Keep it (#830).
+KEPT = "\u21a9\ufe0f Kept. Nothing has been deleted."
 
 
 def _body():
@@ -155,18 +161,12 @@ def _counted(text: str, channel_id: int) -> int | None:
     return None
 
 
-def _button(view: discord.ui.View, label: str) -> discord.ui.Button:
-    [button] = [
-        item for item in view.children
-        if isinstance(item, discord.ui.Button) and label in (item.label or "")
-    ]
-    return button
-
-
-async def _press(league: SimpleNamespace, view: discord.ui.View, label: str, *,
+async def _press(league: SimpleNamespace, view: Any, button: str, *,
                  user_id: int = ALEX_ID, name: str = "Alex") -> Any:
+    """Alex, or *name*, presses the panel's act button ("confirm") or its other ("cancel"),
+    whatever each is labelled. Gives the press."""
     press = _interaction(league, user_id=user_id, name=name, command=None)
-    await _button(view, label).callback(press)
+    await getattr(view, button).callback(press)
     await _settle()
     return press
 
@@ -200,7 +200,8 @@ async def test_purge_defers_then_previews_counts_by_channel_and_queues_nothing_u
     102 one of the bot's and the hub panel, and the log channel 101 one of the bot's. Alex runs
     `/test-mode purge` naming no channel: it defers, seen by Alex alone, before reading any
     channel back, then answers by one follow-up, seen by Alex alone, giving 2 for 100 and 1 for
-    102, the hub panel not counted, and not naming 101, with Confirm and Cancel. Nothing is asked
+    102, the hub panel not counted, and not naming 101, on the bot's shared confirm-or-keep panel
+    (`AskOnConfirmView`) with "🗑️ Delete the old messages" and "Keep it" (#830). Nothing is asked
     of the purge's change and nothing is logged."""
     league = await _league(tmp_path)
     read_at_defer: list[int] = []
@@ -221,7 +222,10 @@ async def test_purge_defers_then_previews_counts_by_channel_and_queues_nothing_u
     assert _counted(text, 100) == 2
     assert _counted(text, 102) == 1
     assert "<#101>" not in text
-    assert _button(view, "Confirm") and _button(view, "Cancel")
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+
+    assert isinstance(view, AskOnConfirmView)
+    assert (view.confirm.label, view.cancel.label) == (DELETE, KEEP)
     assert _purges_asked(league) == []
     assert _log_lines(league) == []
 
@@ -230,14 +234,16 @@ async def test_purge_confirm_asks_the_change_with_the_previewed_channels_and_the
     tmp_path,
 ):
     """Alex runs `/test-mode purge` naming no channel, which previews 100 and 102, and presses
-    Confirm five minutes later by the change queue's clock. The purge's change is asked once, on
+    "🗑️ Delete the old messages" five minutes later by the change queue's clock. The purge's change is asked once, on
     Alex's press, with the channels previewed, "all" for the channel named, and the time of the
-    press by the queue's clock, written with its offset."""
+    press by the queue's clock, written with its offset. The queue keeps it as "/test-mode purge",
+    unquoted, for every line it writes of it, and a refusal of the press names
+    `/test-mode purge`."""
     league = await _league(tmp_path)
     _, view = _offer(await _run(league))
     league.cog.bot.change_queue.now = MagicMock(return_value=_PRESSED)
 
-    press = await _press(league, view, "Confirm")
+    press = await _press(league, view, "confirm")
 
     [ask] = _purges_asked(league)
     payload = ask.args[1]
@@ -245,25 +251,28 @@ async def test_purge_confirm_asks_the_change_with_the_previewed_channels_and_the
     assert payload["channel"] == "all"
     assert payload["before"] == _PRESSED.isoformat()
     assert ask.kwargs.get("interaction") is press
+    assert (ask.kwargs["what"], ask.kwargs["refusal_what"]) == (
+        "/test-mode purge", "`/test-mode purge`"
+    )
 
 
 async def test_only_the_member_who_ran_purge_may_confirm_it(tmp_path):
-    """Alex runs `/test-mode purge`; Blake, another league admin, presses its Confirm. Blake is
-    refused, seen by Blake alone, nothing is asked of the purge's change, and one line in the
-    log channel records the refusal naming Blake. Alex may still confirm it after."""
+    """Alex runs `/test-mode purge`; Blake, another league admin, presses its "🗑️ Delete the old
+    messages". Blake is told "⛔ Not your action.", seen by Blake alone, nothing is asked of the
+    purge's change, and one line in the log channel records the refusal naming the command and
+    Blake, as the shared confirm-or-keep panel names them (#830). Alex may still confirm it
+    after."""
     league = await _league(tmp_path)
     _, view = _offer(await _run(league))
 
-    blake = await _press(league, view, "Confirm", user_id=BLAKE_ID, name="Blake")
+    blake = await _press(league, view, "confirm", user_id=BLAKE_ID, name="Blake")
 
-    blake.response.send_message.assert_awaited_once()
-    assert blake.response.send_message.await_args.kwargs.get("ephemeral") is True
+    blake.response.send_message.assert_awaited_once_with("⛔ Not your action.", ephemeral=True)
     assert _purges_asked(league) == []
     [line] = _log_lines(league)
-    assert line.startswith("⛔ ")
-    assert f"refused for Blake (<@{BLAKE_ID}>)" in line
+    assert line == f"⛔ `/test-mode purge` refused for Blake (<@{BLAKE_ID}>) — Not your action."
 
-    await _press(league, view, "Confirm")
+    await _press(league, view, "confirm")
     assert len(_purges_asked(league)) == 1
 
 
@@ -271,14 +280,17 @@ async def test_only_the_member_who_ran_purge_may_confirm_it(tmp_path):
 async def test_purge_cancel_is_recorded_once_and_a_lapse_once_and_neither_deletes_anything(
     tmp_path, ending
 ):
-    """Alex runs `/test-mode purge`, then presses Cancel, or leaves the confirmation to lapse.
+    """Alex runs `/test-mode purge`, then presses Keep it, or leaves the confirmation to lapse.
     Nothing is asked of the purge's change, and one line in the log channel records it: cancelled
-    by Alex, or lapsed unconfirmed having been started by Alex, with what became of it beneath."""
+    by Alex, or lapsed unconfirmed having been started by Alex, with what became of it beneath.
+    Keep it closes the panel itself with "↩️ Kept. Nothing has been deleted.", no buttons left
+    (#830)."""
     league = await _league(tmp_path)
     _, view = _offer(await _run(league))
 
     if ending == "cancel":
-        await _press(league, view, "Cancel")
+        press = await _press(league, view, "cancel")
+        press.response.edit_message.assert_awaited_once_with(content=KEPT, view=None)
     else:
         await view.on_timeout()
         await _settle()
@@ -317,7 +329,7 @@ async def test_purge_given_a_channel_previews_that_channel_alone(tmp_path):
     """The interaction channel 100 holds two stale messages of the bot's and the hub 102 one,
     beside its panel. Alex runs `/test-mode purge` naming 102: the preview gives 1 for 102, names
     no other channel
-    and reads no other back; Alex confirms, and the purge's change is asked of 102 alone."""
+    and reads no other back; Alex presses its act button, and the purge's change is asked of 102 alone."""
     league = await _league(tmp_path)
 
     interaction = await _run(league, league.hub)
@@ -326,7 +338,7 @@ async def test_purge_given_a_channel_previews_that_channel_alone(tmp_path):
     assert _counted(text, 102) == 1
     assert "<#100>" not in text and "<#101>" not in text
     assert league.interaction.read == [] and league.log.read == []
-    await _press(league, view, "Confirm")
+    await _press(league, view, "confirm")
     [ask] = _purges_asked(league)
     assert ask.args[1]["channel_ids"] == [102]
     assert ask.args[1]["channel"] == 102
@@ -384,8 +396,8 @@ async def test_purge_naming_no_channel_previews_without_one_it_cannot_clear_and_
     """The interaction channel 100 holds two stale messages of the bot's; the hub 102, holding
     one, is gone from the server, or one where the bot may not manage messages. Alex runs
     `/test-mode purge` naming no channel: the preview, seen by Alex alone, still gives 2 for 100
-    and offers Confirm, and names 102 as passed over without counting anything for it. Nothing
-    is logged and nothing is asked of the purge's change. Alex then presses Confirm: the purge's
+    and offers its act button, and names 102 as passed over without counting anything for it. Nothing
+    is logged and nothing is asked of the purge's change. Alex then presses it: the purge's
     change is asked with 100 and the passed-over 102 alike, so that 102 is judged again at the
     change's turn and named there if it is still out of reach."""
     league = await _league(tmp_path)
@@ -396,11 +408,11 @@ async def test_purge_naming_no_channel_previews_without_one_it_cannot_clear_and_
     assert _counted(text, 100) == 2
     assert "<#102>" in text
     assert not _counted(text, 102)
-    assert _button(view, "Confirm")
+    assert view.confirm in view.children
     assert _log_lines(league) == []
     assert _purges_asked(league) == []
 
-    await _press(league, view, "Confirm")
+    await _press(league, view, "confirm")
 
     [ask] = _purges_asked(league)
     assert sorted(ask.args[1]["channel_ids"]) == [100, 102]

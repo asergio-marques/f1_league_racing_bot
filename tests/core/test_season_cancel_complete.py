@@ -3,11 +3,12 @@
 Issue #208, then #439. Both commands are carried out on the change queue: the cancellation as
 `season.cancel` (test_season_cancel_change.py) and the completion as `season.complete`
 (test_season_complete_change.py), where every refusal found once the season is read is made,
-and pinned. What stays at the press, before anything is asked of the queue, is the confirmation
-word and the season lookup: those are held here, each refusing in today's words with nothing
-asked of the queue.
+and pinned. What stays at the command, before anything is asked of the queue, is the season
+lookup: it is held here, refusing in today's words with nothing asked of the queue. Past it,
+`/season cancel` offers a private panel (#830) and asks its change only on the act's button,
+"🗑️ Cancel the season"; "Keep it" and a lapse ask nothing.
 
-Both commands are `CONFIRM`-gated or irreversible, and both are a league admin's.
+Both commands are irreversible, and both are a league admin's.
 """
 from __future__ import annotations
 
@@ -46,6 +47,9 @@ def _make_cog(*, season=...) -> SeasonCog:
     bot.season_service.get_confirmed_season = AsyncMock(return_value=season)
     bot.season_service.get_setup_or_active_season = AsyncMock(return_value=season)
     bot.change_queue.ask = AsyncMock(return_value=1)
+    # Nothing refuses the request before its panel is offered; what the queue refuses is the
+    # change type's own and is tested through the real queue.
+    bot.change_queue.refused_now = AsyncMock(return_value=False)
     bot.output_router = MagicMock()
     bot.output_router.post_log = AsyncMock(return_value=None)
 
@@ -87,8 +91,8 @@ def _replied(interaction) -> str:
     )
 
 
-async def _cancel(cog, interaction, confirm: str = "CONFIRM"):
-    await undecorate(SeasonCog.season_cancel)(cog, interaction, confirm)
+async def _cancel(cog, interaction):
+    await undecorate(SeasonCog.season_cancel)(cog, interaction)
 
 
 async def _complete(cog, interaction):
@@ -122,55 +126,34 @@ def _logged(cog) -> list[str]:
     return [str(call.args[0]) for call in cog.bot.output_router.post_log.await_args_list]
 
 
-# (command, what the cog is built with, the confirmation word, the reply the admin gets today)
+# (command, what the cog is built with, the reply the admin gets today)
 _SEASON_REFUSALS = [
     pytest.param(
-        "season cancel", {}, "confirm",
-        "❌ Type exactly `CONFIRM` in the `confirm` field to proceed.",
-        id="cancel-without-the-confirmation-word",
-    ),
-    pytest.param(
-        "season cancel", {}, "Confirm",
-        "❌ Type exactly `CONFIRM` in the `confirm` field to proceed.",
-        id="cancel-with-capitalised-confirm",
-    ),
-    pytest.param(
-        "season cancel", {}, "yes",
-        "❌ Type exactly `CONFIRM` in the `confirm` field to proceed.",
-        id="cancel-with-another-word",
-    ),
-    pytest.param(
-        "season cancel", {}, "",
-        "❌ Type exactly `CONFIRM` in the `confirm` field to proceed.",
-        id="cancel-with-an-empty-word",
-    ),
-    pytest.param(
-        "season cancel", {"season": None}, "CONFIRM",
+        "season cancel", {"season": None},
         "❌ There is no season to cancel.",
         id="cancel-with-no-season-being-raced",
     ),
     pytest.param(
-        "season complete", {"season": None}, None,
+        "season complete", {"season": None},
         "❌ No season is being raced, so there is none to complete.",
         id="complete-with-no-season-being-raced",
     ),
 ]
 
 
-@pytest.mark.parametrize("command, built, word, reply", _SEASON_REFUSALS)
-async def test_every_season_cancel_and_complete_refusal_is_recorded(command, built, word, reply):
+@pytest.mark.parametrize("command, built, reply", _SEASON_REFUSALS)
+async def test_every_season_cancel_and_complete_refusal_is_recorded(command, built, reply):
     """The core specification's record of what changed: a refusal is one line naming the member,
-    what was refused and why. The admin runs /season cancel without the exact word (lower case,
-    capitalised, another word or none at all), or either
-    command with no season being raced: they get today's reply word for word and nothing else,
-    nothing is asked of the change queue, and the log channel gets exactly one line,
-    "⛔ `/season …` refused for Admin (<@77>) — " and the reason. The refusals found once the
-    season is read are the change's, and are held by its own tests."""
+    what was refused and why. The admin runs either command with no season being raced: they get
+    today's reply word for word and nothing else, no panel, nothing is asked of the change queue,
+    and the log channel gets exactly one line, "⛔ `/season …` refused for Admin (<@77>) — " and
+    the reason. The refusals found once the season is read are the change's, and are held by its
+    own tests."""
     cog = _make_cog(**built)
     interaction = _run_by_the_admin(cog, _interaction(), command)
 
     if command == "season cancel":
-        await _cancel(cog, interaction, confirm=word)
+        await _cancel(cog, interaction)
     else:
         await _complete(cog, interaction)
 
@@ -179,6 +162,138 @@ async def test_every_season_cancel_and_complete_refusal_is_recorded(command, bui
     [line] = _logged(cog)
     head = f"⛔ `/{command}` refused for Admin (<@{ACTOR_ID}>) — "
     assert line == head + reply[2:]
+
+
+# ---------------------------------------------------------------------------
+# /season cancel asks on the act's button alone (#830)
+# ---------------------------------------------------------------------------
+
+
+def _offered(interaction) -> tuple[str, object]:
+    """The text and the view of the one private panel the command offered."""
+    interaction.response.send_message.assert_awaited_once()
+    call = interaction.response.send_message.await_args
+    assert call.kwargs.get("ephemeral") is True
+    content = call.args[0] if call.args else call.kwargs["content"]
+    return str(content), call.kwargs["view"]
+
+
+def _pressed_by_the_admin(cog):
+    """The admin's press of a button on the panel, not yet answered: answered by editing the
+    panel, as a panel closes in place."""
+    press = _run_by_the_admin(cog, _interaction(), "season cancel")
+    press.response.edit_message = AsyncMock(side_effect=press.response.defer.side_effect)
+    return press
+
+
+async def _settle() -> None:
+    """Let the work the panel started in the background (its open and end notes) run out."""
+    import asyncio
+
+    from leaguebot.framework.utils import background
+
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if background._running:
+            await asyncio.gather(*list(background._running))
+
+
+def _changes_asked(cog) -> list:
+    """The changes asked of the queue, the panel's own open and end notes left out."""
+    calls = cog.bot.change_queue.ask.await_args_list
+    return [call for call in calls if not str(call.args[0]).startswith("confirmation.")]
+
+
+async def _offered_by_a_season(tmp_path, stage: SeasonStage):
+    """Season 3, in *stage*, on a database built from the migrations; the admin runs /season
+    cancel. Gives the cog, the command's interaction, and the panel's text and view."""
+    from leaguebot.framework.db.database import run_migrations
+
+    cog = _make_cog(season=SimpleNamespace(id=SEASON_ID, season_number=3, stage=stage))
+    cog.bot.db_path = str(tmp_path / "league.db")
+    await run_migrations(cog.bot.db_path)
+    interaction = _run_by_the_admin(cog, _interaction(), "season cancel")
+    interaction.edit_original_response = AsyncMock()
+    await _cancel(cog, interaction)
+    await _settle()
+    text, view = _offered(interaction)
+    return cog, interaction, text, view
+
+
+@pytest.mark.parametrize("stage, kind, payload", [
+    pytest.param(SeasonStage.ONGOING, "season.cancel", {"season_id": SEASON_ID, "season_number": 3},
+                 id="a season being raced"),
+    pytest.param(SeasonStage.SIGNUPS, "season.abort", {"season_id": SEASON_ID, "command": "cancel"},
+                 id="a season in its signup window"),
+])
+async def test_a_season_cancel_offers_a_panel_and_asks_on_the_act_s_button(
+    tmp_path, stage, kind, payload,
+):
+    """Season 3 is being raced, or is in its signup window, never raced. The admin (Admin, id 77)
+    runs /season cancel. Nothing is asked of the change queue yet: the command answers with a
+    private panel whose text ends "**This cannot be undone.**", offering "🗑️ Cancel the season"
+    beside "Keep it", which lapses after two minutes; the text names season 3, and the panel is
+    the bot's shared confirm-or-keep panel (`AskOnConfirmView`). The admin presses "🗑️ Cancel the
+    season": the panel closes reading "✅ Confirmed. The outcome follows." and the queue is asked, once, through the press, as the admin's `/season cancel`, for the
+    season's cancellation where it is being raced, and for its end as one never raced, by
+    `/season cancel`, where it is in its signup window — as the command asked at once until
+    now."""
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+
+    cog, interaction, text, view = await _offered_by_a_season(tmp_path, stage)
+
+    assert text.endswith("**This cannot be undone.**"), text
+    assert "season 3" in text.lower(), text
+    assert isinstance(view, AskOnConfirmView)
+    assert view.confirm.label == "🗑️ Cancel the season"
+    assert view.cancel.label == "Keep it"
+    assert view.timeout == 120
+    assert _changes_asked(cog) == []
+
+    press = _pressed_by_the_admin(cog)
+    await view.confirm.callback(press)
+    await _settle()
+
+    closed = press.response.edit_message.await_args
+    assert closed.kwargs["content"] == "✅ Confirmed. The outcome follows.", closed
+    assert closed.kwargs["view"] is None
+
+    [asked] = _changes_asked(cog)
+    assert asked.args[0] == kind
+    assert asked.args[1] == payload
+    assert asked.kwargs["interaction"] is press
+    assert asked.kwargs["what"] == "`/season cancel`"
+    interaction.response.defer.assert_not_awaited()
+
+
+@pytest.mark.parametrize("ending", ["kept", "lapsed"])
+async def test_a_season_cancel_left_unconfirmed_asks_nothing(tmp_path, ending):
+    """Season 3 is being raced. The admin (Admin, id 77) runs /season cancel and is offered its
+    panel, then either presses "Keep it" or leaves it to lapse. Kept, the panel closes reading
+    "↩️ Kept. Season 3 still stands." and the log channel records "↩️ `/season cancel` cancelled
+    by Admin (<@77>)"; lapsed, it closes with "⏱️ This confirmation lapsed." and the log records
+    "⌛ `/season cancel` lapsed unconfirmed (started by Admin (<@77>))". Either way nothing is
+    asked of the change queue."""
+    cog, interaction, _text, view = await _offered_by_a_season(tmp_path, SeasonStage.ONGOING)
+
+    if ending == "kept":
+        press = _pressed_by_the_admin(cog)
+        await view.cancel.callback(press)
+        closed = press.response.edit_message.await_args
+        expected = "↩️ Kept. Season 3 still stands."
+        line = f"↩️ `/season cancel` cancelled by Admin (<@{ACTOR_ID}>)"
+    else:
+        await view.on_timeout()
+        closed = interaction.edit_original_response.await_args
+        expected = "⏱️ This confirmation lapsed."
+        line = f"⌛ `/season cancel` lapsed unconfirmed (started by Admin (<@{ACTOR_ID}>))"
+    await _settle()
+
+    assert closed.kwargs["content"].startswith(expected), closed
+    assert closed.kwargs["view"] is None
+    assert _changes_asked(cog) == []
+    logged = _logged(cog)
+    assert len(logged) == 1 and logged[0].startswith(line), logged
 
 
 def test_the_complete_command_s_description_is_in_british_english():

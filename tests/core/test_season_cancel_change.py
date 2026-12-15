@@ -1,6 +1,6 @@
 """Cancelling a season on the change queue (#439, slice 5).
 
-`/season cancel` checks its confirmation word and finds the confirmed season at the press, then
+`/season cancel` finds the confirmed season at the command and offers its panel; the act's button
 asks the change queue to cancel it, answering at once with the job it begins with. The change is
 checked when asked and again when it runs, in today's words: no season being raced, the season no
 longer ongoing, an amendment open, a submission holding accepted results; and, only when asked,
@@ -48,6 +48,7 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.season_league import (
+    offered_a_panel,
     AM,
     AM_ROLE,
     CALL_MESSAGES,
@@ -108,7 +109,6 @@ ACK = (
     "⏳ Cancelling season 3. This message will be updated when it is done; if it takes longer, "
     "the log channel will say so. It begins with job #"
 )
-WORD = "❌ Type exactly `CONFIRM` in the `confirm` field to proceed."
 NO_SEASON = "❌ There is no season to cancel."
 ONLY_ONCE_OPEN = (
     "❌ `/season cancel` is available only once the season's signup window has opened. Until then "
@@ -206,8 +206,8 @@ _POSTS = tuple(cid for chans in (PRO_CH, AM_CH)
 # ── Helpers ─────────────────────────────────────────────────────────────────────────
 
 
-async def _asked(league: Any, **kwargs: Any) -> Any:
-    interaction = await cancel_season(league, **kwargs)
+async def _asked(league: Any) -> Any:
+    interaction = await cancel_season(league)
     assert not league.errors, league.errors
     return interaction
 
@@ -907,32 +907,32 @@ def _setting_up(stage: str) -> Any:
     return _set
 
 
-#: Each refusal at the press: what sets it up, the confirmation word, and today's reply.
+#: Each refusal at the command, before any panel is offered: what sets it up, and today's reply.
 _PRESS_REFUSALS = {
-    "the word": (_nothing, "confirm", WORD),
-    "no season": (_no_season, "CONFIRM", NO_SEASON),
-    "a season in configuration": (_setting_up("CONFIGURATION"), "CONFIRM", ONLY_ONCE_OPEN),
-    "a season waiting for its signups": (_setting_up("WAITING"), "CONFIRM", ONLY_ONCE_OPEN),
-    "pending completion": (_pending_completion, "CONFIRM", NOT_ONGOING),
-    "an amendment open": (_amendment_open, "CONFIRM", AMENDED),
-    "an accepted submission": (_session_accepted, "CONFIRM", _accepted(3)),
-    "a round in its review": (_round_in_review, "CONFIRM", _accepted(2)),
+    "no season": (_no_season, NO_SEASON),
+    "a season in configuration": (_setting_up("CONFIGURATION"), ONLY_ONCE_OPEN),
+    "a season waiting for its signups": (_setting_up("WAITING"), ONLY_ONCE_OPEN),
+    "pending completion": (_pending_completion, NOT_ONGOING),
+    "an amendment open": (_amendment_open, AMENDED),
+    "an accepted submission": (_session_accepted, _accepted(3)),
+    "a round in its review": (_round_in_review, _accepted(2)),
 }
 
 
 @pytest.mark.parametrize("case", sorted(_PRESS_REFUSALS))
 async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
-    """`/season cancel` is refused at once, nothing asked of the queue and nothing touched:
-    without the exact word; with no season; with the season being set up in Configuration or
+    """`/season cancel` is refused at once, before any panel is offered, nothing asked of the
+    queue and nothing touched: with no season; with the season being set up in Configuration or
     Waiting, before its signup window first opens, which is told to use `/season abort`; or for
     a season pending completion, a round being amended, or results accepted."""
-    setup, word, text = _PRESS_REFUSALS[case]
+    setup, text = _PRESS_REFUSALS[case]
     league = await ongoing_league(tmp_path, attendance=True)
     await setup(league)
     rounds = await _rounds(league)
 
-    interaction = await _asked(league, confirm=word)
+    interaction = await _asked(league)
 
+    assert not offered_a_panel(interaction)
     assert reply(interaction) == text
     assert len(_refusal_lines(league)) == 1
     assert _refusal_lines(league)[0].startswith(REFUSAL)
@@ -1918,7 +1918,10 @@ async def test_work_in_hand_that_is_not_the_season_s_end_does_not_refuse_it(
 
     assert acknowledgement(interaction).startswith(ACK)
     assert _refusal_lines(league) == []
-    rows = await change_rows(league.db_path)
+    # The panel's own notes (its open and its end) are queued as changes too; they are passed
+    # over here, the order of the work and the cancellation alone being what is held.
+    rows = [row for row in await change_rows(league.db_path)
+            if not row["kind"].startswith("confirmation.")]
     assert [row["kind"] for row in rows][-2:] == [kind, SEASON_CANCEL_KIND]
     assert rows[-1]["state"] == "QUEUED"
 

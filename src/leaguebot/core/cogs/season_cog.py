@@ -61,6 +61,7 @@ from leaguebot.core.services.seasons.season_end_changes import (
     season_end_refusal,
 )
 from leaguebot.core.services.seasons.season_service import SeasonCapacityCounts
+from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
 from leaguebot.core.utils.channel_guard import (
     league_admin_only,
     league_manager_only,
@@ -1139,21 +1140,8 @@ class SeasonCog(commands.Cog):
         name="cancel",
         description="Cancel the season from signups on (league admin only, irreversible).",
     )
-    @app_commands.describe(confirm='Type "CONFIRM" to proceed with season cancellation.')
     @league_admin_only
-    async def season_cancel(
-        self,
-        interaction: discord.Interaction,
-        confirm: str,
-    ) -> None:
-        if confirm != "CONFIRM":
-            await refuse(
-                interaction,
-                "\u274c Type exactly `CONFIRM` in the `confirm` field to proceed.",
-                what=describe(interaction),
-            )
-            return
-
+    async def season_cancel(self, interaction: discord.Interaction) -> None:
         season = await self.bot.season_service.get_setup_or_active_season()
         if season is None:
             await refuse(interaction, SEASON_NO_SEASON, what=describe(interaction))
@@ -1173,24 +1161,82 @@ class SeasonCog(commands.Cog):
             if season.stage in ABORT_STAGES:
                 await refuse(interaction, CANCEL_ONLY_ONCE_OPEN, what=describe(interaction))
                 return
-            await self.bot.change_queue.ask(
+            await self._offer_the_season_end(
+                interaction,
                 SEASON_ABORT,
                 {"season_id": season.id, "command": BY_CANCEL},
-                interaction=interaction,
-                what=describe(interaction),
+                season_number=season.season_number,
+                confirm_label="\U0001f5d1\ufe0f Cancel the season",
+                question=(
+                    "Its signups are cancelled with their wizards, and the season and every "
+                    "record belonging to it are deleted; it takes no number."
+                ),
+                act="cancel",
             )
             return
 
         # Every other gate (a season pending completion, a round being amended, a submission
-        # holding accepted results) is the change type's check, made now and again as the
-        # cancellation comes up to run, in the words this command used. The queue's
-        # acknowledgement is this command's response, so nothing is deferred.
-        await self.bot.change_queue.ask(
+        # holding accepted results) is the change type's check, made when the command is run, so
+        # that a refusal comes at once with no panel to press, and again when the admin presses
+        # the act's button and as the cancellation comes up to run, in the words this command
+        # used.
+        await self._offer_the_season_end(
+            interaction,
             SEASON_CANCEL,
             {"season_id": season.id, "season_number": season.season_number},
-            interaction=interaction,
-            what=describe(interaction),
+            season_number=season.season_number,
+            confirm_label="\U0001f5d1\ufe0f Cancel the season",
+            question=(
+                "Its scheduled work is removed, its divisions and rounds that may still be "
+                "cancelled are, and the cancellation is announced. The season stays in the "
+                "archive, cancelled."
+            ),
+            act="cancel",
         )
+
+    async def _offer_the_season_end(
+        self,
+        interaction: discord.Interaction,
+        kind: str,
+        payload: dict[str, Any],
+        *,
+        season_number: int,
+        confirm_label: str,
+        act: Literal["cancel", "abort"],
+        question: str,
+    ) -> None:
+        """Offer the admin a private panel whose act's button asks the queue to end the season.
+
+        The change is judged now, and a refusal comes at once with no panel to press; the panel
+        is the command's response, and the queue's acknowledgement is the press's. "Keep it"
+        asks nothing and records the cancel. *act* is the command that was run.
+        """
+        what = describe(interaction)
+        if await self.bot.change_queue.refused_now(
+            kind, payload, interaction=interaction, what=what
+        ):
+            return
+        view = AskOnConfirmView(
+            change_queue=self.bot.change_queue,
+            output_router=self.bot.output_router,
+            member=interaction.user,
+            what=what,
+            question_kind=kind,
+            payload=payload,
+            confirm_label=confirm_label,
+            kept_text=f"\u21a9\ufe0f Kept. Season {season_number} still stands.",
+            not_done_detail=(
+                f"Nothing was {'cancelled' if act == 'cancel' else 'aborted'}. "
+                f"Run `/season {act}` again to start over."
+            ),
+        )
+        await interaction.response.send_message(
+            f"\u26a0\ufe0f {act.capitalize()} **season {season_number}**? {question} "
+            "**This cannot be undone.**",
+            view=view,
+            ephemeral=True,
+        )
+        view.bind(interaction.edit_original_response)
 
     @season.command(
         name="rearm",
@@ -1228,9 +1274,8 @@ class SeasonCog(commands.Cog):
         name="abort",
         description="Abandon a season in configuration or waiting, leaving nothing of it.",
     )
-    @app_commands.describe(confirm='Type "CONFIRM" to abort the season.')
     @league_admin_only
-    async def season_abort(self, interaction: discord.Interaction, confirm: str) -> None:
+    async def season_abort(self, interaction: discord.Interaction) -> None:
         """Abort the season being set up, before its signup window first opens.
 
         The season is deleted with every record of it, its signups included, and takes no
@@ -1238,18 +1283,11 @@ class SeasonCog(commands.Cog):
         having none — and test mode is switched off. The way out of a test-mode rehearsal or a
         wrong setting while the season is in Configuration or Waiting; from the opening of its
         signup window the season is cancelled with `/season cancel`, which the same change
-        carries out. The word and the season are checked here; the rest is the change queue's
-        (`season_end_changes.season_abort_change`), which acknowledges at once and updates the
-        reply, so nothing is deferred.
+        carries out. The season is checked here, and a refusal comes at once; otherwise a private
+        panel asks, and the act's button asks the change queue
+        (`season_end_changes.season_abort_change`), which judges again, acknowledges at once and
+        updates the reply, so nothing is deferred.
         """
-        if confirm != "CONFIRM":
-            await refuse(
-                interaction,
-                "\u274c Type exactly `CONFIRM` in the `confirm` field to proceed.",
-                what=describe(interaction),
-            )
-            return
-
         season = await self.bot.season_service.get_setup_or_active_season()
         if season is None:
             await refuse(interaction, ABORT_NO_SEASON, what=describe(interaction))
@@ -1270,11 +1308,17 @@ class SeasonCog(commands.Cog):
             await refuse(interaction, ABORT_ONLY_BEFORE, what=describe(interaction))
             return
 
-        await self.bot.change_queue.ask(
+        await self._offer_the_season_end(
+            interaction,
             SEASON_ABORT,
             {"season_id": season.id, "command": BY_ABORT},
-            interaction=interaction,
-            what=describe(interaction),
+            season_number=season.season_number,
+            confirm_label="\u26d4 Abort the season",
+            question=(
+                "The season and every record belonging to it are deleted, its signups "
+                "included; it takes no number and leaves nothing in the archive."
+            ),
+            act="abort",
         )
 
     @season.command(

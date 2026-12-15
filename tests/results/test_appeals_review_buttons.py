@@ -70,9 +70,10 @@ ROUND_ID = 21
 APPROVAL_MESSAGE_ID = 880401
 PRESSED_AT = datetime(2026, 2, 1, 20, 0, tzinfo=timezone.utc)
 
-#: What the clear confirmation reads once Alex presses Yes, or No, go back, or leaves it to lapse.
-CLEARING = "🗑️ Clearing the staged corrections. The outcome follows."
-CLEAR_CANCELLED = "↩️ Cancelled. The staged corrections are kept."
+#: What the clear confirmation reads once Alex presses its act or "Keep it", the bot's shared
+#: confirm-or-keep lines (#830), or leaves it to lapse.
+CLEAR_CONFIRMED = "✅ Confirmed. The outcome follows."
+CLEAR_KEPT = "↩️ Kept. The staged corrections stand."
 CLEAR_LAPSED = (
     "⏱️ This confirmation lapsed. Nothing was cleared; the staged list stands. "
     "Press “No Changes / Confirm” again to clear it."
@@ -625,9 +626,12 @@ async def test_the_confirmation_says_what_clearing_would_do(tmp_path):
     with _manager():
         await _press(view, "no_changes_btn", interaction)
 
-    replied = _replied(interaction)
-    assert "discard all of them" in replied
-    assert "without any appeal corrections" in replied
+    assert _replied(interaction) == (
+        "⚠️ You have **1** staged correction(s). "
+        "Pressing **🗑️ Clear and proceed with no corrections** will discard all of them "
+        "and finalise the round without any appeal corrections. **Keep it** leaves them "
+        "staged."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -637,18 +641,21 @@ async def test_the_confirmation_says_what_clearing_would_do(tmp_path):
 
 async def test_confirming_the_clear_discards_and_finalises(tmp_path):
     """Round 3's appeals review has one correction staged; Alex presses No Changes / Confirm and
-    then "Yes, clear and proceed with no corrections". The confirmation itself reads "🗑️ Clearing
-    the staged corrections. The outcome follows.", its buttons gone (#750), and the queue is asked
-    for `results.appeals.approve` of round 3. What becomes of the staged list, and that the
-    approval carries no corrections, `test_finalize_reviews.py` pins through a real round."""
+    is asked whether to clear it, on a panel offering "🗑️ Clear and proceed with no corrections"
+    and "Keep it", the bot's shared confirm-or-keep buttons (#830). Alex presses the first. The
+    confirmation itself reads "✅ Confirmed. The outcome follows.", its buttons gone (#750, #830),
+    and the queue is asked for `results.appeals.approve` of round 3. What becomes of the staged
+    list, and that the approval carries no corrections, `test_finalize_reviews.py` pins through a
+    real round."""
     db_path = await _make_db(tmp_path, name="appeals_clear")
     state = _state(db_path, appeals=[_penalty()])
     view, asking = await _clear_asked(state, _staging_press(state))
+    assert [button.label for button in view.children] == [_APPEALS_CLEAR, "Keep it"]
     press = _pressed_after(asking)
     p1, p2 = _refreshers()
 
     with _manager(), p1, p2:
-        await _press(view, "confirm_btn", press)
+        await _press(view, "confirm", press)
     await settle_background()
 
     (payload,) = [
@@ -657,7 +664,7 @@ async def test_confirming_the_clear_discards_and_finalises(tmp_path):
     ]
     assert payload["round_id"] == ROUND_ID
     assert panel_closings(press.response.edit_message, asking.edit_original_response) == [
-        CLEARING
+        CLEAR_CONFIRMED
     ]
 
 
@@ -666,10 +673,11 @@ async def test_going_back_keeps_the_corrections(tmp_path):
     work back.
 
     Round 3's appeals review (division Pro) has one correction staged, and Alex is asked whether
-    to clear it. Alex presses "No, go back". The correction stays staged, nothing is approved,
-    the confirmation itself reads "↩️ Cancelled. The staged corrections are kept.", its buttons
-    gone and no separate message sent (#750), and exactly one cancel line records it, naming the
-    review and Alex, with what became of the list and what to do next beneath it."""
+    to clear it. Alex presses "Keep it". The correction stays staged, nothing is approved, the
+    confirmation itself reads "↩️ Kept. The staged corrections stand.", the shared panel's kept
+    line (#830), its buttons gone and no separate message sent (#750), and exactly one cancel
+    line records it, naming the review and Alex, with what became of the list and what to do next
+    beneath it."""
     db_path = await _make_db(tmp_path, name="appeals_goback")
     state = _state(db_path, appeals=[_penalty()])
     view, asking = await _clear_asked(state)
@@ -678,13 +686,13 @@ async def test_going_back_keeps_the_corrections(tmp_path):
     p1, p2 = _refreshers()
 
     with _manager(True), p1, p2:
-        await _press(view, "cancel_btn", interaction)
+        await _press(view, "cancel", interaction)
     await settle_background()
 
     assert len(state.staged_appeals) == 1
     assert _asked(interaction, state) == []
     assert panel_closings(interaction.response.edit_message, asking.edit_original_response) == [
-        CLEAR_CANCELLED
+        CLEAR_KEPT
     ]
     assert _replied(interaction) == "", "a separate message was sent"
     (line,) = _all_lines(interaction, state)
@@ -706,13 +714,15 @@ _NOTHING_TO_APPROVE = (
     "⚠️ No corrections are staged. Use **No Changes / Confirm** to finalise without corrections."
 )
 _APPEALS_BUTTONS = ["➕ Add Correction", "No Changes / Confirm", "✅ Approve"]
-_APPEALS_CLEAR = "Yes, clear and proceed with no corrections"
+#: The clear confirmation's act button, beside the shared "Keep it" (#830).
+_APPEALS_CLEAR = "\U0001f5d1\ufe0f Clear and proceed with no corrections"
 
 
-def _appeals_refusal(case_id, kind, label, reply, *, manager=True, staged=1, remaining=None):
+def _appeals_refusal(case_id, kind, label, reply, *, manager=True, staged=1, remaining=None,
+                     marks=()):
     return pytest.param(
         kind, label, reply, manager, staged, remaining,
-        id=case_id,
+        id=case_id, marks=marks,
     )
 
 
@@ -863,7 +873,7 @@ def _all_lines(interaction, state) -> list[str]:
 )
 async def test_every_press_of_the_appeals_review_writes_one_line(tmp_path, kind, label):
     """Round 3's appeals review (division Pro) has two +5s corrections staged, for drivers 101
-    and 102. Alex, a league manager, presses Remove #1, or "Yes, clear and proceed with no
+    and 102. Alex, a league manager, presses Remove #1, or "🗑️ Clear and proceed with no
     corrections". Each is a change on the round's lane, which the test runs (#439, C55; #750,
     S2-3). The press does what it does today, and exactly one line records it, naming Alex, the
     button, the review and what was removed or cleared: the change's own line, written once the

@@ -193,12 +193,37 @@ its own inline check, which lets a rule written once per path drift, and a path 
 check come to judge none. `renumber_rounds_on` breaks a tie of moments as that section asks, then
 by id, so the order is the same however the rows are read.
 
-**Core's five private confirmations are `OneShotView`s** (`framework.md`, "Posting to Discord"):
-`/round amend`'s (`_ConfirmView`), the results disable's (`_ConfirmDisableResultsView`), a restore's
-(`_ConfirmRestoreView`), the purge's (`_ConfirmPurgeView`) and the approval's backup question
-(`BackupBeforeApprovalView`). Each is
-handed the queue and the router by its maker, bound to the message it was posted in, and closes in
-place on a confirm, a cancel and a lapse.
+**Core's other private confirmations are shared panels, bar one** (`framework.md`, "Posting to
+Discord"): the results disable's (`_ConfirmDisableResultsView`, which asks the queue as
+`/module disable results` and logs its cancel and lapse as `/module disable`) and the purge's
+(`_ConfirmPurgeView`) are `AskOnConfirmView`s; a restore's (`_ConfirmRestoreView`) is a
+`ConfirmOrKeepView` whose press carries out the act itself, and `/round amend`'s (`_ConfirmView`) is
+one whose press reads the round again and refuses where it has gone before it asks its one change,
+which an `AskOnConfirmView`'s fixed payload cannot do. The approval's backup question
+(`BackupBeforeApprovalView`) offers three choices, so it stays a `OneShotView`. Each is handed the
+queue and the router by its maker, bound to the message it was posted in, and closes in place on an
+answer and a lapse.
+
+**The six destructive commands ask in a panel whose button names the act** (the core
+specification's "The record of what changed"). `/round cancel`, `/division cancel`, `/season cancel`
+and `/season abort` each send an `AskOnConfirmView` (`framework.md`, "Posting to Discord"), which
+asks the queue the same change as the command would have asked at once, through the press;
+`/bot pack` (`_ConfirmPackView`) and `/bot factory-reset` (`_ConfirmFactoryResetView`) are
+`ConfirmOrKeepView`s with their own `_on_confirm`, since the press of each carries out the act
+itself and asks no change. Each refuses before the panel is sent, so that no panel is offered to
+be pressed for nothing, and judges again when the button is pressed. The four that send an
+`AskOnConfirmView` refuse through `ChangeQueue.refused_now`, and the press asks the change, which
+the queue's check judges again. `/bot pack` refuses through `what_stops_a_pack`, which its press asks
+again, and the pack judges the same refusals again inside its transaction. `/bot factory-reset`
+refuses while a reset's clean-up is still under way, through the cog's own `_clean_up`, which its
+press reads again. A panel that follows the start-up hold is sent as a follow-up and bound to its
+edit, not to the original response. `what_stops_a_pack` and `pack` take the panel's `open_key`, so
+that a pack passes over its own panel's note while it is still queued and not stopped
+(`architecture.md`, the exceptions to the queue); `_ConfirmFactoryResetView` replaces the two record
+hooks, since it may be cancelled with no server configured (`framework.md`, "Posting to Discord").
+*Rejected:* a pack that ignores every confirmation note, which would let a stopped job of the old
+server run after the pack; a typed word, which would ask differently from every other confirmation
+of the bot, and which the core specification's "The record of what changed" rules out.
 
 The services core runs on, the change queue, the scheduler, posting, the record of what changed
 and the module switches, are the framework's (`framework.md`, "Services, and what each owns").

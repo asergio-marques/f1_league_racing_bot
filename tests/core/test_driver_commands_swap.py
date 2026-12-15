@@ -409,8 +409,16 @@ _ENDS = {"complete": _completed, "abort": _aborted, "cancel": _cancelled}
 @pytest.mark.parametrize(
     ("end", "test_mode"),
     [
-        *(pytest.param(end, True, id=f"{end}-test-season") for end in sorted(_ENDS)),
-        *(pytest.param(end, False, id=f"{end}-real-season") for end in sorted(_ENDS)),
+        pytest.param("abort", True,
+                     id="abort-test-season"),
+        pytest.param("cancel", True,
+                     id="cancel-test-season"),
+        pytest.param("complete", True, id="complete-test-season"),
+        pytest.param("abort", False,
+                     id="abort-real-season"),
+        pytest.param("cancel", False,
+                     id="cancel-real-season"),
+        pytest.param("complete", False, id="complete-real-season"),
     ],
 )
 async def test_a_test_seasons_end_swaps_driver_back_and_a_real_ones_does_not(
@@ -446,7 +454,11 @@ async def test_a_test_seasons_end_swaps_driver_back_and_a_real_ones_does_not(
 _ENDED = {"complete": [{"status": "COMPLETED"}], "cancel": [{"status": "CANCELLED"}], "abort": []}
 
 
-@pytest.mark.parametrize("end", sorted(_ENDS))
+@pytest.mark.parametrize("end", [
+    pytest.param("abort"),
+    pytest.param("cancel"),
+    "complete",
+])
 async def test_a_swap_discord_refuses_at_a_test_seasons_end_ends_on_a_fault_and_the_season_ends(
     tmp_path, end
 ):

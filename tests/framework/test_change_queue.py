@@ -2821,6 +2821,56 @@ async def test_pending_job_on_gives_the_stopped_job_first_else_the_next_not_done
         await db.rollback()
 
 
+async def test_pending_job_on_passes_over_only_a_queued_change_it_is_told_to(tmp_path):
+    """`pending_job_on(db, passing_over=…)` passes over a change still queued whose key it is
+    given, as a pack passes over its own panel's open note, and over nothing else. A panel's open
+    note, `confirmation.open` keyed by its token, waits unrun: told to pass over that key, no
+    lane holds a job; told nothing, the note's job is the one the queue holds. A second panel's
+    note queued beside it, under another key, is not passed over. Nor is the first note once it
+    has stopped at its job, whether started or stopped by its check while still queued: a stopped
+    job holds its lane whatever the caller passes over, and `drop_queued_on` leaves it queued."""
+    from leaguebot.framework.services.queue.queue_records import drop_queued_on, pending_job_on
+
+    async def note(db, token: str, state: str, *, stopped: bool = False) -> int:
+        cursor = await db.execute(
+            "INSERT INTO queued_changes (kind, dedup_key, origin, state, what) "
+            "VALUES ('confirmation.open', ?, 'BOT', ?, 'a confirmation')",
+            (f"confirmation.open:{token}", state),
+        )
+        cursor = await db.execute(
+            "INSERT INTO queued_change_steps (change_id, position, name, tries, failing_since, "
+            "last_failure) VALUES (?, 0, 'note_open', ?, ?, ?)",
+            (cursor.lastrowid, 1 if stopped else 0,
+             "2026-10-01T12:00:00+00:00" if stopped else None,
+             "Forbidden" if stopped else None),
+        )
+        return int(cursor.lastrowid)
+
+    own = "confirmation.open:own"
+    db_path = str(tmp_path / "queue.db")
+    await run_migrations(db_path)
+    async with get_connection(db_path) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        own_job = await note(db, "own", "QUEUED")
+        assert await pending_job_on(db) == (own_job, False, "league")
+        assert await pending_job_on(db, passing_over=[own]) is None
+
+        other_job = await note(db, "another", "QUEUED")
+        assert await pending_job_on(db, passing_over=[own]) == (other_job, False, "league")
+        await db.rollback()
+
+        await db.execute("BEGIN IMMEDIATE")
+        stopped_job = await note(db, "own", "RUNNING", stopped=True)
+        assert await pending_job_on(db, passing_over=[own]) == (stopped_job, True, "league")
+        await db.rollback()
+
+        await db.execute("BEGIN IMMEDIATE")
+        checked_job = await note(db, "own", "QUEUED", stopped=True)
+        assert await pending_job_on(db, passing_over=[own]) == (checked_job, True, "league")
+        assert await drop_queued_on(db, [own]) == 0
+        await db.rollback()
+
+
 @pytest.mark.parametrize(
     ("kind", "state", "stopped", "expected"),
     [

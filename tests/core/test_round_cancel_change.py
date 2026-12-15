@@ -1,14 +1,14 @@
 """Cancelling a round on the change queue (#439, slice 4b).
 
-`/round cancel` checks its confirmation word, the season and the names at the press, then asks the
-change queue for the round's cancellation. The rest of today's gates are the change type's check,
-run when it is asked and again when it runs, in today's words. The timed work is removed first;
-one save records the round cancelled with the status it was cancelled from, finishes its division
-and moves the season on; then each enabled module's notice, the check-in call's take-down and the
-calendar's repost follow as jobs of their own, each of which stops the queue when it fails; then
-one closing line, the check-in written beneath it. A second cancellation of the round, or one
-while its division's is in hand, is refused at once, naming the job; so is one while its season's
-completion, cancellation or abort is in hand (slice 5).
+`/round cancel` checks the season and the names at the command and offers its panel; the act's
+button asks the change queue for the round's cancellation. The rest of today's gates are the change
+type's check, run when it is asked and again when it runs, in today's words. The timed work is
+removed first; one save records the round cancelled with the status it was cancelled from, finishes
+its division and moves the season on; then each enabled module's notice, the check-in call's
+take-down and the calendar's repost follow as jobs of their own, each of which stops the queue when
+it fails; then one closing line, the check-in written beneath it. A second cancellation of the
+round, or one while its division's is in hand, is refused at once, naming the job; so is one while
+its season's completion, cancellation or abort is in hand (slice 5).
 
 Every test drives the real cog and the real queue through `tests/support/season_league.py`'s
 `ongoing_league`, with "now" pinned.
@@ -42,6 +42,7 @@ from tests.support.change_queue import (
     stopped_job,
 )
 from tests.support.season_league import (
+    offered_a_panel,
     call_posted,
     AM,
     CALENDAR_MESSAGE,
@@ -250,8 +251,8 @@ def _failing(name: str) -> ExitStack:
     return _everywhere(name, AsyncMock(side_effect=RuntimeError("disk I/O error")))
 
 
-async def _asked(league: Any, division: str = "Pro", number: int = 3, **kwargs: Any) -> Any:
-    interaction = await cancel_round(league, division, number, **kwargs)
+async def _asked(league: Any, division: str = "Pro", number: int = 3) -> Any:
+    interaction = await cancel_round(league, division, number)
     assert not league.errors, league.errors
     return interaction
 
@@ -858,35 +859,34 @@ _ACCEPTED_R3 = (
 )
 
 
-#: Each refusal at the press: what sets it up, the division and round typed, the confirmation
-#: word, and today's reply.
+#: Each refusal at the command, before any panel is offered: what sets it up, the division and
+#: round typed, and today's reply.
 _PRESS_REFUSALS = {
-    "confirm": (_nothing, "Pro", 3, "confirm",
-                "❌ Type exactly `CONFIRM` in the `confirm` field to proceed."),
-    "no season being raced": (_no_season, "Pro", 3, "CONFIRM",
+    "no season being raced": (_no_season, "Pro", 3,
                               "❌ `/round cancel` is available only while the season is ongoing."),
-    "archived": (_archived, "Pro", 3, "CONFIRM",
+    "archived": (_archived, "Pro", 3,
                  "❌ This season is archived (COMPLETED) and cannot be modified."),
-    "unknown division": (_nothing, "Nope", 3, "CONFIRM", "❌ Division `Nope` not found."),
-    "unknown round": (_nothing, "Pro", 9, "CONFIRM", "❌ Round 9 not found in division `Pro`."),
-    "already cancelled": (_already_cancelled, "pro", 3, "CONFIRM",
+    "unknown division": (_nothing, "Nope", 3, "❌ Division `Nope` not found."),
+    "unknown round": (_nothing, "Pro", 9, "❌ Round 9 not found in division `Pro`."),
+    "already cancelled": (_already_cancelled, "pro", 3,
                           "❌ Round 3 in **Pro** is already cancelled."),
-    "results entered": (_nothing, "Pro", 2, "CONFIRM",
+    "results entered": (_nothing, "Pro", 2,
                         "❌ Cannot cancel Round 2 — its results have already been entered, and "
                         "the drivers' reports and appeals depend on it."),
-    "a session accepted": (_session_accepted, "Pro", 3, "CONFIRM", _ACCEPTED_R3),
+    "a session accepted": (_session_accepted, "Pro", 3, _ACCEPTED_R3),
 }
 
 
 @pytest.mark.parametrize("case", sorted(_PRESS_REFUSALS))
 async def test_the_command_is_refused_at_once_in_today_s_words(tmp_path, case):
-    setup, division, number, word, text = _PRESS_REFUSALS[case]
+    setup, division, number, text = _PRESS_REFUSALS[case]
     league = await ongoing_league(tmp_path, attendance=True, weather=True)
     await setup(league)
     before = await league.rows("SELECT id, status FROM rounds ORDER BY id")
 
-    interaction = await _asked(league, division, number, confirm=word)
+    interaction = await _asked(league, division, number)
 
+    assert not offered_a_panel(interaction)
     assert reply(interaction) == text
     assert len(_refusal_lines(league)) == 1
     assert await cancellation_changes(league) == []
@@ -1010,9 +1010,13 @@ async def _renumbered(league: Any) -> None:
     ]
 
 
-def _outcome(interaction: Any) -> str:
-    """What the acknowledgement was last updated to say."""
-    call = interaction.edit_original_response.await_args
+def _outcome(press: Any) -> str:
+    """What the acknowledgement was last updated to say: the last edit of the follow-up the press
+    on the act's button was acknowledged with."""
+    edits = press.followup.send.return_value.edit.await_args_list
+    if not edits:
+        return ""
+    call = edits[-1]
     return str(call.args[0]) if call.args else str(call.kwargs.get("content", ""))
 
 

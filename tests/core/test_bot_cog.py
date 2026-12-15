@@ -162,6 +162,9 @@ def _bot(db_path: str) -> MagicMock:
     bot.config_service = ConfigService(db_path)
     bot.change_queue.wait_out_the_hold = AsyncMock(return_value=False)
     bot.output_router.post_log = AsyncMock()
+    # Not standing still for a restore: a bare mock's `active` is truthy, and every press the
+    # panels' own check admits would be refused as though one were staged.
+    bot.standstill.active = False
     return bot
 
 
@@ -634,11 +637,12 @@ async def test_bot_init_on_a_second_server_is_refused_and_writes_nothing(tmp_pat
     assert await _audit_rows(db_path) == []
 
 
+
 async def test_a_pack_frees_the_server_for_another(tmp_path):
     """The claim is the configuration row's `server_id`, and `/bot pack` clears it (#247).
 
     The league's server is set up, test mode and both module flags on, and a league admin packs
-    it. An administrator on another server then runs `/bot init`, with log channel 555 and
+    it, running `/bot pack` and pressing "📦 Pack" on its panel. An administrator on another server then runs `/bot init`, with log channel 555 and
     interaction channel 556, and the queue runs it. The other server is the league's now, holding
     the four settings it gave, and test mode and the module flags are carried over. One
     `BOT_INITIALISED` entry records the claim as replacing nothing, the pack having cleared all
@@ -651,8 +655,8 @@ async def test_a_pack_frees_the_server_for_another(tmp_path):
     await _seed_config(db_path)
     packing = _packing_bot(db_path)
     packer = BotCog(packing)
-    await _unwrap(packer.handle_pack)(
-        packer, _deferred(_interaction(channel_id=CONFIGURED_CHANNEL)), "CONFIRM"
+    await _pack(
+        packer, _refusable(packing, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
     )
     bot = await _queued_bot(db_path)
     cog = BotCog(bot)
@@ -1660,6 +1664,8 @@ def _packing_bot(db_path: str) -> MagicMock:
     bot.get_cog = MagicMock(return_value=None)
     # The change queue's clock, the bot's: what the command hands the pack and the reset as "now".
     bot.change_queue.now = MagicMock(return_value=NOW)
+    # What the panel asks of the queue, its open and end notes: taken, and run by no worker.
+    bot.change_queue.ask = AsyncMock(return_value=1)
     return bot
 
 
@@ -1667,6 +1673,97 @@ def _deferred(interaction: MagicMock) -> MagicMock:
     interaction.response.defer = AsyncMock()
     interaction.followup.send = AsyncMock()
     return interaction
+
+
+async def _settle() -> None:
+    """Let the work a panel started in the background (its open and end notes) run out."""
+    import asyncio
+
+    from leaguebot.framework.utils import background
+
+    for _ in range(5):
+        await asyncio.sleep(0)
+        if background._running:
+            await asyncio.gather(*list(background._running))
+
+
+def _panel_offered(interaction: MagicMock) -> tuple[str, Any] | None:
+    """The text and view of the private panel the command offered, or None where it offered
+    none."""
+    for call in interaction.response.send_message.await_args_list + (
+        interaction.followup.send.await_args_list
+    ):
+        if call.kwargs.get("view") is not None:
+            assert call.kwargs.get("ephemeral") is True
+            content = call.args[0] if call.args else call.kwargs["content"]
+            return str(content), call.kwargs["view"]
+    return None
+
+
+def _a_press(bot: MagicMock, command: str) -> MagicMock:
+    """The admin's (admin, id 7) press of a button on the panel, not yet answered, answered by
+    editing the panel as a panel closes in place."""
+    press = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), command)
+    press.response.edit_message = AsyncMock(side_effect=press.response.defer.side_effect)
+    press.edit_original_response = AsyncMock()
+    return press
+
+
+def _press_said(interaction: MagicMock) -> list[str]:
+    """Every text said on *interaction*, in the order of its routes: replies, followups, and the
+    panel's own edits."""
+    texts = []
+    for mock in (
+        interaction.response.send_message,
+        interaction.followup.send,
+        interaction.response.edit_message,
+        interaction.edit_original_response,
+    ):
+        if not isinstance(mock, AsyncMock):
+            continue
+        for call in mock.await_args_list:
+            content = call.args[0] if call.args else call.kwargs.get("content")
+            if content is not None:
+                texts.append(str(content))
+    return texts
+
+
+def _by_another_member(press: MagicMock) -> MagicMock:
+    """*press* made by another member of the server (other, id 8), not the one who ran the
+    command."""
+    press.user = MagicMock(spec=discord.Member)
+    press.user.id = 8
+    press.user.display_name = "other"
+    press.user.roles = []
+    return press
+
+
+def _refused_as_not_theirs(press: MagicMock) -> None:
+    """*press* was told "⛔ Not your action.", seen by its member alone, and closed nothing."""
+    said = press.response.send_message.await_args
+    assert said is not None and said.args[0] == "⛔ Not your action.", said
+    assert said.kwargs.get("ephemeral") is True
+    assert not press.response.edit_message.await_args_list
+
+
+def _outcome(press: MagicMock) -> str:
+    """The last thing said on the press, past the panel's own "✅ Confirmed." line."""
+    return [text for text in _press_said(press) if not text.startswith("✅ Confirmed")][-1]
+
+
+async def _pack(cog, interaction: MagicMock) -> MagicMock | None:
+    """Run /bot pack as *interaction*, and where it offers its panel press "📦 Pack" as the admin
+    who ran it. Gives the press, or None where the command refused at once, offering none."""
+    interaction.edit_original_response = AsyncMock()
+    await _unwrap(cog.handle_pack)(cog, interaction)
+    await _settle()
+    offered = _panel_offered(interaction)
+    if offered is None:
+        return None
+    press = _a_press(cog.bot, "bot pack")
+    await offered[1].confirm.callback(press)
+    await _settle()
+    return press
 
 
 def test_bot_pack_is_a_league_admin_s_command_in_the_interaction_channel():
@@ -1679,42 +1776,72 @@ def test_bot_pack_is_a_league_admin_s_command_in_the_interaction_channel():
     assert getattr(callback, CHANNEL_EXEMPT_ATTRIBUTE) is False
 
 
-async def test_bot_pack_without_the_word_changes_nothing(tmp_path):
-    """Refused, and the refusal recorded in the log channel (#482)."""
+@pytest.mark.parametrize("when", ["command", "press"])
+@pytest.mark.parametrize(
+    "status, stage, shown",
+    [
+        pytest.param("SETUP", "WAITING", "Waiting", id="waiting"),
+        pytest.param(
+            "ACTIVE", "ONGOING_SIGNUPS", "Ongoing, signups open", id="ongoing-signups-open"
+        ),
+        pytest.param("SETUP", None, "no stage", id="no-stage"),
+    ],
+)
+async def test_bot_pack_is_refused_while_a_season_is_current_and_is_recorded(
+    tmp_path, status, stage, shown, when
+):
+    """Season 3 is current, Waiting, Ongoing with its signups open, or holding no stage at all.
+    The reply names the season and its stage as the specification names it ("stage: Waiting",
+    "stage: Ongoing, signups open"; a missing stage reads "no stage", #835), the refusal is
+    recorded in the log channel (#482), and nothing is cleared.
+
+    *command*: the season is current when the admin runs /bot pack, which is refused at once,
+    before any panel. *press*: no season is current when the admin runs it and is offered its
+    panel; season 3 becomes current before the admin presses "📦 Pack", and the press is judged
+    again and refused as the command would have been (#830), the one line logged its refusal.
+
+    The schema fills a stage left empty on insert, so the no-stage case drops that trigger
+    first: no other way gives a current season with no stage."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
+
+    async def season_3_becomes_current() -> None:
+        async with get_connection(db_path) as db:
+            if stage is None:
+                await db.execute("DROP TRIGGER seasons_stage_fill_on_insert")
+            await db.execute(
+                "INSERT INTO seasons (start_date, status, season_number, stage) "
+                "VALUES ('2026-01-01', ?, 3, ?)",
+                (status, stage),
+            )
+            await db.commit()
+
     bot = _packing_bot(db_path)
     cog = BotCog(bot)
     interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
+    interaction.edit_original_response = AsyncMock()
 
-    await _unwrap(cog.handle_pack)(cog, interaction, "confirm")
+    if when == "command":
+        await season_3_becomes_current()
+        assert await _pack(cog, interaction) is None
+        reply = interaction.response.send_message.call_args.args[0]
+    else:
+        await _unwrap(cog.handle_pack)(cog, interaction)
+        await _settle()
+        offered = _panel_offered(interaction)
+        assert offered is not None
+        await season_3_becomes_current()
+        press = _a_press(bot, "bot pack")
+        await offered[1].confirm.callback(press)
+        await _settle()
+        reply = _outcome(press)
 
-    reply = interaction.response.send_message.call_args.args[0]
-    assert "CONFIRM" in reply
+    assert reply == (
+        f"⛔ Season 3 is current (stage: {shown}). The bot does not leave a server while a "
+        "season is under way — complete it, or cancel or abort it, first."
+    )
     assert await bot.config_service.get_league_server_id() == SERVER_ID
-    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"]
-
-
-async def test_bot_pack_is_refused_while_a_season_is_current_and_is_recorded(tmp_path):
-    """Refused before anything is cleared, and the refusal recorded in the log channel (#482)."""
-    db_path = await _make_db(tmp_path)
-    await _seed_config(db_path)
-    async with get_connection(db_path) as db:
-        await db.execute(
-            "INSERT INTO seasons (start_date, status, season_number, stage) "
-            "VALUES ('2026-01-01', 'SETUP', 3, 'WAITING')"
-        )
-        await db.commit()
-    bot = _packing_bot(db_path)
-    cog = BotCog(bot)
-    interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
-
-    await _unwrap(cog.handle_pack)(cog, interaction, "CONFIRM")
-
-    reply = interaction.response.send_message.call_args.args[0]
-    assert "Season 3 is current" in reply
-    assert "waiting" in reply
-    assert await bot.config_service.get_league_server_id() == SERVER_ID
+    bot.scheduler_service.cancel_all.assert_not_called()
     assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"]
 
 
@@ -1776,7 +1903,7 @@ async def test_bot_pack_is_refused_while_a_job_waits_in_the_queue_and_names_it(t
     cog = BotCog(bot)
     interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
 
-    await _unwrap(cog.handle_pack)(cog, interaction, "CONFIRM")
+    assert await _pack(cog, interaction) is None
 
     reply = interaction.response.send_message.call_args.args[0]
     assert f"job #{job}" in reply
@@ -1801,7 +1928,7 @@ async def test_bot_pack_is_refused_while_the_queue_is_stopped_and_names_the_stop
     cog = BotCog(bot)
     interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
 
-    await _unwrap(cog.handle_pack)(cog, interaction, "CONFIRM")
+    assert await _pack(cog, interaction) is None
 
     reply = interaction.response.send_message.call_args.args[0]
     assert f"job #{job}" in reply
@@ -1861,7 +1988,7 @@ async def test_bot_pack_held_by_a_conversation_s_job_names_the_turns_in_its_chan
     cog = BotCog(bot)
     interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
 
-    await _unwrap(cog.handle_pack)(cog, interaction, "CONFIRM")
+    assert await _pack(cog, interaction) is None
 
     reply = interaction.response.send_message.call_args.args[0]
     assert f"job #{job}" in reply
@@ -1883,7 +2010,8 @@ async def test_bot_pack_logs_while_the_log_channel_still_exists(tmp_path):
     """The one line a pack writes goes before it, while the log channel is still the league's.
 
     Once the pack has run there is no log channel to write to, so the line cannot report the
-    pack as done (#482): it says the pack is under way and what it will clear.
+    pack as done (#482): it says the pack is under way and what it will clear. The admin runs
+    /bot pack and presses "📦 Pack" on its panel; the line is written as the press packs.
     """
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
@@ -1897,9 +2025,9 @@ async def test_bot_pack_logs_while_the_log_channel_still_exists(tmp_path):
 
     bot.output_router.post_log = AsyncMock(side_effect=post_log)
     cog = BotCog(bot)
-    interaction = _deferred(_interaction(channel_id=CONFIGURED_CHANNEL))
+    interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
 
-    await _unwrap(cog.handle_pack)(cog, interaction, "CONFIRM")
+    press = await _pack(cog, interaction)
 
     assert claimed_when_logged == [SERVER_ID]
     [line] = lines
@@ -1908,12 +2036,15 @@ async def test_bot_pack_logs_while_the_log_channel_still_exists(tmp_path):
     assert re.search(r"under ?way", line), line
     assert "settings" in line and "roles" in line, "the line says what the pack will clear"
     assert await bot.config_service.get_league_server_id() is None
-    reply = interaction.followup.send.call_args.args[0]
+    reply = _outcome(press)
     assert "/bot init" in reply
     assert "buttons now refuse" in reply
 
 
 async def test_bot_pack_losing_a_race_to_a_new_season_says_so(tmp_path, monkeypatch):
+    """The admin runs /bot pack and presses "📦 Pack"; season 4 is set up between the checks and
+    the pack's own: the press is told season 4 is current, and the log channel holds the line
+    the pack wrote as it began, then the refusal."""
     from leaguebot.core.services.upkeep import pack_service
 
     db_path = await _make_db(tmp_path)
@@ -1927,9 +2058,9 @@ async def test_bot_pack_losing_a_race_to_a_new_season_says_so(tmp_path, monkeypa
     cog = BotCog(bot)
     interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
 
-    await _unwrap(cog.handle_pack)(cog, interaction, "CONFIRM")
+    press = await _pack(cog, interaction)
 
-    reply = interaction.followup.send.call_args.args[0]
+    reply = _outcome(press)
     assert "Season 4 is current" in reply
     # The line the pack wrote as it began, then the standard refusal (#482).
     lines = _log_lines(bot)
@@ -1960,10 +2091,10 @@ async def test_bot_pack_losing_a_race_to_a_queued_job_names_the_job_not_a_season
     cog = BotCog(bot)
     interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
 
-    await _unwrap(cog.handle_pack)(cog, interaction, "CONFIRM")
+    press = await _pack(cog, interaction)
 
     [job] = jobs
-    reply = interaction.followup.send.call_args.args[0]
+    reply = _outcome(press)
     assert f"job #{job}" in reply
     assert "on the queue" in reply
     assert "finish" in reply
@@ -1987,9 +2118,7 @@ async def test_bot_pack_is_audited_as_the_member_who_ran_it(tmp_path):
     bot = _packing_bot(db_path)
     cog = BotCog(bot)
 
-    await _unwrap(cog.handle_pack)(
-        cog, _deferred(_interaction(channel_id=CONFIGURED_CHANNEL)), "CONFIRM"
-    )
+    await _pack(cog, _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack"))
 
     (row,) = await _audit_rows(db_path)
     assert (row["change_type"], row["actor_id"]) == ("BOT_PACKED", 7)
@@ -1999,6 +2128,208 @@ async def test_bot_pack_is_audited_as_the_member_who_ran_it(tmp_path):
     (handed,) = bot.bot_packed.call.await_args.args
     assert isinstance(handed, aiosqlite.Connection)
     assert bot.bot_packed.call.await_args.kwargs == {}
+
+
+async def test_bot_pack_offers_a_panel_and_clears_nothing_until_the_act_s_button(tmp_path):
+    """The bot serves the league on server 4242, nothing in the queue and no season current. The
+    admin (admin, id 7) runs /bot pack: nothing is cleared and nothing logged yet; the command
+    answers with a private panel whose text names this server, the one it frees, and ends
+    "**This cannot be undone.**", offering "📦 Pack" beside "Keep it", which lapses after two
+    minutes. Another member (other, id 8) presses "📦 Pack" and then "Keep it": each press is
+    told "⛔ Not your action.", seen by them alone, and one refusal line is logged for each; the
+    panel stays open and the server is still the league's. The admin presses "📦 Pack": the
+    panel closes reading "✅ Confirmed. The outcome follows." and the server is no longer the
+    league's."""
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _packing_bot(db_path)
+    cog = BotCog(bot)
+    interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
+    interaction.edit_original_response = AsyncMock()
+
+    await _unwrap(cog.handle_pack)(cog, interaction)
+    await _settle()
+
+    offered = _panel_offered(interaction)
+    assert offered is not None
+    text, view = offered
+    assert text.endswith("**This cannot be undone.**"), text
+    assert "server" in text.lower(), text
+    assert view.confirm.label == "📦 Pack"
+    assert view.cancel.label == "Keep it"
+    assert view.timeout == 120
+    assert await bot.config_service.get_league_server_id() == SERVER_ID
+    assert _log_lines(bot) == []
+
+    others = [_by_another_member(_a_press(bot, "bot pack")) for _ in range(2)]
+    await view.confirm.callback(others[0])
+    await view.cancel.callback(others[1])
+    await _settle()
+
+    for other in others:
+        _refused_as_not_theirs(other)
+    assert not view.is_finished()
+    assert await bot.config_service.get_league_server_id() == SERVER_ID
+    bot.scheduler_service.cancel_all.assert_not_called()
+    lines = _log_lines(bot)
+    assert len(lines) == 2 and all(
+        line.startswith("⛔ ") and "refused for other (<@8>) — Not your action." in line
+        for line in lines
+    ), lines
+
+    press = _a_press(bot, "bot pack")
+    await view.confirm.callback(press)
+    await _settle()
+
+    assert press.response.edit_message.await_args.kwargs["content"] == (
+        "✅ Confirmed. The outcome follows."
+    ), press.response.edit_message.await_args
+    assert await bot.config_service.get_league_server_id() is None
+
+
+@pytest.mark.parametrize("ending", ["kept", "lapsed"])
+async def test_bot_pack_left_unconfirmed_changes_nothing(tmp_path, ending):
+    """The admin (admin, id 7) runs /bot pack and is offered its panel, then presses "Keep it" or
+    leaves it to lapse. Kept, the panel closes reading "↩️ Kept. The bot still serves this
+    server." and the log channel records "↩️ `/bot pack` cancelled by admin (<@7>)"; lapsed, it
+    closes with "⏱️ This confirmation lapsed." and the log records "⌛ `/bot pack` lapsed
+    unconfirmed (started by admin (<@7>))". Either way the server is still the league's, no
+    scheduled job is cancelled and nothing is audited."""
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _packing_bot(db_path)
+    cog = BotCog(bot)
+    interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
+    interaction.edit_original_response = AsyncMock()
+    await _unwrap(cog.handle_pack)(cog, interaction)
+    await _settle()
+    offered = _panel_offered(interaction)
+    assert offered is not None
+    view = offered[1]
+
+    if ending == "kept":
+        press = _a_press(bot, "bot pack")
+        await view.cancel.callback(press)
+        closed = press.response.edit_message.await_args
+        expected = "↩️ Kept. The bot still serves this server."
+        line = "↩️ `/bot pack` cancelled by admin (<@7>)"
+    else:
+        await view.on_timeout()
+        closed = interaction.edit_original_response.await_args
+        expected = "⏱️ This confirmation lapsed."
+        line = "⌛ `/bot pack` lapsed unconfirmed (started by admin (<@7>))"
+    await _settle()
+
+    assert closed.kwargs["content"].startswith(expected), closed
+    assert closed.kwargs["view"] is None
+    assert await bot.config_service.get_league_server_id() == SERVER_ID
+    bot.scheduler_service.cancel_all.assert_not_called()
+    assert await _audit_rows(db_path) == []
+    lines = _log_lines(bot)
+    assert len(lines) == 1 and lines[0].startswith(line), lines
+
+
+async def _queue_open_note(
+    db_path: str, token: str, *, stopped: bool, started: bool = True
+) -> int:
+    """A panel's open note, `confirmation.open` keyed by *token*, queued and not yet run, or
+    *stopped* at its one job, having *started* or been stopped by its check while still queued;
+    gives the job's number."""
+    async with get_connection(db_path) as db:
+        cursor = await db.execute(
+            "INSERT INTO queued_changes (kind, dedup_key, origin, state, actor_id, actor_name, "
+            "actor_display, what) VALUES ('confirmation.open', ?, 'BOT', ?, 7, 'admin', "
+            "'admin', '`/bot pack`''s confirmation')",
+            (f"confirmation.open:{token}", "RUNNING" if stopped and started else "QUEUED"),
+        )
+        cursor = await db.execute(
+            "INSERT INTO queued_change_steps (change_id, position, name, tries, failing_since, "
+            "last_failure) VALUES (?, 0, 'note_open', ?, ?, ?)",
+            (
+                cursor.lastrowid,
+                7 if stopped else 0,
+                "2026-10-01T12:00:00+00:00" if stopped else None,
+                "Forbidden" if stopped else None,
+            ),
+        )
+        await db.commit()
+        return int(cursor.lastrowid)
+
+
+@pytest.mark.parametrize(
+    "whose, stopped, started, packs",
+    [
+        pytest.param("own", False, False, True, id="its-own-note-still-queued"),
+        pytest.param("own", True, True, False, id="its-own-note-stopped"),
+        pytest.param("own", True, False, False, id="its-own-note-stopped-by-its-check"),
+        pytest.param("another", False, False, False, id="another-panel-s-note-queued"),
+    ],
+)
+async def test_a_pack_passes_over_only_its_own_panel_s_queued_open_note(
+    tmp_path, whose, stopped, started, packs
+):
+    """The admin (admin, id 7) runs /bot pack, and its panel's open note is asked of the queue,
+    where it waits unrun; or the note waiting is another panel's; or the pack's own note stopped
+    at its job, Discord having refused it, or stopped by its check while still queued. The admin presses "📦 Pack". Its own note still
+    queued is passed over and dropped with the pack: the server is no longer the league's and no
+    lane holds a job. Another panel's note, or its own stopped, holds the pack as any job does:
+    the press is told the job by number, the server stays the league's and the note stays
+    in the queue."""
+    from leaguebot.framework.services.posting.open_confirmations import OPEN
+
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _packing_bot(db_path)
+    jobs: list[int] = []
+
+    async def ask(kind, payload, **_kwargs):
+        if kind == OPEN:
+            token = payload["token"] if whose == "own" else "another-panel"
+            jobs.append(
+                await _queue_open_note(db_path, token, stopped=stopped, started=started)
+            )
+        return 1
+
+    bot.change_queue.ask = AsyncMock(side_effect=ask)
+    cog = BotCog(bot)
+    interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
+
+    press = await _pack(cog, interaction)
+
+    assert press is not None
+    [job] = jobs
+    async with get_connection(db_path) as db:
+        held = await (
+            await db.execute(
+                "SELECT COUNT(*) FROM queued_changes WHERE state IN ('QUEUED', 'RUNNING')"
+            )
+        ).fetchone()
+    if packs:
+        assert await bot.config_service.get_league_server_id() is None
+        assert held[0] == 0
+    else:
+        assert await bot.config_service.get_league_server_id() == SERVER_ID
+        assert f"job #{job}" in _outcome(press)
+        assert held[0] == 1
+
+
+async def test_a_pack_s_own_panel_is_not_noted_ended(tmp_path):
+    """The admin (admin, id 7) runs /bot pack and presses "📦 Pack", and the pack goes through.
+    Its panel's open note was asked of the queue; its end is never asked, the pack having
+    cleared the queue and left the server: nothing of the old server is noted after a pack."""
+    from leaguebot.framework.services.posting.open_confirmations import END, OPEN
+
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _packing_bot(db_path)
+    cog = BotCog(bot)
+
+    await _pack(cog, _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack"))
+
+    assert await bot.config_service.get_league_server_id() is None
+    kinds = [call.args[0] for call in bot.change_queue.ask.await_args_list]
+    assert OPEN in kinds
+    assert END not in kinds
 
 
 # ── /bot factory-reset ─────────────────────────────────────────────────────
@@ -2031,11 +2362,42 @@ def _resetting_bot(db_path: str, tmp_path) -> MagicMock:
     return bot
 
 
-async def _run(cog, interaction, confirm="CONFIRM"):
-    """The guard is kept: who may run this is the point of half these tests."""
-    await BotCog.handle_factory_reset.callback(cog, interaction, confirm)
+
+def _owner_press(bot: MagicMock, interaction: MagicMock) -> MagicMock:
+    """The press of a button on the panel *interaction* was offered, by the same member on the
+    same server, not yet answered, answered by editing the panel as a panel closes in place."""
+    press = _refusable(bot, _owner_interaction(), "bot factory-reset")
+    press.user = interaction.user
+    press.guild = interaction.guild
+    press.response.edit_message = AsyncMock(side_effect=press.response.defer.side_effect)
+    press.edit_original_response = AsyncMock()
+    return press
+
+
+async def _offer_reset(cog, interaction: MagicMock) -> Any | None:
+    """Run /bot factory-reset as *interaction*, the guard kept: who may run this is the point of
+    half these tests. Gives the view of the private panel it offered, or None where it refused at
+    once, offering none."""
+    interaction.edit_original_response = AsyncMock()
+    await BotCog.handle_factory_reset.callback(cog, interaction)
+    await _settle()
+    offered = _panel_offered(interaction)
+    return None if offered is None else offered[1]
+
+
+async def _run(cog, interaction) -> MagicMock | None:
+    """Run /bot factory-reset as *interaction*, and where it offers its panel press "💥 Erase
+    everything" as the member who ran it, then wait for the clean-up to end. Gives the press, or
+    None where the command refused at once."""
+    view = await _offer_reset(cog, interaction)
+    if view is None:
+        return None
+    press = _owner_press(cog.bot, interaction)
+    await view.confirm.callback(press)
+    await _settle()
     if cog._clean_up is not None:
         await cog._clean_up
+    return press
 
 
 def test_bot_factory_reset_is_the_server_owner_s_from_any_channel():
@@ -2059,21 +2421,9 @@ async def test_bot_factory_reset_refuses_an_administrator_who_is_not_the_owner(t
     interaction.response.is_done = MagicMock(return_value=False)
     interaction.client = cog.bot
 
-    await _run(cog, interaction)
+    assert await _run(cog, interaction) is None
 
     assert "owner" in interaction.response.send_message.call_args.args[0]
-    assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
-
-
-async def test_bot_factory_reset_without_the_word_changes_nothing(tmp_path):
-    db_path = await _make_db(tmp_path)
-    await _seed_config(db_path)
-    cog = BotCog(_resetting_bot(db_path, tmp_path))
-    interaction = _owner_interaction()
-
-    await _run(cog, interaction, confirm="yes")
-
-    assert "CONFIRM" in interaction.response.send_message.call_args.args[0]
     assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
 
 
@@ -2081,7 +2431,8 @@ async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monke
     """A backup that cannot be taken is a fault in the bot, so the reset is a failure, not a
     refusal (owner, 2026-09-29): the standard failure reply stating that nothing was erased, with
     no raw error in Discord, and a failure line in the log channel, whose configuration is still
-    there to find it (#482)."""
+    there to find it (#482). The owner runs /bot factory-reset and presses "💥 Erase everything";
+    the failure answers the press."""
     from leaguebot.core.services.upkeep import backup_service, factory_reset_service
     from leaguebot.framework.utils.interaction_errors import failure_reply
 
@@ -2095,9 +2446,9 @@ async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monke
     cog = BotCog(bot)
     interaction = _refusable(bot, _owner_interaction(), "bot factory-reset")
 
-    await _run(cog, interaction)
+    press = await _run(cog, interaction)
 
-    reply = interaction.followup.send.call_args.args[0]
+    reply = _outcome(press)
     assert reply == failure_reply(
         "`/bot factory-reset`", "Nothing was erased: the backup could not be taken."
     )
@@ -2113,21 +2464,23 @@ async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monke
 
 
 async def test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm(tmp_path):
-    """The backup is named by the change queue's time. The wipe clears what the bot holds in
-    memory through the bot's own hook for it, called once."""
+    """The owner runs /bot factory-reset and presses "💥 Erase everything". The backup is named by
+    the change queue's time. The wipe clears what the bot holds in memory through the bot's own
+    hook for it, called once. The press is told the backup's name and that progress comes by
+    direct message."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
     bot = _resetting_bot(db_path, tmp_path)
     cog = BotCog(bot)
     interaction = _owner_interaction()
 
-    await _run(cog, interaction)
+    press = await _run(cog, interaction)
 
     backups = sorted(p.name for p in tmp_path.iterdir() if ".factory-" in p.name)
     assert backups == ["test.factory-20261022T120000Z.db"]
     assert await ConfigService(db_path).get_league_server_id() is None
     bot.scheduler_service.cancel_all.assert_called_once_with()
-    reply = interaction.followup.send.call_args.args[0]
+    reply = _outcome(press)
     assert backups[0] in reply
     assert "direct message" in reply
     progress = interaction.user.send.return_value
@@ -2154,14 +2507,16 @@ async def test_the_factory_reset_reply_names_the_restart_for_driver_under_test_m
     cog = BotCog(_resetting_bot(db_path, tmp_path))
     interaction = _owner_interaction()
 
-    await _run(cog, interaction)
+    press = await _run(cog, interaction)
 
-    reply = interaction.followup.send.call_args.args[0]
+    reply = _outcome(press)
     assert reply.endswith("\n" + _DRIVER_RESTART) is bool(test_mode)
     assert ("/driver" in reply) is ("/signup" in reply) is bool(test_mode)
 
 
 async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_path):
+    """The owner, whose direct messages are closed, runs /bot factory-reset and presses "💥 Erase
+    everything": the press is told progress goes to the host's log, and the league is erased."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
     cog = BotCog(_resetting_bot(db_path, tmp_path))
@@ -2170,9 +2525,9 @@ async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_pat
         side_effect=discord.Forbidden(MagicMock(status=403, reason="Forbidden"), "closed")
     )
 
-    await _run(cog, interaction)
+    press = await _run(cog, interaction)
 
-    assert "host's log" in interaction.followup.send.call_args.args[0]
+    assert "host's log" in _outcome(press)
     assert await ConfigService(db_path).get_league_server_id() is None
 
 
@@ -2211,18 +2566,331 @@ async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatc
     assert "gateway lost" not in last
 
 
-async def test_a_second_factory_reset_waits_for_the_first_clean_up(tmp_path):
+@pytest.mark.parametrize("when", ["command", "press"])
+async def test_a_second_factory_reset_waits_for_the_first_clean_up(tmp_path, when):
+    """The league is set up on server 4242, and a first reset's clean-up is still running.
+
+    *command*: it is running when the owner (admin, id 77) runs /bot factory-reset again, which
+    is refused at once, offering no panel. *press*: none is running when the owner runs it and is
+    offered its panel; one begins before the owner presses "💥 Erase everything", and the press
+    is judged again and refused as the command would have been (#830).
+
+    Either way the reply says it is still cleaning up, the refusal is the one line in the log
+    channel, no backup is taken and the server is still the league's."""
     import asyncio
 
     db_path = await _make_db(tmp_path)
-    cog = BotCog(_resetting_bot(db_path, tmp_path))
-    cog._clean_up = asyncio.get_running_loop().create_future()
+    await _seed_config(db_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    cog = BotCog(bot)
+    interaction = _refusable(bot, _owner_interaction(), "bot factory-reset")
+    clean_up = asyncio.get_running_loop().create_future()
+
+    try:
+        if when == "command":
+            cog._clean_up = clean_up
+            assert await _offer_reset(cog, interaction) is None
+            reply = interaction.response.send_message.call_args.args[0]
+        else:
+            view = await _offer_reset(cog, interaction)
+            assert view is not None
+            cog._clean_up = clean_up
+            press = _owner_press(bot, interaction)
+            await view.confirm.callback(press)
+            await _settle()
+            reply = _outcome(press)
+    finally:
+        clean_up.cancel()
+
+    assert reply == "⛔ A factory reset is still cleaning up Discord. Wait for it to finish."
+    assert _backups(tmp_path) == []
+    assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
+    assert _log_lines(bot) == [
+        f"⛔ `/bot factory-reset` refused for admin (<@{OWNER_ID}>) — {_reason(reply)}"
+    ]
+
+
+def _backups(tmp_path) -> list[str]:
+    """The names of the factory reset's backups beside the live database."""
+    return sorted(p.name for p in tmp_path.iterdir() if ".factory-" in p.name)
+
+
+async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act_s_button(
+    tmp_path,
+):
+    """The league is set up on server 4242. Its owner (admin, id 77) runs /bot factory-reset:
+    no backup is taken, nothing is erased and nothing logged yet; the command answers with a
+    private panel whose text says the league will be erased, every team but Reserve, and ends
+    "**This cannot be undone.**", offering "💥 Erase everything" beside "Keep it", which lapses after two minutes;
+    its open note is asked of the queue, so a restart before it is answered records it lapsed.
+    Another member (other, id 8) presses "💥 Erase everything" and then "Keep it": each press is
+    told "⛔ Not your action.", seen by them alone, and one refusal line is logged for each; no
+    backup is taken, nothing is erased and the panel stays open. The owner presses "💥 Erase
+    everything": the panel closes reading "✅ Confirmed. The outcome follows.", a backup is taken and the
+    league is erased."""
+    from leaguebot.framework.services.posting.open_confirmations import OPEN
+
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    cog = BotCog(bot)
     interaction = _owner_interaction()
 
-    await BotCog.handle_factory_reset.callback(cog, interaction, "CONFIRM")
+    view = await _offer_reset(cog, interaction)
 
-    assert "still cleaning" in interaction.response.send_message.call_args.args[0]
-    cog._clean_up.cancel()
+    assert view is not None
+    text, _view = _panel_offered(interaction)
+    assert text.endswith("**This cannot be undone.**"), text
+    assert "erase" in text.lower() and "league" in text.lower(), text
+    assert "every team but Reserve" in text, text
+    assert view.confirm.label == "💥 Erase everything"
+    assert view.cancel.label == "Keep it"
+    assert view.timeout == 120
+    assert OPEN in [call.args[0] for call in bot.change_queue.ask.await_args_list]
+    assert _backups(tmp_path) == []
+    assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
+    assert _log_lines(bot) == []
+
+    others = [_by_another_member(_owner_press(bot, interaction)) for _ in range(2)]
+    await view.confirm.callback(others[0])
+    await view.cancel.callback(others[1])
+    await _settle()
+
+    for other in others:
+        _refused_as_not_theirs(other)
+    assert not view.is_finished()
+    assert cog._clean_up is None
+    assert _backups(tmp_path) == []
+    assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
+    lines = _log_lines(bot)
+    assert len(lines) == 2 and all(
+        line.startswith("⛔ ") and "refused for other (<@8>) — Not your action." in line
+        for line in lines
+    ), lines
+
+    press = _owner_press(bot, interaction)
+    await view.confirm.callback(press)
+    await _settle()
+    if cog._clean_up is not None:
+        await cog._clean_up
+
+    assert press.response.edit_message.await_args.kwargs["content"] == (
+        "✅ Confirmed. The outcome follows."
+    ), press.response.edit_message.await_args
+    assert _backups(tmp_path) == ["test.factory-20261022T120000Z.db"]
+    assert await ConfigService(db_path).get_league_server_id() is None
+
+
+@pytest.mark.parametrize("ending", ["kept", "lapsed"])
+async def test_bot_factory_reset_left_unconfirmed_changes_nothing(tmp_path, ending):
+    """The owner (admin, id 77) runs /bot factory-reset and is offered its panel, then presses
+    "Keep it" or leaves it to lapse. Kept, the panel closes reading "↩️ Kept. Nothing was
+    erased." and the log channel records "↩️ `/bot factory-reset` cancelled by admin (<@77>)";
+    lapsed, it closes with "⏱️ This confirmation lapsed." and the log records "⌛ `/bot
+    factory-reset` lapsed unconfirmed (started by admin (<@77>))". Either way no backup is
+    taken, the league is still configured and no scheduled job is cancelled."""
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    cog = BotCog(bot)
+    interaction = _owner_interaction()
+    view = await _offer_reset(cog, interaction)
+    assert view is not None
+
+    if ending == "kept":
+        press = _owner_press(bot, interaction)
+        await view.cancel.callback(press)
+        closed = press.response.edit_message.await_args
+        expected = "↩️ Kept. Nothing was erased."
+        line = f"↩️ `/bot factory-reset` cancelled by admin (<@{OWNER_ID}>)"
+    else:
+        await view.on_timeout()
+        closed = interaction.edit_original_response.await_args
+        expected = "⏱️ This confirmation lapsed."
+        line = f"⌛ `/bot factory-reset` lapsed unconfirmed (started by admin (<@{OWNER_ID}>))"
+    await _settle()
+
+    assert closed.kwargs["content"].startswith(expected), closed
+    assert closed.kwargs["view"] is None
+    assert _backups(tmp_path) == []
+    assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
+    bot.scheduler_service.cancel_all.assert_not_called()
+    assert cog._clean_up is None
+    lines = _log_lines(bot)
+    assert len(lines) == 1 and lines[0].startswith(line), lines
+
+
+@pytest.mark.parametrize("ending", ["kept", "lapsed"])
+async def test_a_factory_reset_cancel_with_no_configuration_goes_to_the_host_log(
+    tmp_path, caplog, ending
+):
+    """Nothing is configured: the bot was packed, or never set up. The server's owner (admin, id
+    77) runs /bot factory-reset and is offered its panel, then presses "Keep it" or leaves it to
+    lapse. Nothing is erased and no backup is taken; with no log channel of the league's to
+    write to, nothing is written to any channel, and the host's log records the cancel or the
+    lapse, naming the command and the owner."""
+    caplog.set_level(logging.INFO)
+    db_path = await _make_db(tmp_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    bot.output_router.log_destination = AsyncMock(return_value=None)
+    cog = BotCog(bot)
+    interaction = _owner_interaction()
+    view = await _offer_reset(cog, interaction)
+    assert view is not None
+
+    if ending == "kept":
+        await view.cancel.callback(_owner_press(bot, interaction))
+    else:
+        await view.on_timeout()
+    await _settle()
+
+    assert _backups(tmp_path) == []
+    bot.output_router.post_log.assert_not_awaited()
+    owner = re.compile(rf"(?<!\d){OWNER_ID}(?!\d)")
+    word = "cancelled" if ending == "kept" else "lapsed"
+    assert any(
+        record.levelno >= logging.INFO
+        and "/bot factory-reset" in record.getMessage()
+        and word in record.getMessage()
+        and owner.search(record.getMessage())
+        for record in caplog.records
+    ), [record.getMessage() for record in caplog.records]
+
+
+@pytest.mark.parametrize(
+    "claimed,button",
+    [
+        pytest.param(False, "confirm", id="unclaimed-erase"),
+        pytest.param(False, "cancel", id="unclaimed-keep"),
+        pytest.param(True, "confirm", id="another-server"),
+    ],
+)
+async def test_a_factory_reset_panel_answers_a_press_while_no_server_is_claimed(
+    tmp_path, caplog, claimed, button
+):
+    """Each press goes through the panel's own `interaction_check`, as discord.py runs it, before
+    its button's callback.
+
+    No server is claimed: the bot was packed. The server's owner (admin, id 77) runs /bot
+    factory-reset and is offered its panel. A press of "💥 Erase everything" is admitted, and a
+    backup is taken and the league erased; a press of "Keep it" is admitted, nothing is erased,
+    nothing is written to any channel, and the host's log records the cancel, naming the command
+    and the owner.
+
+    Server 4242 is the league's: the same press, made from server 5555, is refused by the check,
+    told "⛔ This bot serves another server's league and takes no commands here." seen by its
+    member alone; no backup is taken, the panel stays open and the server is still the league's.
+    """
+    from leaguebot.framework.utils.league_server import REFUSAL
+
+    caplog.set_level(logging.INFO)
+    db_path = await _make_db(tmp_path)
+    if claimed:
+        await _seed_config(db_path)
+    bot = _resetting_bot(db_path, tmp_path)
+    bot.league_settings = bot.config_service
+    if not claimed:
+        bot.output_router.log_destination = AsyncMock(return_value=None)
+    cog = BotCog(bot)
+    interaction = _owner_interaction()
+    view = await _offer_reset(cog, interaction)
+    assert view is not None
+    press = _owner_press(bot, interaction)
+    if claimed:
+        press.guild_id = 5555
+
+    admitted = await view.interaction_check(press)
+
+    if claimed:
+        assert admitted is False
+        said = press.response.send_message.await_args
+        assert said is not None and said.args[0] == REFUSAL, said
+        assert said.kwargs.get("ephemeral") is True
+        assert not view.is_finished()
+        assert _backups(tmp_path) == []
+        assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
+        return
+
+    assert admitted is True
+    await getattr(view, button).callback(press)
+    await _settle()
+    if cog._clean_up is not None:
+        await cog._clean_up
+
+    if button == "confirm":
+        assert press.response.edit_message.await_args.kwargs["content"] == (
+            "✅ Confirmed. The outcome follows."
+        ), press.response.edit_message.await_args
+        assert _backups(tmp_path) == ["test.factory-20261022T120000Z.db"]
+        bot.scheduler_service.cancel_all.assert_called_once_with()
+    else:
+        closed = press.response.edit_message.await_args
+        assert closed.kwargs["content"].startswith("↩️ Kept. Nothing was erased."), closed
+        assert _backups(tmp_path) == []
+        bot.output_router.post_log.assert_not_awaited()
+        owner = re.compile(rf"(?<!\d){OWNER_ID}(?!\d)")
+        assert any(
+            record.levelno >= logging.INFO
+            and "/bot factory-reset" in record.getMessage()
+            and "cancelled" in record.getMessage()
+            and owner.search(record.getMessage())
+            for record in caplog.records
+        ), [record.getMessage() for record in caplog.records]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "pack",
+        "factory-reset",
+    ],
+)
+async def test_a_panel_held_for_the_start_up_catch_up_comes_as_a_follow_up_and_closes_there(
+    tmp_path, command
+):
+    """The bot has just restarted and is still catching up, so the command waits out the hold,
+    Discord showing "thinking…". The league admin (admin, id 7) runs /bot pack, or the server's
+    owner (admin, id 77) /bot factory-reset: once the hold ends, the private panel comes as a
+    follow-up to the deferred command, posted so that it can be edited later, and nothing is
+    sent through the command's own response. Left to lapse, that follow-up is the message that
+    closes, reading "⏱️ This confirmation lapsed." with its buttons gone, and the server is still
+    the league's."""
+    from tests.support.change_queue import response_in_its_slot
+
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    if command == "pack":
+        bot = _packing_bot(db_path)
+        interaction = _refusable(bot, _interaction(channel_id=CONFIGURED_CHANNEL), "bot pack")
+        # The tier guard stripped, the wait for the catch-up kept.
+        callback = BotCog.handle_pack.callback.__wrapped__
+    else:
+        bot = _resetting_bot(db_path, tmp_path)
+        interaction = _refusable(bot, _owner_interaction(), "bot factory-reset")
+        callback = BotCog.handle_factory_reset.callback
+    bot.change_queue.wait_out_the_hold = AsyncMock(return_value=True)
+    panel = MagicMock(edit=AsyncMock())
+    interaction.followup.send = AsyncMock(return_value=panel)
+    interaction.edit_original_response = AsyncMock()
+    cog = BotCog(bot)
+
+    await callback(cog, response_in_its_slot(interaction))
+    await _settle()
+
+    interaction.response.send_message.assert_not_awaited()
+    sent = interaction.followup.send.await_args
+    assert sent.kwargs.get("view") is not None, sent
+    assert sent.kwargs.get("ephemeral") is True, sent
+    assert sent.kwargs.get("wait") is True, sent
+
+    await sent.kwargs["view"].on_timeout()
+    await _settle()
+
+    closed = panel.edit.await_args
+    assert closed.kwargs["content"].startswith("⏱️ This confirmation lapsed."), closed
+    assert closed.kwargs["view"] is None
+    interaction.edit_original_response.assert_not_awaited()
+    assert await ConfigService(db_path).get_league_server_id() == SERVER_ID
 
 
 # ── /bot factory-reset's closing line (#482) ───────────────────────────────
@@ -2556,9 +3224,6 @@ async def _refused_site(case: str, tmp_path) -> tuple[MagicMock, MagicMock, str,
         return bot, interaction, command, (
             f"ℹ️ <#{CONFIGURED_LOG}> is already the bot log channel. Nothing was changed."
         )
-    if case == "factory-reset without the word":
-        await _unwrap(cog.handle_factory_reset)(cog, interaction, "yes")
-        return bot, interaction, command, "CONFIRM"
     # The host-only cases.
     if case == "init channel lacks permissions before init":
         answer_attachments(bot.image_drawing)
@@ -2588,15 +3253,12 @@ async def _refused_site(case: str, tmp_path) -> tuple[MagicMock, MagicMock, str,
     if case == "hub-channel before init":
         await _unwrap(cog.handle_hub_channel)(cog, interaction, _unconfigured_channel())
         return bot, interaction, command, "not configured yet"
-    if case == "factory-reset without the word before init":
-        await _unwrap(cog.handle_factory_reset)(cog, interaction, "yes")
-        return bot, interaction, command, "CONFIRM"
     if case == "factory-reset while cleaning up before init":
         import asyncio
 
         cog._clean_up = asyncio.get_running_loop().create_future()
         try:
-            await _unwrap(cog.handle_factory_reset)(cog, interaction, "CONFIRM")
+            await _unwrap(cog.handle_factory_reset)(cog, interaction)
         finally:
             cog._clean_up.cancel()
         return bot, interaction, command, "still cleaning"
@@ -2629,7 +3291,6 @@ def _replied(interaction: MagicMock) -> str:
         pytest.param("interaction-channel lacks permissions"),
         pytest.param("interaction-channel lacks view channel"),
         "log-channel already this setting, lacking permissions",
-        "factory-reset without the word",
     ],
 )
 async def test_a_refusal_of_the_bot_cog_is_recorded_in_the_log_channel(tmp_path, case):
@@ -2663,7 +3324,6 @@ async def test_a_refusal_of_the_bot_cog_is_recorded_in_the_log_channel(tmp_path,
         "log-channel before init",
         "base-role before init",
         "hub-channel before init",
-        "factory-reset without the word before init",
         "factory-reset while cleaning up before init",
     ],
 )

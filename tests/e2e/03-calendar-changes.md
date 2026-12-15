@@ -25,7 +25,7 @@ writes **Reply:** and **Log:** for it. A refusal changes nothing, posts nothing 
 the queue.
 
 **`/round amend` in a running season** answers with a confirmation, seen by you alone, offering
-two buttons, **✅ Confirm** and **❌ Cancel**, for two minutes. Confirm is acknowledged at once and
+two buttons, **✏️ Amend round <n>** and **Keep it**, for two minutes. The amendment is acknowledged at once and
 the amendment is carried out on the change queue; nothing is changed before it.
 
 **A step of `/test-mode advance`** writes its line to `#bot-log` as `01-full-season.md` sets out,
@@ -65,7 +65,7 @@ Discord timestamp, `<t:<unix time>:F>`, which Discord shows in your own time zon
 2. **Do:** `/test-mode backup restore`
 
    **Expect:**
-   - **Reply**, with two buttons, **♻️ Restore** and **Cancel**:
+   - **Reply**, with two buttons, **♻️ Restore** and **Keep it**:
      ```
      ⚠️ **Restore the backup taken <relative timestamp: when 00-base.md step 38 ran>?**
      Everything the bot holds now — seasons, rounds, drivers, results and every scheduled job — is replaced by what that backup holds. A copy of the current database is kept beside it first.
@@ -231,7 +231,7 @@ are never judged.
     yourself. You hold no `@League Manager` either (the Fixture gives you none), so you now hold
     neither tier; being the server owner, or holding Administrator, counts for neither.
 
-    **Do:** `/round cancel division_name:Division 1 round_number:1 confirm:CONFIRM`
+    **Do:** `/round cancel division_name:Division 1 round_number:1`
 
     **Expect:**
     - **Reply:** `⛔ This command is a league admin's. You need **League Admin**.`
@@ -375,7 +375,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     `/round amend division_name:Division 1 round_number:1 scheduled_at:<now + 2 days, in UTC, as YYYY-MM-DDTHH:MM:00>`
 
     **Expect:**
-    - **Reply**, with **✅ Confirm** and **❌ Cancel**:
+    - **Reply**, with **✏️ Amend round 1** and **Keep it**:
       ```
       **Amend Round 1** in division **Division 1**:
         • `time` → <t:<unix time: the moment given>:F>
@@ -385,10 +385,10 @@ ways out, then the amendments: two go through, and one is refused for the moment
       once (`check_in_amendment.amendment_posts`, `_call_fell_due`).
     - **Log:** nothing yet.
 
-24. **Do:** press **❌ Cancel**.
+24. **Do:** press **Keep it**.
 
     **Expect:**
-    - **The question** is replaced by `❌ Cancelled. Nothing was changed.`, with no buttons left, and nothing is sent beside it.
+    - **The question** is replaced by `↩️ Kept. Round 1 is unchanged.`, with no buttons left, and nothing is sent beside it.
     - **Log:**
       ```
       ↩️ `/round amend` of round 1 cancelled by <you>
@@ -399,7 +399,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
 25. **Do:** `/round amend division_name:Division 1 round_number:2 scheduled_at:<YEAR+1>-03-22T20:00:00`
 
     **Expect:**
-    - **Reply**, with **✅ Confirm** and **❌ Cancel**:
+    - **Reply**, with **✏️ Amend round 2** and **Keep it**:
       ```
       **Amend Round 2** in division **Division 1**:
         • `time` → <t:<unix time: <YEAR+1>-03-22 20:00 UTC>:F>
@@ -419,11 +419,11 @@ ways out, then the amendments: two go through, and one is refused for the moment
 
 ### Amendments that go through, and one that should not
 
-26. **The date.** **Do** step 25's command again, and within two minutes press **✅ Confirm**.
+26. **The date.** **Do** step 25's command again, and within two minutes press **✏️ Amend round 2**.
 
     **Expect:**
     - **Reply:** the confirmation of step 25.
-    - **The question** is replaced by `✅ Confirmed. The amendment's outcome follows.`, with no buttons left.
+    - **The question** is replaced by `✅ Confirmed. The outcome follows.`, with no buttons left.
     - **Ack** (a new message, on Confirm): `Amending round 2 in **Division 1**`
     - **Then:**
       ```
@@ -467,16 +467,16 @@ ways out, then the amendments: two go through, and one is refused for the moment
 28. **The format.** **Do:** `/round amend division_name:Division 2 round_number:1 format:SPRINT`
 
     **Expect:**
-    - **Reply**, with **✅ Confirm** and **❌ Cancel**:
+    - **Reply**, with **✏️ Amend round 1** and **Keep it**:
       ```
       **Amend Round 1** in division **Division 2**:
         • `format` → `Sprint`
       ```
 
-29. **Do:** within two minutes, press **✅ Confirm**.
+29. **Do:** within two minutes, press **✏️ Amend round 1**.
 
     **Expect:**
-    - **The question** is replaced by `✅ Confirmed. The amendment's outcome follows.`, with no buttons left.
+    - **The question** is replaced by `✅ Confirmed. The outcome follows.`, with no buttons left.
     - **Ack:** `Amending round 1 in **Division 2**`
     - **Then:**
       ```
@@ -682,7 +682,7 @@ round has started cannot be reached with a round dated a year ahead.
 43. **Do:** `/round amend division_name:Division 1 round_number:1 track:3`
 
     **Expect:**
-    - **Reply**, with **✅ Confirm** and **❌ Cancel**:
+    - **Reply**, with **✏️ Amend round 1** and **Keep it**:
       ```
       **Amend Round 1** in division **Division 1**:
         • `track` → `Suzuka International Racing Course`
@@ -693,10 +693,10 @@ round has started cannot be reached with a round dated a year ahead.
       from attendance: every check-in window is still ahead.
     - **Log:** nothing yet.
 
-44. **Do:** within two minutes, press **✅ Confirm**.
+44. **Do:** within two minutes, press **✏️ Amend round 1**.
 
     **Expect:**
-    - **The question** is replaced by `✅ Confirmed. The amendment's outcome follows.`, with no buttons left.
+    - **The question** is replaced by `✅ Confirmed. The outcome follows.`, with no buttons left.
     - **Ack:** `Amending round 1 in **Division 1**`
     - **Then:**
       ```
@@ -784,13 +784,21 @@ check-in notice posted, the forecasts deleted and the forecast note posted, and 
 time has passed, the results and standings notes posted. Under test mode the later notices come
 out through `/test-mode advance` in their turn (core specification, "Announcing a cancellation").
 
-48. **Do:** `/round cancel division_name:Division 2 round_number:3 confirm:confirm`
+48. **Keep it.** **Do:** `/round cancel division_name:Division 2 round_number:3`
 
     **Expect:**
-    - **Reply:** ``❌ Type exactly `CONFIRM` in the `confirm` field to proceed.``
-    - **Log:** ``⛔ `/round cancel` refused for <you> — Type exactly `CONFIRM` in the `confirm` field to proceed.``
+    - **Panel**, to you alone: a question naming round 3 of **Division 2**, ending
+      `**This cannot be undone.**`, with the buttons `🗑️ Cancel round 3` and `Keep it`; it lapses after two
+      minutes. Nothing is changed yet, and nothing logged.
 
-49. **Do:** `/round cancel division_name:Division 2 round_number:9 confirm:CONFIRM`
+    **Then press** `Keep it`.
+
+    **Expect:**
+    - **The panel** closes, its buttons gone, reading `↩️ Kept. Round 3 still stands.`
+    - **Log:** a line beginning ``↩️ `/round cancel` cancelled by <you>``.
+    - Nothing cancelled: round 3 stands as it did.
+
+49. **Do:** `/round cancel division_name:Division 2 round_number:9`
 
     **Expect:**
     - **Reply:** ``❌ Round 9 not found in division `Division 2`.``
@@ -798,9 +806,12 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
 
 ### A round nothing has touched
 
-50. **Do:** `/round cancel division_name:Division 2 round_number:3 confirm:CONFIRM`
+50. **Do:** `/round cancel division_name:Division 2 round_number:3`, then press
+    `🗑️ Cancel round 3` on its panel.
 
     **Expect:**
+    - **Panel:** as step 48.
+    - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Ack:** `Cancelling round 3 in **Division 2**`
     - **Then:** `✅ Round **3** in **Division 2** cancelled.`, and any notices section for the
       calendar.
@@ -843,9 +854,12 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
 
 ### A round whose forecast and call are out
 
-53. **Do:** `/round cancel division_name:Division 1 round_number:1 confirm:CONFIRM`
+53. **Do:** `/round cancel division_name:Division 1 round_number:1`, then press
+    `🗑️ Cancel round 1` on its panel.
 
     **Expect:**
+    - **Panel:** as step 48, naming round 1 of **Division 1**.
+    - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Ack:** `Cancelling round 1 in **Division 1**`
     - **Then:** `✅ Round **1** in **Division 1** cancelled.`, and any notices section for the
       calendar.
@@ -963,21 +977,32 @@ Division 2 is cancelled last, with its round 1's forecast and call out and its r
 called off, its three notices still waiting on their timers. Division 1 runs on, so the season
 stays ongoing.
 
-58. **Do:** `/division cancel name:Division 2 confirm:yes`
+58. **Keep it.** **Do:** `/division cancel name:Division 2`
 
     **Expect:**
-    - **Reply:** ``❌ Type exactly `CONFIRM` in the `confirm` field to proceed.``
-    - **Log:** ``⛔ `/division cancel` refused for <you> — Type exactly `CONFIRM` in the `confirm` field to proceed.``
+    - **Panel**, to you alone: a question naming **Division 2** and what its cancellation does, ending
+      `**This cannot be undone.**`, with the buttons `🗑️ Cancel the division` and `Keep it`; it lapses after two
+      minutes. Nothing is changed yet, and nothing logged.
 
-59. **Do:** `/division cancel name:Division 9 confirm:CONFIRM`
+    **Then press** `Keep it`.
+
+    **Expect:**
+    - **The panel** closes, its buttons gone, reading `↩️ Kept. **Division 2** still stands.`
+    - **Log:** a line beginning ``↩️ `/division cancel` cancelled by <you>``.
+    - Nothing cancelled: **Division 2** stands as it did.
+
+59. **Do:** `/division cancel name:Division 9`
 
     **Expect:**
     - **Reply:** ``❌ Division `Division 9` not found.``
     - **Log:** ``⛔ `/division cancel` refused for <you> — Division `Division 9` not found.``
 
-60. **Do:** `/division cancel name:Division 2 confirm:CONFIRM`
+60. **Do:** `/division cancel name:Division 2`, then press `🗑️ Cancel the division` on its
+    panel.
 
     **Expect:**
+    - **Panel:** as step 58.
+    - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Ack:** `Cancelling **Division 2**`
     - **Then:** `✅ Division **Division 2** cancelled.`, and any notices section for the calendar.
     - **Posts:**
@@ -1040,7 +1065,7 @@ stays ongoing.
       The division's cancellation cancelled each of its rounds.
     - **Log:** ``⛔ `/round amend` of round 1 in Division 2 refused for <you> — This round has been cancelled and can no longer be amended.``
 
-63. **Do:** `/round cancel division_name:Division 2 round_number:2 confirm:CONFIRM`
+63. **Do:** `/round cancel division_name:Division 2 round_number:2`
 
     **Expect:**
     - **Reply:** `❌ Round 2 in **Division 2** is already cancelled.`

@@ -68,9 +68,13 @@ ENDED = (
     "\n  Daily driver-portrait updates are unchanged."
     "\n  Run `/images use-pfp daily-toggle` again to enable them."
 )
-#: What the confirmation itself reads once answered or lapsed, its buttons gone (#750).
+#: The confirmation's two buttons: its act, and the shared "Keep it" (#830).
+ENABLE = "\u23f0 Enable daily updates"
+KEEP = "Keep it"
+#: What the confirmation itself reads once answered or lapsed, its buttons gone (#750); kept,
+#: the shared panel's kept line (#830).
 CONFIRMED = "✅ Confirmed. The outcome follows."
-CANCELLED = "❌ Cancelled. Daily driver-portrait updates are unchanged."
+KEPT = "\u21a9\ufe0f Kept. Daily driver-portrait updates are unchanged."
 LAPSED = (
     "⏱️ This confirmation lapsed. Daily driver-portrait updates are unchanged. "
     "Run `/images use-pfp daily-toggle` again to enable them."
@@ -328,6 +332,12 @@ async def test_an_unreadable_time_changes_nothing(tmp_path):
 
 
 async def test_a_readable_time_asks_for_confirmation_before_committing(tmp_path):
+    """Race Control submits "7pm": the reply names 19:00 UTC and asks them to press
+    "⏰ Enable daily updates", on the bot's shared confirm-or-keep panel whose press asks the
+    queue (`AskOnConfirmView`), with "⏰ Enable daily updates" and "Keep it" (#830); it names no
+    Confirm button the panel lacks. Nothing is committed yet."""
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+
     cog, league = await _league(tmp_path, use_pfp=True)
     modal = PortraitTimeModal(cog, "03:00")
     modal.time_of_day._value = "7pm"
@@ -337,9 +347,15 @@ async def test_a_readable_time_asks_for_confirmation_before_committing(tmp_path)
     await run_queue(league.bot)
 
     reply = said(interaction)
-    assert "19:00 UTC" in reply and "Confirm" in reply
+    assert "19:00 UTC" in reply
+    assert reply.endswith("Press **⏰ Enable daily updates** to turn them on.")
+    assert "Confirm" not in reply
     view = interaction.response.send_message.await_args.kwargs["view"]
     assert isinstance(view, PortraitTimeConfirm)
+    assert isinstance(view, AskOnConfirmView)
+    assert [button.label for button in view.children] == [ENABLE, KEEP]
+    # Switching the updates on destroys nothing, so its button is green, not the panel's red.
+    assert view.confirm.style is discord.ButtonStyle.success
     # Nothing is committed by the modal itself.
     assert await _portraits(league) == {**PACKAGED, "use_pfp": 1}
 
@@ -363,6 +379,8 @@ async def test_confirming_stores_the_time_enables_the_job_and_arms_it(tmp_path):
 
 
 async def test_cancelling_the_confirmation_changes_nothing(tmp_path):
+    """Race Control presses "Keep it" on the confirmation for 19:00: they are told it was kept
+    (#830), and the setting is unchanged and no job armed."""
     cog, league = await _league(tmp_path, use_pfp=True)
     view, _submitted = await _confirmation(cog, league)
     interaction = _interaction(league)
@@ -370,7 +388,7 @@ async def test_cancelling_the_confirmation_changes_nothing(tmp_path):
     await view.cancel.callback(interaction)
     await run_queue(league.bot)
 
-    assert "Cancelled" in said(interaction)
+    assert "Kept." in said(interaction)
     assert await _portraits(league) == {**PACKAGED, "use_pfp": 1}
     assert portrait_refresh_times(league.scheduler) == []
 
@@ -402,9 +420,9 @@ def _http_error() -> discord.HTTPException:
 
 
 async def test_cancelling_is_recorded_and_takes_the_buttons_down(tmp_path):
-    """Race Control presses Cancel on the confirmation for 19:00: one cancel line records it, and
-    the confirmation itself reads "❌ Cancelled. Daily driver-portrait updates are unchanged."
-    with no buttons, no separate reply sent (#750)."""
+    """Race Control presses "Keep it" on the confirmation for 19:00: one cancel line records it,
+    and the confirmation itself reads "↩️ Kept. Daily driver-portrait updates are unchanged."
+    with no buttons, no separate reply sent (#750, #830)."""
     cog, league = await _league(tmp_path, use_pfp=True)
     view, _submitted = await _confirmation(cog, league)
     press = _interaction(league)
@@ -412,7 +430,7 @@ async def test_cancelling_is_recorded_and_takes_the_buttons_down(tmp_path):
     await view.cancel.callback(press)
 
     assert logged(league.bot) == [f"↩️ {DAILY} cancelled by {MEMBER}{ENDED}"]
-    assert panel_closings(press.response.edit_message) == [CANCELLED]
+    assert panel_closings(press.response.edit_message) == [KEPT]
     press.response.send_message.assert_not_awaited()
     press.followup.send.assert_not_awaited()
     assert view.is_finished()
@@ -531,8 +549,9 @@ async def test_a_second_press_of_confirm_saves_nothing_and_is_refused(tmp_path):
 @pytest.mark.parametrize("button", ["confirm", "cancel"])
 async def test_only_the_member_who_opened_the_confirmation_may_answer_it(button, tmp_path):
     """Race Control (42) submits 19:00 and is asked to confirm. Sam (43), another member, presses
-    Confirm or Cancel on it. Sam is told "⛔ Not your action.", one refusal line records it naming
-    Sam, and nothing else happens: the setting is unchanged, nothing is audited or armed, no
+    "⏰ Enable daily updates" or "Keep it" on it. Sam is told "⛔ Not your action.", one refusal
+    line records it naming the command and Sam, as the shared confirm-or-keep panel names them
+    (#830), and nothing else happens: the setting is unchanged, nothing is audited or armed, no
     cancel is recorded, and the confirmation stands as it was, buttons and all."""
     cog, league = await _league(tmp_path, use_pfp=True)
     view, _submitted = await _confirmation(cog, league)
@@ -545,7 +564,7 @@ async def test_only_the_member_who_opened_the_confirmation_may_answer_it(button,
     assert "⛔ Not your action." in said(press)
     lines = logged(league.bot)
     assert len(lines) == 1, lines
-    assert lines[0].startswith("⛔ ") and "refused for Sam (`<@43>`)" in lines[0], lines[0]
+    assert lines[0].startswith(f"⛔ {DAILY} refused for Sam (`<@43>`)"), lines[0]
     assert await _portraits(league) == {**PACKAGED, "use_pfp": 1}
     assert await audit_rows(league.db_path) == []
     assert portrait_refresh_times(league.scheduler) == []

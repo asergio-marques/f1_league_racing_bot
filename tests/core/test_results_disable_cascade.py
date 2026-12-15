@@ -58,8 +58,8 @@ CONFIRMED = "✅ Confirmed. The outcome follows."
 
 
 def _cancelled(stands: str) -> str:
-    """The panel's text once its Cancel is pressed."""
-    return f"❌ Cancelled. {stands}"
+    """The panel's text once its "Keep it" is pressed."""
+    return f"↩️ Kept. {stands}"
 
 
 def _lapsed(stands: str) -> str:
@@ -265,8 +265,12 @@ async def test_the_cascade_is_named_before_anything_is_written(tmp_path):
 
 
 async def test_the_warning_carries_a_confirmation(tmp_path):
-    """The warning carries the confirmation, bound to the command's own reply: left for its two
-    minutes, that reply itself says it lapsed and what stands, with no buttons left."""
+    """The warning carries the confirmation, bound to the command's own reply: the bot's shared
+    confirm-or-keep panel (`AskOnConfirmView`), offering "🔌 Disable both" beside "Keep it". Left
+    for its two minutes, that reply itself says it lapsed and what stands, with no buttons
+    left."""
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+
     db_path = await _make_db(tmp_path, attendance_enabled=True)
     cog = await _make_cog(db_path, attendance_enabled=True)
     interaction = _make_interaction()
@@ -275,6 +279,9 @@ async def test_the_warning_carries_a_confirmation(tmp_path):
 
     view = interaction.response.send_message.await_args.kwargs["view"]
     assert isinstance(view, _ConfirmDisableResultsView)
+    assert isinstance(view, AskOnConfirmView)
+    assert view.confirm.label == "🔌 Disable both"
+    assert view.cancel.label == "Keep it"
     await view.on_timeout()
     await _settle()
     assert _closings(interaction.edit_original_response) == [_lapsed(BOTH_STAND)]
@@ -286,9 +293,9 @@ async def test_the_warning_carries_a_confirmation(tmp_path):
 
 
 async def test_cancelling_leaves_both_modules_enabled(tmp_path):
-    """Cancel changes nothing, and is recorded with what stands and what to do next beneath it
-    (#482). The panel itself says it was cancelled and that both modules remain enabled, with no
-    buttons left, and no separate reply is sent (#750)."""
+    """"Keep it" changes nothing, and is recorded as a cancel with what stands and what to do
+    next beneath it (#482). The panel itself reads "↩️ Kept. Both modules remain enabled.", with
+    no buttons left, and no separate reply is sent (#750)."""
     db_path = await _make_db(tmp_path, attendance_enabled=True)
     cog = await _make_cog(db_path, attendance_enabled=True)
     view = _view(cog)
@@ -311,8 +318,9 @@ async def test_cancelling_leaves_both_modules_enabled(tmp_path):
 
 
 async def test_cancelling_a_results_only_disable_is_recorded(tmp_path):
-    """With attendance off, Cancel is recorded with results still enabled and nothing
-    deleted beneath it, and what to do next (#482). The panel says the same in place (#750)."""
+    """With attendance off, "Keep it" is recorded as a cancel with results still enabled and
+    nothing deleted beneath it, and what to do next (#482). The panel reads "↩️ Kept. Results &
+    Standings remains enabled and nothing was deleted." in place (#750)."""
     db_path = await _make_db(tmp_path, attendance_enabled=False)
     cog = await _make_cog(db_path, attendance_enabled=False)
     view = _view(cog, cascade_attendance=False)
@@ -388,7 +396,8 @@ async def test_confirming_disables_both_and_names_both(tmp_path):
 
 
 async def test_only_the_actor_may_confirm(tmp_path):
-    """Another member's press changes nothing, is refused, and the refusal is recorded (#482)."""
+    """Another member's press changes nothing, is refused, and the refusal is recorded (#482),
+    naming the command as the shared panel names it."""
     db_path = await _make_db(tmp_path, attendance_enabled=True)
     cog = await _make_cog(db_path, attendance_enabled=True)
     view = _view(cog)
@@ -404,8 +413,7 @@ async def test_only_the_actor_may_confirm(tmp_path):
         "⛔ Not your action.", ephemeral=True
     )
     assert _log_lines(cog) == [
-        f"⛔ the “✅ Disable both” button refused for Other (<@{ACTOR_ID + 1}>) — "
-        "Not your action."
+        f"⛔ `/module disable` refused for Other (<@{ACTOR_ID + 1}>) — Not your action."
     ]
 
 

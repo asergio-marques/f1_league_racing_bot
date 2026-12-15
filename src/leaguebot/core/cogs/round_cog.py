@@ -62,9 +62,13 @@ from leaguebot.core.utils.input_validator import parse_datetime
 from leaguebot.core.utils.channel_guard import league_admin_only, league_manager_only
 from leaguebot.framework.utils.league_bot import LeagueBot, bot_of
 from leaguebot.framework.utils.interaction_errors import describe, describe_form, report_failure
-from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.services.posting.one_shot_view import (
+    CONFIRMED,
+    AskOnConfirmView,
+    ConfirmOrKeepView,
+)
 from leaguebot.framework.utils.league_server import LeagueModal
-from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.utils.messages import discord_ts
 from leaguebot.core.utils.round_import import (
     ParsedDivisionRounds,
@@ -552,7 +556,6 @@ class RoundCog(commands.Cog):
     @app_commands.describe(
         division_name="Name of the division containing this round",
         round_number="The round number to cancel",
-        confirm='Type "CONFIRM" to proceed.',
     )
     @league_admin_only
     async def round_cancel(
@@ -560,16 +563,7 @@ class RoundCog(commands.Cog):
         interaction: discord.Interaction,
         division_name: str,
         round_number: int,
-        confirm: str,
     ) -> None:
-        if confirm != "CONFIRM":
-            await refuse(
-                interaction,
-                "\u274c Type exactly `CONFIRM` in the `confirm` field to proceed.",
-                what=describe(interaction),
-            )
-            return
-
         season = await self.bot.season_service.get_confirmed_season()
         from leaguebot.core.models.season import ONGOING_STAGES
 
@@ -625,21 +619,43 @@ class RoundCog(commands.Cog):
             return
 
         # The rest of the gates (already cancelled, results entered, a submission open) are the
-        # change type's check, made now and again as the cancellation comes up to run. The
-        # queue's acknowledgement is this command's response, so nothing is deferred.
-        await self.bot.change_queue.ask(
-            ROUND_CANCEL,
-            {
-                "round_id": rnd.id,
-                "round_number": round_number,
-                "track_name": rnd.track_name,
-                "division_id": div.id,
-                "division_name": div.name,
-                "season_number": season.season_number,
-            },
-            interaction=interaction,
-            what=describe(interaction),
+        # change type's check, made now, so that a refusal comes at once with no panel to press,
+        # and again when the admin presses the act's button and as the cancellation comes up to
+        # run. The panel is the command's response; the queue's
+        # acknowledgement is the press's.
+        what = describe(interaction)
+        payload = {
+            "round_id": rnd.id,
+            "round_number": round_number,
+            "track_name": rnd.track_name,
+            "division_id": div.id,
+            "division_name": div.name,
+            "season_number": season.season_number,
+        }
+        if await self.bot.change_queue.refused_now(
+            ROUND_CANCEL, payload, interaction=interaction, what=what
+        ):
+            return
+        view = AskOnConfirmView(
+            change_queue=self.bot.change_queue,
+            output_router=self.bot.output_router,
+            member=interaction.user,
+            what=what,
+            question_kind=ROUND_CANCEL,
+            payload=payload,
+            confirm_label=f"\U0001f5d1\ufe0f Cancel round {round_number}",
+            kept_text=f"\u21a9\ufe0f Kept. Round {round_number} still stands.",
+            not_done_detail=_CANCEL_NOT_DONE_DETAIL,
         )
+        await interaction.response.send_message(
+            f"\u26a0\ufe0f Cancel round {round_number} of **{div.name}**"
+            f"{f' ({rnd.track_name})' if rnd.track_name else ''}? "
+            "Its scheduled work is called off and the cancellation announced. "
+            "**This cannot be undone.**",
+            view=view,
+            ephemeral=True,
+        )
+        view.bind(interaction.edit_original_response)
 
     @round.command(
         name="rearm",
@@ -757,15 +773,18 @@ def _round_amend_named(round_number: int | None, division_name: str | None = Non
 
 
 _AMEND_LAPSE_DETAIL = "Nothing was changed. Run `/round amend` again to start over."
+_CANCEL_NOT_DONE_DETAIL = "Nothing was cancelled. Run `/round cancel` again to start over."
 
 
-class _ConfirmView(OneShotView):
+class _ConfirmView(ConfirmOrKeepView):
     """The confirmation `/round amend` offers, for two minutes, before it amends anything.
 
-    It closes in place, with no buttons, on a confirm, a cancel and a lapse (`OneShotView`).
-    Every outcome is recorded in the log channel: a confirmation the rules or the round refuse,
-    a Cancel, a confirmation left to lapse, a failure, and the success with each field it
-    changed from its old value to its new one.
+    The shared confirm-or-keep panel (`ConfirmOrKeepView`), not an `AskOnConfirmView`: its press
+    does more than ask the queue the one change, reading the round again for its number and
+    division before it asks, and refusing where it has gone. Every outcome is recorded in the log
+    channel: a confirmation the rules or the round refuse, a "Keep it", a confirmation left to
+    lapse, a failure, and the success with each field it changed from its old value to its new
+    one.
     """
 
     def __init__(
@@ -783,25 +802,25 @@ class _ConfirmView(OneShotView):
             output_router=output_router,
             member=member,
             what=_round_amend_named(round_number),
-            lapse_detail=_AMEND_LAPSE_DETAIL,
+            confirm_label=(
+                f"\u270f\ufe0f Amend round {round_number}"
+                if round_number is not None
+                else "\u270f\ufe0f Amend the round"
+            ),
+            kept_text=(
+                f"\u21a9\ufe0f Kept. Round {round_number} is unchanged."
+                if round_number is not None
+                else "\u21a9\ufe0f Kept. The round is unchanged."
+            ),
+            not_done_detail=_AMEND_LAPSE_DETAIL,
         )
         self._cog = cog
-        self._user_id = member.id
         self._round_id = round_id
         self._amendments = amendments
         self._round_number = round_number
 
-    @discord.ui.button(label="\u2705 Confirm", style=discord.ButtonStyle.danger)
-    async def confirm(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
+    async def _on_confirm(self, interaction: discord.Interaction) -> None:
         what = _round_amend_named(self._round_number)
-        if interaction.user.id != self._user_id:
-            await refuse(interaction, "\u26d4 Not your action.", what=what)
-            return
-        if not await self.claim(interaction):
-            return
-
         # A fault anywhere in the press, the defer included, is reported here rather than left to
         # the view's failure path, so that the reply and the line name the round (see
         # `report_failure`). Every way out stops the buttons, a fault included: left running, the
@@ -809,7 +828,7 @@ class _ConfirmView(OneShotView):
         # failure already recorded for the same press, even where the round had been amended
         # before the fault.
         try:
-            await self.close(interaction, "\u2705 Confirmed. The amendment's outcome follows.")
+            await self.close(interaction, CONFIRMED)
             # The round is read for its number and its division, and the rest is the change
             # type's: the amendment is judged as it is asked for, and again as it comes up to
             # run, since this view stands for two minutes and the queue may hold it longer, and a
@@ -843,21 +862,4 @@ class _ConfirmView(OneShotView):
         except Exception as exc:  # noqa: BLE001 — reported here, naming the round
             await report_failure(interaction, exc, what=what)
         finally:
-            self.stop()
-
-    @discord.ui.button(label="\u274c Cancel", style=discord.ButtonStyle.secondary)
-    async def cancel(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if not await self.claim(interaction):
-            return
-        # Closed first, which stops the view, so that a reply that cannot be sent is not followed
-        # by a lapse too.
-        await self.close(interaction, "\u274c Cancelled. Nothing was changed.")
-        await record_abandoned(
-            self._cog.bot,
-            interaction.user,
-            what=_round_amend_named(self._round_number),
-            lapsed=False,
-            detail=_AMEND_LAPSE_DETAIL,
-        )
+            self.end()

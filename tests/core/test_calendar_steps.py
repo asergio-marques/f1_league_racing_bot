@@ -55,7 +55,6 @@ from tests.support.season_league import (
     season_league,
 )
 
-
 PRO_CALENDAR = DIVISIONS[PRO][3].calendar
 #: The channel Pro's calendar moves to: one the league's server holds and no division uses.
 MOVED_CALENDAR = 608
@@ -388,7 +387,8 @@ async def _round_not_held(tmp_path: Any, monkeypatch: Any) -> tuple[Any, None]:
     pytest.param(_round_not_held, "posting round 3's cancelled sessions", ("Pro",),
                  POSTED_AS_TEXT, id="results' round not held"),
     pytest.param(_season_cancelled, "`/season cancel`", ("Pro",),
-                 POSTED_AS_TEXT_IN_A_CANCELLED_SEASON, id="a season's cancellation"),
+                 POSTED_AS_TEXT_IN_A_CANCELLED_SEASON,
+                 id="a season's cancellation"),
 ])
 async def test_a_calendar_fallen_back_to_text_is_recorded_by_every_change_that_posts_it(
     tmp_path, monkeypatch, start, change, divisions, posted,
@@ -448,7 +448,8 @@ HOST_REMEDY = ("Inkscape is not installed on the machine running the bot, and th
                  "Inkscape is not installed on this host", HOST_REMEDY, "it has",
                  id="the converter absent"),
     pytest.param(True, dict(fault=RuntimeError("KeyError: 7")), "the bot hit an internal fault",
-                 None, None, id="the drawing raising in a cancelled season"),
+                 None, None,
+                 id="the drawing raising in a cancelled season"),
     pytest.param(True, dict(problem="Inkscape is not installed on this host",
                             fault_source="host"),
                  "Inkscape is not installed on this host", None, None,

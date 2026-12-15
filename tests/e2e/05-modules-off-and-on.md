@@ -99,7 +99,7 @@ channel, so nothing is posted for it.
 2. **Do:** `/test-mode backup restore`
 
    **Expect:**
-   - **Reply**, with two buttons, **♻️ Restore** and **Cancel**:
+   - **Reply**, with two buttons, **♻️ Restore** and **Keep it**:
      ```
      ⚠️ **Restore the backup taken <relative timestamp: when 00-base.md step 38 ran>?**
      Everything the bot holds now — seasons, rounds, drivers, results and every scheduled job — is replaced by what that backup holds. A copy of the current database is kept beside it first.
@@ -640,7 +640,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
 37. **Do:** `/module disable module_name:results`
 
     **Expect:**
-    - **Reply**, with two buttons, **✅ Disable and delete the results** and **❌ Cancel**:
+    - **Reply**, with two buttons, **🔌 Disable and delete the results** and **Keep it**:
       ```
       ⚠️ **Disabling Results & Standings destroys this season's results.**
       The season is running, and switching the module off does not pause it. If you continue:
@@ -655,10 +655,10 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
       No paragraph headed `⚠️ **Attendance goes with it.**`: attendance is already off.
     - **Log:** nothing yet. Nothing is written until the confirmation.
 
-38. **Do:** within two minutes, press **❌ Cancel**.
+38. **Do:** within two minutes, press **Keep it**.
 
     **Expect:**
-    - **The question** is replaced by `❌ Cancelled. Results & Standings remains enabled and nothing was deleted.`, with no buttons left, and nothing is sent beside it.
+    - **The question** is replaced by `↩️ Kept. Results & Standings remains enabled and nothing was deleted.`, with no buttons left, and nothing is sent beside it.
     - **Log:**
       ```
       ↩️ `/module disable` cancelled by <you>
@@ -667,7 +667,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
     - `#s1-division-1-r1-results` is still there.
 
 39. **Do:** `/module disable module_name:results` again, and within two minutes press
-    **✅ Disable and delete the results**.
+    **🔌 Disable and delete the results**.
 
     **Expect:**
     - **The question** is replaced by `✅ Confirmed. The outcome follows.`, with no buttons left.
@@ -777,9 +777,11 @@ The season is cancelled, as `02-roster-changes.md` step 31 cancels it, so that t
 switched on again and the backup survives. With weather, attendance and results off, none of
 their channels is told; with images off, the calendars go out as text.
 
-45. **Do:** `/season cancel confirm:CONFIRM`
+45. **Do:** `/season cancel`, then press `🗑️ Cancel the season` on its panel.
 
     **Expect:**
+    - **Panel:** as `02-roster-changes.md` step 29.
+    - **The panel**, once pressed, closes reading `✅ Confirmed. The outcome follows.`
     - **Ack:** `Cancelling season 1`
     - **Then:** `✅ Season cancelled.` No `⚠️ **Image notices**` section: nothing was drawn. After a
       blank line the reply ends with the reload notice, the cancellation having swapped `/driver`
@@ -899,7 +901,7 @@ while it was off is then read back against Part B.
 56. **Do:** `/module disable module_name:results`
 
     **Expect:**
-    - **Reply**, with two buttons, **✅ Disable both** and **❌ Cancel**:
+    - **Reply**, with two buttons, **🔌 Disable both** and **Keep it**:
       ```
       ⚠️ **Attendance goes with it.** Attendance depends on Results & Standings and cannot run alone. If you continue:
       • every check-in call, reminder and deadline still to come will stop;
@@ -910,7 +912,7 @@ while it was off is then read back against Part B.
       No paragraph about destroying the season's results: no season is running.
     - **Log:** nothing yet.
 
-57. **Do:** within two minutes, press **✅ Disable both**.
+57. **Do:** within two minutes, press **🔌 Disable both**.
 
     **Expect:**
     - **The question** is replaced by `✅ Confirmed. The outcome follows.`, with no buttons left.

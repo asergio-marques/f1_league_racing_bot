@@ -46,8 +46,8 @@ from leaguebot.results.services.review.review_driver_choices import (
     match_typed_driver,
     results_drivers,
 )
-from leaguebot.framework.services.posting.one_shot_view import OneShotView
-from leaguebot.framework.utils.log_lines import record_abandoned, refuse, reply_reason
+from leaguebot.framework.services.posting.one_shot_view import CONFIRMED, ConfirmOrKeepView, OneShotView
+from leaguebot.framework.utils.log_lines import refuse, reply_reason
 from leaguebot.results.services.review.penalty_wizard import (
     _CID_ADD,
     _CID_APPROVE,
@@ -721,13 +721,16 @@ class AddPardonModal(LeagueModal, title="Attendance Pardon"):
 # Confirm-clear view (used by No Penalties / Confirm when list is non-empty)
 # ---------------------------------------------------------------------------
 
-class _ConfirmClearView(OneShotView):
-    """Two-button confirmation for clearing the staged penalty list.
+class _ConfirmClearView(ConfirmOrKeepView):
+    """The confirmation of clearing the staged penalty list: the shared confirm-or-keep panel.
 
-    It closes in place, with no buttons, on a Yes, a Cancel, a refusal for the state of the review
-    and a lapse (`OneShotView`). A Cancel and a lapse are each recorded (#482), the lapse naming
-    the member who was asked and the cancel the member who pressed. Neither changes the list.
-    *member* is the member who pressed No Penalties / Confirm, to whom the panel was posted.
+    **🗑️ Clear and proceed with no penalties** clears the list and posts the approval question,
+    two changes on the round's lane the press asks itself, so it is not an `AskOnConfirmView`;
+    **Keep it** and a lapse change nothing. It closes in place, with no buttons, on either, on a
+    refusal for the state of the review and on a lapse. Keep it and a lapse are each recorded
+    (#482), the lapse naming the member who was asked and the cancel the member who pressed.
+    *member* is the member who pressed No Penalties / Confirm, to whom the panel was posted. Both
+    buttons are a league manager's.
     """
 
     _KEPT = (
@@ -741,21 +744,30 @@ class _ConfirmClearView(OneShotView):
             output_router=state.router,
             member=member,
             what=_clear_confirmation(state, "penalty"),
-            lapse_detail=self._KEPT,
+            confirm_label="🗑️ Clear and proceed with no penalties",
+            kept_text="↩️ Kept. The staged penalties stand.",
+            not_done_detail=self._KEPT,
             named_as_panel=True,
             timeout=60,
         )
         self.state = state
 
-    @discord.ui.button(label="Yes, clear and proceed with no penalties", style=discord.ButtonStyle.danger)
-    async def confirm_btn(
+    async def _may_confirm(
         self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        what = _button(button.label, self.state)
-        if not await _require_lm(interaction, self.state, what=what):
-            return
-        if not await self.claim(interaction):
-            return
+    ) -> bool:
+        return await _require_lm(
+            interaction, self.state, what=_button(button.label, self.state)
+        )
+
+    async def _may_keep(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> bool:
+        return await _require_lm(
+            interaction, self.state, what=_button(button.label, self.state)
+        )
+
+    async def _on_confirm(self, interaction: discord.Interaction) -> None:
+        what = _button(self.confirm.label, self.state)
         if not await _require_current(interaction, self.state, what=what, panel=self):
             return
         if approval_unreachable(self.state) is not None:
@@ -764,7 +776,7 @@ class _ConfirmClearView(OneShotView):
             return
         # Closed before the work, not after it: the approval that follows can run past the
         # minute, and a view still listening then would record a lapse for a list that has gone.
-        await self.close(interaction, "🗑️ Clearing the staged penalties. The outcome follows.")
+        await self.close(interaction, CONFIRMED)
         cleared = await _staged_named(self.state, self.state.staged)
         queue = self.state.queue
         # Staged before the question is posted, not after: the staging withdraws any approval
@@ -783,25 +795,6 @@ class _ConfirmClearView(OneShotView):
             log_detail=[f"cleared: {cleared}"],
         )
         await _ask_confirm(queue, None, self.state, actor=interaction.user, what=what)
-
-    @discord.ui.button(label="Cancel — keep penalties", style=discord.ButtonStyle.secondary)
-    async def cancel_btn(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if not await _require_lm(
-            interaction, self.state, what=_button(button.label, self.state)
-        ):
-            return
-        if not await self.claim(interaction):
-            return
-        await self.close(interaction, "↩️ Cancelled. The staged penalties are kept.")
-        await record_abandoned(
-            interaction.client,
-            interaction.user,
-            what=_clear_confirmation(self.state, "penalty"),
-            lapsed=False,
-            detail=self._KEPT,
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -1194,8 +1187,8 @@ class PenaltyReviewView(LeagueView):
             view = _ConfirmClearView(self.state, member=interaction.user)
             await interaction.response.send_message(
                 f"⚠️ You have **{len(self.state.staged)}** staged penalty(ies). "
-                "Clicking **Yes, clear and proceed** will discard all of them and finalize "
-                "the round without any penalties.",
+                "Pressing **🗑️ Clear and proceed with no penalties** will discard all of them "
+                "and finalise the round without any penalties. **Keep it** leaves them staged.",
                 view=view,
                 ephemeral=True,
             )
@@ -1218,7 +1211,7 @@ class PenaltyReviewView(LeagueView):
             await refuse(
                 interaction,
                 "⚠️ No penalties are staged. "
-                "Use **No Penalties / Confirm** to finalize without penalties.",
+                "Use **No Penalties / Confirm** to finalise without penalties.",
                 what=_button(button.label, self.state),
             )
             return

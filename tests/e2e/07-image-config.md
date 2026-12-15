@@ -77,7 +77,7 @@ magenta (`#FF00FF`).
 2. **Do:** `/test-mode backup restore`, then, within two minutes, press **♻️ Restore**.
 
    **Expect:**
-   - **Reply** to the command, with the buttons **♻️ Restore** and **Cancel**:
+   - **Reply** to the command, with the buttons **♻️ Restore** and **Keep it**:
      ```
      ⚠️ **Restore the backup taken <relative timestamp: when 00-base.md step 38 ran>?**
      Everything the bot holds now — seasons, rounds, drivers, results and every scheduled job — is replaced by what that backup holds. A copy of the current database is kept beside it first.
@@ -1469,17 +1469,17 @@ their refusals and their record. No view shows them while the season is under wa
 
 98. **Cancelled.** **Do:** `/images use-pfp daily-toggle`, enter `1530`, submit.
 
-    **Expect:** a reply, seen by you alone, with the buttons **Confirm** and **Cancel**:
+    **Expect:** a reply, seen by you alone, with the buttons **⏰ Enable daily updates** and **Keep it**:
     ```
     Daily driver-portrait updates will run at **15:30 UTC**.
     The bot runs on UTC, so this is not your local time unless you are on it.
-    Confirm to enable them.
+    Press **⏰ Enable daily updates** to turn them on.
     ```
 
-    **Do:** press **Cancel**.
+    **Do:** press **Keep it**.
 
     **Expect:**
-    - the question itself replaced by `❌ Cancelled. Daily driver-portrait updates are unchanged.`, with no buttons, and no separate reply;
+    - the question itself replaced by `↩️ Kept. Daily driver-portrait updates are unchanged.`, with no buttons, and no separate reply;
     - **Log:**
       ```
       ↩️ `/images use-pfp daily-toggle` cancelled by <you>
@@ -1502,7 +1502,7 @@ their refusals and their record. No view shows them while the season is under wa
       ```
 
 100. **Confirmed.** **Do:** `/images use-pfp daily-toggle`, enter `3am`, submit, and press
-     **Confirm**. (`3am` is read as `03:00`, the time the base holds, so Part G need not put the
+     **⏰ Enable daily updates**. (`3am` is read as `03:00`, the time the base holds, so Part G need not put the
      time back.)
 
      **Expect:**

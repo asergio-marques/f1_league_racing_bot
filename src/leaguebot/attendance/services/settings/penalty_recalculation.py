@@ -40,8 +40,8 @@ sync` from the division's first approved round would give it:
 
 A season not ongoing, or none of whose divisions has an approved round, saves the value alone.
 Where the change does recalculate, the command asks first (`penalty_change_confirmation`): a
-private ✅ Apply / ✖ Cancel panel saying so and naming each driver the value would sanction, shown by
-the cog and decided here.
+private ⚖️ Change the penalty / Keep it panel saying so and naming each driver the value would
+sanction, shown by the cog and decided here.
 *Rejected:* a second copy of the recalculation for the setting, which the sync's would drift from.
 """
 

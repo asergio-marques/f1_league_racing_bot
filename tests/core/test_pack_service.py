@@ -628,3 +628,50 @@ async def test_the_refusal_names_a_stopped_job_first(db_path):
 
     assert (refused.value.job_id, refused.value.stopped) == (job, True)
     assert refused.value.lane == "channel:8"
+
+
+async def test_a_pack_drops_only_the_queued_open_note_it_is_told_to_pass_over(db_path):
+    """Two confirmation panels' open notes wait in the queue, one asked under the key "panel-a"
+    and one under "panel-b", each with its job not yet run, beside a change already done. A pack
+    told to pass over "panel-a" alone is refused, naming "panel-b"'s job, and drops nothing: the
+    refusal rolls its transaction back, so "panel-a"'s note is still queued. A pack told to pass
+    over both goes through: both notes end DROPPED, and the finished change keeps its state."""
+    from leaguebot.framework.services.posting.open_confirmations import OPEN
+
+    await _seed(db_path)
+    await _queue_change(db_path, "DONE")
+    jobs = {}
+    async with get_connection(db_path) as db:
+        for key in ("panel-a", "panel-b"):
+            cursor = await db.execute(
+                "INSERT INTO queued_changes (kind, dedup_key, origin, state, what) "
+                "VALUES (?, ?, 'BOT', 'QUEUED', 'a confirmation panel')",
+                (OPEN, key),
+            )
+            cursor = await db.execute(
+                "INSERT INTO queued_change_steps (change_id, position, name) VALUES (?, 0, ?)",
+                (cursor.lastrowid, key),
+            )
+            jobs[key] = int(cursor.lastrowid)
+        await db.commit()
+
+    async def states() -> list[tuple[str, str]]:
+        rows = await _all(db_path, "SELECT dedup_key, state FROM queued_changes ORDER BY id")
+        return [(row[0], row[1]) for row in rows]
+
+    with pytest.raises(PackRefused) as refused:
+        await pack(
+            db_path, _scheduler(), bot_packed=pack_hook(), now=NOW,
+            passing_over=["panel-a"], **ACTOR,
+        )
+
+    assert refused.value.job_id == jobs["panel-b"]
+    assert await states() == [("DONE", "DONE"), ("panel-a", "QUEUED"), ("panel-b", "QUEUED")]
+    assert (await _one(db_path, "SELECT server_id FROM server_configs"))[0] == SERVER
+
+    await pack(
+        db_path, _scheduler(), bot_packed=pack_hook(), now=NOW,
+        passing_over=["panel-a", "panel-b"], **ACTOR,
+    )
+
+    assert await states() == [("DONE", "DONE"), ("panel-a", "DROPPED"), ("panel-b", "DROPPED")]

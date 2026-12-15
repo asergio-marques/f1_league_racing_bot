@@ -12,11 +12,11 @@ from leaguebot.framework.utils.interaction_errors import (
     describe as describe_command,
     describe_form,
 )
-from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.league_server import LeagueModal
-from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.utils.time_parsing import parse_time_of_day
 from leaguebot.image.cogs.image_group import USE_PFP_GROUP, ImageSubgroup
 from leaguebot.image.services.config.image_settings import (
@@ -80,26 +80,23 @@ class PortraitTimeModal(LeagueModal, title="Daily portrait updates"):
         await interaction.response.send_message(
             f"Daily driver-portrait updates will run at **{normalised} UTC**.\n"
             f"The bot runs on UTC, so this is not your local time unless you are on it.\n"
-            f"Confirm to enable them.",
+            "Press **\u23f0 Enable daily updates** to turn them on.",
             view=view,
             ephemeral=True,
         )
         view.bind(interaction.edit_original_response)
 
 
-class PortraitTimeConfirm(OneShotView):
+class PortraitTimeConfirm(AskOnConfirmView):
     """The confirmation the specification requires after the time-of-day modal.
 
     Not persistent, and deliberately: it is a step within one command rather than a control
-    a league comes back to. It closes in place, with no buttons, saying what became of it, on a
-    Confirm, a Cancel and a lapse; refuses a press by anyone but the member who opened it; and is
-    noted open and ended on the queue, so that one left open at a stop is recorded as lapsed at
-    the next start (`OneShotView`). Every ending is recorded in the log channel: a Confirm as the
-    command's success, its refusal or its failure; a Cancel as cancelled; and an unanswered one,
-    which changes nothing, as lapsed, naming the member who opened it.
-
-    It answers once: a second press, which can arrive before the first has finished, is refused
-    rather than saved again.
+    a league comes back to. The shared confirm-or-keep panel that asks the queue the one change
+    (`AskOnConfirmView`): **⏰ Enable daily updates**, green because it destroys nothing, closes
+    the panel and asks the setting committed with the time, and **Keep it** and a lapse change
+    nothing. Every ending is recorded in the log channel: the press as the command's success, its
+    refusal or its failure; Keep it as cancelled; and an unanswered one as lapsed, naming the
+    member who opened it. A press by anyone but the member who opened it is refused.
     """
 
     def __init__(
@@ -115,55 +112,16 @@ class PortraitTimeConfirm(OneShotView):
             output_router=output_router,
             member=member,
             what=f"`{DAILY_TOGGLE}`",
-            lapse_detail=_UNCHANGED_DETAIL,
+            question_kind=DAILY_PORTRAITS,
+            payload={"time": normalised},
+            confirm_label="\u23f0 Enable daily updates",
+            confirm_style=discord.ButtonStyle.success,
+            kept_text="\u21a9\ufe0f Kept. Daily driver-portrait updates are unchanged.",
+            not_done_detail=_UNCHANGED_DETAIL,
             lapse_text=(
                 "⏱️ This confirmation lapsed. Daily driver-portrait updates are unchanged. "
                 f"Run `{DAILY_TOGGLE}` again to enable them."
             ),
-        )
-        self._queue = change_queue
-        self._normalised = normalised
-        self._actor_id = member.id
-
-    @discord.ui.button(label="Confirm", style=discord.ButtonStyle.success)
-    async def confirm(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if interaction.user.id != self._actor_id:
-            await refuse(
-                interaction, "⛔ Not your action.", what=describe_command(interaction, button)
-            )
-            return
-        if not await self.claim(interaction):
-            return
-        await self.close(interaction, "✅ Confirmed. The outcome follows.")
-        await self._queue.ask(
-            DAILY_PORTRAITS,
-            {"time": self._normalised},
-            interaction=interaction,
-            what=f"`{DAILY_TOGGLE}`",
-        )
-
-    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
-    async def cancel(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if interaction.user.id != self._actor_id:
-            await refuse(
-                interaction, "⛔ Not your action.", what=describe_command(interaction, button)
-            )
-            return
-        if not await self.claim(interaction):
-            return
-        await self.close(
-            interaction, "❌ Cancelled. Daily driver-portrait updates are unchanged."
-        )
-        await record_abandoned(
-            interaction.client,
-            interaction.user,
-            what=f"`{DAILY_TOGGLE}`",
-            lapsed=False,
-            detail=_UNCHANGED_DETAIL,
         )
 
 

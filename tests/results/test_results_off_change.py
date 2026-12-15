@@ -1070,7 +1070,7 @@ async def test_a_second_confirmation_before_the_first_starts_is_refused_as_a_rep
     )
     assert any(
         line.startswith(
-            f"⛔ the “✅ Disable both” button refused for {NAMED} — Turning Results & "
+            f"⛔ `/module disable results` refused for {NAMED} — Turning Results & "
             "Standings off has already been asked for and has not started yet, so it was not "
             "asked for again."
         )
@@ -1090,7 +1090,7 @@ async def test_a_confirmation_after_results_was_turned_off_meanwhile_is_refused(
 
     assert acknowledgement(late) == "⚠️ Results & Standings module is already disabled."
     assert any(
-        line.startswith(f"⛔ the “✅ Disable and delete the results” button refused for {NAMED}")
+        line.startswith(f"⛔ `/module disable results` refused for {NAMED}")
         for line in await _lines(bot)
     )
     kinds = [row["kind"] for row in await change_rows(seeded.db_path)]

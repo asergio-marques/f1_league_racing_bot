@@ -40,8 +40,8 @@ from leaguebot.core.utils.input_validator import NAME
 from leaguebot.framework.utils.interaction_errors import describe
 from leaguebot.framework.utils.league_bot import bot_of
 from leaguebot.framework.utils.league_server import LeagueModal
-from leaguebot.framework.utils.log_lines import record_abandoned, refuse
-from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.utils.log_lines import refuse
+from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 
@@ -168,7 +168,7 @@ class XmlImportModal(LeagueModal, title="XML Points Config Import"):
 # ---------------------------------------------------------------------------
 
 
-class _ConfirmRemoveConfigView(OneShotView):
+class _ConfirmRemoveConfigView(AskOnConfirmView):
     """Confirm removing a points configuration before anything is deleted.
 
     Shown only where the removal costs the league something beyond the configuration
@@ -179,10 +179,15 @@ class _ConfirmRemoveConfigView(OneShotView):
     The removal is irreversible either way, so the button is a danger button and says what
     it does rather than "Confirm".
 
-    It closes in place, with no buttons, on a confirm, a cancel and a lapse (`OneShotView`), and
-    a cancel and a lapse are each recorded (#482): the change was not made, and the line says
-    what stands and to run the command again.
+    The shared confirm-or-keep panel (`AskOnConfirmView`): a cancel and a lapse are each recorded
+    (#482), the change not having been made, and the line says what stands and to run the command
+    again. The queue keeps the removal as the command's; a refusal of the press as the queue is
+    asked names the button, the command and the configuration, so that the log says which removal
+    was turned away.
     """
+
+    #: The act's button, which a refusal of its press names.
+    _REMOVE_ANYWAY = "\U0001f5d1\ufe0f Remove it anyway"
 
     def __init__(
         self,
@@ -192,64 +197,22 @@ class _ConfirmRemoveConfigView(OneShotView):
         output_router: OutputRouter,
         config_name: str,
     ) -> None:
-        self._config_name = config_name
-        self._queue = change_queue
-        self._not_removed = (
-            f"Nothing was removed; {config_name} is still attached. "
-            "Run `/results config remove` again to remove it."
-        )
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
             member=member,
             what=_CONFIG_REMOVE,
-            lapse_detail=self._not_removed,
-        )
-        self._actor_id = member.id
-
-    def _refusal_what(self, interaction: discord.Interaction, button: discord.ui.Button) -> str:
-        return f"{describe(interaction, button)} of `/results config remove` of {self._config_name}"
-
-    @discord.ui.button(label="\u2705 Remove it anyway", style=discord.ButtonStyle.danger)
-    async def confirm(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if interaction.user.id != self._actor_id:
-            await refuse(
-                interaction, "\u26d4 Not your action.", what=self._refusal_what(interaction, button)
-            )
-            return
-        if not await self.claim(interaction):
-            return
-        await self.close(interaction, "\u2705 Confirmed. The outcome follows.")
-        await self._queue.ask(
-            CONFIG_REMOVE,
-            {"config": self._config_name, "confirmed": True},
-            interaction=interaction,
-            what=_CONFIG_REMOVE,
-            refusal_what=self._refusal_what(interaction, button),
-        )
-
-    @discord.ui.button(label="\u274c Cancel", style=discord.ButtonStyle.secondary)
-    async def cancel(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if interaction.user.id != self._actor_id:
-            await refuse(
-                interaction, "\u26d4 Not your action.", what=self._refusal_what(interaction, button)
-            )
-            return
-        if not await self.claim(interaction):
-            return
-        await self.close(
-            interaction, f"\u274c Cancelled. **{self._config_name}** is untouched and still attached."
-        )
-        await record_abandoned(
-            interaction.client,
-            interaction.user,
-            what=_CONFIG_REMOVE,
-            lapsed=False,
-            detail=self._not_removed,
+            refusal_what=(
+                f"the \u201c{self._REMOVE_ANYWAY}\u201d button of {_CONFIG_REMOVE} of {config_name}"
+            ),
+            question_kind=CONFIG_REMOVE,
+            payload={"config": config_name, "confirmed": True},
+            confirm_label=self._REMOVE_ANYWAY,
+            kept_text=f"\u21a9\ufe0f Kept. **{config_name}** is untouched and still attached.",
+            not_done_detail=(
+                f"Nothing was removed; {config_name} is still attached. "
+                "Run `/results config remove` again to remove it."
+            ),
         )
 
 

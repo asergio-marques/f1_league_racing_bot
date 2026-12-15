@@ -747,7 +747,7 @@ async def test_an_amendment_judged_again_when_it_runs_is_refused_in_today_s_word
     assert await _moment(league) == before
     assert R3 not in league.unarmed
     assert len(_amend_refusals(league)) == 1
-    assert behind.edit_original_response.await_count >= 1
+    assert behind.followup.send.return_value.edit.await_count >= 1
     am_4 = [row for row in await cancellation_changes(league)
             if json.loads(row["payload"]).get("round_id") == round_id(AM, 4)]
     assert [row["state"] for row in am_4] == ["DONE"]
@@ -880,7 +880,7 @@ async def test_an_amendment_stopped_after_its_judgement_and_retried_once_the_dea
     assert league.unarmed.count(R3) == 1
     assert league.armed == [("results", [R3]), ("attendance", [R3])]
     assert await stopped_job(league.db_path) is None
-    assert behind.edit_original_response.await_count >= 1
+    assert behind.followup.send.return_value.edit.await_count >= 1
     am_4 = [row for row in await cancellation_changes(league)
             if json.loads(row["payload"]).get("round_id") == round_id(AM, 4)]
     assert [row["state"] for row in am_4] == ["DONE"]
@@ -1284,7 +1284,7 @@ async def test_a_cancellation_queued_behind_an_amendment_runs_after_its_renumber
     assert await _status(league, R4) == "CANCELLED"
     assert await _status(league) == "NOT_RUN"
     assert await _numbers(league) == {round_id(PRO, 1): 1, round_id(PRO, 2): 2, R4: 3, R3: 4}
-    assert _content(cancelling.edit_original_response.await_args) == (
+    assert _outcome(cancelling) == (
         "✅ Round **3** in **Pro** cancelled."
     )
     notices = [text for text in league.texts(PRO_CH.checkin) if "Cancelled" in text]

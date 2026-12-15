@@ -38,7 +38,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import discord
 from discord import app_commands
@@ -83,8 +83,8 @@ from leaguebot.framework.utils.interaction_errors import describe, describe_form
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.utils.messages import chunk_message, paginate_fenced
 from leaguebot.framework.utils.league_server import LeagueModal, guild_of
-from leaguebot.framework.services.posting.one_shot_view import OneShotView
-from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView, ConfirmOrKeepView
+from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.core.utils.roster_import import format_roster_errors as _format_roster_errors
 from leaguebot.core.utils.roster_import import (
     format_sign_up_errors as _format_sign_up_errors,
@@ -1057,10 +1057,11 @@ def _passed_over_line(step: PhaseEntry) -> str:
     return f"⏭️ {what} for {where} was not due: its race has been run."
 
 
-class _ConfirmRestoreView(OneShotView):
+class _ConfirmRestoreView(ConfirmOrKeepView):
     """The confirmation on a restore, and the staging behind it.
 
-    It closes in place, with no buttons, on a confirm, a cancel and a lapse (`OneShotView`).
+    The shared confirm-or-keep panel (`ConfirmOrKeepView`), not an `AskOnConfirmView`: its press
+    does the work itself, staging the restore, rather than asking the queue one change.
     """
 
     def __init__(
@@ -1071,37 +1072,24 @@ class _ConfirmRestoreView(OneShotView):
         change_queue: ChangeQueue,
         output_router: OutputRouter,
     ) -> None:
-        self._not_restored = f"Nothing was restored. Run {_BACKUP_RESTORE} again to restore."
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
             member=member,
             what=_BACKUP_RESTORE,
-            lapse_detail=self._not_restored,
+            confirm_label="♻️ Restore",
+            kept_text="↩️ Kept. Nothing has been changed.",
+            not_done_detail=f"Nothing was restored. Run {_BACKUP_RESTORE} again to restore.",
         )
         self._cog = cog
-        self._requester_id = member.id
 
-    @discord.ui.button(label="♻️ Restore", style=discord.ButtonStyle.danger)
-    async def confirm(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if interaction.user.id != self._requester_id:
-            await refuse(
-                interaction,
-                "⛔ Only the person who ran the command can confirm it.",
-                what=describe(interaction, button),
-            )
-            return
-
-        # Claimed and closed as the press is accepted, so a reply that fails later cannot leave
-        # a view to lapse with "Nothing was restored." over a staged restore, nor let a second
-        # press stage it again.
-        if not await self.claim(interaction):
-            return
+    async def _on_confirm(self, interaction: discord.Interaction) -> None:
+        # Closed as the press is accepted (it is claimed already), so a reply that fails later
+        # cannot leave a view to lapse with "Nothing was restored." over a staged restore, nor let
+        # a second press stage it again.
         await self.close(interaction, "♻️ Staging the restore…")
         bot = self._cog.bot
-        what = describe(interaction, button)
+        what = self._what
         try:
             outcome = await restore_staging.stage_standing_still(
                 bot.standstill, bot.db_path, bot.scheduler_service.jobstore_path
@@ -1154,28 +1142,17 @@ class _ConfirmRestoreView(OneShotView):
         )
         log.info("backup restore: staged by %s", interaction.user)
 
-    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
-    async def cancel(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if not await self.claim(interaction):
-            return
-        await self.close(interaction, "Nothing has been changed.")
-        await record_abandoned(
-            interaction.client,
-            interaction.user,
-            what=_BACKUP_RESTORE,
-            lapsed=False,
-            detail=self._not_restored,
-        )
 
-
-class _ConfirmPurgeView(OneShotView):
+class _ConfirmPurgeView(AskOnConfirmView):
     """The confirmation on a purge, and the change asked behind it.
 
-    Only the member who ran the command may confirm. It closes in place, with no buttons, on a
-    confirm, a cancel and a lapse (`OneShotView`); the cancel is recorded here and the lapse by
-    the base, once each.
+    The shared confirm-or-keep panel that asks the queue the one change (`AskOnConfirmView`); only
+    the member who ran the command may press. The time the purge takes the bot's posts up to is
+    the press's, by the queue's clock, and is set as the press is made.
+
+    The queue keeps the purge as "/test-mode purge", unquoted, for every line it writes of it (its
+    stop notice, its outcome); a cancel, a lapse and a refusal of the press name the command as
+    the log writes a command, `/test-mode purge`.
     """
 
     def __init__(
@@ -1188,57 +1165,24 @@ class _ConfirmPurgeView(OneShotView):
         channel_ids: list[int],
         channel: int | str,
     ) -> None:
-        self._not_purged = f"Nothing was deleted. Run {_PURGE} again to clear the bot's old posts."
         super().__init__(
             change_queue=change_queue,
             output_router=output_router,
             member=member,
             what=_PURGE,
-            lapse_detail=self._not_purged,
+            ask_what="/test-mode purge",
+            refusal_what=_PURGE,
+            question_kind=_PURGE_KIND,
+            payload={"channel_ids": channel_ids, "channel": channel},
+            confirm_label="🗑️ Delete the old messages",
+            kept_text="↩️ Kept. Nothing has been deleted.",
+            not_done_detail=f"Nothing was deleted. Run {_PURGE} again to clear the bot's old posts.",
         )
         self._cog = cog
-        self._requester_id = member.id
-        self._channel_ids = channel_ids
-        self._channel = channel
 
-    @discord.ui.button(label="✅ Confirm", style=discord.ButtonStyle.danger)
-    async def confirm(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if interaction.user.id != self._requester_id:
-            await refuse(
-                interaction,
-                "⛔ Only the person who ran the command can confirm it.",
-                what=_PURGE,
-            )
-            return
-        if not await self.claim(interaction):
-            return
-        await self.close(interaction, "✅ Confirmed. The outcome follows.")
-        await self._cog.bot.change_queue.ask(
-            _PURGE_KIND,
-            {
-                "channel_ids": self._channel_ids,
-                "channel": self._channel,
-                # Judged at the press, by the queue's clock: what was posted before it is taken.
-                "before": self._cog.bot.change_queue.now().isoformat(),
-            },
-            interaction=interaction,
-            what="/test-mode purge",
-            refusal_what=describe(interaction, button),
-        )
-
-    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
-    async def cancel(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if not await self.claim(interaction):
-            return
-        await self.close(interaction, "Nothing has been deleted.")
-        await record_abandoned(
-            interaction.client,
-            interaction.user,
-            what=_PURGE,
-            lapsed=False,
-            detail=self._not_purged,
-        )
+    def _payload_at_press(self) -> dict[str, Any]:
+        # Judged at the press, by the queue's clock: what was posted before it is taken.
+        return {
+            **super()._payload_at_press(),
+            "before": self._cog.bot.change_queue.now().isoformat(),
+        }

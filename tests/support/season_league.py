@@ -47,8 +47,9 @@ and those they keep for a round called off, as core's own round jobs do. `notes_
 round 3's moment an hour into the past. A
 message id in `league.undeletable` is one Discord refuses to delete. `open_submission` opens a
 results submission for a round, its channel standing on the server; `cancel_round` and
-`cancel_division` run `/round cancel` and `/division cancel` as admin 77 and give the interaction;
-`cancellation_changes` lists the cancellations asked of the queue.
+`cancel_division` run `/round cancel` and `/division cancel` as admin 77 and press the act's button
+on the panel each offers (`press_the_act`), giving the press, or the interaction where the command
+refused at once; `cancellation_changes` lists the cancellations asked of the queue.
 
 For `/round amend` on the queue (slice 4b, amendment A), `ongoing_league` also takes the weather
 horizons (`horizons`, written to `weather_pipeline_config`) and the phases each round has had
@@ -58,27 +59,29 @@ Confirm it offered, giving the press; `amendment_changes` lists the amendments a
 `accept_session` saves a session's results as the wizard does on accepting them; `posted_forecast`
 records a phase's forecast as posted, its message standing in the division's forecast channel.
 
-For a season's end on the queue (slice 5), `ongoing_league` also takes *test_mode*,
-*signups_open* and *held* (`season_end_extras`): the members holding their division, team and
-driver roles, each role taken back recorded in `league.revoked` and refused for a member in
-`league.revoke_fails`; each signing-up driver's signup channel standing on the server
-(`signup_channel`), recording each closing notice it is sent in `league.notices` and each lock
-of it in `league.locked`, refusing as `league.hold_fails` and `league.lock_fails` say, whichever
-code posts there; and the window's close raising `league.close_fails`.
-`approved_unplaced` adds a driver approved and never placed (`UNASSIGNED`), holding the driver
-role. `pending_completion_league` builds the season with every round final and both divisions finished,
-results accepted for three rounds; `setup_league` the season before its placements are confirmed,
-for the abort. `complete_season`, `cancel_season` and `abort_season` run the three commands as
-admin 77 and give the interaction; `season_end_changes` lists the season's ends asked of the queue;
-`seed_season_end` puts one in hand on the queue, as another request would find it, and
-`SEASON_END_IN_HAND` holds the refusal of a request about the season while it is.
-`wizard_state` reads a driver's signup wizard, and `wizards_recovered` recovers the wizards as
-the bot does when it starts, recording what it armed or asked to expire.
+For a season's end on the queue (slice 5), `ongoing_league` also takes *test_mode*, *signups_open*
+and *held* (`season_end_extras`): the members holding their division, team and driver roles, each
+role taken back recorded in `league.revoked` and refused for a member in `league.revoke_fails`;
+each signing-up driver's signup channel standing on the server (`signup_channel`), recording each
+closing notice it is sent in `league.notices` and each lock of it in `league.locked`, refusing as
+`league.hold_fails` and `league.lock_fails` say, whichever code posts there; and the window's close
+raising `league.close_fails`. `approved_unplaced` adds a driver approved and never placed
+(`UNASSIGNED`), holding the driver role. `pending_completion_league` builds the season with every
+round final and both divisions finished, results accepted for three rounds; `setup_league` the
+season before its placements are confirmed, for the abort. `complete_season`, `cancel_season` and
+`abort_season` run the three commands as admin 77 and give the interaction, the last two pressing
+the act's button on the panel each offers and giving the press where there was one;
+`season_end_changes` lists the season's ends asked of the queue; `seed_season_end` puts one in hand
+on the queue, as another request would find it, and `SEASON_END_IN_HAND` holds the refusal of a
+request about the season while it is. `wizard_state` reads a driver's signup wizard, and
+`wizards_recovered` recovers the wizards as the bot does when it starts, recording what it armed or
+asked to expire.
 """
 from __future__ import annotations
 
 import json
 import os
+import weakref
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -1170,25 +1173,51 @@ def _admin_interaction(league: SeasonLeague, command: str) -> Any:
     return interaction
 
 
-async def cancel_round(league: SeasonLeague, division: str, number: int, *,
-                       confirm: str = "CONFIRM") -> Any:
-    """Run `/round cancel` for round *number* of *division*, as admin 77; the queue is not run.
-    Gives the interaction."""
+#: Every press `press_the_act` made, so that `offered_a_panel` can tell a press from a command's
+#: own interaction refused at once.
+_PRESSES: weakref.WeakSet[Any] = weakref.WeakSet()
+
+
+async def press_the_act(league: SeasonLeague, asking: Any, command: str) -> Any:
+    """Press, as admin 77, the act's button on the private panel the command *asking* offered,
+    and give the press; give *asking* itself where it offered none (the command refused at once).
+    The queue is not run."""
+    calls = (asking.response.send_message.call_args_list + asking.followup.send.call_args_list)
+    views = [call.kwargs["view"] for call in calls if call.kwargs.get("view") is not None]
+    if not views:
+        return asking
+    press = _admin_interaction(league, command)
+    _PRESSES.add(press)
+    await views[-1].confirm.callback(press)
+    return press
+
+
+def offered_a_panel(interaction: Any) -> bool:
+    """Whether *interaction*, as a cancel or abort helper gave it, is the press on a panel the
+    command offered, rather than the command's own interaction, refused at once with no panel."""
+    return interaction in _PRESSES
+
+
+async def cancel_round(league: SeasonLeague, division: str, number: int) -> Any:
+    """Run `/round cancel` for round *number* of *division* as admin 77, and press the act's
+    button on the panel it offered, as admin 77; the queue is not run. Gives the press, or the
+    command's interaction where it refused at once (`press_the_act`)."""
     from leaguebot.core.cogs.round_cog import RoundCog
 
     interaction = _admin_interaction(league, "round cancel")
-    await undecorate(RoundCog.round_cancel)(league.round_cog, interaction, division, number, confirm)
-    return interaction
+    await undecorate(RoundCog.round_cancel)(league.round_cog, interaction, division, number)
+    return await press_the_act(league, interaction, "round cancel")
 
 
-async def cancel_division(league: SeasonLeague, name: str, *, confirm: str = "CONFIRM") -> Any:
-    """Run `/division cancel` for *name*, as admin 77; the queue is not run. Gives the
-    interaction."""
+async def cancel_division(league: SeasonLeague, name: str) -> Any:
+    """Run `/division cancel` for *name* as admin 77, and press the act's button on the panel it
+    offered, as admin 77; the queue is not run. Gives the press, or the command's interaction
+    where it refused at once (`press_the_act`)."""
     from leaguebot.core.cogs.division_cog import DivisionCog
 
     interaction = _admin_interaction(league, "division cancel")
-    await undecorate(DivisionCog.division_cancel)(league.division_cog, interaction, name, confirm)
-    return interaction
+    await undecorate(DivisionCog.division_cancel)(league.division_cog, interaction, name)
+    return await press_the_act(league, interaction, "division cancel")
 
 
 async def cancellation_changes(league: SeasonLeague) -> list[dict[str, Any]]:
@@ -1655,24 +1684,35 @@ async def complete_season(league: SeasonLeague) -> Any:
     return interaction
 
 
-async def cancel_season(league: SeasonLeague, *, confirm: str = "CONFIRM") -> Any:
-    """Run `/season cancel` with *confirm* as admin 77; the queue is not run. Gives the
-    interaction."""
+async def cancel_season(league: SeasonLeague) -> Any:
+    """Run `/season cancel` as admin 77, and press the act's button on the panel it offered, as
+    admin 77; the queue is not run. Gives the press, or the command's interaction where it
+    refused at once (`press_the_act`)."""
     from leaguebot.core.cogs.season_cog import SeasonCog
 
     interaction = _admin_interaction(league, "season cancel")
-    await _run(league, undecorate(SeasonCog.season_cancel)(league.cog, interaction, confirm))
-    return interaction
+    await _run(league, undecorate(SeasonCog.season_cancel)(league.cog, interaction))
+    return await _pressed(league, interaction, "season cancel")
 
 
-async def abort_season(league: SeasonLeague, *, confirm: str = "CONFIRM") -> Any:
-    """Run `/season abort` with *confirm* as admin 77; the queue is not run. Gives the
-    interaction. It ends a season only in Configuration or Waiting."""
+async def abort_season(league: SeasonLeague) -> Any:
+    """Run `/season abort` as admin 77, and press the act's button on the panel it offered, as
+    admin 77; the queue is not run. Gives the press, or the command's interaction where it
+    refused at once (`press_the_act`). It ends a season only in Configuration or Waiting."""
     from leaguebot.core.cogs.season_cog import SeasonCog
 
     interaction = _admin_interaction(league, "season abort")
-    await _run(league, undecorate(SeasonCog.season_abort)(league.cog, interaction, confirm))
-    return interaction
+    await _run(league, undecorate(SeasonCog.season_abort)(league.cog, interaction))
+    return await _pressed(league, interaction, "season abort")
+
+
+async def _pressed(league: SeasonLeague, asking: Any, command: str) -> Any:
+    """`press_the_act`, a fault in the press kept in `league.errors` as `_run` keeps one."""
+    try:
+        return await press_the_act(league, asking, command)
+    except Exception as error:  # noqa: BLE001 — as the bot's error handler would catch it
+        league.errors.append(error)
+        return asking
 
 
 async def _run(league: SeasonLeague, command: Any) -> None:
