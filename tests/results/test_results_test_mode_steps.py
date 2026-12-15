@@ -14,6 +14,9 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 NOW = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
 RACED = "2026-10-12T11:00:00+00:00"
 
+#: Why the round's start of a round not yet run is not yet offered while results is off.
+_START_WHILE_OFF = "#717: results offers no round's start to advance while it is off"
+
 
 
 async def _seed(
@@ -98,7 +101,12 @@ def _round(status: str):
     pytest.param({"in_hand": True}, [], id="the submission in hand on the change queue"),
     pytest.param({"status": "AWAITING_REPORT_VERDICTS"}, [], id="awaiting report verdicts"),
     pytest.param({"status": "FINAL"}, [], id="final"),
-    pytest.param({"results_on": False}, [], id="results off"),
+    pytest.param({"results_on": False}, [(4, "results")], id="results off, a round not yet run",
+                 marks=pytest.mark.xfail(strict=True, reason=_START_WHILE_OFF)),
+    pytest.param({"results_on": False, "in_hand": True}, [],
+                 id="results off, the round's start in hand on the change queue"),
+    pytest.param({"results_on": False, "status": "CANCELLED"}, [],
+                 id="results off, called off"),
     pytest.param({"status": "CANCELLED"}, [(4, "results")],
                  id="called off, its notes not yet posted"),
     pytest.param({"status": "CANCELLED", "notes_given": True}, [],
@@ -114,7 +122,9 @@ async def test_results_hands_back_its_own_pending_step(tmp_path, state, pending)
     session's results stand and no submission is already asked of the change queue; and for a
     round called off on its own, while its results and standings notes are not yet posted and at
     least one of the division's results and standings channels is set (#757). It passes nothing
-    over, and while it is off it hands back nothing."""
+    over. While it is off it hands back only the start of a round not yet run, unless that is in
+    hand on the change queue: the start is the round's one way off Not run, and closes it as
+    final (#717)."""
     from leaguebot.results.services.module.test_mode_steps import pending_steps
 
     db_path = str(tmp_path / "results_steps.db")
