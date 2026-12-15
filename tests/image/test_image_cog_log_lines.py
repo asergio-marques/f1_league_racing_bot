@@ -69,6 +69,9 @@ def _changes_nothing(command: app_commands.Command) -> bool:
 
 ACTING = [c.qualified_name for c in _commands() if not _changes_nothing(c)]
 LOOKING = [c.qualified_name for c in _commands() if _changes_nothing(c)]
+#: The acting commands the module's switch does not gate: the nationality switch governs
+#: whatever the image module's state, and may be changed while it is off (#878).
+UNGATED = frozenset({"images config nationality-toggle"})
 
 
 def _command(name: str) -> app_commands.Command:
@@ -149,7 +152,7 @@ def test_both_lists_are_whole():
 # ── A4: the module gate ───────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("name", ACTING)
+@pytest.mark.parametrize("name", [name for name in ACTING if name not in UNGATED])
 async def test_an_acting_command_refused_by_the_module_gate_records_one_line(tmp_path, name):
     cog = await _module_off_cog(tmp_path)
 

@@ -1410,6 +1410,32 @@ async def test_an_output_may_be_switched_off_while_the_module_is_off(tmp_path):
     ]
 
 
+@pytest.mark.xfail(strict=True, reason=NATIONALITY_NOT_BUILT)
+@pytest.mark.parametrize("route", ["nationality-on", "nationality-off"])
+async def test_the_nationality_switch_may_be_changed_either_way_while_the_module_is_off(
+    tmp_path, route
+):
+    """The image module switched off, the nationality switch off (to switch it on) or on (to
+    switch it off): `/images config nationality-toggle` is neither refused at once nor by its
+    check. It is acknowledged and, once run, stores the switch, with its one
+    `IMAGE_NATIONALITY_SET` entry and its Success line, the reply as with the module on."""
+    case = CASES[route]
+    league = await _league(tmp_path, **case.setup)
+    await switch(league.bot, ("images",), on=False)
+
+    asked = await case.ask(league)
+    assert said(asked)[0].startswith(f"⏳ {case.doing}. ")
+    await run_queue(league.bot)
+
+    assert last_said(asked) == case.reply
+    assert await _rows(league.db_path, NATIONALITY) == case.rows
+    audits = await audit_rows(league.db_path)
+    assert [(a["change_type"], a["old_value"], a["new_value"]) for a in audits] == list(
+        case.audits
+    )
+    assert await log_lines(league) == [f"{NAMED} | {case.line}"]
+
+
 async def test_an_output_may_not_be_switched_on_while_the_module_is_off(tmp_path):
     """The image module switched off with the Calendar off: `/images config toggle Calendar` is
     refused because the module is off, the Calendar stays off, nothing is audited and one "⛔"

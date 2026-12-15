@@ -246,6 +246,9 @@ async def test_switching_off_is_never_refused(tmp_path):
 FASTEST_LAP = "images config fastest-lap-colour"
 PER_TIER = "images config per-tier-colour-toggle"
 SET_COLOUR = "images config per-tier-set-colour"
+NATIONALITY = "images config nationality-toggle"
+#: Why the nationality switch's path fails until #878 builds the command.
+NATIONALITY_NOT_BUILT = "#878: `/images config nationality-toggle` does not exist yet"
 
 
 async def _fastest_lap(cog, interaction, colour="#00FF00"):
@@ -285,6 +288,11 @@ REPLY_PATHS = {
         lambda cog, i: ImageCog._set_per_tier_colours(cog, i, False),
         "now **off**", True,
     ),
+    "nationality-toggle, module off": (
+        False, None, NATIONALITY,
+        lambda cog, i: undecorate(ImageCog.config_nationality_toggle)(cog, i, False),
+        "now **off**", True,
+    ),
     "per-tier-set-colour, module off": (
         False, None, SET_COLOUR,
         lambda cog, i: ImageCog._set_tier_colour(cog, i, "Division 1", "accent", "#A78BFA"),
@@ -308,7 +316,11 @@ REPLY_PATHS = {
 }
 
 
-@pytest.mark.parametrize("path", sorted(REPLY_PATHS))
+@pytest.mark.parametrize("path", [
+    pytest.param(path, marks=pytest.mark.xfail(strict=True, reason=NATIONALITY_NOT_BUILT))
+    if path.startswith("nationality-toggle") else path
+    for path in sorted(REPLY_PATHS)
+])
 async def test_every_reply_after_the_defer_goes_to_the_followup(path, tmp_path):
     images_enabled, seed, command, drive, phrase, asked = REPLY_PATHS[path]
     league = await _league(tmp_path, modules=("images",) if images_enabled else ())
