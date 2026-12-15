@@ -310,7 +310,7 @@ Each test run leaves posts behind: forecasts, check-in calls, results, lineups a
 
 1. **Run it in the interaction channel**, in test mode. It answers "thinking…" while it reads each channel back, which can take a while where the history is long.
 2. **Read the preview.** Only you see it: how many of the bot's messages it would take from each channel, and a note of any channel it passed over because it is gone or the bot lacks Manage Messages or Read Message History there. Where there is nothing to delete it says so and stops.
-3. **Press ✅ Confirm.** Only you can. **Cancel**, or two minutes unanswered, deletes nothing, and each is recorded once in the log channel. Confirming asks the change queue, which answers at once that it is under way and updates that reply with how many it deleted.
+3. **Press 🗑️ Delete the old messages.** Only you can. **Keep it** (which closes the panel reading "↩️ Kept. Nothing has been deleted."), or two minutes unanswered, deletes nothing, and each is recorded once in the log channel. Pressing the first asks the change queue, which answers at once that it is under way and updates that reply with how many it deleted.
 
 **What it leaves.** A member's messages are never touched. Nor is any post the bot still relies on, in any season: the hub's panel, a division's lineup and calendar, the results, standings and verdict posts, the check-in calls and attendance sheets, the forecasts, the signup button and its messages, the review panels, a stopped queue's notices. Any message still carrying a button is left too, whatever it is, and so is whatever the bot posts after you confirm. This means a purge is safe to run between steps of a live test run, and clears only what nothing needs.
 
