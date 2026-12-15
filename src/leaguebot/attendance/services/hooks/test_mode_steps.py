@@ -99,8 +99,8 @@ def deadline_has_run(call: Any) -> bool:
 async def check_in_state(
     db_path: str, round_ids: list[int]
 ) -> tuple[bool, set[int], dict[int, Any]] | None:
-    """What advance and the season status both judge the check-in of *round_ids* by, read once: whether
-    the last notice is sent at all, the rounds whose check-in has been taken down, and each
+    """What advance and the season status both judge the check-in of *round_ids* by, read once:
+    whether the last notice is sent at all, the rounds whose check-in has been taken down, and each
     standing call; None while attendance is off. A last notice set to 0 is never sent and no job is
     armed for it, and the setting cannot change while a season runs."""
     async with get_connection(db_path) as db:

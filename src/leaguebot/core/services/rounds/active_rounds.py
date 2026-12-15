@@ -1,8 +1,9 @@
 """The rounds of the active season as core reads them, for the hooks that ask modules about them.
 
 `ActiveRound` is a round's own columns of core's, its race time read as a moment; core hands them
-to each module through the `pending_steps_read` and `round_progress_read` hooks. `read_active_rounds`
-reads them, from `/test-mode advance`'s pending steps and from the season's status alike.
+to each module through the `pending_steps_read` and `round_progress_read` hooks.
+`read_active_rounds` reads them, from `/test-mode advance`'s pending steps and from the season's
+status alike.
 """
 from __future__ import annotations
 

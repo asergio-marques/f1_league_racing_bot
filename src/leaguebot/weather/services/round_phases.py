@@ -1,12 +1,13 @@
 """Which forecasts a round has had drawn: weather's own record of it.
 
 `rounds.phase1_done` to `phase3_done`, `rounds.mystery_notice_given` and
-`rounds.cancellation_note_given` are the weather module's own columns on core's `rounds` table (architecture.md, "Each table is read and written by its
-owner alone"). Core does not carry them on its `Round`: where it must judge by them, as an
-amendment does of the round it changes, the weather module answers for itself, and this is the
-reader it answers with. It is the one place the module reads what has been drawn: a phase's flag says a draw of that phase stands, and a mystery round's notice,
-which is no forecast and no draw, is recorded apart in its own flag, and so is the note of a round
-called off, which is no forecast either.
+`rounds.cancellation_note_given` are the weather module's own columns on core's `rounds` table
+(architecture.md, "Each table is read and written by its owner alone"). Core does not carry them
+on its `Round`: where it must judge by them, as an amendment does of the round it changes, the
+weather module answers for itself, and this is the reader it answers with. It is the one place
+the module reads what has been drawn: a phase's flag says a draw of that phase stands, and a
+mystery round's notice, which is no forecast and no draw, is recorded apart in its own flag, and
+so is the note of a round called off, which is no forecast either.
 """
 
 from __future__ import annotations
