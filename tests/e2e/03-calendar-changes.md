@@ -25,7 +25,7 @@ writes **Reply:** and **Log:** for it. A refusal changes nothing, posts nothing 
 the queue.
 
 **`/round amend` in a running season** answers with a confirmation, seen by you alone, offering
-two buttons, **✅ Confirm** and **❌ Cancel**, for two minutes. Confirm is acknowledged at once and
+two buttons, **✏️ Amend round <n>** and **Keep it**, for two minutes. The amendment is acknowledged at once and
 the amendment is carried out on the change queue; nothing is changed before it.
 
 **A step of `/test-mode advance`** writes its line to `#bot-log` as `01-full-season.md` sets out,
@@ -375,7 +375,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
     `/round amend division_name:Division 1 round_number:1 scheduled_at:<now + 2 days, in UTC, as YYYY-MM-DDTHH:MM:00>`
 
     **Expect:**
-    - **Reply**, with **✅ Confirm** and **❌ Cancel**:
+    - **Reply**, with **✏️ Amend round 1** and **Keep it**:
       ```
       **Amend Round 1** in division **Division 1**:
         • `time` → <t:<unix time: the moment given>:F>
@@ -385,10 +385,10 @@ ways out, then the amendments: two go through, and one is refused for the moment
       once (`check_in_amendment.amendment_posts`, `_call_fell_due`).
     - **Log:** nothing yet.
 
-24. **Do:** press **❌ Cancel**.
+24. **Do:** press **Keep it**.
 
     **Expect:**
-    - **The question** is replaced by `❌ Cancelled. Nothing was changed.`, with no buttons left, and nothing is sent beside it.
+    - **The question** is replaced by `↩️ Kept. Round 1 is unchanged.`, with no buttons left, and nothing is sent beside it.
     - **Log:**
       ```
       ↩️ `/round amend` of round 1 cancelled by <you>
@@ -399,7 +399,7 @@ ways out, then the amendments: two go through, and one is refused for the moment
 25. **Do:** `/round amend division_name:Division 1 round_number:2 scheduled_at:<YEAR+1>-03-22T20:00:00`
 
     **Expect:**
-    - **Reply**, with **✅ Confirm** and **❌ Cancel**:
+    - **Reply**, with **✏️ Amend round 2** and **Keep it**:
       ```
       **Amend Round 2** in division **Division 1**:
         • `time` → <t:<unix time: <YEAR+1>-03-22 20:00 UTC>:F>
@@ -419,11 +419,11 @@ ways out, then the amendments: two go through, and one is refused for the moment
 
 ### Amendments that go through, and one that should not
 
-26. **The date.** **Do** step 25's command again, and within two minutes press **✅ Confirm**.
+26. **The date.** **Do** step 25's command again, and within two minutes press **✏️ Amend round 2**.
 
     **Expect:**
     - **Reply:** the confirmation of step 25.
-    - **The question** is replaced by `✅ Confirmed. The amendment's outcome follows.`, with no buttons left.
+    - **The question** is replaced by `✅ Confirmed. The outcome follows.`, with no buttons left.
     - **Ack** (a new message, on Confirm): `Amending round 2 in **Division 1**`
     - **Then:**
       ```
@@ -467,16 +467,16 @@ ways out, then the amendments: two go through, and one is refused for the moment
 28. **The format.** **Do:** `/round amend division_name:Division 2 round_number:1 format:SPRINT`
 
     **Expect:**
-    - **Reply**, with **✅ Confirm** and **❌ Cancel**:
+    - **Reply**, with **✏️ Amend round 1** and **Keep it**:
       ```
       **Amend Round 1** in division **Division 2**:
         • `format` → `Sprint`
       ```
 
-29. **Do:** within two minutes, press **✅ Confirm**.
+29. **Do:** within two minutes, press **✏️ Amend round 1**.
 
     **Expect:**
-    - **The question** is replaced by `✅ Confirmed. The amendment's outcome follows.`, with no buttons left.
+    - **The question** is replaced by `✅ Confirmed. The outcome follows.`, with no buttons left.
     - **Ack:** `Amending round 1 in **Division 2**`
     - **Then:**
       ```
@@ -682,7 +682,7 @@ round has started cannot be reached with a round dated a year ahead.
 43. **Do:** `/round amend division_name:Division 1 round_number:1 track:3`
 
     **Expect:**
-    - **Reply**, with **✅ Confirm** and **❌ Cancel**:
+    - **Reply**, with **✏️ Amend round 1** and **Keep it**:
       ```
       **Amend Round 1** in division **Division 1**:
         • `track` → `Suzuka International Racing Course`
@@ -693,10 +693,10 @@ round has started cannot be reached with a round dated a year ahead.
       from attendance: every check-in window is still ahead.
     - **Log:** nothing yet.
 
-44. **Do:** within two minutes, press **✅ Confirm**.
+44. **Do:** within two minutes, press **✏️ Amend round 1**.
 
     **Expect:**
-    - **The question** is replaced by `✅ Confirmed. The amendment's outcome follows.`, with no buttons left.
+    - **The question** is replaced by `✅ Confirmed. The outcome follows.`, with no buttons left.
     - **Ack:** `Amending round 1 in **Division 1**`
     - **Then:**
       ```

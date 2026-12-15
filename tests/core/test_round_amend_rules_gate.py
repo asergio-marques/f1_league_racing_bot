@@ -35,8 +35,8 @@ ROUND_AMEND_KIND = "season.round.amend"
 #: The manager who ran `/round amend`, handed to its confirmation as the member it names.
 MANAGER = member(USER_ID, "Manager", "Manager#0001")
 
-CONFIRMED = "\u2705 Confirmed. The amendment's outcome follows."
-CANCELLED = "\u274c Cancelled. Nothing was changed."
+CONFIRMED = "\u2705 Confirmed. The outcome follows."
+CANCELLED = "\u21a9\ufe0f Kept. Round 1 is unchanged."
 LAPSED = (
     "\u23f1\ufe0f This confirmation lapsed. Nothing was changed. Run `/round amend` again to "
     "start over."
@@ -272,10 +272,14 @@ async def test_the_deadline_is_not_judged_while_attendance_is_disabled(tmp_path)
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the round amend's confirmation is not yet on the shared confirm-or-keep panel")
 async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
     """Round 1 of Div A, a month out, given a new track: the confirmation is offered in a
-    follow-up sent as a message the panel is bound to, so that, left for its two minutes, the
-    panel itself says it lapsed, with no buttons left."""
+    follow-up sent as a message the panel is bound to. It is the bot's shared confirm-or-keep
+    panel (`ConfirmOrKeepView`), offering "✏️ Amend round 1" beside "Keep it", so that, left for
+    its two minutes, the panel itself says it lapsed, with no buttons left."""
+    from leaguebot.framework.services.posting.one_shot_view import ConfirmOrKeepView
+
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
     interaction = _interaction()
 
@@ -288,7 +292,11 @@ async def test_an_allowed_amendment_is_offered_for_confirmation(tmp_path):
         if call.kwargs.get("view") is not None
     ]
     assert offer.kwargs.get("wait") is True
-    await offer.kwargs["view"].on_timeout()
+    view = offer.kwargs["view"]
+    assert isinstance(view, ConfirmOrKeepView)
+    assert view.confirm.label == "\u270f\ufe0f Amend round 1"
+    assert view.cancel.label == "Keep it"
+    await view.on_timeout()
     await _settle()
     message = interaction.followup.send.return_value
     assert _closings(interaction, message.edit) == [LAPSED]
@@ -601,7 +609,7 @@ async def test_making_a_round_mystery_after_its_first_forecast_is_judged_as_a_tr
 # discord.py 2.5.0 calls `asyncio.get_running_loop()` in `View.__init__`.
 
 
-def _view(cog, amendments):
+def _view(cog, amendments, round_number=None):
     from leaguebot.core.cogs.round_cog import _ConfirmView
 
     return _ConfirmView(
@@ -611,6 +619,7 @@ def _view(cog, amendments):
         amendments=amendments,
         change_queue=cog.bot.change_queue,
         output_router=cog.bot.output_router,
+        round_number=round_number,
     )
 
 
@@ -666,10 +675,11 @@ async def test_results_entered_while_the_confirmation_stands_refuses_it(tmp_path
     assert await _amendments(path) == []
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the round amend's confirmed line is not yet the shared one")
 async def test_a_confirmation_the_rules_still_allow_goes_through(tmp_path):
-    """The gate must not cost a manager an amendment that is still perfectly good: Confirm asks
-    the change queue for one amendment of round 1 of Div A, carrying the whole change set. The
-    panel says it was confirmed and that the outcome follows, with no buttons left."""
+    """The gate must not cost a manager an amendment that is still perfectly good: the act's
+    button asks the change queue for one amendment of round 1 of Div A, carrying the whole change
+    set. The panel reads "✅ Confirmed. The outcome follows.", with no buttons left."""
     import json
 
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
@@ -863,18 +873,22 @@ async def test_every_round_amend_refusal_reaches_the_log_channel(tmp_path, case,
         assert view.is_finished()
 
 
-@pytest.mark.parametrize("how", ["cancelled", "lapsed"])
+@pytest.mark.parametrize("how", [
+    pytest.param("cancelled", marks=pytest.mark.xfail(
+        strict=True, reason="#830: the round amend's Keep it does not yet close with the shared kept line")),
+    "lapsed",
+])
 async def test_every_group_e_cancel_and_lapse_reaches_the_log_channel(tmp_path, how):
-    """`/round amend`'s confirmation, cancelled with its button or left for its two minutes:
-    one line in the standard form, naming the member who ran it, and nothing amended. Beneath
-    it the line says what became of the round, and what to do next. The panel itself says it
-    was cancelled, or that it lapsed and how to start over, with no buttons left; no separate
-    "Amendment cancelled." message is sent."""
+    """`/round amend`'s confirmation of round 1, kept with "Keep it" or left for its two
+    minutes: one line in the standard form, naming the member who ran it, and nothing amended.
+    Beneath it the line says what became of the round, and what to do next. The panel itself
+    reads "↩️ Kept. Round 1 is unchanged.", or that it lapsed and how to start over, with no
+    buttons left; no separate "Amendment cancelled." message is sent."""
     path = await _db(tmp_path, scheduled_at=datetime.now(timezone.utc) + timedelta(days=30))
     cog = await _cog(path)
     interaction = _interaction()
     _recording(cog, interaction)
-    view = _view(cog, [("track_name", NEW_TRACK)])
+    view = _view(cog, [("track_name", NEW_TRACK)], round_number=1)
     edit = AsyncMock()
     view.bind(edit)
 
