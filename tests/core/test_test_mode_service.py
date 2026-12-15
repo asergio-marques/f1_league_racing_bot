@@ -39,8 +39,6 @@ async def _seed(db_path: str, rounds: list[dict]) -> None:
         phase1_done  (default 0)
         phase2_done  (default 0)
         phase3_done  (default 0)
-        status       (default 'AWAITING_RESULTS': past its start, so that results, off in these
-                      seeds, offers no round start, which it does for a round not yet run)
     """
     async with get_connection(db_path) as db:
         # Server config (test_mode_active starts at 0 via migration default)
@@ -74,8 +72,8 @@ async def _seed(db_path: str, rounds: list[dict]) -> None:
             await db.execute(
                 "INSERT INTO rounds "
                 "(id, division_id, round_number, format, track_name, scheduled_at, "
-                " phase1_done, phase2_done, phase3_done, status) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " phase1_done, phase2_done, phase3_done) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     i,
                     r.get("division_id", 1),
@@ -86,7 +84,6 @@ async def _seed(db_path: str, rounds: list[dict]) -> None:
                     r.get("phase1_done", 0),
                     r.get("phase2_done", 0),
                     r.get("phase3_done", 0),
-                    r.get("status", "AWAITING_RESULTS"),
                 ),
             )
             if r.get("mystery_notice_given"):
@@ -1568,7 +1565,6 @@ async def test_each_module_is_handed_the_active_season_s_rounds_as_core_reads_th
     db_path = str(tmp_path / "handed.db")
     await _three_rounds(db_path)
     async with get_connection(db_path) as db:
-        await db.execute("UPDATE rounds SET status = 'NOT_RUN' WHERE id = 1")
         await db.execute("UPDATE rounds SET status = 'CANCELLED', not_held = 1 WHERE id = 2")
         await db.execute("UPDATE rounds SET status = 'CANCELLED' WHERE id = 3")
         await db.commit()
