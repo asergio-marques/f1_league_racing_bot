@@ -880,11 +880,6 @@ class SeasonCog(commands.Cog):
             for division in await self.bot.season_service.get_divisions(season.id)
             if division.status != "CANCELLED"
         ]
-        # The divisions whose lineup confirming posts: those holding a new driver. Where the
-        # league conveys its lineup as a picture, theirs is asked of the queue, drawn with the
-        # new drivers in it, the section's text carried to stand in for it, and posted under the
-        # division's heading.
-        posted = {p["division_id"] for p in placements}
         _, draws_lineup = await self._review_picture_gates()
         for division in divisions:
             teams = await self.bot.team_service.get_division_teams(division.id)
@@ -900,7 +895,7 @@ class SeasonCog(commands.Cog):
                     if seat["discord_user_id"] is not None
                 ]
                 block.append(f"  **{team['name']}**: {', '.join(seated) or '*(empty)*'}")
-            if draws_lineup and division.id in posted:
+            if draws_lineup:
                 # The picture stands in its division's place: under the division's heading, which
                 # is a section of the report and so is not in the text that stands in for it.
                 report.append(block[0])
