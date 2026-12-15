@@ -6,8 +6,8 @@ and a factory reset call them without a queue. `empty_queue_in` and `carry_job_n
 on a staged file nothing else holds open, so each commits and is named in the write check's
 allowance (`SAVES_ALLOWED`) as the queue's own record. The decision that governs the reads is
 below, pinned by a test in `tests/framework/test_change_queue.py`. `pending_job_on`, `in_hand_on`
-and `step_done_at_on` read, and `drop_queued_on` writes, on the caller's connection, inside the caller's transaction, for a
-caller that asks the queue while it saves.
+and `step_done_at_on` read, and `drop_queued_on` writes, on the caller's connection, inside the
+caller's transaction, for a caller that asks the queue while it saves.
 
 **What is still in hand is read, not remembered** (`unfinished`). A module-level read gives the
 payloads of the changes of the kinds asked that are QUEUED or RUNNING, a stopped one included
@@ -157,6 +157,15 @@ async def job_waiting(db_path: str, name: str) -> bool:
         return await cursor.fetchone() is not None
 
 
+def _unstopped(change_id: str) -> str:
+    """SQL true where the change whose id is the column *change_id* has no job stopped on a
+    failure."""
+    return (
+        "NOT EXISTS (SELECT 1 FROM queued_change_steps x WHERE x.change_id = "
+        f"{change_id} AND x.done_at IS NULL AND x.failing_since IS NOT NULL)"
+    )
+
+
 async def pending_job_on(
     db: aiosqlite.Connection, *, passing_over: Collection[str] = ()
 ) -> tuple[int, bool, str] | None:
@@ -168,14 +177,17 @@ async def pending_job_on(
     the one its lane's worker runs next.
 
     *passing_over* names, by the key each change was asked under, changes the caller will drop in
-    the transaction it reads in (`drop_queued_on`): a change **still queued** under one of them
-    holds nothing. One that has started, or stopped on a failure, holds its lane whatever is
-    passed over, so that nothing the caller does not drop can run after it.
+    the transaction it reads in (`drop_queued_on`): a change **still queued** under one of them,
+    and not stopped, holds nothing. One that has started, or stopped on a failure, holds its lane
+    whatever is passed over, so that nothing the caller does not drop can run after it. A change
+    stopped by its check stays queued with its first job failing, so the stop is read from its
+    jobs, not its state.
     """
     keys = list(passing_over)
     marks = ", ".join("?" for _ in keys)
     passed = (
-        f"AND NOT (c.state = 'QUEUED' AND c.dedup_key IN ({marks})) " if keys else ""  # noqa: S608
+        f"AND NOT (c.state = 'QUEUED' AND c.dedup_key IN ({marks}) "  # noqa: S608 — marks only
+        f"AND {_unstopped('c.id')}) " if keys else ""
     )
     row = await (
         await db.execute(
@@ -194,7 +206,8 @@ async def drop_queued_on(db: aiosqlite.Connection, keys: Collection[str]) -> int
 
     The change ends DROPPED, as one no longer due does, and is never started: the worker starts
     only a change still queued. Written on the caller's connection and transaction, and not
-    committed here, as `retry_service.clear_pending_on` is; one that has started is left alone.
+    committed here, as `retry_service.clear_pending_on` is; one that has started is left alone,
+    as is one stopped on a failure, which holds its lane (`pending_job_on`).
     """
     keys = list(keys)
     if not keys:
@@ -202,7 +215,8 @@ async def drop_queued_on(db: aiosqlite.Connection, keys: Collection[str]) -> int
     marks = ", ".join("?" for _ in keys)
     cursor = await db.execute(
         "UPDATE queued_changes SET state = 'DROPPED' "  # noqa: S608 — marks only
-        f"WHERE state = 'QUEUED' AND dedup_key IN ({marks})",
+        f"WHERE state = 'QUEUED' AND dedup_key IN ({marks}) "
+        f"AND {_unstopped('queued_changes.id')}",
         keys,
     )
     return cursor.rowcount

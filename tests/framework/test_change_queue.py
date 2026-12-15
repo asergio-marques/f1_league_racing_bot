@@ -2827,8 +2827,9 @@ async def test_pending_job_on_passes_over_only_a_queued_change_it_is_told_to(tmp
     note, `confirmation.open` keyed by its token, waits unrun: told to pass over that key, no
     lane holds a job; told nothing, the note's job is the one the queue holds. A second panel's
     note queued beside it, under another key, is not passed over. Nor is the first note once it
-    has stopped at its job: a stopped job holds its lane whatever the caller passes over."""
-    from leaguebot.framework.services.queue.queue_records import pending_job_on
+    has stopped at its job, whether started or stopped by its check while still queued: a stopped
+    job holds its lane whatever the caller passes over, and `drop_queued_on` leaves it queued."""
+    from leaguebot.framework.services.queue.queue_records import drop_queued_on, pending_job_on
 
     async def note(db, token: str, state: str, *, stopped: bool = False) -> int:
         cursor = await db.execute(
@@ -2861,6 +2862,12 @@ async def test_pending_job_on_passes_over_only_a_queued_change_it_is_told_to(tmp
         await db.execute("BEGIN IMMEDIATE")
         stopped_job = await note(db, "own", "RUNNING", stopped=True)
         assert await pending_job_on(db, passing_over=[own]) == (stopped_job, True, "league")
+        await db.rollback()
+
+        await db.execute("BEGIN IMMEDIATE")
+        checked_job = await note(db, "own", "QUEUED", stopped=True)
+        assert await pending_job_on(db, passing_over=[own]) == (checked_job, True, "league")
+        assert await drop_queued_on(db, [own]) == 0
         await db.rollback()
 
 
