@@ -205,18 +205,20 @@ and `/season abort` each send an `AskOnConfirmView` (`framework.md`, "Posting to
 asks the queue the same change as the command would have asked at once, through the press;
 `/bot pack` (`_ConfirmPackView`) and `/bot factory-reset` (`_ConfirmFactoryResetView`) are
 `ConfirmOrKeepView`s with their own `_on_confirm`, since the press of each carries out the act
-itself and asks no change. The four commands that send an `AskOnConfirmView` refuse before the
-panel is sent through `ChangeQueue.refused_now`, so that no panel is offered to be pressed for
-nothing, and the change is judged again when the press is asked; `/bot pack` refuses through
-`what_stops_a_pack`, which its press asks again inside its transaction, and `/bot factory-reset`
-asks no change. A panel that follows the start-up hold is sent as a follow-up
-and bound to its edit, not to the original response. `what_stops_a_pack` and `pack` take the
-panel's `open_key`, so that a pack passes over its own panel's note (`architecture.md`, the
-exceptions to the queue); `_ConfirmFactoryResetView` replaces the two record hooks, since it may be
-cancelled with no server configured (`framework.md`, "Posting to Discord"). *Rejected:* a pack that
-ignores every confirmation note, which would let a stopped job of the old server run after the pack.
-The typed word is ruled out by the core specification's "The record of what changed"; it was the one
-way of asking that differed from the bot's other confirmations.
+itself and asks no change. Each refuses before the panel is sent, so that no panel is offered to
+be pressed for nothing, and judges again when the button is pressed. The four that send an
+`AskOnConfirmView` refuse through `ChangeQueue.refused_now`, and the press asks the change, which
+the queue's check judges again. `/bot pack` refuses through `what_stops_a_pack`, which its press asks
+again, and the pack judges the same refusals again inside its transaction. `/bot factory-reset`
+refuses while a reset's clean-up is still under way, through the cog's own `_clean_up`, which its
+press reads again. A panel that follows the start-up hold is sent as a follow-up and bound to its
+edit, not to the original response. `what_stops_a_pack` and `pack` take the panel's `open_key`, so
+that a pack passes over its own panel's note while it is still queued and not stopped
+(`architecture.md`, the exceptions to the queue); `_ConfirmFactoryResetView` replaces the two record
+hooks, since it may be cancelled with no server configured (`framework.md`, "Posting to Discord").
+*Rejected:* a pack that ignores every confirmation note, which would let a stopped job of the old
+server run after the pack; a typed word, which would ask differently from every other confirmation
+of the bot, and which the core specification's "The record of what changed" rules out.
 
 The services core runs on, the change queue, the scheduler, posting, the record of what changed
 and the module switches, are the framework's (`framework.md`, "Services, and what each owns").
