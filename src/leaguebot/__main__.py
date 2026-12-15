@@ -496,6 +496,16 @@ def _sign_up_to_review_marks_read(bot: LeagueBot) -> None:
     attendance_wiring.sign_up_to_review_marks_read(bot)
 
 
+def _sign_up_to_round_progress_read(bot: LeagueBot) -> None:
+    """Make the hook `/season status` reads each module's progress of a round through, and sign
+    each module's part up to it: its own progress of the rounds core hands it, from its own state,
+    handed the database path, the rounds, the moment the status judges at and the jobs the
+    scheduler holds. Weather, attendance and results sign up, in the order the status lays their
+    lines out (forecasts, check-in, results); core lays out the divisions and rounds around them
+    (architecture.md, "How modules and core fit together"). The builder hands it to the command."""
+    bot.round_progress_read = AwaitedHook()
+
+
 def _sign_up_to_placements_confirmed(bot: LeagueBot) -> None:
     """Make the hooks placements confirmed (the season's approval) declares, and sign each
     module's opening post up to them: the jobs it plans for a division, handed the save's
@@ -1329,6 +1339,7 @@ async def build(settings: Settings) -> LeagueBot:
     _sign_up_to_fingerprint_areas_read(bot)
     _sign_up_to_pending_steps_read(bot)
     _sign_up_to_review_marks_read(bot)
+    _sign_up_to_round_progress_read(bot)
     _sign_up_to_placements_confirmed(bot)
     _sign_up_to_season_completed(bot)
     _sign_up_to_season_end(bot)

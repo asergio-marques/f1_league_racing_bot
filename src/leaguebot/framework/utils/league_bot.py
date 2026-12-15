@@ -248,6 +248,15 @@ class LeagueBot(commands.Bot):
     #: core lays out the divisions and rounds and reads no module's table (architecture.md, "A hook
     #: core declares is a list of subscribers").
     review_marks_read: AwaitedHook
+    #: Where each round stands in each module, which `/season status` lays out: each module signs
+    #: up a function handing back its own progress of the rounds core hands it, by round, as a
+    #: `RoundProgress` (its heading, its word for where the round stands and its steps, each keyed
+    #: by the kind of job it is armed under), given the database's path, the rounds, the moment the
+    #: status judges at and the jobs the scheduler holds as (round, kind) pairs. The builder makes
+    #: it and signs up weather, attendance and results, in the order the status lays their lines
+    #: out, so that core lays out the divisions and rounds and reads no module's table
+    #: (architecture.md, "A hook core declares is a list of subscribers").
+    round_progress_read: AwaitedHook
     #: The base role changed (`/bot base-role`), awaited from an `After` step once the queue has
     #: saved it, given the server, the role replaced and the role now set, and handing no
     #: connection: each subscriber opens its own (signup's move of the signup channel's overwrite
