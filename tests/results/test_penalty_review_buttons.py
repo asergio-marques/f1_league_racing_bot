@@ -386,9 +386,13 @@ async def test_a_staged_list_is_confirmed_before_it_is_cleared():
     assert "**2**" in _replied(interaction)
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#783: the clear panel still says clearing finalises the round"
+)
 async def test_the_confirmation_says_what_will_happen_to_the_round():
     """The question names the act's button and Keep it, and says that pressing the act discards
-    the staged penalties and finalises the round without any, word for word."""
+    the staged penalties and that the approval question follows, word for word: clearing does
+    not finalise the round, which only the approval question's Approve does (#783)."""
     view = PenaltyReviewView(_state(staged=[_penalty()]))
     interaction = _interaction()
 
@@ -396,8 +400,8 @@ async def test_the_confirmation_says_what_will_happen_to_the_round():
 
     assert _replied(interaction) == (
         "⚠️ You have **1** staged penalty(ies). "
-        "Pressing **🗑️ Clear and proceed with no penalties** will discard all of them "
-        "and finalise the round without any penalties. **Keep it** leaves them staged."
+        "Pressing **🗑️ Clear and proceed with no penalties** will discard all of them; "
+        "the approval question follows. **Keep it** leaves them staged."
     )
 
 
