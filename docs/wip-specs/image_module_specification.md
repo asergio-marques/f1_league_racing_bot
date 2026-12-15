@@ -857,7 +857,7 @@ These hold for every image type of the module and are stated here rather than re
     - a driver who did not start and so set no time, from a field of four;
     - a driver disqualified, placed last, from a field of five;
     - a driver sanctioned by neither phase, whose two sanction fields both carry a dash;
-    - the points of every entry, which are those the results module's rule confers on it: none to a driver who did not start or was disqualified.
+    - the points of every entry, which are those the results module's rule confers on it: none to a driver who did not start or was disqualified, nor to a driver from fourth place down.
 - The entries of the race image shall include, insofar as the number of rows declared allows:
     - the first-placed driver, carrying a total race time of more than an hour;
     - every other finisher on the lead lap with an interval 1.8 seconds longer than the driver ahead, counted on the total time with the in-game penalty already added, so that the intervals grow down the classification;
@@ -866,7 +866,7 @@ These hold for every image type of the module and are stated here rather than re
     - the third-placed driver carrying a time penalty of five seconds applied by the game, and the rest none;
     - a driver sanctioned by neither phase, whose two sanction fields both carry a dash;
     - the holder of the fastest-lap bonus, who shall be the second-placed driver;
-    - the points of every entry, which are those the results module's rule confers on it, the fastest-lap bonus included in the holder's: none to a driver disqualified, and none for its place to a driver who did not finish, whatever the place they stand in.
+    - the points of every entry, which are those the results module's rule confers on it, the fastest-lap bonus included in the holder's: none to a driver disqualified, and none for its place to a driver who did not finish, whatever the place they stand in, nor to a driver from fourteenth place down.
 - The cases listed above shall be drawn insofar as the driver count of the division named allows. A division of few drivers reaches fewer of them, and none is fabricated into existence to reach one.
 - Should the division named hold no team beyond the reserve team, the command shall be rejected with a clear error.
 
