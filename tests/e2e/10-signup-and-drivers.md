@@ -652,10 +652,10 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     **Expect:**
     - **Ack:** `Asking for changes to a signup`
     - **Then:** `✅ Correction requested.`
-    - **Posts** (`#yuri-yashin-signup`): your message is deleted, and then, with eight buttons
-      **Platform**, **Platform ID**, **Availability**, **Driver Type**, **Preferred Teams**,
-      **Preferred Teammate**, **Lap Times** and **Notes**, and no **Nationality**, since Yuri's
-      signup started with `/test-mode nationality` off (step 12) and never asked one:
+    - **Posts** (`#yuri-yashin-signup`): your message is deleted, and then, with nine buttons
+      **Nationality**, **Platform**, **Platform ID**, **Availability**, **Driver Type**,
+      **Preferred Teams**, **Preferred Teammate**, **Lap Times** and **Notes**, since Yuri's
+      signup was asked a nationality (step 12: the switch stayed on, its flip refused at step 11):
       ```
       **Yuri Yashin** **<your name>** has requested a correction.
       Please select the parameter to correct (5-minute window):
@@ -679,7 +679,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       **Step 3 — Platform ID**
       Enter your platform username / gamertag.
       ```
-    - **Edits** step 34's message: its eight buttons are taken off, as the **Then** is written
+    - **Edits** step 34's message: its nine buttons are taken off, as the **Then** is written
       (`review_changes.take_choices_down`); no line.
     - **Log:** `<you> | the “Platform ID” button of Yuri Yashin's signup review | Correction requested: Platform ID`
 
