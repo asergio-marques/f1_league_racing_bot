@@ -730,7 +730,7 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
 40. **Do:** `/season status`
 
     **Expect:**
-    - **Reply:** every round's line with no module's line beneath it, and no closing line:
+    - **Reply:** under every round its `🏁 Round start` line alone, and no closing line:
       ```
       **Season 1 — Ongoing**
       Started <the date 00-base.md step 18 ran, as 14 December 2026>
@@ -738,21 +738,29 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
       **Division 1** — ➡️ Next round: Round 2 · Hungaroring · <t:R>
 
       **Round 1** · Silverstone Circuit · <t:R>
+        🏁 Round start — ✅ Start done
 
       **Round 2** · Hungaroring · <t:R>
+        🏁 Round start — ⏳ Start due <t:R>
 
       **Round 3** · Mystery · <t:R>
+        🏁 Round start — ⏳ Start due <t:R>
 
       **Division 2** — ➡️ Next round: Round 1 · Autodromo Nazionale Monza · <t:R>
 
       **Round 1** · Autodromo Nazionale Monza · <t:R>
+        🏁 Round start — ⏳ Start due <t:R>
 
       **Round 2** · Circuit de Spa-Francorchamps · <t:R>
+        🏁 Round start — ⏳ Start due <t:R>
 
       **Round 3** · Circuit Zandvoort · <t:R>
+        🏁 Round start — ⏳ Start due <t:R>
       ```
-      Division 1's Round 1, closed as final at step 39, keeps its line, but is no longer its
-      division's next round: Round 2 is. Only a round the league called off reads `🚫 called off`.
+      No `🏁 Results` line: results is off. A round's start is still armed, its one way off Not
+      run, and is shown alone: done for Division 1's Round 1, closed as final at step 39, which
+      keeps its line but is no longer its division's next round (Round 2 is); due, at the race,
+      for every other round. Only a round the league called off reads `🚫 called off`.
     - **Log:** nothing; it is a view.
 
 41. **Nothing is left to advance.** **Do:** `/test-mode advance`
