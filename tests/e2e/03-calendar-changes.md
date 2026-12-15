@@ -3,7 +3,7 @@
 Restores the base and changes the calendar of the running Season #1: what a running season
 refuses outright, `/round amend` of a round's date, track and format before and after its timed
 work has begun, the division channels moved and the calendar reposted, `/round cancel`, and
-last `/division cancel`. After each change, `/test-mode review` and `/test-mode advance` show
+last `/division cancel`. After each change, `/season status` and `/test-mode advance` show
 what it did to the round's scheduled work. Read [the README](README.md) first for the step
 format and how to report a failure, and run [`00-base.md`](00-base.md) first: this spec reuses
 its **Fixture** throughout, every name, value and driver, and its conventions for the
@@ -99,16 +99,27 @@ Discord timestamp, `<t:<unix time>:F>`, which Discord shows in your own time zon
      `backup.lock` are still there.
    - Nothing posted on Discord.
 
-5. **Do:** `/test-mode review`
+5. **Do:** `/season status`
 
    **Expect:**
-   - **Reply**, as `01-full-season.md` step 5 gives it: both divisions, three rounds each, every
-     mark ⏳. Division 1 reads, in its first cells:
+   - **Reply**, as `01-full-season.md` step 5 gives it, written as it does (`<t:R>` the round's
+     moment as a Discord timestamp, `<t:R−5d>` five days before it, and so on): both divisions,
+     each with round 1 next, and three rounds each, every step ⏳ due. Division 1 reads:
      ```
-     **Division 1**
-       Round 1 · Silverstone Circuit · <YEAR+1>-03-01  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-       Round 2 · Hungaroring · <YEAR+1>-03-08  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-       Round 3 · TBA · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+     **Division 1** — ➡️ Next round: Round 1 · Silverstone Circuit · <t:R>
+
+     **Round 1** · Silverstone Circuit · <t:R>
+       🌦️ Forecasts — ⏳ Phase 1 due <t:R−5d> · ⏳ Phase 2 due <t:R−2d> · ⏳ Phase 3 due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+       📋 Check-in — 💤 not called yet: ⏳ Call due <t:R−5d> · ⏳ Last notice due <t:R−24h> · ⏳ Deadline due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+       🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
+
+     **Round 2** · Hungaroring · <t:R>
+       (the same three lines, at Round 2's moments)
+
+     **Round 3** · Mystery · <t:R>
+       🌦️ Forecasts — ⏳ Mystery notice due <t:R−5d> · ⏳ Clean-up due <t:R+24h>
+       📋 Check-in — 💤 not called yet: ⏳ Call due <t:R−5d> · ⏳ Last notice due <t:R−24h> · ⏳ Deadline due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+       🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
      ```
      and Division 2 its three rounds, `Autodromo Nazionale Monza`,
      `Circuit de Spa-Francorchamps` and `Circuit Zandvoort`, on `<YEAR+1>-03-01`, `-03-08` and
@@ -497,18 +508,28 @@ ways out, then the amendments: two go through, and one is refused for the moment
 
 ### What it did to the scheduled work
 
-30. **Do:** `/test-mode review`
+30. **Do:** `/season status`
 
     **Expect:**
-    - **Reply:** as step 5, but Division 1 now reads:
+    - **Reply:** as step 5, but Division 1's rounds now read, by race time:
       ```
-      **Division 1**
-        Round 1 · Silverstone Circuit · <YEAR+1>-03-01  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-        Round 2 · TBA · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-        Round 3 · Hungaroring · <YEAR+1>-03-22  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+      **Round 1** · Silverstone Circuit · <t:R>
+        (its three lines, as at step 5)
+
+      **Round 2** · Mystery · <t:R>
+        🌦️ Forecasts — ⏳ Mystery notice due <t:R−5d> · ⏳ Clean-up due <t:R+24h>
+        📋 Check-in — 💤 not called yet: ⏳ Call due <t:R−5d> · ⏳ Last notice due <t:R−24h> · ⏳ Deadline due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+        🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
+
+      **Round 3** · Hungaroring · <t:R>
+        🌦️ Forecasts — ⏳ Phase 1 due <t:R−5d> · ⏳ Phase 2 due <t:R−2d> · ⏳ Phase 3 due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+        📋 Check-in — 💤 not called yet: ⏳ Call due <t:R−5d> · ⏳ Last notice due <t:R−24h> · ⏳ Deadline due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+        🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
       ```
-      Every mark of the moved round ⏳, not ⚠️: the amendment took its timed work down and armed
-      it again for `<YEAR+1>-03-22`. Division 2 is as in step 5; a format leaves the moment alone.
+      Round 2 is the mystery round on `<YEAR+1>-03-15` and Round 3 Hungaroring on
+      `<YEAR+1>-03-22`. Every step of the moved round reads ⏳ due at its new moments, none
+      `no timer`: the amendment took its timed work down and armed it again for
+      `<YEAR+1>-03-22`. Division 2 is as in step 5; a format leaves the moment alone.
     - **Log:** nothing; it is a view.
 
 31. **Do:** `/division calendar-sync name:Division 1`
@@ -731,16 +752,21 @@ round has started cannot be reached with a round dated a year ahead.
       ```
       and no further line: the call's take-down, the forecast's deletion and the notice write none.
 
-45. **Do:** `/test-mode review`
+45. **Do:** `/season status`
 
     **Expect:**
-    - **Reply:** as step 30, but Division 1's round 1 now reads:
+    - **Reply:** as step 30, but Division 1's line names
+      `Round 1 · Suzuka International Racing Course · <t:R>` as its next round, and its round 1
+      reads:
       ```
-        Round 1 · Suzuka International Racing Course · <YEAR+1>-03-01  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+      **Round 1** · Suzuka International Racing Course · <t:R>
+        🌦️ Forecasts — ⏳ Phase 1 due <t:R−5d> · ⏳ Phase 2 due <t:R−2d> · ⏳ Phase 3 due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+        📋 Check-in — 💤 not called yet: ⏳ Call due <t:R−5d> · ⏳ Last notice due <t:R−24h> · ⏳ Deadline due <t:R−2h> · ⏳ Clean-up due <t:R+24h>
+        🏁 Results — 🔒 not open yet: ⏳ Submission due <t:R>
       ```
-      `P1` back to ⏳: the forecast was withdrawn and its timer armed again. `RSVP` back to ⏳ as
-      well: the call was taken down and no call is recorded for the round, its timer armed again
-      (`attendance/services/hooks/test_mode_steps.review_marks`).
+      `Phase 1` back to ⏳ due: the forecast was withdrawn and its timer armed again. The check-in
+      back to `💤 not called yet`, its `Call` ⏳ due: the call was taken down and no call is
+      recorded for the round, its timer armed again.
     - **Log:** nothing; it is a view.
 
 46. **Do:** `/test-mode advance`
@@ -899,20 +925,34 @@ out through `/test-mode advance` in their turn (core specification, "Announcing 
       `no answer` names the other twenty-one drivers of Division 1, both reserves included, by ID.
       No `reserves:` line: the deadline never ran. Any notice block for the calendar.
 
-54. **Do:** `/test-mode review`
+54. **Do:** `/season status`
 
     **Expect:**
-    - **Reply:** the two cancelled rounds are gone from it:
+    - **Reply:** each of the two cancelled rounds is one line, `🚫 called off`, in its place by
+      race time:
       ```
-      **Division 1**
-        Round 2 · TBA · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-        Round 3 · Hungaroring · <YEAR+1>-03-22  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+      **Division 1** — ➡️ Next round: Round 2 · Mystery · <t:R>
 
-      **Division 2**
-        Round 1 · Autodromo Nazionale Monza · <YEAR+1>-03-01  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-        Round 2 · Circuit de Spa-Francorchamps · <YEAR+1>-03-08  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+      **Round 1** · Suzuka International Racing Course · 🚫 called off
+
+      **Round 2** · Mystery · <t:R>
+        (its three lines, as at step 30)
+
+      **Round 3** · Hungaroring · <t:R>
+        (its three lines, as at step 30)
+
+      **Division 2** — ➡️ Next round: Round 1 · Autodromo Nazionale Monza · <t:R>
+
+      **Round 1** · Autodromo Nazionale Monza · <t:R>
+        (its three lines, as at step 5)
+
+      **Round 2** · Circuit de Spa-Francorchamps · <t:R>
+        (its three lines, as at step 5)
+
+      **Round 3** · Circuit Zandvoort · 🚫 called off
       ```
-      and the legend. The rounds keep their numbers: a cancellation renumbers nothing.
+      The rounds keep their numbers: a cancellation renumbers nothing. A round called off is no
+      division's next round, and nothing reads `no timer`.
     - **Log:** nothing; it is a view.
 
 55. **Do:** `/test-mode advance`
@@ -1082,16 +1122,21 @@ stays ongoing.
     The calendar of a cancelled division is reposted, as the core specification provides: a
     division's calendar may be reposted on demand whether or not the division is cancelled.
 
-65. **Do:** `/test-mode review`
+65. **Do:** `/season status`
 
     **Expect:**
-    - **Reply:** Division 2 is gone from it, and Division 1 is as in step 54:
+    - **Reply:** Division 1 is as in step 54, and Division 2 is marked cancelled, every round of it
+      called off:
       ```
-      **Division 1**
-        Round 2 · TBA · <YEAR+1>-03-15  Notice: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
-        Round 3 · Hungaroring · <YEAR+1>-03-22  P1: ⏳  P2: ⏳  P3: ⏳  Cleanup: ⏳  |  Results: ⏳  |  RSVP: ⏳  Last: ⏳  Deadline: ⏳  Cleared: ⏳
+      **Division 2** ~~[CANCELLED]~~ — ➡️ Next round: None remaining
+
+      **Round 1** · Autodromo Nazionale Monza · 🚫 called off
+
+      **Round 2** · Circuit de Spa-Francorchamps · 🚫 called off
+
+      **Round 3** · Circuit Zandvoort · 🚫 called off
       ```
-      and the legend.
+      The division's cancellation cancelled each of its rounds, and nothing reads `no timer`.
     - **Log:** nothing; it is a view.
 
 66. **Do:** `/test-mode advance`
