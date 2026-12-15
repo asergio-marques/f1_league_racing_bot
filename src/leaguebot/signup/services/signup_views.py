@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-
+from collections.abc import Collection
 from typing import TYPE_CHECKING
 
 import discord
@@ -538,6 +538,12 @@ class CorrectionParameterView(LeagueView):
     was pressed, acknowledged privately and updated with what became of it; the five minutes a
     manager has to choose are judged against that time by the change's check, so a choice pressed
     in time counts though the queue reaches it later. FR-042.
+
+    *offered* names the fields to offer, by stored key: a correction offers only the questions
+    the driver's signup asked, so Nationality is left out where the configuration it started
+    under did not ask it, and Lap Times where its window had no signup tracks (signup spec,
+    "Wizard flow", #861). Left out, it offers all nine: the instance registered at start-up to
+    answer presses on panels already posted must reach a handler for every one.
     """
 
     _PARAMETERS = [
@@ -559,6 +565,7 @@ class CorrectionParameterView(LeagueView):
         change_queue: ChangeQueue | None = None,
         signup: "SignupModuleService",
         config: "ConfigService",
+        offered: Collection[str] | None = None,
     ) -> None:
         super().__init__(timeout=None)  # persistent: the logical timeout is the correction timer's
         self._discord_user_id = discord_user_id
@@ -570,6 +577,9 @@ class CorrectionParameterView(LeagueView):
         self._config = config
 
         for label, param_key in self._PARAMETERS:
+            if offered is not None and param_key not in offered:
+                continue
+
             def make_callback(p: str, label: str) -> Handler:
                 async def callback(inter: discord.Interaction) -> None:
                     _user_id = self._discord_user_id

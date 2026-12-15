@@ -204,7 +204,7 @@ When a driver finishes, the bot posts a **Signup Review** panel in their channel
 
 **Approve** grants the driver role, adds up their lap times, and moves them to Unassigned. They are now in the queue for step 9.
 
-**Request Changes** sends them back for one field. You type a reason, then pick which of the nine answers they should redo, and only that question is asked again. When they answer, they come straight back to you.
+**Request Changes** sends them back for one field. You type a reason, then pick which of the answers their signup asked they should redo, and only that question is asked again. When they answer, they come straight back to you.
 
 **Reject** ends it. They are told, with your reason, and are back to Not Signed Up.
 
@@ -216,7 +216,7 @@ Anyone holding the interaction role or the league admin role can press these. Th
 
 > **Your next message in that channel becomes the reason, and it must come within five minutes.** After pressing Reject or Request Changes, the very next thing you type there is taken as the reason and deleted. Do not press the button and then start chatting to the driver — say your piece first, then press. If no reason arrives in five minutes you are told that nothing was rejected (or that no changes were requested); the signup still awaits review, the lapse is recorded in the log channel, and you press the button again. **A restart drops the wait** without a record, so press again after one. A reason that arrives after the signup has moved on — you or another manager approved it, or the driver withdrew — is refused and the driver keeps their state. A reason that lapses after the signup moved on is reported as that, not as the signup still awaiting review.
 
-> **You have five minutes to choose which field to correct.** Press Request Changes, type the reason, and a row of buttons appears for the nine fields. Leave it too long and the driver goes back to waiting for approval as though nothing happened. Start again. Once you choose, or the five minutes lapse, that row of buttons comes off the message; where Discord refuses, one line in the log channel says so and the driver is still asked again.
+> **You have five minutes to choose which field to correct.** Press Request Changes, type the reason, and a row of buttons appears, one for each field their signup asked: Nationality only where nationality was asked when they started, and Lap Times only where the window has signup tracks. Leave it too long and the driver goes back to waiting for approval as though nothing happened. Start again. Once you choose, or the five minutes lapse, that row of buttons comes off the message; where Discord refuses, one line in the log channel says so and the driver is still asked again.
 >
 > **You get pinged when that happens, in the driver's channel.** The bot names the driver, says the five minutes lapsed, and mentions you — so a window you walked away from comes back to you rather than going quiet. The driver reads that channel and will see the review has returned to you.
 >

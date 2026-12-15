@@ -560,6 +560,44 @@ async def test_request_changes_deletes_the_reason_and_posts_the_choices_as_jobs(
     assert len(_sent_with(league, "CorrectionParameterView")) == 1
 
 
+#: Every field a correction can offer, by stored key, in the order the choices offer them.
+CORRECTION_FIELDS = [
+    "nationality", "platform", "platform_id", "availability", "driver_type",
+    "preferred_teams", "preferred_teammate", "lap_times", "notes",
+]
+
+
+@pytest.mark.parametrize(("nationality_asked", "tracks", "left_out"), [
+    pytest.param(True, ["1", "2"], set(), id="asked"),
+    pytest.param(False, ["1", "2"], {"nationality"}, id="no_nationality"),
+    pytest.param(True, [], {"lap_times"}, id="no_lap_times"),
+])
+async def test_the_choices_offer_only_the_fields_the_signup_asked(
+    tmp_path, nationality_asked, tracks, left_out
+):
+    """Kimi's signup was started under a configuration that asked nationality or did not, in a
+    window with signup tracks or none, frozen on his wizard. Manager 77 types the reason after
+    Request Changes and the queue runs: the one set of choices posted in his channel offers every
+    field that configuration asked and no other, so a manager is never offered a question the
+    signup never put, whatever the league's setting says now (#861)."""
+    league = await _league(tmp_path)
+    await league.write(
+        "UPDATE signup_wizard_records SET config_snapshot_json = ? WHERE discord_user_id = ?",
+        json.dumps({
+            "nationality_required": nationality_asked, "time_type": "TIME_TRIAL",
+            "time_image_required": False, "selected_track_ids": tracks, "slots": [],
+        }),
+        str(SIGNING_UP),
+    )
+
+    await _type_reason(league)
+    await run_queue(league.bot)
+
+    [posted] = _sent_with(league, "CorrectionParameterView")
+    ids = [item.custom_id for item in posted.kwargs["view"].children]
+    assert ids == [f"correct_{key}" for key in CORRECTION_FIELDS if key not in left_out]
+
+
 async def test_the_five_minutes_start_when_the_choices_appear(tmp_path):
     """Manager 77 types the reason after Request Changes; the queue does not reach it until
     three minutes later. When it runs, the choices' time saved on Kimi's wizard is the time they

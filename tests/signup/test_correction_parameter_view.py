@@ -141,15 +141,26 @@ def _button(view, label: str):
 # ---------------------------------------------------------------------------
 
 
-async def test_a_button_is_offered_for_every_question_the_wizard_asks():
+@pytest.mark.parametrize("left_out", [
+    pytest.param(None, id="all"),
+    pytest.param("nationality", id="no_nationality"),
+    pytest.param("lap_times", id="no_lap_times"),
+])
+async def test_a_button_is_offered_for_every_question_the_wizard_asks(left_out):
     """A question with no button could never be corrected, and the manager would have to
-    reject the whole signup to get it changed."""
+    reject the whole signup to get it changed. Built with no fields named, the panel offers all
+    nine (the buttons registered at start-up must all reach a handler); handed the fields a
+    signup asked, it offers those and no other, so a league that asks no nationality, or a
+    window with no signup tracks, is never offered a question its signup never put (#861)."""
+    offered = None if left_out is None else {key for _, key in PARAMETERS if key != left_out}
     view = CorrectionParameterView("4242", change_queue=MagicMock(), signup=MagicMock(),
-                                   config=MagicMock())
+                                   config=MagicMock(),
+                                   **({} if offered is None else {"offered": offered}))
 
     labels = [c.label for c in view.children if getattr(c, "label", None)]
-    for label, _ in PARAMETERS:
-        assert label in labels
+    ids = [c.custom_id for c in view.children if getattr(c, "custom_id", None)]
+    assert labels == [label for label, key in PARAMETERS if key != left_out]
+    assert ids == [f"correct_{key}" for _, key in PARAMETERS if key != left_out]
 
 
 async def test_each_button_carries_its_own_custom_id():
