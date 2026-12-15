@@ -2453,9 +2453,27 @@ OWNER_ID = 77
 
 
 def _owner_interaction(user_id: int = OWNER_ID) -> MagicMock:
+    """The server owner's command. Each direct message sent to the owner is a fresh message;
+    every send, edit and delete of one is noted in order on `user.dm_log`, as (what, which, text),
+    *which* counting the messages sent from 0."""
     interaction = _deferred(_interaction())
     interaction.user.id = user_id
-    interaction.user.send = AsyncMock(return_value=MagicMock(edit=AsyncMock()))
+    dm_log: list[tuple[str, int, str | None]] = []
+    interaction.user.dm_log = dm_log
+
+    async def send(content: str, **_kwargs: Any) -> MagicMock:
+        which = sum(1 for what, _, _ in dm_log if what == "sent")
+        dm_log.append(("sent", which, content))
+
+        async def edit(*, content: str, **_kwargs: Any) -> None:
+            dm_log.append(("edited", which, content))
+
+        async def delete(**_kwargs: Any) -> None:
+            dm_log.append(("deleted", which, None))
+
+        return MagicMock(edit=AsyncMock(side_effect=edit), delete=AsyncMock(side_effect=delete))
+
+    interaction.user.send = AsyncMock(side_effect=send)
     interaction.guild = MagicMock()
     interaction.guild.owner_id = OWNER_ID
     interaction.guild.get_channel = MagicMock(return_value=None)
@@ -2578,11 +2596,15 @@ async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monke
     interaction.user.send.assert_not_awaited()
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#872: the closing report is still an edit of the progress message"
+)
 async def test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm(tmp_path):
     """The owner runs /bot factory-reset and presses "💥 Erase everything". The backup is named by
     the change queue's time. The wipe clears what the bot holds in memory through the bot's own
     hook for it, called once. The press is told the backup's name and that progress comes by
-    direct message."""
+    direct message. Once the clean-up ends, its closing report reaches the owner as a new direct
+    message, which notifies, and only then is the progress message deleted (#872)."""
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
     bot = _resetting_bot(db_path, tmp_path)
@@ -2598,9 +2620,17 @@ async def test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm(tmp_path
     reply = _outcome(press)
     assert backups[0] in reply
     assert "direct message" in reply
-    progress = interaction.user.send.return_value
-    assert progress.edit.await_args_list[-1].kwargs["content"].startswith("✅")
     bot.in_memory_state_cleared.call.assert_called_once_with()
+    dm_log = interaction.user.dm_log
+    sent = [(which, text) for what, which, text in dm_log if what == "sent"]
+    assert [which for which, _ in sent] == [0, 1]
+    assert sent[0][1] == "🧹 Factory reset: starting the Discord clean-up."
+    assert sent[1][1].startswith("✅ Factory reset: Discord cleaned up")
+    assert [entry for entry in dm_log if entry[0] == "deleted"] == [("deleted", 0, None)]
+    assert dm_log.index(("deleted", 0, None)) > dm_log.index(("sent", 1, sent[1][1]))
+    assert not any(
+        what == "edited" and str(text).startswith("✅") for what, _, text in dm_log
+    )
 
 
 @pytest.mark.parametrize(
@@ -2646,10 +2676,15 @@ async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_pat
     assert await ConfigService(db_path).get_league_server_id() is None
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#872: a stopped clean-up still edits its report into the progress message"
+)
 async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatch):
-    """The clean-up breaks on a fault in the bot while deleting #race-control: the owner's
-    progress message says it stopped, at that channel, and the kind of fault in plain words,
-    never the error's own text."""
+    """The clean-up breaks on a fault in the bot while deleting #race-control. The progress
+    message was edited to name #race-control before the fault; the closing report then reaches
+    the owner as a new direct message saying it stopped, at that channel, and the kind of fault
+    in plain words, never the error's own text; and the progress message is deleted after it
+    (#872)."""
     from leaguebot.core.services.upkeep import factory_reset_service
     from leaguebot.framework.utils.interaction_errors import describe_fault
 
@@ -2674,7 +2709,15 @@ async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatc
 
     await _run(cog, interaction)
 
-    last = interaction.user.send.return_value.edit.await_args_list[-1].kwargs["content"]
+    dm_log = interaction.user.dm_log
+    edits = [text for what, which, text in dm_log if what == "edited" and which == 0]
+    assert edits and "#race-control" in str(edits[-1])
+    assert not str(edits[-1]).startswith("⛔")
+    sent = [text for what, _, text in dm_log if what == "sent"]
+    assert len(sent) == 2
+    last = str(sent[-1])
+    assert dm_log[-2:] == [("sent", 1, last), ("deleted", 0, None)]
+    assert last.startswith("⛔")
     assert "stopped" in last
     assert "#race-control" in last
     assert describe_fault(fault) in last
