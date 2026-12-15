@@ -2,7 +2,8 @@
 
 Everything test mode lets a league do to its roster and its teams without a real driver:
 `/test-mode roster add`, `add-bulk`, `sign-up-bulk`, `remove`, `clear` and `list`,
-`/test-mode nationality` and `/test-mode set-former-driver`, and `/team add`, `modify`, `remove`
+`/test-mode set-former-driver`, the image module's nationality switch as test mode meets it, and
+`/team add`, `modify`, `remove`
 and `lineup`, each with the refusals and the edge cases the code has, not only the path that works.
 Read [the README](README.md) first for the step format and how to report a failure, and run
 [`00-base.md`](00-base.md) first: this spec reuses its **Fixture** throughout, every name, value
@@ -574,11 +575,15 @@ the toggle is refused; the team list is open.
     - **Reply:** `⛔ This command is only available when test mode is enabled.`
     - **Log:** nothing.
 
-35. **Do:** `/test-mode nationality`
+35. **The nationality switch is not test mode's.** It is the image module's, and test mode
+    makes no difference to it; no season is live, so it may be changed. It is asked for the state
+    it holds, on as `00-base.md` left it, so nothing changes.
+    **Do:** `/images config nationality-toggle enable:True`
 
     **Expect:**
-    - **Reply:** `⛔ This command is only available when test mode is enabled.`
-    - **Log:** ``⛔ `/test-mode nationality` refused for <you> — This command is only available when test mode is enabled.``
+    - **Then:** `ℹ️ Nothing changed: the nationality switch is already **on**.`
+    - **Log:** `<you> | /images config nationality-toggle | Nothing changed`
+    - The switch stays on.
 
 36. **Do:** `/test-mode toggle`
 
@@ -844,7 +849,7 @@ cancelled, so this is Season #2.
 ## Part F — The roster, through the signup window and into placements
 
 Season #2's signup window is open and it has no division yet; Emil Engel is its one new fake driver,
-at Not Signed Up, beside the Fixture's 45, kept from Season #1. Test mode's nationality switch is **on**, as `00-base.md` left it.
+at Not Signed Up, beside the Fixture's 45, kept from Season #1. The image module's nationality switch is **on**, as `00-base.md` left it.
 
 **Every ID here is above `9000000000000000045`.** The Fixture's 45 drivers each signed up in Season
 #1, the cancellation (step 31) kept them, and an ID that holds a fake driver or a signup is given to
@@ -968,13 +973,14 @@ would show the old one's nationality and answers.
       ```
     - **Log:** `⛔ the “Sign up fake drivers” form refused for <you> — The list was not signed up — 2 problem(s). **No drivers were added.**`
 
-65. **The nationality switch, while signups are open.** It cannot be changed while a signup
-    window is open, so that every driver signing up in one window is asked the same questions.
-    **Do:** `/test-mode nationality`
+65. **The nationality switch, while the season's configuration is fixed.** It cannot be changed
+    from a season's configuration confirmation to that season's end, so that what was stated for
+    the season holds for all of it. Season #2's configuration is confirmed.
+    **Do:** `/images config nationality-toggle enable:False`
 
     **Expect:**
-    - **Reply:** ``⛔ Test-mode nationality cannot be changed while signups are open, so that every driver signing up in one window is asked the same questions. Change it before `/signup open` or after `/signup close`.``
-    - **Log:** ``⛔ `/test-mode nationality` refused for <you> — Test-mode nationality cannot be changed while signups are open, so that every driver signing up in one window is asked the same questions. Change it before `/signup open` or after `/signup close`.``
+    - **Reply:** ``❌ The nationality switch is fixed for Season 2 now that its configuration has been confirmed. `/images config nationality-toggle` is available again once the season has ended, or while a new season is in configuration.``
+    - **Log:** ``⛔ `/images config nationality-toggle` refused for <you> — The nationality switch is fixed for Season 2 now that its configuration has been confirmed. `/images config nationality-toggle` is available again once the season has ended, or while a new season is in configuration.``
     - The switch stays on.
 
 66. **A driver already made.** **Do:** `/test-mode roster sign-up-bulk`, paste the following, and
