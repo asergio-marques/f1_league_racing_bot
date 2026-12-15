@@ -743,9 +743,10 @@ class BotCog(commands.Cog):
             interaction,
             view,
             "⚠️ **Erase the league entire?** A backup of the bot's databases is taken on the "
-            "host first. Then the league is erased: every season, driver and team, every "
-            "setting and every scheduled job, and the bot serves no server; the channels and "
-            "messages it made on this server are deleted. **This cannot be undone.**",
+            "host first. Then the league is erased: every season and driver, every team but "
+            "Reserve, every setting and every scheduled job, and the bot serves no server; the "
+            "channels and messages it made on this server are deleted. **This cannot be "
+            "undone.**",
         )
 
     async def _factory_reset(self, press: discord.Interaction, *, what: str) -> bool:

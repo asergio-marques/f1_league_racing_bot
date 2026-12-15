@@ -2568,8 +2568,8 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
 ):
     """The league is set up on server 4242. Its owner (admin, id 77) runs /bot factory-reset:
     no backup is taken, nothing is erased and nothing logged yet; the command answers with a
-    private panel whose text says the league will be erased and ends "**This cannot be
-    undone.**", offering "💥 Erase everything" beside "Keep it", which lapses after two minutes;
+    private panel whose text says the league will be erased, every team but Reserve, and ends
+    "**This cannot be undone.**", offering "💥 Erase everything" beside "Keep it", which lapses after two minutes;
     its open note is asked of the queue, so a restart before it is answered records it lapsed.
     Another member (other, id 8) presses "💥 Erase everything" and then "Keep it": each press is
     told "⛔ Not your action.", seen by them alone, and one refusal line is logged for each; no
@@ -2590,6 +2590,7 @@ async def test_bot_factory_reset_offers_a_panel_and_erases_nothing_until_the_act
     text, _view = _panel_offered(interaction)
     assert text.endswith("**This cannot be undone.**"), text
     assert "erase" in text.lower() and "league" in text.lower(), text
+    assert "every team but Reserve" in text, text
     assert view.confirm.label == "💥 Erase everything"
     assert view.cancel.label == "Keep it"
     assert view.timeout == 120
