@@ -21,7 +21,7 @@ The league: ``setup_league`` at Signups, the signup module on and its window ope
 signed up: his signup record is saved under the server name "Kimi", his signup channel (6405)
 stands and records what it is sent, and his wizard's row names it. Unless a test says otherwise
 he awaits a correction parameter, the choices posted at manager 77's ("Admin") request. Manager 77
-holds the league's interaction role.
+holds the league's manager role.
 
 Every test here is ``async def`` because the lapse posts ``AdminReviewView``, and discord.py
 calls ``get_running_loop()`` in ``View.__init__``.

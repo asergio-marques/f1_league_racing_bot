@@ -16,7 +16,7 @@ asks `signup.correction.choose` on the league lane, judged by when it was presse
 The league: `setup_league` at Signups, the signup module on and its window open. Kimi (105) has
 signed up and his signup awaits approval unless a test says otherwise: his signup record holds
 two lap times (1:30.000 and 1:31.500), his signup channel (6405) stands and records what it is
-sent, and his wizard's row names it. Manager 77 holds the league's interaction role; the league's
+sent, and his wizard's row names it. Manager 77 holds the league's manager role; the league's
 driver role is 820.
 """
 
@@ -93,7 +93,7 @@ LATER_CHANNEL = KIMI_CHANNEL + 1000
 async def _league(tmp_path: Any, *, state: str = "PENDING_ADMIN_APPROVAL",
                   offered_ago: timedelta | None = None) -> SeasonLeague:
     """`setup_league` at Signups, the window open, the driver role set; Kimi at *state*, his
-    signup record saved, his channel standing; manager 77 holding the interaction role. Where
+    signup record saved, his channel standing; manager 77 holding the manager role. Where
     *offered_ago* is given the correction choices were posted that long ago, asked for by 77."""
     os.makedirs(str(tmp_path), exist_ok=True)
     league = await setup_league(tmp_path, stage="SIGNUPS", signups_open=True)

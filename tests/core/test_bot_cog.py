@@ -251,7 +251,7 @@ async def _ask_init(
     cog, interaction, *, admin_name: str = "Stewards", interaction_channel: int = CONFIGURED_CHANNEL,
     log_channel: int = CONFIGURED_LOG,
 ) -> None:
-    """Run `/bot init` through *interaction* with the configured interaction role and league admin
+    """Run `/bot init` through *interaction* with the configured manager role and league admin
     role (the latter named *admin_name*), *interaction_channel* and *log_channel*."""
     admin_role = _role(CONFIGURED_ADMIN_ROLE)
     admin_role.name = admin_name
@@ -276,7 +276,7 @@ def _init_line(*, admin_name: str = "Stewards", named: str = None, log_channel: 
 
 
 async def test_bot_init_configures_an_unconfigured_server(tmp_path):
-    """No server is claimed yet. An administrator runs `/bot init` with the interaction role, the
+    """No server is claimed yet. An administrator runs `/bot init` with the manager role, the
     league admin role, the interaction channel and the log channel. They are answered at once with
     the queue's acknowledgement, and nothing is claimed until the queue runs the change; then the
     server is the league's, holding the four settings."""
@@ -1239,7 +1239,7 @@ async def test_a_role_set_to_the_role_it_holds_is_answered_nothing_changed(
     tmp_path, attribute, column, held
 ):
     """The league's server is set up, its hub set to a channel the server finds; an administrator
-    sets the interaction role, or the league admin role, to the role it already holds. The change
+    sets the manager role, or the league admin role, to the role it already holds. The change
     is acknowledged and run, and answered "Nothing changed" in `setting_change`'s way: the reply
     says the role already holds the setting, the log channel gets a "Nothing changed" line naming
     the setting in words and the role alone, with no value replaced (#803), no audit entry is

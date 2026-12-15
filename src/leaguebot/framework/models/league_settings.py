@@ -11,7 +11,7 @@ class SettingsRow(Protocol):
 
     Core's `ServerConfig` carries more, and fits this: the framework asks for the log channel
     (where the log writer posts), the league admin role (whom a stop notice mentions), the
-    interaction role (the league manager's) and the interaction channel (where the queue tells a
+    manager role (the league manager's) and the interaction channel (where the queue tells a
     member an outcome the reply they were given can no longer carry), and nothing else.
     """
 

@@ -516,8 +516,8 @@ async def test_sign_up_posts_its_welcome_on_the_league_lane(tmp_path):
 
 async def test_sign_up_s_channel_is_seen_only_by_the_driver_and_both_staff_tiers(tmp_path):
     """Kimi presses Sign Up and the queue runs. His channel is named for him, ending
-    "-signup", and is created hidden from everyone but Kimi, the league's interaction role and
-    its league admin role, so a league admin without the interaction role still sees the signup
+    "-signup", and is created hidden from everyone but Kimi, the league's manager role and
+    its league admin role, so a league admin without the manager role still sees the signup
     they are entitled to approve (#116)."""
     league = await _league(tmp_path)
     [roles] = await league.rows(

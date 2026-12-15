@@ -196,7 +196,7 @@ class WizardService:
         from it, and no overwrite is made for it, the staff roles alone seeing the channel.
 
         Visible to the driver, the bot, and both tiers of the league. The admin review panel
-        is posted into this channel, so a league admin who does not also hold the interaction
+        is posted into this channel, so a league admin who does not also hold the manager
         role would otherwise be unable to see the signup they are entitled to approve
         (issue #116).
         """

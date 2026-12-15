@@ -349,7 +349,7 @@ async def _may_review_signup(interaction: discord.Interaction, config: "ConfigSe
     approving their own signup. It is not a formality.
 
     It used to admit Discord's Manage Guild permission, a level the two-tier model has no
-    room for, and it read the interaction role by hand. Both are now one question asked of
+    room for, and it read the manager role by hand. Both are now one question asked of
     `is_league_manager`, so the button and the commands agree by construction rather than by
     two implementations happening to match.
 
@@ -369,7 +369,7 @@ async def _may_review_signup(interaction: discord.Interaction, config: "ConfigSe
 class AdminReviewView(LeagueView):
     """Approve / Request Changes / Reject buttons for admin signup review (T031).
 
-    Restricted to the league manager tier — the interaction role, or the league admin role.
+    Restricted to the league manager tier — the manager role, or the league admin role.
     First action wins; subsequent interactions receive an ephemeral error.
     FR-039, A-004.
     """

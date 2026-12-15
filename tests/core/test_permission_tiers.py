@@ -9,7 +9,7 @@ holding nothing at all — which is the whole point of separating what somebody 
 Discord server from what they may do to a racing league.
 
 **The higher tier carries the lower.** A league admin runs a league manager's command
-without also holding the interaction role. Under the guard this replaced they were refused,
+without also holding the manager role. Under the guard this replaced they were refused,
 because the check read the role and a Discord permission is not a role.
 
 **An unconfigured admin role refuses rather than falls back.** Every server configured

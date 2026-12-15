@@ -65,7 +65,7 @@ def _interaction() -> MagicMock:
     interaction = MagicMock()
     interaction.guild_id = 1
     interaction.channel_id = CHANNEL
-    # The tier guard admits a Member holding the interaction role, in the interaction
+    # The tier guard admits a Member holding the manager role, in the interaction
     # channel, and nothing else — so the user has to satisfy both for the command body to
     # be reached at all.
     interaction.user = MagicMock(spec=discord.Member)

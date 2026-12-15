@@ -6,7 +6,7 @@ the only thing standing between a driver and approving their own signup. The cog
 says as much: "It is not a formality."
 
 **The permission check is tested first and hardest.** It used to admit Discord's Manage Guild
-permission — a level the two-tier model has no room for — and read the interaction role by
+permission — a level the two-tier model has no room for — and read the manager role by
 hand; both are now one question asked of `is_league_manager`, so the buttons and the commands
 agree by construction rather than by two implementations happening to match.
 
@@ -31,7 +31,7 @@ it is built (A23). Approve asks `signup.approve` of it; the reason typed after R
 interaction; the driver's status, the notice in their channel and the reason's deletion are done
 when the queue reaches them. These tests drive the panel through a real queue: the league is
 `tests/signup/test_review_changes.py`'s, Kimi (105) awaiting approval in his signup channel
-(6405), manager 77 holding the interaction role.
+(6405), manager 77 holding the manager role.
 """
 from __future__ import annotations
 

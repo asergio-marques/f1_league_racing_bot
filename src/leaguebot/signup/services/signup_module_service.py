@@ -86,7 +86,7 @@ def _listing_order(pair: tuple[dict[str, Any], aiosqlite.Row | None]) -> tuple[A
 def _league_roles(
     guild: discord.Guild, league: "ServerConfig | None"
 ) -> tuple[discord.Role | None, discord.Role | None, discord.Role | None]:
-    """The league's interaction role, league admin role and base role as the server holds them,
+    """The league's manager role, league admin role and base role as the server holds them,
     each None where the league has set none or the role is gone. *league* is None where the
     server is not configured, and the roles are then not read."""
     manager_role = guild.get_role(league.manager_role_id) if league else None
@@ -107,10 +107,10 @@ def signup_channel_overwrites(
     """Who may see the signup channel, as `/signup channel` sets it.
 
     Nobody but the bot, the league's base role (which may read and use commands but not write)
-    and its interaction role and league admin role (which may read and write). A league admin
+    and its manager role and league admin role (which may read and write). A league admin
     holds the league manager tier within their own, so a channel opened to one tier and not the
     other would show them a signup they may action and no way to read it (issue #116): the admin
-    role gets the interaction role's sight, skipped where the league has set none. The base role
+    role gets the manager role's sight, skipped where the league has set none. The base role
     is the league's, not this module's (issue #276). *league* is None where the server is not
     configured, and the roles are then not read.
 
@@ -142,7 +142,7 @@ def signup_channel_narrowed(
     guild: discord.Guild, league: "ServerConfig | None"
 ) -> dict[discord.Role, discord.PermissionOverwrite]:
     """What switching the module off sets on the signup channel, from the same role reads as
-    `signup_channel_overwrites`: each of the interaction role and the league admin role, where the
+    `signup_channel_overwrites`: each of the manager role and the league admin role, where the
     league has set it and it is on the server, is allowed View Channel and Use Application
     Commands, and **has Send Messages taken off** (unset, not denied; a `PermissionOverwrite`
     cannot say "unset" in a value, so the job that applies these (`narrow_overwrites`) unsets it

@@ -228,7 +228,7 @@ def test_the_approval_gate_returns_rather_than_merely_reporting():
 # has reviewed — so the button stands for five minutes and is then deleted (2026-09-07).
 #
 # The message is public, which is what makes the access check load-bearing rather than
-# decorative: a league manager holding only the interaction role may run `/season placements-review`,
+# decorative: a league manager holding only the manager role may run `/season placements-review`,
 # and anyone who can read the channel can see the button they post.
 
 

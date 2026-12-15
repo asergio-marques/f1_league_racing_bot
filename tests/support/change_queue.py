@@ -62,7 +62,7 @@ SERVER_ID = 12408
 INTERACTION_CHANNEL_ID = 100
 LOG_CHANNEL_ID = 101
 MEMBER_ID = 4242
-#: The league's two tier roles: the interaction role is the league manager's.
+#: The league's two tier roles: the manager role is the league manager's.
 MANAGER_ROLE_ID = 900
 ADMIN_ROLE_ID = 901
 
@@ -783,7 +783,7 @@ def member(member_id: int = MEMBER_ID, display_name: str = "Admin",
 def tier_member(tier: str | None, *, member_id: int = MEMBER_ID, display_name: str = "Admin",
                 name: str = "Admin#0001") -> Any:
     """A member of the league's server holding the league admin role (*tier* "admin"), the league
-    manager's interaction role ("manager"), or neither (None)."""
+    manager's manager role ("manager"), or neither (None)."""
     held = {"admin": [ADMIN_ROLE_ID], "manager": [MANAGER_ROLE_ID], None: []}[tier]
     person = MagicMock(spec=discord.Member)
     person.id = member_id

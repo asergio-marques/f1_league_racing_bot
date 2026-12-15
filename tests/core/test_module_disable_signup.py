@@ -23,7 +23,7 @@ channel a league has since repurposed.
 **The switch-off narrows the overwrites, by a job after it** (`narrow_overwrites`, planned by
 `switch_off`, so a switch-off that is refused or discarded leaves the channel as the module needs
 it; #800, decided 2026-12-05). `/signup channel` sets five: everyone, the bot, the base role, the
-interaction role and, since #116, the league admin role. Only the last two change: each keeps View
+manager role and, since #116, the league admin role. Only the last two change: each keeps View
 Channel and Use Application Commands and is no longer given Send Messages. @everyone's deny, the
 bot's own view and the base role's overwrite stand, so the channel stays hidden and the bot can
 still see it when the module comes back on. Anything a league set by hand on the channel stays,
@@ -379,7 +379,7 @@ async def test_the_channel_is_kept_and_its_permissions_narrowed(tmp_path):
     """The configuration row names the signup channel (620) with the window closed. Once the
     switch-off has run, the row still stands and still names 620, and the acknowledgement says the
     channel, time slots and question settings are kept, that the channel stays hidden as it was,
-    and that the interaction role and the league admin role are no longer given Send Messages
+    and that the manager role and the league admin role are no longer given Send Messages
     there until the module is switched on again. Which permissions change is pinned by
     `test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_roles_posting`."""
     league = await _league(tmp_path)
@@ -629,7 +629,7 @@ def _cleared(channel: Any) -> list[Any]:
 
 
 def _narrowed(*, league_own: bool = False) -> discord.PermissionOverwrite:
-    """What the switch-off leaves the interaction role and the league admin role on the signup
+    """What the switch-off leaves the manager role and the league admin role on the signup
     channel: View Channel and Use Application Commands allowed, Send Messages unset, and, where
     *league_own*, the Add Reactions the league set by hand beside them."""
     overwrite = _league_own() if league_own else discord.PermissionOverwrite()
@@ -641,10 +641,10 @@ async def test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_rol
     tmp_path
 ):
     """The base role is 3001, and the signup channel (620) stands as `/signup channel` set it, with
-    the Add Reactions the league set by hand for its interaction role beside the bot's. Manager 77
+    the Add Reactions the league set by hand for its manager role beside the bot's. Manager 77
     switches signup off: nothing on 620 changes until the queue runs. Once the switch-off's
     `narrow_overwrites` job has run, after `switch_off` and not before, @everyone's, the bot's and
-    the base role's overwrites are untouched; the interaction role is left View Channel and Use
+    the base role's overwrites are untouched; the manager role is left View Channel and Use
     Application Commands allowed with Send Messages unset and its Add Reactions kept, and the
     league admin role the same without Add Reactions."""
     from leaguebot.signup.services.signup_module_service import signup_channel_overwrites
@@ -679,7 +679,7 @@ async def test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_rol
 
 async def test_a_league_admin_role_that_has_been_deleted_is_stepped_over(tmp_path):
     """The league's admin role has been deleted from the server, its overwrite on the signup
-    channel (620) with it. Manager 77 switches signup off and the queue runs: the interaction role
+    channel (620) with it. Manager 77 switches signup off and the queue runs: the manager role
     alone is narrowed, to View Channel and Use Application Commands allowed with Send Messages
     unset, and nothing else on 620 is changed."""
     league = await _league(tmp_path)
@@ -696,7 +696,7 @@ async def test_a_league_admin_role_that_has_been_deleted_is_stepped_over(tmp_pat
 
 
 async def test_a_server_with_no_configuration_row_narrows_nothing(tmp_path):
-    """The interaction role and the league admin role come from the server config, and a server
+    """The manager role and the league admin role come from the server config, and a server
     without one is a broken state that must not stop the module being disabled: the switch-off
     runs, nothing on the signup channel (620) is changed, and the module is off."""
     league = await _league(tmp_path)
@@ -741,7 +741,7 @@ async def test_a_permissions_failure_does_not_fail_the_disable(tmp_path, open_wi
     the manager is answered with an under-way line, the module still on; once the queue has run,
     the module is off and the acknowledgement says it is disabled; the acknowledgement and a log
     line name the signup channel (620) and say to remove Send Messages there by hand, the
-    acknowledgement's notice saying that Send Messages could not be taken off the interaction role
+    acknowledgement's notice saying that Send Messages could not be taken off the manager role
     or the league admin role there. That line is a notice beside the switch-off's Success line,
     never an Incomplete of its own: after the Success line with the window closed, and before it
     with the window open, where narrowing the permissions runs ahead of the line that records the
@@ -1153,7 +1153,7 @@ async def test_signup_switched_off_and_on_again_comes_back_on_with_the_bot_still
     switches signup off through the queue; otherwise signup is already off and the league has
     cleared every overwrite on 620 by hand. Manager 77 then switches signup on and the queue runs:
     signup is on at the first attempt, and 620 holds each permission `/signup channel` sets on top
-    of what stood: as the switch-off left it, the interaction role and the league admin role keep
+    of what stood: as the switch-off left it, the manager role and the league admin role keep
     the Use Application Commands it gave them beside the View Channel and Send Messages the
     switch-on gives back; cleared by hand, exactly what `/signup channel` sets."""
     league = await _league(tmp_path)

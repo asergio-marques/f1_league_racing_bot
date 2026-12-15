@@ -13,7 +13,7 @@ queue's to stop on (`test_hub_service.py`), never a line the toggle writes.
 
 **The permissions follow the roles.** The hub is seen by the base role (or everyone, where none
 is set) and by both tier roles, so changing any of the three sets them again. The driver role
-and the channel settings name nobody the hub cares about. The interaction role, the league
+and the channel settings name nobody the hub cares about. The manager role, the league
 admin role and the base role are core `Setting`s on the change queue (#283, S13a and S13b): each
 sets the permissions again from an `After` step its save plans, once the queue has saved the role,
 never from the command. A refusal Discord returns there is logged as "Hub permissions not updated",
@@ -276,7 +276,7 @@ def _hub(*, edit_raises: BaseException | None = None) -> MagicMock:
 
 def _hub_guild(hub: MagicMock) -> MagicMock:
     """The league's server, as `test_hub_service._guild` builds it: it finds the hub *hub*, and
-    the interaction role (900), the league admin role (902) and `NEW_ROLE`."""
+    the manager role (900), the league admin role (902) and `NEW_ROLE`."""
     known = {role_id: _role(role_id) for role_id in (900, 902, NEW_ROLE)}
     guild = MagicMock()
     guild.get_channel = MagicMock(side_effect=lambda cid: hub if cid == HUB else None)
@@ -397,7 +397,7 @@ async def test_the_driver_role_leaves_the_hub_s_permissions_alone(db_path):
 async def test_a_role_setting_sets_the_hub_s_permissions_again_as_its_follow_on(
     db_path, attribute, column, command
 ):
-    """The league's hub is set; an administrator sets the interaction role, or the league admin
+    """The league's hub is set; an administrator sets the manager role, or the league admin
     role, or a manager the base role, to role 5150. The command sets no permission itself: the
     hub is untouched while the setting waits on the queue. Once the queue has run it, the hub's
     permissions have been set once, and they name the new role."""
@@ -443,14 +443,14 @@ _BASE_ROLE = ("handle_base_role", "base_role_id", "/bot base-role", "Base role",
 async def test_hub_permissions_that_fail_after_a_role_setting_leave_it_saved(
     db_path, setting, fault, raised
 ):
-    """The league's hub is set; an administrator sets the interaction role, or a manager the base
+    """The league's hub is set; an administrator sets the manager role, or a manager the base
     role, to role 5150, and setting the hub's permissions again fails once the queue has saved
     it: Discord refuses the edit (*refused*), or it raises (*raises*). Either way the role is
     saved and the queue is not stopped. A refusal keeps the success reply, and the log channel
     gets the success line, then a line naming the member, the command and the refusal. A raise
     adds to the reply that the permissions could not be updated, and the log channel gets the
     success line, then the queue's failure line naming the kind of fault. The success line names
-    the setting in words and gives the role it replaced: interaction role 900, and no base role
+    the setting in words and gives the role it replaced: manager role 900, and no base role
     (#803)."""
     from tests.support.change_queue import run_queue, stopped_job
     from tests.support.settings_league import last_said

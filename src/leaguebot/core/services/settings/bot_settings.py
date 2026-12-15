@@ -41,7 +41,7 @@ follow from it.
 
 **A role setting sets the hub's permissions again as its own follow-on**
 (`hub_service.hub_refresh_after` does not fit here: it asks the hub's *panel* to be refreshed,
-never its permissions). The hub is seen by the interaction role, the league admin role and the
+never its permissions). The hub is seen by the manager role, the league admin role and the
 base role (`hub_service.apply_hub_permissions`), so changing any of the three sets them again
 once the role is saved, from an `After` step the save plans, never from the command.
 
