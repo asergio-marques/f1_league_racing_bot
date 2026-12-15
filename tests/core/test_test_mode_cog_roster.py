@@ -236,8 +236,6 @@ _SIGNUPS_OPEN = (
     "after `/signup close`."
 )
 
-_NOT_YET_REFUSED = "#862: the switch is not yet refused while signups are open"
-
 #: The season stages with no signup window open, None for no season at all.
 _OUTSIDE_A_WINDOW = [
     pytest.param(None, id="no season"),
@@ -511,7 +509,6 @@ class TestTheNationalityCommand:
         pytest.param(SeasonStage.SIGNUPS, id="signups"),
         pytest.param(SeasonStage.ONGOING_SIGNUPS, id="ongoing signups"),
     ])
-    @pytest.mark.xfail(strict=True, reason=_NOT_YET_REFUSED)
     async def test_it_is_refused_while_signups_are_open(self, league, stage):
         """The server is in test mode with nationality on, and the season is in Signups, or in
         Ongoing, signups open. Admin (77) runs the command. They are refused at once, in one reply
@@ -538,7 +535,6 @@ class TestTheNationalityCommand:
         pytest.param(_test_mode_turned_off, _REFUSAL, 0, id="test mode turned off"),
         pytest.param(
             _signups_opened, _SIGNUPS_OPEN, 1, id="signups opened",
-            marks=pytest.mark.xfail(strict=True, reason=_NOT_YET_REFUSED),
         ),
     ])
     async def test_it_is_refused_as_it_starts_where_its_ground_moved(

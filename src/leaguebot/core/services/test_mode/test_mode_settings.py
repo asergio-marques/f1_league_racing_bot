@@ -17,9 +17,12 @@ save replaces is read in the save, never at the ask, so a change that finds the 
 where it was asked is answered "Nothing changed" and its audit entry is never written; one that
 moves it records what it truly replaced.
 
-**Test mode is judged at the ask and again as the change starts** (the setting's `check`, in the
-command's own words), since test mode may be turned off while the change waits: a server with no
-configuration is refused alike.
+**Test mode, and the season's stage, are judged at the ask and again as the change starts** (the
+setting's `check`, in the command's own words), since test mode may be turned off, or a signup window
+opened, while the change waits: a server with no configuration is refused alike. The switch is refused
+while a signup window is open, so that every driver signing up in one window is asked the same
+questions; it is free at any other time. The window is read as core's own season stage
+(`SIGNUPS_OPEN_STAGES`), which moves in the same save as the window, so core reaches no module for it.
 
 **The save writes the switch and its audit entry, together**, the audit entry stamped by the
 queue's clock.
@@ -32,6 +35,10 @@ from typing import TYPE_CHECKING, Any
 
 import aiosqlite
 
+from leaguebot.core.services.seasons.season_lifecycle_service import (
+    SIGNUPS_OPEN_STAGES,
+    live_season_stage,
+)
 from leaguebot.framework.models.change import AuditRecord, Verdict
 from leaguebot.framework.services.queue.change_types import CheckContext
 from leaguebot.framework.services.queue.setting_change import Saved, Setting
@@ -42,6 +49,13 @@ if TYPE_CHECKING:
 
 #: What the command tells a member outside test mode, and a server with no configuration.
 NOT_IN_TEST_MODE = "⛔ This command is only available when test mode is enabled."
+
+#: What the command tells a member while a signup window is open.
+SIGNUPS_OPEN = (
+    "⛔ Test-mode nationality cannot be changed while signups are open, so that every driver "
+    "signing up in one window is asked the same questions. Change it before `/signup open` or "
+    "after `/signup close`."
+)
 
 #: The switch's column, which is also the key its audit entry's values carry.
 _COLUMN = "test_mode_nationality_required"
@@ -61,10 +75,13 @@ def _words(on: bool) -> str:
 def test_mode_nationality_setting(*, config: "ConfigService") -> Setting:
     """The switch's setting, *config* reading test mode and writing the switch."""
 
-    async def check(_ctx: CheckContext) -> Verdict:
+    async def check(ctx: CheckContext) -> Verdict:
         server = await config.get_server_config()
         if server is None or not server.test_mode_active:
             return Verdict.refuse(NOT_IN_TEST_MODE)
+        live = await live_season_stage(ctx.db_path)
+        if live is not None and live[1] in SIGNUPS_OPEN_STAGES:
+            return Verdict.refuse(SIGNUPS_OPEN)
         return Verdict.go()
 
     async def save(db: aiosqlite.Connection, payload: dict[str, Any]) -> Saved:
