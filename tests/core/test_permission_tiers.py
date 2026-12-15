@@ -589,6 +589,8 @@ async def test_a_refused_view_is_not_recorded(member, channel_id, caplog):
     assert line.startswith("⛔ `/track add` refused for Alex (<@7>) — ")
 
 
+@pytest.mark.xfail(strict=True, reason="#717: /test-mode review is still a view command, which "
+                   "the list no longer names")
 def test_the_view_commands_are_marked_as_changing_nothing():
     """Exactly the view, list and preview commands carry the mark, and no acting command does.
 
@@ -603,7 +605,6 @@ def test_the_view_commands_are_marked_as_changing_nothing():
         "weather config view",
         "track list",
         "season status",
-        "test-mode review",
         "test-mode backup status",
         "test-mode roster list",
         "results config list",

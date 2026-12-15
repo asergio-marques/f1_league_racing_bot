@@ -83,7 +83,6 @@ LEAGUE_ADMIN_COMMANDS: dict[str, str] = {
     # The whole of test mode.
     "test-mode toggle": ADMIN,
     "test-mode advance": ADMIN,
-    "test-mode review": ADMIN,
     "test-mode nationality": ADMIN,
     "test-mode set-former-driver": ADMIN,
     "test-mode roster add": ADMIN,
@@ -149,13 +148,23 @@ def _every_command() -> dict[str, list[app_commands.Command]]:
 
 COMMANDS = _every_command()
 
+#: The register no longer names `/test-mode review`, which #717 retires: until the command goes,
+#: it sits at a tier the register does not give it.
+_REVIEW_RETIRED = (
+    "#717: /test-mode review is still a command, at a tier the register no longer names"
+)
+
 
 def test_the_cogs_declare_commands_at_all():
     """A guard on the guard: an import that quietly found nothing would pass everything."""
     assert len(COMMANDS) > 100
 
 
-@pytest.mark.parametrize("name", sorted(COMMANDS))
+@pytest.mark.parametrize("name", [
+    pytest.param(name, marks=pytest.mark.xfail(strict=True, reason=_REVIEW_RETIRED))
+    if name == "test-mode review" else name
+    for name in sorted(COMMANDS)
+])
 def test_every_command_sits_at_the_tier_the_register_gives_it(name):
     """Every command of the name, the member `/driver` and `/signup` and their test-mode variants
     alike."""
@@ -207,6 +216,7 @@ def test_only_the_setup_commands_and_the_factory_reset_run_outside_the_interacti
     ]
 
 
+@pytest.mark.xfail(strict=True, reason=_REVIEW_RETIRED)
 def test_the_tiers_divide_as_the_register_says():
     """The headline split, so a wholesale drift shows up as one failure rather than many.
 

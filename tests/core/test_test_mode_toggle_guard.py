@@ -58,12 +58,17 @@ ACTOR_ID = 77
 NAMED = f"Admin (`<@{ACTOR_ID}>`)"
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
 
+#: Why the enabling reply is not yet the one #717 gives it.
+_REPLY_NOT_REWORDED = (
+    "#717: the enable reply still points to `/test-mode review`, not `/season status`"
+)
+
 #: The audit entry's change type.
 AUDIT_TYPE = "TEST_MODE_SET"
 
 ENABLED = (
     "✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or "
-    "`/test-mode review` to inspect season status."
+    "`/season status` to see where each round stands."
 )
 DISABLED = (
     "✅ Test mode **disabled**. "
@@ -212,6 +217,7 @@ def _as_naive(stamp: str) -> datetime:
 
 
 class TestEnabling:
+    @pytest.mark.xfail(strict=True, reason=_REPLY_NOT_REWORDED)
     async def test_a_clean_server_may_enter_test_mode(self, cog, db_path):
         """The server is not in test mode, season 3 is in Configuration and the server holds no
         points configuration, and the queue's clock is five minutes on from `NOW` when it runs.
@@ -261,6 +267,7 @@ class TestEnabling:
         ) == [(season_id, "Half Points"), (season_id, "Standard")]
         assert await stopped_job(db_path) is None
 
+    @pytest.mark.xfail(strict=True, reason=_REPLY_NOT_REWORDED)
     async def test_a_server_holding_a_points_configuration_enters_test_mode_with_none_seeded(
         self, cog, db_path
     ):
