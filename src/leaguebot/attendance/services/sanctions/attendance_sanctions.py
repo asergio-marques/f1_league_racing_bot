@@ -136,17 +136,39 @@ async def owed_sanctions(
         return await _owed_from_totals_on(db, totals, division_id, season_id)
 
 
+def sanction_owed(
+    total: int | None, *, reserve: bool, autoreserve_threshold: int | None,
+    autosack_threshold: int | None,
+) -> SanctionKind | None:
+    """The sanction a driver's *total* owes, None where it owes none: the one place the rule of
+    who is owed is written.
+
+    A threshold of 0 or None is off, and no total is nought. A total at the autosack threshold
+    owes `SanctionKind.AUTOSACK`, whether the driver is a *reserve* (in the division's Reserve
+    team) or not, and it supersedes the autoreserve (FR-025). Otherwise a total at the
+    autoreserve threshold owes `SanctionKind.AUTORESERVE` to a driver who is not a reserve; one
+    already in the Reserve team is passed over for it without a word (FR-026). It holds no
+    record of an earlier move: a driver already moved to Reserve is judged like any other.
+    """
+    total = total or 0
+    if autosack_threshold and total >= autosack_threshold:
+        return SanctionKind.AUTOSACK
+    if autoreserve_threshold and total >= autoreserve_threshold and not reserve:
+        return SanctionKind.AUTORESERVE
+    return None
+
+
 async def _owed_from_totals_on(
     db, totals: dict[int, int], division_id: int, season_id: int
 ) -> tuple[list[dict], list[tuple[int, int]]]:
     """Who of the division's full-time drivers *totals* (profile id to total) puts over a
     threshold, as `owed_sanctions` gives it: the candidates and the signed-off passed over.
 
-    Autosack supersedes autoreserve (FR-025), a driver in the Reserve team is passed over
-    without a word (FR-026), and a driver over the autosack threshold who is signed off is set
-    apart, not sanctioned. Both lists are empty where no threshold is set (FR-027). Reads only:
-    the one rule of who is owed, whether the totals are the stored ones or a projection's
-    (`sanction_warnings`).
+    `sanction_owed` decides what each total owes (autosack supersedes autoreserve, FR-025), a
+    driver in the Reserve team is passed over without a word (FR-026), and a driver over the
+    autosack threshold who is signed off is set apart, not sanctioned. Both lists are empty
+    where no threshold is set (FR-027). Reads only: the one rule of who is owed, whether the
+    totals are the stored ones or a projection's (`sanction_warnings`).
     """
     autoreserve_threshold, autosack_threshold = await _thresholds_on(db)
     if not autoreserve_threshold and not autosack_threshold:
@@ -162,7 +184,11 @@ async def _owed_from_totals_on(
     for driver in placed:
         profile_id = driver.profile_id
         total = totals[profile_id] or 0
-        if autosack_threshold and total >= autosack_threshold:
+        kind = sanction_owed(
+            total, reserve=driver.is_reserve, autoreserve_threshold=autoreserve_threshold,
+            autosack_threshold=autosack_threshold,
+        )
+        if kind is SanctionKind.AUTOSACK:
             if driver.current_state == "NOT_SIGNED_UP":
                 signed_off.append((profile_id, total))
                 continue
@@ -178,11 +204,7 @@ async def _owed_from_totals_on(
                     if other != division_id
                 ],
             })
-            continue  # autosack supersedes autoreserve (FR-025)
-        if autoreserve_threshold and total >= autoreserve_threshold:
-            # A driver placed in the division but not in its Reserve team is owed the move;
-            # one the division's own Reserve team already holds is skipped (FR-026), which
-            # the filter above has already left out.
+        elif kind is SanctionKind.AUTORESERVE:
             owed.append({
                 "driver_profile_id": profile_id,
                 "driver_user_id": driver.discord_user_id,
