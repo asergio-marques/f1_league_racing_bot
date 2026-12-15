@@ -17,7 +17,7 @@ from datetime import datetime
 
 import aiosqlite
 
-from leaguebot.framework.db.database import get_connection, tuple_rows_in
+from leaguebot.framework.db.database import tuple_rows_in
 from leaguebot.core.models.round import Round, RoundFormat
 from leaguebot.weather.models.weather_config import WeatherWindows
 from leaguebot.weather.services.forecast_leads import forecast_moments
