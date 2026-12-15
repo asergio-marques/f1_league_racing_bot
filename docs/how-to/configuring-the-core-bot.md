@@ -77,8 +77,8 @@ If somebody else hosts the bot for you, you need their help for those three step
 Four decisions, and they shape everything after:
 
 | What you set | What it means |
+|---|---|
 | **Manager role** | The role a league manager holds, which a person must hold to command the bot at all |
-| **Manager role** | The role a person must hold to command the bot at all |
 | **League admin role** | The role a person must hold to govern the bot, and to do anything that cannot be undone |
 | **Interaction channel** | The **only** channel the bot accepts commands in |
 | **Log channel** | Where the bot explains itself — what it worked out, what it could not find, why something fell back |
