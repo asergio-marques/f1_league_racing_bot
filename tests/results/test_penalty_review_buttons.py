@@ -387,14 +387,18 @@ async def test_a_staged_list_is_confirmed_before_it_is_cleared():
 
 
 async def test_the_confirmation_says_what_will_happen_to_the_round():
+    """The question names the act's button and Keep it, and says that pressing the act discards
+    the staged penalties and finalises the round without any, word for word."""
     view = PenaltyReviewView(_state(staged=[_penalty()]))
     interaction = _interaction()
 
     await _press(view, "no_penalties_btn", interaction)
 
-    replied = _replied(interaction)
-    assert "discard" in replied
-    assert "without any penalties" in replied
+    assert _replied(interaction) == (
+        "⚠️ You have **1** staged penalty(ies). "
+        "Pressing **🗑️ Clear and proceed with no penalties** will discard all of them "
+        "and finalise the round without any penalties. **Keep it** leaves them staged."
+    )
 
 
 # ---------------------------------------------------------------------------

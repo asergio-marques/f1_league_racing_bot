@@ -1188,7 +1188,7 @@ class PenaltyReviewView(LeagueView):
             await interaction.response.send_message(
                 f"⚠️ You have **{len(self.state.staged)}** staged penalty(ies). "
                 "Pressing **🗑️ Clear and proceed with no penalties** will discard all of them "
-                "and finalize the round without any penalties. **Keep it** leaves them staged.",
+                "and finalise the round without any penalties. **Keep it** leaves them staged.",
                 view=view,
                 ephemeral=True,
             )

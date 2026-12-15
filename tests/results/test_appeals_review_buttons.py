@@ -626,9 +626,12 @@ async def test_the_confirmation_says_what_clearing_would_do(tmp_path):
     with _manager():
         await _press(view, "no_changes_btn", interaction)
 
-    replied = _replied(interaction)
-    assert "discard all of them" in replied
-    assert "without any appeal corrections" in replied
+    assert _replied(interaction) == (
+        "⚠️ You have **1** staged correction(s). "
+        "Pressing **🗑️ Clear and proceed with no corrections** will discard all of them "
+        "and finalise the round without any appeal corrections. **Keep it** leaves them "
+        "staged."
+    )
 
 
 # ---------------------------------------------------------------------------
