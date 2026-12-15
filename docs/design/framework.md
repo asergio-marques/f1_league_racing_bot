@@ -174,6 +174,11 @@ each pinned by a test in
   *Rejected:* asking the change ahead first and taking it back on a refusal, which a stop between
   the two would leave queued and carried out (`ask_after`'s docstring;
   `tests/framework/test_change_queue_ask_after.py`).
+- **A request can be judged without being asked** (`ChangeQueue.refused_now`): its check is run
+  now, a refusal is told and logged as `ask` would, and nothing is saved, so that a command offering
+  a panel refuses before the panel and asks only at the press, where the check runs again. It does
+  not wait for the hold, since it reads and writes no lane, and the press's ask still waits
+  (`refused_now`'s docstring).
 - **A kept reply is the same entry held in memory**, let go once it can no longer be updated.
   *Rejected:* a second table of replies (`ChangeQueue.keep_reply`'s docstring;
   `test_a_kept_reply_no_later_change_takes_over_is_let_go_once_it_cannot_be_updated`).
@@ -520,23 +525,26 @@ records as lapsed though the confirmation was answered, and its stop notice says
 (`Step.discard_warning`); a discarded lapse job leaves its rows, since the Discard does not run its
 save, and the next start records them, the core specification's "When the bot stops" saying the
 same. `ChangeType.bookkeeping` keeps the three notes out of the queue's repeat check. A pack
-clears the table in its one transaction, and a restore in `empty_queue_in`'s one commit. *Rejected:* a write made off the
-queue, which would be a further exception to "every write is a change"; a timer in memory, which a
-restart drops unrecorded. A panel whose act ends the queue's own record (a pack, a factory reset)
-ends with `end(note=False)`, so that it asks no end note into a database the act has cleared or
-replaced; and `pending_job_on` and `drop_queued_on` take the keys of the open notes a pack passes
-over and drops (`architecture.md`, the exceptions to the queue).
+clears the table in its one transaction, and a restore in `empty_queue_in`'s one commit. A panel
+whose act ends the queue's own record (a pack, a factory reset) ends with `end(note=False)`, so that
+it asks no end note into a database the act has cleared or replaced; and `pending_job_on` and
+`drop_queued_on` take the keys of the open notes a pack passes over and drops, a note still queued
+and not stopped, since a stopped job holds its lane whatever is passed over (`architecture.md`, the
+exceptions to the queue). *Rejected:* a write made off the queue, which would be a further exception
+to "every write is a change"; a timer in memory, which a restart drops unrecorded.
 
 **A panel whose buttons are the act's and "Keep it" is a `ConfirmOrKeepView`; where the press asks
 the queue one change it is an `AskOnConfirmView`** (`one_shot_view.py`). They hold the pair every
 such panel would otherwise write by hand (check who pressed, claim, close, ask the queue, record the
 cancel), so that a fix to the pair is made once. What the act's button and "Keep it" read and do is
 the core specification's "The record of what changed"; an `AskOnConfirmView` asks the change through
-the press, so that the queue's acknowledgement and the outcome land on the panel. The log lines of a
-cancel and of a lapse are written by `_record_cancel` and `_record_lapse`, which a panel with no log
-channel to write to replaces. Where the press carries out its act itself and asks no change, the
-panel subclasses `ConfirmOrKeepView` with its own `_on_confirm`, as the pack's and the reset's do.
-Every other panel keeps its own pair as a `OneShotView`.
+the press, so that the queue's acknowledgement and the outcome land on the panel. The command that
+offers one first asks `ChangeQueue.refused_now`, so that a request the check refuses is refused
+before any panel is offered, and the press's ask judges it again. The log lines of a cancel and of
+a lapse are written by `_record_cancel` and `_record_lapse`, which a panel with no log channel to
+write to replaces. Where the press carries out its act itself and asks no change, the panel
+subclasses `ConfirmOrKeepView` with its own `_on_confirm`, as the pack's and the reset's do. Every
+other panel keeps its own pair as a `OneShotView`.
 
 **A press no view answers is answered by the view store** (`framework/utils/leftover_press.py`). A
 one-shot panel stops once answered and every view is lost at a restart, so a button outlives its
