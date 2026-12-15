@@ -53,6 +53,7 @@ from leaguebot.core.models.round import (
     stored_scheduled_at,
     utc_text,
 )
+from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.rounds import track_service
 from leaguebot.framework.services.queue.change_types import (
     ChangeType,
@@ -168,8 +169,10 @@ def _add_check(
         """The refusals, in the order they come, each read from the database."""
         payload = ctx.payload
         season = await seasons.get_setup_season()
-        if season is None:
-            return Verdict.refuse(NO_SETUP)
+        if season is None or season.stage is not SeasonStage.PLACEMENTS:
+            return Verdict.refuse(
+                f"❌ `{COMMAND}` can only be used while the season is in placements."
+            )
 
         try:
             fmt = RoundFormat(str(payload["format"]).upper())

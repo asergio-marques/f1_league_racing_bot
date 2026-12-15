@@ -201,7 +201,6 @@ async def test_a_failed_round_save_adds_nothing(tmp_path):
             "the-setup-deleted",
             "❌ `/round add` can only be used while the season is in placements.",
             id="the-setup-gone-by-the-time-it-runs",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a round add with no season still sends the league to /season setup"),
         ),
         pytest.param(
             "the-calendar-full",
@@ -394,25 +393,21 @@ _OVERFLOW = (
             {"setup": False}, {},
             "❌ `/round add` can only be used while the season is in placements.",
             id="no_season_being_set_up",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a round add with no season still sends the league to /season setup"),
         ),
         pytest.param(
             {"raced": True}, {},
             "❌ `/round add` can only be used while the season is in placements.",
             id="a_season_being_raced",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a round add in a raced season still sends the league to /season setup"),
         ),
         pytest.param(
             {"stage": "SIGNUPS"}, {},
             "❌ `/round add` can only be used while the season is in placements.",
             id="a_season_still_in_signups",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a round command before placements is not yet refused for the stage"),
         ),
         pytest.param(
             {"stage": "SIGNUPS"}, {"format": "WET"},
             "❌ `/round add` can only be used while the season is in placements.",
             id="a_season_still_in_signups_and_an_invalid_format",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a round command before placements is not yet refused for the stage"),
         ),
         pytest.param(
             {}, {"format": "WET"},
