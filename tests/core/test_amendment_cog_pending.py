@@ -307,15 +307,11 @@ async def test_a_failed_setup_round_amendment_changes_nothing(tmp_path):
             "the-round-deleted",
             "❌ Round 1 not found in division `Pro`.",
             id="the-round-gone-by-the-time-it-runs",
-            marks=pytest.mark.xfail(strict=True, reason="#873: the not-found refusal still names the pending setup"),
-
         ),
         pytest.param(
             "the-division-deleted",
             "❌ Division `Pro` not found in this season.",
             id="the-division-gone-by-the-time-it-runs",
-            marks=pytest.mark.xfail(strict=True, reason="#873: the not-found refusal still names the pending setup"),
-
         ),
         pytest.param(
             "the-setup-deleted",
@@ -551,15 +547,11 @@ async def test_a_setup_round_amended_to_what_stands_changes_nothing(
             {"division_name": "Nowhere", "track": "Silverstone Circuit"},
             "❌ Division `Nowhere` not found in this season.",
             id="an-unknown-division",
-            marks=pytest.mark.xfail(strict=True, reason="#873: the not-found refusal still names the pending setup"),
-
         ),
         pytest.param(
             {"round_number": 9, "track": "Silverstone Circuit"},
             "❌ Round 9 not found in division `Pro`.",
             id="an-unknown-round",
-            marks=pytest.mark.xfail(strict=True, reason="#873: the not-found refusal still names the pending setup"),
-
         ),
         pytest.param(
             {"track": "Nowhere Ring"},

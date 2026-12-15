@@ -198,14 +198,14 @@ def _check(seasons: SeasonService) -> Callable[[CheckContext], Awaitable[Verdict
         )
         if division is None:
             return Verdict.refuse(
-                f"❌ Division `{payload['division_name']}` not found in pending setup."
+                f"❌ Division `{payload['division_name']}` not found in this season."
             )
         held = await seasons.get_division_rounds(division.id)
         rnd = next((r for r in held if r.id == payload["round_id"]), None)
         if rnd is None:
             return Verdict.refuse(
                 f"❌ Round {payload['round_number']} not found in division "
-                f"`{payload['division_name']}` of the pending setup."
+                f"`{payload['division_name']}`."
             )
 
         async with get_connection(ctx.db_path) as db:
