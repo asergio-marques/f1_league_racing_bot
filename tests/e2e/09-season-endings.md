@@ -518,7 +518,7 @@ refused for the tier, for a current season and for the channel; they are not sho
 
 ### Claiming the server again
 
-30. **Do:** `/bot init interaction_role:@League Manager league_admin_role:@League Admin interaction_channel:#bot-commands log_channel:#bot-log`
+30. **Do:** `/bot init manager_role:@League Manager league_admin_role:@League Admin interaction_channel:#bot-commands log_channel:#bot-log`
 
     **Expect:** as `00-base.md` step 4:
     - **Ack:** `Saving the bot configuration`
@@ -539,7 +539,7 @@ refused for the tier, for a current season and for the channel; they are not sho
     - **Reply:**
       ```
       ⚠️ This server is already configured, and `/bot init` runs once.
-      To change a setting use `/bot log-channel`, `/bot interaction-channel`, `/bot interaction-role` and `/bot admin-role`.
+      To change a setting use `/bot log-channel`, `/bot interaction-channel`, `/bot manager-role` and `/bot admin-role`.
       To move the league to another server, use `/bot pack` first.
       ```
       No acknowledgement: the queue refuses it at the ask (`bot_init_change`, `ALREADY_CONFIGURED`).
@@ -678,7 +678,7 @@ server owner's alone, from any channel, and nothing inside the bot can undo it.
     A clean-up of a few hundred recent messages may finish before you can run this; if it has,
     skip the step. If the first command below is not refused, the clean-up had finished: skip the
     second.
-    **Do:** `/bot init interaction_role:@League Manager league_admin_role:@League Admin interaction_channel:#bot-commands log_channel:#bot-log`,
+    **Do:** `/bot init manager_role:@League Manager league_admin_role:@League Admin interaction_channel:#bot-commands log_channel:#bot-log`,
     then `/bot factory-reset`.
 
     **Expect:**
