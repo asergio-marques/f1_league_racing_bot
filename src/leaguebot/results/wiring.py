@@ -238,7 +238,7 @@ def sign_up_to_deletes(bot: "LeagueBot") -> None:
 def sign_up_to_pack(bot: "LeagueBot") -> None:
     """Sign results' clearing of its own rows tied to the server the bot leaves up to the hook the
     bot packed declares, on the pack's connection, inside its one transaction (architecture.md,
-    "The database")."""
+    "The database"). The subscriber hands back the amendment sweep's job id for the pack to keep."""
     from leaguebot.results.services.module import results_purge_service
 
     bot.bot_packed.subscribe(results_purge_service.bot_packed_on)
@@ -739,7 +739,8 @@ async def arm_amendment_sweep(bot: "LeagueBot") -> None:
     only while results is on, and also when results is turned on (`module_on_results`). Armed
     without a setting of its own: the amendment's first stage commits, so a league running the results module at all can
     leave a round half-amended, and the sweep is what makes that recoverable without anybody
-    noticing it happened."""
+    noticing it happened. `/bot pack` keeps it armed (`results_purge_service.bot_packed_on` hands
+    back its id), so `/bot init` on the next server need not arm it again."""
     from leaguebot.results.services.round_amendment.amendment_writes import schedule_amendment_sweep
 
     schedule_amendment_sweep(bot.scheduler_service)
