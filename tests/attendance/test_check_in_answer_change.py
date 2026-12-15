@@ -163,6 +163,7 @@ async def test_an_answer_pressed_before_the_lock_counts_though_it_runs_after(tmp
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="#593: a driver's own press is acknowledged in lower case")
 async def test_an_answer_pressed_after_the_lock_is_refused(tmp_path):
     """Round 3 races in an hour, so its check-in locked an hour ago. Max presses Accept: he is
     first told his answer to round 3's call is being saved, then, as the queue saves it, told the
@@ -174,7 +175,7 @@ async def test_an_answer_pressed_after_the_lock_is_refused(tmp_path):
     await run_queue(league.bot)
 
     ack = acknowledgement(interaction)
-    assert "saving your answer to the check-in call of round 3" in ack
+    assert "⏳ Saving your answer to the check-in call of round 3 of **Pro**." in ack
     assert "The RSVP deadline has passed" not in ack
     assert "The RSVP deadline has passed" in updated_reply(interaction)
     assert await _answer(league, MAX) == "NO_RSVP"
@@ -183,6 +184,7 @@ async def test_an_answer_pressed_after_the_lock_is_refused(tmp_path):
     assert all(row["state"] != "QUEUED" for row in await _answer_changes(league))
 
 
+@pytest.mark.xfail(strict=True, reason="#593: a driver's own press is acknowledged in lower case")
 async def test_an_answer_pressed_after_the_lock_waits_while_the_queue_is_stopped(tmp_path):
     """Round 3 races in an hour, so its check-in locked an hour ago, and the queue is stopped at
     another job. Max presses Accept: he is told at once, privately, that his answer is being
@@ -198,7 +200,7 @@ async def test_an_answer_pressed_after_the_lock_waits_while_the_queue_is_stopped
     await run_queue(league.bot)
 
     ack = acknowledgement(interaction)
-    assert "saving your answer to the check-in call of round 3" in ack
+    assert "⏳ Saving your answer to the check-in call of round 3 of **Pro**." in ack
     assert interaction.response.send_message.await_args.kwargs.get("ephemeral") is True
     assert "The RSVP deadline has passed" not in ack + updated_reply(interaction)
     assert await _kept_presses(league, MAX) == []
@@ -276,6 +278,7 @@ async def test_an_answer_is_acknowledged_privately_and_updated_and_kept_while_th
     assert "Accepted" in updated_reply(interaction)
 
 
+@pytest.mark.xfail(strict=True, reason="#593: the test RSVP acknowledgement is in lower case")
 async def test_test_rsvp_s_entries_are_saved_and_the_call_redrawn_once(tmp_path):
     """Test mode is on. A maintainer (77) submits `/attendance test rsvp`'s form for Pro's round 3
     with two entries: Lewis declines and Max accepts. Nothing is saved or redrawn as the form is
@@ -307,6 +310,9 @@ async def test_test_rsvp_s_entries_are_saved_and_the_call_redrawn_once(tmp_path)
     assert [step["name"] for step in await step_rows(league.db_path, change["id"])] == [
         "save_answers", "redraw",
     ]
+    assert acknowledgement(interaction).startswith(
+        "⏳ Setting 2 test RSVP answer(s) on the check-in call of **Pro**."
+    )
     replied = acknowledgement(interaction) + "\n" + updated_reply(interaction)
     assert "Applied 2 update(s)" in replied
     assert "queue" in replied
