@@ -429,9 +429,9 @@ class TestTheNationalityCommand:
     async def test_the_flip_is_persisted(self, league, stage):
         """The server is in test mode with nationality on, and no signup window is open: there is
         no season, or the season is in Configuration, Waiting, Placements, Ongoing, Ongoing
-        placements or Pending completion. Admin (77) runs the command and the queue runs it: the switch is saved off,
-        with one audit entry beside it recording on → off, naming Admin and no division, stamped
-        with the queue's clock; test mode itself is still on (#862)."""
+        placements or Pending completion. Admin (77) runs the command and the queue runs it: the
+        switch is saved off, with one audit entry beside it recording on → off, naming Admin and no
+        division, stamped with the queue's clock; test mode itself is still on (#862)."""
         await _season_at(league.db_path, stage)
         await _ask_nationality(league, _asks(league))
         await run_queue(league.bot)
