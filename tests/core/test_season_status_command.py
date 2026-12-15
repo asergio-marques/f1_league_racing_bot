@@ -50,6 +50,7 @@ from tests.support.season_status import (
     PASSED_OVER,
     REARM_REMEDY,
     RESULTS,
+    ROUND_START,
     TO_ENTER,
     division_line,
     module_line,
@@ -637,7 +638,8 @@ async def test_the_results_line_follows_the_round_through_its_life(
 async def test_a_module_switched_off_shows_no_line_for_any_round(tmp_path, jobs, off):
     """A8. Two of weather, attendance and results are on and the third off. Pro's round 1
     (Monza) was raced a week ago and is final; round 2 (Spa) races in a week. Neither round has a
-    line of the module that is off, and both have a line of each module that is on."""
+    line of the module that is off, and both have a line of each module that is on. (With results
+    off, a round still shows its Round start line, which A16 pins.)"""
     on = {module: module != off for module in ("weather", "attendance", "results")}
     db_path = await _season(tmp_path, [
         {"id": 1, "at": at(days=-7), "status": "FINAL", "phases": (1, 2, 3), "cleared": True},
@@ -652,6 +654,38 @@ async def test_a_module_switched_off_shows_no_line_for_any_round(tmp_path, jobs,
         for module, heading in headings.items():
             shown = [line for line in block[1:] if line.startswith(heading)]
             assert len(shown) == (1 if on[module] else 0), (module, block)
+
+
+@pytest.mark.xfail(strict=True, reason="#717: with results off, a round's start is not shown")
+async def test_with_results_off_each_round_shows_its_start_done_due_or_with_no_timer(
+    tmp_path, jobs
+):
+    """A16. Results is off, and weather and attendance too. A round's start is armed whatever the
+    modules, and is its one way off Not run. Pro's round 1 (Monza) was raced three days ago and its
+    start, results being off, closed it as final; round 2 (Spa) races in a week, its start armed;
+    round 3 (Imola) races in a fortnight, but its start's job has been lost. Each round shows a
+    Round start line and no Results line: round 1's start done, round 2's due at its race, round
+    3's due at its race with "no timer". The reply ends with the remedy."""
+    db_path = await _season(tmp_path, [
+        {"id": 1, "at": at(days=-3), "status": "FINAL"},
+        {"id": 2, "at": at(days=7), "track": "Spa"},
+        {"id": 3, "at": at(days=14), "track": "Imola"},
+    ])
+    await _arm(db_path, jobs, 2, results=True)
+    await _arm(db_path, jobs, 3, results=True)
+    jobs.cancel_round(3, only=frozenset({"results"}))
+
+    reply = await _reply(db_path, jobs)
+
+    assert round_block(reply, "Pro", 1)[1:] == [f"{ROUND_START} — {DONE} Start done"]
+    assert round_block(reply, "Pro", 2)[1:] == [
+        f"{ROUND_START} — {DUE} Start due {ts(at(days=7))}"
+    ]
+    assert round_block(reply, "Pro", 3)[1:] == [
+        f"{ROUND_START} — {NO_TIMER} Start due {ts(at(days=14))} — no timer"
+    ]
+    assert RESULTS not in reply
+    assert reply.splitlines()[-1] == REARM_REMEDY
 
 
 # ---------------------------------------------------------------------------
