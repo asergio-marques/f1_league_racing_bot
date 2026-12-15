@@ -1788,9 +1788,6 @@ _ENDS_BY_COMPLETE = "Complete it with `/season complete` first."
 _ENDS_UNNAMED = "End it first."
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#867: the refusal still names complete, cancel and abort together"
-)
 @pytest.mark.parametrize("when", ["command", "press"])
 @pytest.mark.parametrize(
     "status, stage, shown, ending",
@@ -2136,9 +2133,6 @@ async def test_bot_pack_logs_while_the_log_channel_still_exists(tmp_path):
     assert "buttons now refuse" in reply
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#867: the refusal still names complete, cancel and abort together"
-)
 async def test_bot_pack_losing_a_race_to_a_new_season_says_so(tmp_path, monkeypatch):
     """The admin runs /bot pack and presses "📦 Pack"; season 4 is set up between the checks and
     the pack's own, and is in its Configuration: the press is told season 4 is under way and to
