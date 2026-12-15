@@ -952,7 +952,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
 69. **Do:** `/results amend review`
 
     **Expect:**
-    - **Reply**, seen by you alone, with two buttons, **✅ Approve** and **❌ Reject**:
+    - **Reply**, seen by you alone, with two buttons, **📝 Approve the changes** and **Keep it**:
       ```
       **6 changes staged:**
       Standard, Feature Qualifying, P1: 3 → 5
@@ -972,7 +972,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       approval installs them (step 74).
     - **Log:** `<you> | /results amend review | Review posted`
 
-70. **A refusal: approving a table out of order.** **Do:** press **✅ Approve** on the panel.
+70. **A refusal: approving a table out of order.** **Do:** press **📝 Approve the changes** on the panel.
 
     **Expect:**
     - **Reply:**
@@ -989,11 +989,11 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
     - Nothing posted; the standings stand as step 54 left them. The panel's buttons no longer
       answer: run the review again.
 
-71. **Do:** `/results amend review`, and press **❌ Reject** on the panel.
+71. **Do:** `/results amend review`, and press **Keep it** on the panel.
 
     **Expect:**
     - **Reply** at the command: the panel of step 69. **Log:** `<you> | /results amend review | Review posted`
-    - **Panel** at the press, replaced in place with no buttons: `ℹ️ Amendment rejected. Modification store and amendment mode remain active.`
+    - **Panel** at the press, replaced in place with no buttons: `↩️ Kept. Modification store and amendment mode remain active.`
     - **Log** at the press:
       ```
       ↩️ `/results amend review` cancelled by <you>
@@ -1011,7 +1011,7 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
 73. **Do:** `/results amend review`
 
     **Expect:**
-    - **Reply**, with **✅ Approve** and **❌ Reject**:
+    - **Reply**, with **📝 Approve the changes** and **Keep it**:
       ```
       **5 changes staged:**
       Standard, Feature Qualifying, P1: 3 → 5
@@ -1025,10 +1025,10 @@ Keller 43, Liam Lavoie 3) and Delta Racing from 32 to **34** (Hiro Hayashi 32, G
       P2 is gone from the diff, staged back at the season's own 27.
     - **Log:** `<you> | /results amend review | Review posted`
 
-74. **Do:** within five minutes, press **✅ Approve** on the panel.
+74. **Do:** within five minutes, press **📝 Approve the changes** on the panel.
 
     **Expect:**
-    - **Panel**, replaced in place with no buttons: `✅ Approval asked for. The outcome follows.`
+    - **Panel**, replaced in place with no buttons: `✅ Confirmed. The outcome follows.`
     - **Ack:** `Approving season 1's points amendment`
     - **Then:** `✅ Amendment approved. All standings recomputed and reposted.` Then, where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
     - **Posts**, each new message posted before the one it replaces is deleted, every division's

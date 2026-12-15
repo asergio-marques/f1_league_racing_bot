@@ -56,9 +56,12 @@ from tests.support.switches import answer_switch
 
 SERVER_ID = 12108
 SEASON_ID = 1
-#: What the panel reads once Admin presses Approve, or Reject.
-APPROVAL_ASKED = "✅ Approval asked for. The outcome follows."
-REJECTED = "ℹ️ Amendment rejected. Modification store and amendment mode remain active."
+#: The panel's two buttons: its act, and the shared "Keep it" (#830).
+APPROVE = "\U0001f4dd Approve the changes"
+KEEP = "Keep it"
+#: What the panel reads once Admin presses its act, or Keep it: the shared panel's lines (#830).
+CONFIRMED = "\u2705 Confirmed. The outcome follows."
+KEPT = "\u21a9\ufe0f Kept. Modification store and amendment mode remain active."
 
 
 # ---------------------------------------------------------------------------
@@ -198,7 +201,8 @@ async def _review(
     reported=None,
     held=(None, None),
 ):
-    """Run the command, answering the panel with *press* ("approve", "reject" or None).
+    """Run the command, answering the panel with *press* ("approve", its act button; "reject",
+    its "Keep it"; or None).
 
     A press is the button's own callback, run with an interaction of its own
     (`interaction.pressed_by`); None is the panel left unanswered until it lapses, its
@@ -232,13 +236,8 @@ async def _review(
         if press is None:
             await view.on_timeout()
             return True
-        label = "Approve" if press == "approve" else "Reject"
-        button = next(
-            item
-            for item in view.children
-            if isinstance(item, discord.ui.Button) and label in (item.label or "")
-        )
-        await button.callback(pressing)
+        # The act's button is the first, and "Keep it" (until #830, "❌ Reject") the second.
+        await view.children[0 if press == "approve" else 1].callback(pressing)
         return False
 
     async def _wait(self):
@@ -306,9 +305,14 @@ def _assert_refusal_recorded(cog, interaction) -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the amend review's panel is not yet the shared confirm-or-keep panel")
 async def test_the_panel_shows_the_staged_changes():
     """The diff is the whole basis for the decision — an admin approving a blank panel is
-    approving whatever happens to be staged."""
+    approving whatever happens to be staged. The panel is the bot's shared confirm-or-keep
+    panel whose press asks the queue (`AskOnConfirmView`), with "📝 Approve the changes" and
+    "Keep it" (#830); its question still asks to approve or reject."""
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+
     cog = _make_cog()
     interaction = _interaction()
 
@@ -317,6 +321,12 @@ async def test_the_panel_shows_the_staged_changes():
     panel = _panel(interaction)
     assert "P1: 25 → 26" in panel
     assert "Approve or reject" in panel
+    view = next(
+        call.kwargs["view"] for call in interaction.followup.send.await_args_list
+        if call.kwargs.get("view") is not None
+    )
+    assert isinstance(view, AskOnConfirmView)
+    assert [button.label for button in view.children] == [APPROVE, KEEP]
 
 
 async def test_a_server_with_no_season_is_refused():
@@ -465,10 +475,11 @@ async def test_the_panel_does_not_refuse_the_button():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the amend review's approval does not yet close with the shared confirmed line")
 async def test_approving_asks_the_queue_for_the_season_s_approval():
     """One ask, of the points approval's kind, naming the season by id and number, through
-    the press and under the command's name. The panel itself reads "✅ Approval asked for. The
-    outcome follows.", with no buttons left (#750)."""
+    the press of "📝 Approve the changes" and under the command's name. The panel itself reads
+    "✅ Confirmed. The outcome follows.", with no buttons left (#750, #830)."""
     from leaguebot.results.services.points.points_amendment_change import KIND
 
     cog = _make_cog()
@@ -481,7 +492,7 @@ async def test_approving_asks_the_queue_for_the_season_s_approval():
     assert call.args == (KIND, {"season_id": SEASON_ID, "season_number": 1})
     assert call.kwargs["interaction"] is interaction.pressed_by
     assert call.kwargs["what"] == "`/results amend review`"
-    assert panel_closings(interaction.pressed_by.response.edit_message) == [APPROVAL_ASKED]
+    assert panel_closings(interaction.pressed_by.response.edit_message) == [CONFIRMED]
 
 
 # ---------------------------------------------------------------------------
@@ -489,18 +500,19 @@ async def test_approving_asks_the_queue_for_the_season_s_approval():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the amend review's Keep it does not yet close with the shared kept line")
 async def test_rejecting_leaves_amendment_mode_active():
-    """Rejection is "not these changes", not "abandon the amendment" — conflating the two
-    would throw away an evening's staging on a misread button. The panel itself reads "ℹ️
-    Amendment rejected. Modification store and amendment mode remain active.", with no buttons
-    left and no separate message sent (#750)."""
+    """Rejection, now "Keep it", is "not these changes", not "abandon the amendment" —
+    conflating the two would throw away an evening's staging on a misread button. The panel
+    itself reads "↩️ Kept. Modification store and amendment mode remain active.", with no
+    buttons left and no separate message sent (#750, #830)."""
     cog = _make_cog()
     interaction = _interaction()
 
     await _review(cog, interaction, press="reject")
 
-    assert panel_closings(interaction.pressed_by.response.edit_message) == [REJECTED]
-    assert "Amendment rejected" not in _replied(interaction)
+    assert panel_closings(interaction.pressed_by.response.edit_message) == [KEPT]
+    assert "Kept." not in _replied(interaction)
 
 
 _NOTHING_APPROVED = (
