@@ -23,9 +23,9 @@ is dropped, and a stop is not left behind it.
 
 **What is staged** (C54, C55) is a penalty, a pardon or a correction added; an entry removed (a
 penalty, a pardon or a correction, named by the entry itself and not its place, which a removal
-before it may have moved); the staged penalties cleared; or none of these, for Make Changes, which
-only brings the review back to staging. Whichever it is, the approval message standing is withdrawn
-and the prompt redrawn after it. The approval message is the state's, or the submission row's where
+before it may have moved); the stage's staged list cleared; or none of these, for Make Changes, which
+only brings the review back to staging. Whichever it is, the approval message standing, either
+stage's (#783), is withdrawn and the prompt redrawn after it. The approval message is the state's, or the submission row's where
 the state holds none (C56, `round_submission_channels.approval_message_id`, which the confirmation
 saves with its post): the withdrawal's record clears the row. An amendment's review keeps its
 approval message in memory alone, as its channel is not the submission's.
@@ -187,15 +187,13 @@ async def _stage(ctx: StepContext) -> StepResult:
         return StepResult(result={"dropped": True})
     _apply(state, ctx.payload)
     then: list[PlannedStep] = []
-    approval: list[int] = []
-    if not ctx.payload.get("appeals"):
-        # The appeals stage has no approval message of its own: the report stage's is not its to
-        # withdraw. An amendment's is the state's alone: the row is the submission's. A question
-        # posted in several messages is withdrawn whole by one job, the part with the buttons last.
-        approval = standing_parts(state.approval_message_ids, state.approval_message_id)
-        state.approval_message_id, state.approval_message_ids = None, []
-        if not approval and not ctx.payload.get("amendment"):
-            approval = await approval_parts_on_the_row(ctx.db_path, state.round_id)
+    # Either stage's question is withdrawn (#783). An amendment's is the state's alone: the row is
+    # the submission's. A question posted in several messages is withdrawn whole by one job, the
+    # part with the buttons last.
+    approval = standing_parts(state.approval_message_ids, state.approval_message_id)
+    state.approval_message_id, state.approval_message_ids = None, []
+    if not approval and not ctx.payload.get("amendment"):
+        approval = await approval_parts_on_the_row(ctx.db_path, state.round_id)
     then.extend(review_posting._deletes(
         state.submission_channel_id, approval, "approval message", kind="owned",
         name=WITHDRAW_APPROVAL, round_id=state.round_id,
@@ -272,7 +270,7 @@ async def _record_redraw(
     discarded that job, the parts left standing to be deleted by hand, so that the row never names
     a question the review no longer holds (#637)."""
     drawn = result.result or {}
-    if drawn.get("persist") and not drawn.get("appeals"):
+    if drawn.get("persist"):
         await db.execute(
             "UPDATE round_submission_channels SET approval_message_id = NULL, "
             "approval_message_ids = NULL WHERE round_id = ?",

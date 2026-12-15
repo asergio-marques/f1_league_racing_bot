@@ -534,9 +534,7 @@ async def test_a_staging_is_shown_while_the_league_is_stopped(tmp_path):
     pytest.param(False, False, False, id="one-message"),
     pytest.param(True, False, False, id="two-parts"),
     pytest.param(True, True, False, id="two-parts-refused-and-discarded"),
-    pytest.param(False, False, True, id="appeals-review", marks=pytest.mark.xfail(
-        strict=True, reason="#783: a staging on the appeals review withdraws no approval question",
-    )),
+    pytest.param(False, False, True, id="appeals-review"),
 ])
 async def test_staging_withdraws_a_standing_approval_message_as_a_job(
     tmp_path, split, refused, appeals
@@ -685,9 +683,7 @@ async def test_a_pardon_and_an_appeal_correction_are_staged_alike(tmp_path, spli
 
 @pytest.mark.parametrize("appeals", [
     pytest.param(False, id="penalty-review"),
-    pytest.param(True, id="appeals-review", marks=pytest.mark.xfail(
-        strict=True, reason="#783: the appeals review has no approval question yet",
-    )),
+    pytest.param(True, id="appeals-review"),
 ])
 async def test_remove_clear_and_make_changes_are_staged_and_redrawn_as_jobs(tmp_path, appeals):
     """Round 3's review holds penalties for Lewis and Max, its approval message 8901 standing.
@@ -920,9 +916,7 @@ async def test_a_standing_approval_message_discord_refuses_to_delete_stops_the_l
 
 @pytest.mark.parametrize("appeals", [
     pytest.param(False, id="penalty-review"),
-    pytest.param(True, id="appeals-review", marks=pytest.mark.xfail(
-        strict=True, reason="#783: the appeals review has no approval question yet",
-    )),
+    pytest.param(True, id="appeals-review"),
 ])
 async def test_the_approval_message_s_id_is_saved_on_the_submission_row_and_read_by_a_later_staging(
     tmp_path, appeals,
