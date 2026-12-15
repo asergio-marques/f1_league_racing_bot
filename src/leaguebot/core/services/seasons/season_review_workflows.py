@@ -595,7 +595,11 @@ async def approve_season(
 
     season = await season_service.get_setup_season()
     if season is None:
-        await refuse(interaction, "\u274c No pending season setup.", what=what)
+        await refuse(
+            interaction,
+            "\u26d4 The season is no longer in placements. **Nothing has been approved.**",
+            what=what,
+        )
         return False
 
     if await season_service.get_stage(season.id) is not SeasonStage.PLACEMENTS:

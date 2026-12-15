@@ -217,7 +217,6 @@ def _replies(interaction) -> str:
     )
 
 
-@pytest.mark.xfail(strict=True, reason="#873: Approve with no season being set up still says there is no pending season setup")
 async def test_no_season_in_placements_refuses_without_reaching_a_gate(db_path):
     cog = _cog(db_path)
     hold_setup(cog.bot.season_service, None, divisions=False)
@@ -1152,10 +1151,7 @@ async def _gate_4b_an_image_fault(db_path, monkeypatch):
 @pytest.mark.parametrize(
     "gate",
     [
-        pytest.param(
-            _gate_no_pending_setup,
-            marks=pytest.mark.xfail(strict=True, reason="#873: Approve with no season being set up still says there is no pending season setup"),
-        ),
+        _gate_no_pending_setup,
         _gate_no_longer_in_placements,
         _gate_no_divisions,
         _gate_s_unsettled_signups_and_channel_faults,
