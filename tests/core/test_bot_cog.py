@@ -2596,9 +2596,6 @@ async def test_bot_factory_reset_erases_nothing_without_a_backup(tmp_path, monke
     interaction.user.send.assert_not_awaited()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#872: the closing report is still an edit of the progress message"
-)
 async def test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm(tmp_path):
     """The owner runs /bot factory-reset and presses "💥 Erase everything". The backup is named by
     the change queue's time. The wipe clears what the bot holds in memory through the bot's own
@@ -2693,9 +2690,6 @@ async def test_bot_factory_reset_reports_to_the_log_where_dms_are_closed(tmp_pat
     interaction.user.send.assert_awaited_once()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#872: a stopped clean-up still edits its report into the progress message"
-)
 async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatch):
     """The clean-up breaks on a fault in the bot while deleting #race-control. The progress
     message was edited to name #race-control before the fault; the closing report then reaches
@@ -2807,27 +2801,12 @@ async def test_a_clean_up_cut_short_leaves_the_progress_message_naming_where_it_
     assert edits and "now deleting #race-control." in str(edits[-1])
 
 
-_CLOSING_REFUSALS_PENDING = "#872: the closing report is not yet sent as a new direct message"
-
-
 @pytest.mark.parametrize(
     "refused",
     [
-        pytest.param(
-            "closing-dm",
-            id="closing-dm-refused",
-            marks=pytest.mark.xfail(strict=True, reason=_CLOSING_REFUSALS_PENDING),
-        ),
-        pytest.param(
-            "delete",
-            id="progress-delete-refused",
-            marks=pytest.mark.xfail(strict=True, reason=_CLOSING_REFUSALS_PENDING),
-        ),
-        pytest.param(
-            "already-gone",
-            id="progress-already-deleted",
-            marks=pytest.mark.xfail(strict=True, reason=_CLOSING_REFUSALS_PENDING),
-        ),
+        pytest.param("closing-dm", id="closing-dm-refused"),
+        pytest.param("delete", id="progress-delete-refused"),
+        pytest.param("already-gone", id="progress-already-deleted"),
     ],
 )
 async def test_a_factory_reset_closing_report_discord_refuses_still_leaves_the_owner_told(

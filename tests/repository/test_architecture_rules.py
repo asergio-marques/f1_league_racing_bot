@@ -1233,7 +1233,6 @@ def test_a_not_a_post_entry_is_not_counted_by_the_job_check():
     assert _posts_outside_a_job_among(nodes) == Counter({(path, "ChangeQueue._elsewhere"): 1})
 
 
-@pytest.mark.xfail(strict=True, reason="#872: _close_progress is not yet written")
 def test_every_post_off_the_queue_names_its_reason():
     """Each post off the queue says why it is one, and names a function the source holds, so an
     entry outliving its function, or added without a reason, fails."""

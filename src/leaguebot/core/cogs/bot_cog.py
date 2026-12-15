@@ -833,7 +833,7 @@ class BotCog(commands.Cog):
         who = f"{press.user.display_name} (<@{press.user.id}>)"
 
         async def conclude(text: str) -> None:
-            await report(text)
+            await _close_progress(press.user, progress, text)
 
         async def close(ending: str, detail: str) -> None:
             await self._post_closing_line(log_channel, who, ending, detail)
@@ -942,6 +942,51 @@ async def _open_progress(user: discord.User | discord.Member) -> discord.Message
     except discord.HTTPException:
         log.warning("factory reset: could not message %s; progress goes to the log only", user)
         return None
+
+
+async def _close_progress(
+    user: discord.User | discord.Member, progress: discord.Message | None, text: str
+) -> None:
+    """Tell the owner how the clean-up ended, as a new direct message, and remove the progress.
+
+    Off the change queue, as `_open_progress` is, for the same reason: this is the reply to the
+    owner's own command. Discord does not notify on an edit, so a clean-up of many minutes would
+    end unannounced were its result only edited into the progress message; a new message notifies.
+
+    The constraints, which a later reader might tune away:
+
+    - The first line of *text* goes to the host's log at INFO, whatever else happens.
+    - Where *progress* is None (the owner's direct messages were refused at the start), that is
+      all: no new message is tried.
+    - The new message is sent first, and the progress message deleted only once it is sent, so
+      that a failure between the two never leaves the owner with neither.
+    - Where the new message is refused, *text* is edited into the progress message instead and
+      that message is kept; where that edit is refused too, only the host's log has it.
+    - Where the progress message cannot be deleted, it is left, with a warning on the host. The
+      owner having deleted it already (`NotFound`) is no fault and is not warned of.
+    """
+    log.info("factory reset: %s", text.splitlines()[0])
+    if progress is None:
+        return
+    try:
+        await user.send(text)
+    except discord.HTTPException:
+        log.warning(
+            "factory reset: could not message %s the closing report; "
+            "it goes into the progress message",
+            user,
+        )
+        try:
+            await progress.edit(content=text)
+        except discord.HTTPException:
+            log.warning("factory reset: the progress message could not be edited")
+        return
+    try:
+        await progress.delete()
+    except discord.NotFound:
+        pass  # the owner deleted it already
+    except discord.HTTPException:
+        log.warning("factory reset: the progress message could not be deleted")
 
 
 def _queue_refusal(job_id: int, stopped: bool, lane: str = LEAGUE_LANE) -> str:
