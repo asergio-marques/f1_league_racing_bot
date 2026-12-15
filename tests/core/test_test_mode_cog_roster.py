@@ -246,6 +246,7 @@ _OUTSIDE_A_WINDOW = [
     pytest.param(SeasonStage.PLACEMENTS, id="placements"),
     pytest.param(SeasonStage.ONGOING, id="ongoing"),
     pytest.param(SeasonStage.ONGOING_PLACEMENTS, id="ongoing placements"),
+    pytest.param(SeasonStage.PENDING_COMPLETION, id="pending completion"),
 ]
 
 
@@ -429,8 +430,8 @@ class TestTheNationalityCommand:
     @pytest.mark.parametrize("stage", _OUTSIDE_A_WINDOW)
     async def test_the_flip_is_persisted(self, league, stage):
         """The server is in test mode with nationality on, and no signup window is open: there is
-        no season, or the season is in Configuration, Waiting, Placements, Ongoing or Ongoing
-        placements. Admin (77) runs the command and the queue runs it: the switch is saved off,
+        no season, or the season is in Configuration, Waiting, Placements, Ongoing, Ongoing
+        placements or Pending completion. Admin (77) runs the command and the queue runs it: the switch is saved off,
         with one audit entry beside it recording on → off, naming Admin and no division, stamped
         with the queue's clock; test mode itself is still on (#862)."""
         await _season_at(league.db_path, stage)
