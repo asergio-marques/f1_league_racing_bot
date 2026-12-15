@@ -848,9 +848,10 @@ class SeasonCog(commands.Cog):
 
         **Every division's lineup is shown alike**: as a picture where the league conveys its
         lineups as pictures, as text otherwise, whether or not a new driver joins it. What
-        confirming posts is another matter (only the divisions a new driver joins), and the
-        picture is judged here, not drawn again by the confirmation, the fingerprint proving
-        nothing it is drawn from has changed since.
+        confirming posts is another matter (only the divisions a new driver joins): the
+        confirmation draws each lineup it posts again, the fingerprint proving nothing the
+        lineup is drawn from has changed since the review, so the picture the review judged
+        is the one the league receives.
 
         **It withholds its button on what would stop the confirmation**, as the first
         review does: an unsettled signup, a channel a division posts to that is not set or no
