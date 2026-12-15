@@ -38,7 +38,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import discord
 from discord import app_commands
@@ -1174,7 +1174,9 @@ class _ConfirmPurgeView(AskOnConfirmView):
         )
         self._cog = cog
 
-    async def _on_confirm(self, interaction: discord.Interaction) -> None:
+    def _payload_at_press(self) -> dict[str, Any]:
         # Judged at the press, by the queue's clock: what was posted before it is taken.
-        self._payload["before"] = self._cog.bot.change_queue.now().isoformat()
-        await super()._on_confirm(interaction)
+        return {
+            **super()._payload_at_press(),
+            "before": self._cog.bot.change_queue.now().isoformat(),
+        }
