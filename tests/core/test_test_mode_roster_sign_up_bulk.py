@@ -479,9 +479,6 @@ _REFUSALS = [
     pytest.param(
         _nationality_switch_off, SIGN_UPS, _NATIONALITY_WHILE_OFF,
         id="a nationality while the switch is off",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#862: the refusal still says to turn the switch on first"
-        ),
     ),
 ]
 

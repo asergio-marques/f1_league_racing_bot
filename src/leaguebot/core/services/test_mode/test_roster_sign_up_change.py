@@ -113,7 +113,7 @@ async def _nationality_faults_on(
         return []
     return [
         f"Line {driver.line}: a nationality is given, but `/test-mode nationality` is off. "
-        "Leave it blank, or turn it on first."
+        "Leave it blank: the switch cannot be changed while signups are open."
         for driver in drivers if driver.nationality is not None
     ]
 
