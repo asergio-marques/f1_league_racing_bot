@@ -461,7 +461,8 @@ async def test_approving_finalises_the_review(tmp_path, view_cls):
 
     On the appeals review's approval question (#783), nothing staged, awaiting appeal verdicts,
     the press asks the queue for `results.appeals.approve` of round 3 with no corrections, as No
-    Changes / Confirm asked it until now."""
+    Changes / Confirm asked it until now, and with the question's id, so that a press on a
+    replaced question meets the approval's refusal."""
     appeals = view_cls == APPEALS_APPROVAL
     db_path = await _make_db(
         tmp_path, name="approve",
@@ -482,10 +483,10 @@ async def test_approving_finalises_the_review(tmp_path, view_cls):
     )
     assert payload["round_id"] == ROUND_ID
     assert payload["division_id"] == DIVISION_ID
+    assert payload["approval_message_id"] == APPROVAL_MESSAGE_ID
     if appeals:
         assert payload["staged"] == []
     else:
-        assert payload["approval_message_id"] == APPROVAL_MESSAGE_ID
         assert payload["staged"] == [_penalty().to_payload()]
 
 
