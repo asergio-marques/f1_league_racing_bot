@@ -119,10 +119,6 @@ def _clash(number: int, at: datetime) -> str:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#873: the log channel still names the command /round amend (pending)",
-)
 async def test_a_setup_round_amendment_its_renumbering_audit_entry_and_line_are_one_save(
     tmp_path,
 ):
@@ -233,10 +229,6 @@ async def test_a_setup_round_amendment_its_renumbering_audit_entry_and_line_are_
             id="a-moved-mystery-round-loses-the-track-it-holds",
         ),
     ],
-)
-@pytest.mark.xfail(
-    strict=True,
-    reason="#873: the log channel still names the command /round amend (pending)",
 )
 async def test_each_field_of_a_setup_round_is_amended_as_asked(
     tmp_path, number, asked, after, changed
@@ -416,10 +408,6 @@ async def test_a_track_gone_by_the_save_ends_the_amendment_in_its_refusal(tmp_pa
     assert await stopped_job(league.db_path) is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#873: the log channel still names the command /round amend (pending)",
-)
 async def test_a_setup_round_amendment_asked_again_while_it_waits_is_refused_as_a_repeat(
     tmp_path,
 ):
@@ -500,10 +488,6 @@ _STANDING = {"track": "Hungaroring", "format": "NORMAL", "scheduled_at": "2026-0
         pytest.param(2, {"scheduled_at": _STANDING["scheduled_at"]}, id="its_own_moment"),
         pytest.param(2, _STANDING, id="every_value_as_it_stands"),
     ],
-)
-@pytest.mark.xfail(
-    strict=True,
-    reason="#873: the log channel still names the command /round amend (pending)",
 )
 async def test_a_setup_round_amended_to_what_stands_changes_nothing(
     tmp_path, round_number, given

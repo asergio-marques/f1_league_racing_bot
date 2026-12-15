@@ -83,7 +83,7 @@ ROUND_AMEND_SETUP = "core.round_amend"
 SAVE = "save"
 
 #: `/round amend` of a setup round as the line names it.
-COMMAND = "/round amend (pending)"
+COMMAND = "/round amend"
 
 def amend_payload(
     division_name: str, round_number: int, track: str, scheduled_at: str, format: str
