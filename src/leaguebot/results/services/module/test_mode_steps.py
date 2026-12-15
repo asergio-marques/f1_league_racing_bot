@@ -1,5 +1,5 @@
 """Results' step for `/test-mode advance`: whether a round's result submission is still to open,
-and how the review marks it, read from results' own state alone.
+read from results' own state alone.
 
 Core's `pending_steps_read` hook asks each module which of the rounds it hands over have steps
 still pending (architecture.md, "How modules and core fit together"). Results answers from its own
@@ -18,10 +18,6 @@ behind it; it is not offered. Where a channel is set but both notes were discard
 offered again and the notes are tried again.
 Results passes nothing over, and while it is off nothing of it is armed and nothing is handed
 back.
-
-The review's mark of a round comes through core's `review_marks_read` hook: its result submission
-is finalized (✅) once the round is final, pending review (⏸️) once a session's results stand, and
-otherwise pending with its job queued or with no scheduler to ask (⏳), or with no job (⚠️).
 """
 
 from __future__ import annotations
@@ -37,8 +33,6 @@ from leaguebot.core.services.rounds.active_rounds import ActiveRound
 from leaguebot.core.services.test_mode.test_mode_service import (
     ModuleSteps,
     PendingStep,
-    ReviewMarks,
-    phase_mark,
 )
 from leaguebot.results.services.module.module_switch_settings import results_enabled_on
 from leaguebot.results.services.publishing.cancellation_notice import CANCELLED_NOTICE_KIND
@@ -121,29 +115,3 @@ async def pending_steps(
             )
         ]
     )
-
-
-async def review_marks(
-    db_path: str,
-    rounds: Sequence[ActiveRound],
-    *,
-    now: datetime,
-    queued: set[tuple[int, str]] | None,
-) -> ReviewMarks:
-    """Results' marks of *rounds* for `/test-mode review`; *queued* is the jobs the scheduler holds
-    as (round, event type), None where there is no scheduler. It marks nothing by *now*, and
-    nothing is handed back while results is off."""
-    async with get_connection(db_path) as db:
-        if not await results_enabled_on(db):
-            return {}
-        with_results = await _with_results(db, [r.round_id for r in rounds])
-    marks: ReviewMarks = {}
-    for rnd in rounds:
-        if rnd.status == "FINAL":
-            mark = "✅ finalized"
-        elif rnd.round_id in with_results:
-            mark = "⏸️ pending review"
-        else:
-            mark = phase_mark(False, (rnd.round_id, "results"), queued)
-        marks[rnd.round_id] = [("Results", mark)]
-    return marks

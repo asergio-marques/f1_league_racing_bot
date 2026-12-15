@@ -30,8 +30,6 @@ from tests.support.season_status import (
 NOW = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
 RACED = "2026-10-12T11:00:00+00:00"
 
-_NOT_BUILT = "#717: results' round_progress, its part of the season status, does not exist yet"
-
 
 async def _seed(
     db_path: str,
@@ -101,7 +99,6 @@ def _round(*, format: str, status: str, not_held: bool):
 _BOTH_IN = {"FEATURE_QUALIFYING": "ACTIVE", "FEATURE_RACE": "ACTIVE"}
 
 
-@pytest.mark.xfail(strict=True, reason=_NOT_BUILT)
 @pytest.mark.parametrize("state, word, steps, sessions", [
     pytest.param({}, NOT_OPEN_YET, [("Submission", "results", "PENDING")], [],
                  id="not yet run"),
