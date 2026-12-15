@@ -503,7 +503,8 @@ to (`bind`) where it is not, since a press the handler has deferred can no longe
 through its response. A press claims the panel first, so a second arriving before the first has
 closed it is refused and does nothing, and a lapse after a claim does nothing (the core specification,
 "The record of what changed"). The view is handed the queue, the router, the member, the command's
-name and the lapse's detail and looks nothing up on the bot. A panel no command opened takes
+name and the lapse's detail, and optionally the text its lapse says where "This confirmation
+lapsed." does not fit it (`lapse_text`), and looks nothing up on the bot. A panel no command opened takes
 `named_as_panel`, so that the notes name it as it is and not as "<name>'s confirmation". An edit Discord refuses leaves the
 outcome standing and writes one line to the log channel (`buttons_not_removed_line`; "How a change is
 carried out"): a reply is not a job, so the refusal stops no lane. *Rejected:* deleting the panel, and
@@ -537,14 +538,31 @@ to "every write is a change"; a timer in memory, which a restart drops unrecorde
 the queue one change it is an `AskOnConfirmView`** (`one_shot_view.py`). They hold the pair every
 such panel would otherwise write by hand (check who pressed, claim, close, ask the queue, record the
 cancel), so that a fix to the pair is made once. What the act's button and "Keep it" read and do is
-the core specification's "The record of what changed"; an `AskOnConfirmView` asks the change through
-the press, so that the queue's acknowledgement and the outcome land on the panel. The command that
+the core specification's "The record of what changed". Each panel names its act in its own words
+(`confirm_label`, which starts with an emoji for the act), what still stands once kept
+(`kept_text`) and what a cancel and a lapse leave beneath their line (`not_done_detail`), and
+keeps its question specific to what it asks; the act's button is red (`confirm_style` says
+otherwise for an act that destroys nothing, as the daily portraits' switch-on, which is green).
+A panel whose lapse is not "This confirmation lapsed." passes `lapse_text` (the points amend
+review's five minutes). An `AskOnConfirmView` asks the change through
+the press, so that the queue's acknowledgement and the outcome land on the panel, in the panel's
+`ask_what`, which is the `what` unless the queue's refusal of the act is logged under another
+name than the cancel and the lapse (the results disable's `/module disable` and `/module disable
+results`); a refusal of another member's press names the command. The command that
 offers one first asks `ChangeQueue.refused_now`, so that a request the check refuses is refused
 before any panel is offered, and the press's ask judges it again. The log lines of a cancel and of
 a lapse are written by `_record_cancel` and `_record_lapse`, which a panel with no log channel to
 write to replaces. Where the press carries out its act itself and asks no change, the panel
-subclasses `ConfirmOrKeepView` with its own `_on_confirm`, as the pack's and the reset's do. Every
-other panel keeps its own pair as a `OneShotView`.
+subclasses `ConfirmOrKeepView` with its own `_on_confirm`, as the pack's, the reset's, a
+restore's and `/round amend`'s do. Where who may press is not the member who opened the panel, or the press asks two
+changes, the panel subclasses `ConfirmOrKeepView` and holds its own `_may_confirm` and
+`_may_keep`, which refuse the press themselves, as the review clear panels' league-manager check
+does; they take the shared buttons and closing lines and keep their own asks. The shared panels are
+the six destructive commands', the results disable's, the config removal's, `/round amend`'s,
+the restore's, the purge's, the attendance penalty change's, the points amend review's, the two
+review clear panels', `/signup close`'s and the daily portraits'. A panel offering three
+choices (the approval's backup question) or a session picker with Continue (`_AmendSessionsView`)
+cannot take the pair and keeps its own as a `OneShotView`.
 
 **A press no view answers is answered by the view store** (`framework/utils/leftover_press.py`). A
 one-shot panel stops once answered and every view is lost at a restart, so a button outlives its

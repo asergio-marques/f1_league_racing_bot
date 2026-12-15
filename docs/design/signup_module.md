@@ -270,7 +270,7 @@ only the database and the queue. A restart drops the pending reason unrecorded;
 `/bot factory-reset` (`in_memory_state_cleared`;
 `test_a_reset_cancels_every_pending_lapse_and_none_fires_after`).
 
-`/signup close`'s confirmation (`ConfirmCloseView`, five minutes) is a `OneShotView`, so it is not
+`/signup close`'s confirmation (`ConfirmCloseView`, five minutes) is an `AskOnConfirmView`, so it is not
 lost: a stop that leaves it open is recorded as lapsed at the next start (`framework.md`, "Posting to
 Discord"). What it records is the signup specification's ("Signup module configuration").
 

@@ -668,13 +668,15 @@ amendment channel mentions nobody; a dialogue line mentions only the roles and m
 names (`submission_steps.post_step`).
 
 **A private panel of results' is a `OneShotView`** (`framework.md`, "A private panel that offers one
-decision"): config remove's confirmation, the points amendment's review, the rounds amend session
-picker and the penalty and appeals clear confirmations. Each is handed the queue and router it needs
+decision"): config remove's confirmation, the points amendment's review (both `AskOnConfirmView`s),
+the penalty and appeals clear confirmations (`ConfirmOrKeepView`s holding their own league-manager
+check and two asks) and the rounds amend session picker, which offers a choice of sessions and
+Continue and so stays a `OneShotView`. Each is handed the queue and router it needs
 (the cog's, or the review state's `queue` and `router`) and takes neither from `state.bot`. A
 subclass holds what it needs under names of its own and never reads or shadows the base's private
 ones. The base writes a lapse through the router it was handed and notes the panel open and ended
-through the queue; a cancel is recorded by the panel's own handler through `record_abandoned` on the
-interaction's bot, so a lapse is recorded wherever the command that opened it is. No panel keeps a
+through the queue; a cancel is recorded by the shared panel (`record_abandoned` on the
+interaction's bot, or the picker's own handler), so a lapse is recorded wherever the command that opened it is. No panel keeps a
 take-down of its own: an edit Discord refuses leaves the outcome standing and the base writes one
 line to the log channel. The two clear confirmations, which no command opened, are `named_as_panel`,
 so the log reads of them by the panel's own name.

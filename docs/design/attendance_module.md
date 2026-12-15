@@ -349,8 +349,8 @@ judged as the sync from that round would. The change declares the tables it writ
 *Rejected:* a second copy of the recalculation for the setting, which the sync's would drift from.
 
 **A penalty command asks first, on a panel the service decides** (the specification's "Attendance
-points"). Where a panel is owed, the command shows a private one with **Apply** and **Cancel**
-(`OneShotView`); where none is (a negative value, no live season, or nothing to recalculate) it asks
+points"). Where a panel is owed, the command shows a private one with **⚖️ Change the penalty** and **Keep it**
+(`AskOnConfirmView`); where none is (a negative value, no live season, or nothing to recalculate) it asks
 the change at once. Whether a panel is owed, and what it says, is `penalty_change_confirmation`'s
 (`penalty_recalculation`), so the cog holds no rule and only shows the text, in as many messages as
 it needs through `chunk_message`, the buttons on the last. It reads only, from
