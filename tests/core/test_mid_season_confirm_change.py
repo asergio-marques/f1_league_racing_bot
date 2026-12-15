@@ -519,6 +519,24 @@ async def test_each_driver_s_roles_and_each_division_s_lineup_are_jobs_of_their_
     assert sends.index(PRO_CH.lineup) < sends.index(AM_CH.lineup)
 
 
+async def test_only_a_division_a_new_driver_joins_has_its_lineup_posted(tmp_path, monkeypatch):
+    """#865. Charles's placement in Am is already confirmed, so Max, placed in Pro, is the only
+    new driver. A league admin presses ✅ Confirm placements and the queue runs. Pro's lineup is
+    posted in its lineup channel and Am's lineup channel is left alone: one lineup job, Pro's."""
+    from tests.support.season_league import profile_id
+
+    league = await _league(tmp_path, monkeypatch)
+    await league.write("UPDATE driver_season_assignments SET committed = 1 "
+                       "WHERE driver_profile_id = ?", profile_id(CHARLES))
+    await _pressed(league)
+
+    await run_queue(league.bot)
+
+    assert [job["name"] for job in await _jobs(league)].count("post_lineup") == 1
+    assert len(league.texts(PRO_CH.lineup)) == 1
+    assert league.texts(AM_CH.lineup) == []
+
+
 async def test_a_driver_discord_reports_absent_is_passed_over_and_the_queue_runs_on(
     tmp_path, monkeypatch,
 ):
