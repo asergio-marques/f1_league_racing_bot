@@ -121,23 +121,22 @@ async def _confirmed(db_path, season_id: int, now: datetime = _CONFIRMED_AT) -> 
 
 
 async def test_the_season_config_snapshot_holds_settings_and_slots(db_path):
-    """Signup asks for a short qualification time and no nationality, and offers one slot, Monday
-    19:00. Season 5's configuration is confirmed: signup's subscriber, handed the save's
-    connection, season 5 and the queue's clock, keeps those settings and that slot for season 5,
-    stamped with the queue's clock, on the save's connection, committing nothing itself."""
+    """Signup asks for a short qualification time, and offers one slot, Monday 19:00. Season 5's
+    configuration is confirmed: signup's subscriber, handed the save's connection, season 5 and
+    the queue's clock, keeps those settings and that slot for season 5, stamped with the queue's
+    clock, on the save's connection, committing nothing itself."""
     svc = SignupModuleService(db_path)
     await _seed(
         db_path,
         "INSERT INTO signup_availability_slots (day_of_week, time_hhmm) VALUES (1, '19:00')",
-        "INSERT INTO signup_module_settings (id, nationality_required, time_type,"
-        " time_image_required) VALUES (1, 0, 'SHORT_QUALIFICATION', 1)",
+        "INSERT INTO signup_module_settings (id, time_type, time_image_required)"
+        " VALUES (1, 'SHORT_QUALIFICATION', 1)",
     )
 
     await _confirmed(db_path, 5)
 
     config = await svc.get_season_config(5)
     assert config["time_type"] == "SHORT_QUALIFICATION"
-    assert config["nationality_required"] is False
     assert config["slots"] == [{"slot_id": "Mon_19_00", "day_of_week": 1, "time_hhmm": "19:00"}]
     captured = datetime.fromisoformat(config["captured_at"]).replace(tzinfo=None)
     assert captured == _CONFIRMED_AT.replace(tzinfo=None)
