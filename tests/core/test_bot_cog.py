@@ -1776,24 +1776,49 @@ def test_bot_pack_is_a_league_admin_s_command_in_the_interaction_channel():
     assert getattr(callback, CHANNEL_EXEMPT_ATTRIBUTE) is False
 
 
+#: The ending a pack's refusal names for a season the abort, cancel or complete command ends at
+#: its stage (#867): each names only the command that works there.
+_ENDS_BY_ABORT = "Abort it with `/season abort` first."
+_ENDS_BY_CANCEL = "Cancel it with `/season cancel` first."
+_ENDS_BY_COMPLETE_OR_CANCEL = (
+    "Complete it with `/season complete` once every round is finished, or cancel it with "
+    "`/season cancel`, first."
+)
+_ENDS_BY_COMPLETE = "Complete it with `/season complete` first."
+_ENDS_UNNAMED = "End it first."
+
+
+@pytest.mark.xfail(
+    strict=True, reason="#867: the refusal still names complete, cancel and abort together"
+)
 @pytest.mark.parametrize("when", ["command", "press"])
 @pytest.mark.parametrize(
-    "status, stage, shown",
+    "status, stage, shown, ending",
     [
-        pytest.param("SETUP", "WAITING", "Waiting", id="waiting"),
+        pytest.param("SETUP", "WAITING", "Waiting", _ENDS_BY_ABORT, id="waiting"),
+        pytest.param("SETUP", "SIGNUPS", "Signups", _ENDS_BY_CANCEL, id="signups"),
         pytest.param(
-            "ACTIVE", "ONGOING_SIGNUPS", "Ongoing, signups open", id="ongoing-signups-open"
+            "ACTIVE", "ONGOING_SIGNUPS", "Ongoing, signups open", _ENDS_BY_COMPLETE_OR_CANCEL,
+            id="ongoing-signups-open",
         ),
-        pytest.param("SETUP", None, "no stage", id="no-stage"),
+        pytest.param(
+            "ACTIVE", "PENDING_COMPLETION", "Pending completion", _ENDS_BY_COMPLETE,
+            id="pending-completion",
+        ),
+        pytest.param("SETUP", None, "no stage", _ENDS_UNNAMED, id="no-stage"),
     ],
 )
 async def test_bot_pack_is_refused_while_a_season_is_current_and_is_recorded(
-    tmp_path, status, stage, shown, when
+    tmp_path, status, stage, shown, ending, when
 ):
-    """Season 3 is current, Waiting, Ongoing with its signups open, or holding no stage at all.
-    The reply names the season and its stage as the specification names it ("stage: Waiting",
-    "stage: Ongoing, signups open"; a missing stage reads "no stage", #835), the refusal is
-    recorded in the log channel (#482), and nothing is cleared.
+    """Season 3 is current: Waiting, in its Signups, Ongoing with its signups open, Pending
+    completion, or holding no stage at all. The reply names the season and its stage as the
+    specification names it ("stage: Waiting", "stage: Ongoing, signups open"; a missing stage
+    reads "no stage", #835), then only the command that ends the season at that stage (#867):
+    `/season abort` while Waiting, `/season cancel` in its Signups, `/season complete` once
+    every round is finished or `/season cancel` while Ongoing, `/season complete` alone while
+    Pending completion, and no command at all for a season with no stage. The refusal is
+    recorded in the log channel with the same reason (#482), and nothing is cleared.
 
     *command*: the season is current when the admin runs /bot pack, which is refused at once,
     before any panel. *press*: no season is current when the admin runs it and is offered its
@@ -1836,13 +1861,13 @@ async def test_bot_pack_is_refused_while_a_season_is_current_and_is_recorded(
         await _settle()
         reply = _outcome(press)
 
-    assert reply == (
-        f"⛔ Season 3 is current (stage: {shown}). The bot does not leave a server while a "
-        "season is under way — complete it, or cancel or abort it, first."
+    reason = (
+        f"Season 3 is under way (stage: {shown}), so the bot cannot leave this server. {ending}"
     )
+    assert reply == f"⛔ {reason}"
     assert await bot.config_service.get_league_server_id() == SERVER_ID
     bot.scheduler_service.cancel_all.assert_not_called()
-    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {_reason(reply)}"]
+    assert _log_lines(bot) == [f"⛔ `/bot pack` refused for admin (<@7>) — {reason}"]
 
 
 async def _seed_pending_job(db_path: str, *, stopped: bool) -> int:
@@ -2041,17 +2066,22 @@ async def test_bot_pack_logs_while_the_log_channel_still_exists(tmp_path):
     assert "buttons now refuse" in reply
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#867: the refusal still names complete, cancel and abort together"
+)
 async def test_bot_pack_losing_a_race_to_a_new_season_says_so(tmp_path, monkeypatch):
     """The admin runs /bot pack and presses "📦 Pack"; season 4 is set up between the checks and
-    the pack's own: the press is told season 4 is current, and the log channel holds the line
-    the pack wrote as it began, then the refusal."""
+    the pack's own, and is in its Configuration: the press is told season 4 is under way and to
+    abort it with `/season abort` first, the one command that ends it there (#867), and the log
+    channel holds the line the pack wrote as it began, then the refusal."""
+    from leaguebot.core.models.season import SeasonStage
     from leaguebot.core.services.upkeep import pack_service
 
     db_path = await _make_db(tmp_path)
     await _seed_config(db_path)
 
     async def refuse(*_args, **_kwargs):
-        raise pack_service.PackRefused(4, "CONFIGURATION")
+        raise pack_service.PackRefused(4, SeasonStage.CONFIGURATION)
 
     monkeypatch.setattr(pack_service, "pack", refuse)
     bot = _packing_bot(db_path)
@@ -2061,7 +2091,10 @@ async def test_bot_pack_losing_a_race_to_a_new_season_says_so(tmp_path, monkeypa
     press = await _pack(cog, interaction)
 
     reply = _outcome(press)
-    assert "Season 4 is current" in reply
+    assert reply == (
+        "⛔ Season 4 is under way (stage: Configuration), so the bot cannot leave this server. "
+        "Abort it with `/season abort` first."
+    )
     # The line the pack wrote as it began, then the standard refusal (#482).
     lines = _log_lines(bot)
     assert len(lines) == 2
