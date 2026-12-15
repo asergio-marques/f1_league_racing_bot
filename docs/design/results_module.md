@@ -908,9 +908,9 @@ each template is wanted, compose what is wanted into the models the image module
 own formatter and from results' own tables) and hand them to the drawing. For a verdict and the
 heading over a round's verdicts they hand it what it draws, the sanction's wording included. They
 post what it hands back themselves. Results also implements its share of the image module's
-`PreviewSources` (`preview_sources`: sample sessions, rows, a session's results drawing, tyre
-compounds, standings and the sanction's wording), which the builder joins with attendance's share
-and hands in. A session's table and the two standings go through the standing-post handler, and a
+`PreviewSources` (`preview_sources`: sample sessions, rows and the points its rule confers on them,
+a session's results drawing, tyre compounds, standings and the sanction's wording), which the
+builder joins with attendance's share and hands in. A session's table and the two standings go through the standing-post handler, and a
 picture Discord refuses goes out as its text in the same try. A verdict and the heading go through
 the notice handler (`send_notice`), and a picture Discord refuses stops the queue, so that the retry
 posts the text. What the drawing had to report comes back as lines of the job, in every case. The

@@ -397,8 +397,8 @@ command that schedules later work and for a retry re-posting what a command orig
 What a preview draws is the image specification's ("The test commands"). What another module
 owns is read through a protocol image declares, `PreviewSources` (`preview/preview_sources.py`):
 each module implements the part whose data it owns, results its sample sessions and
-classification rows, compounds, standings, results drawing and the sanction's wording
-(`results/services/publishing/preview_sources.py`), and attendance its check-in deadline and the
+classification rows and the points its rule confers on them, compounds, standings, results
+drawing and the sanction's wording (`results/services/publishing/preview_sources.py`), and attendance its check-in deadline and the
 order its sheet lists a set of drivers in after a round, which the attendance preview's fabricated
 rows take (`attendance/services/hooks/preview_sources.py`), and the builder joins the two and
 attaches them as `bot.preview_sources`. A method hands back a worked answer, never a stored row or a
