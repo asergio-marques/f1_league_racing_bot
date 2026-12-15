@@ -24,7 +24,6 @@ from leaguebot.core.cogs.season_cog import SeasonCog
 from leaguebot.core.services.seasons.season_service import SeasonService
 from leaguebot.framework.db.database import get_connection, run_migrations
 from leaguebot.framework.services.jobs.scheduler import SchedulerService
-from leaguebot.utils.messages import discord_ts
 from tests.support.change_queue import league_bot, league_queue
 from tests.support.round_jobs import (
     check_in_leads,
@@ -32,42 +31,38 @@ from tests.support.round_jobs import (
     round_jobs_over,
     submission_lead,
 )
+from tests.support.season_status import (
+    BY_ADVANCE,
+    CALLED_OFF,
+    CHECK_IN,
+    CLEARED,
+    DONE,
+    DUE,
+    FINAL,
+    FORECASTS,
+    IN_APPEALS,
+    IN_REPORTS,
+    NEXT,
+    NO_TIMER,
+    NOT_CALLED_YET,
+    NOT_HELD,
+    NOT_OPEN_YET,
+    PASSED_OVER,
+    REARM_REMEDY,
+    RESULTS,
+    TO_ENTER,
+    division_line,
+    module_line,
+    round_block,
+    round_blocks,
+    ts,
+)
 from tests.support.undecorate import undecorate
 
 SERVER_ID = 10_920
 
 #: The change queue's clock, which the status judges every round at.
 NOW = datetime(2026, 3, 20, 12, 0, tzinfo=timezone.utc)
-
-#: The status's marks (the reply mock-up the owner accepted, 2026-12-15).
-NEXT = "➡️"
-CALLED_OFF = "\U0001f6ab"
-DONE = "✅"
-DUE = "⏳"
-PASSED_OVER = "⏭️"
-NO_TIMER = "⚠️"
-BY_ADVANCE = "\U0001f9ea"
-FORECASTS = "\U0001f326️ Forecasts"
-CHECK_IN = "\U0001f4cb Check-in"
-RESULTS = "\U0001f3c1 Results"
-NOT_CALLED_YET = "\U0001f4a4 not called yet"
-CLEARED = "\U0001f9f9 cleared"
-NOT_OPEN_YET = "\U0001f512 not open yet"
-TO_ENTER = "✍️ results to enter"
-IN_REPORTS = "\U0001f6a9 in reports"
-IN_APPEALS = "⚖️ in appeals"
-FINAL = "\U0001f3c6 final"
-NOT_HELD = "➖"
-
-#: The closing line outside test mode, as the mock-up gives it.
-REARM_REMEDY = (
-    f"{NO_TIMER} A step marked *no timer* will not happen by itself. Run `/round rearm` for that "
-    "round, or ask a league admin for `/season rearm` to arm every round again."
-)
-
-
-def ts(moment: datetime) -> str:
-    return discord_ts(moment)
 
 
 def at(days: float = 0, hours: float = 0) -> datetime:
@@ -223,40 +218,6 @@ async def _reply(db_path: str, jobs: Any) -> str:
     return "\n\n".join(_parts(await _status(db_path, jobs)))
 
 
-def _division_line(reply: str, name: str) -> str:
-    [line] = [line for line in reply.splitlines() if line.startswith(f"**{name}**")]
-    return line
-
-
-def _round_blocks(reply: str, division: str) -> list[list[str]]:
-    """The blocks of *division*'s rounds, in the order the reply lists them, each its lines with
-    their indentation stripped."""
-    blocks: list[list[str]] = []
-    current = None
-    for block in reply.split("\n\n"):
-        lines = [line.strip() for line in block.splitlines() if line.strip()]
-        if not lines:
-            continue
-        if lines[0].startswith("**Round "):
-            if current == division:
-                blocks.append(lines)
-        elif lines[0].startswith("**") and not lines[0].startswith("**Season "):
-            current = lines[0][2:].split("**", 1)[0]
-    return blocks
-
-
-def _round_block(reply: str, division: str, number: int) -> list[str]:
-    [block] = [
-        b for b in _round_blocks(reply, division) if b[0].startswith(f"**Round {number}**")
-    ]
-    return block
-
-
-def _module_line(block: list[str], heading: str) -> str:
-    [line] = [line for line in block[1:] if line.startswith(heading)]
-    return line
-
-
 # ---------------------------------------------------------------------------
 # The season and its divisions
 # ---------------------------------------------------------------------------
@@ -312,7 +273,7 @@ async def test_a_division_s_next_round_is_its_next_by_date_a_mystery_round_inclu
 
     reply = await _reply(db_path, jobs)
 
-    assert _division_line(reply, "Pro") == (
+    assert division_line(reply, "Pro") == (
         f"**Pro** — {NEXT} Next round: Round 2 · Mystery · {ts(at(days=3))}"
     )
 
@@ -332,11 +293,11 @@ async def test_a_division_with_no_round_ahead_has_none_remaining_and_a_cancelled
 
     reply = await _reply(db_path, jobs)
 
-    assert _division_line(reply, "Pro") == f"**Pro** — {NEXT} Next round: None remaining"
-    assert _division_line(reply, "Am") == (
+    assert division_line(reply, "Pro") == f"**Pro** — {NEXT} Next round: None remaining"
+    assert division_line(reply, "Am") == (
         f"**Am** — {NEXT} Next round: Round 1 · Imola · {ts(at(days=3))}"
     )
-    assert "CANCELLED" in _division_line(reply, "Old").upper()
+    assert "CANCELLED" in division_line(reply, "Old").upper()
 
 
 @pytest.mark.xfail(strict=True, reason="#717: under test mode a round whose results have begun "
@@ -354,7 +315,7 @@ async def test_under_test_mode_a_round_whose_results_have_begun_is_no_longer_nex
 
     reply = await _reply(db_path, jobs)
 
-    assert _division_line(reply, "Pro") == (
+    assert division_line(reply, "Pro") == (
         f"**Pro** — {NEXT} Next round: Round 2 · Spa · {ts(at(days=9))}"
     )
 
@@ -385,15 +346,15 @@ async def test_every_round_is_listed_by_race_time_and_a_called_off_round_as_one_
 
     reply = await _reply(db_path, jobs)
 
-    pro = _round_blocks(reply, "Pro")
+    pro = round_blocks(reply, "Pro")
     assert [block[0].split("**")[1] for block in pro] == [
         "Round 4", "Round 2", "Round 3", "Round 1"
     ]
     assert pro[0][0] == f"**Round 4** · Miami · {ts(at(days=-1))}"
     assert pro[2] == [f"**Round 3** · Silverstone · {CALLED_OFF} called off"]
-    assert "not held" in _module_line(pro[0], RESULTS)
-    assert _module_line(pro[0], FORECASTS)
-    assert [block[0] for block in _round_blocks(reply, "Am")] == [
+    assert "not held" in module_line(pro[0], RESULTS)
+    assert module_line(pro[0], FORECASTS)
+    assert [block[0] for block in round_blocks(reply, "Am")] == [
         f"**Round 1** · Imola · {ts(at(days=3))}"
     ]
     assert reply.index("**Pro**") < reply.index("**Am**")
@@ -417,7 +378,7 @@ async def test_each_pending_step_reads_due_at_its_moment(tmp_path, jobs):
     reply = await _reply(db_path, jobs)
 
     race = at(days=7)
-    assert _module_line(_round_block(reply, "Pro", 1), CHECK_IN) == (
+    assert module_line(round_block(reply, "Pro", 1), CHECK_IN) == (
         f"{CHECK_IN} — {NOT_CALLED_YET}: "
         f"{DUE} Call due {ts(race - timedelta(days=4))} · "
         f"{DUE} Last notice due {ts(race - timedelta(hours=24))} · "
@@ -438,7 +399,7 @@ async def test_a_held_step_reads_its_job_s_own_time(tmp_path, jobs):
 
     reply = await _reply(db_path, jobs)
 
-    line = _module_line(_round_block(reply, "Pro", 1), CHECK_IN)
+    line = module_line(round_block(reply, "Pro", 1), CHECK_IN)
     assert f"{DUE} Call due {ts(at(days=1))} ·" in line
     assert ts(at(days=3)) not in line
 
@@ -471,7 +432,7 @@ async def test_a_step_with_no_timer_says_so_and_the_status_ends_with_its_remedy(
 
     reply = await _reply(db_path, jobs)
 
-    line = _module_line(_round_block(reply, "Pro", 1), CHECK_IN)
+    line = module_line(round_block(reply, "Pro", 1), CHECK_IN)
     assert f"{NO_TIMER} Call due {ts(at(days=3))} — no timer · " in line
     assert line.count("no timer") == 1
     assert f"{DUE} Deadline due {ts(at(days=7, hours=-2))}" in line
@@ -506,7 +467,7 @@ async def test_a_check_in_step_in_hand_on_the_change_queue_reads_due_with_no_rem
 
     reply = await _reply(db_path, jobs)
 
-    line = _module_line(_round_block(reply, "Pro", 1), CHECK_IN)
+    line = module_line(round_block(reply, "Pro", 1), CHECK_IN)
     assert f"{DUE} Call due {ts(at(days=3))} ·" in line
     assert "no timer" not in reply
     assert "will not happen by itself" not in reply
@@ -525,7 +486,7 @@ async def test_a_submission_left_to_advance_reads_run_by_advance_with_no_remedy(
 
     reply = await _reply(db_path, jobs)
 
-    assert _module_line(_round_block(reply, "Pro", 1), RESULTS) == (
+    assert module_line(round_block(reply, "Pro", 1), RESULTS) == (
         f"{RESULTS} — {NOT_OPEN_YET}: "
         f"{BY_ADVANCE} Submission due {ts(at(days=7))} — run by `/test-mode advance`"
     )
@@ -552,17 +513,17 @@ async def test_a_raced_round_keeps_its_forecast_check_in_and_results_lines(tmp_p
 
     reply = await _reply(db_path, jobs)
 
-    block = _round_block(reply, "Pro", 1)
+    block = round_block(reply, "Pro", 1)
     assert block[0] == f"**Round 1** · Monza · {ts(at(days=-3))}"
-    assert _module_line(block, FORECASTS) == (
+    assert module_line(block, FORECASTS) == (
         f"{FORECASTS} — {DONE} Phase 1 done · {PASSED_OVER} Phase 2 passed over "
         f"· {DONE} Phase 3 done · {DONE} Clean-up done"
     )
-    assert _module_line(block, CHECK_IN) == (
+    assert module_line(block, CHECK_IN) == (
         f"{CHECK_IN} — {CLEARED}: {DONE} Call done · {DONE} Last notice done "
         f"· {DONE} Deadline done · {DONE} Clean-up done"
     )
-    assert _module_line(block, RESULTS)
+    assert module_line(block, RESULTS)
     assert "no timer" not in reply
 
 
@@ -632,7 +593,7 @@ async def test_the_results_line_follows_the_round_through_its_life(
     expected = shown if shown is not None else (
         f"{NOT_OPEN_YET}: {DUE} Submission due {ts(moment)}"
     )
-    assert _module_line(_round_block(reply, "Pro", 1), RESULTS) == f"{RESULTS} — {expected}"
+    assert module_line(round_block(reply, "Pro", 1), RESULTS) == f"{RESULTS} — {expected}"
 
 
 @pytest.mark.parametrize("off", [
@@ -660,7 +621,7 @@ async def test_a_module_switched_off_shows_no_line_for_any_round(tmp_path, jobs,
 
     headings = {"weather": FORECASTS, "attendance": CHECK_IN, "results": RESULTS}
     for number in (1, 2):
-        block = _round_block(reply, "Pro", number)
+        block = round_block(reply, "Pro", number)
         for module, heading in headings.items():
             shown = [line for line in block[1:] if line.startswith(heading)]
             assert len(shown) == (1 if on[module] else 0), (module, block)
