@@ -915,7 +915,6 @@ async def test_each_list_is_truncated_on_its_own(tmp_path):
     assert "and 2 more" in kept
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the signup close's confirmation is not yet the shared confirm-or-keep panel")
 async def test_the_confirmation_warns_what_closing_will_do(tmp_path):
     """The drivers are transitioned to Not Signed Up and would have to start again, so the
     warning is the manager's only chance to think better of it. The confirmation is the bot's
@@ -1026,7 +1025,6 @@ async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     assert "discarded" not in log
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the signup close's Keep it does not yet close with the shared kept line")
 async def test_cancelling_the_close_is_recorded_and_signups_stay_open(tmp_path):
     """A driver is mid-signup, `/signup close` asks, and the manager presses "Keep it": signups
     stay open, the confirmation itself reads "↩️ Kept. Signups remain open." with its buttons gone
@@ -1082,7 +1080,6 @@ async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the signup close's refusal of another's press does not yet name the command")
 @pytest.mark.parametrize("button", ["confirm", "cancel"])
 async def test_only_the_manager_who_asked_may_answer_the_close_confirmation(tmp_path, button):
     """A driver is mid-signup and Manager (42) runs `/signup close`, which asks. Sam (43), another
@@ -1143,7 +1140,6 @@ _SINCE_ASKED = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the signup close's refused confirmation does not yet name the command")
 @pytest.mark.parametrize("change, refusal", _SINCE_ASKED)
 async def test_confirming_a_close_whose_window_has_changed_is_refused(tmp_path, change, refusal):
     """A driver is mid-signup and `/signup close` asks. Before the manager presses "🔒 Close

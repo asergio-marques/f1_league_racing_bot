@@ -24,7 +24,7 @@ payload. The signup channel itself is read by `post_info` as it runs, never take
 payload: a `/signup channel` run ahead of it on the queue, or run to repair a post Discord refused
 before a Retry, is where the information is posted, the window recorded and the reply points.
 
-`signup.close` closes it again, for `/signup close` (and its Confirm Close), the close timer and
+`signup.close` closes it again, for `/signup close` (and its confirmation), the close timer and
 the restart past the close time. Its jobs, in order, are:
 
 - `return_drivers` (a save) returns each driver still filling in the wizard to Not Signed Up, ends
@@ -162,7 +162,7 @@ def armed_close_refusal(close_at: str | None, now: datetime) -> str | None:
     clock) counts as none (`close_time_ahead`).
 
     It states the armed time and names the command that clears it, as the signup
-    specification requires of ``/signup close``. ``/signup close`` and the Confirm Close it
+    specification requires of ``/signup close``. ``/signup close`` and the confirmation it
     asks with both refuse with it, so the two cannot word it differently.
     """
     ahead = close_time_ahead(close_at, now)
@@ -732,7 +732,7 @@ async def season_end_close_refusal(db_path: str) -> str | None:
     is (a wind-down counted only where it would run now, `season_ending_jobs`): that end closes
     signups itself (core's "Ending a season", one rule for every request about
     a season whose end is in hand). Asked by `/signup close` before its confirmation, and by the
-    close's check, when asked (the command, and its Confirm Close button) and as it runs."""
+    close's check, when asked (the command, and its confirmation) and as it runs."""
     jobs = await season_ending_jobs(db_path)
     if not jobs:
         return None
@@ -758,7 +758,7 @@ def window_close_change(
 
     The payload is ``cause`` (``"command"`` for a member's, ``"timer"`` or ``"restart"`` for the
     bot's), ``window`` (the Sign Up button message of the window asked about), ``confirmed``
-    (whether a manager was shown the drivers it returns and pressed Confirm Close),
+    (whether a manager was shown the drivers it returns and pressed Close signups),
     ``audit_action`` and, for the bot's, ``close_at`` (the time it was set to close). The window
     is judged again as the change comes up to run. A member's close is refused, first, while the
     season's end or wind-down is in hand (`season_end_close_refusal`). The bot's close leaves a

@@ -24,13 +24,13 @@ from discord import app_commands
 
 from leaguebot.core.services.rounds import track_service
 from leaguebot.core.utils.input_validator import parse_datetime
-from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
 from leaguebot.framework.services.posting.output_router import OutputRouter
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.utils.interaction_errors import describe, describe_form
 from leaguebot.framework.utils.league_bot import LeagueBot
 from leaguebot.framework.utils.league_server import LeagueModal
-from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.signup.models.signup_module import time_type_label
 from leaguebot.signup.models.switch import SWITCH_KEY
 from leaguebot.signup.services.channel_setting import KIND as SIGNUP_CHANNEL_KIND
@@ -171,20 +171,23 @@ def _close_confirmation(returned: list[str], kept: list[str]) -> str:
     return "\n\n".join(parts)
 
 
-class ConfirmCloseView(OneShotView):
+class ConfirmCloseView(AskOnConfirmView):
     """Confirmation dialog for closing signups with in-progress drivers (T018).
 
-    It closes in place, with no buttons, on a confirm, a cancel and a lapse, answers a press by
-    anyone but the manager who ran `/signup close` with a refusal, and is noted open and ended on
-    the queue so that a stop while it stands is recorded as a lapse at the next start
-    (`OneShotView`). A cancel and a lapse are recorded as that command's, naming the manager.
+    The shared confirm-or-keep panel that asks the queue the one change (`AskOnConfirmView`):
+    **🔒 Close signups** closes the panel and asks the close, and **Keep it** and a lapse change
+    nothing, are recorded as that command's, naming the manager, and close it in place. A press by
+    anyone but the manager who ran `/signup close` is refused, and the panel is left as it was.
 
     It also keeps the Sign Up button message of the window it asked about. The buttons stand for
-    five minutes, and Confirm hands that message to the close, which refuses where the window is
-    no longer that one (#491); Confirm then answers and records the refusal, and closes nothing.
+    five minutes, and the close is handed that message, judged again as it comes up to run, and
+    refused where the window is no longer that one (#491); the press then answers and records
+    the refusal, and closes nothing. The count of drivers returned is the close's own, not the
+    confirmation's: a driver may have finished signing up, or started, in the five minutes the
+    buttons stand (issue #128).
     """
 
-    #: What a cancel and a lapse record as cancelled or lapsed: the command that asked.
+    #: What a cancel, a lapse and a refusal record: the command that asked.
     _WHAT = "`/signup close`"
 
     #: What a cancel and a lapse leave beneath their line: nothing was closed, and what to do.
@@ -203,56 +206,17 @@ class ConfirmCloseView(OneShotView):
             output_router=output_router,
             member=member,
             what=self._WHAT,
-            lapse_detail=self._STAYS_OPEN,
-            timeout=300,
-        )
-        self._window = window
-        self._queue = change_queue
-        self._actor_id = member.id
-
-    @discord.ui.button(label="Confirm Close", style=discord.ButtonStyle.danger)
-    async def confirm(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if interaction.user.id != self._actor_id:
-            await refuse(interaction, "⛔ Not your action.", what=describe(interaction, button))
-            return
-        if not await self.claim(interaction):
-            return
-        await self.close(interaction, "✅ Confirmed. The outcome follows.")
-        # The count is the close's own, not the confirmation's: a driver may have finished
-        # signing up, or started, in the five minutes the buttons stand (issue #128). The close
-        # is judged again as it comes up to run, and refused where the window is no longer this
-        # one (#491).
-        await self._queue.ask(
-            "signup.close",
-            {
+            question_kind="signup.close",
+            payload={
                 "cause": "command",
-                "window": self._window,
+                "window": window,
                 "confirmed": True,
                 "audit_action": AUDIT_FORCE_CLOSE,
             },
-            interaction=interaction,
-            what="Closing signups",
-            refusal_what=f"the “Confirm Close” button of {self._WHAT}",
-        )
-
-    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
-    async def cancel(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if interaction.user.id != self._actor_id:
-            await refuse(interaction, "⛔ Not your action.", what=describe(interaction, button))
-            return
-        if not await self.claim(interaction):
-            return
-        await self.close(interaction, "❌ Cancelled. Signups remain open.")
-        await record_abandoned(
-            interaction.client,
-            interaction.user,
-            what=self._WHAT,
-            lapsed=False,
-            detail=self._STAYS_OPEN,
+            confirm_label="\U0001f512 Close signups",
+            kept_text="\u21a9\ufe0f Kept. Signups remain open.",
+            not_done_detail=self._STAYS_OPEN,
+            timeout=300,
         )
 
 
