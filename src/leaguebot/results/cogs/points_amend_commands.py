@@ -378,10 +378,13 @@ class PointsAmendCommands(ResultsSubgroup):
             BulkAmendSessionModal(name, session, self.bot.db_path)
         )
 
-    @amend_group.command(name="review", description="Review modification store changes and approve or reject.")
+    @amend_group.command(
+        name="review",
+        description="Review the staged points changes and approve them or keep them staged.",
+    )
     @league_admin_only
     async def amend_review(self, interaction: discord.Interaction) -> None:
-        """Review the modification store and approve or reject it.
+        """Review the modification store and approve it or keep it staged.
 
         **A league admin's**, and the only command of `/results amend` that is. Approval
         overwrites the season's points entire and nothing undoes it; everything else in the
@@ -390,8 +393,8 @@ class PointsAmendCommands(ResultsSubgroup):
         A panel too long for one message is sent in as many as it needs, its buttons on the last
         (#722); attendance's warning of the sanctions approving would apply is part of it.
 
-        The tier is asked of the whole command rather than of the ✅ Approve button alone,
-        which is where it naturally belongs. The panel below is sent `ephemeral=True`, so
+        The tier is asked of the whole command rather than of the 📝 Approve the changes button
+        alone, which is where it naturally belongs. The panel below is sent `ephemeral=True`, so
         only the member who ran the command can see or press it — a button asking a higher
         tier than the command that posted it would show a league manager a button they
         cannot press, with no league admin able to see it either. Splitting the two would

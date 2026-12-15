@@ -63,7 +63,7 @@ TREE = (
      ()),
     ('results amend review',
      'command',
-     'Review modification store changes and approve or reject.',
+     'Review the staged points changes and approve them or keep them staged.',
      ()),
     ('results amend session',
      'command',
