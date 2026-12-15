@@ -96,7 +96,8 @@ KEPT_JOB_IDS = "kept_job_ids"
 class PackRefused(Exception):
     """The pack is refused, for one of two reasons the command words for the admin.
 
-    The league has a current season: *season_number* and *stage* say which. Or the queue
+    The league has a current season: *season_number* and *stage* say which, the stage as the
+    service parsed it where it read it (None for a season with no stage). Or the queue
     holds a job: *job_id* is the job the pack would wait on, *lane* the lane it is on, and
     *stopped* says it failed and holds that lane until Retry or Discard. The other pair is then
     None (or False).
@@ -105,7 +106,7 @@ class PackRefused(Exception):
     def __init__(
         self,
         season_number: int | None = None,
-        stage: str | None = None,
+        stage: SeasonStage | None = None,
         *,
         job_id: int | None = None,
         stopped: bool = False,
@@ -119,7 +120,9 @@ class PackRefused(Exception):
         if job_id is not None:
             super().__init__(f"the queue holds job #{job_id}" + (" (stopped)" if stopped else ""))
         else:
-            super().__init__(f"season {season_number} is current (stage {stage})")
+            super().__init__(
+                f"season {season_number} is current (stage {stage.value if stage else None})"
+            )
 
 
 @dataclass(frozen=True)
@@ -132,8 +135,13 @@ class PackResult:
     scheduled_jobs: int
 
 
-async def current_season(db) -> tuple[int, str | None] | None:
-    """The league's current season as (number, stage), or None where it has none."""
+async def current_season(db) -> tuple[int, SeasonStage | None] | None:
+    """The league's current season as (number, stage), or None where it has none.
+
+    The stage is parsed here, where it is read, so that no caller parses a stored value: it is
+    None for a season with no stage, which only a damaged database gives. A stored stage that is
+    no stage fails here, as a fault.
+    """
     placeholders = ",".join("?" for _ in _FINISHED_STAGES)
     cursor = await db.execute(
         f"SELECT season_number, stage FROM seasons "
@@ -142,12 +150,15 @@ async def current_season(db) -> tuple[int, str | None] | None:
         _FINISHED_STAGES,
     )
     row = await cursor.fetchone()
-    return None if row is None else (int(row["season_number"]), row["stage"])
+    if row is None:
+        return None
+    stage = row["stage"]
+    return int(row["season_number"]), None if stage is None else SeasonStage(stage)
 
 
 async def what_stops_a_pack(
     db_path: str, *, passing_over: Collection[str] = ()
-) -> tuple[tuple[int, str | None] | None, tuple[int, bool, str] | None]:
+) -> tuple[tuple[int, SeasonStage | None] | None, tuple[int, bool, str] | None]:
     """The refusals a pack would meet, read-only, on a connection of its own: the current
     season as (number, stage) and the job it would wait on as (number, stopped, lane), each
     None where nothing stops it.

@@ -185,7 +185,6 @@ async def test_what_stops_a_pack_is_asked_of_the_service_by_the_database_s_path(
         assert refusal.stage is None or type(refusal.stage) is SeasonStage
 
 
-@pytest.mark.xfail(strict=True, reason="#867: the refusal carries the stage as stored, unparsed")
 @pytest.mark.parametrize(
     "stage",
     [s.value for s in SeasonStage if s not in (SeasonStage.COMPLETED, SeasonStage.CANCELLED)],

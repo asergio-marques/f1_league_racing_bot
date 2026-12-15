@@ -981,11 +981,10 @@ def _season_ending(stage: SeasonStage | None) -> str:
     return "End it first."
 
 
-def _current_season_refusal(season_number: int, stage: str | None) -> str:
+def _current_season_refusal(season_number: int, stage: SeasonStage | None) -> str:
     """Why pack will not run while the league has a current season: it names the season and
     its stage, then the one command that ends it there (`_season_ending`)."""
-    parsed = SeasonStage(stage) if stage is not None else None
     return (
-        f"⛔ Season {season_number} is under way (stage: {stage_label(parsed)}), so the bot "
-        f"cannot leave this server. {_season_ending(parsed)}"
+        f"⛔ Season {season_number} is under way (stage: {stage_label(stage)}), so the bot "
+        f"cannot leave this server. {_season_ending(stage)}"
     )
