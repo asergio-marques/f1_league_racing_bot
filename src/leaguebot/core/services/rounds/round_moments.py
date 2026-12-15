@@ -11,7 +11,6 @@ modules' subscribers to the leads hook hand back.
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 
 from leaguebot.core.models.round import RoundLead
@@ -42,20 +41,6 @@ async def read_round_leads(leads_read: AwaitedHook) -> tuple[RoundLead, ...]:
     (`RoundJobs.arm_leads`), and a module that is off hands back none, results alone answering
     whatever its switch."""
     return tuple(lead for part in await leads_read.call() for lead in part or ())
-
-
-async def read_phases_drawn(
-    phases_drawn_read: AwaitedHook, round_ids: Sequence[int]
-) -> dict[int, dict[int, bool]]:
-    """Whether each of Phases 1 to 3 has been drawn, by phase number, for each round in
-    *round_ids*, by round id, as the module that draws them says: they are its own record, not a
-    column of core's round. A round nobody answers for is absent, and its phases count as not
-    drawn.
-    """
-    drawn: dict[int, dict[int, bool]] = {}
-    for part in await phases_drawn_read.call(round_ids):
-        drawn.update(part or {})
-    return drawn
 
 
 def results_left_to_advance(*, test_mode: bool, results_on: bool, weather_on: bool) -> bool:

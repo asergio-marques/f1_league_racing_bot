@@ -37,7 +37,6 @@ def sign_up(bot: "LeagueBot") -> None:
     """Sign weather up to each hook only weather joins. The hooks several modules join are signed
     up by the entry point, in the order they are called, through the functions below."""
     sign_up_round_kinds(bot)
-    sign_up_to_phases_drawn_read(bot)
     sign_up_to_test_mode_flushed(bot)
 
 
@@ -62,15 +61,6 @@ def sign_up_round_kinds(bot: "LeagueBot") -> None:
             f"{sorted(WEATHER_JOB_KINDS)}"
         )
     bot.round_jobs.sign_up_kinds(phases, kept_when_called_off=frozenset({"weather_p1"}))
-
-
-def sign_up_to_phases_drawn_read(bot: "LeagueBot") -> None:
-    """Sign weather's reading of the phases it says are drawn up to the hook a round's phases are
-    asked through, as it is judged and again inside the save on its connection, handed the
-    database's path."""
-    from leaguebot.weather.services import round_phases
-
-    bot.phases_drawn_read.subscribe(partial(round_phases.phases_drawn, bot.db_path))
 
 
 def sign_up_to_amendment_step_failure(bot: "LeagueBot") -> None:

@@ -256,13 +256,6 @@ class LeagueBot(commands.Bot):
     #: reaches into the signup module itself (architecture.md, "A hook core declares is a list of
     #: subscribers").
     base_role_changed: AwaitedHook
-    #: Whether each of Phases 1 to 3 has been drawn, by round and phase, for the rounds core hands
-    #: it: the module that draws them signs up a function handing it back, whatever its switch,
-    #: given the round ids and, inside a save, the save's connection (the database's path is bound
-    #: as it signs up, for the rest). The builder makes it and signs weather up, so that core reads
-    #: no column of weather's own (architecture.md, "A hook core declares is a list of
-    #: subscribers"). `/season status` is the one asker left.
-    phases_drawn_read: AwaitedHook
     #: The moments of a round amended, each module signing up its part: as the amendment is
     #: judged, each module's part of the judgement (`amendment_judged`), asked when the amendment is
     #: offered and again inside the save on its connection, each answering an `AmendmentPart` of
