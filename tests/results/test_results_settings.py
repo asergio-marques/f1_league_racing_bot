@@ -599,7 +599,7 @@ async def test_removing_a_configuration_records_its_whole_table_and_the_seasons_
     tmp_path, route
 ):
     """`/results config remove Standard`: straight where no season stands on it, or through
-    ✅ Remove it anyway where season 1, in setup, does. Once run, the configuration is gone, one
+    🗑️ Remove it anyway where season 1, in setup, does. Once run, the configuration is gone, one
     `POINTS_CONFIG_REMOVE` entry holds as its old value the name, every position it paid, its
     fastest-lap bonus and limit, and the seasons it was detached from (none, or season 1), and
     the Success line is written."""
@@ -1127,7 +1127,7 @@ async def test_a_removal_confirmed_before_the_season_was_approved_is_refused_whe
     tmp_path
 ):
     """`/results config remove Standard` while season 1, in setup, stands on it: Admin presses
-    ✅ Remove it anyway, and before the removal runs season 1 is approved, so it now scores by
+    🗑️ Remove it anyway, and before the removal runs season 1 is approved, so it now scores by
     Standard. The panel reads "✅ Confirmed. The outcome follows."; the outcome is the refusal
     naming Season #1 as under way, one refusal line records it, and Standard stays in the store,
     still attached to season 1, with no audit entry."""

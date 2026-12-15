@@ -66,7 +66,7 @@ ADMIN = member(MEMBER_ID, "Admin")
 
 #: What the panel reads once Admin confirms, cancels, or leaves it for its two minutes.
 CONFIRMED = "✅ Confirmed. The outcome follows."
-CANCELLED = f"❌ Cancelled. **{CONFIG}** is untouched and still attached."
+CANCELLED = f"↩️ Kept. **{CONFIG}** is untouched and still attached."
 LAPSED = (
     f"⏱️ This confirmation lapsed. Nothing was removed; {CONFIG} is still attached. Run "
     "`/results config remove` again to remove it."
@@ -166,7 +166,7 @@ async def _press(league: Any, button: str, *, user: Any = None, view: Any = None
     opened, as *user* (Admin by default); the queue is not run."""
     view = view or _panel(league.bot)
     pressed = interaction(league.bot, user=user)
-    label = {"confirm": "\u2705 Remove it anyway", "cancel": "\u274c Cancel"}[button]
+    label = {"confirm": "\U0001f5d1\ufe0f Remove it anyway", "cancel": "Keep it"}[button]
     await getattr(type(view), button)(view, pressed, type("Button", (), {"label": label})())
     return pressed
 
@@ -356,10 +356,11 @@ def _assert_removal_abandoned(line: str, ending: str) -> None:
     assert " ".join(text.strip() for text in detail).replace("`", "") == _NOTHING_REMOVED, line
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the config removal's Keep it does not yet close with the shared kept line")
 async def test_cancelling_leaves_the_configuration_alone(tmp_path):
     """Admin asked to remove the configuration "100%", which Season #3, in setup, is built on,
     and was asked to confirm. Admin presses Cancel. Nothing is removed or queued, the panel itself
-    reads "❌ Cancelled. **100%** is untouched and still attached." with no buttons left and no
+    reads "↩️ Kept. **100%** is untouched and still attached." with no buttons left and no
     separate message sent (#750), and exactly one cancel line records it, naming the command and
     Admin, with "Nothing was removed; 100% is still attached. Run /results config remove again to
     remove it." beneath it."""
@@ -417,10 +418,14 @@ async def test_only_the_admin_who_asked_may_answer(tmp_path, button):
     assert await _held(league.db_path) == [CONFIG]
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the config removal is not yet the shared confirm-or-keep panel")
 async def test_the_confirmation_button_says_what_it_does():
     """`Confirm` on its own is what somebody clicks through; the label names the outcome,
-    and the style marks it as destructive."""
+    "🗑️ Remove it anyway", and the style marks it as destructive. The panel is the bot's shared
+    confirm-or-keep panel (`AskOnConfirmView`), its other button "Keep it"."""
     import discord
+
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
 
     cog = _make_cog()
     view = _ConfirmRemoveConfigView(
@@ -432,6 +437,9 @@ async def test_the_confirmation_button_says_what_it_does():
 
     confirm = next(c for c in view.children if "Remove" in (c.label or ""))
     assert confirm.style is discord.ButtonStyle.danger
+    assert isinstance(view, AskOnConfirmView)
+    assert view.confirm.label == "\U0001f5d1\ufe0f Remove it anyway"
+    assert view.cancel.label == "Keep it"
 
 
 # ---------------------------------------------------------------------------
