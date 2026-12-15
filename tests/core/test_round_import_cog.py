@@ -459,8 +459,10 @@ _NO_SETUP = "No pending season setup. Run `/season setup` first."
             "xml", _CLASHING_XML, "PLACEMENTS", "Import rejected — 2 problem(s)",
             ["[Pro] line 1: duplicate datetime 2026-06-14T18:00:00 — already used by a round "
              "already in this division.",
-             "[Am]: no division of that name in the pending setup."],
+             "[Am]: no division of that name in this season."],
             id="xml_refused_by_the_season",
+            marks=pytest.mark.xfail(strict=True, reason="#873: the not-found refusal still names the pending setup"),
+
         ),
     ],
 )

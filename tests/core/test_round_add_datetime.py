@@ -194,8 +194,10 @@ async def test_a_failed_round_save_adds_nothing(tmp_path):
         ),
         pytest.param(
             "the-division-deleted",
-            "❌ Division `Pro` not found in pending setup.",
+            "❌ Division `Pro` not found in this season.",
             id="the-division-gone-by-the-time-it-runs",
+            marks=pytest.mark.xfail(strict=True, reason="#873: the not-found refusal still names the pending setup"),
+
         ),
         pytest.param(
             "the-setup-deleted",
@@ -429,8 +431,10 @@ _OVERFLOW = (
         ),
         pytest.param(
             {}, {"division_name": "Am"},
-            "❌ Division `Am` not found in pending setup.",
+            "❌ Division `Am` not found in this season.",
             id="an_unknown_division",
+            marks=pytest.mark.xfail(strict=True, reason="#873: the not-found refusal still names the pending setup"),
+
         ),
         pytest.param(
             {}, {"scheduled_at": "2026-06-14T18:00:00"},
