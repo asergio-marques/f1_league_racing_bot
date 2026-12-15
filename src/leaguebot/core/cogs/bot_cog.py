@@ -40,8 +40,12 @@ from discord import app_commands
 from discord.ext import commands
 
 from leaguebot.framework.models.change import LEAGUE_LANE
-from leaguebot.core.models.season import SeasonStage
+from leaguebot.core.models.season import ONGOING_STAGES, SeasonStage
 from leaguebot.core.services.upkeep import backup_service, factory_reset_service, pack_service
+from leaguebot.core.services.seasons.season_end_changes import (
+    ABORT_STAGES,
+    CANCEL_BEFORE_RACED_STAGES,
+)
 from leaguebot.core.services.settings.bot_init_change import ANOTHER_SERVER as _ANOTHER_SERVER
 from leaguebot.core.services.settings.bot_init_change import DRIVER_RESTART as _DRIVER_RESTART
 from leaguebot.core.services.settings.bot_init_change import KIND as BOT_INIT
@@ -957,6 +961,24 @@ def _queue_refusal(job_id: int, stopped: bool, lane: str = LEAGUE_LANE) -> str:
         f"⛔ The bot does not leave a server while a lane holds a job: job #{job_id} on "
         f"{where} is still to run. Let it finish, then pack again."
     )
+
+
+def _season_ending(stage: SeasonStage | None) -> str:
+    """The sentence that ends a pack's season refusal: the one command that ends a season at
+    *stage*, as the season commands themselves admit it, and for a season with no stage (a
+    damaged database alone gives one) no command, as none is known to work."""
+    if stage in ABORT_STAGES:
+        return "Abort it with `/season abort` first."
+    if stage in CANCEL_BEFORE_RACED_STAGES:
+        return "Cancel it with `/season cancel` first."
+    if stage in ONGOING_STAGES:
+        return (
+            "Complete it with `/season complete` once every round is finished, or cancel it "
+            "with `/season cancel`, first."
+        )
+    if stage is SeasonStage.PENDING_COMPLETION:
+        return "Complete it with `/season complete` first."
+    return "End it first."
 
 
 def _current_season_refusal(season_number: int, stage: str | None) -> str:
