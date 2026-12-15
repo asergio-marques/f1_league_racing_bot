@@ -155,13 +155,13 @@ _CASES = {
         "driver reassign",
         lambda cog, i: undecorate(DriverCog.reassign)(cog, i, _driver(), None, "not-a-number"),
         None,
-        "`old_user_id` must be a numeric Discord user ID",
+        "`old_account` must be a mention, typed as `<@id>`, of any account of the driver's.",
     ),
     "reassign no old account": (
         "driver reassign",
         lambda cog, i: undecorate(DriverCog.reassign)(cog, i, _driver(), None, None),
         None,
-        "You must supply either `old_user`",
+        "You must supply either `old_user` or `old_account` (a typed mention).",
     ),
     "assign past account gone": (
         "driver assign",
@@ -298,7 +298,21 @@ _CASES = {
 }
 
 
-@pytest.mark.parametrize("case", sorted(_CASES))
+#: The cases whose reply #593 rewords, failing until it is built.
+_REWORDED_BY_593 = {"reassign bad old_user_id", "reassign no old account"}
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(
+            case,
+            marks=pytest.mark.xfail(strict=True, reason="#593: reassign asks for `old_user_id`"),
+        )
+        if case in _REWORDED_BY_593 else case
+        for case in sorted(_CASES)
+    ],
+)
 async def test_a_refusal_of_the_driver_cog_is_recorded_in_the_log_channel(case):
     """A manager the driver cog's own checks turn away is answered as today, seen by them
     alone, and one standard line records the refusal (#482)."""
