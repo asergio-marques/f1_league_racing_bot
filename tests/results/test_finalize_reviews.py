@@ -858,13 +858,7 @@ async def _appeals_in_hand(league: ReviewLeague, how: str) -> None:
         ("review", "No Changes / Confirm"),
         ("review", "✅ Approve"),
         ("review", "Remove #1"),
-        pytest.param(
-            "clear", "\U0001f5d1\ufe0f Clear and proceed with no corrections",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="#830: the appeals clear confirmation's act button is not yet named as the shared look names it",
-            ),
-        ),
+        ("clear", "\U0001f5d1\ufe0f Clear and proceed with no corrections"),
     ],
 )
 async def test_every_appeals_control_refuses_while_the_appeals_are_being_approved(
@@ -994,7 +988,7 @@ async def _clear_and_proceed(league: ReviewLeague, state: Any) -> Any:
     confirmation, _asking = await _clear_confirmation(league, state)
     press = member_interaction(league.bot, user=_alex())
     with _pressed_by_a_manager():
-        await type(confirmation).confirm_btn(confirmation, press, MagicMock())
+        await type(confirmation).confirm(confirmation, press, MagicMock())
     return press
 
 

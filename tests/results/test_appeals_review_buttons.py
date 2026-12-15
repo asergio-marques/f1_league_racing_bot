@@ -74,8 +74,6 @@ PRESSED_AT = datetime(2026, 2, 1, 20, 0, tzinfo=timezone.utc)
 #: confirm-or-keep lines (#830), or leaves it to lapse.
 CLEAR_CONFIRMED = "✅ Confirmed. The outcome follows."
 CLEAR_KEPT = "↩️ Kept. The staged corrections stand."
-#: Why a clear-confirmation test is expected to fail until the panel takes the shared look.
-_CLEAR_NOT_SHARED = "#830: the appeals clear confirmation does not yet take the shared confirm-or-keep look"
 CLEAR_LAPSED = (
     "⏱️ This confirmation lapsed. Nothing was cleared; the staged list stands. "
     "Press “No Changes / Confirm” again to clear it."
@@ -638,7 +636,6 @@ async def test_the_confirmation_says_what_clearing_would_do(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED)
 async def test_confirming_the_clear_discards_and_finalises(tmp_path):
     """Round 3's appeals review has one correction staged; Alex presses No Changes / Confirm and
     is asked whether to clear it, on a panel offering "🗑️ Clear and proceed with no corrections"
@@ -655,7 +652,7 @@ async def test_confirming_the_clear_discards_and_finalises(tmp_path):
     p1, p2 = _refreshers()
 
     with _manager(), p1, p2:
-        await _press(view, "confirm_btn", press)
+        await _press(view, "confirm", press)
     await settle_background()
 
     (payload,) = [
@@ -668,7 +665,6 @@ async def test_confirming_the_clear_discards_and_finalises(tmp_path):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED)
 async def test_going_back_keeps_the_corrections(tmp_path):
     """The whole purpose of the question: a steward who pressed Confirm by habit gets their
     work back.
@@ -687,7 +683,7 @@ async def test_going_back_keeps_the_corrections(tmp_path):
     p1, p2 = _refreshers()
 
     with _manager(True), p1, p2:
-        await _press(view, "cancel_btn", interaction)
+        await _press(view, "cancel", interaction)
     await settle_background()
 
     assert len(state.staged_appeals) == 1
@@ -734,8 +730,7 @@ _APPEALS_REFUSALS = [
         for label in [*_APPEALS_BUTTONS, "Remove #1"]
     ),
     _appeals_refusal("not-a-manager-clear", "clear", _APPEALS_CLEAR, _APPEALS_NOT_A_MANAGER,
-                     manager=False,
-                     marks=pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED)),
+                     manager=False),
     _appeals_refusal("entry-gone-Remove #1", "review", "Remove #1", _ENTRY_GONE, remaining=0),
     _appeals_refusal("nothing-staged-Approve", "review", "✅ Approve", _NOTHING_TO_APPROVE,
                      staged=0),
@@ -799,10 +794,7 @@ async def test_every_refused_press_of_the_appeals_review_is_recorded(
     "kind, label",
     [
         *(("review", label) for label in [*_APPEALS_BUTTONS, "Remove #1"]),
-        pytest.param(
-            "clear", _APPEALS_CLEAR,
-            marks=pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED),
-        ),
+        ("clear", _APPEALS_CLEAR),
     ],
 )
 async def test_every_appeals_control_refuses_once_the_appeals_are_approved(
@@ -873,10 +865,7 @@ def _all_lines(interaction, state) -> list[str]:
     "kind, label",
     [
         pytest.param("review", "Remove #1", id="remove-correction"),
-        pytest.param(
-            "clear", _APPEALS_CLEAR, id="clear",
-            marks=pytest.mark.xfail(strict=True, reason=_CLEAR_NOT_SHARED),
-        ),
+        pytest.param("clear", _APPEALS_CLEAR, id="clear"),
     ],
 )
 async def test_every_press_of_the_appeals_review_writes_one_line(tmp_path, kind, label):

@@ -18,9 +18,9 @@ from leaguebot.framework.models.change import ChangeOrigin, StepFailedOnDiscord
 from leaguebot.framework.services.queue.change_queue import ChangeQueue
 from leaguebot.framework.services.queue.change_types import Ahead
 from leaguebot.framework.utils.channels import as_text_channel
-from leaguebot.framework.services.posting.one_shot_view import OneShotView
+from leaguebot.framework.services.posting.one_shot_view import CONFIRMED, ConfirmOrKeepView
 from leaguebot.framework.utils.league_server import LeagueView, guild_of
-from leaguebot.framework.utils.log_lines import record_abandoned, refuse
+from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.results.services.review.penalty_wizard import (
     _CID_AR_ADD,
     _CID_AR_APPROVE,
@@ -296,8 +296,9 @@ class AppealsReviewView(LeagueView):
             view = _AppealsConfirmClearView(self.state, member=interaction.user)
             await interaction.response.send_message(
                 f"⚠️ You have **{len(self.state.staged_appeals)}** staged correction(s). "
-                "Clicking **Yes, clear and proceed** will discard all of them and finalise "
-                "the round without any appeal corrections.",
+                "Pressing **🗑️ Clear and proceed with no corrections** will discard all of them "
+                "and finalise the round without any appeal corrections. **Keep it** leaves them "
+                "staged.",
                 view=view,
                 ephemeral=True,
             )
@@ -336,13 +337,15 @@ class AppealsReviewView(LeagueView):
         )
 
 
-class _AppealsConfirmClearView(OneShotView):
-    """Two-button confirmation for clearing the staged appeals corrections list.
+class _AppealsConfirmClearView(ConfirmOrKeepView):
+    """The confirmation of clearing the staged appeals corrections list: the shared panel.
 
-    It closes in place, with no buttons, on a Yes, a No, go back, a refusal for the state of the
-    review and a lapse (`OneShotView`). Going back and leaving it to lapse are each recorded
-    (#482), as the penalty review's are. *member* is the member who pressed No Changes / Confirm,
-    to whom the panel was posted.
+    **🗑️ Clear and proceed with no corrections** clears the list and asks the approval, two
+    changes the press asks itself, so it is not an `AskOnConfirmView`; **Keep it** and a lapse
+    change nothing. It closes in place, with no buttons, on either, on a refusal for the state of
+    the review and on a lapse. Keep it and leaving it to lapse are each recorded (#482), as the
+    penalty review's are. *member* is the member who pressed No Changes / Confirm, to whom the
+    panel was posted. Pressing the act is a league manager's; Keep it is anyone's who was shown it.
     """
 
     _KEPT = (
@@ -356,30 +359,34 @@ class _AppealsConfirmClearView(OneShotView):
             output_router=state.router,
             member=member,
             what=_clear_confirmation(state, "appeals"),
-            lapse_detail=self._KEPT,
+            confirm_label="🗑️ Clear and proceed with no corrections",
+            kept_text="↩️ Kept. The staged corrections stand.",
+            not_done_detail=self._KEPT,
             named_as_panel=True,
             timeout=60,
         )
         self.state = state
 
-    @discord.ui.button(
-        label="Yes, clear and proceed with no corrections",
-        style=discord.ButtonStyle.danger,
-    )
-    async def confirm_btn(
+    async def _may_confirm(
         self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        what = _button(button.label, self.state, "appeals")
-        if not await _require_lm(interaction, self.state, what=what):
-            return
-        if not await self.claim(interaction):
-            return
+    ) -> bool:
+        return await _require_lm(
+            interaction, self.state, what=_button(button.label, self.state, "appeals")
+        )
+
+    async def _may_keep(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> bool:
+        return True
+
+    async def _on_confirm(self, interaction: discord.Interaction) -> None:
+        what = _button(self.confirm.label, self.state, "appeals")
         if not await _require_appeals_current(interaction, self.state, what=what, panel=self):
             return
         from leaguebot.results.services.review.review_stage_change import CLEAR, KIND as STAGE_KIND
 
         # Closed before the approval, which can run past the minute (see the penalty clear).
-        await self.close(interaction, "🗑️ Clearing the staged corrections. The outcome follows.")
+        await self.close(interaction, CONFIRMED)
         cleared = await _staged_named(self.state, self.state.staged_appeals)
         # The clear is saved with the approval and carried out on the round's lane: a request the
         # queue refuses leaves the corrections staged, and one it accepts clears them whatever
@@ -404,22 +411,4 @@ class _AppealsConfirmClearView(OneShotView):
         )
         await _ask_appeals_approved(
             interaction, self.state, queue=self.state.queue, what=what, clearing=clear
-        )
-
-    @discord.ui.button(
-        label="No, go back",
-        style=discord.ButtonStyle.secondary,
-    )
-    async def cancel_btn(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ) -> None:
-        if not await self.claim(interaction):
-            return
-        await self.close(interaction, "↩️ Cancelled. The staged corrections are kept.")
-        await record_abandoned(
-            interaction.client,
-            interaction.user,
-            what=_clear_confirmation(self.state, "appeals"),
-            lapsed=False,
-            detail=self._KEPT,
         )
