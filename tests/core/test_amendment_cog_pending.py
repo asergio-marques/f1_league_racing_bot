@@ -309,13 +309,11 @@ async def test_a_failed_setup_round_amendment_changes_nothing(tmp_path):
             "the-setup-deleted",
             "❌ The season is no longer in placements.",
             id="the-setup-gone-by-the-time-it-runs",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a waiting amendment whose season was deleted still sends the league to /season setup"),
         ),
         pytest.param(
             "the-season-approved",
             "❌ The season is no longer in placements.",
             id="the-season-approved-by-the-time-it-runs",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a waiting amendment whose season was approved still sends the league to /season setup"),
         ),
         pytest.param(
             "a-round-added-at-that-moment",
@@ -605,10 +603,6 @@ async def test_every_setup_round_amendment_refusal_is_recorded(tmp_path, asked, 
     assert await log_lines(league) == [refusal_line(WHAT, reply)]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#873: a setup round amendment before placements is not yet refused for the stage",
-)
 @pytest.mark.parametrize("stage", ["CONFIGURATION", "WAITING", "SIGNUPS"])
 async def test_a_setup_round_amendment_before_placements_is_refused_and_recorded(tmp_path, stage):
     """The core specification's "Building a season": a season's calendar is built only while it is

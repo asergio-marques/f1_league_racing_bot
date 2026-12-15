@@ -41,6 +41,7 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
+from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.models.round import (
     MYSTERY_NAMES_NO_TRACK,
     Round,
@@ -60,7 +61,6 @@ from leaguebot.framework.services.queue.change_types import (
     StepContext,
 )
 from leaguebot.core.services.rounds.round_add_changes import (
-    NO_SETUP,
     held_rounds,
     round_models,
     saved_result,
@@ -191,7 +191,11 @@ def _check(seasons: SeasonService) -> Callable[[CheckContext], Awaitable[Verdict
         payload = ctx.payload
         season = await seasons.get_setup_season()
         if season is None:
-            return Verdict.refuse(NO_SETUP)
+            return Verdict.refuse("❌ The season is no longer in placements.")
+        if season.stage is not SeasonStage.PLACEMENTS:
+            return Verdict.refuse(
+                "❌ `/round amend` can only be used once the season is in placements."
+            )
         division = next(
             (d for d in await seasons.get_divisions(season.id) if d.id == payload["division_id"]),
             None,
