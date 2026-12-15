@@ -638,9 +638,6 @@ async def test_adding_a_correction_opens_its_form_at_once_with_the_round_s_sessi
     interaction.guild.fetch_member.assert_not_awaited()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#783: No Changes / Confirm with nothing staged still finalises at once"
-)
 async def test_confirming_with_nothing_staged_posts_the_approval_question(tmp_path):
     """Finishing the round cannot be undone, so the press asks before it, as the penalty
     review's No Penalties / Confirm does (#783).
@@ -717,11 +714,12 @@ async def test_the_appeals_approval_question_says_what_approve_does(tmp_path, am
 
 
 @pytest.mark.parametrize("staged", [
-    pytest.param(0, id="nothing-staged"), pytest.param(1, id="clearing"),
+    pytest.param(0, id="nothing-staged"),
+    pytest.param(1, id="clearing", marks=pytest.mark.xfail(
+        strict=True,
+        reason="#783: the appeals review asks no approval question, so nothing refuses it",
+    )),
 ])
-@pytest.mark.xfail(
-    strict=True, reason="#783: the appeals review asks no approval question, so nothing refuses it"
-)
 async def test_confirming_with_the_submission_channel_unreachable_is_answered_and_recorded(
     tmp_path, staged
 ):
@@ -1084,9 +1082,6 @@ def _all_lines(interaction, state) -> list[str]:
         pytest.param(
             "review", "No Changes / Confirm", [], ["posted the approval question"], [],
             id="no-changes",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#783: No Changes / Confirm still finalises at once"
-            ),
         ),
         pytest.param(
             "approval", "✏️ Make Changes", [], ["withdrew the approval question"], [],

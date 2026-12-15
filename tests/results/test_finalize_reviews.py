@@ -873,12 +873,8 @@ async def _appeals_in_hand(league: ReviewLeague, how: str) -> None:
         ("review", "✅ Approve"),
         ("review", "Remove #1"),
         ("clear", "\U0001f5d1\ufe0f Clear and proceed with no corrections"),
-        pytest.param("question", "✏️ Make Changes", marks=pytest.mark.xfail(
-            strict=True, reason="#783: the appeals review has no approval question yet",
-        )),
-        pytest.param("question", "✅ Approve", marks=pytest.mark.xfail(
-            strict=True, reason="#783: the appeals review has no approval question yet",
-        )),
+        ("question", "✏️ Make Changes"),
+        ("question", "✅ Approve"),
     ],
 )
 async def test_every_appeals_control_refuses_while_the_appeals_are_being_approved(

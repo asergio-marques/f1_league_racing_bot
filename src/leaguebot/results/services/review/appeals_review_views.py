@@ -27,6 +27,7 @@ from leaguebot.results.services.review.penalty_wizard import (
     _CID_AR_AV_APPROVE,
     _CID_AR_CONFIRM,
     _CID_AR_MAKE_CHANGES,
+    _ask_confirm,
     _ask_stage,
     _button,
     _clear_confirmation,
@@ -221,7 +222,8 @@ class AppealsReviewView(LeagueView):
 
     Mirrors the :class:`PenaltyReviewView` structure:
     - ➕ Add Correction — opens the Add Correction form at once, the session and the driver chosen in it (#720)
-    - No Changes / Confirm — finalises without corrections (with confirmation when staged)
+    - No Changes / Confirm — asks the approval question, with nothing staged (a clear confirmation
+      first when something is, whose clearing is followed by the question; #783)
     - ✅ Approve — applies staged corrections and asks the queue for ``results.appeals.approve``
 
     Dynamic Remove buttons are added per staged_appeals entry at construction time. The view
@@ -327,12 +329,17 @@ class AppealsReviewView(LeagueView):
         ):
             return
         if not self.state.staged_appeals:
-            # No corrections — finalise directly
-            await _ask_appeals_approved(
+            # No corrections: the approval question is posted by a change on the round's lane,
+            # which refuses the press where the channel is out of reach (#783).
+            what = _button("No Changes / Confirm", self.state, "appeals")
+            await _ask_confirm(
+                self.state.queue,
                 interaction,
                 self.state,
-                queue=self.state.queue,
-                what=_button(button.label, self.state, "appeals"),
+                what=what,
+                appeals=True,
+                log_what=what,
+                log_detail=["posted the approval question: no corrections staged"],
             )
         else:
             # Ask for explicit confirmation before clearing
