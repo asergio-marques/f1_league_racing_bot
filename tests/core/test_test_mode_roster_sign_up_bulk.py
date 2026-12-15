@@ -10,8 +10,9 @@ the signup module on and configured with at least one availability slot. No chan
 review panel, role, post or timer is made. Seating stays `/driver assign`.
 
 These run on `setup_league`'s league at Signups with the window open (`SIGNUP_CHANNEL`), or,
-where a test asks for it, `ongoing_league`'s season at Ongoing, signups open; test mode on and its nationality switch on, two availability slots (Monday 19:00 and Wednesday 20:00)
-and one open window of season 3. Admin (77) holds the league admin role.
+where a test asks for it, `ongoing_league`'s season at Ongoing, signups open; test mode on, the image
+module's nationality switch (`/images config nationality-toggle`) on as a fresh server holds it, two
+availability slots (Monday 19:00 and Wednesday 20:00) and one open window of season 3. Admin (77) holds the league admin role.
 """
 from __future__ import annotations
 
@@ -80,7 +81,6 @@ async def league(tmp_path, request):
     else:
         built = await setup_league(tmp_path, stage="SIGNUPS", signups_open=True)
     await built.set_test_mode(True)
-    await built.write("UPDATE server_configs SET test_mode_nationality_required = 1")
     for day, time in ((0, "19:00"), (2, "20:00")):
         await built.write(
             "INSERT OR IGNORE INTO signup_availability_slots (day_of_week, time_hhmm) "
@@ -441,14 +441,21 @@ async def _signup_unwired(league) -> None:
 
 
 async def _nationality_switch_off(league) -> None:
-    await league.write("UPDATE server_configs SET test_mode_nationality_required = 0")
+    """The image module's nationality switch off, as `/images config nationality-toggle
+    enable:False` saves it."""
+    await league.write("INSERT OR IGNORE INTO image_config (id) VALUES (1)")
+    await league.write("UPDATE image_config SET nationality_accepted = 0")
 
 
-#: The fault named for a line giving a nationality while the switch is off: the switch cannot be
-#: turned on while signups are open, and the helper runs only then (#862).
+#: The bulk sign-up does not yet ask the image module's switch whether a nationality is accepted.
+SWITCH_NOT_BUILT = "#878: the bulk sign-up reads the test-mode switch, not the image module's"
+
+#: The fault named for Mock Alpha's line giving a nationality while the switch is off: the switch
+#: is fixed from the season's configuration confirmation to its end, and the helper runs only
+#: while signups are open.
 _NATIONALITY_WHILE_OFF = (
-    "a nationality is given, but `/test-mode nationality` is off. Leave it blank: the switch "
-    "cannot be changed while signups are open."
+    "Line 2: a nationality is given, but `/images config nationality-toggle` is off. Leave it "
+    "blank: the switch is fixed until the season ends."
 )
 
 
@@ -479,6 +486,7 @@ _REFUSALS = [
     pytest.param(
         _nationality_switch_off, SIGN_UPS, _NATIONALITY_WHILE_OFF,
         id="a nationality while the switch is off",
+        marks=pytest.mark.xfail(strict=True, reason=SWITCH_NOT_BUILT),
     ),
 ]
 
@@ -493,12 +501,13 @@ async def test_a_list_it_cannot_sign_up_is_refused_at_the_ask_writing_nothing(
     its configuration is gone; its availability slots are gone; the signup module is signed up to
     no hook, as where it is not wired into the bot; a fake driver Mock Zero comes to
     hold Mock Alpha's ID; signup comes to keep a rejected signup under Mock Alpha's ID, no driver
-    holding it; or the test-mode nationality switch is turned off, Mock Alpha's line
+    holding it; or the image module's nationality switch is turned off, Mock Alpha's line
     naming British. Admin submits Mock Alpha and Mock Beta. They are refused at once, seen by them
     alone, the fault named ("Signups" for the window, "not enabled" for the module off, "not
     configured", "slot", Mock Alpha's ID as Mock Zero's and not Mock Alpha's or as still holding the
-    signup of a deleted fake driver, `/test-mode nationality` as off and to leave the nationality
-    blank, the switch not being changeable while signups are open); nothing is queued, no driver,
+    signup of a deleted fake driver, Mock Alpha's line as giving a nationality while
+    `/images config nationality-toggle` is off, to be left blank, the switch being fixed until the
+    season ends); nothing is queued, no driver,
     signup or audit entry is written, the signup kept under Mock Alpha's ID staying the only one,
     and the log channel takes one line, the refusal's, naming Admin and the reason their reply
     gives. So too where Mock Alpha is already a fake driver under its ID at Unassigned: refused as
@@ -540,8 +549,9 @@ async def test_a_list_it_cannot_sign_up_is_refused_at_the_ask_writing_nothing(
         await _nothing_written(league)
 
 
+@pytest.mark.xfail(strict=True, reason=SWITCH_NOT_BUILT)
 async def test_a_list_without_nationalities_is_taken_while_the_switch_is_off(league):
-    """The test-mode nationality switch is off and signups are open. Admin (77) submits Mock Alpha
+    """The image module's nationality switch is off and signups are open. Admin (77) submits Mock Alpha
     and Mock Beta with their nationality column blank, and the queue runs: both end Unassigned,
     holding approved signups with no nationality."""
     await _nationality_switch_off(league)
