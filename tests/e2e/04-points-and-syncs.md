@@ -762,6 +762,21 @@ reserve may still race for any team.
 
 54. **Do:** press **No Changes / Confirm** on the appeals review.
 
+    **Expect:** nothing is finalised yet; the press asks first.
+    - **Ack:** `Posting the approval question in the appeals review`
+    - **Then:** `✅ The approval question is posted in <#<s1-division-1-r1-results id>>.`
+    - **Posts** (submission channel), with **✏️ Make Changes** and **✅ Approve**:
+      `✅ **No corrections staged.** Approve to finalise the round with no correction applied.`
+    - **Log:**
+      ```
+      <you> | the “No Changes / Confirm” button of the appeals review of round 1 (Division 1) | Success
+        posted the approval question: no corrections staged
+      ```
+      > UNVERIFIED: the acknowledgement, the reply and the log line's detail, written to mirror
+      > step 52's before `src/` carried them. Settle them on the run.
+
+    **Do:** press **✅ Approve** on the question.
+
     **Expect:**
     - **Ack:** `Approving round 1's appeals (Division 1)`
     - **Then:** no update to the acknowledgement: its channel is deleted by this press. In `#bot-commands` in its place, `✅ Round 1 (Division 1) is final: its appeals were approved by <you>, with no corrections staged.`; where a picture drew with notices, a blank line and the `⚠️ **Image notices**` section, as in `00-base.md` step 37.
