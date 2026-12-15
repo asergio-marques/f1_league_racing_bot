@@ -2136,9 +2136,10 @@ same two pastes.
 Division 1's round is a **Mystery** round: a notice in place of Phase 1, no Phase 2 or 3, and a
 forecast clean-up that takes the notice down. It is submitted as a normal round, `Qualifying` then `Race`, with no penalty.
 It is the division's **last round**, where nobody is sanctioned: Dirk Dekker (4), Adam Archer (3)
-and Ian Irwin (3) stand at or over the auto-sack of 3, and the warning names them, saying no
-sanction applies. Pim Prasert, moved to Reserve in Round 2, never answers and races as a reserve
-placed into no seat, which charges him nothing. Both other reserves decline, so none is placed.
+and Ian Irwin (3) stand at or over the auto-sack of 3, and so does Pim Prasert (5), moved to
+Reserve in Round 2, an auto-sack reaching a driver in Reserve as any other; the warning names
+all four, saying no sanction applies. Pim Prasert never answers and races as a reserve placed
+into no seat, which charges him nothing: he is judged on his latest total, Round 2's. Both other reserves decline, so none is placed.
 
 Division 2's last round is raced without Kai Kimura, sacked in Round 2. Its race paste is refused
 once for its order, and its fastest lap goes to a driver outside the first fifteen, so nobody
@@ -2386,12 +2387,14 @@ before Division 1's last notice.
      penalty review `🏁 **Penalty Review — Round 3 | Division 1**`, `**Preliminary Attendees (22):**`,
      ending with the warning, the drivers in the order they were placed:
      ```
-     **Attendance limits reached on approval (3):**
+     **Attendance limits reached on approval (4):**
      • <@9000000000000000001> (Adam Archer) — 3 points, limit 3; no sanction applies, this being the division's last round.
      • <@9000000000000000004> (Dirk Dekker) — 4 points, limit 3; no sanction applies, this being the division's last round.
      • <@9000000000000000009> (Ian Irwin) — 3 points, limit 3; no sanction applies, this being the division's last round.
+     • <@9000000000000000016> (Pim Prasert) — 5 points, limit 3; no sanction applies, this being the division's last round.
      ```
-     Pim Prasert, in Reserve, is not named.
+     Pim Prasert, in Reserve and placed into no seat this round, is named on his total after
+     Round 2.
      Both results pictures read `Mystery Grand Prix` at their head.
 
 116. **Do:** press **No Penalties / Confirm** on the review.
@@ -2429,9 +2432,10 @@ before Division 1's last notice.
 
 ### The auto-sack raised, and a recalculation
 
-Division 1's last round left Dirk Dekker, Adam Archer and Ian Irwin at or over the auto-sack of 3
-with no sanction. Before Division 2's last round, and the amendment of Part F, the league raises
-it to 5, out of their reach.
+Division 1's last round left Dirk Dekker, Adam Archer, Ian Irwin and Pim Prasert at or over the
+auto-sack of 3 with no sanction. Before Division 2's last round, and the amendment of Part F, the
+league raises it to 5, out of reach of all but Pim Prasert, on 5, whom the recalculation then
+sacks.
 
 119. **Do:** `/attendance config autosack points:5`
 
@@ -2453,31 +2457,50 @@ it to 5, out of their reach.
      It recalculates the division's attendance from the round named on, and applies any sanction
      now owed. A threshold judges nobody when it is set; a sync judges the new one at once. Its
      division's last round being approved, a sync naming an earlier round judges the sanctions at
-     the round before the last, Round 2: Pim Prasert, on 5, is in Reserve now and is not judged,
-     and Dirk Dekker's 4 is short of 5, so nobody is sacked. It runs only while the season is
-     ongoing, so before Division 2's last round is final.
+     the round before the last, Round 2: Pim Prasert, on 5 and in Reserve, is sacked, though he
+     earned no point since his move, and Dirk Dekker's 4 is short of 5. The sanction is applied
+     at the division's latest round, Round 3. It runs only while the season is ongoing, so
+     before Division 2's last round is final.
 
      **Expect:**
      - **Ack:** `Recalculating the attendance of **Division 1** from round 1 on and applying the sanctions it owes`
      - **Then:**
        ```
        ✅ Attendance of **Division 1** recalculated from round 1 on.
-       No sanction was owed.
+       Sanctions applied:
+       • <@9000000000000000016> (Pim Prasert) — autosack
+       Their announcements follow on the change queue.
        ```
-       followed, where the sheet drew with notices, by a blank line and a `⚠️ **Image notices**`
+       followed, where a picture drew with notices, by a blank line and a `⚠️ **Image notices**`
        section naming it with a *see them in the log* link and its notices beneath.
-     - **Posts** (`#d1-attendance`): the attendance sheet posted again, the previous one deleted,
-       its totals as step 117 left them, its plate now `SACKED AT 5`, Pim Prasert (5) drawing the
-       limit-reached mark and still marked `Moved to Reserve`: a sanction stands on every later
-       sheet of the division until the driver is seated again in it. Dirk Dekker, Adam Archer and
-       Ian Irwin carry the approaching mark.
-     - **Log:**
+     - **Posts**, in this order:
+       - `#d1-verdicts`: Round 3's banner, a picture with no text, Round 3 having raised none
+         (step 117 posted no card), then beneath it the sanction's card, a picture: its session
+         line `Round`, its stage `Attendance Sanction`, its footer
+         `LEAGUE RACING BOT · Attendance Sanction`, no team name or badge, then `Sacked`,
+         `Sacked due to accumulation of attendance points.`, and
+         `<@9000000000000000016> (Pim Prasert) has reached the 5 attendance point limit in order to be removed from all driving seats. Therefore, they have been removed from all driving seats effective immediately.`
+         It names no full-time seat, Pim Prasert holding a Reserve seat alone.
+         > UNVERIFIED: the text of the card's own message, if any.
+       - `#d1-lineup`: the lineup posted again, the earlier one deleted: Pim Prasert gone from
+         the reserve block, a sacked driver holding no seat in any division. No role changes: a
+         fake driver has no account;
+       - `#d1-attendance`: the attendance sheet posted again, the previous one deleted, its
+         totals as step 117 left them, its plate now `SACKED AT 5`, Pim Prasert (5) drawing the
+         limit-reached mark and marked `Sacked`, his team column reading `Unseated` beside the
+         team folder's fallback badge: a sanction stands on every later sheet of the division
+         until the driver is seated again in it. Dirk Dekker, Adam Archer and Ian Irwin carry
+         the approaching mark.
+     - **Log:** the sanction's line,
+       `ATTENDANCE_AUTOSACK | <@9000000000000000016> (Pim Prasert) | driver_profile_id=<id: Pim Prasert's profile> | total=5 >= threshold=5`;
+       then
        ```
        <you> | /attendance sync | Success
          division: Division 1
          from round: 1
-         sanctions applied: 0
+         sanctions applied: 1
        ```
+       and any notice blocks.
 
 ### Division 2's final forecast and deadline
 
@@ -2687,8 +2710,9 @@ of phase 0: the notice of step 102 is the one message in `#d1-weather`.
        Ian Irwin 22, Ugo Ulivi 18, Liam Lavoie 10, Adam Archer 9, Gabriel Gomes 7, Willem Wouters 4,
        Quinn Quayle 3, Felix Fournier 2, then the seven on 0 in countback order — Tomas Torres,
        Xavier Xu, Pim Prasert, Jari Jokinen, Niels Nygaard, Dirk Dekker and Victor Vance:
-       twenty-four, both reserves having raced. Pim Prasert, in Reserve now, is still
-       shown, having raced. Teams: Foxtrot Motorsport 124, Delta Racing 109, India Motorsport 84, Charlie GP
+       twenty-four, both reserves having raced. Pim Prasert, sacked at step 120, is still
+       shown, having raced, and holds no seat: his team column reads `Unseated` beside the
+       team folder's fallback badge. Teams: Foxtrot Motorsport 124, Delta Racing 109, India Motorsport 84, Charlie GP
        75, Alpha Racing 73, Juliett GP 50, Hotel Racing 43, Golf GP 32, Bravo Motorsport 25, Echo
        Racing 22, Kilo Racing 18. Ian Irwin and Echo Racing carry the round Ian Irwin missed.
      - `#d2-standings`, drivers: Yuki Yamada 108, Finn Fischer 102, Aaron Abbott 85, Lucas Lambert
@@ -2701,7 +2725,8 @@ of phase 0: the notice of step 102 is the one message in `#d1-weather`.
        Motorsport 66, Echo Racing 65, Golf GP 48, Hotel Racing 36, Juliett GP 29, Kilo Racing 22,
        **Bravo Motorsport 0**.
      - `#d1-attendance`: Pim Prasert 5, Dirk Dekker 4, Adam Archer 3, Ian Irwin 3, Victor Vance 2,
-       every other row on 0; Pim Prasert marked `Moved to Reserve`. `#d2-attendance`: Kai Kimura 3,
+       every other row on 0; Pim Prasert marked `Sacked`, his team column reading `Unseated`
+       beside the fallback badge. `#d2-attendance`: Kai Kimura 3,
        every other row on 0; Kai Kimura marked `Sacked`, his team column reading `Unseated`
        beside the fallback badge.
 
@@ -2905,14 +2930,15 @@ paste of step 138 ready before step 137.
          banner — Rafael Rossi's +5s; Bruno Bianchi's `5 seconds added` and `5 seconds removed` —
          and the earlier banners and verdicts of both rounds deleted once the rebuild is up, all
          but Round 2's first banner, which heads Pim Prasert's sanction card: the card and that
-         banner stand;
+         banner stand, and so do step 120's Round 3 banner and Pim Prasert's sack card beneath
+         it;
        - `#d1-attendance`: the attendance sheet again, a new picture, the old one deleted; its
          totals unchanged (Pim Prasert 5, Dirk Dekker 4, Adam Archer 3, Ian Irwin 3, Victor Vance
-         2), a swap of places moving nobody's attendance, and Pim Prasert still marked `Moved to
-         Reserve`. An amendment of an earlier round, the last being approved, is judged at the
-         round before the last, Round 2, against the auto-sack of 5: nobody is owed one, Pim
-         Prasert being in Reserve and Dirk Dekker's 4 short of it, and the appeals stage carried
-         no warning;
+         2), a swap of places moving nobody's attendance, and Pim Prasert still marked `Sacked`,
+         his team column reading `Unseated`. An amendment of an earlier round, the last being
+         approved, is judged at the round before the last, Round 2, against the auto-sack of 5:
+         nobody is owed one, Pim Prasert holding no seat, being sacked, and Dirk Dekker's 4 short
+         of it, and the appeals stage carried no warning;
        - `#d1-results`: **every round of Division 1**, in round order, each session a new picture
          at the bottom of the channel, the old one deleted once its replacement stands: Round 1's
          two, Round 2's four and Round 3's two, each `Final Results`. In Round 1's Race, Hiro
@@ -2991,8 +3017,8 @@ backup is gone.
        - `#d1-attendance`, `#d2-attendance`: the **final attendance sheet**, one picture, with no
          text: each as step 133 gives it, its plate `SACKED AT 5`, the auto-sack being
          the threshold then live. Pim Prasert (5) carries the limit-reached mark and Kai Kimura (3)
-         the approaching mark, Pim `Moved to Reserve` and Kai `Sacked`: the final sheet is drawn
-         before the driver pass, so each sanction still stands. Kai Kimura's team column reads
+         the approaching mark, both marked `Sacked`: the final sheet is drawn before the driver
+         pass, so each sanction still stands. Pim Prasert's and Kai Kimura's team columns read
          `Unseated` beside the fallback badge;
        - nothing in `#signup`, `#dN-rsvp` or `#dN-results`.
        > UNVERIFIED: what the final pictures hold beside the classification (the rounds' grid, the
@@ -3030,7 +3056,7 @@ backup is gone.
      - `45`: every fake driver is kept, each at Not Signed Up, and hidden while test mode is off.
      - `45|45`: a history entry for each of the 45 fake drivers, reserves included, still linked to
        its profile, so a fake driver signing up again in a later test season holds it. Pim Prasert,
-       moved to Reserve, and Kai Kimura, sacked, keep theirs: an entry is written for every
+       moved to Reserve and later sacked, and Kai Kimura, sacked, keep theirs: an entry is written for every
        division a driver was ever placed in, whatever became of the placement
        (`write_driver_history_entries_on`).
      - `0`: test mode is off.
