@@ -442,10 +442,41 @@ async def test_signups_cannot_be_opened_with_no_season(tmp_path):
     assert "can only be opened" in _replied(interaction)
 
 
-async def test_the_posted_message_describes_what_a_driver_is_agreeing_to(tmp_path):
+#: Why the information post's nationality cases fail until #878 builds the image switch.
+_IMAGE_SWITCH_NOT_BUILT = (
+    "#878: the information post reads signup's nationality setting, not the image module's switch"
+)
+
+
+@pytest.mark.parametrize(
+    ("accepted", "nationality"),
+    [
+        pytest.param(None, "Required", id="fresh league"),
+        pytest.param(
+            True, "Required", id="image switch on",
+            marks=pytest.mark.xfail(strict=True, reason=_IMAGE_SWITCH_NOT_BUILT),
+        ),
+        pytest.param(
+            False, "Not required", id="image switch off",
+            marks=pytest.mark.xfail(strict=True, reason=_IMAGE_SWITCH_NOT_BUILT),
+        ),
+    ],
+)
+async def test_the_posted_message_describes_what_a_driver_is_agreeing_to(
+    tmp_path, accepted, nationality
+):
     """The slots, the time type and whether a screenshot is needed — a driver decides
-    whether to sign up from this message alone, posted as plain text with no embed (#825)."""
+    whether to sign up from this message alone, posted as plain text with no embed (#825).
+    Whether a nationality is asked follows the image module's nationality switch
+    (`/images config nationality-toggle`), on for a league that never set it."""
     db_path = await _seed(tmp_path, slots=2)
+    if accepted is not None:
+        async with get_connection(db_path) as db:
+            await db.execute("INSERT OR IGNORE INTO image_config (id) VALUES (1)")
+            await db.execute(
+                "UPDATE image_config SET nationality_accepted = ?", (int(accepted),)
+            )
+            await db.commit()
     interaction = _interaction()
 
     await _open(await _cog(db_path), interaction)
@@ -455,7 +486,7 @@ async def test_the_posted_message_describes_what_a_driver_is_agreeing_to(tmp_pat
     assert "Monday 19:00" in text
     assert "Monday 20:00" in text
     assert "Time type" in text
-    assert "Nationality" in text
+    assert f"**Nationality:** {nationality}" in text.splitlines()
 
 
 async def test_selected_tracks_are_named_in_the_message(tmp_path):
