@@ -494,6 +494,30 @@ async def test_a_submission_left_to_advance_reads_run_by_advance_with_no_remedy(
     assert "will not happen by itself" not in reply
 
 
+@pytest.mark.xfail(strict=True, reason="#717: a held submission is not shown as due")
+async def test_a_submission_still_held_under_test_mode_with_weather_off_reads_due_at_its_job(
+    tmp_path, jobs
+):
+    """A14, the submission still armed. Test mode is on, results on and weather off, but Pro's
+    round 1 (Monza), a week ahead, still holds its submission job, armed while weather was on.
+    The advance opens by hand only a submission never armed (core specification, "What
+    confirming placements does"), so this one reads plainly "due" at its job's time, with no
+    "run by `/test-mode advance`", no "no timer" and no closing line."""
+    db_path = await _season(
+        tmp_path, [{"id": 1, "at": at(days=7)}], results=True, test_mode=True
+    )
+    await _arm(db_path, jobs, 1, results=True)
+
+    reply = await _reply(db_path, jobs)
+
+    assert module_line(round_block(reply, "Pro", 1), RESULTS) == (
+        f"{RESULTS} — {NOT_OPEN_YET}: {DUE} Submission due {ts(at(days=7))}"
+    )
+    assert BY_ADVANCE not in reply
+    assert "no timer" not in reply
+    assert "will not happen by itself" not in reply
+
+
 # ---------------------------------------------------------------------------
 # A raced round, and the results line through a round's life
 # ---------------------------------------------------------------------------
