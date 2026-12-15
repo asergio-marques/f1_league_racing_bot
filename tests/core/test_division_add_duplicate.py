@@ -295,8 +295,11 @@ async def test_a_failed_division_save_adds_nothing(tmp_path):
             id="a-second-add-at-the-same-tier",
         ),
         pytest.param(
-            None, "❌ No pending season setup. Run `/season setup` first.",
+            None,
+            "⛔ Divisions can only be added while the season is in placements — once "
+            "its configuration is confirmed and its signup window has closed.",
             id="the-setup-gone-by-the-time-it-runs",
+            marks=pytest.mark.xfail(strict=True, reason="#873: a division add with no season still sends the league to /season setup"),
         ),
     ],
 )
@@ -904,8 +907,17 @@ _MENTION = "<@123456789012345678>"
     [
         pytest.param(
             {"stage": None}, {},
-            "❌ No pending season setup. Run `/season setup` first.",
+            "⛔ Divisions can only be added while the season is in placements — once "
+            "its configuration is confirmed and its signup window has closed.",
             id="no_season_being_set_up",
+            marks=pytest.mark.xfail(strict=True, reason="#873: a division add with no season still sends the league to /season setup"),
+        ),
+        pytest.param(
+            {"raced": True}, {},
+            "⛔ Divisions can only be added while the season is in placements — once "
+            "its configuration is confirmed and its signup window has closed.",
+            id="a_season_being_raced",
+            marks=pytest.mark.xfail(strict=True, reason="#873: a division add in a raced season still sends the league to /season setup"),
         ),
         *(
             pytest.param(
@@ -943,7 +955,8 @@ _MENTION = "<@123456789012345678>"
 async def test_every_other_division_add_refusal_is_recorded(tmp_path, arranged, asked, reply):
     """Season #1 is being set up, in placements, holding division Pro at tier 1, unless the case
     says otherwise. The league manager Admin (4242) adds division Am at tier 2, but with one thing
-    wrong: no season being set up; the season still in configuration, waiting or signups; a
+    wrong: no season being set up; the season approved and being raced, Pro in it; the season
+    still in configuration, waiting or signups; a
     member's mention as the name; an emoji in the name; the name pRO, which Pro already holds
     (division lookup is case-insensitive everywhere else, so "pRO" and "Pro" would be the same
     ambiguity with none of the refusal); or, the season holding Élite in place of Pro, the name
@@ -958,6 +971,11 @@ async def test_every_other_division_add_refusal_is_recorded(tmp_path, arranged, 
     league = await _setup_league(
         tmp_path, stage=arranged.get("stage", "PLACEMENTS"), divisions=divisions
     )
+    if arranged.get("raced"):
+        async with get_connection(league.db_path) as db:
+            await db.execute("UPDATE seasons SET status = 'ACTIVE', stage = 'ONGOING'")
+            await db.execute("UPDATE divisions SET status = 'ACTIVE'")
+            await db.commit()
     asked_for = {"name": "Am", "tier": 2, **asked}
     interaction = await _ask_add(league, asked_for["name"], asked_for["tier"])
 

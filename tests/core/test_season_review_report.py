@@ -1250,8 +1250,9 @@ def _a_season_in_configuration(cog):
         ),
         pytest.param(
             _no_setup,
-            "❌ No pending season setup. Run `/season setup` first.",
+            "❌ There is no season being set up. `/season setup` begins one.",
             id="no_season_being_set_up",
+            marks=pytest.mark.xfail(strict=True, reason="#873: placements-review with no season still says there is no pending season setup"),
         ),
         pytest.param(
             _a_season_in_configuration,

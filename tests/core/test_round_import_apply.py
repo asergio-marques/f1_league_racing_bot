@@ -485,6 +485,7 @@ async def test_a_failed_import_save_adds_nothing(tmp_path, form, value, command)
         pytest.param(
             "the-setup-deleted", None,
             id="the-setup-gone-by-the-time-it-runs",
+            marks=pytest.mark.xfail(strict=True, reason="#873: an import with no season still sends the league to /season setup"),
         ),
         pytest.param(
             "the-calendar-full",
@@ -503,8 +504,8 @@ async def test_an_import_is_judged_again_as_it_starts(tmp_path, monkeypatch, mea
     first; Pro is deleted; the season being set up is deleted; or the image module's drawing
     comes to say the calendar template draws two rounds. Then the queue runs. The import is
     refused as it starts, in the words of the ask, its reply updated to them: the rejection naming
-    the clash, the division not found, or the calendar full, or "❌ No pending season setup. Run
-    `/season setup` first.". After the clash Pro holds rounds on 14, 21 and 28 June, the 21 June
+    the clash, the division not found, or the calendar full, or "❌ `/round add-bulk` can only be used
+    while the season is in placements.". After the clash Pro holds rounds on 14, 21 and 28 June, the 21 June
     round the mystery round `/round add` added; after the calendar full, its rounds of 14 and 28
     June; where Pro or the setup was deleted, no round. Only the clash case has an audit entry,
     `/round add`'s; the log channel holds that one's success line, where it ran, then a refusal
@@ -545,7 +546,7 @@ async def test_an_import_is_judged_again_as_it_starts(tmp_path, monkeypatch, mea
     await run_queue(league.bot)
 
     reply = (_rejected(problem) if problem is not None
-             else "❌ No pending season setup. Run `/season setup` first.")
+             else "❌ `/round add-bulk` can only be used while the season is in placements.")
     assert last_said(asked) == reply
     held = [at for _, _, _, at in await round_rows(league.db_path, "Pro")]
     if meanwhile in ("the-division-deleted", "the-setup-deleted"):
@@ -560,7 +561,7 @@ async def test_an_import_is_judged_again_as_it_starts(tmp_path, monkeypatch, mea
     assert len(lines) == added + 1
     assert all("| /round add | Success" in line for line in lines[:added])
     assert lines[-1].startswith(f"⛔ {FORMS['bulk']} refused for {NAMED} — ")
-    assert (problem or "No pending season setup") in lines[-1]
+    assert (problem or "`/round add-bulk` can only be used while the season is in placements.") in lines[-1]
     assert await stopped_job(league.db_path) is None
 
 

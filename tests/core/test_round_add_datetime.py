@@ -201,8 +201,9 @@ async def test_a_failed_round_save_adds_nothing(tmp_path):
         ),
         pytest.param(
             "the-setup-deleted",
-            "❌ No pending season setup. Run `/season setup` first.",
+            "❌ `/round add` can only be used while the season is in placements.",
             id="the-setup-gone-by-the-time-it-runs",
+            marks=pytest.mark.xfail(strict=True, reason="#873: a round add with no season still sends the league to /season setup"),
         ),
         pytest.param(
             "the-calendar-full",
@@ -393,8 +394,15 @@ _OVERFLOW = (
     [
         pytest.param(
             {"setup": False}, {},
-            "❌ No pending season setup. Run `/season setup` first.",
+            "❌ `/round add` can only be used while the season is in placements.",
             id="no_season_being_set_up",
+            marks=pytest.mark.xfail(strict=True, reason="#873: a round add with no season still sends the league to /season setup"),
+        ),
+        pytest.param(
+            {"raced": True}, {},
+            "❌ `/round add` can only be used while the season is in placements.",
+            id="a_season_being_raced",
+            marks=pytest.mark.xfail(strict=True, reason="#873: a round add in a raced season still sends the league to /season setup"),
         ),
         pytest.param(
             {"stage": "SIGNUPS"}, {},
@@ -455,7 +463,8 @@ async def test_every_round_add_refusal_is_recorded(tmp_path, monkeypatch, arrang
     what was refused and why. Season #1 is being set up, in Placements, holding division Pro with
     one mystery round on 14 June 2026 at 18:00 UTC, unless the case says otherwise. The league
     manager Admin (4242) runs /round add for Pro, a mystery round on 21 June 2026 at 18:00, but
-    with one thing wrong: no season being set up; the season still in Signups, before any
+    with one thing wrong: no season being set up; the season approved and being raced, Pro holding
+    its one round; the season still in Signups, before any
     division exists, which no stage check refuses but the division not being found does (the
     owner's decision on #283: no stage check now); format WET; a NORMAL round with no track; a
     MYSTERY round given track 12, a mystery round naming no track (core specification, "Mystery
@@ -473,6 +482,11 @@ async def test_every_round_add_refusal_is_recorded(tmp_path, monkeypatch, arrang
     league = await setup_league(
         tmp_path, stage=stage, divisions=(("Pro", 1, 10, (_PRO_14,)),) if has_pro else (),
     )
+    if arranged.get("raced"):
+        async with get_connection(league.db_path) as db:
+            await db.execute("UPDATE seasons SET status = 'ACTIVE', stage = 'ONGOING'")
+            await db.execute("UPDATE divisions SET status = 'ACTIVE'")
+            await db.commit()
     if "overflow" in arranged:
         monkeypatch.setattr(
             league.bot.image_drawing, "round_capacity_problem",

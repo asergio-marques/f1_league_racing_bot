@@ -319,13 +319,15 @@ async def test_a_failed_setup_round_amendment_changes_nothing(tmp_path):
         ),
         pytest.param(
             "the-setup-deleted",
-            "❌ No pending season setup. Run `/season setup` first.",
+            "❌ The season is no longer in placements.",
             id="the-setup-gone-by-the-time-it-runs",
+            marks=pytest.mark.xfail(strict=True, reason="#873: a waiting amendment whose season was deleted still sends the league to /season setup"),
         ),
         pytest.param(
             "the-season-approved",
-            "❌ No pending season setup. Run `/season setup` first.",
+            "❌ The season is no longer in placements.",
             id="the-season-approved-by-the-time-it-runs",
+            marks=pytest.mark.xfail(strict=True, reason="#873: a waiting amendment whose season was approved still sends the league to /season setup"),
         ),
         pytest.param(
             "a-round-added-at-that-moment",
