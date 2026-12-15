@@ -127,7 +127,6 @@ async def test_an_empty_payload_says_so(tmp_path):
     assert "Nothing to add" in last_said(asked)
 
 
-@pytest.mark.xfail(strict=True, reason="#873: an import with no season still sends the league to /season setup")
 async def test_no_season_being_set_up_refuses_without_writing(tmp_path):
     """No season is being set up. The manager submits `/round add-bulk`'s form for Pro with one
     round on 14 June. The reply says `/round add-bulk` can only be used while the season is in
@@ -433,17 +432,14 @@ _NOT_PLACEMENTS = {
         pytest.param(
             "bulk", _SOUND_PASTE, None, _NOT_PLACEMENTS["bulk"], [_NOT_PLACEMENTS["bulk"]],
             id="bulk_with_no_season_being_set_up",
-            marks=pytest.mark.xfail(strict=True, reason="#873: an import with no season still sends the league to /season setup"),
         ),
         pytest.param(
             "bulk", _SOUND_PASTE, "RACED", _NOT_PLACEMENTS["bulk"], [_NOT_PLACEMENTS["bulk"]],
             id="bulk_with_a_season_being_raced",
-            marks=pytest.mark.xfail(strict=True, reason="#873: an import in a raced season still sends the league to /season setup"),
         ),
         pytest.param(
             "bulk", _SOUND_PASTE, "SIGNUPS", _NOT_PLACEMENTS["bulk"], [_NOT_PLACEMENTS["bulk"]],
             id="bulk_with_the_season_still_in_signups",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a round command before placements is not yet refused for the stage"),
         ),
         pytest.param(
             "bulk", _CLASHING_PASTE, "PLACEMENTS", "Import rejected — 2 problem(s)",
@@ -472,17 +468,14 @@ _NOT_PLACEMENTS = {
         pytest.param(
             "xml", _SOUND_XML, None, _NOT_PLACEMENTS["xml"], [_NOT_PLACEMENTS["xml"]],
             id="xml_with_no_season_being_set_up",
-            marks=pytest.mark.xfail(strict=True, reason="#873: an import with no season still sends the league to /season setup"),
         ),
         pytest.param(
             "xml", _SOUND_XML, "RACED", _NOT_PLACEMENTS["xml"], [_NOT_PLACEMENTS["xml"]],
             id="xml_with_a_season_being_raced",
-            marks=pytest.mark.xfail(strict=True, reason="#873: an import in a raced season still sends the league to /season setup"),
         ),
         pytest.param(
             "xml", _SOUND_XML, "SIGNUPS", _NOT_PLACEMENTS["xml"], [_NOT_PLACEMENTS["xml"]],
             id="xml_with_the_season_still_in_signups",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a round command before placements is not yet refused for the stage"),
         ),
         pytest.param(
             "xml", _CLASHING_XML, "PLACEMENTS", "Import rejected — 2 problem(s)",

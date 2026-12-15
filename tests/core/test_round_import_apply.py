@@ -482,7 +482,6 @@ async def test_a_failed_import_save_adds_nothing(tmp_path, form, value, command)
         pytest.param(
             "the-setup-deleted", None,
             id="the-setup-gone-by-the-time-it-runs",
-            marks=pytest.mark.xfail(strict=True, reason="#873: an import with no season still sends the league to /season setup"),
         ),
         pytest.param(
             "the-calendar-full",

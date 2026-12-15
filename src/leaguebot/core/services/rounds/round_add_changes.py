@@ -85,9 +85,6 @@ SAVE = "save"
 #: `/round add` as the line names it.
 COMMAND = "/round add"
 
-#: A round refused while no season is being set up, word for word.
-NO_SETUP = "❌ No pending season setup. Run `/season setup` first."
-
 #: The reply once a league admin has discarded the stopped save of `/round add`: nothing was added.
 ADD_DISCARDED = "Nothing was added: no round was created. Run `/round add` again."
 
@@ -409,8 +406,10 @@ def _import_check(
         these are add commands, and a calendar too long for one modal is imported in two passes.
         """
         season = await seasons.get_setup_season()
-        if season is None:
-            return Verdict.refuse(NO_SETUP)
+        if season is None or season.stage is not SeasonStage.PLACEMENTS:
+            return Verdict.refuse(
+                f"❌ `{ctx.payload['source']}` can only be used while the season is in placements."
+            )
         divisions = await seasons.get_divisions(season.id)
 
         errors: list[str] = []
@@ -559,7 +558,6 @@ __all__ = [
     "ADD",
     "ADD_DISCARDED",
     "IMPORT",
-    "NO_SETUP",
     "add_payload",
     "calendar_round_refusal",
     "held_rounds",
