@@ -912,7 +912,7 @@ async def test_no_server_is_the_league_s_before_bot_init(tmp_path):
 _SETTINGS = [
     ("handle_log_channel", "log_channel_id", _channel, 555),
     ("handle_interaction_channel", "interaction_channel_id", _channel, 556),
-    ("handle_interaction_role", "manager_role_id", _role, 557),
+    ("handle_manager_role", "manager_role_id", _role, 557),
     ("handle_admin_role", "league_admin_role_id", _role, 558),
 ]
 
@@ -920,7 +920,7 @@ _SETTINGS = [
 _AUDITED = {
     "log_channel_id": ("LOG_CHANNEL_SET", "channel_id", CONFIGURED_LOG),
     "interaction_channel_id": ("INTERACTION_CHANNEL_SET", "channel_id", CONFIGURED_CHANNEL),
-    "manager_role_id": ("INTERACTION_ROLE_SET", "role_id", CONFIGURED_ROLE),
+    "manager_role_id": ("MANAGER_ROLE_SET", "role_id", CONFIGURED_ROLE),
     "league_admin_role_id": ("LEAGUE_ADMIN_ROLE_SET", "role_id", CONFIGURED_ADMIN_ROLE),
 }
 
@@ -1229,7 +1229,7 @@ async def test_a_core_setting_saves_its_value_and_audit_together(
 @pytest.mark.parametrize(
     "attribute,column,held",
     [
-        pytest.param("handle_interaction_role", "manager_role_id", CONFIGURED_ROLE,
+        pytest.param("handle_manager_role", "manager_role_id", CONFIGURED_ROLE,
                      id="manager_role_id"),
         pytest.param("handle_admin_role", "league_admin_role_id", CONFIGURED_ADMIN_ROLE,
                      id="league_admin_role_id"),

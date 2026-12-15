@@ -387,7 +387,7 @@ async def test_the_driver_role_leaves_the_hub_s_permissions_alone(db_path):
 @pytest.mark.parametrize(
     "attribute,column,command",
     [
-        pytest.param("handle_interaction_role", "manager_role_id", "bot interaction-role",
+        pytest.param("handle_manager_role", "manager_role_id", "bot interaction-role",
                      id="interaction-role"),
         pytest.param("handle_admin_role", "league_admin_role_id", "bot admin-role",
                      id="admin-role"),
@@ -421,7 +421,7 @@ _REFUSED = discord.HTTPException(MagicMock(status=403, reason="Forbidden"), "Mis
 
 
 _INTERACTION_ROLE = (
-    "handle_interaction_role", "manager_role_id", "/bot interaction-role", "Interaction role",
+    "handle_manager_role", "manager_role_id", "/bot interaction-role", "Interaction role",
     _success("/bot interaction-role", "interaction role", 900),
 )
 _BASE_ROLE = ("handle_base_role", "base_role_id", "/bot base-role", "Base role", _BASE_ROLE_SET)

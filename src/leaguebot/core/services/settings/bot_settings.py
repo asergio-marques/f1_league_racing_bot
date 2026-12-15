@@ -120,8 +120,8 @@ _SETTINGS: dict[str, tuple[str, str, str, str, str | None]] = {
         "INTERACTION_CHANNEL_SET", "interaction",
     ),
     "manager_role_id": (
-        "interaction_role", "/bot interaction-role", "Interaction role",
-        "INTERACTION_ROLE_SET", None,
+        "manager_role", "/bot interaction-role", "Interaction role",
+        "MANAGER_ROLE_SET", None,
     ),
     "league_admin_role_id": (
         "admin_role", "/bot admin-role", "League admin role", "LEAGUE_ADMIN_ROLE_SET", None,
@@ -330,7 +330,7 @@ def interaction_channel_setting(
     )
 
 
-def interaction_role_setting(*, config: "ConfigService") -> Setting:
+def manager_role_setting(*, config: "ConfigService") -> Setting:
     """`/bot interaction-role`: the role allowed to use bot commands."""
     return _bot_setting("manager_role_id", config)
 
@@ -873,7 +873,7 @@ __all__ = [
     "init_channel_refusals",
     "interaction_channel_needs",
     "interaction_channel_setting",
-    "interaction_role_setting",
+    "manager_role_setting",
     "log_channel_setting",
     "season_fixed_refusal",
 ]

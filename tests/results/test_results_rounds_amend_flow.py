@@ -164,7 +164,7 @@ async def test_the_bot_and_both_staff_roles_are_let_in(tmp_path, monkeypatch):
     assert {2, MANAGER_ROLE_ID, ADMIN_ROLE_ID} <= _admitted(league)
 
 
-async def test_a_league_with_no_league_admin_role_opens_it_to_the_interaction_role(
+async def test_a_league_with_no_league_admin_role_opens_it_to_the_manager_role(
     tmp_path, monkeypatch,
 ):
     """The league has no league admin role set. When the queue opens Alex's amendment, its

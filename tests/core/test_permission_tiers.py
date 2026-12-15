@@ -167,7 +167,7 @@ def test_the_interaction_role_holder_is_a_league_manager():
     assert is_league_manager(_config(), _member(roles=(MANAGER_ROLE,))) is True
 
 
-def test_a_league_admin_is_a_league_manager_without_the_interaction_role():
+def test_a_league_admin_is_a_league_manager_without_the_manager_role():
     """The higher tier carries the lower, so no member needs both roles."""
     assert is_league_manager(_config(), _member(roles=(ADMIN_ROLE,))) is True
 
@@ -233,7 +233,7 @@ async def test_a_league_manager_runs_a_league_manager_command():
     assert ran == [True]
 
 
-async def test_a_league_admin_runs_a_league_manager_command_without_the_interaction_role():
+async def test_a_league_admin_runs_a_league_manager_command_without_the_manager_role():
     """Issue #116's headline defect: this member used to be refused 127 commands."""
     command, ran = _guarded(league_manager_only)
     await command(_cog(_config()), _interaction(_member(roles=(ADMIN_ROLE,))))

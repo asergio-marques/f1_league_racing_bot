@@ -89,7 +89,7 @@ def _league_roles(
     """The league's interaction role, league admin role and base role as the server holds them,
     each None where the league has set none or the role is gone. *league* is None where the
     server is not configured, and the roles are then not read."""
-    interaction_role = guild.get_role(league.manager_role_id) if league else None
+    manager_role = guild.get_role(league.manager_role_id) if league else None
     admin_role = (
         guild.get_role(league.league_admin_role_id)
         if league and league.league_admin_role_id
@@ -98,7 +98,7 @@ def _league_roles(
     base_role = (
         guild.get_role(league.base_role_id) if league and league.base_role_id else None
     )
-    return interaction_role, admin_role, base_role
+    return manager_role, admin_role, base_role
 
 
 def signup_channel_overwrites(
@@ -121,7 +121,7 @@ def signup_channel_overwrites(
     asked for it passed, leaving `/signup open` to refuse. It is never granted where the bot did
     not hold it, so the bot takes no power the league did not give it.
     """
-    interaction_role, admin_role, base_role = _league_roles(guild, league)
+    manager_role, admin_role, base_role = _league_roles(guild, league)
     overwrites: dict[discord.Role | discord.Member | discord.Object, discord.PermissionOverwrite] = {
         guild.default_role: discord.PermissionOverwrite(view_channel=False),
         guild.me: discord.PermissionOverwrite(
@@ -132,7 +132,7 @@ def signup_channel_overwrites(
         overwrites[base_role] = discord.PermissionOverwrite(
             view_channel=True, send_messages=False, use_application_commands=True
         )
-    for role in (interaction_role, admin_role):
+    for role in (manager_role, admin_role):
         if role is not None:
             overwrites[role] = discord.PermissionOverwrite(view_channel=True, send_messages=True)
     return overwrites
@@ -151,10 +151,10 @@ def signup_channel_narrowed(
     hidden as it was, and the bot keeps its view so that switching the module on again can set
     the rest. *league* is None where the server is not configured, and nothing is then set.
     """
-    interaction_role, admin_role, _base_role = _league_roles(guild, league)
+    manager_role, admin_role, _base_role = _league_roles(guild, league)
     return {
         role: discord.PermissionOverwrite(view_channel=True, use_application_commands=True)
-        for role in (interaction_role, admin_role)
+        for role in (manager_role, admin_role)
         if role is not None
     }
 

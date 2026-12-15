@@ -233,7 +233,7 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
             db, round_id, RoundStatus.AWAITING_RESULTS, only_from=(RoundStatus.NOT_RUN.value,)
         )
         server = await config.get_server_config_on(db)
-        interaction_role = None if server is None else server.manager_role_id
+        manager_role = None if server is None else server.manager_role_id
         admin_role = None if server is None else server.league_admin_role_id
         fmt = row.format
         is_sprint = fmt is RoundFormat.SPRINT
@@ -252,12 +252,12 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
         create: dict[str, Any] = {
             "name": f"S{row.season_number}-{slug}-R{row.round_number}-results",
             "beside_channel_id": None if server is None else server.interaction_channel_id,
-            "role_ids": [each for each in (interaction_role, admin_role) if each],
+            "role_ids": [each for each in (manager_role, admin_role) if each],
             "round_number": row.round_number,
             "division_id": row.division_id,
             "division_name": row.division_name,
             "opening": opening,
-            "manager_role_id": interaction_role,
+            "manager_role_id": manager_role,
             "first_session": None if first is None else first.value,
         }
         return StepResult(result={"results": True}, then=(PlannedStep(CREATE_CHANNEL, create),))

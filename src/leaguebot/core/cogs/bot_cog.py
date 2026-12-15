@@ -292,7 +292,7 @@ class BotCog(commands.Cog):
         payload = {
             "server_id": server_id,
             "manager_role_id": interaction_role.id,
-            "interaction_role_name": interaction_role.name,
+            "manager_role_name": interaction_role.name,
             "league_admin_role_id": league_admin_role.id,
             "league_admin_role_name": league_admin_role.name,
             "interaction_channel_id": interaction_channel.id,
@@ -359,10 +359,10 @@ class BotCog(commands.Cog):
     )
     @app_commands.describe(role="The role allowed to use bot commands.")
     @bot_setup_only
-    async def handle_interaction_role(
+    async def handle_manager_role(
         self, interaction: discord.Interaction, role: discord.Role
     ) -> None:
-        await self._ask_setting(interaction, "core.setting.interaction_role", role.id)
+        await self._ask_setting(interaction, "core.setting.manager_role", role.id)
 
     @group.command(
         name="admin-role",

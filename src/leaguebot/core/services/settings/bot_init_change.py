@@ -146,7 +146,7 @@ _SETTINGS = (
 #: The payload key holding a role's name, by column, for the line alone.
 _ROLE_NAME_KEYS = {
     "league_admin_role_id": "league_admin_role_name",
-    "manager_role_id": "interaction_role_name",
+    "manager_role_id": "manager_role_name",
 }
 
 

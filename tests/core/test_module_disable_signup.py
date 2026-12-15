@@ -654,10 +654,10 @@ async def test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_rol
     channel = _signup_channel(league)
     config = await league.bot.config_service.get_server_config()
     guild = league.guild
-    interaction_role = guild.get_role(config.manager_role_id)
+    manager_role = guild.get_role(config.manager_role_id)
     admin_role = guild.get_role(config.league_admin_role_id)
     standing = signup_channel_overwrites(guild, config)
-    standing[interaction_role].update(add_reactions=True)
+    standing[manager_role].update(add_reactions=True)
     _standing(channel, standing)
 
     await _switch_off(league)
@@ -669,7 +669,7 @@ async def test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_rol
     edits = _last_edits(channel)
     assert {guild.default_role, guild.me, guild.get_role(BASE_ROLE)}.isdisjoint(edits)
     assert edits == {
-        interaction_role: _narrowed(league_own=True),
+        manager_role: _narrowed(league_own=True),
         admin_role: _narrowed(),
     }
     assert [job["name"] for job in await _off_jobs(league)] == [
