@@ -332,9 +332,10 @@ CONFIRMED = "✅ Confirmed. The outcome follows."
 NOT_YOURS = "⛔ Not your action."
 
 
-def _ask_on_confirm(*, queue: Any, router: Any) -> Any:
+def _ask_on_confirm(*, queue: Any, router: Any, **style: Any) -> Any:
     """An `AskOnConfirmView` opened by admin 4242, asking `QUESTION_KIND` with `QUESTION_PAYLOAD`
-    on the act's button and closing with `KEPT` on Keep it."""
+    on the act's button and closing with `KEPT` on Keep it; *style* is its `confirm_style`, where
+    given."""
     from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
 
     return AskOnConfirmView(
@@ -347,7 +348,41 @@ def _ask_on_confirm(*, queue: Any, router: Any) -> Any:
         confirm_label=ACT_LABEL,
         kept_text=KEPT,
         not_done_detail=DETAIL,
+        **style,
     )
+
+
+def _confirm_or_keep(*, queue: Any, router: Any, **style: Any) -> Any:
+    """A bare `ConfirmOrKeepView` opened by admin 4242, its act labelled `ACT_LABEL`; *style* is
+    its `confirm_style`, where given. Its act is never pressed here."""
+    from leaguebot.framework.services.posting.one_shot_view import ConfirmOrKeepView
+
+    return ConfirmOrKeepView(
+        change_queue=queue,
+        output_router=router,
+        member=OPENER,
+        what=WHAT,
+        confirm_label=ACT_LABEL,
+        kept_text=KEPT,
+        not_done_detail=DETAIL,
+        **style,
+    )
+
+
+@pytest.mark.parametrize("build", [_confirm_or_keep, _ask_on_confirm],
+                         ids=["confirm_or_keep", "ask_on_confirm"])
+@pytest.mark.parametrize(("style", "expected"), [
+    ({}, discord.ButtonStyle.danger),
+    ({"confirm_style": discord.ButtonStyle.success}, discord.ButtonStyle.success),
+], ids=["default_red", "given_green"])
+async def test_the_act_s_button_is_red_unless_its_style_says_otherwise(build, style, expected):
+    """The act's button is red by default; an act that destroys nothing, as switching the daily
+    driver-portrait updates on, is given green, and `AskOnConfirmView` hands the style on to
+    `ConfirmOrKeepView`. "Keep it" is grey either way."""
+    view = build(queue=_queue(), router=_router(), **style)
+
+    assert view.confirm.style is expected
+    assert view.cancel.style is discord.ButtonStyle.secondary
 
 
 async def test_an_ask_on_confirm_press_asks_its_change_once_through_the_press():
@@ -365,7 +400,6 @@ async def test_an_ask_on_confirm_press_asks_its_change_once_through_the_press():
 
     assert isinstance(view, OneShotView)
     assert view.confirm.label == ACT_LABEL
-    assert view.confirm.style is discord.ButtonStyle.danger
     assert view.cancel.label == "Keep it"
     assert view.timeout == 120
 

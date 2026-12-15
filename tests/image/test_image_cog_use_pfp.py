@@ -354,6 +354,8 @@ async def test_a_readable_time_asks_for_confirmation_before_committing(tmp_path)
     assert isinstance(view, PortraitTimeConfirm)
     assert isinstance(view, AskOnConfirmView)
     assert [button.label for button in view.children] == [ENABLE, KEEP]
+    # Switching the updates on destroys nothing, so its button is green, not the panel's red.
+    assert view.confirm.style is discord.ButtonStyle.success
     # Nothing is committed by the modal itself.
     assert await _portraits(league) == {**PACKAGED, "use_pfp": 1}
 
