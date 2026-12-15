@@ -162,6 +162,9 @@ def _bot(db_path: str) -> MagicMock:
     bot.config_service = ConfigService(db_path)
     bot.change_queue.wait_out_the_hold = AsyncMock(return_value=False)
     bot.output_router.post_log = AsyncMock()
+    # Not standing still for a restore: a bare mock's `active` is truthy, and every press the
+    # panels' own check admits would be refused as though one were staged.
+    bot.standstill.active = False
     return bot
 
 
@@ -2202,15 +2205,18 @@ async def test_bot_pack_left_unconfirmed_changes_nothing(tmp_path, ending):
     assert len(lines) == 1 and lines[0].startswith(line), lines
 
 
-async def _queue_open_note(db_path: str, token: str, *, stopped: bool) -> int:
+async def _queue_open_note(
+    db_path: str, token: str, *, stopped: bool, started: bool = True
+) -> int:
     """A panel's open note, `confirmation.open` keyed by *token*, queued and not yet run, or
-    *stopped* at its one job; gives the job's number."""
+    *stopped* at its one job, having *started* or been stopped by its check while still queued;
+    gives the job's number."""
     async with get_connection(db_path) as db:
         cursor = await db.execute(
             "INSERT INTO queued_changes (kind, dedup_key, origin, state, actor_id, actor_name, "
             "actor_display, what) VALUES ('confirmation.open', ?, 'BOT', ?, 7, 'admin', "
             "'admin', '`/bot pack`''s confirmation')",
-            (f"confirmation.open:{token}", "RUNNING" if stopped else "QUEUED"),
+            (f"confirmation.open:{token}", "RUNNING" if stopped and started else "QUEUED"),
         )
         cursor = await db.execute(
             "INSERT INTO queued_change_steps (change_id, position, name, tries, failing_since, "
@@ -2227,19 +2233,20 @@ async def _queue_open_note(db_path: str, token: str, *, stopped: bool) -> int:
 
 
 @pytest.mark.parametrize(
-    "whose, stopped, packs",
+    "whose, stopped, started, packs",
     [
-        pytest.param("own", False, True, id="its-own-note-still-queued"),
-        pytest.param("own", True, False, id="its-own-note-stopped"),
-        pytest.param("another", False, False, id="another-panel-s-note-queued"),
+        pytest.param("own", False, False, True, id="its-own-note-still-queued"),
+        pytest.param("own", True, True, False, id="its-own-note-stopped"),
+        pytest.param("own", True, False, False, id="its-own-note-stopped-by-its-check"),
+        pytest.param("another", False, False, False, id="another-panel-s-note-queued"),
     ],
 )
 async def test_a_pack_passes_over_only_its_own_panel_s_queued_open_note(
-    tmp_path, whose, stopped, packs
+    tmp_path, whose, stopped, started, packs
 ):
     """The admin (admin, id 7) runs /bot pack, and its panel's open note is asked of the queue,
     where it waits unrun; or the note waiting is another panel's; or the pack's own note stopped
-    at its job, Discord having refused it. The admin presses "📦 Pack". Its own note still
+    at its job, Discord having refused it, or stopped by its check while still queued. The admin presses "📦 Pack". Its own note still
     queued is passed over and dropped with the pack: the server is no longer the league's and no
     lane holds a job. Another panel's note, or its own stopped, holds the pack as any job does:
     the press is told the job by number, the server stays the league's and the note stays
@@ -2254,7 +2261,9 @@ async def test_a_pack_passes_over_only_its_own_panel_s_queued_open_note(
     async def ask(kind, payload, **_kwargs):
         if kind == OPEN:
             token = payload["token"] if whose == "own" else "another-panel"
-            jobs.append(await _queue_open_note(db_path, token, stopped=stopped))
+            jobs.append(
+                await _queue_open_note(db_path, token, stopped=stopped, started=started)
+            )
         return 1
 
     bot.change_queue.ask = AsyncMock(side_effect=ask)
