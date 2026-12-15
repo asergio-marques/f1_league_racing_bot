@@ -1103,7 +1103,9 @@ followed by the jobs the modules hand back through `test_mode_flushed` to clear 
 posted, and the deletion of the saved backup. A season's end switches it off in its own `end` save.
 After the save of the toggle and of a season's end the swap of the `/driver` and `/signup` commands
 is the first job (`swap_test_mode_commands_step`). Whether a real driver stands in the way is
-counted by `count_live_real_drivers`. `/test-mode nationality` is a `Setting`, whose check judges the season's own stage (`SIGNUPS_OPEN_STAGES`) rather than asking signup through a hook, the stage moving in the same save as the window.
+counted by `count_live_real_drivers`. `/test-mode nationality` is a `Setting`, whose check reads the season's own stage
+(`SIGNUPS_OPEN_STAGES`), which moves in the same save as the window. *Rejected:* asking signup
+through a hook, where core already holds the fact.
 
 **The purge clears what the parts do not hold, and asks each part what it holds.**
 `/test-mode purge` (`core.test_mode_purge`, `test_mode_purge_change`) carries out the core
