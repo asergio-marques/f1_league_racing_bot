@@ -106,7 +106,7 @@ def _check(seasons: "SeasonService") -> Callable[[CheckContext], Awaitable[Verdi
             return Verdict.refuse(f"⛔ {refusal}")
         held = await seasons.get_divisions(season.id)
         if all(d.id != payload["division_id"] for d in held):
-            return Verdict.refuse(f"❌ Division `{payload['division']}` not found in pending setup.")
+            return Verdict.refuse(f"❌ Division `{payload['division']}` not found in this season.")
         refusal = validate_division_name(new_name)
         if refusal is not None:
             return Verdict.refuse(f"❌ {refusal}")

@@ -609,16 +609,12 @@ async def _approve_the_season(db) -> None:
             "❌ Division `Pro` not found in this season.",
             [], [],
             id="the-source-deleted",
-            marks=pytest.mark.xfail(strict=True, reason="#873: the not-found refusal still names the pending setup"),
-
         ),
         pytest.param(
             ("Am", 2), None, _replace_pro,
             "❌ Division `Pro` not found in this season.",
             [("Pro", 3, 11)], [],
             id="the-source-deleted-and-another-given-its-name",
-            marks=pytest.mark.xfail(strict=True, reason="#873: the not-found refusal still names the pending setup"),
-
         ),
         pytest.param(
             ("Am", 2), None, _approve_the_season,
@@ -1003,8 +999,6 @@ async def test_every_other_division_add_refusal_is_recorded(tmp_path, arranged, 
             {}, {"source": "Rookie"},
             "❌ Division `Rookie` not found in this season.",
             id="an_unknown_source",
-            marks=pytest.mark.xfail(strict=True, reason="#873: the not-found refusal still names the pending setup"),
-
         ),
         pytest.param(
             {}, {"new_name": "**Am**"},
