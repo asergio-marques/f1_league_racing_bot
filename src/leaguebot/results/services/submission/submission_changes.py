@@ -420,6 +420,10 @@ def advance_step(queue: ChangeQueue, db_path: str) -> AdvanceStep:
     **A round called off keeps this step** (#757), for its cancellation notes: advance asks them
     (`ask_cancelled_notice`) in the opening's place, and the reply says the notes are on the queue.
 
+    **With results off the step is the round's start** (#717): advance offers it for a round not yet
+    run, and the queue closes the round as final, no channel being made; the replies name the
+    round's start, and say the round closes as final.
+
     **Where the queue drops the opening as not due, it replies so and records nothing** (core
     specification, "Test mode"), as a check-in step does: the round was cancelled or deleted, or its
     submission opened, between advance choosing the step and the queue checking it, which waits out
@@ -430,6 +434,7 @@ def advance_step(queue: ChangeQueue, db_path: str) -> AdvanceStep:
         division, number = entry["division_name"], entry["round_number"]
         async with get_connection(db_path) as db:
             facts = await season_service.round_facts_on(db, entry["round_id"])
+            results_on = await results_enabled_on(db)
         if facts is not None and facts.status is RoundStatus.CANCELLED and not facts.not_held:
             # A round called off keeps this step for its notes, asked in the opening's place.
             try:
@@ -470,6 +475,19 @@ def advance_step(queue: ChangeQueue, db_path: str) -> AdvanceStep:
             )
         except Exception as exc:  # noqa: BLE001 — named by the command, which reports it
             raise AdvanceStepFailed("the round start") from exc
+        if not results_on:
+            # No channel is made and no submission opens: the start closes the round as final.
+            if change is None:
+                return AdvanceOutcome.not_due(
+                    f"⏩ The start of **{division}** — **Round {number}** was not due."
+                )
+            return AdvanceOutcome.asked(
+                f"⏩ The start of **{division}** — **Round {number}** "
+                f"(**{entry['track_name']}**) is on the change queue: with results off, the round "
+                f"closes as final as soon as the queue reaches it.",
+                f"  phase: round start (on the change queue)\n  division: {division}\n"
+                f"  round: Round {number}",
+            )
         if change is None:
             return AdvanceOutcome.not_due(
                 f"⏩ The result submission of **{division}** — **Round {number}** was not due."

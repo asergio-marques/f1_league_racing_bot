@@ -14,9 +14,6 @@ from leaguebot.framework.db.database import get_connection, run_migrations
 NOW = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
 RACED = "2026-10-12T11:00:00+00:00"
 
-#: Why the round's start of a round not yet run is not yet offered while results is off.
-_START_WHILE_OFF = "#717: results offers no round's start to advance while it is off"
-
 
 
 async def _seed(
@@ -101,8 +98,7 @@ def _round(status: str):
     pytest.param({"in_hand": True}, [], id="the submission in hand on the change queue"),
     pytest.param({"status": "AWAITING_REPORT_VERDICTS"}, [], id="awaiting report verdicts"),
     pytest.param({"status": "FINAL"}, [], id="final"),
-    pytest.param({"results_on": False}, [(4, "results")], id="results off, a round not yet run",
-                 marks=pytest.mark.xfail(strict=True, reason=_START_WHILE_OFF)),
+    pytest.param({"results_on": False}, [(4, "results")], id="results off, a round not yet run"),
     pytest.param({"results_on": False, "in_hand": True}, [],
                  id="results off, the round's start in hand on the change queue"),
     pytest.param({"results_on": False, "status": "CANCELLED"}, [],

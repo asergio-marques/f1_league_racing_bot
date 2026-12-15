@@ -697,7 +697,6 @@ async def test_the_late_job_and_the_catch_up_both_firing_open_the_round_once(
 
 # ---------------------------------------------------------------------------
 # A called-off round's start posts its notes in place of the opening (#757)
-@pytest.mark.xfail(strict=True, reason="#717: advance offers no round's start while results is off")
 async def test_under_test_mode_with_results_off_advance_offers_a_round_s_start_and_closes_it_final(
     tmp_path,
 ):

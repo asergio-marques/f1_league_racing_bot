@@ -863,10 +863,6 @@ NOT_DUE_STEPS = [
     pytest.param(4, "results.submission.open", "result submission", id="round start"),
     pytest.param(
         4, "results.submission.open", "round start", id="round start, results off",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="#717: with results off, the not-due reply still names the result submission",
-        ),
     ),
     *CHECK_IN_STEPS,
 ]

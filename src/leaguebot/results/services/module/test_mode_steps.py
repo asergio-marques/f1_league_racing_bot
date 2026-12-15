@@ -16,8 +16,9 @@ advance asks the notes in the submission's place (#757). A note never posted lea
 a division with neither channel would be offered the step on every advance and hold up the rounds
 behind it; it is not offered. Where a channel is set but both notes were discarded, the step is
 offered again and the notes are tried again.
-Results passes nothing over, and while it is off nothing of it is armed and nothing is handed
-back.
+Results passes nothing over. While it is off the round's start (the same step) is still armed and
+is the only way off Not run, closing the round as final, so a round not yet run is offered it then
+too; nothing else of results is handed back (#717).
 """
 
 from __future__ import annotations
@@ -42,6 +43,7 @@ from leaguebot.results.services.submission.submission_changes import KIND as SUB
 #: The phase of the result submission, and the statuses a round stands at while it is still due.
 SUBMISSION_PHASE = 4
 _DUE_STATUSES = frozenset({"NOT_RUN", "AWAITING_RESULTS"})
+_NOT_RUN = frozenset({"NOT_RUN"})
 
 
 async def _with_results(db: aiosqlite.Connection, round_ids: Sequence[int]) -> set[int]:
@@ -87,11 +89,11 @@ async def _with_a_note_channel(db: aiosqlite.Connection, division_ids: Sequence[
 async def pending_steps(
     db_path: str, rounds: Sequence[ActiveRound], *, now: datetime
 ) -> ModuleSteps:
-    """Results' pending steps of *rounds*. It passes nothing over, so *now* judges nothing;
-    nothing is handed back while results is off."""
+    """Results' pending steps of *rounds*. It passes nothing over, so *now* judges nothing.
+    While results is off only a round not yet run is offered its start; a round called off is
+    offered nothing, its notes posting nothing."""
     async with get_connection(db_path) as db:
-        if not await results_enabled_on(db):
-            return ModuleSteps(pending=[])
+        results_on = await results_enabled_on(db)
         with_results = await _with_results(db, [r.round_id for r in rounds])
         with_notes = await _with_notes(db, [r.round_id for r in rounds])
         with_channel = await _with_a_note_channel(db, [r.division_id for r in rounds])
@@ -107,9 +109,13 @@ async def pending_steps(
             for r in rounds
             if r.round_id not in in_hand
             and (
-                (r.status in _DUE_STATUSES and r.round_id not in with_results)
+                (
+                    r.status in (_DUE_STATUSES if results_on else _NOT_RUN)
+                    and r.round_id not in with_results
+                )
                 or (
-                    r.status == "CANCELLED" and not r.not_held and r.round_id not in with_notes
+                    results_on
+                    and r.status == "CANCELLED" and not r.not_held and r.round_id not in with_notes
                     and r.division_id in with_channel
                 )
             )
