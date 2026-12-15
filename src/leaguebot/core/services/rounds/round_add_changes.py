@@ -15,8 +15,9 @@ differ only in how they are read, and the whole import is one save: all of it la
 **Every refusal is the check's**, judged at the ask and again as the change starts, in the league's
 log channel either time, so that a round added or a division deleted meanwhile is caught as the
 change starts, in the words it would have met at the ask. A season not in Placements, or no season
-at all, is refused first, in the command's own words, before anything the member typed is judged:
-rounds are added only while the season is in Placements. A division, a round's format, its track
+at all, is refused first of the check's refusals, in the command's own words: rounds are added only
+while the season is in Placements. An import's paste is read by its form before the check runs, so a
+paste the form cannot read is answered with its faults first, and the stage once it is well formed. A division, a round's format, its track
 and its moment are read from what the member typed, in the order a manager has always met them: the
 format, a track where the format needs one, the track, the moment, the division, a round of the
 division already at that moment, and the calendar's room. An import is refused whole, with every
