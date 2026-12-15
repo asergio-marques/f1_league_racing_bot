@@ -715,6 +715,62 @@ async def test_the_appeals_approval_question_says_what_approve_does(tmp_path, am
         assert question.content == NO_CORRECTIONS_QUESTION
 
 
+@pytest.mark.parametrize("amendment, warning", [
+    pytest.param(False, [], id="first-pass"),
+    pytest.param(
+        True, ["⚠️ Approving moves <@101> to Reserve."], id="amendment",
+        marks=pytest.mark.xfail(
+            strict=True,
+            reason="#783: an amendment's question listing staged corrections does not yet say "
+            "its Approve commits the amendment",
+        ),
+    ),
+])
+async def test_the_appeals_approval_question_lists_the_corrections_staged_when_its_job_runs(
+    tmp_path, amendment, warning
+):
+    """Round 3's appeals review (division Pro) holds one correction, a 5-second time penalty on
+    <@101> in the race, when the appeals approval question's job runs: No Changes / Confirm was
+    pressed with nothing staged, queued behind a correction staging that applied first. The
+    question lists what its Approve commits — "**Review and approve the following
+    corrections:**", then "1. <@101> | Race | **+5s**" — and does not say no corrections are
+    staged; on an amendment's last stage it also says its Approve commits the amendment, and
+    carries attendance's warning (#783, as stage one's lists its penalties). With nothing staged
+    it reads as `test_the_appeals_approval_question_says_what_approve_does` pins."""
+    from leaguebot.results.services.review.appeals_review_views import (
+        _show_appeals_approval_step,
+    )
+
+    db_path = await _make_db(tmp_path, name="appeals_question_listed")
+    state = _state(db_path, appeals=[_penalty()])
+    state.is_amendment = amendment
+    state.approval_message_id = None
+    channel = text_channel(700)
+    state.bot.get_channel = MagicMock(side_effect=lambda cid: channel if cid == 700 else None)
+
+    with patch(
+        "leaguebot.results.services.review.appeals_review_views._sanction_warning",
+        new=AsyncMock(return_value=warning),
+    ), patch(
+        "leaguebot.results.services.review.penalty_review_views._sanction_warning",
+        new=AsyncMock(return_value=warning),
+    ), in_a_job():
+        parts = await _show_appeals_approval_step(None, state)
+
+    [question] = channel.posted
+    assert parts == [question.id]
+    assert state.approval_message_id == question.id
+    assert type(question.view).__name__ == APPEALS_APPROVAL
+    lines = question.content.splitlines()
+    assert lines[:3] == [
+        "**Review and approve the following corrections:**", "", "1. <@101> | Race | **+5s**",
+    ], question.content
+    assert "No corrections staged" not in question.content, question.content
+    if amendment:
+        assert "commits the amendment" in question.content, question.content
+        assert warning[0] in question.content, question.content
+
+
 @pytest.mark.parametrize("staged", [
     pytest.param(0, id="nothing-staged"),
     pytest.param(1, id="clearing"),
