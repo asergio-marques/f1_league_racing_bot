@@ -43,9 +43,10 @@ writes **Reply:** and **Log:** for it. A refusal changes nothing and posts nothi
 
 **Edits:** is a message the bot posted earlier, which it changes by taking its buttons off.
 
-**Under test mode, `/signup` and `/driver` take a driver as text**, a mention or an ID, and offer
-the server's drivers by name as you type (`signup_test_cog`, `driver_test_cog`). Type the ID the
-step gives; picking the name from the list sends the same ID.
+**Under test mode, `/signup` and `/driver` take a driver as text**, a mention of any account the
+driver has held, and offer the server's drivers by name as you type (`signup_test_cog`,
+`driver_test_cog`). Type the mention the step gives; picking the name from the list sends the same
+mention. A bare ID names no driver.
 
 **The fake drivers of this spec.** `/test-mode roster add` gives a fake driver the next ID after
 the highest held (`test_roster_service._next_synthetic_id_on`), and the base's IDs run
@@ -253,7 +254,7 @@ names you as the one who acted, and the driver by its test name beneath.
 
 ## Part D — Starting the signups
 
-9. **Do:** `/signup start user:9000000000000000046`
+9. **Do:** `/signup start user:<@9000000000000000046>`
 
    **Expect:**
    - **Ack:** `Signing up`
@@ -272,7 +273,7 @@ names you as the one who acted, and the driver by its test name beneath.
        driver: Wade Walsh
      ```
 
-10. **Do:** `/signup start user:9000000000000000047`
+10. **Do:** `/signup start user:<@9000000000000000047>`
 
     **Expect:** as step 9, with `Xavi Ximenez` and `#xavi-ximenez-signup`: its welcome names
     **Xavi Ximenez** and asks **Step 1 — Nationality**.
@@ -289,7 +290,7 @@ names you as the one who acted, and the driver by its test name beneath.
     - **Reply:** ``⛔ Test-mode nationality cannot be changed while signups are open, so that every driver signing up in one window is asked the same questions. Change it before `/signup open` or after `/signup close`.``
     - **Log:** ``⛔ `/test-mode nationality` refused for <you> — Test-mode nationality cannot be changed while signups are open, so that every driver signing up in one window is asked the same questions. Change it before `/signup open` or after `/signup close`.``
 
-12. **Do:** `/signup start user:9000000000000000048`
+12. **Do:** `/signup start user:<@9000000000000000048>`
 
     **Expect:** as step 9, with `Yuri Yashin` and `#yuri-yashin-signup`: its welcome names
     **Yuri Yashin** and asks **Step 1 — Nationality**, the switch having stayed on.
@@ -301,21 +302,21 @@ names you as the one who acted, and the driver by its test name beneath.
     closed, in step 40.
 
 14. **Refusals.** **Do**, one after another:
-    1. `/signup start user:9000000000000000046` — Wade Walsh, already signing up;
-    2. `/signup start user:9000000000000000001` — Adam Archer, seated in the base;
-    3. `/signup start user:<your own Discord ID>` — a real member, with no driver profile.
+    1. `/signup start user:<@9000000000000000046>` — Wade Walsh, already signing up;
+    2. `/signup start user:<@9000000000000000001>` — Adam Archer, seated in the base;
+    3. `/signup start user:<@<your own Discord ID>>` — a real member, with no driver profile.
 
     **Expect:**
     1. - **Reply:** `⛔ **Wade Walsh** already has a signup in progress.`
        - **Log:** ``⛔ `/signup start` refused for <you> — **Wade Walsh** already has a signup in progress.``
     2. - **Reply:** `⛔ **Adam Archer**'s signup has already been approved.`
        - **Log:** ``⛔ `/signup start` refused for <you> — **Adam Archer**'s signup has already been approved.``
-    3. - **Reply:** ``⛔ No driver found for `<your own Discord ID>`. Give a mention or an ID of any account the driver has held.``
-       - **Log:** ``⛔ `/signup start` refused for <you> — No driver found for `<your own Discord ID>`. Give a mention or an ID of any account the driver has held.``
+    3. - **Reply:** ``⛔ No driver found for `<@<your own Discord ID>>`. Give a mention of any account the driver has held.``
+       - **Log:** ``⛔ `/signup start` refused for <you> — No driver found for `<@<your own Discord ID>>`. Give a mention of any account the driver has held.``
 
     A real member is never signed up this way. `/signup start` refuses a real driver by name
     (`⛔ **<name>** is a real driver: only a fake driver is signed up this way. …`), but a server
-    in test mode holds no real driver to name, so a real member's ID finds no driver at all.
+    in test mode holds no real driver to name, so a real member's mention finds no driver at all.
 
 ---
 
@@ -811,9 +812,9 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     - **Log:** `⛔ the “Sign up fake drivers” form refused for <you> — The list was not signed up — 1 problem(s). **No drivers were added.**`
 
 42. **Do**, one after another:
-    - `/driver assign user:9000000000000000046 division:Division 2 team:BRV`
-    - `/driver assign user:9000000000000000048 division:Division 2 team:BRV`
-    - `/driver assign user:9000000000000000049 division:Division 2 team:CHL`
+    - `/driver assign user:<@9000000000000000046> division:Division 2 team:BRV`
+    - `/driver assign user:<@9000000000000000048> division:Division 2 team:BRV`
+    - `/driver assign user:<@9000000000000000049> division:Division 2 team:CHL`
 
     **Expect**, for each, `<name>`, `<ID>` and `<team>` being the driver's and the team's full
     name (`Bravo Motorsport`, `Bravo Motorsport`, `Charlie GP`):
@@ -854,7 +855,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       ```
     - **Posts:** nothing. Both drivers keep the seats of step 42.
 
-44. **Do:** `/driver reject user:9000000000000000050`
+44. **Do:** `/driver reject user:<@9000000000000000050>`
 
     **Expect:**
     - **Ack:** `Turning down **Vito Vargas**`
@@ -923,16 +924,16 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
 
 ## Part J — The `/driver` commands on fake drivers
 
-47. **A real member's ID.** Under test mode `/driver` takes text, and a real member with no
+47. **A real member's mention.** Under test mode `/driver` takes text, and a real member with no
     driver profile names no driver.
 
-    **Do:** `/driver move user:<your own Discord ID> from_division:Division 2 team:CHL`
+    **Do:** `/driver move user:<@<your own Discord ID>> from_division:Division 2 team:CHL`
 
     **Expect:**
-    - **Reply:** ``⛔ No driver found for `<your own Discord ID>`. Give a mention or an ID of any account the driver has held.``
-    - **Log:** ``⛔ `/driver move` refused for <you> — No driver found for `<your own Discord ID>`. Give a mention or an ID of any account the driver has held.``
+    - **Reply:** ``⛔ No driver found for `<@<your own Discord ID>>`. Give a mention of any account the driver has held.``
+    - **Log:** ``⛔ `/driver move` refused for <you> — No driver found for `<@<your own Discord ID>>`. Give a mention of any account the driver has held.``
 
-48. **Do:** `/driver sack user:9000000000000000049`
+48. **Do:** `/driver sack user:<@9000000000000000049>`
 
     **Expect:**
     - **Ack:** `Sacking **Zeno Zappa**`
@@ -946,7 +947,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
       ```
     Zeno Zappa is back at Not Signed Up.
 
-49. **Do:** `/driver move user:9000000000000000046 from_division:Division 2 team:CHL`
+49. **Do:** `/driver move user:<@9000000000000000046> from_division:Division 2 team:CHL`
 
     **Expect:**
     - **Ack:** `Moving **Wade Walsh** to **Charlie GP** in **Division 2**`
@@ -966,7 +967,7 @@ Every answer in this part is given in `#wade-walsh-signup`, as you.
     move is (`driver_changes.driver_assign_change`). Every racing team of Division 1 is full; the
     Reserve team always has a seat.
 
-    **Do:** `/driver assign user:9000000000000000046 division:Division 1 team:Reserve`
+    **Do:** `/driver assign user:<@9000000000000000046> division:Division 1 team:Reserve`
 
     **Expect:**
     - **Ack:** `Assigning **Wade Walsh** to **Reserve** in **Division 1**`
