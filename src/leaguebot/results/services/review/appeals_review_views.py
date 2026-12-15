@@ -188,13 +188,24 @@ async def _show_appeals_approval_step(
     `results.review.confirm` for the appeals stage (#783), as `_show_approval_step` is the first
     stage's. *interaction* is the press that asked, none for the change's job.
 
-    Returns every part's id in the order posted, or None where it was not posted. It is asked only
-    with nothing staged: the prompt's own Approve takes a staged list at once. It says what its
+    Returns every part's id in the order posted, or None where it was not posted. It says what its
     Approve does, which on an amendment is to commit the amendment, and carries attendance's
     warning of the sanctions that applies (#722), where somebody reaches a limit.
+
+    **It lists what its Approve commits, read when the job runs** (#402). It is asked with nothing
+    staged, but the press that asked may have been queued behind a staging that has since applied
+    a correction; the question then names the correction rather than saying none is staged.
     """
     warning = await _sanction_warning(state, appeals=True)
-    lines = [_NO_CORRECTIONS_AMENDMENT if state.is_amendment else _NO_CORRECTIONS]
+    if state.staged_appeals:
+        named = await _named_drivers(state, (sp.driver_user_id for sp in state.staged_appeals))
+        lines = ["**Review and approve the following corrections:**", ""]
+        for i, sp in enumerate(state.staged_appeals, 1):
+            pl = _pen_label(sp)
+            sl = session_label(sp.session_type, is_sprint=state.is_sprint)
+            lines.append(f"{i}. {named[sp.driver_user_id]} | {sl} | **{pl}**")
+    else:
+        lines = [_NO_CORRECTIONS_AMENDMENT if state.is_amendment else _NO_CORRECTIONS]
     if warning:
         lines += ["", *warning]
     return await _post_approval_question(
