@@ -811,7 +811,10 @@ Your drivers, past seasons, team list, points configurations and module settings
 you. The old server's channels and roles do not, so you set those again on the new one.
 
 1. **Finish the season you are running.** `/bot pack` is refused while a season is current — at
-   any stage short of completed or cancelled. Complete it, or cancel it, or abort it before its signup window has opened.
+   any stage short of completed or cancelled. The refusal names the one command that ends the season
+   at its stage: `/season abort` in Configuration and Waiting, `/season cancel` in Signups and
+   Placements, `/season complete` in Pending completion, and in the three ongoing states
+   `/season complete` once every round is finished, or `/season cancel`.
    `/bot pack` is refused too while any lane of the change queue holds a job, naming it and its lane. Let the queue
    finish; if it is stopped at a job, press Retry on that job's notice in the log channel, or
    Discard if you are a league admin, as in [When a job stops the queue](#when-a-job-stops-the-queue).
