@@ -40,6 +40,9 @@ from tests.support.switches import answer_switch
 #: same plain reason and remedy whatever else the report carries.
 _FOLDER_MISSING = "template directory does not exist"
 
+#: Why the sections pinned here fail until the image module carries the nationality switch.
+NATIONALITY_NOT_BUILT = "#878: the image section does not yet state the nationality switch"
+
 
 def _drawing(
     *,
@@ -90,6 +93,7 @@ def _portraits(**values):
     """An image configuration holding the driver-portrait settings given."""
     settings = {
         "use_pfp": False,
+        "nationality_accepted": True,
         "pfp_prerender": True,
         "pfp_daily": False,
         "pfp_daily_time": "03:00",
@@ -128,14 +132,16 @@ def test_the_rasteriser_fault_names_a_missing_drawing_program(rasteriser, availa
 # ── The image section of both reviews ─────────────────────────────────────
 
 
+@pytest.mark.xfail(strict=True, reason=NATIONALITY_NOT_BUILT)
 async def test_the_review_section_states_each_aspect_template_folder_and_the_depth_checked(
     rasteriser,
 ):
     """Alex's league has the lineup picture on and the calendar picture off, with a reason; the
     lineup template's folder cannot be found, as cannot the verdicts template's, under an output
     switched off; the flags folder resolves and the next asset folder does not; portraits are
-    not obtained, and Inkscape is missing. The section beneath core's heading names each, word
-    for word as `/season placements-review` and `/season config-review` state it today."""
+    not obtained, the nationality switch is off, and Inkscape is missing. The section beneath
+    core's heading names each, word for word as `/season placements-review` and
+    `/season config-review` state it, the switch beneath the portraits."""
     rasteriser(False)
     first, second = sorted(ASSET_LABELS)[:2]
     reports = {
@@ -144,7 +150,11 @@ async def test_the_review_section_states_each_aspect_template_folder_and_the_dep
         "verdicts_template": _broken("verdicts_template"),
     }
     drawing = _drawing(
-        config=NS(use_pfp=False, **{first: "resources/one", second: "resources/two"}),
+        config=NS(
+            use_pfp=False,
+            nationality_accepted=False,
+            **{first: "resources/one", second: "resources/two"},
+        ),
         toggles={"lineup": True},
         reports=reports,
         statuses=[
@@ -179,6 +189,7 @@ async def test_the_review_section_states_each_aspect_template_folder_and_the_dep
         f"      ⚠️ {ASSET_LABELS[second]}: `resources/two`",
         "      • 1 of these cannot be read — `/images config view` names the fault.",
         "  ❌ Driver portraits from Discord: disabled",
+        "  ❌ Nationality switch: off",
         f"  _{ImageValidityService.depth_summary(reports)}_",
     ]
 
@@ -210,6 +221,7 @@ async def test_the_review_section_states_each_aspect_template_folder_and_the_dep
         ),
     ],
 )
+@pytest.mark.xfail(strict=True, reason=NATIONALITY_NOT_BUILT)
 async def test_the_review_section_states_the_portrait_settings(rasteriser, config, portrait_lines):
     """The portrait settings are always stated, off included: "the bot is not obtaining
     portraits" is an answer for a manager deciding whether the season is configured, and with no
@@ -217,12 +229,17 @@ async def test_the_review_section_states_the_portrait_settings(rasteriser, confi
     test above). Enabled, they name each update trigger and the daily time in UTC; settings that
     would never fetch a portrait are marked ⛔ with the fault the approval refuses on. Takes the
     place of
-    `tests/core/test_season_review_images.py`'s three portrait-line tests."""
+    `tests/core/test_season_review_images.py`'s three portrait-line tests.
+
+    The nationality switch follows them, on in every case: a league holding no image
+    configuration accepts a nationality, as a fresh server does (the switch off is stated by the
+    full-section test above)."""
     drawing = _drawing(config=config)
 
     assert await drawing.review_section() == [
         "  Templates: 0/0 resolve",
         *portrait_lines,
+        "  ✅ Nationality switch: on",
         "  _No templates were checked._",
     ]
 

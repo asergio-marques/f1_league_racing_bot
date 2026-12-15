@@ -256,6 +256,26 @@ async def test_the_view_names_the_clock_and_date_formats_never_their_codes(
     assert time_format not in reply and date_format not in reply
 
 
+@pytest.mark.xfail(
+    strict=True, reason="#878: `/images config view` does not yet state the nationality switch"
+)
+@pytest.mark.parametrize(("config", "state"), [
+    pytest.param({}, "on", id="fresh-server"),
+    pytest.param({"nationality_accepted": 0}, "off", id="switched-off"),
+])
+async def test_the_view_states_the_nationality_switch(tmp_path, config, state):
+    """A league with images on, holding the image configuration's defaults, or with the
+    nationality switch turned off: `/images config view`'s Presentation section states the switch,
+    `Nationality switch: `on`` on a fresh server and `off` once turned off."""
+    league = await _league(tmp_path, **config)
+
+    asked = await _run_with(league, "images config view")
+
+    reply = said(asked)
+    presentation = reply[reply.index("**Presentation**"):].split("\n\n")[0].splitlines()
+    assert f"  Nationality switch: `{state}`" in presentation, presentation
+
+
 # ── A22: a refused folder's reply arrives whole ───────────────────────────
 
 #: The folder the bot ships its templates in, inside the project root. The reply spells it as
