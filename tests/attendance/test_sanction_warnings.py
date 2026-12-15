@@ -339,16 +339,8 @@ async def test_a_driver_in_reserve_or_signed_off_is_not_named(tmp_path, autosack
 #: of 8, sitting out round 3: ``(round 4's status, the stand-in raced round 2 before the
 #: correction, the round whose amendment is warned of, what the warning says befalls them)``.
 RESERVE_CORRECTED_CASES = [
-    pytest.param("NOT_RUN", True, 2, "AUTOSACK",
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#840: a reserve is judged only on a total recorded at the round judged, "
-                     "and never named for an autosack"
-                 )), id="not-the-last-round"),
-    pytest.param("CANCELLED", False, 3, "NONE",
-                 marks=pytest.mark.xfail(strict=True, reason=(
-                     "#840: a reserve is judged only on a total recorded at the round judged, "
-                     "and never named for an autosack"
-                 )), id="the-last-round"),
+    pytest.param("NOT_RUN", True, 2, "AUTOSACK", id="not-the-last-round"),
+    pytest.param("CANCELLED", False, 3, "NONE", id="the-last-round"),
 ]
 
 

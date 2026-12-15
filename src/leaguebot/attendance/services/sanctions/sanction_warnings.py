@@ -89,8 +89,10 @@ async def projected_totals_on(
     db, division_id: int, *, from_round_id: int, latest_round_id: int, mode: str,
     pardons: Sequence[Any] = (), penalties: tuple[int, int, int] | None = None,
 ) -> dict[int, dict[int, int]]:
-    """The totals *mode*'s change would leave, as ``{round id: {profile id: total as at that
-    round}}`` for the division's approved rounds from *from_round_id* (the round the change
+    """The totals *mode*'s change would leave, as ``{round id: {profile id: latest total as at that
+    round}}``, a driver's total being their latest up to the round, whether or not they raced it
+    (`attendance_scoring.latest_totals_on`, which seeds each projection with the totals before
+    the first round simulated, each round's own rebuilt or stored totals then overriding), for the division's approved rounds from *from_round_id* (the round the change
     concerns, which counts as approved) to *latest_round_id*; empty where the round is not one of
     the division's live rounds. See the module for what each mode rebuilds. *pardons* are the
     staged pardons the review's and the amendment's modes apply, and *penalties* the
@@ -148,6 +150,15 @@ async def projected_totals_on(
         }
         for round_id, each in rows.items()
     }
+    # A driver's total is their latest, as the sheet shows it, whether or not they raced the round
+    # (`attendance_scoring.latest_totals_on`): each round's projection starts from the totals the
+    # division holds before the first simulated round, and carries every driver's latest forward.
+    carried = {
+        profile_id: found.total
+        for profile_id, found in (
+            await attendance_scoring.latest_totals_on(db, division_id, from_number - 1)
+        ).items()
+    }
     projected: dict[int, dict[int, int]] = {}
     for round_id in simulated:
         number = states[round_id][0]
@@ -195,7 +206,8 @@ async def projected_totals_on(
                 continue
             awarded[round_id][profile_id] = net
             totals[profile_id] = priors.get(profile_id, 0) + net
-        projected[round_id] = totals
+        carried.update(totals)
+        projected[round_id] = dict(carried)
     return projected
 
 
