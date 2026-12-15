@@ -763,19 +763,22 @@ call are already gone, withdrawn when each module was switched off (Parts D and 
       for every other round. Only a round the league called off reads `🚫 called off`.
     - **Log:** nothing; it is a view.
 
-41. **Nothing is left to advance.** **Do:** `/test-mode advance`
+41. **A round's start, with results off.** **Do:** `/test-mode advance`
 
-    **Expect:**
-    - **Reply:**
+    **Expect:** the start of Division 2's Round 1, the first round still to run by its race time.
+    A round's start is still armed with results off, its one way off Not run, and the advance
+    offers it as it would with results on.
+    - **Reply:** `⏩ The start of **Division 2** — **Round 1** (**Autodromo Nazionale Monza**) is on the change queue: with results off, the round closes as final as soon as the queue reaches it.`
+    - **Log:**
       ```
-      ℹ️ All phases for all rounds and divisions have been executed. There is nothing left to advance.
-      Use `/season complete` when all rounds are finalized to end the season.
+      <you> | /test-mode advance | Success
+        phase: round start (on the change queue)
+        division: Division 2
+        round: Round 1
       ```
-      Every module that offers a step is off, so none is offered. The jobs of each round's start
-      are still in the scheduler, and will close each round as final at its race time, a year
-      ahead. The reply's "executed" and its pointer to `/season complete` do not fit a season
-      whose modules are off, but no rule is broken: record the wording if you wish.
-    - **Log:** ``⛔ `/test-mode advance` refused for <you> — All phases for all rounds and divisions have been executed. There is nothing left to advance.``
+    - **Posts:** none. No submission channel is made, and nothing goes to `#d2-results` or
+      `#d2-standings`: results is off. Division 2's Round 1 is final, and `/season status` now
+      reads its `🏁 Round start — ✅ Start done` and names Round 2 as Division 2's next round.
 
 42. **Do:** `/results config list scope:Server`
 
@@ -841,9 +844,10 @@ their channels is told; with images off, the calendars go out as text.
         ~~Round 3: Mystery — <t:<unix time: <YEAR+1>-03-15 20:00 UTC>:F>~~ — Cancelled
         ```
         Round 1 is not struck: step 39 made it final, and a final round is not called off.
-      - `#d2-calendar`: Division 2's calendar as text, its three rounds struck through and marked
-        `— Cancelled`, `Autodromo Nazionale Monza`, `Circuit de Spa-Francorchamps` and
-        `Circuit Zandvoort`; and the calendar picture the base's approval posted deleted.
+      - `#d2-calendar`: Division 2's calendar as text, Rounds 2 and 3 (`Circuit de
+        Spa-Francorchamps` and `Circuit Zandvoort`) struck through and marked `— Cancelled`, and
+        Round 1 (`Autodromo Nazionale Monza`) not struck, step 41 having made it final; and the
+        calendar picture the base's approval posted deleted.
       - **No notice** in `#dN-rsvp`, `#dN-weather` or `#dN-results`: the `📢 **Season Cancelled**`
         notices of `02-roster-changes.md` step 31 are each their module's, and each module is off.
       - Nothing deleted in `#d1-weather` or `#d1-rsvp`: the forecast of step 20 and the call of
