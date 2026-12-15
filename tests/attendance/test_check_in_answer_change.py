@@ -284,10 +284,11 @@ async def test_an_answer_is_acknowledged_privately_and_updated_and_kept_while_th
 )
 async def test_test_rsvp_s_entries_are_saved_and_the_call_redrawn_once(tmp_path):
     """Test mode is on. A maintainer (77) submits `/attendance test rsvp`'s form for Pro's round 3
-    with two entries: Lewis declines and Max accepts. Nothing is saved or redrawn as the form is
-    submitted; the queue then saves both answers in one change and redraws the call (7001) once,
-    and the maintainer's reply says both entries were applied and the call is redrawn on the
-    queue."""
+    with two entries, each naming its driver by mention: Lewis declines and Max accepts. Nothing is
+    saved or redrawn as the form is submitted, and the acknowledgement reads, capitalised, "⏳
+    Setting 2 test RSVP answer(s) on the check-in call of **Pro**."; the queue then saves both
+    answers in one change and redraws the call (7001) once, and the maintainer's reply says both
+    entries were applied and the call is redrawn on the queue."""
     from leaguebot.attendance.cogs.test_commands import _RsvpBulkSetModal
 
     league = await _league(tmp_path)
