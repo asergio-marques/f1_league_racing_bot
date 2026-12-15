@@ -405,6 +405,26 @@ async def test_a_line_without_a_comma_is_refused(tmp_path):
     assert (await _applied(bot)) == []
 
 
+@pytest.mark.xfail(strict=True, reason=_LINE_WORDS)
+async def test_the_form_asks_for_a_mention_per_line():
+    """A maintainer opens `/attendance test rsvp`'s form for Pro. Its field is labelled
+    "Mention, status — one entry per line", and its example lines each name a driver by mention
+    (`<@900000001>, accept` first), none by a bare ID, so the form never invites what it refuses."""
+    modal = _RsvpBulkSetModal(
+        division_name="Pro",
+        division_id=DIVISION_ID,
+        round_id=ROUND_ID,
+        embed_message_id=EMBED_MESSAGE,
+        bot=MagicMock(),
+    )
+
+    assert modal.entries.label == "Mention, status — one entry per line"
+    placeholder = modal.entries.placeholder or ""
+    assert placeholder.startswith("<@900000001>, accept")
+    lines = placeholder.splitlines()
+    assert lines and all(re.fullmatch(r"<@\d+>, \w+", line) for line in lines)
+
+
 @pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
 @pytest.mark.parametrize("typed", ["driver-one", "900000001"], ids=["a-name", "a-bare-id"])
 async def test_anything_but_a_mention_is_refused(tmp_path, typed):
