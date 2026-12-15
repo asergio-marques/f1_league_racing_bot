@@ -153,7 +153,11 @@ def test_the_cogs_declare_commands_at_all():
     assert len(COMMANDS) > 100
 
 
-@pytest.mark.parametrize("name", sorted(COMMANDS))
+@pytest.mark.parametrize("name", [
+    pytest.param(name)
+    if name == "test-mode review" else name
+    for name in sorted(COMMANDS)
+])
 def test_every_command_sits_at_the_tier_the_register_gives_it(name):
     """Every command of the name, the member `/driver` and `/signup` and their test-mode variants
     alike."""
