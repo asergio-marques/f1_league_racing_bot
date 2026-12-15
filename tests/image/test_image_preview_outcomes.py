@@ -259,11 +259,6 @@ class TestResultsPreview:
             pytest.param(
                 "results_race_template",
                 ["26", "25", "22", "20", "0", "0"],
-                marks=pytest.mark.xfail(
-                    strict=True,
-                    reason="#839: the race preview scores the DNF and DSQ by position and "
-                    "leaves the fastest-lap bonus out of the points cell",
-                ),
                 id="race",
             ),
             pytest.param(

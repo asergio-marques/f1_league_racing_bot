@@ -118,7 +118,6 @@ class PreviewSources(Protocol):
         round_number: str | int,
         race_name: str,
         driver_rows: Sequence[Any],
-        points_map: Mapping[int, int],
         driver_names: Mapping[int, str],
         team_names: Mapping[int, str],
         team_keys: Mapping[int, str],
@@ -129,7 +128,8 @@ class PreviewSources(Protocol):
         nationality_collected: bool,
     ) -> ResultsDrawing:
         """What a session's results graphic draws, composed as a posting composes it from the
-        sample classification and the names handed in."""
+        sample classification, as scored by ``score_rows``, and the names handed in; the points
+        each driver's cell shows are the module's to derive from the rows."""
         ...
 
     def standings_drawings(
