@@ -694,6 +694,75 @@ async def test_the_sanction_reads_the_total_judged_and_notes_its_kind_on_the_row
     }
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "#840: a driver already moved to Reserve is never owed an autosack, and a sack noted on the "
+    "row carrying their move to Reserve would replace that note"
+))
+async def test_a_driver_moved_to_reserve_and_sacked_on_the_same_total_keeps_both_marks(tmp_path):
+    """Owner's decision (#840, "Keep both marks"). Pro's rounds 3 and 7 are final and round 8 is
+    still to run; auto-reserve is at 10 and auto-sack at 12. Max was moved to Reserve at round 7
+    on 12 points (his round-7 row notes it) and sits in Pro's Reserve team. Asked who is owed a
+    sanction for round 7, attendance names Max for an autosack on that same total, and it is
+    applied at round 7 and committed. Pro's sheet after round 7 then marks him Sacked while he
+    holds no seat; once he is seated again in Pro's Reserve team it marks him Moved to Reserve;
+    once he holds a full-time seat in Pro again it marks him nothing."""
+    from leaguebot.attendance.services.sheet.attendance_sheet import _sheet_rows
+
+    db_path = await _db(tmp_path, autoreserve=10, autosack=12)
+    await _moved_to_reserve(db_path, MAX)
+    await _totals(db_path, LATEST_ROUND, {MAX: 12})
+    async with get_connection(db_path) as db:
+        await db.execute(
+            "UPDATE driver_round_attendance SET sanction = 'AUTORESERVE' "
+            "WHERE round_id = ? AND driver_profile_id = ?",
+            (LATEST_ROUND, MAX),
+        )
+        await db.commit()
+    hook = _hook(_bot(db_path, guild=_role_guild()), _real_placement(db_path))
+    [owed] = await hook.sanction_candidates(LATEST_ROUND, DIVISION_ID)
+    assert (owed["driver_profile_id"], owed["sanction"]) == (MAX, "AUTOSACK")
+    async with get_connection(db_path) as db:
+        await hook.apply_sanction_on(db, LATEST_ROUND, DIVISION_ID, owed, now=NOW)
+        await db.commit()
+
+    async def _mark_on_the_sheet() -> str | None:
+        async with get_connection(db_path) as db:
+            rows = await _sheet_rows(db, LATEST_ROUND, DIVISION_ID)
+        return next(row["sanction"] for row in rows if row["driver_profile_id"] == MAX)
+
+    async def _seat_max(seat_id: int, team_id: int, number: int) -> None:
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "UPDATE team_seats SET driver_profile_id = NULL WHERE driver_profile_id = ?", (MAX,)
+            )
+            await db.execute("DELETE FROM driver_season_assignments WHERE driver_profile_id = ?",
+                             (MAX,))
+            await db.execute(
+                "INSERT INTO team_seats (id, team_instance_id, seat_number) VALUES (?, ?, ?) "
+                "ON CONFLICT (id) DO NOTHING",
+                (seat_id, team_id, number),
+            )
+            await db.execute(
+                "UPDATE team_seats SET driver_profile_id = ? WHERE id = ?", (MAX, seat_id)
+            )
+            await db.execute(
+                "INSERT INTO driver_season_assignments (driver_profile_id, season_id, "
+                "division_id, team_seat_id, committed) VALUES (?, ?, ?, ?, 1)",
+                (MAX, SEASON_ID, DIVISION_ID, seat_id),
+            )
+            await db.execute(
+                "UPDATE driver_profiles SET current_state = 'ASSIGNED' WHERE id = ?", (MAX,)
+            )
+            await db.commit()
+
+    assert await _state(db_path, MAX) == ("NOT_SIGNED_UP", 0)
+    assert await _mark_on_the_sheet() == "AUTOSACK"
+    await _seat_max(25, 11, 3)
+    assert await _mark_on_the_sheet() == "AUTORESERVE"
+    await _seat_max(21, 10, 2)
+    assert await _mark_on_the_sheet() is None
+
+
 #: Whose autosack is saved: each case is ``(the driver, the role of the team they sit in, the role
 #: the save must name to take back, or None where another test pins it)``. Lewis's Alpha role is
 #: pinned by `test_apply_sanction_on_returns_each_line_and_the_roles_and_posts_nothing`.
