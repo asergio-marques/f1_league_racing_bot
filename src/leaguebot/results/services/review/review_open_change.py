@@ -376,14 +376,19 @@ async def _prompt_not_discarded(ctx: StepContext) -> bool:
     )
 
 
+def _appeals_prompt_discarded(ctx: StepContext) -> bool:
+    """Whether a league admin discarded the appeals prompt's post in this run."""
+    return any(
+        view.name == review_verdicts.POST_APPEALS_PROMPT and _discarded(view.result)
+        for view in ctx.steps
+    )
+
+
 async def _appeals_prompt_not_discarded(ctx: StepContext) -> bool:
     """The appeals review's old approval question is deleted once the new appeals prompt stands:
     where its post was discarded, the prompt asked for again finds the question still on the row
     and deletes it once its own prompt stands."""
-    return not any(
-        view.name == review_verdicts.POST_APPEALS_PROMPT and _discarded(view.result)
-        for view in ctx.steps
-    )
+    return not _appeals_prompt_discarded(ctx)
 
 
 def _withdraw_approval_step(still_due: Callable[[StepContext], Awaitable[bool]] = _prompt_not_discarded) -> Step:
@@ -975,10 +980,7 @@ def review_prompt_change(
             "approval_message_ids = NULL WHERE round_id = ?",
             (int(ctx.payload["round_id"]),),
         )
-        if not any(
-            view.name == review_verdicts.POST_APPEALS_PROMPT and _discarded(view.result)
-            for view in ctx.steps
-        ):
+        if not _appeals_prompt_discarded(ctx):
             return StepResult(result={"closed": True})
         again = {
             "round_id": int(ctx.payload["round_id"]),
@@ -1217,10 +1219,7 @@ def appeals_open_change(
     async def close(_db: aiosqlite.Connection, ctx: StepContext) -> StepResult:
         """Where the prompt's post was discarded, ask for it again: the stage stays open with no
         prompt otherwise ("Discard reopens the review")."""
-        if not any(
-            view.name == review_verdicts.POST_APPEALS_PROMPT and _discarded(view.result)
-            for view in ctx.steps
-        ):
+        if not _appeals_prompt_discarded(ctx):
             return StepResult(result={"closed": True})
         again = {
             "round_id": int(ctx.payload["round_id"]),
