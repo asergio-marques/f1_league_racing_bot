@@ -1,7 +1,7 @@
 """The test-mode `/driver` group: every driver command acts on a fake driver as on a real one (#600).
 
 Discord's member field cannot carry a fake driver, so while test mode is on `/driver` is a group of
-its own, `DriverTestCog`, whose driver fields take text, a mention or an ID. The text is resolved
+its own, `DriverTestCog`, whose driver fields take text, a mention alone (#593). The text is resolved
 to the driver's profile through any account they have held, and the command asks the queue for the
 very change the member group asks for, the fake driver named by its test name. Each command keeps
 its tier, and the group is kept off the global tree as its cog loads, so the two never clash there.
@@ -80,13 +80,16 @@ _COMMANDS = {
 }
 _FAKE = {GHOST: (GHOST_PROFILE, "Ghost"), TESTER: (TESTER - 60, "Tester")}
 
+#: Why a test fails until #593 is built.
+_MENTION_ONLY = "#593: the test-mode /driver group still takes a driver by a bare ID"
+
 
 @pytest.mark.parametrize("name", sorted(_COMMANDS))
-async def test_a_fake_driver_named_by_id_is_asked_for_as_a_real_driver_is(
+async def test_a_fake_driver_named_by_mention_is_asked_for_as_a_real_driver_is(
     tmp_path, monkeypatch, name
 ):
     """Test mode is on. The member group's command is run for a real driver, and the test-mode
-    group's for a fake one named by its ID: each asks the queue for the same change with the same
+    group's for a fake one named by its mention: each asks the queue for the same change with the same
     payload, but for the driver, the fake one named by its test name."""
     from leaguebot.core.cogs.driver_cog import DriverCog
     from tests.support.undecorate import undecorate
@@ -104,7 +107,7 @@ async def test_a_fake_driver_named_by_id_is_asked_for_as_a_real_driver_is(
         DriverCog(league.bot), _asked_by_admin(league, f"driver {name}"),
         league._member(real), **params,
     )
-    await _run_variant(league, name, user=str(fake), **params)
+    await _run_variant(league, name, user=f"<@{fake}>", **params)
 
     [(real_kind, real_payload), (fake_kind, fake_payload)] = [
         call.args[:2] for call in ask.await_args_list
@@ -121,7 +124,7 @@ async def test_a_fake_driver_named_by_id_is_asked_for_as_a_real_driver_is(
 
 async def test_a_seated_fake_driver_is_given_a_seat_in_a_second_division(tmp_path):
     """Test mode is on and the season in Placements. Ghost sits at McLaren in Am, and Ferrari in
-    Pro has a third seat free. Admin runs the test-mode `/driver assign` of Ghost, by ID, to
+    Pro has a third seat free. Admin runs the test-mode `/driver assign` of Ghost, by mention, to
     Ferrari in Pro, and the queue runs it: Ghost then holds two placements, McLaren in Am and
     Ferrari in Pro, sits in a seat of each team, and is given no role."""
     from tests.support.change_queue import run_queue
@@ -142,7 +145,7 @@ async def test_a_seated_fake_driver_is_given_a_seat_in_a_second_division(tmp_pat
     )
     await league.write("INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 3)", FERRARI)
 
-    await _run_variant(league, "assign", user=str(GHOST), division="Pro", team="Ferrari")
+    await _run_variant(league, "assign", user=f"<@{GHOST}>", division="Pro", team="Ferrari")
     await run_queue(league.bot)
 
     placed = await league.rows(
@@ -164,7 +167,7 @@ async def test_a_seated_fake_driver_is_given_a_seat_in_a_second_division(tmp_pat
 async def test_with_signup_off_a_fake_driver_not_signed_up_is_placed(tmp_path):
     """#624. Test mode is on, the season is in Placements, and its configuration was confirmed
     with the signup module off. Ghost, a fake driver, is Not Signed Up, and McLaren in Am has a
-    third seat free. Admin runs the test-mode `/driver assign` of Ghost, by ID, to McLaren in Am,
+    third seat free. Admin runs the test-mode `/driver assign` of Ghost, by mention, to McLaren in Am,
     and the queue runs it: Ghost is Assigned, sits at McLaren in Am, not confirmed, and is given
     no role."""
     from tests.support.change_queue import run_queue
@@ -176,7 +179,7 @@ async def test_with_signup_off_a_fake_driver_not_signed_up_is_placed(tmp_path):
     )
     await league.write("INSERT INTO team_seats (team_instance_id, seat_number) VALUES (?, 3)", MCLAREN)
 
-    await _run_variant(league, "assign", user=str(GHOST), division="Am", team="McLaren")
+    await _run_variant(league, "assign", user=f"<@{GHOST}>", division="Am", team="McLaren")
     await run_queue(league.bot)
 
     placed = await league.rows(
@@ -199,7 +202,7 @@ async def test_with_signup_off_a_fake_driver_not_signed_up_is_placed(tmp_path):
 
 async def test_a_real_driver_named_by_id_is_still_refused_an_assignment(tmp_path):
     """Test mode is on and the season in Placements. Admin runs the test-mode `/driver assign` of
-    Valtteri (a real driver, approved and never placed) by his ID to McLaren in Am. He is refused,
+    Valtteri (a real driver, approved and never placed) by his mention to McLaren in Am. He is refused,
     as the member group refuses him under test mode, the log channel takes the refusal as its one
     line, and nothing is asked of the queue."""
     from tests.core.test_driver_assign import _TEST_MODE, _assign_lines, _assign_refusal
@@ -209,17 +212,24 @@ async def test_a_real_driver_named_by_id_is_still_refused_an_assignment(tmp_path
     league = await _league(tmp_path)
     await league.write("INSERT INTO team_seats (team_instance_id, seat_number) VALUES (32, 3)")
 
-    asked = await _run_variant(league, "assign", user="106", division="Am", team="McLaren")
+    asked = await _run_variant(league, "assign", user="<@106>", division="Am", team="McLaren")
 
     assert last_said(asked) == _TEST_MODE
     assert _assign_lines(await log_lines(league)) == [_assign_refusal(_TEST_MODE)]
     assert await change_rows(league.db_path) == []
 
 
-@pytest.mark.parametrize("text", ["nobody", "555"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "nobody", "555",
+        pytest.param(str(GHOST), marks=pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)),
+    ],
+)
 async def test_text_naming_no_driver_is_refused_naming_the_text(tmp_path, text):
-    """Test mode is on. Admin runs the test-mode `/driver assign` naming *text*, which is neither a
-    mention nor an ID of any driver, to McLaren in Am. The reply refuses it, naming what was typed;
+    """Test mode is on. Admin runs the test-mode `/driver assign` naming *text*, which is no
+    mention of any driver, to McLaren in Am: a name, or a bare ID, Ghost's own included, a bare ID
+    naming nobody since #593. The reply refuses it, naming what was typed;
     the log channel takes the refusal as its one line; nothing is asked of the queue."""
     from tests.core.test_driver_assign import _assign_lines, _assign_refusal
     from tests.support.change_queue import change_rows
@@ -265,7 +275,7 @@ async def _paste_bulk(league, text: str):
 
 
 async def _assign_while_off(league):
-    return await _run_variant(league, "assign", user=str(GHOST), division="Am", team="McLaren")
+    return await _run_variant(league, "assign", user=f"<@{GHOST}>", division="Am", team="McLaren")
 
 
 async def _assign_bulk_while_off(league):
@@ -283,7 +293,7 @@ async def _assign_bulk_while_off(league):
 )
 async def test_a_test_mode_command_given_while_test_mode_is_off_is_refused(tmp_path, name, give):
     """Test mode is off (a swap having failed, the test-mode group still shows). Admin runs its
-    `/driver assign` of Ghost by ID to McLaren in Am, or its `/driver assign-bulk`, whose form does
+    `/driver assign` of Ghost by mention to McLaren in Am, or its `/driver assign-bulk`, whose form does
     not open. The reply refuses it, saying test mode is off and that a restart puts `/driver`
     right; the log channel takes the refusal as its one line; nothing is asked of the queue."""
     from leaguebot.framework.utils.log_lines import reply_reason
@@ -407,7 +417,9 @@ async def test_a_real_driver_pasted_beside_a_fake_one_is_refused(tmp_path):
     assert await change_rows(league.db_path) == []
 
 @pytest.mark.parametrize(
-    "old_user, new_user", [(str(TESTER), "555"), ("103", str(TESTER))], ids=["old", "new"]
+    "old_user, new_user",
+    [(f"<@{TESTER}>", "<@555>"), ("<@103>", f"<@{TESTER}>")],
+    ids=["old", "new"],
 )
 async def test_reassign_refuses_a_fake_driver_on_either_side(tmp_path, old_user, new_user):
     """Test mode is on and the season in Placements. Admin runs the test-mode `/driver reassign`
@@ -438,7 +450,7 @@ async def test_reassign_makes_a_server_member_with_no_profile_current(tmp_path):
 
     league = await _league(tmp_path)
 
-    await _run_variant(league, "reassign", old_user="<@103>", new_user="555")
+    await _run_variant(league, "reassign", old_user="<@103>", new_user="<@555>")
 
     [row] = await change_rows(league.db_path)
     payload = json.loads(row["payload"])
@@ -448,7 +460,7 @@ async def test_reassign_makes_a_server_member_with_no_profile_current(tmp_path):
 
 async def test_reassign_refuses_an_id_that_is_not_a_member(tmp_path):
     """Test mode is on and the season in Placements. Admin runs the test-mode `/driver reassign`
-    of Charles by ID to 555, who is not a member of the server. The reply refuses it, naming 555,
+    of Charles by mention to 555, by mention, who is not a member of the server. The reply refuses it, naming 555,
     the log channel takes the refusal as its one line, and nothing is asked of the queue."""
     from tests.core.test_driver_reassign import _reassign_lines, _reassign_refusal
     from tests.support.change_queue import change_rows
@@ -457,7 +469,7 @@ async def test_reassign_refuses_an_id_that_is_not_a_member(tmp_path):
     league = await _league(tmp_path)
     league.absent.add(555)
 
-    asked = await _run_variant(league, "reassign", old_user="103", new_user="555")
+    asked = await _run_variant(league, "reassign", old_user="<@103>", new_user="<@555>")
 
     reply = last_said(asked)
     assert reply.startswith("⛔") and "555" in reply
@@ -465,7 +477,36 @@ async def test_reassign_refuses_an_id_that_is_not_a_member(tmp_path):
     assert await change_rows(league.db_path) == []
 
 
-@pytest.mark.parametrize("test_mode", [True, False], ids=["test mode on", "test mode off"])
+@pytest.mark.xfail(strict=True, reason=_MENTION_ONLY)
+async def test_reassign_refuses_a_bare_id_as_the_account_to_make_current(tmp_path):
+    """Test mode is on and the season in Placements. Admin runs the test-mode `/driver reassign`
+    of Charles, by mention, to `555`, a bare ID, though 555 is a member of the server with no
+    driver profile. A bare ID names no account (#593): the reply refuses it, naming `555`, the log
+    channel takes the refusal as its one line, and nothing is asked of the queue."""
+    from tests.core.test_driver_reassign import _reassign_lines, _reassign_refusal
+    from tests.support.change_queue import change_rows
+    from tests.support.settings_league import last_said, log_lines
+
+    league = await _league(tmp_path)
+
+    asked = await _run_variant(league, "reassign", old_user="<@103>", new_user="555")
+
+    reply = last_said(asked)
+    assert reply.startswith("⛔") and "555" in reply
+    assert _reassign_lines(await log_lines(league)) == [_reassign_refusal(reply)]
+    assert await change_rows(league.db_path) == []
+
+
+@pytest.mark.parametrize(
+    "test_mode",
+    [
+        pytest.param(
+            True, id="test mode on",
+            marks=pytest.mark.xfail(strict=True, reason=_MENTION_ONLY),
+        ),
+        pytest.param(False, id="test mode off"),
+    ],
+)
 @pytest.mark.parametrize(
     ("name", "field"),
     [*((name, "user") for name in sorted(_COMMANDS)), ("reassign", "old_user")],
@@ -474,9 +515,10 @@ async def test_each_driver_field_offers_drivers_by_name(tmp_path, name, field, t
     """The season is in Placements, test mode on or off. Admin starts typing in the driver field of
     the test-mode `/driver <name>`, `old_user` on reassign and `user` on the rest: the field is a
     text field. With test mode on it offers the drivers the server's name list gives, by name, for
-    what is typed, nothing typed and "gH" alike, "gH" offering Ghost alone. With it off, the group
-    still shown where the swap failed, it offers no driver at all, so that a kept fake driver such
-    as Ghost is named nowhere. Reassign has no `old_user_id`."""
+    what is typed, nothing typed and "gH" alike, "gH" offering Ghost alone, picking him filling in
+    his mention (#593). With it off, the group still shown where the swap failed, it offers no
+    driver at all, so that a kept fake driver such as Ghost is named nowhere. Reassign has no
+    `old_account`."""
     from types import SimpleNamespace
     from unittest.mock import MagicMock
 
@@ -492,7 +534,7 @@ async def test_each_driver_field_offers_drivers_by_name(tmp_path, name, field, t
     assert parameter.type is discord.AppCommandOptionType.string
     assert parameter.autocomplete
     if name == "reassign":
-        assert command.get_parameter("old_user_id") is None
+        assert command.get_parameter("old_account") is None
     for typed in ("", "gH"):
         asked = _asked_by_admin(league, f"driver {name}")
         asked.response.is_done = MagicMock(return_value=False)
@@ -505,7 +547,7 @@ async def test_each_driver_field_offers_drivers_by_name(tmp_path, name, field, t
         listed = await driver_choices(league.db_path, league.bot.driver_names_read, typed)
         assert [(c.name, c.value) for c in offered] == [(c.name, c.value) for c in listed]
         if typed:
-            assert [(c.name, c.value) for c in offered] == [("Ghost", str(GHOST))]
+            assert [(c.name, c.value) for c in offered] == [("Ghost", f"<@{GHOST}>")]
 
 
 async def test_both_groups_load_and_the_global_tree_carries_the_member_group(tmp_path):

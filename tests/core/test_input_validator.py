@@ -25,7 +25,6 @@ from leaguebot.core.utils.input_validator import (
     parse_penalty_seconds,
     parse_role_mention,
     parse_time,
-    parse_user,
     parse_user_id,
     parse_user_mention,
 )
@@ -374,14 +373,6 @@ def test_parse_role_mention_reads_a_role_and_nothing_else():
     assert parse_role_mention("<@987>") is None
 
 
-@pytest.mark.parametrize("typed", ["<@4001>", "<@!4001>", "4001"])
-def test_parse_user_takes_a_mention_or_an_id(typed):
-    assert parse_user(typed) == 4001
-
-
-@pytest.mark.parametrize("typed", ["<@&4001>", "Ada", "<@4001"])
-def test_parse_user_refuses_a_role_or_a_name(typed):
-    assert parse_user(typed) is None
 
 
 # ── Formats: a sanction ───────────────────────────────────────────────────
@@ -537,4 +528,3 @@ def test_parse_nationality_reads_an_adjective_a_country_or_other(typed, canonica
 @pytest.mark.parametrize("typed", ["GB", "Narnian", "", None])
 def test_parse_nationality_refuses_anything_else(typed):
     assert parse_nationality(typed) is None
-
