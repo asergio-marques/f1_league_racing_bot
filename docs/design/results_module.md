@@ -888,8 +888,8 @@ is asked of the hook's `sanction_warnings`, which gives the lines and none while
 Results supplies the division's latest approved round (`latest_round_reached`, in `review_state`,
 for a review; `approval_divisions_on` for the points panel), the mode (a report approval's first
 pass, an amendment's last stage or a points amendment's review) and the pardons staged. It places
-the lines on the review's prompt, its approval question, an amendment's appeals prompt and the
-`/results amend review` panel, and none on an amendment's report stage, which sanctions nobody
+the lines on the review's prompt, its approval question, an amendment's appeals prompt and its appeals
+approval question, and the `/results amend review` panel, and none on an amendment's report stage, which sanctions nobody
 (results specification, "Penalties and appeals are settled in the submission channel" and "Changing
 points system mid-season"). The panel is sent through `chunk_message` as the prompts are, the view
 on its last part. The warning is read when the message is drawn, so it is advisory: every change
