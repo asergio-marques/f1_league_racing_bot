@@ -675,14 +675,23 @@ async def test_the_sanction_reads_the_total_judged_and_notes_its_kind_on_the_row
     }
 
 
-async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_nothing(tmp_path):
-    """Lewis is over the autosack threshold. Saving his autosack on the save handed takes him
-    back to Not Signed Up with no placement on that save, and records the sack on his attendance
-    row for the round, and commits nothing: rolled back, he is still seated in Alpha and his row
-    records no sanction. No role is changed and nothing is posted."""
+@pytest.mark.parametrize("profile,team_role", [
+    pytest.param(LEWIS, ALPHA_ROLE, id="full-time-driver"),
+    pytest.param(STAND_IN, RESERVE_ROLE, marks=pytest.mark.xfail(strict=True, reason=(
+        "#840: a Reserve-team driver is never owed an autosack"
+    )), id="reserve-team-driver"),
+])
+async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_nothing(
+    tmp_path, profile, team_role,
+):
+    """The driver (Lewis, full-time in Alpha, or the stand-in, in the Reserve team) is over the
+    autosack threshold. Saving the autosack on the save handed takes them back to Not Signed Up
+    with no placement on that save, records the sack on their attendance row for the round, and
+    names their team's role among those to take back, and commits nothing: rolled back, they are
+    still seated and their row records no sanction. No role is changed and nothing is posted."""
     db_path = await _db(tmp_path, autoreserve=None)
-    await _totals(db_path, LATEST_ROUND, {LEWIS: 25})
-    guild = _role_guild((PRO_ROLE, ALPHA_ROLE))
+    await _totals(db_path, LATEST_ROUND, {profile: 25})
+    guild = _role_guild((PRO_ROLE, team_role))
     bot = _bot(db_path, guild=guild)
     hook = _hook(bot, _real_placement(db_path))
     [owed] = await hook.sanction_candidates(LATEST_ROUND, DIVISION_ID)
@@ -690,16 +699,22 @@ async def test_apply_sanction_on_sacks_on_the_save_it_is_handed_and_commits_noth
     async with get_connection(db_path) as db:
         saved = await hook.apply_sanction_on(db, LATEST_ROUND, DIVISION_ID, owed, now=NOW)
         row = await (await db.execute(
-            "SELECT current_state FROM driver_profiles WHERE id = ?", (LEWIS,)
+            "SELECT current_state FROM driver_profiles WHERE id = ?", (profile,)
+        )).fetchone()
+        placed = await (await db.execute(
+            "SELECT COUNT(*) FROM driver_season_assignments WHERE driver_profile_id = ?",
+            (profile,),
         )).fetchone()
         assert row["current_state"] == "NOT_SIGNED_UP"
-        assert await _sanction_on(db, LEWIS) == "AUTOSACK"
+        assert placed[0] == 0
+        assert await _sanction_on(db, profile) == "AUTOSACK"
         await db.rollback()
 
     assert saved["line"].startswith("ATTENDANCE_AUTOSACK | ")
-    assert await _state(db_path, LEWIS) == ("ASSIGNED", 1)
+    assert team_role in saved["roles"]["revoke"]
+    assert await _state(db_path, profile) == ("ASSIGNED", 1)
     async with get_connection(db_path) as db:
-        assert await _sanction_on(db, LEWIS) is None
+        assert await _sanction_on(db, profile) is None
     guild.member.remove_roles.assert_not_awaited()
     bot.output_router.post_log.assert_not_awaited()
 
