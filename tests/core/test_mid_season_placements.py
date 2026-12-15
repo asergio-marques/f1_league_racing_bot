@@ -621,7 +621,8 @@ async def test_every_division_s_lineup_is_drawn_in_its_place_where_lineups_are_p
     lineup text it stands in for, and neither lineup is in the report as text. Each keeps its
     place: the report holds the division's heading, "📂 **<division>** — lineup once confirmed",
     as a section of its own, its picture follows it, and the picture's text does not repeat the
-    heading. The question is offered."""
+    heading. The title stands alone as the report's first section, and the drivers to confirm
+    follow the last picture, as the report's last section. The question is offered."""
     cog = _report_cog(placements=[_placement("1002")], divisions=list(_PRO_AND_AM), images=True)
     _lineup_wanted(cog)
 
@@ -643,6 +644,10 @@ async def test_every_division_s_lineup_is_drawn_in_its_place_where_lineups_are_p
             f"\U0001f4c2 **{name}** — lineup once confirmed"
         )
     assert pro["after_sections"] < am["after_sections"], "Pro's lineup comes before Am's"
+    assert report[0] == TITLE, "the title stands alone, first"
+    assert am["after_sections"] <= _section_of(report, "Drivers to confirm") == len(report) - 1, (
+        "the drivers to confirm come after the last lineup, as the report's last section"
+    )
     assert not any("**Alpha**:" in section for section in report), "no lineup is shown as text"
     assert _offered(cog)
 
