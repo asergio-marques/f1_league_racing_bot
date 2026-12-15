@@ -272,7 +272,7 @@ without a restart.
     ```
 
     **Expect:**
-    - **Ack:** `setting 1 test RSVP answer(s) on the check-in call of **Division 1**`
+    - **Ack:** `Setting 1 test RSVP answer(s) on the check-in call of **Division 1**`
     - **Then:**
       ```
       ✅ Applied 1 update(s) in **Division 1**:

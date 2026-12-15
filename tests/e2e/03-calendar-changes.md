@@ -659,7 +659,7 @@ round has started cannot be reached with a round dated a year ahead.
     ```
 
     **Expect:**
-    - **Ack:** `setting 3 test RSVP answer(s) on the check-in call of **Division 1**`
+    - **Ack:** `Setting 3 test RSVP answer(s) on the check-in call of **Division 1**`
     - **Then:**
       ```
       ✅ Applied 3 update(s) in **Division 1**:

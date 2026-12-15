@@ -388,8 +388,7 @@ Stefan Sommer for `CHL` in Division 2.
     accepted.
 
     **Expect:**
-    - **Ack:** `setting 23 test RSVP answer(s) on the check-in call of **Division 1**` (lower case,
-      as the code words it)
+    - **Ack:** `Setting 23 test RSVP answer(s) on the check-in call of **Division 1**`
     - **Then:**
       ```
       ✅ Applied 23 update(s) in **Division 1**:
@@ -473,7 +472,7 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
     holds a call ending with a tentative answer. He races all the same.
 
     **Expect:**
-    - **Ack:** `setting 21 test RSVP answer(s) on the check-in call of **Division 2**`
+    - **Ack:** `Setting 21 test RSVP answer(s) on the check-in call of **Division 2**`
     - **Then:** `✅ Applied 21 update(s) in **Division 2**:`, one line per entry in the order
       pasted, each `` `<id>` → accepted`` but `` `9000000000000000030` → tentative``, then
       `🔄 The check-in call is redrawn on the change queue.`
@@ -546,7 +545,7 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
     did, at step 14, so Willem Wouters is first among the reserves at the deadline.
 
     **Expect:**
-    - **Ack:** `setting 5 test RSVP answer(s) on the check-in call of **Division 1**`
+    - **Ack:** `Setting 5 test RSVP answer(s) on the check-in call of **Division 1**`
     - **Then:**
       ```
       ✅ Applied 5 update(s) in **Division 1**:
@@ -1326,7 +1325,7 @@ As in Round 1, Division 2's Phase 1, call, Phase 2 and last notice each follow D
     (`…024`) answers after the last notice, so that Willem Wouters is the first reserve to accept.
 
     **Expect:**
-    - **Ack:** `setting 21 test RSVP answer(s) on the check-in call of **Division 1**`
+    - **Ack:** `Setting 21 test RSVP answer(s) on the check-in call of **Division 1**`
     - **Then:** `✅ Applied 21 update(s) in **Division 1**:`, one line per entry in the order
       pasted, each `` `<id>` → accepted`` but `` `9000000000000000009` → tentative``, then
       `🔄 The check-in call is redrawn on the change queue.`
@@ -1379,7 +1378,7 @@ As in Round 1, Division 2's Phase 1, call, Phase 2 and last notice each follow D
     last notice.
 
     **Expect:**
-    - **Ack:** `setting 19 test RSVP answer(s) on the check-in call of **Division 2**`
+    - **Ack:** `Setting 19 test RSVP answer(s) on the check-in call of **Division 2**`
     - **Then:** `✅ Applied 19 update(s) in **Division 2**:`, one line per entry in the order
       pasted, each `` `<id>` → accepted`` but `` `9000000000000000039` → declined``, then
       `🔄 The check-in call is redrawn on the change queue.`
@@ -1420,7 +1419,7 @@ As in Round 1, Division 2's Phase 1, call, Phase 2 and last notice each follow D
     ```
 
     **Expect:**
-    - **Ack:** `setting 1 test RSVP answer(s) on the check-in call of **Division 1**`
+    - **Ack:** `Setting 1 test RSVP answer(s) on the check-in call of **Division 1**`
     - **Then:**
       ```
       ✅ Applied 1 update(s) in **Division 1**:
@@ -2177,7 +2176,7 @@ before Division 1's last notice.
      Pim Prasert (`…016`), in the reserve block since Round 2, is left out: he never answers.
 
      **Expect:**
-     - **Ack:** `setting 23 test RSVP answer(s) on the check-in call of **Division 1**`
+     - **Ack:** `Setting 23 test RSVP answer(s) on the check-in call of **Division 1**`
      - **Then:** `✅ Applied 23 update(s) in **Division 1**:`, one line per entry in the order
        pasted, each `` `<id>` → accepted`` but `` `9000000000000000023` → declined`` and
        `` `9000000000000000024` → declined``, then `🔄 The check-in call is redrawn on the change queue.`
@@ -2225,7 +2224,7 @@ before Division 1's last notice.
      answers after the last notice.
 
      **Expect:**
-     - **Ack:** `setting 19 test RSVP answer(s) on the check-in call of **Division 2**`
+     - **Ack:** `Setting 19 test RSVP answer(s) on the check-in call of **Division 2**`
      - **Then:** `✅ Applied 19 update(s) in **Division 2**:`, one line per entry, each
        `` `<id>` → accepted``, then `🔄 The check-in call is redrawn on the change queue.`
      - **Posts** (`#d2-rsvp`): the call edited: `()` beside Stefan Sommer, `(✅)` beside every
