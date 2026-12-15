@@ -239,7 +239,7 @@ async def db_path(tmp_path):
     await run_migrations(path)
     async with get_connection(path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id, league_admin_role_id) "
             "VALUES (?, 900, 100, 101, 902)",
             (SERVER_ID,),
@@ -387,7 +387,7 @@ async def test_the_driver_role_leaves_the_hub_s_permissions_alone(db_path):
 @pytest.mark.parametrize(
     "attribute,column,command",
     [
-        pytest.param("handle_interaction_role", "interaction_role_id", "bot interaction-role",
+        pytest.param("handle_interaction_role", "manager_role_id", "bot interaction-role",
                      id="interaction-role"),
         pytest.param("handle_admin_role", "league_admin_role_id", "bot admin-role",
                      id="admin-role"),
@@ -421,7 +421,7 @@ _REFUSED = discord.HTTPException(MagicMock(status=403, reason="Forbidden"), "Mis
 
 
 _INTERACTION_ROLE = (
-    "handle_interaction_role", "interaction_role_id", "/bot interaction-role", "Interaction role",
+    "handle_interaction_role", "manager_role_id", "/bot interaction-role", "Interaction role",
     _success("/bot interaction-role", "interaction role", 900),
 )
 _BASE_ROLE = ("handle_base_role", "base_role_id", "/bot base-role", "Base role", _BASE_ROLE_SET)

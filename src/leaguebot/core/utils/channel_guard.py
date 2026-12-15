@@ -270,7 +270,7 @@ def is_league_manager(config: Any, member: discord.Member) -> bool:
     """
     if is_league_admin(config, member):
         return True
-    role_id = getattr(config, "interaction_role_id", None)
+    role_id = getattr(config, "manager_role_id", None)
     if role_id is None:
         return False
     return any(role.id == role_id for role in member.roles)
@@ -380,7 +380,7 @@ def _tier_guard(tier: str) -> Callable[[Callable], Callable]:
                     return
             elif not is_league_manager(config, member):
                 manager = _role_name(
-                    interaction.guild, config.interaction_role_id, "the interaction role"
+                    interaction.guild, config.manager_role_id, "the interaction role"
                 )
                 admin = _role_name(
                     interaction.guild, config.league_admin_role_id, "the league admin role"

@@ -84,7 +84,7 @@ def _server_config(*, test_mode: bool = False, base=2, driver=3) -> ServerConfig
     """The league's two roles are core's, on the server configuration (issue #276)."""
     config = ServerConfig(
         server_id=SERVER_ID,
-        interaction_role_id=222,
+        manager_role_id=222,
         league_admin_role_id=ADMIN_ROLE,
         interaction_channel_id=111,
         log_channel_id=333,

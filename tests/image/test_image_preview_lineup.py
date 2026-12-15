@@ -43,7 +43,7 @@ async def db_path(tmp_path):
     await run_migrations(path)
     async with aiosqlite.connect(path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, 1, 2, 3)",
             (SERVER_ID,),
         )

@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 @dataclass
 class ServerConfig:
     server_id: int
-    interaction_role_id: int
+    manager_role_id: int
     interaction_channel_id: int
     log_channel_id: int
     #: The role that holds the league admin tier. ``None`` where the league has not yet

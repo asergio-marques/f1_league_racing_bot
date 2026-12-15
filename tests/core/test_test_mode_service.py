@@ -46,7 +46,7 @@ async def _seed(db_path: str, rounds: list[dict]) -> None:
         # Server config (test_mode_active starts at 0 via migration default)
         await db.execute(
             "INSERT INTO server_configs "
-            "(server_id, interaction_role_id, interaction_channel_id, log_channel_id) "
+            "(server_id, manager_role_id, interaction_channel_id, log_channel_id) "
             "VALUES (1, 100, 200, 300)"
         )
         # Season
@@ -276,7 +276,7 @@ async def test_no_active_season_returns_none(tmp_path) -> None:
     async with get_connection(db_path) as db:
         await db.execute(
             "INSERT INTO server_configs "
-            "(server_id, interaction_role_id, interaction_channel_id, log_channel_id) "
+            "(server_id, manager_role_id, interaction_channel_id, log_channel_id) "
             "VALUES (1, 100, 200, 300)"
         )
         await db.execute(

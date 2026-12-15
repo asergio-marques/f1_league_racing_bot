@@ -107,7 +107,7 @@ async def test_the_signup_channel_is_open_to_both_roles(admin_role_id, expected)
         _guild(),
         ServerConfig(
             server_id=SERVER_ID,
-            interaction_role_id=MANAGER_ROLE,
+            manager_role_id=MANAGER_ROLE,
             league_admin_role_id=admin_role_id,
             interaction_channel_id=111,
             log_channel_id=333,

@@ -119,7 +119,7 @@ _SETTINGS: dict[str, tuple[str, str, str, str, str | None]] = {
         "interaction_channel", "/bot interaction-channel", "Interaction channel",
         "INTERACTION_CHANNEL_SET", "interaction",
     ),
-    "interaction_role_id": (
+    "manager_role_id": (
         "interaction_role", "/bot interaction-role", "Interaction role",
         "INTERACTION_ROLE_SET", None,
     ),
@@ -332,7 +332,7 @@ def interaction_channel_setting(
 
 def interaction_role_setting(*, config: "ConfigService") -> Setting:
     """`/bot interaction-role`: the role allowed to use bot commands."""
-    return _bot_setting("interaction_role_id", config)
+    return _bot_setting("manager_role_id", config)
 
 
 def admin_role_setting(*, config: "ConfigService") -> Setting:

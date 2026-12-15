@@ -71,7 +71,7 @@ async def _make_db(tmp_path, *, config: bool = True) -> str:
         # The two roles are the league's, on the server configuration (issue #276).
         await db.execute(
             "INSERT INTO server_configs "
-            "(server_id, interaction_role_id, interaction_channel_id, log_channel_id, "
+            "(server_id, manager_role_id, interaction_channel_id, log_channel_id, "
             " base_role_id, driver_role_id) "
             "VALUES (?, 100, 200, 300, ?, ?)",
             (SERVER_ID, BASE_ROLE_ID, DRIVER_ROLE_ID),

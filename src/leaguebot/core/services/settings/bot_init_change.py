@@ -138,7 +138,7 @@ DRIVER_RESTART = (
 #: mention, a channel's mention being clickable and so self-naming.
 _SETTINGS = (
     ("league_admin_role_id", "League admin role", "league admin role"),
-    ("interaction_role_id", "Interaction role", "interaction role"),
+    ("manager_role_id", "Interaction role", "interaction role"),
     ("interaction_channel_id", "Interaction channel", "interaction channel"),
     ("log_channel_id", "Log channel", "log channel"),
 )
@@ -146,7 +146,7 @@ _SETTINGS = (
 #: The payload key holding a role's name, by column, for the line alone.
 _ROLE_NAME_KEYS = {
     "league_admin_role_id": "league_admin_role_name",
-    "interaction_role_id": "interaction_role_name",
+    "manager_role_id": "interaction_role_name",
 }
 
 
@@ -223,7 +223,7 @@ def _save(config: "ConfigService") -> Callable[[aiosqlite.Connection, StepContex
 
         claimed = {
             "server_id": server_id,
-            "interaction_role_id": int(payload["interaction_role_id"]),
+            "manager_role_id": int(payload["manager_role_id"]),
             "league_admin_role_id": int(payload["league_admin_role_id"]),
             "interaction_channel_id": int(payload["interaction_channel_id"]),
             "log_channel_id": int(payload["log_channel_id"]),
@@ -232,7 +232,7 @@ def _save(config: "ConfigService") -> Callable[[aiosqlite.Connection, StepContex
             db,
             ServerConfig(
                 server_id=claimed["server_id"],
-                interaction_role_id=claimed["interaction_role_id"],
+                manager_role_id=claimed["manager_role_id"],
                 league_admin_role_id=claimed["league_admin_role_id"],
                 interaction_channel_id=claimed["interaction_channel_id"],
                 log_channel_id=claimed["log_channel_id"],

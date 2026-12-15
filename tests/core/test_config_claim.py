@@ -24,7 +24,7 @@ NEW_SERVER = 5353
 def _config(server_id: int) -> ServerConfig:
     return ServerConfig(
         server_id=server_id,
-        interaction_role_id=server_id + 1,
+        manager_role_id=server_id + 1,
         interaction_channel_id=server_id + 2,
         log_channel_id=server_id + 3,
         league_admin_role_id=server_id + 4,
@@ -39,11 +39,11 @@ async def service(tmp_path) -> ConfigService:
     old = _config(OLD_SERVER)
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, interaction_channel_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, interaction_channel_id, "
             "log_channel_id, league_admin_role_id, test_mode_active, weather_module_enabled, "
             "signup_module_enabled, test_mode_nationality_required) "
             "VALUES (?, ?, ?, ?, ?, 1, 1, 1, 0)",
-            (old.server_id, old.interaction_role_id, old.interaction_channel_id,
+            (old.server_id, old.manager_role_id, old.interaction_channel_id,
              old.log_channel_id, old.league_admin_role_id),
         )
         await db.commit()
@@ -78,7 +78,7 @@ async def test_releasing_the_claim_clears_the_server_and_its_four_settings(servi
 
     row = await _row(service)
     assert row["server_id"] is None
-    assert row["interaction_role_id"] is None
+    assert row["manager_role_id"] is None
     assert row["interaction_channel_id"] is None
     assert row["log_channel_id"] is None
     assert row["league_admin_role_id"] is None
@@ -123,7 +123,7 @@ async def test_the_league_configuration_is_read_on_the_connection_a_save_holds(s
     async with get_connection(service._db_path) as db:
         cfg = await service.get_server_config_on(db)
         assert cfg is not None
-        assert (cfg.server_id, cfg.interaction_role_id, cfg.interaction_channel_id) == (
+        assert (cfg.server_id, cfg.manager_role_id, cfg.interaction_channel_id) == (
             OLD_SERVER, OLD_SERVER + 1, OLD_SERVER + 2
         )
         assert cfg.league_admin_role_id == OLD_SERVER + 4

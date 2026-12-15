@@ -70,7 +70,7 @@ async def _db_with_a_session_under_the_past_account(tmp_path) -> tuple[str, int]
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, 900, 100, 101)",
             (SERVER_ID,),
         )

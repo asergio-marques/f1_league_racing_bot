@@ -18,4 +18,4 @@ class SettingsRow(Protocol):
     interaction_channel_id: int
     log_channel_id: int
     league_admin_role_id: int | None
-    interaction_role_id: int
+    manager_role_id: int

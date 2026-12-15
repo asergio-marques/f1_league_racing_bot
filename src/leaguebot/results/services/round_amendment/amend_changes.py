@@ -316,7 +316,7 @@ def amend_open_change(
         # channel opened to one role and not the other would leave them able to cancel an
         # amendment they cannot see (issue #116).
         roles = [] if server is None else [
-            each for each in (server.interaction_role_id, server.league_admin_role_id)
+            each for each in (server.manager_role_id, server.league_admin_role_id)
             if each
         ]
         planned: list[PlannedStep] = []

@@ -233,7 +233,7 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
             db, round_id, RoundStatus.AWAITING_RESULTS, only_from=(RoundStatus.NOT_RUN.value,)
         )
         server = await config.get_server_config_on(db)
-        interaction_role = None if server is None else server.interaction_role_id
+        interaction_role = None if server is None else server.manager_role_id
         admin_role = None if server is None else server.league_admin_role_id
         fmt = row.format
         is_sprint = fmt is RoundFormat.SPRINT
@@ -257,7 +257,7 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
             "division_id": row.division_id,
             "division_name": row.division_name,
             "opening": opening,
-            "interaction_role_id": interaction_role,
+            "manager_role_id": interaction_role,
             "first_session": None if first is None else first.value,
         }
         return StepResult(result={"results": True}, then=(PlannedStep(CREATE_CHANNEL, create),))
@@ -305,7 +305,7 @@ def submission_open_change(*, config: ConfigService, now: Callable[[], datetime]
         channel_id = made.result["channel_id"]
         # The league managers enter the results, so they are the ones pinged, where their role is
         # on the server; the division's role cannot see this channel (#136).
-        role_id = payload.get("interaction_role_id")
+        role_id = payload.get("manager_role_id")
         pinged = [int(role_id)] if role_id and guild.get_role(int(role_id)) is not None else []
         planned = [
             PlannedStep(

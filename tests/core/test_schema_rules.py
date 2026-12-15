@@ -40,7 +40,7 @@ async def db_path(tmp_path):
     db = sqlite3.connect(path)
     db.executescript(
         f"""
-        INSERT INTO server_configs (server_id, interaction_role_id, interaction_channel_id,
+        INSERT INTO server_configs (server_id, manager_role_id, interaction_channel_id,
                                     log_channel_id) VALUES ({LEAGUE}, 1, 2, 3);
         INSERT INTO seasons (id, start_date, status, season_number)
             VALUES (1, '2026-01-01', 'ACTIVE', 1);

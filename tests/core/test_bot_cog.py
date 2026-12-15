@@ -126,7 +126,7 @@ async def _seed_config(db_path: str, *, test_mode: int = 1) -> None:
     """
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id, league_admin_role_id, "
             "test_mode_active, weather_module_enabled, signup_module_enabled) "
             "VALUES (?, ?, ?, ?, ?, ?, 1, 1)",
@@ -295,7 +295,7 @@ async def test_bot_init_configures_an_unconfigured_server(tmp_path):
 
     assert await bot.config_service.get_league_server_id() == SERVER_ID
     row = await _row(db_path)
-    assert row["interaction_role_id"] == CONFIGURED_ROLE
+    assert row["manager_role_id"] == CONFIGURED_ROLE
     assert row["league_admin_role_id"] == CONFIGURED_ADMIN_ROLE
     assert row["interaction_channel_id"] == CONFIGURED_CHANNEL
     assert row["log_channel_id"] == CONFIGURED_LOG
@@ -319,7 +319,7 @@ async def test_bot_init_is_audited_with_the_four_settings(tmp_path):
     assert row["division_id"] is None
     new = {
         "server_id": SERVER_ID,
-        "interaction_role_id": CONFIGURED_ROLE,
+        "manager_role_id": CONFIGURED_ROLE,
         "league_admin_role_id": CONFIGURED_ADMIN_ROLE,
         "interaction_channel_id": CONFIGURED_CHANNEL,
         "log_channel_id": CONFIGURED_LOG,
@@ -586,7 +586,7 @@ async def test_bot_init_refuses_a_second_run_and_names_the_four_commands(tmp_pat
     assert reply == _ALREADY_CONFIGURED
 
     row = await _row(db_path)
-    assert row["interaction_role_id"] == CONFIGURED_ROLE
+    assert row["manager_role_id"] == CONFIGURED_ROLE
     assert row["league_admin_role_id"] == CONFIGURED_ADMIN_ROLE
     assert row["interaction_channel_id"] == CONFIGURED_CHANNEL
     assert row["log_channel_id"] == CONFIGURED_LOG
@@ -669,7 +669,7 @@ async def test_a_pack_frees_the_server_for_another(tmp_path):
     assert await bot.config_service.get_league_server_id() == SERVER_ID + 1
     async with get_connection(db_path) as db:
         [row] = [dict(r) for r in await (await db.execute("SELECT * FROM server_configs")).fetchall()]
-    assert (row["interaction_role_id"], row["league_admin_role_id"]) == (
+    assert (row["manager_role_id"], row["league_admin_role_id"]) == (
         CONFIGURED_ROLE, CONFIGURED_ADMIN_ROLE)
     assert (row["interaction_channel_id"], row["log_channel_id"]) == (556, 555)
     assert (row["test_mode_active"], row["weather_module_enabled"],
@@ -822,7 +822,7 @@ async def test_bot_init_ends_on_a_fault_without_stopping_the_queue(
         rows = [dict(r) for r in await (await db.execute("SELECT * FROM server_configs")).fetchall()]
     if before == "packed":
         [row] = rows
-        assert row["log_channel_id"] is None and row["interaction_role_id"] is None
+        assert row["log_channel_id"] is None and row["manager_role_id"] is None
         assert row["test_mode_active"] == 1
     else:
         assert rows == []
@@ -870,7 +870,7 @@ async def test_the_claim_will_not_overwrite_an_existing_row(tmp_path):
         db_path,
         ServerConfig(
             server_id=SERVER_ID,
-            interaction_role_id=1,
+            manager_role_id=1,
             interaction_channel_id=2,
             log_channel_id=3,
         ),
@@ -892,7 +892,7 @@ async def test_the_claim_will_not_take_a_second_server(tmp_path):
         db_path,
         ServerConfig(
             server_id=SERVER_ID + 1,
-            interaction_role_id=1,
+            manager_role_id=1,
             interaction_channel_id=2,
             log_channel_id=3,
         ),
@@ -912,7 +912,7 @@ async def test_no_server_is_the_league_s_before_bot_init(tmp_path):
 _SETTINGS = [
     ("handle_log_channel", "log_channel_id", _channel, 555),
     ("handle_interaction_channel", "interaction_channel_id", _channel, 556),
-    ("handle_interaction_role", "interaction_role_id", _role, 557),
+    ("handle_interaction_role", "manager_role_id", _role, 557),
     ("handle_admin_role", "league_admin_role_id", _role, 558),
 ]
 
@@ -920,7 +920,7 @@ _SETTINGS = [
 _AUDITED = {
     "log_channel_id": ("LOG_CHANNEL_SET", "channel_id", CONFIGURED_LOG),
     "interaction_channel_id": ("INTERACTION_CHANNEL_SET", "channel_id", CONFIGURED_CHANNEL),
-    "interaction_role_id": ("INTERACTION_ROLE_SET", "role_id", CONFIGURED_ROLE),
+    "manager_role_id": ("INTERACTION_ROLE_SET", "role_id", CONFIGURED_ROLE),
     "league_admin_role_id": ("LEAGUE_ADMIN_ROLE_SET", "role_id", CONFIGURED_ADMIN_ROLE),
 }
 
@@ -928,7 +928,7 @@ _AUDITED = {
 _WORDS = {
     "log_channel_id": ("/bot log-channel", "Log channel"),
     "interaction_channel_id": ("/bot interaction-channel", "Interaction channel"),
-    "interaction_role_id": ("/bot interaction-role", "Interaction role"),
+    "manager_role_id": ("/bot interaction-role", "Interaction role"),
     "league_admin_role_id": ("/bot admin-role", "League admin role"),
 }
 
@@ -1229,8 +1229,8 @@ async def test_a_core_setting_saves_its_value_and_audit_together(
 @pytest.mark.parametrize(
     "attribute,column,held",
     [
-        pytest.param("handle_interaction_role", "interaction_role_id", CONFIGURED_ROLE,
-                     id="interaction_role_id"),
+        pytest.param("handle_interaction_role", "manager_role_id", CONFIGURED_ROLE,
+                     id="manager_role_id"),
         pytest.param("handle_admin_role", "league_admin_role_id", CONFIGURED_ADMIN_ROLE,
                      id="league_admin_role_id"),
     ],
@@ -1617,7 +1617,7 @@ async def test_the_claim_persists_the_league_admin_role(tmp_path):
         db_path,
         ServerConfig(
             server_id=SERVER_ID,
-            interaction_role_id=CONFIGURED_ROLE,
+            manager_role_id=CONFIGURED_ROLE,
             league_admin_role_id=CONFIGURED_ADMIN_ROLE,
             interaction_channel_id=CONFIGURED_CHANNEL,
             log_channel_id=CONFIGURED_LOG,
@@ -1641,7 +1641,7 @@ async def test_a_server_configured_before_the_role_existed_reads_none(tmp_path):
     db_path = await _make_db(tmp_path)
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, ?, ?, ?)",
             (SERVER_ID, CONFIGURED_ROLE, CONFIGURED_CHANNEL, CONFIGURED_LOG),
         )

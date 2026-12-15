@@ -57,7 +57,7 @@ LOG_CHANNEL = 333
 def _config(*, admin_role: int | None = ADMIN_ROLE) -> ServerConfig:
     return ServerConfig(
         server_id=SERVER_ID,
-        interaction_role_id=MANAGER_ROLE,
+        manager_role_id=MANAGER_ROLE,
         league_admin_role_id=admin_role,
         interaction_channel_id=CHANNEL,
         log_channel_id=LOG_CHANNEL,

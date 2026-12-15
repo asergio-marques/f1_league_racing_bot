@@ -89,7 +89,7 @@ def _league_roles(
     """The league's interaction role, league admin role and base role as the server holds them,
     each None where the league has set none or the role is gone. *league* is None where the
     server is not configured, and the roles are then not read."""
-    interaction_role = guild.get_role(league.interaction_role_id) if league else None
+    interaction_role = guild.get_role(league.manager_role_id) if league else None
     admin_role = (
         guild.get_role(league.league_admin_role_id)
         if league and league.league_admin_role_id

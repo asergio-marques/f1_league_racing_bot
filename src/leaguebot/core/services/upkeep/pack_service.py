@@ -196,7 +196,7 @@ async def what_stops_a_pack(
 #: The hub's panel is left out: a message id is the bot's record of its own post.
 _AUDITED_SETTINGS: tuple[str, ...] = (
     "server_id",
-    "interaction_role_id",
+    "manager_role_id",
     "interaction_channel_id",
     "log_channel_id",
     "league_admin_role_id",

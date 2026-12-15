@@ -112,7 +112,7 @@ async def _make_db(tmp_path, *, name: str = "disable_signup") -> str:
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, ?, 100, 101)",
             (SERVER_ID, INTERACTION_ROLE),
         )
@@ -129,7 +129,7 @@ def _config(*, signups_open: bool = False, channel=SIGNUP_CHANNEL):
 
 
 def _server_config(*, base_role=BASE_ROLE):
-    return SimpleNamespace(interaction_role_id=INTERACTION_ROLE, base_role_id=base_role)
+    return SimpleNamespace(manager_role_id=INTERACTION_ROLE, base_role_id=base_role)
 
 
 def _channel(*, set_permissions_fails: bool = False):
@@ -654,7 +654,7 @@ async def test_the_switch_off_leaves_the_channel_hidden_and_stops_the_league_rol
     channel = _signup_channel(league)
     config = await league.bot.config_service.get_server_config()
     guild = league.guild
-    interaction_role = guild.get_role(config.interaction_role_id)
+    interaction_role = guild.get_role(config.manager_role_id)
     admin_role = guild.get_role(config.league_admin_role_id)
     standing = signup_channel_overwrites(guild, config)
     standing[interaction_role].update(add_reactions=True)
@@ -691,7 +691,7 @@ async def test_a_league_admin_role_that_has_been_deleted_is_stepped_over(tmp_pat
     await run_queue(league.bot)
 
     assert _last_edits(channel) == {
-        league.guild.get_role(config.interaction_role_id): _narrowed(),
+        league.guild.get_role(config.manager_role_id): _narrowed(),
     }
 
 
@@ -1162,7 +1162,7 @@ async def test_signup_switched_off_and_on_again_comes_back_on_with_the_bot_still
     wanted = await _wanted(league)
     config = await league.bot.config_service.get_server_config()
     league_roles = (
-        league.guild.get_role(config.interaction_role_id),
+        league.guild.get_role(config.manager_role_id),
         league.guild.get_role(config.league_admin_role_id),
     )
     if switched_off:

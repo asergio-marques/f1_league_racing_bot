@@ -82,7 +82,7 @@ async def _make_db(tmp_path, *, round_format: str = "NORMAL") -> str:
     await run_migrations(db_path)
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id, test_mode_active) "
             "VALUES (?, 900, 100, 101, 1)",
             (SERVER_ID,),

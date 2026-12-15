@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 #: Frees the claim: the server and the four settings, leaving the row. Shared with
 #: `pack_service`, which runs it inside its own transaction.
 RELEASE_CLAIM_SQL = (
-    "UPDATE server_configs SET server_id = NULL, interaction_role_id = NULL, "
+    "UPDATE server_configs SET server_id = NULL, manager_role_id = NULL, "
     "interaction_channel_id = NULL, log_channel_id = NULL, league_admin_role_id = NULL"
 )
 
@@ -60,7 +60,7 @@ class ConfigService:
         It writes nothing and commits nothing.
         """
         cursor = await db.execute(
-            "SELECT server_id, interaction_role_id, interaction_channel_id, "
+            "SELECT server_id, manager_role_id, interaction_channel_id, "
             "       log_channel_id, league_admin_role_id, test_mode_active, "
             "       test_mode_nationality_required, "
             "       base_role_id, driver_role_id, hub_channel_id, hub_message_id "
@@ -72,7 +72,7 @@ class ConfigService:
             return None
         return ServerConfig(
             server_id=row["server_id"],
-            interaction_role_id=row["interaction_role_id"],
+            manager_role_id=row["manager_role_id"],
             interaction_channel_id=row["interaction_channel_id"],
             log_channel_id=row["log_channel_id"],
             league_admin_role_id=row["league_admin_role_id"],
@@ -132,13 +132,13 @@ class ConfigService:
         cursor = await db.execute(
             """
             UPDATE server_configs
-            SET server_id = ?, interaction_role_id = ?, interaction_channel_id = ?,
+            SET server_id = ?, manager_role_id = ?, interaction_channel_id = ?,
                 log_channel_id = ?, league_admin_role_id = ?
             WHERE server_id IS NULL
             """,
             (
                 cfg.server_id,
-                cfg.interaction_role_id,
+                cfg.manager_role_id,
                 cfg.interaction_channel_id,
                 cfg.log_channel_id,
                 cfg.league_admin_role_id,
@@ -149,7 +149,7 @@ class ConfigService:
         cursor = await db.execute(
             """
             INSERT INTO server_configs
-                (server_id, interaction_role_id, interaction_channel_id,
+                (server_id, manager_role_id, interaction_channel_id,
                  log_channel_id, league_admin_role_id, test_mode_active,
                  test_mode_nationality_required)
             SELECT ?, ?, ?, ?, ?, ?, ?
@@ -157,7 +157,7 @@ class ConfigService:
             """,
             (
                 cfg.server_id,
-                cfg.interaction_role_id,
+                cfg.manager_role_id,
                 cfg.interaction_channel_id,
                 cfg.log_channel_id,
                 cfg.league_admin_role_id,
@@ -173,7 +173,7 @@ class ConfigService:
     #: Named here rather than interpolated from the caller so that no command can reach a
     #: column of its own choosing.
     _SETTABLE_COLUMNS = {
-        "interaction_role_id",
+        "manager_role_id",
         "interaction_channel_id",
         "log_channel_id",
         "league_admin_role_id",

@@ -76,7 +76,7 @@ async def _seed(db_path: str, drivers) -> None:
     async with get_connection(db_path) as db:
         # `signup_records.server_id` is a foreign key onto `server_configs`.
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, 10, 20, 30)",
             (SERVER_ID,),
         )

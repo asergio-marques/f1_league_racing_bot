@@ -915,7 +915,7 @@ def test_a_real_migrated_database_survives_the_round_trip(tmp_path):
     held = sqlite3.connect(str(live))  # held open, so the write stays in the WAL
     try:
         held.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (4242, 1, 2, 3)"
         )
         held.commit()

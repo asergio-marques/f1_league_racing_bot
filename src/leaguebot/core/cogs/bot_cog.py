@@ -291,7 +291,7 @@ class BotCog(commands.Cog):
 
         payload = {
             "server_id": server_id,
-            "interaction_role_id": interaction_role.id,
+            "manager_role_id": interaction_role.id,
             "interaction_role_name": interaction_role.name,
             "league_admin_role_id": league_admin_role.id,
             "league_admin_role_name": league_admin_role.name,

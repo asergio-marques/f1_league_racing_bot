@@ -555,7 +555,7 @@ async def seed_server(db_path: str) -> None:
     """The league's server, set up with its interaction and log channels."""
     async with get_connection(db_path) as db:
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, league_admin_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, league_admin_role_id, "
             "interaction_channel_id, log_channel_id) VALUES (?, ?, ?, ?, ?)",
             (SERVER_ID, MANAGER_ROLE_ID, ADMIN_ROLE_ID, INTERACTION_CHANNEL_ID, LOG_CHANNEL_ID),
         )
@@ -631,7 +631,7 @@ def _stub_discord(bot: Any, *, real_config: bool = False) -> None:
             server_id=SERVER_ID,
             log_channel_id=LOG_CHANNEL_ID,
             interaction_channel_id=INTERACTION_CHANNEL_ID,
-            interaction_role_id=MANAGER_ROLE_ID,
+            manager_role_id=MANAGER_ROLE_ID,
             league_admin_role_id=ADMIN_ROLE_ID,
             hub_channel_id=hub_channel_id,
         )

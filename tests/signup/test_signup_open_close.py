@@ -106,7 +106,7 @@ async def _seed(
     async with get_connection(db_path) as db:
         # The two roles are the league's, on the server configuration (issue #276).
         await db.execute(
-            "INSERT INTO server_configs (server_id, interaction_role_id, "
+            "INSERT INTO server_configs (server_id, manager_role_id, "
             "interaction_channel_id, log_channel_id, test_mode_active, base_role_id, "
             "driver_role_id) VALUES (?, 900, 100, 101, ?, ?, ?)",
             (SERVER_ID, int(test_mode), base_role, driver_role),

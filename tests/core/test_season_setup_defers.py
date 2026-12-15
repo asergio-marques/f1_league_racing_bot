@@ -51,7 +51,7 @@ def _role() -> MagicMock:
 def _config() -> ServerConfig:
     return ServerConfig(
         server_id=1,
-        interaction_role_id=MANAGER_ROLE,
+        manager_role_id=MANAGER_ROLE,
         league_admin_role_id=444,
         interaction_channel_id=CHANNEL,
         log_channel_id=333,
