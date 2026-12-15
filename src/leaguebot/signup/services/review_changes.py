@@ -557,7 +557,8 @@ async def _driver_in_state(db: aiosqlite.Connection, channel_id: int, state: Dri
 async def _fields_asked(signup: "SignupModuleService", user_id: str) -> set[str] | None:
     """The fields a correction of *user_id*'s signup offers, by stored key: the questions the
     configuration frozen on their wizard asked, so Nationality only where it asked nationality
-    (under test mode, the switch as it stood when the signup channel was made). None, which
+    (under test mode, the switch as it stood when the signup channel was made), and Lap Times
+    only where the window had signup tracks, without which no time is collected. None, which
     offers all nine, where the driver has no wizard or it holds no frozen configuration; every
     wizard a signup channel makes holds one. Read in the act step, never inside a save. The copy
     is fixed for the wizard's life, so a press needs no check that the panel still agrees with
@@ -569,6 +570,8 @@ async def _fields_asked(signup: "SignupModuleService", user_id: str) -> set[str]
     offered = {key for _, key in CorrectionParameterView._PARAMETERS}
     if not snapshot.nationality_required:
         offered.discard("nationality")
+    if not snapshot.selected_track_ids:
+        offered.discard("lap_times")
     return offered
 
 

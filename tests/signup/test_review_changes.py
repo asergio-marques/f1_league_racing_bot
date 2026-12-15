@@ -570,6 +570,7 @@ CORRECTION_FIELDS = [
 @pytest.mark.parametrize(("nationality_asked", "tracks", "left_out"), [
     pytest.param(True, ["1", "2"], set(), id="asked"),
     pytest.param(False, ["1", "2"], {"nationality"}, id="no_nationality"),
+    pytest.param(True, [], {"lap_times"}, id="no_lap_times"),
 ])
 async def test_the_choices_offer_only_the_fields_the_signup_asked(
     tmp_path, nationality_asked, tracks, left_out
