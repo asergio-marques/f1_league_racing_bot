@@ -51,7 +51,7 @@ the outcome it is updated to; `<you>` in a log line is your display name and men
 ``⛔ <what> refused for <you> — <the reply's first line, without its mark>``. A step writes
 **Reply:** and **Log:** for it. A refusal changes nothing and posts nothing.
 
-**Under test mode `/driver` takes a driver as text**, a mention or an ID, and a team by its
+**Under test mode `/driver` takes a driver as text**, a mention, and a team by its
 shorthand, as in `02-roster-changes.md` step 77.
 
 ---
@@ -141,15 +141,15 @@ shorthand, as in `02-roster-changes.md` step 77.
       ```
     The four are at Not Signed Up, with no seat and no signup, and no signup is to come.
 
-13. **Someone who is no driver.** **Do:** `/driver assign user:1234 division:Division 1 team:ALP`
+13. **Someone who is no driver.** **Do:** `/driver assign user:<@1234> division:Division 1 team:ALP`
 
     **Expect:**
-    - **Reply:** ``⛔ No driver found for `1234`. Give a mention or an ID of any account the driver has held.``
-    - **Log:** ``⛔ `/driver assign` refused for <you> — No driver found for `1234`. Give a mention or an ID of any account the driver has held.``
+    - **Reply:** ``⛔ No driver found for `<@1234>`. Give a mention of any account the driver has held.``
+    - **Log:** ``⛔ `/driver assign` refused for <you> — No driver found for `<@1234>`. Give a mention of any account the driver has held.``
     - A real member holding no profile is refused the same way, under test mode: a real driver is
       never seated in a division under test.
 
-14. **A fake driver is placed from Not Signed Up.** **Do:** `/driver assign user:9000000000000000001 division:Division 1 team:ALP`
+14. **A fake driver is placed from Not Signed Up.** **Do:** `/driver assign user:<@9000000000000000001> division:Division 1 team:ALP`
 
     **Expect:**
     - **Ack:** `Assigning **Adam Archer** to **Alpha Racing** in **Division 1**`
@@ -165,16 +165,16 @@ shorthand, as in `02-roster-changes.md` step 77.
       is approved. With the signup module on, the same command is refused for this driver, who
       is at Not Signed Up: only an Unassigned or Assigned driver is placed.
 
-15. **Do:** `/driver assign user:9000000000000000002 division:Division 1 team:ALP`
+15. **Do:** `/driver assign user:<@9000000000000000002> division:Division 1 team:ALP`
 
     **Expect:** as step 14, for **Bruno Bianchi**, `<@9000000000000000002>`; `ALP`'s second seat.
 
-16. **Do:** `/driver assign user:9000000000000000003 division:Division 1 team:BRV`
+16. **Do:** `/driver assign user:<@9000000000000000003> division:Division 1 team:BRV`
 
     **Expect:** as step 14, for **Carlos Cortes**, `<@9000000000000000003>`, **Bravo Motorsport**.
 
 17. **A last placement removed returns the driver to Not Signed Up.**
-    **Do:** `/driver unassign user:9000000000000000003 division:Division 1`
+    **Do:** `/driver unassign user:<@9000000000000000003> division:Division 1`
 
     **Expect:**
     - **Ack:** `Unassigning **Carlos Cortes** from **Division 1**`
@@ -189,27 +189,27 @@ shorthand, as in `02-roster-changes.md` step 77.
     he is at Not Signed Up, not Unassigned.
 
 18. **A refusal names the state in plain words.**
-    **Do:** `/driver unassign user:9000000000000000003 division:Division 1`
+    **Do:** `/driver unassign user:<@9000000000000000003> division:Division 1`
 
     **Expect:**
     - **Reply:** `⛔ Driver must be in Assigned state to be unassigned (current state: Not Signed Up).`
     - **Log:** ``⛔ `/driver unassign` refused for <you> — Driver must be in Assigned state to be unassigned (current state: Not Signed Up).``
 
 19. **A driver holding only unconfirmed placements.** **Do**, in this order:
-    1. `/driver assign user:9000000000000000004 division:Division 1 team:CHL`
-    2. `/driver assign user:9000000000000000004 division:Division 2 team:CHL`
+    1. `/driver assign user:<@9000000000000000004> division:Division 1 team:CHL`
+    2. `/driver assign user:<@9000000000000000004> division:Division 2 team:CHL`
 
     **Expect**, for each, step 14's, for **Dirk Dekker**, `<@9000000000000000004>`,
     **Charlie GP** and the division of the command. Two placements, in two divisions, none of
     them confirmed.
 
-20. **A driver with none is not turned down.** **Do:** `/driver reject user:9000000000000000003`
+20. **A driver with none is not turned down.** **Do:** `/driver reject user:<@9000000000000000003>`
 
     **Expect:**
     - **Reply:** `⛔ **Carlos Cortes** holds no unconfirmed placement to turn down.`
     - **Log:** ``⛔ `/driver reject` refused for <you> — **Carlos Cortes** holds no unconfirmed placement to turn down.``
 
-21. **Reject takes the driver's every placement.** **Do:** `/driver reject user:9000000000000000004`
+21. **Reject takes the driver's every placement.** **Do:** `/driver reject user:<@9000000000000000004>`
 
     **Expect:**
     - **Ack:** `Turning down **Dirk Dekker**`
@@ -222,18 +222,18 @@ shorthand, as in `02-roster-changes.md` step 77.
     - Both of Dirk's placements are gone and their seats free, and he is at Not Signed Up. No
       role is taken: none was given for an unconfirmed placement.
 
-22. **Both placements are gone.** **Do:** `/driver unassign user:9000000000000000004 division:Division 2`
+22. **Both placements are gone.** **Do:** `/driver unassign user:<@9000000000000000004> division:Division 2`
 
     **Expect:**
     - **Reply:** `⛔ Driver must be in Assigned state to be unassigned (current state: Not Signed Up).`
     - **Log:** ``⛔ `/driver unassign` refused for <you> — Driver must be in Assigned state to be unassigned (current state: Not Signed Up).``
 
-23. **An unassigned driver is placed again.** **Do:** `/driver assign user:9000000000000000003 division:Division 1 team:BRV`
+23. **An unassigned driver is placed again.** **Do:** `/driver assign user:<@9000000000000000003> division:Division 1 team:BRV`
 
     **Expect:** as step 14, for **Carlos Cortes**, `<@9000000000000000003>`, **Bravo Motorsport**
     in **Division 1**.
 
-24. **A turned-down driver is placed again.** **Do:** `/driver assign user:9000000000000000004 division:Division 2 team:CHL`
+24. **A turned-down driver is placed again.** **Do:** `/driver assign user:<@9000000000000000004> division:Division 2 team:CHL`
 
     **Expect:** as step 14, for **Dirk Dekker**, `<@9000000000000000004>`, **Charlie GP** in
     **Division 2**.
