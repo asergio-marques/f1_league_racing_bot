@@ -59,6 +59,9 @@ STAYS_STILL = (
     "until it is restarted. Restart the bot: as it starts it discards the staged file, restores "
     "nothing and carries on as before."
 )
+#: Who a line the restore press writes names: the command, never the "♻️ Restore" button, as the
+#: refusals of the command itself do, and the maintainer who pressed.
+BY_THE_COMMAND = f"`/test-mode backup restore` %s for Manager (<@{USER_ID}>) — "
 #: Why the bot could not stand still to stage the restore (#826).
 NOT_STILL = (
     "a change in hand did not finish within a minute; nothing was restored, and the bot "
@@ -658,8 +661,7 @@ async def test_a_staging_fault_says_nothing_was_restored(live, monkeypatch):
     assert "partly done" not in reply
     assert "the disk is full" not in reply
     [line] = _log_lines(cog)
-    assert line.startswith("❌ ")
-    assert f"failed for Manager (<@{USER_ID}>) — the bot hit an internal fault." in line
+    assert line.startswith(f"❌ {BY_THE_COMMAND % 'failed'}the bot hit an internal fault.")
     assert "the disk is full" not in line
     assert [event[0] for event in cog.bot.standstill.events] == ["stand_still", "resume"]
 
@@ -682,8 +684,7 @@ async def test_the_reply_when_the_bot_could_not_stand_still(live):
     assert not bs.prerestore_path(live.db).exists()
     assert [event[0] for event in cog.bot.standstill.events] == ["stand_still", "resume"]
     [line] = _log_lines(cog)
-    assert line.startswith("⛔ ")
-    assert line.endswith(f" refused for Manager (<@{USER_ID}>) — {NOT_STILL}")
+    assert line == f"⛔ {BY_THE_COMMAND % 'refused'}{NOT_STILL}"
 
 
 @pytest.mark.parametrize(
@@ -722,8 +723,7 @@ async def test_the_reply_when_a_staged_file_could_not_be_removed(live, monkeypat
     assert [event[0] for event in cog.bot.standstill.events] == ["stand_still", "restate"]
     assert cog.bot.standstill.reason == STOOD
     [line] = _log_lines(cog)
-    assert line.startswith("❌ ")
-    assert f"failed for Manager (<@{USER_ID}>) — the bot hit an internal fault." in line
+    assert line.startswith(f"❌ {BY_THE_COMMAND % 'failed'}the bot hit an internal fault.")
 
 
 async def test_a_backup_found_unreadable_at_the_confirmation_is_refused_and_recorded(live):
@@ -750,8 +750,7 @@ async def test_a_backup_found_unreadable_at_the_confirmation_is_refused_and_reco
     assert _reply(interaction) == f"⛔ {reason}"
     assert not bs.staged_path(live.db).exists()
     [line] = _log_lines(cog)
-    assert line.startswith("⛔ ")
-    assert line.endswith(f" refused for Manager (<@{USER_ID}>) — {reason}")
+    assert line == f"⛔ {BY_THE_COMMAND % 'refused'}{reason}"
     [closed] = _closings(interaction.response.edit_message, edit)
     assert closed
     assert view.is_finished()
@@ -786,8 +785,7 @@ async def test_an_unexpected_staging_error_undone_says_the_bot_carries_on(live, 
     assert not bs.staged_path(live.jobs).exists()
     assert not cog.bot.standstill.active
     [line] = _log_lines(cog)
-    assert line.startswith("❌ ")
-    assert f"failed for Manager (<@{USER_ID}>) — the bot hit an internal fault." in line
+    assert line.startswith(f"❌ {BY_THE_COMMAND % 'failed'}the bot hit an internal fault.")
 
 
 async def test_a_staged_restore_is_recorded(live):
