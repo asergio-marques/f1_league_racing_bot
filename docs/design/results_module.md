@@ -484,11 +484,14 @@ approved on the league lane:
   either stage's approval question, whose Approve then commits; the appeals review's clear is a
   staging of its own, followed by that question asked as a change after it, so no approval check
   makes an exception for a clear saved with it. *Rejected:* a clear saved ahead of the approval,
-  tied to it by a token, which let a clearing outlive an approval the queue refused.
+  tied to it by a token: the clear now leads to the approval question, not to the approval, as the
+  penalty review's does (results specification, "Penalties and appeals are settled in the
+  submission channel", stage two's clearing rule).
 - **The appeals question shares the approval columns.** The two stages never overlap, so the
   appeals question is kept in the row's `approval_message_id` and `approval_message_ids`: the
-  stage transition clears stage one's from the row (`review_prompt_change`'s `close`), so that its
-  id never makes the appeals question's Approve look current, and a restart's put-back
+  stage transition clears stage one's from the row (`review_prompt_change`'s `close`), so that the
+  row names only the question the appeals review holds and a staging, a replacement or a restart's
+  put-back never takes stage one's deleted message for the one to delete. A restart's put-back
   (`appeals_open_change`) deletes an old appeals question from the row after the new prompt stands.
 - **A replaced question is deleted after the new one is up**, on both stages: the confirm job
   posts the new question and records it, and `withdraw_approval`, a step of its own, then deletes

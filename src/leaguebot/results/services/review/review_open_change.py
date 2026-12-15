@@ -966,8 +966,10 @@ def review_prompt_change(
         stays open with no prompt otherwise ("Discard reopens the review").
 
         The row stops naming stage one's approval message, which the stage's jobs have taken down:
-        the appeals review's own question is kept in the same columns (#783), and a row still
-        naming stage one's would make its Approve look current."""
+        the appeals review's own question is kept in the same columns (#783), so the row must name
+        only the question the appeals review holds: a staging, a replacement and a restart's
+        put-back read the row for the question to delete, and would otherwise take stage one's
+        deleted message for it."""
         await db.execute(
             "UPDATE round_submission_channels SET approval_message_id = NULL, "
             "approval_message_ids = NULL WHERE round_id = ?",
