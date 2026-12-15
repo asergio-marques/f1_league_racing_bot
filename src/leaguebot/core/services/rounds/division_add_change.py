@@ -60,10 +60,8 @@ SAVE = "save"
 #: The command as the line names it.
 COMMAND = "/division add"
 
-#: `/division add` refused while no season is being set up, word for word.
-NO_SETUP = "❌ No pending season setup. Run `/season setup` first."
-
-#: `/division add` refused before Placements, word for word.
+#: `/division add` refused with no season in Placements, word for word: no season at all, one not
+#: yet in Placements, and one already raced all read the same.
 NOT_PLACEMENTS = (
     "⛔ Divisions can only be added while the season is in placements — "
     "once its configuration is confirmed and its signup window has closed."
@@ -77,9 +75,7 @@ def _check(seasons: "SeasonService") -> Callable[[CheckContext], Awaitable[Verdi
     async def check(ctx: CheckContext) -> Verdict:
         """The refusals, in the order they come, each read from the database."""
         season = await seasons.get_setup_season()
-        if season is None:
-            return Verdict.refuse(NO_SETUP)
-        if season.stage is not SeasonStage.PLACEMENTS:
+        if season is None or season.stage is not SeasonStage.PLACEMENTS:
             return Verdict.refuse(NOT_PLACEMENTS)
         name, tier = str(ctx.payload["name"]), int(ctx.payload["tier"])
         refusal = validate_division_tier(tier, [])
@@ -183,4 +179,4 @@ def division_add_change(
     )
 
 
-__all__ = ["DISCARDED", "KIND", "NO_SETUP", "NOT_PLACEMENTS", "division_add_change"]
+__all__ = ["DISCARDED", "KIND", "NOT_PLACEMENTS", "division_add_change"]

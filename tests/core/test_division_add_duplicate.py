@@ -301,7 +301,6 @@ async def test_a_failed_division_save_adds_nothing(tmp_path):
             "⛔ Divisions can only be added while the season is in placements — once "
             "its configuration is confirmed and its signup window has closed.",
             id="the-setup-gone-by-the-time-it-runs",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a division add with no season still sends the league to /season setup"),
         ),
     ],
 )
@@ -908,14 +907,12 @@ _MENTION = "<@123456789012345678>"
             "⛔ Divisions can only be added while the season is in placements — once "
             "its configuration is confirmed and its signup window has closed.",
             id="no_season_being_set_up",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a division add with no season still sends the league to /season setup"),
         ),
         pytest.param(
             {"raced": True}, {},
             "⛔ Divisions can only be added while the season is in placements — once "
             "its configuration is confirmed and its signup window has closed.",
             id="a_season_being_raced",
-            marks=pytest.mark.xfail(strict=True, reason="#873: a division add in a raced season still sends the league to /season setup"),
         ),
         *(
             pytest.param(
