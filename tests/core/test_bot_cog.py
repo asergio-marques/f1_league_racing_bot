@@ -2752,6 +2752,61 @@ async def test_a_clean_up_that_breaks_says_where_it_stopped(tmp_path, monkeypatc
 
 
 
+async def test_a_clean_up_cut_short_leaves_the_progress_message_naming_where_it_stopped(
+    tmp_path, monkeypatch
+):
+    """The owner runs /bot factory-reset and presses "💥 Erase everything". The clean-up edits
+    the progress direct message to name #race-control, and is cut short while deleting it, as
+    when the bot is shut down mid-clean-up. No closing report is sent and the progress message is
+    not deleted: it still names #race-control, the one record of where the clean-up stopped
+    (#872)."""
+    import asyncio
+    import contextlib
+
+    from leaguebot.core.services.upkeep import factory_reset_service
+
+    clean_discord = factory_reset_service.clean_discord
+    deleting = asyncio.Event()
+
+    async def held(**_kwargs: Any) -> None:
+        deleting.set()
+        await asyncio.Event().wait()
+
+    channel = MagicMock()
+    channel.name = "race-control"
+    channel.delete = AsyncMock(side_effect=held)
+
+    async def cut_short(guild, bot_user_id, _targets, report, *, now):
+        guild.get_channel = MagicMock(return_value=channel)
+        return await clean_discord(
+            guild, bot_user_id, factory_reset_service.DiscordTargets(created=(40,), channels=()),
+            report, now=now,
+        )
+
+    monkeypatch.setattr(factory_reset_service, "clean_discord", cut_short)
+    db_path = await _make_db(tmp_path)
+    await _seed_config(db_path)
+    cog = BotCog(_resetting_bot(db_path, tmp_path))
+    interaction = _owner_interaction()
+    view = await _offer_reset(cog, interaction)
+    assert view is not None
+    await view.confirm.callback(_owner_press(cog.bot, interaction))
+    await asyncio.wait_for(deleting.wait(), timeout=5)
+
+    cog._clean_up.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await cog._clean_up
+    await _settle()
+
+    dm_log = interaction.user.dm_log
+    assert [text for what, _, text in dm_log if what == "sent"] == [
+        "🧹 Factory reset: starting the Discord clean-up."
+    ]
+    assert not any(what == "deleted" for what, _, _ in dm_log)
+    edits = [text for what, which, text in dm_log if what == "edited" and which == 0]
+    assert edits and "now deleting #race-control." in str(edits[-1])
+
+
 _CLOSING_REFUSALS_PENDING = "#872: the closing report is not yet sent as a new direct message"
 
 
