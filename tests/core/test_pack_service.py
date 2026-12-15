@@ -314,17 +314,23 @@ async def test_pack_clears_the_message_ids_the_bot_edits_by(db_path, split):
         assert submission["prompt_message_ids"] is None
 
 
-async def test_pack_clears_the_scheduled_work_but_the_portrait_refresh(db_path):
+@pytest.mark.xfail(strict=True, reason="#866: results does not hand back its amendment sweep")
+async def test_pack_clears_the_scheduled_work_but_the_portrait_refresh_and_the_amendment_sweep(
+    db_path,
+):
     """Every module signed up to the pack as the builder signs them up: the scheduled work is
-    cleared but for image's daily portrait refresh (`pfp_daily`), the one job a module hands back
-    to keep, and the pack reports the jobs cleared."""
+    cleared but for image's daily portrait refresh (`pfp_daily`) and results' sweep of lapsed
+    amendments (`amend_sweep`), the jobs the modules hand back to keep, and the pack reports the
+    jobs cleared."""
     await _seed(db_path)
     scheduler = _scheduler()
 
     result = await pack(db_path, scheduler, bot_packed=pack_hook(), now=NOW, **ACTOR)
 
     scheduler.cancel_all.assert_called_once()
-    assert frozenset(scheduler.cancel_all.call_args.kwargs["keep"]) == frozenset({"pfp_daily"})
+    assert frozenset(scheduler.cancel_all.call_args.kwargs["keep"]) == frozenset(
+        {"pfp_daily", "amend_sweep"}
+    )
     assert result.scheduled_jobs == 3
 
 
