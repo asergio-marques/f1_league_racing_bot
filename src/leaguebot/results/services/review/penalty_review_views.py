@@ -1211,7 +1211,7 @@ class PenaltyReviewView(LeagueView):
             await refuse(
                 interaction,
                 "⚠️ No penalties are staged. "
-                "Use **No Penalties / Confirm** to finalize without penalties.",
+                "Use **No Penalties / Confirm** to finalise without penalties.",
                 what=_button(button.label, self.state),
             )
             return
