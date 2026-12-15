@@ -790,9 +790,6 @@ async def test_confirming_with_corrections_staged_asks_first(tmp_path):
     assert "**2** staged correction(s)" in _replied(interaction)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="#783: the clear panel still says clearing finalises the round"
-)
 async def test_the_confirmation_says_what_clearing_would_do(tmp_path):
     """"Confirm" alone reads as confirming the corrections, which is the opposite. Clearing no
     longer finalises the round: the approval question follows it (#783)."""

@@ -335,9 +335,8 @@ class AppealsReviewView(LeagueView):
             view = _AppealsConfirmClearView(self.state, member=interaction.user)
             await interaction.response.send_message(
                 f"⚠️ You have **{len(self.state.staged_appeals)}** staged correction(s). "
-                "Pressing **🗑️ Clear and proceed with no corrections** will discard all of them "
-                "and finalise the round without any appeal corrections. **Keep it** leaves them "
-                "staged.",
+                "Pressing **🗑️ Clear and proceed with no corrections** will discard all of them; "
+                "the approval question follows. **Keep it** leaves them staged.",
                 view=view,
                 ephemeral=True,
             )
