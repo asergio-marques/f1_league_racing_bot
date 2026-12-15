@@ -21,9 +21,9 @@ correction removes is marked absent. The league chose the correction over the dr
 not "fix" this to the upgrade-only recording.
 
 **A sanction is one driver's, and one that does not apply raises** ("Each sanction is a job"):
-autosack supersedes autoreserve (FR-025), a driver already signed off or already in the reserve
-team is not owed one (attendance spec), and a division with no reserve team is a failure of the
-autoreserve, not a sanction passed over. The placement service, the team-role service and the
+autosack supersedes autoreserve (FR-025), a driver already signed off is not owed one, a driver in
+the reserve team is owed an autosack but never an autoreserve (attendance spec), and a division with
+no reserve team is a failure of the autoreserve, not a sanction passed over. The placement service, the team-role service and the
 lineup poster are the ones handed in, never the bot's.
 
 **A sheet Discord refuses raises**, for the queue to stop on and retry, rather than being put on
@@ -346,22 +346,69 @@ async def test_a_driver_over_both_thresholds_is_owed_an_autosack_and_not_an_auto
     assert {c["driver_user_id"] for c in candidates} == {LEWIS, MAX}
 
 
-async def test_a_driver_signed_off_or_in_the_reserve_team_is_not_owed_a_sanction(tmp_path):
-    """Attendance spec: a driver already sacked or already in the reserve team is not
-    sanctioned a second time, so a retried sanction job applies only what is owed."""
-    db_path = await _db(tmp_path)
-    await _totals(db_path, LATEST_ROUND, {LEWIS: 25, STAND_IN: 25})
-    async with get_connection(db_path) as db:
-        await db.execute(
-            "UPDATE driver_profiles SET current_state = 'NOT_SIGNED_UP' WHERE id = ?", (LEWIS,)
-        )
-        await db.commit()
+#: Who of the reserve team is owed a sanction: each case is ``(autoreserve, autosack, the case's
+#: drivers and totals, the sanction each driver owed it is owed)``.
+RESERVE_TEAM_CASES = [
+    # The stand-in, in the Reserve team, is over the auto-sack limit and owed it like anyone else;
+    # Lewis, over it too but signed off, is not.
+    pytest.param(10, 20, "stand-in-over-the-autosack-limit", {STAND_IN: "AUTOSACK"},
+                 marks=pytest.mark.xfail(strict=True, reason=(
+                     "#840: a Reserve-team driver is never owed an autosack"
+                 )), id="reserve-team-driver-over-the-autosack-limit"),
+    # Auto-reserve alone: the stand-in is in the Reserve team already, and owed nothing.
+    pytest.param(10, None, "stand-in-over-the-autoreserve-limit", {},
+                 id="reserve-team-driver-over-the-autoreserve-limit"),
+    # Max, moved to Reserve at an earlier round, stands over a later auto-sack limit though he
+    # earned no point since; he is sacked like anyone else.
+    pytest.param(None, 10, "max-moved-to-reserve-earlier", {MAX: "AUTOSACK"},
+                 marks=pytest.mark.xfail(strict=True, reason=(
+                     "#840: a driver already moved to Reserve is never owed an autosack"
+                 )), id="driver-moved-to-reserve-earlier-over-the-autosack-limit"),
+]
+
+
+@pytest.mark.parametrize("autoreserve,autosack,case,owed", RESERVE_TEAM_CASES)
+async def test_a_reserve_team_driver_is_owed_an_autosack_but_never_an_autoreserve(
+    tmp_path, autoreserve, autosack, case, owed,
+):
+    """Owner's decision (#840): a driver in the Reserve team is exempt from the auto-reserve
+    only. Pro's rounds 3 and 7 are final and round 8 is still to run; the auto-reserve and
+    auto-sack limits are as given. In one case the stand-in (Reserve team) has 25 points at
+    round 7 and Lewis, signed off, 25 too; in another the stand-in has 15; in the last Max was
+    moved to Reserve at round 3 (his row there marks it) and has 12 at round 7. Asked who is owed
+    a sanction for round 7, attendance names each driver owed with the sanction given, each
+    candidate saying whether the driver is in the Reserve team and naming round 7 as the round
+    judged; a signed-off driver is never named."""
+    db_path = await _db(tmp_path, autoreserve=autoreserve, autosack=autosack)
+    if case == "stand-in-over-the-autosack-limit":
+        await _totals(db_path, LATEST_ROUND, {LEWIS: 25, STAND_IN: 25})
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "UPDATE driver_profiles SET current_state = 'NOT_SIGNED_UP' WHERE id = ?", (LEWIS,)
+            )
+            await db.commit()
+    elif case == "stand-in-over-the-autoreserve-limit":
+        await _totals(db_path, LATEST_ROUND, {STAND_IN: 15})
+    else:
+        await _moved_to_reserve(db_path, MAX)
+        await _totals(db_path, AMENDED_ROUND, {MAX: 6})
+        await _totals(db_path, LATEST_ROUND, {MAX: 12})
+        async with get_connection(db_path) as db:
+            await db.execute(
+                "UPDATE driver_round_attendance SET sanction = 'AUTORESERVE' "
+                "WHERE round_id = ? AND driver_profile_id = ?",
+                (AMENDED_ROUND, MAX),
+            )
+            await db.commit()
 
     candidates = await _hook(_bot(db_path), _placement()).sanction_candidates(
         LATEST_ROUND, DIVISION_ID
     )
 
-    assert candidates == []
+    assert _by_profile(candidates) == owed
+    for candidate in candidates:
+        assert candidate["reserve"] is True
+        assert candidate["judged_round_id"] == LATEST_ROUND
 
 
 #: A driver's total against the two thresholds, and what they are owed: each case is
