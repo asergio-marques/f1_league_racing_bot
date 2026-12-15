@@ -196,7 +196,7 @@ async def _show_appeals_approval_step(
     Approve does, which on an amendment is to commit the amendment, and carries attendance's
     warning of the sanctions that applies (#722), where somebody reaches a limit.
 
-    **It lists what its Approve commits, read when the job runs** (#402). It is asked with nothing
+    **It lists what its Approve commits, read when the job runs** (#403). It is asked with nothing
     staged, but the press that asked may have been queued behind a staging that has since applied
     a correction; the question then names the correction rather than saying none is staged.
     """
