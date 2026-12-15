@@ -41,13 +41,13 @@ from leaguebot.framework.models.change import (
     StepResult,
     Verdict,
 )
-from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.models.round import (
     MYSTERY_NAMES_NO_TRACK,
     Round,
     RoundFormat,
     stored_scheduled_at,
 )
+from leaguebot.core.models.season import SeasonStage
 from leaguebot.core.services.rounds import track_service
 from leaguebot.core.services.rounds.amendment_rules_service import (
     amendment_changes_nothing,
