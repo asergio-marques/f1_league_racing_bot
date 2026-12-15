@@ -356,7 +356,6 @@ def _assert_removal_abandoned(line: str, ending: str) -> None:
     assert " ".join(text.strip() for text in detail).replace("`", "") == _NOTHING_REMOVED, line
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the config removal's Keep it does not yet close with the shared kept line")
 async def test_cancelling_leaves_the_configuration_alone(tmp_path):
     """Admin asked to remove the configuration "100%", which Season #3, in setup, is built on,
     and was asked to confirm. Admin presses Cancel. Nothing is removed or queued, the panel itself
@@ -418,7 +417,6 @@ async def test_only_the_admin_who_asked_may_answer(tmp_path, button):
     assert await _held(league.db_path) == [CONFIG]
 
 
-@pytest.mark.xfail(strict=True, reason="#830: the config removal is not yet the shared confirm-or-keep panel")
 async def test_the_confirmation_button_says_what_it_does():
     """`Confirm` on its own is what somebody clicks through; the label names the outcome,
     "🗑️ Remove it anyway", and the style marks it as destructive. The panel is the bot's shared
