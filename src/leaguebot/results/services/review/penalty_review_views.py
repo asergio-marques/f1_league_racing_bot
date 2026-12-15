@@ -865,18 +865,30 @@ async def _show_approval_step(
             "Approve to move on to the appeals with no penalty applied.",
             *after,
         ]
-    content = "\n".join(lines)
+    return await _post_approval_question(state, "\n".join(lines), ApprovalView(state=state))
 
+
+@posts_in_a_job
+async def _post_approval_question(
+    state: PenaltyReviewState, content: str, view: discord.ui.View
+) -> list[int] | None:
+    """Post *content* with *view* on its last message as the review's approval question, in the
+    submission channel, and record its ids on *state*, which the view's buttons read to tell it
+    from any other; the approval standing is taken down first. Both stages' questions are posted
+    by it, the view each its own.
+
+    Returns every part's id in the order posted, or None where the channel cannot be reached and
+    nothing is posted. A message Discord refuses raises.
+    """
     ch = as_text_channel(state.bot.get_channel(state.submission_channel_id))
-    if ch is not None:
-        await _take_down_approval(state)
-        view = ApprovalView(state=state)
-        parts = await post_in_parts(ch, content, view=view, what="approval question")
-        state.approval_message_ids = parts
-        state.approval_message_id = parts[-1]
-        state.bot.add_view(view, message_id=parts[-1])
-        return parts
-    return None
+    if ch is None:
+        return None
+    await _take_down_approval(state)
+    parts = await post_in_parts(ch, content, view=view, what="approval question")
+    state.approval_message_ids = parts
+    state.approval_message_id = parts[-1]
+    state.bot.add_view(view, message_id=parts[-1])
+    return parts
 
 
 def approval_unreachable(state: PenaltyReviewState) -> str | None:
