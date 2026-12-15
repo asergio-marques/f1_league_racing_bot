@@ -253,17 +253,33 @@ class TestResultsPreview:
 
         assert {row.driver_user_id for row in rows} == {d.key for d in context.drivers}
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="#839: the race preview scores the DNF and DSQ by position and leaves the "
-        "fastest-lap bonus out of the points cell",
+    @pytest.mark.parametrize(
+        "template_key, points",
+        [
+            pytest.param(
+                "results_race_template",
+                ["26", "25", "22", "20", "0", "0"],
+                marks=pytest.mark.xfail(
+                    strict=True,
+                    reason="#839: the race preview scores the DNF and DSQ by position and "
+                    "leaves the fastest-lap bonus out of the points cell",
+                ),
+                id="race",
+            ),
+            pytest.param(
+                "results_qualifying_template", ["3", "2", "1", "0", "0", "0"], id="qualifying"
+            ),
+        ],
     )
-    async def test_the_race_preview_draws_the_points_a_posting_would(self, bot, league):
-        """#839 — the DNF and the DSQ score nothing, and the fastest lap's bonus is in its
-        holder's points, as a posted race draws them (image spec, results pictures).
+    async def test_the_race_preview_draws_the_points_a_posting_would(
+        self, bot, league, template_key, points
+    ):
+        """#839 — the drivers not classified score nothing, and the fastest lap's bonus is in
+        its holder's points, as a posted session draws them (image spec, results pictures).
 
-        A division of three teams with no driver seated draws six made-up drivers: three on
-        the lead lap, P2 holding the fastest lap, then the lapped car, the DNF and the DSQ.
+        A division of three teams with no driver seated draws six made-up drivers. The race
+        has three on the lead lap, P2 holding the fastest lap, then the lapped car, the DNF
+        and the DSQ; the qualifying ends with the DNS and the DSQ.
         """
         from leaguebot.image.utils.svg_document import load_svg
 
@@ -299,14 +315,10 @@ class TestResultsPreview:
         assert len(context.drivers) == 6
 
         requests = await build_results_preview(bot, context)
-        spec_builder = next(
-            spec for label, key, spec in requests if key == "results_race_template"
-        )
-        spec = spec_builder(load_svg(_TEMPLATES / "results_race_template.svg"))
+        spec_builder = next(spec for label, key, spec in requests if key == template_key)
+        spec = spec_builder(load_svg(_TEMPLATES / f"{template_key}.svg"))
 
-        assert [spec.text[f"row_{n}_points"] for n in range(1, 7)] == [
-            "26", "25", "22", "20", "0", "0",
-        ]
+        assert [spec.text[f"row_{n}_points"] for n in range(1, 7)] == points
 
 
 # ── Standings (T023) ──────────────────────────────────────────────────────
