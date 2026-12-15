@@ -414,7 +414,7 @@ class SeasonCog(commands.Cog):
         if season is None:
             await refuse(
                 interaction,
-                "\u274c No pending season setup. Run `/season setup` first.",
+                "\u274c There is no season being set up. `/season setup` begins one.",
                 what=describe(interaction),
             )
             return
