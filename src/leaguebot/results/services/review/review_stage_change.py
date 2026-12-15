@@ -36,14 +36,11 @@ item is staged for the appeals stage), ``prompt_message_id`` (the prompt it was 
 ``item`` (what was staged, as plain data), ``reply`` (what the manager is told once it is staged),
 and ``log`` (the line its staging leaves in the log channel: ``what`` and ``detail``).
 
-**The appeals clear is saved with its approval** (#750). "🗑️ Clear and proceed with no
-corrections" asks the appeals approval with the clear saved ahead of it, in one save
-(`ChangeQueue.ask_after`), the clear carrying ``with_approval``, a token that the approval carries
-too, as ``with_clear``. The clear
-then empties the appeals list as a job of the round's lane, whatever becomes of the approval, and
-the approval, which carries no corrections, goes ahead with the clear still in hand: each change lets the other through its check, by that token and no
-other, an amendment's clear excepted. On the round's own review, another approval of the round in hand still refuses the clear;
-an amendment's clear is not checked against its approvals at all.
+**The appeals clear is a staging like any other** (#783). "🗑️ Clear and proceed with no
+corrections" empties the appeals list as a job of the round's lane, and the approval question
+follows it as a change of its own (`review_confirm_change`), asked just after it and carried
+out after it on the round's lane, as the penalty review's is: the two are not saved together.
+Another approval of the round in hand refuses the clear, as it refuses any staging.
 """
 from __future__ import annotations
 
@@ -321,9 +318,7 @@ def review_stage_change() -> ChangeType:
         if state is None:
             return Verdict.not_due("The review this was staged in is no longer held.")
         refusal = await (
-            review_state._appeals_review_moved_on(
-                state, saved_with=ctx.payload.get("with_approval")
-            )
+            review_state._appeals_review_moved_on(state)
             if ctx.payload.get("appeals")
             else review_state._review_moved_on(state)
         )

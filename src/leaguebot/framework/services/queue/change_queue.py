@@ -966,9 +966,8 @@ class ChangeQueue:
         change not yet started or is no longer due.
 
         *ahead* names no member where it is the bot's (`ChangeOrigin.BOT`), as that take-down is,
-        and names the member who asked *kind* where it is a member's (`ChangeOrigin.MEMBER`): the
-        appeals review's clear, saved ahead of the approval it is pressed with, is the member's
-        own, as that approval is.
+        and names the member who asked *kind* where it is a member's (`ChangeOrigin.MEMBER`): a
+        change a member's press saves ahead of the one it asks is the member's own, as that one is.
 
         Where the queue is held (`hold`), it waits first, before its check. Where it stands still
         (`stand_still`), it is answered as `_stood_against` says, before the hold and again under
