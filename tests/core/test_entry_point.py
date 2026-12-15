@@ -436,6 +436,8 @@ _DELETE_PARTS = (
      "results' season"),
     ("season_deleted", "leaguebot.signup.services.signup_module_service", "season_deleted_on",
      "signup's season"),
+    ("season_deleted", "leaguebot.image.services.config.season_config", "season_deleted_on",
+     "image's season"),
     ("profiles_deleted", "leaguebot.attendance.services.hooks.attendance_hooks",
      "profiles_deleted_on", "attendance's drivers deleted"),
     ("profiles_deleted", "leaguebot.results.services.module.results_purge_service",
@@ -514,6 +516,8 @@ _FINAL_ROUND_PARTS = (
 _CONFIGURATION_CONFIRMED_PARTS = (
     ("leaguebot.signup.services.signup_module_service", "configuration_confirmed_on",
      "signup's season settings"),
+    ("leaguebot.image.services.config.season_config", "configuration_confirmed_on",
+     "image's season nationality switch"),
 )
 
 #: Each module's part of a driver turned down, as the module names it: the module, the
@@ -532,6 +536,10 @@ _ATTENDANCE_AMENDMENT_STEPS = [
 ]
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#878: the image module does not yet keep a season's nationality switch, nor delete it",
+)
 async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     """Straight after `build`, each module's part of a moment core declares is signed up to that
     moment's hook on the bot, in the order core calls them, and nothing has been called yet. The
@@ -564,7 +572,7 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     drivers deleted,
     image's discard of their portraits. A season, division or round deleted, each module deleting
     its own rows: of the rounds, attendance's, results' then weather's; of the divisions,
-    attendance's then results'; of the season, results' then signup's. A driver deleted, each module
+    attendance's then results'; of the season, results', signup's then image's. A driver deleted, each module
     deleting or letting go of its own rows of them, attendance's then results'; and a driver merged
     into another, each re-pointing its own, attendance's then results'. The bot packed, each module
     clearing its own rows tied to the server left behind: signup's, weather's, attendance's then
@@ -580,7 +588,7 @@ async def test_the_builder_signs_every_module_up(tmp_path, monkeypatch):
     final standings, then attendance's for its final sheet; and the steps each defines, results'
     final standings, then attendance's final sheet. A season's configuration confirmed, handed the
     confirmation's save's connection, the season's id and the queue's clock: signup's keeping of
-    its settings for the season. A driver turned down, handed the save's connection and the
+    its settings for the season, then image's record of its nationality switch. A driver turned down, handed the save's connection and the
     driver's profile id: signup's withdrawal of their signup's approval."""
     import importlib
 
