@@ -1466,19 +1466,35 @@ async def test_recovery_reopens_a_review_whose_open_was_discarded(tmp_path):
         assert (await cursor.fetchone())[0] == 1
 
 
-@pytest.mark.parametrize("split", [
-    pytest.param(False, id="one-message"),
-    pytest.param(True, id="two-parts"),
+@pytest.mark.parametrize("split, approval", [
+    pytest.param(False, False, id="one-message"),
+    pytest.param(True, False, id="two-parts"),
+    pytest.param(False, True, id="approval-question-standing", marks=pytest.mark.xfail(
+        strict=True, reason="#783: a restart leaves an old appeals approval question standing",
+    )),
 ])
-async def test_recovery_reposts_the_appeals_prompt_replacing_the_old_one(tmp_path, split):
+async def test_recovery_reposts_the_appeals_prompt_replacing_the_old_one(tmp_path, split, approval):
     """The appeals prompt is posted again as a change, its id saved for the next restart and its
     view registered so its buttons keep working across the next restart too. Where the old
     appeals prompt stood in two parts (#722), both are deleted, and the row names the fresh
-    prompt's parts alone."""
+    prompt's parts alone.
+
+    Where No Changes / Confirm had posted the appeals review's approval question (8901) before
+    the bot stopped, its id on the submission row (#783), the restart deletes it too, after the
+    fresh appeals prompt is posted, and the row no longer names it: its Approve would otherwise
+    stand beside a review that holds no question."""
     league = await _league(tmp_path, name="recover_appeals", in_review=True,
                            results_posted=True, appeals_prompt=OLD_APPEALS_PROMPT,
                            round_status=RoundStatus.AWAITING_APPEAL_VERDICTS.value)
     league.channel(SUBMISSION_CHANNEL).seed(OLD_APPEALS_PROMPT, "appeals review")
+    if approval:
+        async with get_connection(league.db_path) as db:
+            await db.execute(
+                "UPDATE round_submission_channels SET approval_message_id = ?, "
+                "approval_message_ids = ?",
+                (APPROVAL, json.dumps([APPROVAL])),
+            )
+            await db.commit()
     old = [OLD_APPEALS_PROMPT]
     if split:
         league.channel(SUBMISSION_CHANNEL).seed(EARLIER_APPEALS_PART, "appeals review, part 1")
@@ -1505,6 +1521,13 @@ async def test_recovery_reposts_the_appeals_prompt_replacing_the_old_one(tmp_pat
     assert any(call.kwargs.get("message_id") == prompts[0]
                for call in league.bot.add_view.call_args_list)
     assert await changes_of(league.db_path, KIND) == []
+    if approval:
+        assert APPROVAL not in league.channel(SUBMISSION_CHANNEL).messages
+        assert _at(league, "send", SUBMISSION_CHANNEL, prompts[0]) < _at(
+            league, "delete", SUBMISSION_CHANNEL, APPROVAL
+        )
+        row = await _channel_row(league.db_path)
+        assert row["approval_message_id"] is None and row["approval_message_ids"] is None
 
 
 async def _ask_appeals_approval(league: ReviewLeague) -> None:
