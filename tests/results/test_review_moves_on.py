@@ -449,9 +449,7 @@ async def test_a_second_approval_message_replaces_the_first(tmp_path, appeals, q
 @pytest.mark.parametrize("recorded", [None, 990002], ids=["withdrawn", "replaced"])
 @pytest.mark.parametrize("appeals", [
     pytest.param(False, id="penalty-review"),
-    pytest.param(True, id="appeals-review", marks=pytest.mark.xfail(
-        strict=True, reason="#783: the appeals review has no approval question yet",
-    )),
+    pytest.param(True, id="appeals-review"),
 ])
 async def test_an_approval_message_no_longer_current_approves_nothing(
     tmp_path, button, recorded, appeals

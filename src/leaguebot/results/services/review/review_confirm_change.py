@@ -18,7 +18,11 @@ appeals are settled in the submission channel). It is asked again as the change 
 
 An amendment's review is confirmed alike, in its amend channel, its message kept in memory alone.
 
-The payload is ``round_id``, ``division_id``, ``channel_id`` (the lane), ``amendment``, ``doing`` and ``reply``
+**Both stages ask.** The payload's ``appeals`` names the stage: the appeals review's No Changes /
+Confirm posts its question the same way (#783), its message the appeals approval question, whose
+Approve commits the appeals. The one job posts either, and the check is the stage's own.
+
+The payload is ``round_id``, ``division_id``, ``channel_id`` (the lane), ``amendment``, ``appeals``, ``doing`` and ``reply``
 (what the manager is told while it is under way and once it is posted), and ``log`` (the line the
 press leaves in the log channel, ``what`` and ``detail``; None where the staging asked just before
 it wrote the press's line).
@@ -40,13 +44,15 @@ from leaguebot.framework.services.queue.change_types import (
     Step,
     StepContext,
 )
-from leaguebot.results.services.review import review_state, penalty_review_views
+from leaguebot.results.services.review import (
+    appeals_review_views, penalty_review_views, review_state,
+)
 from leaguebot.results.services.review.penalty_review_views import approval_unreachable
 from leaguebot.framework.utils.channels import as_text_channel
 from leaguebot.results.services.review.review_message_parts import (
     delete_parts, ids_as_text, parts_left_by, parts_of,
 )
-from leaguebot.results.services.review.review_state import held_review
+from leaguebot.results.services.review.review_state import PenaltyReviewState, held_review
 from leaguebot.results.services.review.review_stage_change import (
     KIND as STAGE_KIND,
     approval_on_the_row,
@@ -130,12 +136,17 @@ async def approval_wait_refusal(
     return None
 
 
+def _held(payload: dict[str, Any]) -> PenaltyReviewState | None:
+    """The review the question is posted in: the round's, at the stage the payload names."""
+    return held_review(int(payload["round_id"]), appeals=bool(payload.get("appeals")))
+
+
 async def _post_approval(ctx: StepContext) -> StepResult:
     """Post the approval message. An approval standing is taken down first, as the review's
     replaces it: the state's, or the submission row's where the state holds none. A try that
     posted some parts of the question and was refused at a later one left them standing: they are
     taken down before it is posted whole again."""
-    state = held_review(int(ctx.payload["round_id"]), appeals=False)
+    state = _held(ctx.payload)
     if state is None:
         return StepResult(result={"dropped": True})
     kept = parts_left_by(ctx.kept)
@@ -147,7 +158,10 @@ async def _post_approval(ctx: StepContext) -> StepResult:
     if state.approval_message_id is None and not ctx.payload.get("amendment"):
         state.approval_message_ids = await approval_parts_on_the_row(ctx.db_path, state.round_id)
         state.approval_message_id = state.approval_message_ids[-1] if state.approval_message_ids else None
-    parts = await penalty_review_views._show_approval_step(None, state)
+    if ctx.payload.get("appeals"):
+        parts = await appeals_review_views._show_appeals_approval_step(None, state)
+    else:
+        parts = await penalty_review_views._show_approval_step(None, state)
     if parts is None:
         return StepResult(result={"unreachable": True})
     log = ctx.payload.get("log")
@@ -184,10 +198,13 @@ def review_confirm_change() -> ChangeType:
     """The change that posts a round's approval question; see the module."""
 
     async def check(ctx: CheckContext) -> Verdict:
-        state = held_review(int(ctx.payload["round_id"]), appeals=False)
+        state = _held(ctx.payload)
         if state is None:
             return Verdict.not_due("The review this was confirmed in is no longer held.")
-        refusal = await review_state._review_moved_on(state)
+        refusal = await (
+            review_state._appeals_review_moved_on(state) if ctx.payload.get("appeals")
+            else review_state._review_moved_on(state)
+        )
         if refusal is not None:
             return Verdict.refuse(refusal)
         unreachable = approval_unreachable(state)

@@ -312,9 +312,6 @@ class TestAppealsReviewView:
 #: collects before the class exists.
 APPEALS_APPROVAL = "AppealsApprovalView"
 
-#: Why an appeals approval question's case fails until #783 is built.
-NO_APPEALS_QUESTION = "#783: the appeals review has no approval question yet"
-
 
 def _view_type(view_type):
     """*view_type*, or the view of `appeals_review_views` it names where it is a name."""
@@ -328,9 +325,7 @@ def _view_type(view_type):
 class TestApprovalView:
     @pytest.mark.parametrize("view_type", [
         pytest.param(ApprovalView, id="penalty-review"),
-        pytest.param(APPEALS_APPROVAL, id="appeals-review", marks=pytest.mark.xfail(
-            strict=True, reason=NO_APPEALS_QUESTION,
-        )),
+        pytest.param(APPEALS_APPROVAL, id="appeals-review"),
     ])
     async def test_timeout_is_none(self, view_type):
         view = _view_type(view_type)(state=_review_state())
@@ -342,7 +337,6 @@ class TestApprovalView:
         ),
         pytest.param(
             APPEALS_APPROVAL, "ar_make_changes", "_CID_AR_AV_APPROVE", id="appeals-review",
-            marks=pytest.mark.xfail(strict=True, reason=NO_APPEALS_QUESTION),
         ),
     ])
     async def test_carries_make_changes_then_approve(self, view_type, make_changes, approve):
@@ -401,7 +395,6 @@ def _crowded_state(*, penalties=0, pardons=0, corrections=0) -> PenaltyReviewSta
         ),
         pytest.param(
             APPEALS_APPROVAL, _crowded_state(), id="appeals-approval-message",
-            marks=pytest.mark.xfail(strict=True, reason=NO_APPEALS_QUESTION),
         ),
     ],
 )

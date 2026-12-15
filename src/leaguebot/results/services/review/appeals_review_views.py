@@ -24,7 +24,9 @@ from leaguebot.framework.utils.log_lines import refuse
 from leaguebot.results.services.review.penalty_wizard import (
     _CID_AR_ADD,
     _CID_AR_APPROVE,
+    _CID_AR_AV_APPROVE,
     _CID_AR_CONFIRM,
+    _CID_AR_MAKE_CHANGES,
     _ask_stage,
     _button,
     _clear_confirmation,
@@ -35,6 +37,8 @@ from leaguebot.results.services.review.penalty_wizard import (
 from leaguebot.results.services.review.penalty_review_views import (
     AddPenaltyModal,
     _add_remove_buttons,
+    _post_approval_question,
+    _require_approval_message,
     _sanction_warning,
 )
 from leaguebot.results.services.review.review_driver_choices import results_drivers
@@ -119,8 +123,12 @@ async def _ask_appeals_approved(
     queue: ChangeQueue,
     what: str,
     clearing: Ahead | None = None,
+    approval_message_id: int | None = None,
 ) -> None:
     """Ask the change queue to approve the review's appeals as it stands (#439).
+
+    *approval_message_id* is the approval question the press was made on, none for the prompt's
+    own Approve, which asks no question (#783).
 
     The staged corrections travel in the change's payload as plain data, so what was staged
     survives a stop once it has been asked for. An amendment's appeals stage shares the screens
@@ -149,6 +157,7 @@ async def _ask_appeals_approved(
             "staged": staged,
             "pardons": [pardon.to_payload() for pardon in state.staged_pardons],
             "appeals_prompt_message_id": state.appeals_prompt_message_id,
+            "approval_message_id": approval_message_id,
         }
     else:
         from leaguebot.results.services.review.appeals_approval_change import KIND
@@ -161,12 +170,46 @@ async def _ask_appeals_approved(
             "division_name": state.division_name,
             "staged": staged,
             "appeals_prompt_message_id": state.appeals_prompt_message_id,
+            "approval_message_id": approval_message_id,
         }
     if clearing is None:
         await queue.ask(kind, payload, interaction=interaction, what=what)
     else:
         payload["with_clear"] = clearing.payload["with_approval"]
         await queue.ask_after(clearing, kind, payload, interaction=interaction, what=what)
+
+
+#: What the appeals review's approval question reads with nothing staged on a first pass (#783).
+_NO_CORRECTIONS = (
+    "\u2705 **No corrections staged.** Approve to finalise the round with no correction applied."
+)
+
+#: As above on an amendment's last stage, whose Approve commits the amendment.
+_NO_CORRECTIONS_AMENDMENT = (
+    "\u2705 **No corrections staged.** Approve commits the amendment with no correction applied."
+)
+
+
+@posts_in_a_job
+async def _show_appeals_approval_step(
+    interaction: discord.Interaction | None, state: PenaltyReviewState
+) -> list[int] | None:
+    """Post an :class:`AppealsApprovalView` message to the submission channel: the job of
+    `results.review.confirm` for the appeals stage (#783), as `_show_approval_step` is the first
+    stage's. *interaction* is the press that asked, none for the change's job.
+
+    Returns every part's id in the order posted, or None where it was not posted. It is asked only
+    with nothing staged: the prompt's own Approve takes a staged list at once. It says what its
+    Approve does, which on an amendment is to commit the amendment, and carries attendance's
+    warning of the sanctions that applies (#722), where somebody reaches a limit.
+    """
+    warning = await _sanction_warning(state, appeals=True)
+    lines = [_NO_CORRECTIONS_AMENDMENT if state.is_amendment else _NO_CORRECTIONS]
+    if warning:
+        lines += ["", *warning]
+    return await _post_approval_question(
+        state, "\n".join(lines), AppealsApprovalView(state=state)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -411,4 +454,68 @@ class _AppealsConfirmClearView(ConfirmOrKeepView):
         )
         await _ask_appeals_approved(
             interaction, self.state, queue=self.state.queue, what=what, clearing=clear
+        )
+
+
+class AppealsApprovalView(LeagueView):
+    """The appeals review's approval question (#783): Make Changes or the final Approve.
+
+    Built with its state and registered with `add_view` for the one message it stands on, as the
+    first stage's :class:`ApprovalView` is, and not at start-up: after a restart its buttons reach
+    the shared leftover-press fallback. Its Make Changes carries the appeals prompt's id, which
+    nothing used until now, and its Approve one of its own, so that a press is never taken for
+    the other stage's.
+    """
+
+    def __init__(self, state: PenaltyReviewState) -> None:
+        super().__init__(timeout=None)
+        self.state = state
+
+    @discord.ui.button(
+        label="\u270f\ufe0f Make Changes",
+        style=discord.ButtonStyle.secondary,
+        custom_id=_CID_AR_MAKE_CHANGES,
+    )
+    async def make_changes_btn(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        what = _button(button.label, self.state, "appeals")
+        if not await _require_lm(interaction, self.state, what=what):
+            return
+        if not await _require_approval_message(interaction, self.state, what=what):
+            return
+        if not await _require_appeals_current(interaction, self.state, what=what):
+            return
+        await _ask_stage(
+            self.state.queue,
+            interaction,
+            self.state,
+            {"op": "make_changes"},
+            appeals=True,
+            doing="Returning the appeals review to staging",
+            reply="\u21a9\ufe0f Returned to the appeals review. The staged corrections are intact.",
+            what=what,
+            log_what=what,
+            log_detail=["withdrew the approval question; the staged corrections are intact"],
+        )
+
+    @discord.ui.button(
+        label="\u2705 Approve",
+        style=discord.ButtonStyle.success,
+        custom_id=_CID_AR_AV_APPROVE,
+    )
+    async def approve_btn(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        what = _button(button.label, self.state, "appeals")
+        if not await _require_lm(interaction, self.state, what=what):
+            return
+        if not await _require_approval_message(interaction, self.state, what=what):
+            return
+        await _ask_appeals_approved(
+            interaction,
+            self.state,
+            queue=self.state.queue,
+            what=what,
+            approval_message_id=self.state.approval_message_id,
         )

@@ -366,12 +366,8 @@ MANAGER_ONLY = [
     (ApprovalView, "approve_btn"),
     (AppealsReviewView, "add_correction_btn"),
     (AppealsReviewView, "no_changes_btn"),
-    *(
-        pytest.param(APPEALS_APPROVAL, button, marks=pytest.mark.xfail(
-            strict=True, reason="#783: the appeals review has no approval question yet"
-        ))
-        for button in ("make_changes_btn", "approve_btn")
-    ),
+    (APPEALS_APPROVAL, "make_changes_btn"),
+    (APPEALS_APPROVAL, "approve_btn"),
 ]
 
 
@@ -416,9 +412,6 @@ async def test_only_a_league_manager_may_press(tmp_path, view_cls, button):
         "leaguebot.results.services.review.appeals_review_views._refresh_appeals_prompt",
         "↩️ Returned to the appeals review. The staged corrections are intact.",
         id="appeals-review",
-        marks=pytest.mark.xfail(
-            strict=True, reason="#783: the appeals review has no approval question yet"
-        ),
     ),
 ])
 async def test_make_changes_returns_to_staging_with_the_list_intact(
@@ -449,9 +442,7 @@ async def test_make_changes_returns_to_staging_with_the_list_intact(
 
 @pytest.mark.parametrize("view_cls", [
     pytest.param(ApprovalView, id="penalty-review"),
-    pytest.param(APPEALS_APPROVAL, id="appeals-review", marks=pytest.mark.xfail(
-        strict=True, reason="#783: the appeals review has no approval question yet"
-    )),
+    pytest.param(APPEALS_APPROVAL, id="appeals-review"),
 ])
 async def test_approving_finalises_the_review(tmp_path, view_cls):
     """Alex presses Approve on the approval message of round 3's review, one 5-second penalty
@@ -685,7 +676,6 @@ async def test_confirming_with_nothing_staged_posts_the_approval_question(tmp_pa
     pytest.param(False, [], id="first-pass"),
     pytest.param(True, ["⚠️ Approving moves <@101> to Reserve."], id="amendment"),
 ])
-@pytest.mark.xfail(strict=True, reason="#783: the appeals review has no approval question yet")
 async def test_the_appeals_approval_question_says_what_approve_does(tmp_path, amendment, warning):
     """The appeals review's approval question (#783) is posted in round 3's submission channel
     (700) with nothing staged. On a first pass it reads "✅ **No corrections staged.** Approve to
@@ -999,12 +989,10 @@ async def test_every_refused_press_of_the_appeals_review_is_recorded(
     [
         *(("review", label) for label in [*_APPEALS_BUTTONS, "Remove #1"]),
         ("clear", _APPEALS_CLEAR),
-        *(
-            pytest.param("approval", label, marks=pytest.mark.xfail(
-                strict=True, reason="#783: the appeals review has no approval question yet"
-            ))
-            for label in ["✏️ Make Changes", "✅ Approve"]
-        ),
+        ("approval", "✏️ Make Changes"),
+        pytest.param("approval", "✅ Approve", marks=pytest.mark.xfail(
+            strict=True, reason="#783: the appeals review has no approval question yet"
+        )),
     ],
 )
 async def test_every_appeals_control_refuses_once_the_appeals_are_approved(
@@ -1103,9 +1091,6 @@ def _all_lines(interaction, state) -> list[str]:
         pytest.param(
             "approval", "✏️ Make Changes", [], ["withdrew the approval question"], [],
             id="make-changes",
-            marks=pytest.mark.xfail(
-                strict=True, reason="#783: the appeals review has no approval question yet"
-            ),
         ),
     ],
 )
