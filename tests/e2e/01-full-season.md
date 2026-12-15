@@ -353,32 +353,32 @@ Stefan Sommer for `CHL` in Division 2.
       `Image render notices — check-in call of round 1 in Season 1 **Division 1**:`.
 
 14. **Do:** `/attendance test rsvp division:Division 1`. In the form **Bulk Set RSVP
-    Statuses**, paste into **ID, status — one entry per line**, and submit:
+    Statuses**, paste into **Mention, status — one entry per line**, and submit:
 
     ```
-    9000000000000000001, tentative
-    9000000000000000002, accept
-    9000000000000000003, accept
-    9000000000000000004, accept
-    9000000000000000005, decline
-    9000000000000000006, accept
-    9000000000000000007, accept
-    9000000000000000008, accept
-    9000000000000000009, tentative
-    9000000000000000010, accept
-    9000000000000000011, accept
-    9000000000000000012, accept
-    9000000000000000013, accept
-    9000000000000000014, accept
-    9000000000000000015, accept
-    9000000000000000016, accept
-    9000000000000000017, accept
-    9000000000000000018, accept
-    9000000000000000019, accept
-    9000000000000000020, accept
-    9000000000000000021, accept
-    9000000000000000023, accept
-    9000000000000000024, decline
+    <@9000000000000000001>, tentative
+    <@9000000000000000002>, accept
+    <@9000000000000000003>, accept
+    <@9000000000000000004>, accept
+    <@9000000000000000005>, decline
+    <@9000000000000000006>, accept
+    <@9000000000000000007>, accept
+    <@9000000000000000008>, accept
+    <@9000000000000000009>, tentative
+    <@9000000000000000010>, accept
+    <@9000000000000000011>, accept
+    <@9000000000000000012>, accept
+    <@9000000000000000013>, accept
+    <@9000000000000000014>, accept
+    <@9000000000000000015>, accept
+    <@9000000000000000016>, accept
+    <@9000000000000000017>, accept
+    <@9000000000000000018>, accept
+    <@9000000000000000019>, accept
+    <@9000000000000000020>, accept
+    <@9000000000000000021>, accept
+    <@9000000000000000023>, accept
+    <@9000000000000000024>, decline
     ```
 
     Victor Vance (`…022`) is left out on purpose: the last notice is to name him. Four answers
@@ -392,10 +392,10 @@ Stefan Sommer for `CHL` in Division 2.
     - **Then:**
       ```
       ✅ Applied 23 update(s) in **Division 1**:
-        `9000000000000000001` → tentative
-        `9000000000000000002` → accepted
+        `<@9000000000000000001>` → tentative
+        `<@9000000000000000002>` → accepted
         …
-        `9000000000000000024` → declined
+        `<@9000000000000000024>` → declined
       🔄 The check-in call is redrawn on the change queue.
       ```
       one line per entry, in the order pasted.
@@ -408,7 +408,7 @@ Stefan Sommer for `CHL` in Division 2.
         division: Division 1
         round: 1
         updates: 23
-        changes: `9000000000000000001` → tentative, `9000000000000000002` → accepted, … , `9000000000000000024` → declined
+        changes: `<@9000000000000000001>` → tentative, `<@9000000000000000002>` → accepted, … , `<@9000000000000000024>` → declined
       ```
 
 ### Division 2's first forecast and check-in call
@@ -445,27 +445,27 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
 17. **Do:** `/attendance test rsvp division:Division 2`, and paste:
 
     ```
-    9000000000000000025, accept
-    9000000000000000026, accept
-    9000000000000000027, accept
-    9000000000000000028, accept
-    9000000000000000029, accept
-    9000000000000000030, tentative
-    9000000000000000031, accept
-    9000000000000000032, accept
-    9000000000000000033, accept
-    9000000000000000034, accept
-    9000000000000000035, accept
-    9000000000000000036, accept
-    9000000000000000037, accept
-    9000000000000000038, accept
-    9000000000000000039, accept
-    9000000000000000040, accept
-    9000000000000000041, accept
-    9000000000000000042, accept
-    9000000000000000043, accept
-    9000000000000000044, accept
-    9000000000000000045, accept
+    <@9000000000000000025>, accept
+    <@9000000000000000026>, accept
+    <@9000000000000000027>, accept
+    <@9000000000000000028>, accept
+    <@9000000000000000029>, accept
+    <@9000000000000000030>, tentative
+    <@9000000000000000031>, accept
+    <@9000000000000000032>, accept
+    <@9000000000000000033>, accept
+    <@9000000000000000034>, accept
+    <@9000000000000000035>, accept
+    <@9000000000000000036>, accept
+    <@9000000000000000037>, accept
+    <@9000000000000000038>, accept
+    <@9000000000000000039>, accept
+    <@9000000000000000040>, accept
+    <@9000000000000000041>, accept
+    <@9000000000000000042>, accept
+    <@9000000000000000043>, accept
+    <@9000000000000000044>, accept
+    <@9000000000000000045>, accept
     ```
 
     Diego Duarte (`…030`) answers tentative and keeps that answer to the deadline, so the season
@@ -474,7 +474,7 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
     **Expect:**
     - **Ack:** `Setting 21 test RSVP answer(s) on the check-in call of **Division 2**`
     - **Then:** `✅ Applied 21 update(s) in **Division 2**:`, one line per entry in the order
-      pasted, each `` `<id>` → accepted`` but `` `9000000000000000030` → tentative``, then
+      pasted, each `` `<@id>` → accepted`` but `` `<@9000000000000000030>` → tentative``, then
       `🔄 The check-in call is redrawn on the change queue.`
     - **Posts** (`#d2-rsvp`): the call edited, `(❓)` beside Diego Duarte and `(✅)` beside every
       other driver.
@@ -533,11 +533,11 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
 21. **Do:** `/attendance test rsvp division:Division 1`, and paste:
 
     ```
-    9000000000000000022, accept
-    9000000000000000001, decline
-    9000000000000000005, accept
-    9000000000000000009, accept
-    9000000000000000024, accept
+    <@9000000000000000022>, accept
+    <@9000000000000000001>, decline
+    <@9000000000000000005>, accept
+    <@9000000000000000009>, accept
+    <@9000000000000000024>, accept
     ```
 
     Victor Vance answers at last, and the four answers of step 14 change: the call is to end as
@@ -549,17 +549,17 @@ Division 2 races an hour after Division 1, so its Phase 1 and its call come next
     - **Then:**
       ```
       ✅ Applied 5 update(s) in **Division 1**:
-        `9000000000000000022` → accepted
-        `9000000000000000001` → declined
-        `9000000000000000005` → accepted
-        `9000000000000000009` → accepted
-        `9000000000000000024` → accepted
+        `<@9000000000000000022>` → accepted
+        `<@9000000000000000001>` → declined
+        `<@9000000000000000005>` → accepted
+        `<@9000000000000000009>` → accepted
+        `<@9000000000000000024>` → accepted
       🔄 The check-in call is redrawn on the change queue.
       ```
     - **Posts** (`#d1-rsvp`): the call edited: `(❌)` beside Adam Archer, and `(✅)` beside every
       other driver, both reserves included.
     - **Log:** as step 14, with `updates: 5` and
-      ``changes: `9000000000000000022` → accepted, `9000000000000000001` → declined, `9000000000000000005` → accepted, `9000000000000000009` → accepted, `9000000000000000024` → accepted``.
+      ``changes: `<@9000000000000000022>` → accepted, `<@9000000000000000001>` → declined, `<@9000000000000000005>` → accepted, `<@9000000000000000009>` → accepted, `<@9000000000000000024>` → accepted``.
 
 22. **Do:** `/test-mode advance`
 
@@ -1298,27 +1298,27 @@ As in Round 1, Division 2's Phase 1, call, Phase 2 and last notice each follow D
 56. **Do:** `/attendance test rsvp division:Division 1`, and paste:
 
     ```
-    9000000000000000001, accept
-    9000000000000000002, accept
-    9000000000000000003, accept
-    9000000000000000004, accept
-    9000000000000000005, accept
-    9000000000000000006, accept
-    9000000000000000007, accept
-    9000000000000000008, accept
-    9000000000000000009, tentative
-    9000000000000000010, accept
-    9000000000000000011, accept
-    9000000000000000012, accept
-    9000000000000000013, accept
-    9000000000000000014, accept
-    9000000000000000015, accept
-    9000000000000000017, accept
-    9000000000000000018, accept
-    9000000000000000019, accept
-    9000000000000000020, accept
-    9000000000000000021, accept
-    9000000000000000023, accept
+    <@9000000000000000001>, accept
+    <@9000000000000000002>, accept
+    <@9000000000000000003>, accept
+    <@9000000000000000004>, accept
+    <@9000000000000000005>, accept
+    <@9000000000000000006>, accept
+    <@9000000000000000007>, accept
+    <@9000000000000000008>, accept
+    <@9000000000000000009>, tentative
+    <@9000000000000000010>, accept
+    <@9000000000000000011>, accept
+    <@9000000000000000012>, accept
+    <@9000000000000000013>, accept
+    <@9000000000000000014>, accept
+    <@9000000000000000015>, accept
+    <@9000000000000000017>, accept
+    <@9000000000000000018>, accept
+    <@9000000000000000019>, accept
+    <@9000000000000000020>, accept
+    <@9000000000000000021>, accept
+    <@9000000000000000023>, accept
     ```
 
     Pim Prasert (`…016`) and Victor Vance (`…022`) are left out: they never answer. Xavier Xu
@@ -1327,7 +1327,7 @@ As in Round 1, Division 2's Phase 1, call, Phase 2 and last notice each follow D
     **Expect:**
     - **Ack:** `Setting 21 test RSVP answer(s) on the check-in call of **Division 1**`
     - **Then:** `✅ Applied 21 update(s) in **Division 1**:`, one line per entry in the order
-      pasted, each `` `<id>` → accepted`` but `` `9000000000000000009` → tentative``, then
+      pasted, each `` `<@id>` → accepted`` but `` `<@9000000000000000009>` → tentative``, then
       `🔄 The check-in call is redrawn on the change queue.`
     - **Posts** (`#d1-rsvp`): the call edited: `(❓)` beside Ian Irwin, `()` beside Pim Prasert,
       Victor Vance and Xavier Xu, `(✅)` beside every other driver.
@@ -1353,25 +1353,25 @@ As in Round 1, Division 2's Phase 1, call, Phase 2 and last notice each follow D
 59. **Do:** `/attendance test rsvp division:Division 2`, and paste:
 
     ```
-    9000000000000000025, accept
-    9000000000000000026, accept
-    9000000000000000027, accept
-    9000000000000000028, accept
-    9000000000000000029, accept
-    9000000000000000030, accept
-    9000000000000000031, accept
-    9000000000000000032, accept
-    9000000000000000033, accept
-    9000000000000000034, accept
-    9000000000000000035, accept
-    9000000000000000036, accept
-    9000000000000000038, accept
-    9000000000000000039, decline
-    9000000000000000040, accept
-    9000000000000000041, accept
-    9000000000000000042, accept
-    9000000000000000043, accept
-    9000000000000000044, accept
+    <@9000000000000000025>, accept
+    <@9000000000000000026>, accept
+    <@9000000000000000027>, accept
+    <@9000000000000000028>, accept
+    <@9000000000000000029>, accept
+    <@9000000000000000030>, accept
+    <@9000000000000000031>, accept
+    <@9000000000000000032>, accept
+    <@9000000000000000033>, accept
+    <@9000000000000000034>, accept
+    <@9000000000000000035>, accept
+    <@9000000000000000036>, accept
+    <@9000000000000000038>, accept
+    <@9000000000000000039>, decline
+    <@9000000000000000040>, accept
+    <@9000000000000000041>, accept
+    <@9000000000000000042>, accept
+    <@9000000000000000043>, accept
+    <@9000000000000000044>, accept
     ```
 
     Kai Kimura (`…037`) is left out: he never answers. Stefan Sommer (`…045`) answers after the
@@ -1380,7 +1380,7 @@ As in Round 1, Division 2's Phase 1, call, Phase 2 and last notice each follow D
     **Expect:**
     - **Ack:** `Setting 19 test RSVP answer(s) on the check-in call of **Division 2**`
     - **Then:** `✅ Applied 19 update(s) in **Division 2**:`, one line per entry in the order
-      pasted, each `` `<id>` → accepted`` but `` `9000000000000000039` → declined``, then
+      pasted, each `` `<@id>` → accepted`` but `` `<@9000000000000000039>` → declined``, then
       `🔄 The check-in call is redrawn on the change queue.`
     - **Posts** (`#d2-rsvp`): the call edited: `(❌)` beside Marco Moretti, `()` beside Kai Kimura
       and Stefan Sommer, `(✅)` beside every other driver, Diego Duarte included.
@@ -1415,7 +1415,7 @@ As in Round 1, Division 2's Phase 1, call, Phase 2 and last notice each follow D
 63. **Do:** `/attendance test rsvp division:Division 1`, and paste:
 
     ```
-    9000000000000000024, accept
+    <@9000000000000000024>, accept
     ```
 
     **Expect:**
@@ -1423,12 +1423,12 @@ As in Round 1, Division 2's Phase 1, call, Phase 2 and last notice each follow D
     - **Then:**
       ```
       ✅ Applied 1 update(s) in **Division 1**:
-        `9000000000000000024` → accepted
+        `<@9000000000000000024>` → accepted
       🔄 The check-in call is redrawn on the change queue.
       ```
     - **Posts** (`#d1-rsvp`): the call edited, `(✅)` now beside Xavier Xu.
     - **Log:** as step 14, with `updates: 1` and
-      ``changes: `9000000000000000024` → accepted``.
+      ``changes: `<@9000000000000000024>` → accepted``.
 
 64. **Do:** `/test-mode advance`
 
@@ -1444,11 +1444,11 @@ As in Round 1, Division 2's Phase 1, call, Phase 2 and last notice each follow D
 65. **Do:** `/attendance test rsvp division:Division 2`, and paste:
 
     ```
-    9000000000000000045, accept
+    <@9000000000000000045>, accept
     ```
 
     **Expect:** as step 63, for **Division 2** and
-    `` `9000000000000000045` → accepted``: `(✅)` now beside Stefan Sommer.
+    `` `<@9000000000000000045>` → accepted``: `(✅)` now beside Stefan Sommer.
 
 66. **Do:** `/test-mode advance`
 
@@ -2148,29 +2148,29 @@ before Division 1's last notice.
 104. **Do:** `/attendance test rsvp division:Division 1`, and paste:
 
      ```
-     9000000000000000001, accept
-     9000000000000000002, accept
-     9000000000000000003, accept
-     9000000000000000004, accept
-     9000000000000000005, accept
-     9000000000000000006, accept
-     9000000000000000007, accept
-     9000000000000000008, accept
-     9000000000000000009, accept
-     9000000000000000010, accept
-     9000000000000000011, accept
-     9000000000000000012, accept
-     9000000000000000013, accept
-     9000000000000000014, accept
-     9000000000000000015, accept
-     9000000000000000017, accept
-     9000000000000000018, accept
-     9000000000000000019, accept
-     9000000000000000020, accept
-     9000000000000000021, accept
-     9000000000000000022, accept
-     9000000000000000023, decline
-     9000000000000000024, decline
+     <@9000000000000000001>, accept
+     <@9000000000000000002>, accept
+     <@9000000000000000003>, accept
+     <@9000000000000000004>, accept
+     <@9000000000000000005>, accept
+     <@9000000000000000006>, accept
+     <@9000000000000000007>, accept
+     <@9000000000000000008>, accept
+     <@9000000000000000009>, accept
+     <@9000000000000000010>, accept
+     <@9000000000000000011>, accept
+     <@9000000000000000012>, accept
+     <@9000000000000000013>, accept
+     <@9000000000000000014>, accept
+     <@9000000000000000015>, accept
+     <@9000000000000000017>, accept
+     <@9000000000000000018>, accept
+     <@9000000000000000019>, accept
+     <@9000000000000000020>, accept
+     <@9000000000000000021>, accept
+     <@9000000000000000022>, accept
+     <@9000000000000000023>, decline
+     <@9000000000000000024>, decline
      ```
 
      Pim Prasert (`…016`), in the reserve block since Round 2, is left out: he never answers.
@@ -2178,8 +2178,8 @@ before Division 1's last notice.
      **Expect:**
      - **Ack:** `Setting 23 test RSVP answer(s) on the check-in call of **Division 1**`
      - **Then:** `✅ Applied 23 update(s) in **Division 1**:`, one line per entry in the order
-       pasted, each `` `<id>` → accepted`` but `` `9000000000000000023` → declined`` and
-       `` `9000000000000000024` → declined``, then `🔄 The check-in call is redrawn on the change queue.`
+       pasted, each `` `<@id>` → accepted`` but `` `<@9000000000000000023>` → declined`` and
+       `` `<@9000000000000000024>` → declined``, then `🔄 The check-in call is redrawn on the change queue.`
      - **Posts** (`#d1-rsvp`): the call edited: `()` beside Pim Prasert, `(❌)` beside Willem
        Wouters and Xavier Xu in the reserve block with him, `(✅)` beside every other driver,
        `Hotel Racing`'s second seat empty.
@@ -2199,25 +2199,25 @@ before Division 1's last notice.
 107. **Do:** `/attendance test rsvp division:Division 2`, and paste:
 
      ```
-     9000000000000000025, accept
-     9000000000000000026, accept
-     9000000000000000027, accept
-     9000000000000000028, accept
-     9000000000000000029, accept
-     9000000000000000030, accept
-     9000000000000000031, accept
-     9000000000000000032, accept
-     9000000000000000033, accept
-     9000000000000000034, accept
-     9000000000000000035, accept
-     9000000000000000036, accept
-     9000000000000000038, accept
-     9000000000000000039, accept
-     9000000000000000040, accept
-     9000000000000000041, accept
-     9000000000000000042, accept
-     9000000000000000043, accept
-     9000000000000000044, accept
+     <@9000000000000000025>, accept
+     <@9000000000000000026>, accept
+     <@9000000000000000027>, accept
+     <@9000000000000000028>, accept
+     <@9000000000000000029>, accept
+     <@9000000000000000030>, accept
+     <@9000000000000000031>, accept
+     <@9000000000000000032>, accept
+     <@9000000000000000033>, accept
+     <@9000000000000000034>, accept
+     <@9000000000000000035>, accept
+     <@9000000000000000036>, accept
+     <@9000000000000000038>, accept
+     <@9000000000000000039>, accept
+     <@9000000000000000040>, accept
+     <@9000000000000000041>, accept
+     <@9000000000000000042>, accept
+     <@9000000000000000043>, accept
+     <@9000000000000000044>, accept
      ```
 
      Kai Kimura (`…037`), sacked in Round 2, is on the call no longer; Stefan Sommer (`…045`)
@@ -2226,7 +2226,7 @@ before Division 1's last notice.
      **Expect:**
      - **Ack:** `Setting 19 test RSVP answer(s) on the check-in call of **Division 2**`
      - **Then:** `✅ Applied 19 update(s) in **Division 2**:`, one line per entry, each
-       `` `<id>` → accepted``, then `🔄 The check-in call is redrawn on the change queue.`
+       `` `<@id>` → accepted``, then `🔄 The check-in call is redrawn on the change queue.`
      - **Posts** (`#d2-rsvp`): the call edited: `()` beside Stefan Sommer, `(✅)` beside every
        other driver, Marco Moretti included; `Hotel Racing`'s second seat empty.
      - **Log:** as step 14, with `division: Division 2`, `updates: 19`.
@@ -2253,7 +2253,7 @@ before Division 1's last notice.
 111. **Do:** `/attendance test rsvp division:Division 2`, and paste:
 
      ```
-     9000000000000000045, accept
+     <@9000000000000000045>, accept
      ```
 
      **Expect:** as step 65.

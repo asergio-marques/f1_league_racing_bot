@@ -650,12 +650,12 @@ round has started cannot be reached with a round dated a year ahead.
       `📍 Location` `Silverstone Circuit`, every driver `()`, and the three buttons.
 
 42. **Do:** `/attendance test rsvp division:Division 1`. In the form **Bulk Set RSVP Statuses**,
-    paste into **ID, status — one entry per line**, and submit:
+    paste into **Mention, status — one entry per line**, and submit:
 
     ```
-    9000000000000000001, accept
-    9000000000000000002, decline
-    9000000000000000003, tentative
+    <@9000000000000000001>, accept
+    <@9000000000000000002>, decline
+    <@9000000000000000003>, tentative
     ```
 
     **Expect:**
@@ -663,9 +663,9 @@ round has started cannot be reached with a round dated a year ahead.
     - **Then:**
       ```
       ✅ Applied 3 update(s) in **Division 1**:
-        `9000000000000000001` → accepted
-        `9000000000000000002` → declined
-        `9000000000000000003` → tentative
+        `<@9000000000000000001>` → accepted
+        `<@9000000000000000002>` → declined
+        `<@9000000000000000003>` → tentative
       🔄 The check-in call is redrawn on the change queue.
       ```
     - **Posts** (`#d1-rsvp`): the call edited: `(✅)` beside Adam Archer, `(❌)` beside Bruno
@@ -676,7 +676,7 @@ round has started cannot be reached with a round dated a year ahead.
         division: Division 1
         round: 1
         updates: 3
-        changes: `9000000000000000001` → accepted, `9000000000000000002` → declined, `9000000000000000003` → tentative
+        changes: `<@9000000000000000001>` → accepted, `<@9000000000000000002>` → declined, `<@9000000000000000003>` → tentative
       ```
 
 43. **Do:** `/round amend division_name:Division 1 round_number:1 track:3`

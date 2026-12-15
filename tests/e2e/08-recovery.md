@@ -265,10 +265,10 @@ without a restart.
 
 12. **The call is still the bot's after the restart.** **Do:**
     `/attendance test rsvp division:Division 1`. In the form **Bulk Set RSVP Statuses**, paste
-    into **ID, status — one entry per line**, and submit:
+    into **Mention, status — one entry per line**, and submit:
 
     ```
-    9000000000000000001, accept
+    <@9000000000000000001>, accept
     ```
 
     **Expect:**
@@ -276,7 +276,7 @@ without a restart.
     - **Then:**
       ```
       ✅ Applied 1 update(s) in **Division 1**:
-        `9000000000000000001` → accepted
+        `<@9000000000000000001>` → accepted
       🔄 The check-in call is redrawn on the change queue.
       ```
     - **Posts** (`#d1-rsvp`): the call of step 11 **edited in place**, `(✅)` beside Adam Archer and
@@ -288,7 +288,7 @@ without a restart.
         division: Division 1
         round: 1
         updates: 1
-        changes: `9000000000000000001` → accepted
+        changes: `<@9000000000000000001>` → accepted
       ```
 
 ### Division 2's first forecast and check-in call
