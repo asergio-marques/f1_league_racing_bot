@@ -942,7 +942,7 @@ Each is stated where it lives and pinned by the test named. The framework's are 
 | The test-mode `/driver` group is kept off the global tree, by clearing the cog's list in place as it loads, so that the two groups never clash there | `DriverTestCog.cog_load` | `test_both_groups_load_and_the_global_tree_carries_the_member_group` |
 | Staging waits for the job in hand a bounded time and never cuts it off: past the bound nothing is restored and the bot carries on | `restore_staging`'s docstring, `STANDSTILL_LIMIT_SECONDS` | `test_a_lapsed_wait_resumes_and_stages_nothing` |
 | The swap at the start takes both staged files or neither, checking both before either moves: one missing or unreadable, and both are discarded and the restore abandoned | `apply_staged_restore`'s docstring | `test_a_lone_staged_file_is_discarded_and_the_restore_abandoned`, `test_a_staged_file_that_is_corrupt_is_discarded_not_applied` |
-| A factory reset's closing report is sent as a new message before the progress message is deleted, so a failure between never leaves the owner with neither | `_close_progress`'s docstring | `test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm` |
+| A factory reset's closing report is sent as a new direct message before the progress message is deleted, so that a failure between the two never leaves the owner with neither | `_close_progress`'s docstring | `test_bot_factory_reset_backs_up_then_wipes_then_reports_by_dm` |
 
 ---
 
