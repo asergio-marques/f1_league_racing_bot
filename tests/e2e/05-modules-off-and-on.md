@@ -1048,7 +1048,7 @@ while a season is in configuration. A Season #2 is set up for that alone, as
 
     **Expect:**
     - **Ack:** `Turning test mode on`
-    - **Then:** ``✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/test-mode review` to inspect season status.``
+    - **Then:** ``✅ Test mode **enabled**. Use `/test-mode advance` to step through phases, or `/season status` to see where each round stands.``
       No `📌 Added default point configs` line: the server still holds `Standard` and
       `Half Points` (step 49). After a blank line the reply ends with the reload notice:
       ```
