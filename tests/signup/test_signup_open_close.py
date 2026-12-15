@@ -691,13 +691,15 @@ async def _league_close(league):
 
 async def test_an_empty_window_closes_without_asking(tmp_path):
     """Nobody is mid-signup, so there is nothing to confirm: manager 77's `/signup close` asks
-    the close of the queue at once, and once the queue has run the window is closed and his
-    reply says signups closed."""
+    the close of the queue at once, named "Closing signups" for every line the queue writes of
+    it, and once the queue has run the window is closed and his reply says signups closed."""
     league = await _close_league(tmp_path)
 
     interaction = await _league_close(league)
 
-    assert len(await _close_changes(league.db_path)) == 1
+    assert [change["what"] for change in await _close_changes(league.db_path)] == [
+        "Closing signups"
+    ]
     await run_queue(league.bot)
     [window] = await league.rows("SELECT signups_open FROM signup_module_config WHERE id = 1")
     assert not window["signups_open"]
@@ -1004,7 +1006,9 @@ async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
 
     Kimi (105) and a second driver (107) are still filling in the wizard; manager 77 runs
     `/signup close`, presses "🔒 Close signups", and the queue runs the close, which returns both. The
-    confirmation itself reads "✅ Confirmed. The outcome follows.", its buttons gone (#750)."""
+    confirmation itself reads "✅ Confirmed. The outcome follows.", its buttons gone (#750). The
+    close is named "Closing signups" for every line the queue writes of it, as a close asked with
+    no confirmation and a timed close are: one change, named one way however it was asked."""
     league = await _close_league(tmp_path, 105, 107)
     asked = await _league_close(league)
     view = asked.response.send_message.await_args.kwargs["view"]
@@ -1013,7 +1017,9 @@ async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     await view.confirm.callback(press)
     assert panel_closings(press.response.edit_message) == [CLOSE_CONFIRMED]
     assert view.is_finished()
-    assert len(await _close_changes(league.db_path)) == 1
+    assert [change["what"] for change in await _close_changes(league.db_path)] == [
+        "Closing signups"
+    ]
     await run_queue(league.bot)
 
     [window] = await league.rows("SELECT signups_open FROM signup_module_config WHERE id = 1")

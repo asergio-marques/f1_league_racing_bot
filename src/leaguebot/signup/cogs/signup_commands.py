@@ -190,6 +190,10 @@ class ConfirmCloseView(AskOnConfirmView):
     #: What a cancel, a lapse and a refusal record: the command that asked.
     _WHAT = "`/signup close`"
 
+    #: What the queue names the close for every line it writes of it: as the close asked with no
+    #: confirmation and the timed close are named, so one change is named one way however asked.
+    _CLOSING = "Closing signups"
+
     #: What a cancel and a lapse leave beneath their line: nothing was closed, and what to do.
     _STAYS_OPEN = "Signups remain open. Run /signup close again to close them."
 
@@ -206,6 +210,8 @@ class ConfirmCloseView(AskOnConfirmView):
             output_router=output_router,
             member=member,
             what=self._WHAT,
+            ask_what=self._CLOSING,
+            refusal_what=self._WHAT,
             question_kind="signup.close",
             payload={
                 "cause": "command",
