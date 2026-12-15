@@ -621,9 +621,9 @@ class BotCog(commands.Cog):
 
         The log is written *before* the pack, because the pack clears the log channel. The
         refusals for a job in the queue and for a current season, the job judged first, are
-        therefore asked first, read-only, so that the log does not announce a pack that will not happen; the service
-        asks again inside its own transaction, and the rare season or change set up between
-        the two is recorded as a refusal.
+        therefore asked first, read-only, so that the log does not announce a pack that will not
+        happen; the service asks again inside its own transaction, and the rare season or change
+        set up between the two is recorded as a refusal.
 
         The line is written as the pack begins, so it says the pack is under way and what it
         will clear, never that it is done: once the pack has run there is no log channel to
