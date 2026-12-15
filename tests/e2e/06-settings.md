@@ -524,7 +524,7 @@ permissions again (`bot_settings.REAPPLY_HUB`), silently where Discord takes the
 34. **Do:** `/bot pack`
 
     **Expect:**
-    - **Reply:** `⛔ Season 1 is under way (stage: Ongoing), so the bot cannot leave this server. Complete it with `/season complete` once every round is finished, or cancel it with `/season cancel`, first.`
+    - **Reply:** ``⛔ Season 1 is under way (stage: Ongoing), so the bot cannot leave this server. Complete it with `/season complete` once every round is finished, or cancel it with `/season cancel`, first.``
       The tier passes again: the refusal is now the command's own, Season #1 being current, and
       it comes before any panel. Nothing is packed.
     - **Log:** ``⛔ `/bot pack` refused for <you> — Season 1 is under way (stage: Ongoing), so the bot cannot leave this server. Complete it with `/season complete` once every round is finished, or cancel it with `/season cancel`, first.``
