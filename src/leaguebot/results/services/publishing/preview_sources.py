@@ -76,13 +76,18 @@ class ResultsPreviewSources:
         driver_user_id: int,
         team_instance_id: int,
         outcome: str,
-        base_time_ms: int | None,
+        total_time_ms: int | None,
         laps_behind: int | None,
         ingame_time_penalties_ms: int,
         fastest_lap: str | None,
         fastest_lap_bonus: int,
         points_awarded: int,
     ) -> RaceSessionResult:
+        # The game's total already carries its in-game penalty; the row stores the base
+        # beneath it, as a submitted race does.
+        base_time_ms = (
+            None if total_time_ms is None else total_time_ms - ingame_time_penalties_ms
+        )
         return RaceSessionResult(
             id=position,
             session_result_id=1,

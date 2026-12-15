@@ -210,6 +210,8 @@ def fabricate_race_rows(
             laps_behind = 1
             base_time_ms = None
 
+        # One entry carrying a penalty the game applied, and the rest none.
+        ingame_penalty_ms = 5_000 if position == 3 else 0
         rows.append(
             sources.race_row(
                 position=position,
@@ -218,10 +220,11 @@ def fabricate_race_rows(
                     getattr(driver, "team_key", "") or driver.team_name, 0
                 ),
                 outcome=outcome,
-                base_time_ms=base_time_ms,
+                total_time_ms=(
+                    None if base_time_ms is None else base_time_ms + ingame_penalty_ms
+                ),
                 laps_behind=laps_behind,
-                # One entry carrying a penalty the game applied, and the rest none.
-                ingame_time_penalties_ms=5_000 if position == 3 else 0,
+                ingame_time_penalties_ms=ingame_penalty_ms,
                 fastest_lap="1:29.145" if position == fastest_lap_position else None,
                 fastest_lap_bonus=1 if position == fastest_lap_position else 0,
                 points_awarded=points_map.get(position, 0),
