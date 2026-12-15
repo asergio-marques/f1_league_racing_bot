@@ -822,7 +822,9 @@ _WITHDRAWN = (
     "no longer be used."
 )
 _ARCHIVED = "❌ This season is archived (COMPLETED) and cannot be modified."
-_NOTHING_STAGED = "⚠️ No penalties are staged."
+_NOTHING_STAGED = (
+    "⚠️ No penalties are staged. Use **No Penalties / Confirm** to finalise without penalties."
+)
 _APPROVAL_MESSAGE = 900
 
 #: The penalty review's buttons, by label, and the view each is on.
