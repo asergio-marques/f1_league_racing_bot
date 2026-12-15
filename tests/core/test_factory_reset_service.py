@@ -522,8 +522,12 @@ async def test_a_bulk_request_carries_at_most_a_hundred():
     assert outcome.messages_deleted == 250
 
 
+@pytest.mark.xfail(strict=True, reason="#872: clean_discord still reports its closing report")
 async def test_progress_names_each_channel_before_it_is_worked():
-    """So an interrupted run's last report names the channel it stopped in."""
+    """So an interrupted run's last report names the channel it stopped in.
+
+    *report* carries progress alone: the closing report is the caller's to send.
+    """
     first = _Channel(10, "results")
     second = _Channel(11, "standings")
     report = AsyncMock()
@@ -536,9 +540,11 @@ async def test_progress_names_each_channel_before_it_is_worked():
     reports = [call.args[0] for call in report.await_args_list]
     assert "0 of 2" in reports[0] and "#results" in reports[0]
     assert "1 of 2" in reports[1] and "#standings" in reports[1]
-    assert reports[-1].startswith("✅")
+    assert len(reports) == 2
+    assert not any(text.startswith("✅") for text in reports)
 
 
+@pytest.mark.xfail(strict=True, reason="#872: finished_report is not yet public")
 async def test_a_channel_that_cannot_be_cleaned_is_reported_and_skipped():
     locked = _Channel(10, "locked", fail=_forbidden())
     mine = _Message(BOT_ID, timedelta(days=1))
@@ -553,7 +559,7 @@ async def test_a_channel_that_cannot_be_cleaned_is_reported_and_skipped():
     assert mine.deleted
     assert outcome.done == 2
     assert "#locked" in outcome.faults[0]
-    assert "#locked" in report.await_args_list[-1].args[0]
+    assert "#locked" in factory_reset_service.finished_report(outcome)
 
 
 async def test_a_channel_no_longer_there_is_passed_over():
@@ -566,7 +572,8 @@ async def test_a_channel_no_longer_there_is_passed_over():
     assert (outcome.done, outcome.channels_deleted, outcome.faults) == (2, 0, [])
 
 
+@pytest.mark.xfail(strict=True, reason="#872: finished_report is not yet public")
 def test_the_final_report_fits_one_discord_message():
     outcome = factory_reset_service.CleanOutcome(total=50, faults=["x" * 400] * 40)
 
-    assert len(factory_reset_service._finished(outcome)) < 2000
+    assert len(factory_reset_service.finished_report(outcome)) < 2000
