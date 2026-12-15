@@ -842,16 +842,20 @@ class SeasonCog(commands.Cog):
         """Report the lineups as they will stand, and offer to confirm the new placements.
 
         Mid-season placements only affect lineups — no division or round can be added — so
-        the review reports the drivers of the window just closed, each division's lineup with
-        them in it, and every signup still unsettled.
+        the review reports each division's lineup with the drivers of the window just closed in
+        it, then those drivers, then every signup still unsettled. The title stands alone
+        first, and the order is the first review's: divisions, then what is to be confirmed.
+
+        **Every division's lineup is shown alike**: as a picture where the league conveys its
+        lineups as pictures, as text otherwise, whether or not a new driver joins it. What
+        confirming posts is another matter (only the divisions a new driver joins), and the
+        picture is judged here, not drawn again by the confirmation, the fingerprint proving
+        nothing it is drawn from has changed since.
 
         **It withholds its button on what would stop the confirmation**, as the first
         review does: an unsettled signup, a channel a division posts to that is not set or no
-        longer on the server, a fault of the image configuration, and a lineup confirming
-        would post that will not draw. The lineup of each division holding a new driver is
-        drawn with them in it and shown in place of its text, so what is judged here is what
-        the league will receive; the confirmation does not draw it again, the fingerprint
-        proving nothing it is drawn from has changed since.
+        longer on the server, a fault of the image configuration, and any lineup the review
+        shows that will not draw.
         """
         await interaction.response.defer(ephemeral=True)
         poster = _ReviewPoster(interaction)
