@@ -152,26 +152,6 @@ async def test_fake_drivers_do_not_count(tmp_path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# The test-mode nationality switch. `/test-mode nationality` flips it through the change
-# queue, and its tests are the command's, in `test_test_mode_cog_roster.py`.
-# ---------------------------------------------------------------------------
-
-async def test_nationality_toggle_starts_on(tmp_path) -> None:
-    """Migration 042 defaults it on, as the signup setting it parallels defaults on."""
-    db_path = str(tmp_path / "bot.db")
-    await run_migrations(db_path)
-    await _seed(db_path, [])
-    async with get_connection(db_path) as db:
-        row = await (
-            await db.execute(
-                "SELECT test_mode_nationality_required FROM server_configs "
-                "WHERE server_id = 1"
-            )
-        ).fetchone()
-    assert row["test_mode_nationality_required"] == 1
-
-
-# ---------------------------------------------------------------------------
 # get_next_pending_phase — queue ordering
 # ---------------------------------------------------------------------------
 
