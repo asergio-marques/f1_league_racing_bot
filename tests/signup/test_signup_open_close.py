@@ -915,9 +915,14 @@ async def test_each_list_is_truncated_on_its_own(tmp_path):
     assert "and 2 more" in kept
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the signup close's confirmation is not yet the shared confirm-or-keep panel")
 async def test_the_confirmation_warns_what_closing_will_do(tmp_path):
     """The drivers are transitioned to Not Signed Up and would have to start again, so the
-    warning is the manager's only chance to think better of it."""
+    warning is the manager's only chance to think better of it. The confirmation is the bot's
+    shared confirm-or-keep panel whose press asks the queue (`AskOnConfirmView`), with
+    "🔒 Close signups" and "Keep it" (#830)."""
+    from leaguebot.framework.services.posting.one_shot_view import AskOnConfirmView
+
     db_path = await _seed(
         tmp_path, signups_open=True, in_progress=("PENDING_SIGNUP_COMPLETION",)
     )
@@ -926,6 +931,9 @@ async def test_the_confirmation_warns_what_closing_will_do(tmp_path):
     await _close(await _cog(db_path), interaction)
 
     assert "Not Signed Up" in _replied(interaction)
+    view = interaction.response.send_message.await_args.kwargs["view"]
+    assert isinstance(view, AskOnConfirmView)
+    assert [button.label for button in view.children] == [CLOSE_SIGNUPS, KEEP]
 
 
 BUTTON_MESSAGE_ID = 880088
@@ -975,9 +983,13 @@ def _pressed(cog, *, member_id: int = 42, display_name: str = "Manager"):
     return interaction
 
 
-#: What the close confirmation itself reads once answered or lapsed, its buttons gone (#750).
+#: The close confirmation's two buttons: its act, and the shared "Keep it" (#830).
+CLOSE_SIGNUPS = "\U0001f512 Close signups"
+KEEP = "Keep it"
+#: What the close confirmation itself reads once answered or lapsed, its buttons gone (#750);
+#: kept, the shared panel's kept line (#830).
 CLOSE_CONFIRMED = "✅ Confirmed. The outcome follows."
-CLOSE_CANCELLED = "❌ Cancelled. Signups remain open."
+CLOSE_KEPT = "\u21a9\ufe0f Kept. Signups remain open."
 CLOSE_LAPSED = (
     "⏱️ This confirmation lapsed. Signups remain open. Run /signup close again to close them."
 )
@@ -992,7 +1004,7 @@ async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     always was.
 
     Kimi (105) and a second driver (107) are still filling in the wizard; manager 77 runs
-    `/signup close`, presses Confirm Close, and the queue runs the close, which returns both. The
+    `/signup close`, presses "🔒 Close signups", and the queue runs the close, which returns both. The
     confirmation itself reads "✅ Confirmed. The outcome follows.", its buttons gone (#750)."""
     league = await _close_league(tmp_path, 105, 107)
     asked = await _league_close(league)
@@ -1014,18 +1026,19 @@ async def test_confirming_reports_how_many_drivers_the_close_returned(tmp_path):
     assert "discarded" not in log
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the signup close's Keep it does not yet close with the shared kept line")
 async def test_cancelling_the_close_is_recorded_and_signups_stay_open(tmp_path):
-    """A driver is mid-signup, `/signup close` asks, and the manager presses Cancel: signups stay
-    open, the confirmation itself reads "❌ Cancelled. Signups remain open." with its buttons gone
-    and no separate message sent (#750), and one line records the cancel by them, saying signups
-    remain open and to run `/signup close` again to close them."""
+    """A driver is mid-signup, `/signup close` asks, and the manager presses "Keep it": signups
+    stay open, the confirmation itself reads "↩️ Kept. Signups remain open." with its buttons gone
+    and no separate message sent (#750, #830), and one line records the cancel by them, saying
+    signups remain open and to run `/signup close` again to close them."""
     db_path, cog, _asked, view = await _confirmation(tmp_path)
     press = _pressed(cog)
 
     await view.cancel.callback(press)
 
     assert await _is_open(db_path)
-    assert panel_closings(press.response.edit_message) == [CLOSE_CANCELLED]
+    assert panel_closings(press.response.edit_message) == [CLOSE_KEPT]
     press.response.send_message.assert_not_awaited()
     press.followup.send.assert_not_awaited()
     assert view.is_finished()
@@ -1069,12 +1082,14 @@ async def test_a_close_confirmation_left_unanswered_is_recorded_and_its_buttons_
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the signup close's refusal of another's press does not yet name the command")
 @pytest.mark.parametrize("button", ["confirm", "cancel"])
 async def test_only_the_manager_who_asked_may_answer_the_close_confirmation(tmp_path, button):
     """A driver is mid-signup and Manager (42) runs `/signup close`, which asks. Sam (43), another
-    member, presses Confirm Close or Cancel on it. Sam is told "⛔ Not your action.", one refusal
-    line records it naming Sam, and nothing else happens: no close is asked, no cancel is
-    recorded, signups stay open, and the confirmation stands as it was, buttons and all."""
+    member, presses "🔒 Close signups" or "Keep it" on it. Sam is told "⛔ Not your action.", one
+    refusal line records it naming the command and Sam, as the shared confirm-or-keep panel names
+    them (#830), and nothing else happens: no close is asked, no cancel is recorded, signups stay
+    open, and the confirmation stands as it was, buttons and all."""
     db_path, cog, _asked, view = await _confirmation(tmp_path)
     press = _pressed(cog, member_id=43, display_name="Sam")
 
@@ -1083,7 +1098,7 @@ async def test_only_the_manager_who_asked_may_answer_the_close_confirmation(tmp_
     assert "⛔ Not your action." in _replied(press)
     [line] = _lines(cog)
     assert line.startswith("⛔ ")
-    assert "refused for Sam (`<@43>`)" in line
+    assert line.startswith("⛔ `/signup close` refused for Sam (`<@43>`)")
     assert await _close_changes(db_path) == []
     assert await _is_open(db_path)
     assert panel_closings(press.response.edit_message) == []
@@ -1128,13 +1143,14 @@ _SINCE_ASKED = [
 ]
 
 
+@pytest.mark.xfail(strict=True, reason="#830: the signup close's refused confirmation does not yet name the command")
 @pytest.mark.parametrize("change, refusal", _SINCE_ASKED)
 async def test_confirming_a_close_whose_window_has_changed_is_refused(tmp_path, change, refusal):
-    """A driver is mid-signup and `/signup close` asks. Before the manager presses Confirm
-    Close, the window changes: it was closed, closed and reopened on a new Sign Up button, or
+    """A driver is mid-signup and `/signup close` asks. Before the manager presses "🔒 Close
+    signups", the window changes: it was closed, closed and reopened on a new Sign Up button, or
     given a close time. The press is refused with the reason (the armed case in the command's
     own words, stating the time and naming `/signup close-time cancel`), one refusal line names
-    the Confirm Close button and the manager, and nothing is closed: the driver is not returned,
+    the command, `/signup close`, and the manager (#830), and nothing is closed: the driver is not returned,
     no notice is posted and no close is asked of the queue, the window is as the change left it,
     and no close is audited."""
     db_path, cog, asked, view = await _confirmation(tmp_path)
@@ -1151,8 +1167,7 @@ async def test_confirming_a_close_whose_window_has_changed_is_refused(tmp_path, 
         assert text in replied
     [line] = _lines(cog)
     assert line.startswith("⛔ ")
-    assert "Confirm Close" in line
-    assert "refused for Manager (`<@42>`)" in line
+    assert line.startswith("⛔ `/signup close` refused for Manager (`<@42>`)")
     async with get_connection(db_path) as db:
         cursor = await db.execute("SELECT current_state FROM driver_profiles")
         assert [row[0] for row in await cursor.fetchall()] == ["PENDING_SIGNUP_COMPLETION"]
