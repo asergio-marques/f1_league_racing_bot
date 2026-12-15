@@ -820,12 +820,16 @@ async def test_a_refused_part_of_an_approval_question_is_taken_down_on_the_retry
     assert json.loads(row) == parts
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="#783: the old approval question is deleted before the new one is posted, in the same job",
+)
 async def test_a_standing_approval_message_discord_refuses_to_delete_stops_the_lane(tmp_path):
     """Round 3's approval message 8901 stands, its id on the submission's row, when Alex presses
-    No Penalties / Confirm again, and Discord refuses to delete 8901 (403). Round 3's lane stops
-    at the approval's post, the league lane running on: 8901 stands, no second approval message
-    is posted, and the row still names 8901. Once Discord allows it, Retry deletes 8901, posts the
-    new approval message and saves its id."""
+    No Penalties / Confirm again, and Discord refuses to delete 8901 (403). The new approval
+    message is posted first and its id saved on the row (#783); round 3's lane then stops at the
+    step withdrawing 8901, the league lane running on, both standing. Once Discord allows it,
+    Retry deletes 8901, and the new message alone stands."""
     from leaguebot.results.services.review.penalty_review_views import PenaltyReviewView
 
     league = await review_league(tmp_path)
@@ -848,17 +852,18 @@ async def test_a_standing_approval_message_discord_refuses_to_delete_stops_the_l
     await run_queue(league.bot)
 
     stopped = await stopped_job(league.db_path, LANE)
-    assert stopped is not None and stopped["name"] == "post_approval"
+    assert stopped is not None and stopped["name"] == "withdraw_approval"
     assert await stopped_job(league.db_path, "league") is None
-    assert set(submission.messages) == before
-    assert await _approval_row(league.db_path) == APPROVAL
+    assert APPROVAL in submission.messages
+    [posted] = set(submission.messages) - before
+    assert await _approval_row(league.db_path) == posted
 
     standing.delete = working
     await retry_job(league.bot, lane=LANE)
 
     assert await stopped_job(league.db_path) is None
     assert APPROVAL not in submission.messages
-    [posted] = set(submission.messages) - before
+    assert set(submission.messages) - before == {posted}
     assert await _approval_row(league.db_path) == posted
 
 
